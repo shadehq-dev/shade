@@ -67,3 +67,11 @@ From 0.1.0 on, the full rules hold: a migration that renames or converts stored 
 (`drizzle-kit generate --custom`), changes rows before it locks a table, is tested on a database holding data under the
 old names, and names that test in its row here; a release never edits or reorders a released migration (drizzle
 applies files by the journal's timestamp, `meta/_journal.json`, `when`).
+
+## Checked against a full instance
+Every migration runs against a full instance in shade-workspace's `pnpm migrations:check` (`scripts/migration-check/`,
+in the workspace's CI; decision 0004 point 6): from an empty database, core's migrations, then each official plugin
+installed as a signed package and switched on, the API started (it applies the plugins' migrations), the site tests'
+content in (`e2e/site-content.ts` and each plugin's `e2e/site-seed.ts`), every migration found in its history table,
+and a few reads. Core's own run from an empty database before every database test too (the template database in
+`kernel/db/testing.ts`). Only the `admin` container role (or `all`) migrates on start, with `MIGRATE_ON_START`.

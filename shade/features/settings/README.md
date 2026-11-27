@@ -105,8 +105,22 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
   (`kernel/queue/consumer.ts`), processes stop and start again (`apps/api/src/bootstrap/processes.ts`), rebuilds wait
   (`features/content-delivery/server/rebuild-trigger.ts`), open realtime streams and sockets end (`apps/api/src/server.ts`).
 - **Health**: `checks.maintenance` in `apps/api/src/bootstrap/readiness.ts`; never unready for it.
-- **Console**: `apps/api/src/console/maintenance.ts` (`node console/maintenance.mjs on|off [--message <text>]`), and the
-  restore's refusal and switch (`apps/api/src/console/restore.ts`).
+- **Console**: `apps/api/src/console/maintenance.ts` (`node console/maintenance.mjs on|off [--message <text>]`, audited
+  as `system: maintenance`; it needs `DATABASE_URL`, and `REDIS_URL` only to announce), and the restore's refusal and
+  switch (`apps/api/src/console/restore.ts`): `restore --replace` asks Redis for the worker heartbeat first, refuses
+  while one is younger than two minutes or Redis cannot be asked (unless `--worker-stopped`, which a fresh heartbeat
+  overrides), and after its comparison with the manifest, also when it finds a difference, switches maintenance on in
+  the restored database as `system: restore`, beside the erasures to redo. The docs' restore steps: set
+  `SHADE_MAINTENANCE=true` on `admin` and `public`, stop the worker, restore, remove the variable, start everything.
+- **`SHADE_MAINTENANCE=true`** is read only in `apps/api/src/config.ts`: the container skips start-up and metrics (no
+  database, no Redis, no plugins), answers the always-open routes and the admin's files, refuses everything else, and
+  its `/health` leaves out the `redis` and `database` checks.
+- **Always open**: `/health`, `/health/live`, `/.well-known/security.txt`, `/api/v1/openapi.json`, the admin's own files
+  and reading uploads. The user API is refused after CORS, so a page reads the refusal and its preflight is answered;
+  the islands' statuses are `closed` (`CALL_ROUTE_STATUSES`, `SEND_FORM_STATUSES`). At sign-in a signed-out team member
+  still gets 401 from `/api/auth/me` and every sign-in route stays open; once the session is read, the team's API
+  refuses those without `maintenance.manage`. Rebuilds are held per container: one is asked when it turns off if any
+  was asked meanwhile.
 - **Admin**: `admin/components/MaintenanceSwitch.vue` (the Settings card), `apps/admin/app/components/MaintenanceBanner.vue`,
   `apps/admin/app/pages/maintenance.vue` ("back soon"), `apps/admin/app/composables/useMaintenance.ts`, and
   `features/team/admin/composables/useSession.ts` (the refusal at sign-in).

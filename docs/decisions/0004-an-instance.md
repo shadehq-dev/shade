@@ -1,706 +1,358 @@
 # 0004 — An instance: one business, one image, Postgres and Redis, and how it runs
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except update waves and the release script (points 5 and 8), read replicas (point 12), the liveness check of a stuck event loop (point 13.1), thread tasks given the shutdown's deadline (point 13.3), and several instances of one client (point 16, when a client asks). Changes: [history](history/0004.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except update waves and the release script (points 5 and 8), read replicas (point 12), the liveness check of a stuck event loop (point 13.1), thread tasks given the shutdown's deadline (point 13.3), the deploy smoke run stopping a container under load (point 13.4), and several instances of one client (point 16, when a client asks). How it is built: `apps/api/README.md` (container roles, health, start and shutdown), `deploy/README.md` (the template and the small-server budget), `shade/kernel/upgrades/README.md`, `shade/kernel/db/migrations/README.md`, `shade/features/upgrades/README.md`, `shade/features/plugin-manager/README.md`, `shade/features/data-migrations/README.md`, `shade/features/settings/README.md` (maintenance mode) and `shade/features/limits/README.md`. Changes: [history](history/0004.md).
 
 ## Context
-Each client always had an instance of their own: their own server, database, uploads, secrets and backups (old 0005).
-Every client runs the same image at some version, pulled from a registry and updated in waves (old 0017). Plugins are
-installed per instance and updated on their own (old 0044).
+Each client always had an instance of their own: their own server, database, uploads, secrets and backups. Every client
+runs the same image at some version, pulled from a registry, and installs its plugins per instance. The earlier records
+tied this to Coolify; Coolify is one way to run an instance, not something SHADE needs. A client who leaves
+([0001](0001-what-shade-is.md) point 7), or a developer who takes over, may run the image with plain Docker Compose or
+anything else that runs containers. Redis is part of every instance beside Postgres
+([0007](0007-postgres-and-redis.md)), and background work has a container role of its own.
 
-The old records tied all of this to Coolify: "each client runs on their own server (Coolify)" (old 0005), "each client's
-Coolify app is a Docker Image app" (old 0017), "RG Digital hosts and manages the instances" (old 0043 point 5), and a
-small-server budget with Coolify's own memory in it. Coolify is one way to run an instance. It is not something SHADE
-needs. A client who leaves (old 0001, point 7), or a developer who takes over, may run the image with
-plain Docker Compose or anything else that runs containers.
+Some client work is not a plugin: code in another language, long-running services with their own ports (a headless
+browser, a search engine), or work a developer wants to deploy without learning the plugin format. It runs as a client
+service ([0006](0006-programs-and-shade-desk.md) point 2), a public project of its own like a host such as Coolify, tied
+into the API of the instance it runs beside, so a company can own all of its software with no outside service to depend
+on. SHADE's OpenAPI document is the contract for those services, so its stability matters more.
 
-What changed against the old records (Dimitri's direction, 20 and 21 October 2026):
-- **Host-neutral.** Nothing in core assumes Coolify. Running an instance on Coolify is an operating choice, described
-  as one.
-- **Redis is part of every instance**, beside Postgres. What goes where is in
-  [0007](0007-postgres-and-redis.md).
-- **A worker container role** joins the container roles, for schedules, queued jobs, processes and other background
-  work. It has no fallback on the `admin` role: the deployment template always has a worker. `all` was for development
-  only until 15 November 2026; it is now also the supported small profile (point 3).
-- **Side containers** a plugin needs (a headless browser, another runtime) were to be declared and run through an
-  orchestrator adapter, after an operator approves them. Dropped on 15 November 2026: client services (0006 point 2) are
-  the one way to run a container next to SHADE (0006 point 1).
-- **Scaling** is stated: several containers per role behind a load balancer are supported; multi-tenant instances and
-  sharding one client's database are not (point 12).
-- The registry is GitHub Container Registry, no longer a private registry on RG Digital's server (old 0046 is replaced;
-  [0005](0005-releases-docs-and-the-native-flake.md)).
-- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/1.start/3.glossary.md`): **schedules**
-  (was "jobs" and "cron schedules"; a **job** is now only a queued job), **processes** (was "supervised services"), the
-  **team** (was "editors"), **users** (was "visitor accounts"), the **content API** (was "read API"), the **build hook**
-  (was the site's "deploy webhook"; **deploy** now means only shipping a new SHADE image), **container role** always in
-  full. The naming pull requests renamed the code to match ([0003](0003-the-code-and-the-api.md) point 18).
-
-**Client code that is not a plugin (0006 point 2).** Plugins are TypeScript and run in SHADE's process (trusted) or in the
-`workerd` sandbox (untrusted; [0011](0011-trusted-and-untrusted-plugins.md)). Some client work fits neither: code in
-another language (a Python model, a Go service, a PHP application the client already has); long-running services with
-their own ports and dependencies (a headless browser, a search engine); work a developer wants to write and deploy
-without learning SHADE's plugin format. On 27 October 2026 Dimitri kept 0006 point 1's side containers for this and turned
-down a separate host with the Docker socket. On 3 November 2026 he asked for a public project of its own instead: like
-a host such as Coolify, but aimed at running the code people need in the language they prefer, with oversight, and
-tied into the API of the instance it runs beside. It is what a company uses when it wants to own all of its software:
-SHADE and the code around it on its own servers, with no outside service to depend on. Since November 2026 Coolify can
-limit a team member or an API token to selected projects, environments or resources, at the levels read, read
-sensitive, deploy, write, delete and root, each including the ones below it.
-
-**Starting and stopping (point 13).** Before point 13, `/health` answered 200 even when Redis or the database was down,
-so whoever read the status learnt only that the process listened; nothing outside the deploy template checked that the
-database held the migrations the image expects; and on SIGTERM the `admin` and `public` container roles closed the
-database pool under the requests in flight and cut open live streams (Server-Sent Events, up to 5 minutes each,
-`REALTIME_STREAM_MS` in `apps/api/src/http/realtime.ts`) and keep-alive connections, within Docker's default 10 seconds. The
-worker's work already stopped well: schedule runs, processes and queued jobs each within their timeouts.
-
-**Closing an instance on purpose (point 14).** An instance had no "back soon" state. A restore
-([0007](0007-postgres-and-redis.md) point 9.6) ran "with the API stopped", an
-instruction the command did not check; a proxy answered visitors with its own error page meanwhile, and the instance
-came back serving at once, before an admin had redone the erasures the command lists. A release that converts data in
-place (point 6's exception) or a large import needs the same. Static frontends are files served by Caddy
-([0016](0016-frontends-and-the-rendering-core.md) point 6) and stay up whatever the API does; server islands,
-on-demand routes, forms and checkout call the user API and fail while it is down. The feature switch
-([0003](0003-the-code-and-the-api.md) point 20.5) already turned something off across containers, and its gates are
-reused: routes refuse, a queue waits with its jobs in place, a schedule skips its due time.
-
-**Several instances on one server (point 15).** Several instances often share one server: one Coolify server, say,
-with an instance per client. One client who uploads 100 GB of video or keeps a plugin busy sending email can fill the
-disk or the outgoing mail's reputation for all of them. An operator also wants to sell plans: 5 GB and 3 team members,
-or 50 GB and 20. What already limits size and speed stays: the template's container limits (`deploy/compose.yml`:
-512 MB, 1 CPU and 256 processes for Postgres and the API's container roles, 128 MB for Redis with `--maxmemory 64mb`
-and `noeviction`; the volumes have no size limit); one upload at most 20 MB, or 100 MB for video and audio
-(`MAX_UPLOAD_BYTES`, `MAX_PLAYABLE_UPLOAD_BYTES`, `shade/features/media/shared/media.ts`); plugins' private files at
-most 25 MB each and their declared `maxBytes` in total (`PLUGIN_FILE_MAX_BYTES`); plugins' kv quotas; the rate limits,
-which stop bursts (`apps/api/src/http/limits.ts`, `shade/kernel/protection/protection.ts`). Before point 15 nothing
-limited what an instance stores or sends in total.
-
-**One client outgrowing one instance (point 16).** An instance grows up first: a bigger server, more `public`
-containers, a larger Postgres. The one limit that does not move is the database: one Postgres primary, never sharded.
-No client is near it. A small or medium business's content, orders and bookings fit one Postgres on one server for a
-long time; raw event data (analytics, logs) is the likely exception. A client may still want more than one instance
-for other reasons: several brands, countries or sites, each with its own team and content; one workload that grows
-apart from the rest (analytics events, a busy shop); parts of the business kept apart (a shop and an appointments
-system run by different teams). Every instance stands alone today, with no way for two of one client's instances to
-know each other. The building blocks exist: read tokens for the content API, signed outgoing webhooks on the queue
-([0013](0013-capabilities-shade-gives-plugins.md)) and plugins' outgoing calls through `pluginFetch` to declared hosts
-([0011](0011-trusted-and-untrusted-plugins.md) point 13). Dimitri, 11 November 2026: there is no client case yet; this
-is preparation. Several instances stay one client's; one instance never holds several clients.
-
-## Decision
+## What it decides
 1. **An instance is one business: SHADE's one image, plus Postgres, plus Redis.** It runs from the image or, natively,
-   from the flake ([0005](0005-releases-docs-and-the-native-flake.md)); frontends run anywhere, but the instance never runs on a third-party edge
-   (a CDN's workers or functions), since it holds the database, the secrets and the personal data. No instance holds
-   two businesses, and no instance shares a Postgres or Redis (Valkey) server with another: each has its own database,
-   uploads, secrets and backups, and businesses' data is never combined in one database or process (old 0005). Who
-   hosts an instance (the business itself, a developer, an agency or a host) is an operating choice (point 2). Every
-   instance has Redis; there is no instance without it
-   ([0007](0007-postgres-and-redis.md)).
-2. **Nothing in core assumes a host.** No code, setting or check in core names Coolify or another orchestrator. The
-   deployment template (`deploy/compose.yml`, [0018](0018-errors-alerts-and-security-testing.md)) is plain Docker
-   Compose. Where the host matters it is behind an adapter (0006 points 1 and 2). Coolify, one app per instance, is one
-   way to run an instance, and the docs describe it as one way among others.
-3. **Container roles of the one image**, chosen by `SHADE_API_ROLE` (old 0002, old 0010, old 0033 point 3):
-   - **`admin`**: the team (session cookie), the admin's built files, the content API (`/api/v1/content`) for frontends'
-     builds and previews, the data API (`/api/v1/data`), MCP, uploads. The admin and the API on one address by default
-     ([0003](0003-the-code-and-the-api.md)).
-   - **`public`**: the user API (`/api/v1/user/*`: the forms intake, checkout, user accounts, payment
-     webhooks, plugins' user and public routes), plus the health checks, `/.well-known/security.txt` and
-     `/api/v1/openapi.json`, and the content API with its search for **read tokens only** (15 November 2026, batch Q2
-     of [0002](0002-what-belongs-in-core.md)), so a server-rendered frontend never loads the admin's container. It
-     opens no file (media are answered as addresses) and reads no session; a build token, a program's token and the
-     build's `/api/v1/content/plugin-sites` stay on `admin`, as the data API (writes) and MCP do. Several copies if needed; a traffic spike on visitor routes never slows the team down.
-     Whatever proxy sits in front of an instance, for any frontend, routes `/api/v1/user/*` to it by path (the site's
-     Caddyfiles do; [0016](0016-frontends-and-the-rendering-core.md)). Dynamic features for visitors and users go to
-     this container role, never to `admin`. The site's error endpoint (`/api/v1/user/errors`) is the one core route
-     the public container role gained for its own sake (old 0054; [0018](0018-errors-alerts-and-security-testing.md)).
-     "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor`
-     bindings and the content API's `visitorAccounts` keep the word.
-   - **`worker`**: schedules (core's and plugins'), queued jobs (`startQueues` in `apps/api/src/bootstrap/worker.ts`),
-     processes and other background work ([0013](0013-capabilities-shade-gives-plugins.md)). It serves no routes besides
-     the health checks (point 13). There is **no fallback**: an instance split by role runs schedules, processes and
-     queued jobs on its workers only, and the `admin` and `public` container roles never run them. The deployment
-     template always has a worker. Each worker writes a heartbeat (a Redis key with a time to live); with none for two
-     minutes, the admin shows "Background work is not running" on every screen (never on `all`), and the error log
-     gets an entry once an hour. **Processes never run outside the worker**: the kernel's `ProcessSupervisor` starts
-     only there. Several worker copies may run: each schedule's due time runs on one of them (the kernel's `Scheduler`),
-     holding a Redis lease ([0007](0007-postgres-and-redis.md)), and so does each
-     singleton process, while a process of every worker (`per-instance`) runs on each. What must stay in each process
-     stays there: trusted plugins' thread tasks (point 4), and the sandbox of untrusted plugins with its 5-second
-     re-read, which runs in every container role, the worker's too, because a schedule's hooks (a scheduled publish)
-     reach untrusted plugins there ([0011](0011-trusted-and-untrusted-plugins.md)).
-   - **`all`**: everything in one process: development, and the **small profile** (15 November 2026, batch Q3 of
-     [0002](0002-what-belongs-in-core.md); `deploy/compose.small.yml`): one `all` container, Postgres and Redis, and no
-     scratch database for the restore rehearsal. Supported and tested like the template (`test/scripts/deploy-template.test.ts`,
-     `pnpm deploy:smoke`), with the same hardening. What it gives up: visitor traffic shares the admin's process (a
-     spike on the user API or the content API slows the team down, and the reverse); one restart takes everything
-     down at once, so no update without a gap and no scaling of `public` on its own; and no weekly restore rehearsal
-     ([0007](0007-postgres-and-redis.md) point 9.7: the backups still run and are
-     checked, and are restored by hand). `all` runs the background work itself, so the admin never shows "Background
-     work is not running". Moving to the split template later keeps the same database, Redis and data volume.
+   from the flake ([0005](0005-releases-docs-and-the-native-flake.md)). Frontends run anywhere, but the instance never
+   runs on a third-party edge, since it holds the database, the secrets and the personal data. No instance holds two
+   businesses or shares a Postgres or Redis (Valkey) server with another; businesses' data is never combined in one
+   database or process. Who hosts it (the business, a developer, an agency or a host) is an operating choice (point 2).
+2. **Nothing in core assumes a host.** No code, setting or check in core names Coolify or another orchestrator; the
+   deployment template is plain Docker Compose ([0018](0018-errors-alerts-and-security-testing.md)); where the host
+   matters it is behind an adapter (0006 points 1 and 2). The docs describe plain Docker Compose first and Coolify, one
+   app per instance, as one way among others.
+3. **Container roles of the one image**, chosen at start:
+   - **`admin`**: the team, the admin's files, the content API for builds and previews, the data API, MCP and uploads,
+     with the admin and the API on one address by default ([0003](0003-the-code-and-the-api.md)).
+   - **`public`**: the user API (forms, checkout, accounts, payment webhooks, plugins' user and public routes), the
+     health checks, and the content API for read tokens only, so a server-rendered frontend never loads the admin's
+     container; it opens no file and reads no session. Several copies if needed: a spike on visitor routes never slows
+     the team. A proxy in front routes the user API to it by path; dynamic features for visitors go here, never to
+     `admin`.
+   - **`worker`**: schedules, queued jobs, processes and other background work
+     ([0013](0013-capabilities-shade-gives-plugins.md)); it serves only the health checks. **No fallback**: a split
+     instance runs background work on its workers only, and the template always has one. Without a worker heartbeat for
+     two minutes the admin says "Background work is not running" on every screen and logs it once an hour. Several
+     workers may run: each schedule's due time and each singleton process runs on one, holding a Redis lease, while a
+     per-worker process runs on each. Thread tasks and the untrusted plugins' sandbox stay in every container role, the
+     worker's too, since a schedule's hooks reach untrusted plugins there.
+   - **`all`**: everything in one process: development, and the supported **small profile** (one `all` container,
+     Postgres and Redis), tested and hardened like the template. It gives up separate scaling (visitor traffic shares
+     the team's process), updates without a gap and the weekly restore rehearsal ([0007](0007-postgres-and-redis.md)
+     point 9.7: backups still run and are checked, restored by hand). It runs the background work itself, so it never
+     shows the worker's error. Moving to the split template keeps the same data.
 
-   An "API only" instance (no admin screens) is the same image without the admin's files: no separate build or image
-   (old 0032, old 0033).
-
-   **Keep-alive.** A proxy in front of an instance keeps idle connections to the API open for a while (Coolify's
-   Traefik 90 seconds, the site's Caddy 2 minutes, nginx and AWS's load balancer about 60). The API keeps them open
-   longer, so the proxy always closes first; otherwise the proxy can send a request on a connection the API is closing,
-   and it fails (ECONNRESET, a 502). Every container role listens with a keep-alive timeout of 125 seconds and a headers
-   timeout one second more (`apps/api/src/bootstrap/listen.ts`), changed by `KEEP_ALIVE_TIMEOUT_MS` (5 to 280 seconds;
-   Node's default was 5). An operator keeps their proxy's idle timeout below it. How every container role starts and
-   stops is point 13.
-4. **The worker container role is not worker threads.** Trusted plugins' thread tasks run in worker threads
-   (`node:worker_threads`) inside the API process that asks for one, whatever its container role, each with its budget
-   and at most two at once ([0013](0013-capabilities-shade-gives-plugins.md) point 21; the website's accessibility check on
-   publish is one, [0015](0015-pages-are-typed-data.md)). Processes run in worker threads too, on
-   the worker container role, one thread per process with its heap limit (the thread factory
-   `apps/api/src/threads/thread-factory.ts` and the entry `apps/api/src/threads/process-thread.ts`, `process-thread.mjs`
-   beside the server; thread tasks' entry is `threads/task-thread.ts`, `task-thread.mjs`). "Worker" alone means the
-   container role; a thread is always called a worker thread.
-5. **Every client runs the same image at some version** (old 0017), or natively on NixOS the same release from the
-   flake ([0005](0005-releases-docs-and-the-native-flake.md) points 4 to 11). Both run the same code at the same
-   version: the same API bundle, admin files, migrations and console commands, the same container roles (systemd
-   services on NixOS) and the same environment variables. A client is the release version, their database, their
-   Redis, their environment variables and their installed plugins. No client branches, no client repositories, no
-   per-client config file.
-   - **What the image holds** (old 0033 point 6): the API's bundle, the admin's built static files, core's migrations
-     and the official plugins' migrations. There is no Nuxt server in production. It runs as a non-root user (`USER
-     node`) from a Debian slim base pinned to a digest (`apps/api/Dockerfile`; old 0071 context, old 0046). Its
-     `HEALTHCHECK` calls the readiness answer (point 13.1). The site's Dockerfile pins its bases to digests the same way.
-   - **Build once:** a release builds the image once and pushes it to GitHub Container Registry with a version tag
-     (`1.4.0`) and a channel tag (`stable`) ([0005](0005-releases-docs-and-the-native-flake.md)).
-   - **Instances pull** the tag they are on. How a pull is triggered depends on the host: `docker compose pull` and
-     `up`, or, on Coolify, the app's deploy webhook or Coolify's API. Moving registries changes one
-     setting. Where the host offers it, containers are replaced one at a time (point 13.5).
-   - **Waves** (to be built): the demo instance first, then a few clients, then everyone, with health checks between
-     waves. A failed health check stops the wave and keeps the previous version. A wave reads the readiness answer's
-     `checks.maintenance` and does not count an instance in maintenance as updated (point 14.9).
+   An "API only" instance is the same image without the admin's files. The API keeps idle connections open longer than
+   any proxy in front (125 seconds by default), so the proxy always closes first and no request lands on a closing
+   connection; an operator keeps their proxy's idle timeout below it.
+4. **The worker container role is not worker threads.** Trusted plugins' thread tasks run in worker threads inside the
+   process that asks, whatever its role, each with its budget and at most two at once
+   ([0013](0013-capabilities-shade-gives-plugins.md) point 21). Processes run one thread each, with a heap limit, on the
+   worker. "Worker" alone means the container role; a thread is always a worker thread.
+5. **Every client runs the same image at some version**, or natively the same release from the flake
+   ([0005](0005-releases-docs-and-the-native-flake.md) points 4 to 11), with the same code, migrations, commands, roles
+   and environment variables. A client is the release version, their database, Redis, environment and plugins: no client
+   branches, repositories or config files. Takeover depends on no registry or server of ours: the image builds from
+   source.
+   - **What the image holds:** the API's bundle, the admin's static files and core's and the official plugins'
+     migrations; no Nuxt server. It runs as a non-root user from a base pinned to a digest, its health check on the
+     readiness answer (point 13.1).
+   - **Build once:** a release builds the image once and pushes it to GitHub Container Registry with a version tag and a
+     channel tag ([0005](0005-releases-docs-and-the-native-flake.md)).
+   - **Instances pull** their tag, however the host triggers it, and moving registries changes one setting; containers
+     are replaced one at a time where the host offers it (point 13.5).
+   - **Waves** (to be built): the demo instance, then a few clients, then everyone, with health checks between; a failed
+     check stops the wave and keeps the previous version. An instance in maintenance is not counted as updated (point
+     14.9).
    - **Pinning:** a client can stay on a fixed version and move up later.
-   - **A site rebuilds after an update**, so new rendering code reaches static pages (batch UP3): when the start that
-     migrates records an upgrade whose SHADE version or a plugin's changed (installed, updated or removed), it asks the
-     rebuild trigger for one burst, reason `update: SHADE 0.1.0 to 0.2.0, shop 1.0.0 to 1.1.0` (`updateRebuildReason`,
-     `kernel/upgrades/history.ts`). Any plugin counts, since what frontends read can come from any of them; the
-     first start and a start that only migrated ask for none, and maintenance holds it as it holds a publish's.
-   - **The update notice** (batch UP3; [0001](0001-what-shade-is.md) point 10's one exception): opt-in, off by
-     default. With a feed the operator chose (`SHADE_UPDATE_FEED_URL`), Settings, Updates names the newest release it
-     lists that is newer than the running one, with its release notes; it never downloads or installs anything.
-6. **Database changes across every client** (old 0017):
-   - a database backup is taken before migrations run, core's and the plugins' (one per start, through the kernel's
-     port `UpgradeBackup`, `shade/kernel/upgrades/README.md`); the last few are kept;
+   - **A site rebuilds after an update**, so new rendering code reaches static pages: a start whose SHADE or any
+     plugin's version changed asks for one rebuild (what frontends read can come from any plugin); the first start and a
+     start that only migrated ask for none, and maintenance holds it as it holds a publish's.
+   - **The update notice** ([0001](0001-what-shade-is.md) point 10's one exception): opt-in, from a feed the operator
+     chose, it names the newest release with its notes on Settings; it never downloads or installs anything.
+6. **Database changes across every client:**
+   - a backup is taken before migrations run, one per start, and the last few are kept;
    - releases only add tables and columns; removals come a release later, so the previous image still runs on the new
      database and rolling back is safe;
-   - every migration runs against a full instance with all official plugins on and realistic content
-     (shade-workspace: `pnpm migrations:check`, `scripts/migration-check/`, in the workspace's CI): from an empty
-     database, core's migrations, then each official plugin installed as a signed package and switched on, the API
-     started (it applies the plugins' migrations), the site tests' content in (`e2e/site-content.ts` and each
-     plugin's `e2e/site-seed.ts`), every migration found in its history table, and a few reads; core's own from an
-     empty database run before every database test too (`kernel/db/testing.ts`'s template);
-   - only the `admin` container role (or `all`) migrates on start (`MIGRATE_ON_START`); the others wait for it
-     (point 13.2);
-   - which migrations are pending is asked once, over core and every plugin (`pendingMigrations`, `kernel/upgrades`);
-   - every upgrade is written down: the migrating container records each start that applied a migration or runs
-     another SHADE or plugin version than the last record, in `upgrade_history` (versions before and after, the
-     migrations applied, the container that ran it, `<role>@<host>`, the backup taken before its migrations, and
-     when). No person starts an upgrade: an operator deploys the image;
-   - an update is previewed before it is taken (batch UP1, `shade/features/upgrades`): each release attaches a release
-     file (`shade-<version>.release.json`: its migrations with a line each and the operator steps of every release,
-     kept in `docs/releases/operator-steps.json`), and an admin uploads it on Settings, Updates, or an operator runs
-     `update-preview`, to see the steps for the releases in between, the migrations it will run, the installed plugins
-     that won't run after it and the background tasks not done. The upload is untrusted data (a strict schema, a size
-     cap); previewing runs nothing and the admin's preview is audited. The same card shows the upgrade history, and a
-     plugin update's consent screen shows the plugin's changelog since the installed version.
-   - plugin updates (batch UP2, `features/plugin-manager/server/package-versions.ts`) are for server packages only;
-     sandbox packages are later work:
-     - **Staged.** A signed package whose `shade` range only fits a later SHADE is staged, with its consent, beside the
-       installed version (`plugin_staged_packages`); it needs an installed version, and installing, switching or
-       removing that plugin drops it. The upgrade order switches it in after core's migrations and before the plugins'
-       (`switchStaged`, `kernel/upgrades/order.ts`), on the migrating container only; the others wait for it. A
-       staged package that no longer checks out or whose consent no longer holds is dropped and reported, and the
-       installed version keeps running. The update preview counts staged packages as the target's plugins.
-     - **Several at once.** Up to five server packages are checked together and installed in one transaction, under
-       one restart; each gets its own consent screen, and what they require of each other counts. One that fails
-       installs none.
-     - **The kept version.** Installing or switching keeps the version it replaces, with its capability states
-       (`plugin_previous_packages`); an admin with `plugins.manage` may switch back to it, and from there forward
-       again, after a restart. Switching is allowed only when (a) the kept package still checks out (its signature
-       or approval holds now) and what it requires is installed, (b) no migration of the plugin applied to the
-       database is missing from the kept package's journal, and (c) none of the plugin's data migrations ran since
-       the running version was installed. Otherwise it is refused with the reason. The earlier capability states are
-       restored without a new consent when they fit the kept package exactly; when they don't, its consent screen is
-       shown. Each switch is audited (`plugins.switch-version`).
+   - every migration runs in the workspace's check against a full instance with every official plugin and realistic
+     content, and core's run from an empty database before every database test;
+   - only the `admin` container role (or `all`) migrates on start; the others wait for it (point 13.2);
+   - which migrations are pending is asked once, over core and every plugin;
+   - every upgrade is written down (versions, migrations, container, backup, time); no person starts one: an operator
+     deploys the image;
+   - an update is previewed before it is taken, from the release's file (its migrations and operator steps): the steps
+     in between, the migrations, the plugins that will not run after it and the tasks not done. The upload is untrusted
+     data, previewing runs nothing, and the admin's preview is audited; a plugin update's consent shows its changelog;
+   - plugin updates are for server packages only; sandbox packages are later work:
+     - **Staged.** A signed package that only fits a later SHADE is staged with its consent beside the installed
+       version, and switched in on the migrating container after core's migrations; one that no longer checks out is
+       dropped and reported, and the installed version keeps running.
+     - **Several at once.** Up to five server packages in one transaction under one restart, each with its own consent;
+       one that fails installs none.
+     - **The kept version.** Installing or switching keeps the version it replaces; an admin may switch back to it, and
+       forward again, after a restart, only when (a) it still checks out and what it requires is installed, (b) no
+       applied migration of the plugin is missing from it, and (c) none of the plugin's data migrations ran since. Its
+       capability states return when they fit exactly, otherwise its consent is asked; each switch is audited.
 
-   **Until 0.1.0** (Dimitri, 17 November 2026; batch K0): no instance is live, so there is no data to protect. A
-   schema change is a plain migration `db:generate` writes from the tables in code. An old name is renamed in place,
-   in the schema, with no alias, no kept stored name and no conversion of rows, and no migration is tested on a
-   database holding data. Core's history and each plugin's were squashed into one baseline (`0000_baseline`) on
-   17 November 2026, and are squashed again just before 0.1.0; a database migrated by an earlier history is refused
-   with a message to reset it (`runMigrations`, `kernel/db/migrate.ts`), never converted. Migration numbers that
-   records cite from before 17 November 2026 name the earlier history (in git). The bullets above about releases
-   that only add, and the paragraph below, are the rules from 0.1.0 on. Before then, old 0058's node tree conversion,
-   old 0059's move of the website's tables and the naming pull requests of 21 and 22 October 2026
-   ([0003](0003-the-code-and-the-api.md) point 18) shipped without a way back besides the backup.
-
-   From 0.1.0 on, the full rules hold: a release that converts stored data in place, renames, or moves tables between
-   owners is a hand-written migration (never one drizzle-kit guesses), tested on a database holding data, and needs
-   its own answer in its record: a rollback script, or two releases. Such a release says so in its release notes, and
-   the operator switches maintenance on before pulling it (point 14.6).
-   6.1 **Data migrations: the "copy" of expand and contract** (14 November 2026, called background data tasks until
-   15 November 2026, [0002](0002-what-belongs-in-core.md) point 9.2; "background tasks" in the admin; shade-workspace:
-   plans/kernel-additions-2026-11-14.md, KA11). A release that changes how data is stored adds the new column or table
-   (expand), copies the data in the background while the old image and the new one both still work, switches reads, and
-   removes the old a release later (contract), so it needs no maintenance mode. The copy is a data migration
-   (`shade/features/data-migrations/README.md`):
-   - **A task** has an id (`core:<name>` for core's, `<plugin>:<name>` for a trusted plugin's), a whole-number `version`
-     and a `run(ctx, { cursor, signal })` that does one batch and answers `{ cursor, done, processed, total? }`; the
-     cursor is any JSON value, null for the first batch. Their types, registry and version rule are the kernel's
-     (`kernel/upgrades/data-migrations.ts`, batch B2); the runner below stays on the queue. Core registers its tasks in
-     code (`registerDataMigration`, beside the migration a task follows); a trusted plugin declares them in the manifest part `dataMigrations` (`{ <name>: {
-     version, run, pauseMs? } }`, in the SDK's contract; `dataTasks`, its earlier name, was removed in batch K2), and an untrusted plugin with tasks is refused. They need no capability:
-     a trusted plugin can already write its own data.
-   - **Stored** in Postgres, one row per task in `data_migrations`: its version, state (`pending`,
-     `running`, `done`, `failed` or `paused`), cursor, batches done, processed and total, the failed tries of the batch
-     under way with the last error, and when it started and finished. A done task keeps its row, so the same version
-     never runs twice.
-   - **Queued at start.** The worker, once the migrations are in and the plugins loaded, queues every task the database
-     has not seen and every one whose registered version is higher than the stored one, which starts again from the
-     beginning (`queueDataMigrations`; an upsert, so two workers starting at once queue it once). An older image beside a
-     newer one leaves a higher stored version alone.
-   - **A batch per job.** Each batch is a job of core's queue `data-migrations.run` (one at a time per worker), and runs in one
-     transaction with the task's row locked: what it writes and the cursor it reached are kept together or not at all.
-     A worker that dies mid-batch loses only that batch, and the job's next try (or the relay's resend) starts it again
-     from the last cursor. The lock keeps one batch of a task at a time across containers: a copy of the job that finds
-     the row locked, or a container whose image has an older version of the task (a rolling update), hands the job back
-     to the queue for 15 seconds, its try not counted (`QueueHandBack`, the queue port's `release` with a delay), as
-     often as it takes, so a long rolling update never ends with the task failed; a copy for a batch already done is
-     skipped. The next batch is queued in the same
-     transaction, `pauseMs` later (1 second by default, then sent at the relay's next round, within 5 seconds), so a
-     task never keeps real work waiting.
-   - **Stopping** (point 13.3): the batch's `signal` aborts, the batch rolls back whatever it did, and the queue gives the
-     job back without counting the try; it goes on from the same cursor.
-   - **Failing**: a batch that throws, or answers something else than a batch, is tried again with backoff (4 more
-     tries, from 30 seconds), its error and try shown meanwhile; past them the task is `failed` with its last error.
-     A plugin's task waits while the plugin is off, handed back the same way without a try counted, and goes on once
-     it is switched on. Uninstalling a plugin forgets its tasks' rows.
-   - **On Settings** (Background tasks, admins only, `features.manage`, as the features' switches beside it): each
-     task's state, processed of total, and its last error, with Pause (its waiting batch is taken back; a batch running
-     now ends first), Resume, and Retry for a failed one, each audited (`data-migrations.pause`, `data-migrations.resume`,
-     `data-migrations.retry`). A failed task's batch counts as a job that gave up of the required feature `data-migrations`, so it
-     shows among the features that need attention on the Plugins page and raises the `feature-health` alert
-     ([0003](0003-the-code-and-the-api.md) point 20.6), until an admin retries it: Retry marks that job `retried`
-     (`markJobsRetried`), so it no longer counts.
-   - **Before the contract step.** A plugin's contracting version names its own data migrations that must be done
-     first, in the manifest part `contractAfter` (`{ <name>: <version> }`), signed into its package: installing it is
-     refused while one is not `done` at that version or a later one, so the version installed keeps running, and the
-     API leaves it out at start (reason `contract`) as a backstop for development folders. A first install (none of its
-     schema migrations ran) has nothing to wait for. Core has no mark yet, and no source for a target release's marks:
-     a contracting release's notes say which tasks must be done first, and the release docs say to check that Settings,
-     Background tasks shows them done before pulling it. Core ships no task yet: the first expanding release brings the
-     first, and core's tests use an example in their fixtures.
-   - **The plan and the order.** `upgradePlan(target, state)` (`kernel/upgrades/plan.ts`) is pure: given the target's
-     SHADE version, journals and staged plugins and the instance's applied stamps and data migration rows, it lists the
-     migrations that will run, the plugins that will no longer fit (their `shade` range or what they require), the data
-     migrations still open and the `contractAfter` marks that block. The order of an upgrade is written once, in
-     `kernel/upgrades/order.ts` (preflight, backup, core's migrations, the plugins' migrations, load, ready, data
-     migrations on the worker, rebuild, history row); the migrating container runs it through `upgradeInOrder`.
-7. **Installed plugins update on their own** (old 0044 point 7). A new plugin version is installed on the instances that
-   use it without a new image, in the same waves as SHADE's updates. Installs, updates and removals take effect after a
-   restart the admin asks for: every process that started before the request stops gracefully (point 13.3) and the
-   host's restart policy starts it again (`restart: unless-stopped` in the template). In development `pnpm dev` says
-   what to do instead.
-8. **Automation grows with the number of instances** (old 0017): a handful need the `stable` tag and a pull, which is
-   where SHADE is today; tens (to be built), a release script deploying in waves through the orchestrator adapter; many
-   (to be built), a page listing every instance's version, health and pinned state.
-9. **SHADE's own site has its own images**, in the shade-site repository
-    ([0016](0016-frontends-and-the-rendering-core.md)). Its runner image builds the client's site on start and on every
-    `POST :8081/rebuild` (the site's build hook, with a token) into a new folder, switches the `current` link in one
-    step, and serves it with Caddy; builds queue one at a time and the newest two are kept (old 0017, *Implemented*).
-10. **The small-server budget** (1–2 vCPU, 2 GB RAM), host-neutral:
-
-    | Process | Approx. memory |
-    | --- | --- |
-    | The host's own tools (on Coolify: its app, proxy, Postgres and Redis) | from a few MB (plain Docker) to 0.5–1 GB (Coolify) |
-    | Postgres for the instance | 100–250 MB |
-    | Redis for the instance | `maxmemory` 64 MB, the container capped at 128 MB (`deploy/compose.yml`); its use to be measured |
-    | API `admin` and `public`, or one `all` | ~85 MB each (old 0001); 77–81 MB measured for the bundle (old 0010); cap with `NODE_OPTIONS=--max-old-space-size` |
-    | API `worker` | to be measured; at least as an `admin` process, plus its processes' heaps, at most `SHADE_PROCESSES_MEMORY_MB` together (192 by default); SHADE's server code takes about 30 MB of each process's heap |
-    | Each untrusted plugin's workerd process | heap capped at `SANDBOX_MEMORY_MB` (128 by default) ([0011](0011-trusted-and-untrusted-plugins.md)) |
-    | Site `static` (Caddy) | ~20 MB |
-    | Site build on publish | 300–800 MB for a minute; can run in CI instead |
-
-    Old 0001 measured the bundled API at ~85 MB RSS after 1,500 requests (a Go equivalent: ~20–30 MB). Old 0013
-    measured the standalone bundle's working set at 77 MB idle and 81 MB under load (private memory 39 and 76 MB; the
-    one-app Nuxt build measured 47 and 88 MB private). Development runs `all`; an instance runs `admin`, `public`
-    and `worker` with Postgres and Redis, or, as the small profile (point 3), one `all` container (768 MB limit) with
-    Postgres and Redis.
+   **Until 0.1.0** (17 November 2026) no instance is live, so there is no data to protect: a schema change is a plain
+   generated migration, an old name is renamed in place with no alias, kept name or conversion of rows, nothing is
+   tested on data, and the history is squashed again just before 0.1.0; a database migrated by an earlier history is
+   refused with a message to reset it, never converted. Migration numbers cited from before 17 November 2026 name the
+   earlier history, in git. **From 0.1.0 on**, a release that converts data in place, renames, or moves tables between
+   owners is a hand-written migration tested on data, with its own answer in its record (a rollback script, or two
+   releases); its release notes say so and the operator switches maintenance on first (point 14.6).
+   6.1 **Data migrations, the "copy" of expand and contract** ([0002](0002-what-belongs-in-core.md) point 9.2;
+   "background tasks" in the admin). A release that changes how data is stored adds the new (expand), copies in the
+   background while both images work, switches reads, and removes the old a release later (contract), with no
+   maintenance mode:
+   - **A task** has an id, a whole-number version and one batch per call with a cursor. Core registers its own in code;
+     a trusted plugin declares them in its manifest, and an untrusted plugin with tasks is refused. No capability
+     needed.
+   - **Stored** one row per task in Postgres, with its state, cursor and progress; a done task keeps its row, so the
+     same version never runs twice.
+   - **Queued at start** on the worker for every task the database has not seen or holds at a lower version, which
+     starts again; an older image beside a newer one leaves a higher stored version alone.
+   - **A batch per job**, in one transaction with the task's row locked, so its writes and cursor are kept together; a
+     dead worker loses only that batch. A locked row or an older image's version hands the job back without counting the
+     try, as often as a rolling update takes; batches pause a second between them, so real work never waits.
+   - **Stopping** (point 13.3) rolls the batch back and gives the job back uncounted; it goes on from the same cursor.
+   - **Failing**: retried with backoff (4 more tries), then `failed` with its error. A plugin's task waits while the
+     plugin is off; uninstalling forgets its rows.
+   - **On Settings** (admins only): state, progress and error, with Pause, Resume and Retry, each audited. A failed task
+     counts against the required feature's health ([0003](0003-the-code-and-the-api.md) point 20.6) until retried.
+   - **Before the contract step.** A plugin's contracting version names the data migrations that must be done first,
+     signed into its package; installing it is refused until they are, and the API leaves it out at start as a backstop.
+     A first install has nothing to wait for. Core has no mark yet: a contracting release's notes say which tasks must
+     be done, checked on Settings first. Core ships no task yet; the first expanding release brings the first.
+   - **The plan and the order.** The upgrade plan is pure (migrations to run, plugins that no longer fit, tasks open,
+     marks that block), and the order of an upgrade is written once and run by the migrating container.
+7. **Installed plugins update on their own**, without a new image, in the same waves as SHADE's updates. Installs,
+   updates and removals take effect after a restart the admin asks for: every process stops gracefully (point 13.3) and
+   the host's restart policy starts it again.
+8. **Automation grows with the number of instances**: a handful need the `stable` tag and a pull, which is where SHADE
+   is today; tens (to be built), a release script deploying in waves through the orchestrator adapter; many (to be
+   built), a page listing every instance's version, health and pinned state. Release cadence is still to be decided.
+9. **SHADE's own site has its own images**, in its own repository ([0016](0016-frontends-and-the-rendering-core.md)):
+   the runner builds the site on start and on every call of its build hook (with a token) into a new folder, switches to
+   it in one step and serves it with Caddy; builds queue one at a time and the newest two are kept.
+10. **A small server is 1–2 vCPU and 2 GB RAM**, host-neutral: Postgres, Redis, the three API containers (about 85 MB
+    each) or one `all`, the sandbox, the site and its build fit, with each container capped. The budget per process is
+    in `deploy/README.md`.
 11. **Isolation stays inside the container.** Real cgroups, or a container per untrusted plugin, need privileges a
-    hosted container lacks (old 0040 section 1). Untrusted plugins get heap caps and a watchdog instead
+    hosted container lacks; untrusted plugins get heap caps and a watchdog instead
     ([0011](0011-trusted-and-untrusted-plugins.md)). A client service (0006 point 2) is the admin's choice, never the
     plugin's.
 12. **Scaling.** One instance may run several `admin`, `public` and `worker` containers behind a load balancer, with one
-    Postgres primary (with managed failover where the host offers it), one Redis, and S3 for files. This is supported:
-    - every container is stateless; what processes share goes through Postgres and Redis
-      ([0007](0007-postgres-and-redis.md)); one-at-a-time work holds a lease;
-    - **S3 is required for files once an instance runs more than one container**: a local volume is seen by one
-      container only ([0008](0008-content.md));
+    Postgres primary (managed failover where offered), one Redis, and S3 for files:
+    - every container is stateless; what they share goes through Postgres and Redis, and one-at-a-time work holds a
+      lease;
+    - **S3 is required once an instance runs more than one container**: a local volume is seen by one only
+      ([0008](0008-content.md));
     - with two or more `public` containers, a host that replaces one at a time updates without a gap (point 13.5);
-    - (when a client asks) read replicas for the content API, with care for reading one's own writes (a publish
-      followed by a build must read what it published);
-    - still one client per instance: a bigger client gets more containers, never a share of another's. A client who
-      wants more than one instance for a reason of their own follows point 16.
-13. **Readiness and graceful shutdown**, the same on every container role.
-    - **13.1 Two health answers.** `GET /health/live` answers `{ ok: true, role }` and checks nothing outside the
-      process, so a database or Redis outage never makes a container restart. (to be built) It also says when the
-      event loop is stuck. `GET /health` is the readiness answer, the one the image's `HEALTHCHECK`, the template's
-      `depends_on` and the host's proxy call: `{ ok, role, checks: { redis, database, started, migrations, running,
-      maintenance } }`, each `up` or `down` (`maintenance` `on` or `off`), 200 only when every check is up, else 503.
-      `database` means Postgres answers `select 1` within a second; `started` that start-up is done, which covers the
-      plugins and the content model; `running` that the container is not stopping. `maintenance` never makes it 503
-      (point 14.9). The body names checks and statuses only, never an address or an error's text. The Redis and
-      Postgres answers are kept for 2 seconds once start-up is done (`apps/api/src/bootstrap/readiness.ts`), so a
-      stream of probes costs one round of checks; the rest are read fresh from the container's lifecycle
-      (`bootstrap/lifecycle.ts`). There is no files check: it would write to the storage on every probe. The server
-      listens before start-up and, until start-up is done, answers only the two health checks, and 503
-      `api.errors.starting` with `Retry-After: 5` to everything else. The admin also asks whether a worker's heartbeat
-      came in (`GET /api/health/worker`).
-    - **13.2 Migrations are checked, not assumed.** `pendingMigrations` (`kernel/upgrades/migrations.ts`) compares a
-      drizzle journal (`<MIGRATIONS_DIR>/meta/_journal.json`, a plugin's `db.migrationsFolder`) with the `created_at`
-      values in its history table (`drizzle.__drizzle_migrations`, a plugin's `drizzle.__drizzle_migrations_<name>`); a
-      missing table means all are missing. Every container that does not migrate
-      itself (`public`, `worker`, and `admin` or `all` without `MIGRATE_ON_START`) waits in start-up
-      (`waitForMigrations`): not ready, checking every 5 seconds, for at most `SHADE_MIGRATION_WAIT_MS` (5 minutes by
-      default), then it stops with an error naming the first missing migration. It waits for core's first, which the
-      admin applies before anything else, then, once it has read its plugins, for theirs (`waitForMigrations`,
-      `bootstrap/migrations.ts`), so it never loads a plugin whose tables are not there yet. An older image on a newer
-      database is ready: releases only add (point 6).
-    - **13.3 Graceful shutdown** (`bootstrap/shutdown.ts`; on SIGTERM, SIGINT and a restart the admin asked for),
-      within one deadline, `SHADE_STOP_GRACE_MS` (30 seconds by default, under the container's stop grace):
-      1. readiness turns 503 at once, so a proxy that probes stops sending new requests;
-      2. the server stops accepting connections and closes idle keep-alive ones, at once and again every 250 ms;
-         requests in flight run on until they finish or the deadline comes;
-      3. open live streams end with a `reconnect` event (`retry: 500`, `endLiveStreams`), so pages open a new stream on
-         another container at once;
-      4. in parallel the role's work stops: the heartbeat, the scheduler (runs in progress get the deadline less 5
-         seconds, then are aborted and rolled back), the queue consumer (it stops claiming and waits for its jobs) and
-         the processes (each its stop timeout, at most 30 seconds), leases given back as each run or process ends
-         (`shade/kernel/coordination/leases.ts`). A queued job not done by the deadline less 5 seconds has its signal
-         aborted and is given back to its queue at once, the try not counted (`QueueConsumer.stop`, the queue port's
-         `release`), rather than waiting for its claim to run out (`QUEUE_VISIBILITY_MS`, 60 seconds);
-      5. (to be built) thread tasks in flight get the deadline, then their thread is terminated and the caller gets
-         `UNAVAILABLE`; today they end with the process;
-      6. last, the runtime closes (followers, sandbox, a pending rebuild fired, Redis, the database) and the process
-         exits 0. At the deadline it logs what was still running (`requests in flight`, `background work`), closes the
-         remaining connections and exits 1. A second signal does nothing. A signal during start-up ends the wait for
-         migrations and closes the runtime without an error.
-    - **13.4 The deploy template follows.** Every API container gets `stop_grace_period: 40s` (the shared `x-api`
-      block); the image's `HEALTHCHECK` calls `/health` every 30 seconds after a 15-second start period; `public` and
-      `worker` wait for the admin's health (`depends_on: admin: condition: service_healthy`), and point 13.2 covers
-      hosts that start them differently.
-    - **13.5 Rolling updates where the host offers them.** With two or more `public` containers (point 12) a host that
-      replaces one container at a time, waiting for readiness, updates without a gap: the admin first (it migrates),
-      then the others. Docker Compose recreates each service's containers on `up`, and Coolify, as far as its
-      documentation goes, does not roll a Docker Compose resource; there an update is a short restart (seconds), which
-      points 13.1 to 13.3 keep clean: no request is cut, a page reconnects its live stream. An instance on
-      Coolify may keep one compose resource and accept that restart. The docs (*Run SHADE*) say so, and how to
-      get rolling updates (separate resources per container role, or more than one `public` behind the proxy). No
-      host-specific code.
-14. **Maintenance mode.** A way to close an instance on purpose, for a release that converts data in place, a large
-    import, or the check after a restore, while visitors get a clear answer and admins can still work. The code is
-    described in `shade/features/settings/README.md`.
-    - **14.1 One state, two ways in.**
-      - **The switch** (`maintenance` on or off, with an optional message) is one row in the table `maintenance`,
-        owned by `settings` (`features/settings/server/maintenance.ts`), audited (`maintenance.on`, `maintenance.off`;
-        a new message while it is on is audited as `maintenance.on` too) and announced on the `maintenance` channel.
-        Every container follows it (`kernel/maintenance.ts`), and re-reads it every 5 seconds as the untrusted plugins'
-        switch is (`UNTRUSTED_SWITCH_REREAD_MS`), so a lost message costs seconds, not a minute. The message is plain
-        text: one line, at most 200 characters, no control characters and no angle brackets.
-      - **`SHADE_MAINTENANCE=true`** in a container's environment, for when the database cannot be used (a restore, a
-        broken database). The container skips start-up and metrics: no database, no Redis, no plugins. It answers the
-        always-open routes and the admin's files and refuses everything else, admins included. It is read only in
-        `apps/api/src/config.ts`.
-    - **14.2 What each sees while it is on.** One app-wide middleware, next to the start-up gate
-      (`apps/api/src/http/middleware/maintenance.ts`), plus two places that need what it cannot know yet.
-      - **Visitors on a static frontend**: the pages, which are files. A form, a checkout or an island gets the user
-        API's answer below; the islands' runtime gives the status `closed` (`CALL_ROUTE_STATUSES`,
-        `SEND_FORM_STATUSES`), so a page shows its own "back soon" text. The admin's message is in the answer
-        (`error.params.message`; `ShadeApiError.key` and `isMaintenance` in the read client), not put in a page's
-        state.
-      - **The user API** (`/api/v1/user/*`, plugins' public and user routes, payment webhooks): 503 `UNAVAILABLE`,
-        key `api.errors.maintenance`, `Retry-After: 120`, and the admin's message, refused after CORS so a page reads
-        it and its preflight is answered. Nothing goes to the error log. A payment provider retries its webhook. Open
-        live streams and plugin sockets ([0014](0014-one-event-bus-and-realtime.md) point 15) end with a `reconnect`
-        event and new ones are refused. Signed-in users stay signed in.
-      - **The content API** (`/api/v1/content`): reads keep answering, so a frontend that renders per request stays
-        up and a build can still run; writes are refused. Rebuilds are held: no build hook is called while on, and
-        one rebuild is asked when it turns off if any was asked meanwhile, per container.
-      - **The admin**: team members with `maintenance.manage` sign in and work as usual, under a banner "Maintenance
-        mode is on" with the switch, who switched it and since when. Every other team member gets a "back soon"
-        screen with the message (`/maintenance`), at sign-in too: signed out, `/api/auth/me` still says 401 and every
-        sign-in route stays open; once the session is read, the team's API refuses them. API tokens, the data API and
-        MCP are refused like the user API.
-      - **Always open**: `/health`, `/health/live`, `/.well-known/security.txt`, `/api/v1/openapi.json`, and the
-        admin's own files and reading uploads, so the admin can load and show its screens.
-    - **14.3 Who gets in.** Team members whose role has the action `maintenance.manage`, which only the admin role
-      has: never a custom role's, a plugin's, an automation token's or MCP's. No user.
-    - **14.4 On and off.** An admin switches it in the admin (Settings) or with the console command
-      `node console/maintenance.mjs on|off [--message <text>]` (`apps/api/src/console/maintenance.ts`, audited as
-      `system: maintenance`; it needs `DATABASE_URL`, and `REDIS_URL` only to announce). The command is the way back
-      when the admin cannot be reached. With `SHADE_MAINTENANCE=true` the environment wins: the container is in
-      maintenance whatever the row says, until it is restarted without it. Switching it on does not ask for signing in
-      again: it is undone in one click and audited.
-    - **14.5 Restore leaves it on.** `restore --replace` asks Redis for the worker heartbeat first and refuses while
-      one is younger than two minutes; it refuses too when Redis cannot be asked, unless the operator adds
-      `--worker-stopped` (they stopped every worker by hand), and a fresh heartbeat refuses whatever the flag says.
-      After the restore's comparison with the manifest, also when it finds a difference, the command switches
-      maintenance on in the restored database, as `system: restore`, and says so beside the erasures to redo. The
-      instance then starts closed: an admin signs in, redoes the erasures, checks, and switches it off. The docs'
-      restore steps: set `SHADE_MAINTENANCE=true` on `admin` and `public`, stop the worker, restore, remove the
-      variable, start everything.
-    - **14.6 Migrations do not switch it.** The start-up gate already answers 503 while they run (point 13.1). A
-      release that converts data in place says so in its release notes, and the operator switches maintenance on
-      before pulling it.
-    - **14.7 Across containers.** `admin` and `public` gate requests; requests in flight when it turns on finish. The
-      worker keeps its heartbeat and `/health`, so the admin's "Background work is not running" error does not fire,
-      and pauses the rest (16.8).
-    - **14.8 Background work.** While on, the queue consumer claims nothing and jobs stay in their queue, as for a
-      feature that is off; schedules skip their due times (plugins' runs are lost, not caught up; core's backup looks
-      every 5 minutes, so it catches up on its own); processes are wanted by none (`wantedProcesses`), so the
-      supervisor stops them as at shutdown, leases given back, and starts them again when it ends. The outbox keeps
-      filling the queues. Thread tasks run only inside requests, which are refused.
-    - **14.9 Health.** `/health` keeps answering 200 when the container is otherwise ready, with
-      `checks.maintenance: 'on'`, so a proxy that probes it keeps routing visitors to SHADE's own 503 instead of its
-      error page. With `SHADE_MAINTENANCE=true` it leaves out the `redis` and `database` checks, which that container
-      does not use. Update waves (point 5) read the field.
-15. **Usage limits per instance.** The code is described in `shade/features/limits/README.md`.
-    - **15.1 Limits are the operator's, in the environment.** Each is an env var, read in `apps/api/src/config.ts` (a
-      whole number from 1, or empty) and handed to core at start in every container role (`setLimits`); empty means
-      no limit, and nothing stores or writes them:
-      - `SHADE_LIMIT_STORAGE_MB`: media (originals and variants) plus plugins' private files;
-      - `SHADE_LIMIT_DATABASE_MB`: the database's size, as Postgres reports it (`pg_database_size`);
-      - `SHADE_LIMIT_ENTRIES`: entries in every collection, plugins' own included;
-      - `SHADE_LIMIT_TEAM_MEMBERS`: active team members (API tokens are not team members and do not count);
-      - `SHADE_LIMIT_USERS`: users;
-      - `SHADE_LIMIT_EMAILS_PER_DAY`: emails sent, per day in the site's time zone;
-      - `SHADE_LIMIT_QUEUED_JOBS`: jobs waiting or running;
-      - `SHADE_LIMIT_API_REQUESTS_PER_MONTH`: requests to the content API and the user API, counted only (17.5).
-      No admin screen, setting or token raises a limit. The admin only reads them.
-    - **15.2 They are not licence keys.** Nothing is signed, nothing calls home, nothing names a plan or a seller. A
-      limit is a number the server's environment holds; whoever runs the server can change or remove it, and a client
-      who leaves ([0001](0001-what-shade-is.md) point 7) runs without any. The code stays Apache-2.0 with no limit
-      built into it.
-    - **15.3 Kv keeps its quotas.** Plugins' kv quotas ([0013](0013-capabilities-shade-gives-plugins.md) point 14) and
-      private files' `maxBytes` ([0013](0013-capabilities-shade-gives-plugins.md) point 17) stay per plugin and stay what the admin agreed to. Kv counts toward the
-      database size; private files toward storage as well as their plugin's `maxBytes`.
-    - **15.4 At the limit, new things are refused; nothing is ever deleted.** The refusal is a `CONFLICT` with a key
-      (`limits.errors.<limit>`, [0003](0003-the-code-and-the-api.md) point 19), whose text names the limit and says "Ask
-      whoever runs your server to raise it".
-      - Storage: new media uploads (originals and variants), a replaced or cropped file (only what it grows by) and
-        private files (only what a replacement grows by) are refused.
-      - Database size: what the team creates is refused (entries, media, team members), by the team's roles (`admin`,
-        `editor` with its custom roles, `ai`, and their tokens) through `assertTeamRoom`. Plugins, services, the
-        system and visitors go on (form submissions, orders, sign-ups under the users limit), so a full database never
-        loses a customer's order.
-      - Entries, team members, users: creating one more is refused. A sign-up on a frontend gets the key, so the site
-        can say so: Better Auth's `databaseHooks.user.create.before` refuses with 409 (`LIMIT_USERS`), since with a
-        403 Better Auth answers its made-up success for an address already taken.
-      - Emails: an email over the day's limit is logged as `limited` in `email_log` and not sent
-        (`SendEmailResult.limited`; a planned `notify` ends `skipped` with `limited`). Exempt: mail with a link and
-        core's own sources `alerts`, `test`, `invitation`, `password-reset`, `email-change`, `user-accounts`, `backups`
-        and `plugins` (the plugins' approval mail), never a plugin's own mail.
-      - Queued jobs: a plugin's `enqueueJob` is refused. Core's own jobs (form deliveries, email, search, webhooks)
-        count toward the limit but are not refused, which would lose a visitor's submission. Jobs already waiting run.
-      Reading, editing, publishing and deleting always work. Deleting is how a client makes room. A limit lowered below
-      what an instance already has refuses only what is new. There is no grace above 100%: the warning at 80% is the
-      grace.
-    - **15.5 API requests are counted, never refused.** Refusing a site's visitors would take a client's site down for
-      a number. `countRequests()` (`apps/api/src/http/middleware/usage.ts`) adds one `hit` per request on the content
-      API and the user API to a Redis counter per UTC hour (`<REDIS_PREFIX>usage:requests:<hour>`, kept 3 hours). The
-      snapshot (17.6) writes each hour's count as a row (the larger count kept, so taking it twice never counts twice)
-      and keeps 62 days; the month is those rows added up, by UTC month. Over the limit it warns and alerts only. The
-      rate limits stay what stops a flood.
-    - **15.6 Counted cheaply.** No full scan on a request. A new part, `features/limits` (not `features/references`, the
-      "who uses this?" registries, called `usage` until 15 November 2026): each part that owns what is counted registers its count
-      (`registerUsageCount(limit, part, count)` in a `limit-counts.ts` of media, files, entries, team, users, email and
-      queue) and asks `assertRoom(db, limit, adding)` before it writes.
-      - Exact, in the write's transaction under an advisory lock per limit (`pg_advisory_xact_lock`): storage (a `sum`
-        over `media` and `plugin_files`, with the write's own bytes added), team members and users (a `count` on an
-        index). The users limit is counted again, under its lock, once the new user is in the table, so two sign-ups
-        cannot both take the last room.
-      - From a snapshot, the core schedule `limits.snapshot`, every 5 minutes on the worker, into one small table
-        (`limit_usage`): the database size, entries (over every collection's main table), emails today (in the site's
-        time zone, as `sent`, `retrying`, `bounced` or `complained`), queued jobs (`queue_outbox` on its partial
-        index) and API requests. A check against the snapshot may let a few minutes' worth past the limit; that is
-        accepted. A snapshot older than two rounds (10 minutes), or taken before email's day began, is not trusted:
-        the limit is counted live until the next one.
-    - **15.7 Warn at 80%.** At 80% and at 100% of any limit the admin shows a banner (`LimitsBanner`, on every screen,
-      asked every 5 minutes) to team members who may read settings, and the alert rule `limits`
-      ([0018](0018-errors-alerts-and-security-testing.md) point 7) raises an alert once per limit and level per day,
-      marked in `limit_usage`. A level raised that day is not raised again, nor 80% after 100%, however often the use
-      moves between them.
-    - **15.8 The operator sees it too.** The metrics ([0018](0018-errors-alerts-and-security-testing.md) point 11.4) have the gauges
-      `shade_limit_used` and `shade_limit_max` (label `limit`; the maximum only where one is set), from the worker, so
-      the operator watches every instance without being an admin of any.
-    - **15.9 A Usage card on Settings** (`UsageCard`, `#usage`, in the settings search too), from
-      `GET /api/settings/usage` (`settings.read`, an automation token with it too): each limit as used, its maximum and
-      a bar; "No limit" where none is set; when the snapshot was taken. Text: "Set by whoever runs your server." No
-      button.
-    - **15.10 Left to Docker, Coolify and the bucket:** CPU, memory and processes (the template's limits, point 10),
-      disk quotas on volumes where the host's filesystem has them, a bucket's own quota with `STORAGE_DRIVER=s3`, and
-      services' limits (0006 point 2.2). SHADE does not measure what the host already limits better.
-16. **One client, several instances** (when a client asks). Nothing is built, and nothing needs to be until a client
-    asks: it is written down so the first client who outgrows one instance meets a plan, not a redesign.
-    - **16.1 One instance first.** A client gets one instance and grows it up before out: more containers (point 12),
-      the append-only tables partitioned by month (a record of its own, written when the load test on the staging
-      instance shows the need), then read replicas for the content API. Several instances are for a reason the client
-      has, not a default.
-    - **16.2 Three shapes, each with what it needs:**
-      - **Separate instances** (per brand, country or site): supported today, nothing new. Each has its own team,
-        users, content, backups and updates. Content moves between them by the export and import of
-        [0007](0007-postgres-and-redis.md) point 11, or by a small sync over the content
-        API with a read token.
-      - **One workload apart**: the way to scale out. One plugin's workload (the analytics plugin's events, say) runs
-        on an instance of its own with its own Postgres; the other instances reach it through a link (18.3). Needs the
-        links and nothing else.
-      - **Split by function** (a shop, a site and appointments, each its own instance, used as one system): allowed
-        only once 18.4 to 18.6 are built, and only through links. 18.7 says how it would work.
-    - **16.3 Linked instances.** A new, small concept, the base of the last two shapes:
-      - An admin of each side adds the other on a new **Linked instances** screen: its address, and a token the other
-        side made for this link. A link holds two tokens, one each way, each with only the actions the link needs (a
-        content read, a webhook subscription, the privacy calls of 18.6), sealed with the vault.
-      - Each side lists its links, when each was last used and what it may do. Adding, changing and removing a link
-        is audited and emailed to every admin, and needs signing in again ([0010](0010-permissions.md)),
-        so a link is as strong as a plugin approval.
-      - Events cross a link as SHADE's signed webhooks; reads cross it as API calls with the link's token. Nothing
-        reads another instance's database.
-      - A link names the SHADE version range both sides support; the screen warns when one side leaves it.
-      - Both sides must be the same client's. SHADE cannot check that; the operator does, and the docs say so.
-    - **16.4 References across instances** use one format, `shade://<instance address>/<collection or kind>/<id>`,
-      stored as a plain value with no foreign key. A reference field may point at a linked instance. Because nothing
-      stops the other side from deleting the target, each side checks its references on a schedule and lists the
-      dangling ones on the screen, as the media "who uses this?" check does inside one instance; it never deletes
-      anything on its own. The address changes only when an instance moves, and the docs say how to update references
-      then.
-    - **16.5 Signing in across instances, per link and only when chosen.**
-      - **Users (customers):** off by default. A client who wants one customer account across two instances turns it
-        on for that link: one instance becomes the sign-in provider (OpenID Connect) and the other trusts it for users
-        only. A client who wants separate accounts per brand leaves it off. Users keep their roles per instance; the
-        provider only says who someone is.
-      - **The team:** stays per instance (18.8). A client who already has its own identity provider (Microsoft Entra
-        ID, Google Workspace) may later use it for the team on every instance, through a generic OpenID Connect
-        sign-in, a record of its own; SHADE instances never act as the team's provider for each other.
-    - **16.6 Privacy across instances.** A request to find, export or erase a person
-      ([0017](0017-privacy-and-the-european-market.md)) on an instance with links offers to run on every linked
-      instance as well. Each side runs it itself, with its own checks, and answers with what it found or did; the
-      instance that started it shows one report. A linked instance that cannot be reached is named in the report, and
-      the request stays open for it.
-    - **16.7 Split by function, if it is ever used**, works like this:
-      - The frontend reads each instance's content API. Customers sign in at the provider instance (18.5) and every
-        instance accepts that sign-in.
-      - Entries point at each other with 18.4's references: an order names a product on the shop instance and a page
-        on the site instance.
-      - Work that touches two instances is an event, never a shared transaction: the shop sends `order.paid`, the
-        appointments instance books the slot. Each receiver handles the same event twice without harm (it keeps the
-        ids of the events it applied), and an event that arrives late is applied in order of its time.
-      - Each instance is backed up and restored alone. After a restore, the restored side asks its links to send again
-        the events from the time of the backup on. That needs each side to keep the events it sent for as long as
-        backups are kept ([0007](0007-postgres-and-redis.md) point 9's retention), which
-        the queue ([0007](0007-postgres-and-redis.md) point 8) does not do today: built
-        with this shape.
-      - Each team signs in to its own instance; a person in two teams has two team accounts (18.5).
-    - **16.8 Why the team does not share a sign-in between instances.** One sign-in for a team member across instances
-      means:
-      - **A larger blast radius.** One stolen password, session or second factor opens every instance, not one.
-      - **One instance that must never fall.** If the provider instance is down or compromised, nobody can sign in to
-        any instance, or an attacker can sign in to all of them. Each instance would need a local admin account kept
-        for emergencies, which is a second way in to guard.
-      - **Tokens that must not travel.** Every instance must check that a token was made for it (issuer and audience),
-        or a token from one instance works on another.
-      - **Roles that must stay local.** The provider may say who someone is, never what they may do: an admin on one
-        instance must not become an admin on another. Each instance keeps its own roles and `can()`.
-      - **Signing in again must still mean it.** `confirmIdentity` ([0010](0010-permissions.md))
-        guards plugin approval, backup downloads and exports; across a provider it has to ask the provider for a fresh
-        second factor and check that it got one.
-      - **Handover gets harder.** A client who leaves takes instances that depend on a provider they must also take,
-        or replace.
-      One place to switch off a leaving team member is the one real gain, and a client's own Entra ID or Google
-      Workspace gives it without SHADE becoming the provider (18.5).
+    - (when a client asks) read replicas for the content API, reading one's own writes (a build reads what it
+      published);
+    - still one client per instance: a bigger client gets more containers, never a share of another's (point 16).
+13. **Readiness and graceful shutdown**, the same on every container role. Before this, the health answer said only that
+    the process listened, and a stop cut requests and live streams in flight.
+    - **13.1 Two health answers.** Liveness checks nothing outside the process, so a database or Redis outage never
+      restarts a container; (to be built) it also says when the event loop is stuck. Readiness, the one the image, the
+      template and proxies call, is ready only when Redis, the database, start-up, the migrations and a running
+      container all are; maintenance never makes it unready (point 14.9). It names checks only, never an address or an
+      error, and keeps outside answers for 2 seconds. There is no files check: it would write to storage on every probe.
+      Until start-up is done the server answers only the health checks.
+    - **13.2 Migrations are checked, not assumed.** Every container that does not migrate itself waits in start-up, not
+      ready, for core's migrations and then its plugins', up to 5 minutes, then stops naming the first one missing. An
+      older image on a newer database is ready: releases only add (point 6).
+    - **13.3 Graceful shutdown**, on a stop signal or a restart the admin asked for, within one deadline (30 seconds):
+      1. readiness turns unready at once, so a proxy stops sending requests;
+      2. no new connections; idle ones close, and requests in flight run until done or the deadline;
+      3. open live streams end with a reconnect, so pages reconnect to another container at once;
+      4. background work stops: schedule runs and queued jobs get the deadline, then are aborted, rolled back and given
+         back uncounted; processes get their stop timeout; leases are given back as each ends;
+      5. (to be built) thread tasks in flight get the deadline, then their thread ends; today they end with the process;
+      6. the runtime closes and the process exits 0; at the deadline it logs what still ran and exits 1. A second signal
+         does nothing; a signal during start-up ends the wait cleanly.
+    - **13.4 The deploy template follows**: a stop grace over the deadline, the image's health check on readiness, and
+      `public` and `worker` waiting for the admin's health. (to be built) The deploy smoke run also stops an API
+      container under load and checks that no request failed.
+    - **13.5 Rolling updates where the host offers them**: with two or more `public` containers, the admin first, then
+      the others. Where the host does not roll (Docker Compose, Coolify's compose resources), an update is a restart of
+      seconds that points 13.1 to 13.3 keep clean; the docs say how to get rolling updates. No host-specific code.
+14. **Maintenance mode**: closing an instance on purpose, for a data conversion, a large import or the check after a
+    restore, so visitors get a clear "back soon" instead of a proxy's error page and admins can still work. It reuses
+    the feature switch's gates ([0003](0003-the-code-and-the-api.md) point 20.5).
+    - **14.1 One state, two ways in.** The switch, with an optional plain-text message (one line, 200 characters), is
+      one row, audited and announced; every container follows it and re-reads it every 5 seconds. An environment
+      variable closes a container that cannot use its database (a restore, a broken database): it starts nothing and
+      refuses everything but the always-open routes and the admin's files, admins included.
+    - **14.2 What each sees while it is on.** Static pages stay up; forms, checkout and islands get a refusal naming
+      maintenance with the admin's message, so a page shows its own text. The user API answers 503 with a retry time,
+      nothing logged, and a payment provider retries its webhook; live streams reconnect and new ones are refused;
+      signed-in users stay signed in. The content API keeps its reads and refuses writes; rebuilds wait until it ends.
+      Team members allowed in work under a banner; the rest of the team sees "back soon"; tokens, the data API and MCP
+      are refused. Always open: the health checks, `security.txt`, the OpenAPI document and the admin's own files and
+      uploads.
+    - **14.3 Who gets in.** Only the admin role: never a custom role, a plugin, a token or MCP; no user.
+    - **14.4 On and off**, in Settings or with a console command, which is the way back when the admin cannot be
+      reached. The environment variable wins over the row until the container restarts without it. Switching it on asks
+      for no new sign-in: it is undone in one click and audited.
+    - **14.5 Restore leaves it on.** A replacing restore refuses while a worker heartbeat is fresh, or while Redis
+      cannot be asked unless the operator says every worker is stopped; a fresh heartbeat refuses whatever they say.
+      After it, the restored database is in maintenance, so an admin redoes the erasures and checks before switching it
+      off.
+    - **14.6 Migrations do not switch it**: the start-up gate covers them (point 13.1); a release that converts data in
+      place says so and the operator switches it on first.
+    - **14.7 Across containers.** `admin` and `public` gate requests and let those in flight finish. The worker keeps
+      its heartbeat and health, so its error does not fire, and pauses the rest (14.8).
+    - **14.8 Background work.** The queue claims nothing and jobs wait; schedules skip their due times (plugins' runs
+      are lost, so a plugin that must not miss one checks what it missed; core's backup catches up); processes stop and
+      start again after. Thread tasks run only in requests, which are refused.
+    - **14.9 Health.** Readiness stays ready, marked as in maintenance, so a proxy keeps routing visitors to SHADE's own
+      503; the environment variable's mode leaves out the database and Redis. Update waves (point 5) read the mark.
+15. **Usage limits per instance**, so an operator who hosts several instances on one server can protect them from each
+    other and sell plans. Before this, nothing limited what an instance stores or sends in total.
+    - **15.1 Limits are the operator's, in the environment**, a whole number or empty for none, never stored: storage,
+      database size, entries, active team members (tokens do not count), users, emails per day (in the site's time
+      zone), queued jobs, and API requests per month (counted only, 15.5). No screen, setting or token raises one.
+    - **15.2 They are not licence keys.** Nothing is signed, calls home or names a plan or seller; whoever runs the
+      server changes them, and a client who leaves ([0001](0001-what-shade-is.md) point 7) runs without any.
+    - **15.3 Kv keeps its quotas.** Plugins' kv quotas and private files' size stay per plugin
+      ([0013](0013-capabilities-shade-gives-plugins.md) points 14 and 17); kv counts toward the database size, private
+      files toward storage too.
+    - **15.4 At the limit, new things are refused; nothing is ever deleted.** The refusal names the limit and says to
+      ask whoever runs the server ([0003](0003-the-code-and-the-api.md) point 19). Storage refuses new uploads and
+      growth; the database size refuses only the team's creations, never visitors, plugins or the system, so no order is
+      lost; entries, team members and users refuse one more, a sign-up with a key the site can show; emails over the day
+      are logged and not sent, except SHADE's own account, security and alert mail and mail with a link; a plugin's new
+      job is refused, core's never, and jobs already waiting run. Reading, editing, publishing and deleting always work,
+      and deleting makes room. A limit lowered below what is there refuses only what is new; no grace above 100%.
+    - **15.5 API requests are counted, never refused**: refusing would take a client's site down for a number. They are
+      counted per hour in Redis, kept 62 days, and warn only; the rate limits stop floods.
+    - **15.6 Counted cheaply**, never a full scan on a request: each part that owns a count registers it with the limits
+      part. Storage, team members and users are exact, under a lock per limit in the write's transaction; the rest come
+      from a snapshot every 5 minutes, which may let a few minutes' worth past and is counted live once stale.
+    - **15.7 Warn at 80%.** At 80% and 100% the admin shows a banner to those who may read settings, and an alert is
+      raised once per limit and level a day ([0018](0018-errors-alerts-and-security-testing.md) point 7).
+    - **15.8 The operator sees it too**, in the metrics ([0018](0018-errors-alerts-and-security-testing.md) point 11.4),
+      without being an admin of any instance.
+    - **15.9 A Usage card on Settings**: each limit used, its maximum or "No limit", and when it was counted. "Set by
+      whoever runs your server." No button.
+    - **15.10 Left to Docker, the host and the bucket**: CPU, memory, processes (the template's limits), disk quotas, a
+      bucket's quota and services' limits (0006 point 2.2). SHADE does not measure what the host limits better.
+16. **One client, several instances** (when a client asks). Nothing is built until a client asks; it is written down so
+    the first client who outgrows one instance meets a plan, not a redesign. One Postgres primary, never sharded, is the
+    one limit that does not move, and no small or medium business is near it; raw event data is the likely exception.
+    - **16.1 One instance first**: grow up before out: more containers (point 12), partitioning append-only tables (a
+      record of its own, when the load test shows the need), then read replicas.
+    - **16.2 Three shapes.** **Separate instances** (per brand, country or site), each standing alone, are supported
+      today; content moves by export and import ([0007](0007-postgres-and-redis.md) point 11) or a sync over the content
+      API with a read token. **One workload apart** (a plugin's events on an instance of its own Postgres), the way to
+      scale out, needs only links (16.3): a screen, sealed link tokens and webhook subscriptions across a link. **Split
+      by function** (a shop, a site and appointments used as one system) is allowed only once 16.4 to 16.6 are built
+      (references and their check, shared users per link, privacy across links), and only through links, with events
+      that tolerate being sent twice; 16.7 says how. Several instances stay one client's; one never holds several.
+    - **16.3 Linked instances.** A new, small concept, the base of the last two shapes. An admin on each side adds the
+      other on a **Linked instances** screen with its address and a token that side made: two tokens, one each way, each
+      with only the link's actions (a content read, a webhook subscription, the privacy calls of 16.6), sealed with the
+      vault. Each side lists its links, their last use and what each may do; adding, changing and removing one is
+      audited, emailed to every admin and needs signing in again ([0010](0010-permissions.md)), so a link is as strong
+      as a plugin approval. Events cross as SHADE's signed webhooks, reads as API calls with the link's token; nothing
+      reads another's database. A link names the SHADE version range both support, and the screen warns when one side
+      leaves it. Both sides must be the same client's: SHADE cannot check that, so the operator does, and the docs say
+      so.
+    - **16.4 References across instances** use one format, `shade://<instance address>/<collection or kind>/<id>`, a
+      plain value with no foreign key; a reference field may point at a linked instance. Each side checks them on a
+      schedule and lists the dangling ones, as the media "who uses this?" check does, never deleting anything itself.
+      The address changes only when an instance moves, and the docs say how to update references then.
+    - **16.5 Signing in across instances, per link and only when chosen.** Users: off by default; a client who wants one
+      customer account across two instances turns it on for that link, and one instance becomes the OpenID Connect
+      provider the other trusts for users only; separate accounts per brand leave it off. Roles stay per instance: the
+      provider only says who someone is. The team stays per instance (16.8); a client's own identity provider (Microsoft
+      Entra ID, Google Workspace) may later sign the team in on every instance through a generic OpenID Connect sign-in,
+      a record of its own. SHADE instances never act as the team's provider for each other.
+    - **16.6 Privacy across instances.** A find, export or erase ([0017](0017-privacy-and-the-european-market.md)) on an
+      instance with links offers to run on every linked instance; each runs it itself with its own checks, the instance
+      that started it shows one report, and one that cannot be reached is named and keeps the request open.
+    - **16.7 Split by function, if it is ever used**: the frontend reads each instance's content API, and customers sign
+      in at the provider instance (16.5). Entries point at each other with 16.4's references. Work that touches two
+      instances is an event, never a shared transaction: each receiver handles the same event twice without harm (it
+      keeps the ids it applied) and applies late events in order of their time. Each instance is backed up and restored
+      alone, then asks its links to resend the events since the backup, so each keeps what it sent as long as backups
+      are kept ([0007](0007-postgres-and-redis.md) point 9), which the queue ([0007](0007-postgres-and-redis.md) point
+      8) does not do today: built with this shape. Each team signs in to its own instance; a person in two teams has two
+      team accounts (16.5).
+    - **16.8 Why the team does not share a sign-in between instances**: one stolen password, session or second factor
+      would open every instance; the provider instance must never fall, or nobody signs in anywhere (or an attacker
+      everywhere), and each instance would keep an emergency admin as a second way in; every instance must check a
+      token's issuer and audience; the provider may say who someone is, never what they may do, so roles and `can()`
+      stay local; signing in again (plugin approval, backup downloads, exports; [0010](0010-permissions.md)) would have
+      to ask the provider for a fresh second factor; and a client who leaves must take or replace the provider. The one
+      gain, one place to switch off a leaving team member, comes from the client's own identity provider (16.5).
 
 ## Rejected alternatives
-- **Many client instances sharing one server, database or process** (old 0005, old 0001 *Revisit*). Clean ownership and
-  handover need one instance per client; no cross-client access bugs by construction; backups, restores and deletion per
-  client. Several instances may share a server's hardware (point 15); never a database or a process.
-- **Multi-tenant instances** (several clients in one instance, told apart by a tenant id). The same reasons: every query
-  would need the tenant, one bug would show one client's data to another, and backups, exports and deletion per client
-  would be partial.
-- **Sharding one client's database.** Each client already has its own database; splitting it would break transactions
-  and references (foreign keys, the references registry, privacy's find and erase across core and plugins) for a size no
-  client of small or medium companies reaches.
-- **One Coolify app built per client from GitHub** (old 0017 context). It tied updates to GitHub and built the same code
-  once per client.
-- **Client repositories or branches.** Every client runs the same tested image.
-- **A Coolify-only setup in core.** A client who leaves, or a developer who takes over, must be able to run the image
-  anywhere Docker runs.
-- **Background work falling back to the `admin` container role** when no worker runs. Two places to run the same work,
-  and a fallback hides a missing worker; nothing is live, so the template's worker is enough, and the admin says when it
-  is missing.
-- **Side containers started by a plugin without operator approval.** Starting containers needs the host's Docker socket
-  or API, which would give a plugin control of the server.
-- **Side containers beside client services** (0006 point 1; [0002](0002-what-belongs-in-core.md) point 9.4): two ways to run
-  a container next to SHADE, each with its approval and adapter. A plugin names the service it needs instead.
-- **A private registry and build runner on RG Digital's server** (old 0046): see
+- **Many clients sharing one server's database or process**: ownership, handover, backups and deletion per client need
+  one instance per client, and no cross-client bug is possible by construction. Instances may share hardware (point 15).
+- **Multi-tenant instances**: every query would need the tenant, one bug would show one client's data to another, and
+  backups, exports and deletion per client would be partial.
+- **Sharding one client's database**: it breaks transactions and references, including privacy's find and erase, for a
+  size no small or medium business reaches.
+- **One Coolify app built per client from GitHub**: it tied updates to GitHub and built the same code once per client.
+- **Client repositories or branches**: every client runs the same tested image.
+- **A Coolify-only setup in core**: a client who leaves, or a developer who takes over, must run the image anywhere.
+- **Background work falling back to `admin`** when no worker runs: two places for the same work, and it hides a missing
+  worker; the template's worker is enough, and the admin says when it is missing.
+- **Side containers started by a plugin without operator approval**: the Docker socket or API would give a plugin the
+  server.
+- **Side containers beside client services** (0006 point 1; [0002](0002-what-belongs-in-core.md) point 9.4): two ways to
+  run a container next to SHADE; a plugin names the service it needs instead.
+- **A private registry and build runner on RG Digital's server**: see
   [0005](0005-releases-docs-and-the-native-flake.md).
-- **Plugins in other languages inside SHADE's process or sandbox** (0006 point 2): one runtime for every language is out of
-  reach, and the sandbox's guarantees are `workerd`'s.
-- **Running client services only through Coolify, with the `coolify` adapter** (0006 point 2): it runs containers but gives
-  SHADE's admins no consent, no audit and no scoped API token per service. With Coolify's scoped tokens the adapter
-  stays possible, so instances on Coolify keep working without the host.
-- **One health answer that checks everything, also used for restarts** (point 13): a database outage would make every
-  container restart over and over while the database is the problem. Liveness restarts; readiness only stops traffic.
-- **Keeping `/health` at 200 whatever happens** (point 13): a container that has lost Redis keeps getting traffic it
-  can't serve.
-- **A separate `/health/ready`** (point 13): `/health` is the one Docker's `HEALTHCHECK` and Coolify call, so it became
-  the readiness answer without new settings.
-- **Waiting for migrations by retrying start-up in a loop** (point 13; exit and let the restart policy try again): works,
-  but every try reloads the plugins and fills the error log; waiting inside one start is cleaner.
-- **Letting every container role migrate, with a lock** (point 13): two images of different versions racing to migrate
-  one database; the admin migrating alone (point 6) stays.
-- **Dropping work in flight at SIGTERM and relying on retries** (point 13): jobs are idempotent and would run again
-  ([0007](0007-postgres-and-redis.md) point 5), but a visitor's request or an editor's
-  save would still fail; finishing it is cheaper.
-- **Only stopping the containers** to close an instance (point 14): visitors get a proxy's error page, and after a
-  restore the instance serves before the erasures are redone.
-- **Building maintenance on the feature switch** as one more feature (point 14): the kernel, team, audit and settings are
-  never optional ([0003](0003-the-code-and-the-api.md) point 20.5), and maintenance must close them to everyone but
-  admins.
-- **Turning maintenance on automatically for every migration** (point 14): ordinary releases only add, the start-up gate
-  covers them, and an automatic switch that fails to turn off closes an instance nobody chose to close.
-- **Closing the content API's reads in maintenance** (point 14): every frontend that renders per request would go down
-  for a state that rarely changes content; `SHADE_MAINTENANCE=true` closes everything when a change needs that.
-- **`/health` answering 503 in maintenance** (point 14): proxies stop routing to an unhealthy container, so visitors
-  would get the proxy's page, and Compose's `depends_on` would hold `public` back.
-- **A custom role holding `maintenance.manage`** (point 14): closing the instance shuts everyone else out, so only the
-  admin role may, as with `backups.download` ([0007](0007-postgres-and-redis.md) point
-  10).
-- **Signing in again to switch maintenance on** (point 14): it is undone in one click and audited, and a ticket would
-  slow an admin down during an incident.
-- **Usage limits in the database, set in the admin** (point 15): an admin of a client could raise their own plan. The
-  environment is the operator's; the database is the client's.
-- **A signed plan file or a licence server** (point 15): that is a licence key, which [0001](0001-what-shade-is.md)
-  rules out, and it fails when the seller is gone.
-- **Deleting the oldest to make room** (point 15): it loses client data without anyone deciding to.
-- **Counting on every request with a full scan** (point 15): a `sum` over every collection's table on each write gets
-  slower as the instance grows, the opposite of what a limit is for.
-- **Refusing API requests over a monthly limit** (point 15): it takes a client's site down; point 15.5.
+- **Plugins in other languages inside SHADE's process or sandbox** (0006 point 2): one runtime for every language is out
+  of reach, and the sandbox's guarantees are `workerd`'s.
+- **Client services only through Coolify's adapter** (0006 point 2): no consent, audit or scoped token per service for
+  SHADE's admins. Since Coolify can scope tokens to projects and resources, the adapter stays possible.
+- **One health answer for everything, also used for restarts** (point 13): a database outage would restart every
+  container over and over. Liveness restarts; readiness only stops traffic.
+- **Keeping health at 200 whatever happens** (point 13): a container that lost Redis keeps getting traffic.
+- **A separate readiness path** (point 13): the existing health path is what Docker and Coolify call.
+- **Retrying start-up in a loop to wait for migrations** (point 13): every try reloads the plugins and fills the error
+  log.
+- **Every container role migrating, with a lock** (point 13): two image versions racing on one database.
+- **Dropping work in flight at a stop and relying on retries** (point 13): jobs would rerun
+  ([0007](0007-postgres-and-redis.md) point 5), but a visitor's request or an editor's save would fail.
+- **Only stopping the containers** to close an instance (point 14): visitors get a proxy's page, and after a restore it
+  serves before the erasures are redone.
+- **Maintenance as one more feature on the switch** (point 14): the kernel, team, audit and settings are never optional
+  ([0003](0003-the-code-and-the-api.md) point 20.5), and maintenance must close them to all but admins.
+- **Maintenance on automatically for every migration** (point 14): ordinary releases only add, and a switch that fails
+  to turn off closes an instance nobody chose to close.
+- **Closing the content API's reads in maintenance** (point 14): every per-request frontend would go down; the
+  environment's mode closes everything when needed.
+- **Unready health in maintenance** (point 14): proxies would show their own page, and Compose would hold `public` back.
+- **A custom role switching maintenance** (point 14): it shuts everyone else out, so only the admin role may, as with
+  backup downloads ([0007](0007-postgres-and-redis.md) point 10).
+- **Signing in again to switch maintenance on** (point 14): it is undone in one click and audited; a prompt slows an
+  incident.
+- **Usage limits in the database, set in the admin** (point 15): a client's admin could raise their own plan.
+- **A signed plan file or a licence server** (point 15): a licence key, which [0001](0001-what-shade-is.md) rules out,
+  and it fails when the seller is gone.
+- **Deleting the oldest to make room** (point 15): it loses data nobody decided to lose.
+- **Counting with a full scan on every write** (point 15): it gets slower as the instance grows.
+- **Refusing API requests over a monthly limit** (point 15): it takes a client's site down (point 15.5).
 - **A 10% grace above a limit** (point 15): the warning at 80% is the grace.
-- **Refusing visitors' form submissions and orders when the database is full** (point 15): losing a customer's order is
-  worse; the alerts at 80% and 100% tell the operator.
-- **Measuring disk per volume in SHADE** (point 15): the host knows its disks; SHADE would only guess.
-- **Instances reading each other's databases** (point 16): fast, but it ties both sides to one schema version and skips
-  every permission check. Links go through the API and webhooks.
-- **Declining the split by function outright** (point 16): simpler, and no client needs it now. Kept, behind 18.4 to
-  18.6, because a client who outgrows one database through one part of the business should have a path that does not
-  start with a rewrite; nothing is built until one does.
+- **Refusing visitors' submissions and orders when the database is full** (point 15): losing an order is worse.
+- **Measuring disk per volume in SHADE** (point 15): the host knows its disks; SHADE would guess.
+- **Instances reading each other's databases** (point 16): it ties both to one schema and skips every permission check.
+- **Declining the split by function outright** (point 16): kept behind 16.4 to 16.6, so a client who outgrows one
+  database has a path that does not start with a rewrite.
 - **One sign-in for the team across instances, with an instance as provider** (point 16.8).
-- **Shared customer accounts always on, or never** (point 16): brands of one client differ: one wants a single account,
-  the other wants its customers kept apart. Per link, chosen.
+- **Shared customer accounts always on, or never** (point 16): one brand wants a single account, another its customers
+  apart; per link, chosen.
 
 ## Threat model
 The deployment template's settings and its smoke test are in [0018](0018-errors-alerts-and-security-testing.md).
@@ -761,39 +413,10 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 | A privacy erase that misses a linked instance (point 16) | The request runs on every link and stays open for one that cannot be reached; the report names it | To be built |
 | A dangling reference shows deleted content (point 16) | References are checked on a schedule and listed; frontends treat an unreadable reference as missing | To be built |
 
-## Consequences
-- The deployment template has a Redis service and a worker service (`deploy/compose.yml`, held by
-  `test/scripts/deploy-template.test.ts` and started by `pnpm deploy:smoke`). `config.ts` has the Redis address
-  (`REDIS_URL`, required) and the `worker` value of `SHADE_API_ROLE`. An instance split by container role needs a
-  worker container: without one, schedules and processes do not run and the admin says so.
-- The docs' deployment and self-hosting pages describe plain Docker Compose first and Coolify as one other way; so does shade's `AGENTS.md`.
-- An instance with more than one container stores files in S3.
-- A client who leaves takes the image version, a database dump, their media and their plugin packages, and runs them
-  with the template (old 0001, point 7). Takeover does not depend on our registry either: a developer can build the same
-  images from source and run them without any server of RG Digital's (old 0017).
-- Release cadence and how clients hear about updates (release notes in the admin) are still to be decided.
-- SHADE's OpenAPI document is the contract for services in other languages (0006 point 2), so its stability matters more.
-- An update or a restart no longer cuts requests in flight, and a container that lost Redis or the database stops
-  getting traffic where the proxy probes readiness (point 13). (to be built) The deploy smoke run
-  (`scripts/deploy-smoke.mjs`) also stops an API container under load and checks that no request failed.
-- Restores and data conversions get a clear "back soon" for visitors and a working admin for the person fixing it
-  (point 14). Plugins' schedules lose the runs due while it is on; a plugin that must not miss one checks what it
-  missed itself.
-- An operator can host several clients on one server and sell plans, with a number per env var (point 15). A client
-  sees what they use and why something was refused, and can make room by deleting. Counts from the snapshot can run a
-  few minutes behind; storage, team members and users are exact.
-- Several instances of one client (point 16): the first shape is supported today and the docs can say so. The second
-  needs links: a screen, a table of links with sealed tokens, link-scoped tokens and the webhook subscription across a
-  link. The third needs links, the reference format and its check, shared users per link (OpenID Connect provider and
-  client, through Better Auth), privacy across links, and events that tolerate being sent twice. A generic OpenID
-  Connect sign-in for the team with the client's own provider is its own record, for clients on Microsoft 365 or
-  Google Workspace.
-
 ## Revisit when
-- Instances must share servers beyond what point 15's limits handle (more clients than servers can carry), which old
-  0008 rejected.
+- Instances must share servers beyond what point 15's limits handle (more clients than servers can carry).
 - An orchestrator other than Compose or Coolify is asked for (add an adapter).
-- Profiling shows the API process, not the database, limits a real client (then old 0001's language choice, see
+- Profiling shows the API process, not the database, limits a real client (then the language choice, see
   [0003](0003-the-code-and-the-api.md)).
 - A client's content API load needs read replicas: add them with read-your-writes care.
 - An instance is live: renames and data conversions need a rollback script or two releases (point 6).
