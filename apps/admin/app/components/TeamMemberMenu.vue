@@ -9,6 +9,18 @@ const colorMode = useColorMode()
 const { teamMember, logout } = useSession()
 const { t, locale, locales, setLocale } = useI18n()
 
+/** One choice of the appearance: the system's setting (the default), light or dark, kept per browser. */
+const appearance = (preference: 'system' | 'light' | 'dark', icon: string): DropdownMenuItem => ({
+  label: t(`app.teamMemberMenu.${preference}`),
+  icon,
+  type: 'checkbox',
+  checked: colorMode.preference === preference,
+  onSelect(e: Event) {
+    e.preventDefault()
+    colorMode.preference = preference
+  }
+})
+
 const items = computed<DropdownMenuItem[][]>(() => ([[{
   type: 'label',
   label: teamMember.value?.name ?? '',
@@ -20,30 +32,11 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
 }, {
   label: t('app.teamMemberMenu.appearance'),
   icon: 'i-lucide-sun-moon',
-  children: [{
-    label: t('app.teamMemberMenu.light'),
-    icon: 'i-lucide-sun',
-    type: 'checkbox',
-    checked: colorMode.value === 'light',
-    onSelect(e: Event) {
-      e.preventDefault()
-
-      colorMode.preference = 'light'
-    }
-  }, {
-    label: t('app.teamMemberMenu.dark'),
-    icon: 'i-lucide-moon',
-    type: 'checkbox',
-    checked: colorMode.value === 'dark',
-    onUpdateChecked(checked: boolean) {
-      if (checked) {
-        colorMode.preference = 'dark'
-      }
-    },
-    onSelect(e: Event) {
-      e.preventDefault()
-    }
-  }]
+  children: [
+    appearance('system', 'i-lucide-monitor'),
+    appearance('light', 'i-lucide-sun'),
+    appearance('dark', 'i-lucide-moon')
+  ]
 }, {
   label: t('app.teamMemberMenu.language'),
   icon: 'i-lucide-languages',

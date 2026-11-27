@@ -44,7 +44,8 @@ test('on a phone the menu opens from the left with the place it is in, and the a
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')
   await page.getByRole('button', { name: 'Open sidebar' }).first().click()
-  const menu = page.getByRole('dialog')
+  // The menu is named for what it is, not after the button that opened it.
+  const menu = page.getByRole('dialog', { name: 'Menu' })
   await expect(menu.getByTestId('work-nav').getByRole('link', { name: 'AI changes' })).toBeVisible()
   const box = (await menu.boundingBox())!
   expect(box.x).toBeLessThanOrEqual(1)
@@ -53,4 +54,42 @@ test('on a phone the menu opens from the left with the place it is in, and the a
   await expect(page).toHaveURL(/\/settings$/)
   await page.getByRole('button', { name: 'Open sidebar' }).first().click()
   await expect(page.getByRole('dialog').getByTestId('settings-nav').getByRole('link', { name: 'Back to work' })).toBeVisible()
+})
+
+test('a group closed by hand stays closed after a reload, kept as a list', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  const group = page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })
+  await expect(group).toHaveAttribute('aria-expanded', 'true')
+  await group.click()
+  await expect(group).toHaveAttribute('aria-expanded', 'false')
+  const stored = await page.evaluate(() => localStorage.getItem('shade:sidebar-open'))
+  expect(Array.isArray(JSON.parse(stored!))).toBe(true)
+  await page.reload()
+  await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })).toHaveAttribute('aria-expanded', 'false')
+  await page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' }).click()
+  await page.reload()
+  await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('the appearance follows the system until someone picks one, and can go back to it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  const html = page.locator('html')
+  await expect(html).toHaveClass(/dark/)
+  const appearance = async () => {
+    await page.locator('#dashboard-sidebar-default [data-slot="footer"]').getByRole('button').click()
+    await page.getByRole('menuitem', { name: 'Appearance' }).click()
+  }
+  await appearance()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'System' })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('menuitemcheckbox', { name: 'Light' }).click()
+  await expect(html).not.toHaveClass(/dark/)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await appearance()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('menuitemcheckbox', { name: 'System' }).click()
+  await expect(html).toHaveClass(/dark/)
 })
