@@ -707,6 +707,26 @@ Facts the guide used to give, kept here for developers.
 - `requires` (decision 0012) is supported and tested with fixture plugins; no official plugin uses it yet. Secret
   settings are named in the manifest's `settings.secrets`; the website plugin keeps its build hook address there.
 
+## Plugin routes' cache headers and cross-origin answers (decision 0013 points 11 and 18)
+- A public route may say `crossOrigin: true` (`PluginRoute`, `shade/kernel/plugins/define.ts`): its answer gets
+  `Cross-Origin-Resource-Policy: cross-origin` (`apps/api/src/bootstrap/app.ts`), so a script such as analytics' can be
+  loaded from other sites (capability `http`).
+- A public `GET` route may declare `cache: { maxAgeSeconds, staleWhileRevalidateSeconds? }`, whole seconds up to a day
+  (`PluginRoute.cache`, and a sandbox package's route). The loader and the sandbox package's schema refuse it on any
+  other route; it is part of the route's `http` line (decision 0011).
+- `apps/api/src/http/plugin-answers.ts`, from the app's security middleware, sets `Cache-Control` on every plugin
+  route's answer once it is final: `public, max-age=…, stale-while-revalidate=…` only on a 200 answer to a `GET` of such
+  a route that sets no cookie; `no-store` on everything else (user, session and token routes, errors and refusals,
+  other statuses, answers that set a cookie). There is no `private` cache.
+- The plugin's own `Cache-Control`, `Expires`, `Pragma`, `Surrogate-Control`, `X-Accel-Expires`, the CDNs' cache headers
+  and tags are dropped, and its `Content-Security-Policy` and `X-Content-Type-Options` replaced: an SVG answer
+  (`image/svg+xml`) gets `SVG_ANSWER_CSP` (`default-src 'none'; style-src 'unsafe-inline'; img-src data:;
+  frame-ancestors 'none'; sandbox`), every other answer `API_ANSWER_CSP`, all with `nosniff`. An untrusted plugin may
+  answer `image/svg+xml` beside JSON and plain text (never HTML).
+- Tests: `apps/api/test/http/plugin-answers.test.ts`, `apps/api/test/http/controllers/plugins.user-routes.test.ts`,
+  `shade/test/kernel/plugins/loader.test.ts`, `shade/test/features/plugin-manager/shared/untrusted.test.ts`; e2e
+  `plugins-untrusted.spec.ts`.
+
 ## Calls out: the limit per plugin and host (decision 0011 point 13, batch C5)
 - `kernel/outbound-limit.ts` counts every call a plugin makes through `guardedFetch` (`pluginFetch`, the sandbox's `/egress`) per plugin and host, 120 a minute, on the instance's counters; over it the call is refused at once (`OutboundFailure` reason `throttled` with `retryAt`; a 429 with `Retry-After` for an untrusted plugin), before the breaker and never counted in `plugin_refusals`.
 - `outbound-limits.ts`: `outboundLimitOf` (the lowest of the default, the plugin's `network.callsPerMinute` and an admin's row in `plugin_outbound_limits`), `listOutboundCalls` (`plugins.read`) and `setOutboundLimit` (`plugins.manage`, audited `plugins.outbound-limit`, never above the default). The Plugins page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `pluginManager.outbound`; `GET`/`PUT /api/plugins/outbound`).

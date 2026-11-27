@@ -2,7 +2,8 @@
 
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
-`kernel/db/migrations/README.md`; this page holds what decision 0018 points 11 and 13 decide, as built.
+`kernel/db/migrations/README.md`; this page holds what decision 0018 points 11 and 13 decide, as built, and the numbers of
+the background work of decision 0013 points 10, 12, 13 and 21.
 
 ## Logs, traces and metrics (decision 0018 point 11)
 
@@ -116,6 +117,63 @@ code it describes. The kernel's other parts are described where they are used (t
   and `{ error: { code: 'UNAVAILABLE', reason: 'open', retryAt } }`. A plugin's open breakers show on its health card
   and never change its badge.
 
+## Background work: schedules, processes and thread tasks (decision 0013 points 10, 12, 13 and 21)
+
+Three parts of the kernel run background work, beside the plugin loader, since core's own schedules use them too:
+`Scheduler` (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and
+`QueueConsumer` (`kernel/queue/consumer.ts`, `features/queue/README.md`). They use the ports only; "worker" stays out
+of their names, so they are not confused with the worker container role or worker threads.
+
+- **Schedules.** A plugin's `schedules` (capability `schedule`) are `{ name, intervalMs, run(ctx, signal) }`, due at the
+  multiples of the interval, or `{ name, cron, timeZone?, run }`. They run on the worker container role (and `all`); with
+  several workers one takes each due time, and the run holds a Redis lease, whose loss aborts `signal` and rolls the run
+  back. A cron schedule's due times get the same once-marks, lease, skip while running and abort as an interval's.
+- **Cron.** `parseCron` (`kernel/schedules/cron.ts`) takes five fields (minute, hour, day of month, month, day of week)
+  with `*`, lists, ranges, steps and the names `jan`–`dec` and `sun`–`sat`; seconds, `@daily` aliases and the `L`, `W`,
+  `#` and `?` of other dialects are refused when the plugin loads. `nextRun` works out the next time with `croner`, pinned
+  to exactly 11.0.0 in `shade/package.json`. Croner 11 by itself runs a time a clock change skips at the first valid
+  time, and an expression with more than one hour or minute on both occurrences of a repeated time; `nextRun` still runs
+  every expression once on the night the clocks go back and at the jump on the night they go forward (several such
+  times in one jump are one run). A change of the site's time zone reaches the worker through the `site` message.
+- **Processes.** A process is `{ name, run(ctx, signal) }` in the manifest's `processes`, with its parameters under its
+  name in the `process` capability: `mode` (`singleton` or `per-instance`), `memoryMb` (64–256, default 64),
+  `stopTimeoutMs` (1000–30000, default 10000) and `maxRestarts` (1–50, default 10). The worker runs what the signed (or
+  loaded) declaration says. An untrusted plugin can have no `processes`; its `process` capability is refused when
+  required and skipped when optional.
+  - The supervisor's numbers: backoff from 1 s doubling to 5 min, plus 0–20 % jitter (`backoffDelay`, shared with the
+    queue and webhooks); `failed` after `maxRestarts`, until an admin's Restart, a switch on or an update; restarts back
+    to 0 after 10 minutes of running; a heartbeat every 5 s (`PROCESS_HEARTBEAT_MS`), and a thread that misses three is
+    terminated as a crash; a stop posts `stop` (the signal aborts), waits `stopTimeoutMs`, then terminates; a process
+    whose `memoryMb` exceeds what is left of `SHADE_PROCESSES_MEMORY_MB` (192 by default) is `failed` with that reason.
+  - A singleton's lease `process:<plugin>:<process>` lives 30 s (`PROCESS_LEASE_TTL_MS`) and is renewed every 10 s; a
+    lost renewal stops it at once, and a worker in standby tries again every 10 s (the lease token is `ctx.leaseToken`).
+  - Each thread (`apps/api/src/threads/process-thread.ts`, `thread-factory.ts`) loads the process's plugin and the
+    plugins it requires and runs the process as the plugin's own actor, with its own database pool (2 connections) and
+    no environment. The hooks a process fires reach the plugins in its thread; the untrusted plugins' sandbox stays in
+    the worker's main thread.
+  - What runs follows the `plugins` message: a plugin switched on starts its processes, one switched off or whose
+    optional capability is switched off stops them, and an admin's Restart (asked for in Postgres, `plugins.manage`,
+    audited `plugins.process-restart`) restarts the process on every worker that has it. Each change is written to
+    `plugin_process_status` (per plugin, process and worker, the last error scrubbed), each crash to the error log
+    (`plugin:<name>`, scope `process:<process>`), and rows of workers gone for a day are deleted
+    (`features/plugin-manager/README.md`).
+- **Thread tasks.** A trusted plugin's manifest part `threadTasks: { <name>: (input) => result }`, each a function of
+  plain data. `runThreadTask(ctx, name, input, { timeoutMs, memoryMb })` (`kernel/plugins/thread-tasks.ts`) runs the
+  calling plugin's own task (the plugin from `pluginOfContext`, never `ctx.plugin`); `timeoutMs` 1 to 60 000, `memoryMb`
+  64 to 512 (256 by default). It gives `{ status: 'done', result }`, `{ status: 'timeout', timeoutMs }` or
+  `{ status: 'failed', error }` and never throws for the task; it throws for a call that can't be right (no plugin's
+  context, a task the manifest lacks, a budget out of range).
+  - The port is `ThreadTasks` (`ctx.threadTasks`, `kernel/ports.ts`), made by the API in every container role
+    (`apps/api/src/threads/task-threads.ts`): one `node:worker_threads` Worker per run from `task-thread.ts`, at most two
+    at once per API process, the others waiting within their own budget. The thread registers the plugin module hooks,
+    imports the plugin's entry from the trusted plugins the API loaded at start (`pluginEntries`), runs the task, posts
+    what it returned and is terminated. It gets no database pool, no service context, no Redis and an empty
+    environment (`APP_SECRET` and `DATABASE_URL` are not handed to it).
+  - Without the port (scripts, tests, a process's own thread) the task runs in the calling thread, its input and result
+    still structured clones; no budget stops it there.
+  - They replaced core's own accessibility check in a worker thread (`ThreadChecks`, `checkAccessibilityOnServer`); the
+    website plugin runs that check as a thread task of its own.
+
 ## Tests
 
 - `apps/api/test/http/middleware/request-log.test.ts` — request ids, `traceparent`, nothing personal in any span or log
@@ -125,3 +183,7 @@ code it describes. The kernel's other parts are described where they are used (t
   the contract in `shade/kernel/coordination/contract.ts` (memory and Redis), `shade/test/kernel/queue/consumer.test.ts`,
   `shade/test/features/webhooks/server/webhooks.test.ts`,
   `e2e/tests/outside-services.spec.ts`.
+- Background work: `shade/test/kernel/schedules/scheduler.test.ts`, `shade/test/kernel/schedules/cron.test.ts`,
+  `shade/test/kernel/processes/supervisor.test.ts`, `shade/test/kernel/backoff.test.ts`,
+  `shade/test/kernel/plugins/thread-tasks.test.ts`, `apps/api/test/threads/` (`process-thread`, `thread-factory`,
+  `task-thread`, `task-threads`) and `apps/api/test/bootstrap/processes.test.ts`.

@@ -19,7 +19,8 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   queue's jobs sent and not finished are added again at once (`lostQueues`). A job sent but not finished after an hour
   (`OUTBOX_RESEND_MS`) is added again too, in case Redis lost it otherwise; a job still in flight holds its dedupe key
   (renewed on every retry and postpone), so neither adds a second copy.
-- **The consumer** (the kernel's `QueueConsumer`, `kernel/queue/consumer.ts`) claims, runs, retries with backoff,
+- **The consumer** (the kernel's `QueueConsumer`, `kernel/queue/consumer.ts`) claims, runs, retries with backoff
+  (`backoffMs × 2^(attempt − 1)`),
   postpones while a breaker is open (decision 0018 point 13.8) and gives up past the retries. Each try first checks that
   its row still waits (`stillWaiting`): a job taken back, replaced or already finished is skipped. A job is recorded
   finished (`settleJob`: outcome, attempts, last error, data cleared) before it is acked, so one whose record failed

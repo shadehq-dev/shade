@@ -97,3 +97,5 @@ Facts the guide used to give, kept here for developers.
   message's id, the same on every try), `webhook-timestamp` (when this try was sent, in seconds) and
   `webhook-signature` (`v1,` and the signature of the id, the timestamp and the body with the address's secret). An
   answer from 200 to 299 counts as delivered. The admin screen is at `/webhooks`.
+- The shop's events: `order.created`, `order.paid`, `order.cancelled` (also a payment that failed or expired) and
+  `order.refunded`, optional.
