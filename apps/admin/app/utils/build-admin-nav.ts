@@ -357,13 +357,18 @@ export function placeOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu
 /** A tab of the phone's bottom bar that stands for a place: Search and Menu open something instead. */
 export type BottomTab = 'home' | 'inbox' | 'content'
 
-/** The bottom bar's tab for a path: Home, the Inbox, or Content on any of its screens or under one; else none. */
-export function bottomTabOf(path: string, nav: Pick<AdminNav, 'content'>): BottomTab | undefined {
+/**
+ * The bottom bar's tab for a path: Home, the Inbox, or Content when the screen the path is at or under (the same
+ * longest match as its place, `placeOf`) is one of Content's links, at any depth; else none.
+ */
+export function bottomTabOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu' | 'content'>): BottomTab | undefined {
   if (path === '/') return 'home'
   if (path === INBOX_SCREEN || path.startsWith(`${INBOX_SCREEN}/`)) return 'inbox'
-  const links = nav.content.flatMap(item => item.children?.length ? item.children : [item])
-  const under = (to: unknown) => typeof to === 'string' && (path === to || path.startsWith(`${to.replace(/\/singleton$/, '')}/`))
-  return links.some(link => under(link.to)) ? 'content' : undefined
+  const screen = placeOf(path, nav).screen
+  const linksOf = (items: readonly NavigationMenuItem[]): string[] => items.flatMap(item => item.children?.length
+    ? linksOf(item.children)
+    : typeof item.to === 'string' ? [item.to.split('#')[0]!] : [])
+  return screen && linksOf(nav.content).includes(screen.to) ? 'content' : undefined
 }
 
 /** A screen to go back to, by its label and address. */

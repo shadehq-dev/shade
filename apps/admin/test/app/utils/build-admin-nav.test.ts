@@ -372,4 +372,15 @@ describe('the phone’s bottom bar', () => {
     expect(bottomTabOf('/contacts', nav)).toBeUndefined()
     expect(bottomTabOf('/mediathing', nav)).toBeUndefined()
   })
+
+  it('takes the longest link that fits, at any depth and without its place on the screen, Content’s or another’s', () => {
+    const shop: NavigationMenuItem[] = [{ label: 'Shop', children: [{ label: 'Catalogue', children: [{ label: 'Products', to: '/plugins/shop#products' }] }] }]
+    const work: NavigationMenuItem[] = [{ label: 'Content', type: 'label' }, ...shop, { label: 'Sales', type: 'label' }, { label: 'Orders', to: '/plugins/shop/orders' }]
+    const nested = { work, settingsMenu: [], content: shop }
+    expect(bottomTabOf('/plugins/shop', nested)).toBe('content')
+    expect(bottomTabOf('/plugins/shop/products/1', nested)).toBe('content')
+    // A longer link outside Content wins: its screens are not Content's.
+    expect(bottomTabOf('/plugins/shop/orders', nested)).toBeUndefined()
+    expect(bottomTabOf('/plugins/shop/orders/7', nested)).toBeUndefined()
+  })
 })

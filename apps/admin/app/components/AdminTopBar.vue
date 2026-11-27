@@ -14,6 +14,8 @@ const props = defineProps<{
    * for none (a tab beside its siblings). Left out, it is the sidebar or settings link this address is under.
    */
   parent?: AdminScreen | null
+  /** Classes for the bar's title, added to its own (a screen that sizes its title, like the entry editor). */
+  ui?: { title?: string }
 }>()
 
 const { t } = useI18n()
@@ -40,7 +42,7 @@ const PHONE_TARGETS = 'max-sm:[&_:is(button,a)]:min-h-11 max-sm:[&_:is(button,a)
 
 <template>
   <!-- On a phone every button here is at least 44 by 44 pixels, the screen's own actions too. -->
-  <UDashboardNavbar :title="title" :ui="{ left: PHONE_TARGETS, right: PHONE_TARGETS }" data-testid="top-bar">
+  <UDashboardNavbar :title="title" :ui="{ ...ui, left: PHONE_TARGETS, right: PHONE_TARGETS }" data-testid="top-bar">
     <template #leading>
       <UDashboardSidebarCollapse />
       <UButton

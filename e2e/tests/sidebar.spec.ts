@@ -148,39 +148,76 @@ test('on a phone the menu opens from the left with the place it is in, and the a
   await expect(page.getByRole('dialog').getByTestId('settings-nav').getByRole('link', { name: 'Back to work' })).toBeVisible()
 })
 
+/** Each of these is at least 44 by 44 pixels, an easy target on a phone. */
+async function expectTappable(targets: { boundingBox: () => Promise<{ width: number, height: number } | null>, textContent: () => Promise<string | null> }[]) {
+  expect(targets.length).toBeGreaterThan(0)
+  for (const target of targets) {
+    const box = (await target.boundingBox())!
+    expect(box.width, await target.textContent() ?? '').toBeGreaterThanOrEqual(44)
+    expect(box.height, await target.textContent() ?? '').toBeGreaterThanOrEqual(44)
+  }
+}
+
 test('on a phone the bottom bar leads home, to the Inbox and Content, opens search and the menu, each tab big enough to tap', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')
   const bar = page.getByRole('navigation', { name: 'Main' })
   await expect(bar.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
-  // Each tab, and each button of the top bar, is at least 44 by 44 pixels.
-  for (const target of [...await bar.getByRole('link').all(), ...await bar.getByRole('button').all(), ...await page.getByTestId('top-bar').getByRole('button').all()]) {
-    const box = (await target.boundingBox())!
-    expect(box.width).toBeGreaterThanOrEqual(44)
-    expect(box.height).toBeGreaterThanOrEqual(44)
-  }
-  // The bar covers nothing for good: scrolled to its end, the screen's last part is above it.
-  const body = page.locator('main [data-slot="body"]').first()
-  await body.evaluate(element => element.scrollTo(0, element.scrollHeight))
-  const last = (await body.locator(':scope > *').last().boundingBox())!
-  expect(last.y + last.height).toBeLessThanOrEqual((await bar.boundingBox())!.y + 1)
+  await expectTappable([...await bar.getByRole('link').all(), ...await bar.getByRole('button').all(), ...await page.getByTestId('top-bar').getByRole('button').all()])
+  // The bar covers nothing: the screen ends above it.
+  const body = (await page.locator('main [data-slot="body"]').first().boundingBox())!
+  expect(body.y + body.height).toBeLessThanOrEqual((await bar.boundingBox())!.y + 1)
 
   await bar.getByRole('link', { name: /^Inbox/ }).click()
   await expect(page).toHaveURL(/\/inbox$/)
   await expect(bar.getByRole('link', { name: /^Inbox/ })).toHaveAttribute('aria-current', 'page')
 
-  await bar.getByRole('button', { name: 'Content' }).click()
+  // Content: a sheet that Escape closes, giving focus back to its tab; choosing a screen closes it, the one already open too.
+  const content = bar.getByRole('button', { name: 'Content' })
   const sheet = page.getByRole('dialog', { name: 'Content' })
+  await content.click()
+  await expect(sheet.getByRole('link', { name: 'Media' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(content).toBeFocused()
+  await content.click()
   await sheet.getByRole('link', { name: 'Media' }).click()
   await expect(page).toHaveURL(/\/media$/)
   await expect(sheet).toBeHidden()
-  await expect(bar.getByRole('button', { name: 'Content' })).toHaveAttribute('aria-current', 'page')
+  await expect(content).toHaveAttribute('aria-current', 'page')
+  await content.click()
+  await sheet.getByRole('link', { name: 'Media' }).click()
+  await expect(sheet).toBeHidden()
 
   await bar.getByRole('button', { name: 'Search' }).click()
   await expect(page.getByRole('dialog').locator('input').first()).toBeFocused()
   await page.keyboard.press('Escape')
+
+  // The menu's rows and the account menu's items are big enough to tap too.
   await bar.getByRole('button', { name: 'Menu' }).click()
-  await expect(page.getByRole('dialog', { name: 'Menu' }).getByTestId('work-nav')).toBeVisible()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  await expect(menu.getByTestId('work-nav')).toBeVisible()
+  await expectTappable([
+    ...await menu.getByTestId('work-nav').getByRole('link').all(),
+    ...await menu.getByTestId('work-nav').getByRole('button').all(),
+    ...await menu.getByTestId('sidebar-foot').getByRole('link').all(),
+    menu.getByTestId('sidebar-view-site'),
+    menu.getByRole('button', { name: 'Test Admin' })
+  ])
+  await menu.getByRole('button', { name: 'Test Admin' }).click()
+  await expect(page.getByRole('menuitem').first()).toBeVisible()
+  // Measured once the menu has finished growing into place.
+  await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== 'running'))
+  await expectTappable(await page.getByRole('menuitem').all())
+})
+
+test('on a phone the top bar’s back link is big enough to tap', async ({ page }) => {
+  const stamp = Date.now()
+  const post = await (await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: `Tap ${stamp}`, slug: `tap-${stamp}` } } })).json() as { id: string }
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(`/collections/entry-probe-posts/${post.id}`)
+  await expect(page.getByTestId('top-bar-back')).toBeVisible()
+  await expectTappable([...await page.getByTestId('top-bar').getByRole('link').all(), ...await page.getByTestId('top-bar').getByRole('button').all()])
 })
 
 test('the bottom bar is for phones only', async ({ page }) => {

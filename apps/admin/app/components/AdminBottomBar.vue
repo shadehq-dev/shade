@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { NavigationMenuItem } from '@nuxt/ui'
+
 /*
  * The phone's bottom bar (below `sm`): Home, the Inbox with what waits, Content as a sheet of what that section holds,
  * Search and the Menu with everything. Each tab is at least 44 by 44 pixels, above the phone's safe area.
@@ -12,14 +14,22 @@ const nav = inject(ADMIN_NAV, null)
 const current = computed(() => (nav ? bottomTabOf(route.path, nav.value) : undefined))
 const hasInbox = computed(() => !!nav?.value.inbox.length)
 const waiting = computed(() => nav?.value.inbox.reduce((sum, source) => sum + source.waiting, 0) ?? 0)
-const content = computed(() => nav?.value.content ?? [])
+const contentOpen = ref(false)
+/** The Content sheet's links, each closing it when chosen, the screen already open too; a group only opens or closes. */
+function closing(items: NavigationMenuItem[]): NavigationMenuItem[] {
+  return items.map(item => item.children?.length
+    ? { ...item, children: closing(item.children) }
+    : {
+        ...item,
+        onSelect: (event: Event) => {
+          contentOpen.value = false
+          if (typeof item.onSelect === 'function') item.onSelect(event)
+        }
+      })
+}
+const content = computed(() => closing(nav?.value.content ?? []))
 /** The Content sheet's groups, all open: on a phone there is room to read them, not to open them one by one. */
 const contentGroups = computed(() => content.value.filter(item => item.value).map(item => String(item.value)))
-
-const contentOpen = ref(false)
-watch(() => route.fullPath, () => {
-  contentOpen.value = false
-})
 
 const tab = 'flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-1 text-xs font-medium text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary'
 </script>

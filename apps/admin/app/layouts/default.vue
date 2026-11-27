@@ -83,9 +83,9 @@ const found = usePaletteSearch(searchTerm)
 const groups = computed(() => [...found.groups.value, ...nav.value.search])
 /** Search finds screens by their name, the line beside it, and their keywords, which are not shown. */
 const searchFuse = { fuseOptions: { keys: ['label', 'suffix', 'keywords'] } }
-/** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 /** On a phone the menu's rows are at least 44 pixels high, an easy target for a thumb. */
 const PHONE_ROWS = { link: 'max-sm:min-h-11' }
+/** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
 
 // Keyboard shortcuts: `g` then a letter jumps to a screen (the dashboard, and the entries that name one); `?` lists them
@@ -286,13 +286,13 @@ const openGroups = computed<string[]>({
     <!-- A usage limit at 80% or 100% (decision 0004 point 15): said to those who may read the settings. -->
     <LimitsBanner />
 
-    <!-- The screen's content: the page's main landmark, where the skip link goes. On a phone each panel's body ends with
-         room to scroll its last line above the bottom bar. -->
+    <!-- The screen's content: the page's main landmark, where the skip link goes. On a phone it ends above the bottom bar, a
+         plugin's page as much as core's. -->
     <main
       id="main"
       ref="main"
       tabindex="-1"
-      class="flex min-w-0 flex-1 focus:outline-none max-sm:[&_[data-slot=body]]:pb-[calc(4.5rem+env(safe-area-inset-bottom))]"
+      class="flex min-w-0 flex-1 focus:outline-none max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]"
     >
       <!-- A plugin's page is the plugin's own markup (decision 0012): its package's stylesheet applies there only. -->
       <PluginScope :plugin="pagePlugin">
