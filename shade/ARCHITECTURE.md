@@ -170,8 +170,8 @@ Settled with Dimitri on 21 October 2026, then renamed by later pull requests:
 | `shade/exports/plugin-slots.ts` | `shade/exports/manifest-parts.ts` | 3 (done) |
 | the sandbox bridge's `storage.*` (and the `shade` module's `storage`) | `kv.*` (`kv`) | 4 (done) |
 | `features/plugin-manager/shared/uploads.ts`, `server/uploads.ts`, `controllers/uploaded-plugins.ts`, `PluginUploadPanel.vue`, e2e `plugins-uploaded.spec.ts` | `untrusted.ts`, `untrusted.ts`, `untrusted-plugins.ts`, `PluginUntrustedPanel.vue`, `plugins-untrusted.spec.ts` | 4 (done) |
-| `setUploadedPlugins`, `isUploadedPlugin`, `UPLOADED_CORE_PARTS`, a feature part's `uploaded` | `setUntrustedPlugins`, `isUntrustedPlugin`, `UNTRUSTED_CORE_PARTS`, `untrusted` (the last two gone with batch B4a of [0002](../docs/decisions/0002-what-belongs-in-core.md): `UNTRUSTED_OPEN_PARTS` and `untrustedPartProblems`) | 4 (done) |
-| a capability definition's `allowedFor` and `trustProblems` | `untrusted` | B4a of [0002](../docs/decisions/0002-what-belongs-in-core.md) (done) |
+| `setUploadedPlugins`, `isUploadedPlugin`, `UPLOADED_CORE_PARTS`, a feature part's `uploaded` | `setUntrustedPlugins`, `isUntrustedPlugin`, `UNTRUSTED_CORE_PARTS`, `untrusted` (the last two gone with [0002](../docs/decisions/0002-what-belongs-in-core.md): `UNTRUSTED_OPEN_PARTS` and `untrustedPartProblems`) | 4 (done) |
+| a capability definition's `allowedFor` and `trustProblems` | `untrusted` | [0002](../docs/decisions/0002-what-belongs-in-core.md) (done) |
 | `uploadedPluginOf`, `stopUploadedPlugin`, `removeUploadedPlugin`, `reloadUploadedPlugins` and the other `*Uploaded*` services; `UploadedPluginInfo` and `PluginInfo.uploaded` | `untrustedPluginOf`, `stopUntrustedPlugin`, `removeUntrustedPlugin`, `reloadUntrustedPlugins`, `*Untrusted*`; `UntrustedPluginInfo`, `PluginInfo.untrusted` | 4 (done) |
 | `PluginFile` (format 1), `checkPluginFile`, `installPluginFile`, `UploadCapability` and the other `Upload*` schemas | `SandboxPackageFile`, `checkSandboxPackage`, `installSandboxPackage`, `SandboxCapability`, `Sandbox*` | 4 (done) |
 | `getUploadSettings`, `UploadSettings` and its `allowUploads`; the server package install's `acceptFullAccess` | `getUntrustedPluginSettings`, `UntrustedPluginSettings`, `allowUntrusted`; `acceptTrusted` | 4 (done) |
@@ -211,20 +211,20 @@ Settled with Dimitri on 21 October 2026, then renamed by later pull requests:
 | the table `capability_settings` (`capabilitySettings`), with its keys; the audit target type `service` of a settings change (`settings.update`) | `provider_settings` (`providerSettings`; migration 0031); `provider` | 15 (done) |
 | `features/publishing/server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`, `createPreviewToken`, `readPreviewToken`, `createPreviewTokens`, `PUBLISHED_ONLY`), `test/features/publishing/server/preview.test.ts` | `features/preview/server/preview.ts` behind `features/preview/server/index.ts` (same names; the preview part is the content layer, below publishing, so the layer map only changes its role) | 15 (done) |
 | the kernel's `setPluginServices`, `isServiceNeeded`; `servicesOfCapabilities`, `CAPABILITY_SERVICE`; `PluginInfo.missingServices` | `setPluginCapabilityNeeds`, `isCapabilityNeeded`; `settingsOfCapabilities`, `CAPABILITY_SETTINGS` (since folded into each capability definition's `settings`); `missingCapabilities` | 13 (done) |
-| the client services: `features/services`, the capability `services`, `callService`, `ServiceHost` and `ctx.serviceHost`, `serviceActor`, the token kind and role `service`, actions `services.*`, the table `services` (type `service_status`), the Services screen, `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` | programs: `features/programs`, `programs`, `callProgram`, `ProgramHost` and `ctx.programHost`, `programActor`, `program`, `programs.*`, `programs` (`program_status`, migration 0061), the Programs screen, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` | A5 of the core boundary batches (done, [0002](../docs/decisions/0002-what-belongs-in-core.md)) |
-| `features/usage` (`usage.ts`, `usageSources`; `test/features/usage/`) | `features/references` (`references.ts`, `referenceSources`; `test/features/references/`; `registerMediaUsers`, `findMediaUsers`, `registerContentCheck`, `hasContent`, `MediaUser` keep their names), so it no longer shares its word with the limits' Usage card | [0002](../docs/decisions/0002-what-belongs-in-core.md) batch S3 (done) |
+| the client services: `features/services`, the capability `services`, `callService`, `ServiceHost` and `ctx.serviceHost`, `serviceActor`, the token kind and role `service`, actions `services.*`, the table `services` (type `service_status`), the Services screen, `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` | programs: `features/programs`, `programs`, `callProgram`, `ProgramHost` and `ctx.programHost`, `programActor`, `program`, `programs.*`, `programs` (`program_status`, migration 0061), the Programs screen, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` | [0002](../docs/decisions/0002-what-belongs-in-core.md) (done) |
+| `features/usage` (`usage.ts`, `usageSources`; `test/features/usage/`) | `features/references` (`references.ts`, `referenceSources`; `test/features/references/`; `registerMediaUsers`, `findMediaUsers`, `registerContentCheck`, `hasContent`, `MediaUser` keep their names), so it no longer shares its word with the limits' Usage card | [0002](../docs/decisions/0002-what-belongs-in-core.md) (done) |
 
 ### What was kept, and the later renames
 
-Naming pull request 4 renamed only names nothing stores or signs. Building the capabilities declaration
+The first renames only touched names nothing stores or signs. Building the capabilities declaration
 ([0011](../docs/decisions/0011-trusted-and-untrusted-plugins.md)) added the manifest's and the packages' `capabilities`, a server
 package's signed `uses` and `bundled`, and removed the manifest's `services` key. A package without its signed
 `capabilities`, `uses` and `adminPlaces` is refused; the signed `abilities` of older server packages, their kinds
 (`jobs`, `outsideSources`, `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`…) and the reading
 of them (`capabilitiesFromAbilities`, `capabilitiesFromLegacyFile`) are gone. (`greeter-signed.shade-plugin.json`
 was re-signed with a new test key, so its code calls `shade.kv`.) `uploaded_plugin_data` moved into `plugin_kv`
-with the kv pull request; naming pull request 5 renamed the other two plugin host tables. The admin API's
-`/api/plugins/uploads` is `/api/plugins/untrusted` since batch K2 (it is a reserved plugin name, `RESERVED_NAMES`,
+with the kv pull request; a later pull request renamed the other two plugin host tables. The admin API's
+`/api/plugins/uploads` is `/api/plugins/untrusted` since the squashed baseline of 17 November 2026 (it is a reserved plugin name, `RESERVED_NAMES`,
 so the reserved name changed with it). Kept as they are: the package `format` values and the
 fields inside a `.shade-plugin.json`, the `PluginPackage*` names of server packages, and `signPluginFile`, which
 signs both kinds of package.
@@ -242,15 +242,13 @@ The user API pull request then renamed what named the visitor API: `/api/v1/user
 `visitorAccounts`, the render context's `visitor` and the tree's `visitor` bindings
 ([0016](../docs/decisions/0016-frontends-and-the-rendering-core.md)).
 
-Naming pull request 15 renamed `features/references` to `features/usage`, `features/capabilities` to
-`features/providers` and gave `features/preview` the signing of preview tokens (`server/`, behind
+`features/references` was renamed `features/usage`, `features/capabilities` `features/providers`, and
+`features/preview` was given the signing of preview tokens (`server/`, behind
 `server/index.ts`; the token's format is unchanged). Migration 0031 renamed the table `capability_settings` to
-`provider_settings` and the audit target type `service` of a settings change (`settings.update`) to `provider`. Batch
-S3 of [0002](../docs/decisions/0002-what-belongs-in-core.md) (15 November 2026) named `features/usage` `features/references` again, so
+`provider_settings` and the audit target type `service` of a settings change (`settings.update`) to `provider`. On 15 November 2026 [0002](../docs/decisions/0002-what-belongs-in-core.md) named `features/usage` `features/references` again, so
 it no longer shares its word with the limits' Usage card.
 What is stored keeps its old name: the settings rows (`email`, `payments`, `user-accounts`; they name the providers,
-not the registry; `alerts`, `alerts-checked`, `retention` and `backups` moved to their parts' tables in migration
-0063, [0002](../docs/decisions/0002-what-belongs-in-core.md) batch S4), the action `settings.update`, the applied migration
+not the registry; `alerts`, `alerts-checked`, `retention` and `backups` moved to their parts' tables in the 63rd migration, [0002](../docs/decisions/0002-what-belongs-in-core.md)), the action `settings.update`, the applied migration
 `0020_capabilities_settings_renamed`, and the summaries of earlier audit entries. Kept because they are the plugin
 capability model, a different thing: `kernel/plugins/capabilities/`, a capability definition's `settings`,
 `settingsOfCapabilities`, `setPluginCapabilityNeeds`, `isCapabilityNeeded`, `PluginInfo.missingCapabilities`, the
@@ -266,20 +264,20 @@ SDK names change directly in `contract.json` with a release note, without deprec
 ([0012](../docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md)). Until 0.1.0 a database rename is made in place in the
 schema, stored names included, as a plain generated migration with no alias and no test on data
 ([0004](../docs/decisions/0004-an-instance.md) point 6, amended 17 November 2026); the history is squashed into
-one baseline (17 November 2026, and again just before 0.1.0). Batch K0 renamed what earlier batches had kept for
+one baseline (17 November 2026, and again just before 0.1.0). The squash renamed what earlier renames had kept for
 old data: the audit action `plugins.uploads` → `plugins.untrusted`, `api_tokens.user_id` → `team_member_id`, the
 data migrations' `data_tasks`, `data-tasks.*` and `data-task` → `data_migrations`, `data-migrations.*` and
 `data-migration`, and the role audit meta `manages` → `gives` and `canGive` → `givesRoles`. Test names change with the code they test; until then
 the records quote them as they are.
 
-Batch FO6a (19 November 2026; decision 0013) renamed notify's channels, freeing the word for the team chats:
+On 19 November 2026 ([0013](../docs/decisions/0013-capabilities-shade-gives-plugins.md)) renamed notify's channels, freeing the word for the team chats:
 notification methods, no alias. The file `server/channels.ts` → `methods.ts` and `email-channel.ts` → `email-method.ts`,
 `NotifyChannel` → `NotificationMethod`, `registerNotifyChannel` → `registerNotificationMethod`, `notifyChannel` →
 `notificationMethod`, `NotifyChannelChoice` → `NotificationMethodChoice`, `chooseNotifyChannels` →
 `chooseNotificationMethods`, the capability's `notify: { channels }` → `{ methods }`, the table
 `notify_channel_choices` → `notification_method_choices` (column `channel` → `method`) and `notifications.sent_via` →
 `methods` (migration 0027).
-Batch S5 (24 November 2026; the name decided on 19 November) renamed the feature and layer `publishing` to
+On 24 November 2026 (the name decided on 19 November) `publishing` (feature and layer) became
 `content-delivery`, no alias: the folder `features/publishing/` → `features/content-delivery/` (its tests too), the layer
 in the map, the event `publishing.build.succeeded` → `content-delivery.build.succeeded`, the queue and subscriber
 `publishing.purge` → `content-delivery.purge`, `publishing.rebuild` → `content-delivery.rebuild`, the schedule and
@@ -288,7 +286,7 @@ system action `publishing.build-hooks.sweep` → `content-delivery.build-hooks.s
 
 ### Who signs in where
 
-The names-for-people pull requests (batch AC1, 19 November 2026) then renamed who signs in where. A site sign-in is an
+The names-for-people pull requests (19 November 2026) then renamed who signs in where. A site sign-in is an
 **account**, no longer a user: table `users` is `accounts` (with `account_logins`, `account_sessions`,
 `account_credentials`, `account_verifications`; `user_memberships` is `account_roles`), the part and folder
 `features/users` is `features/accounts`, the manifest part `users` is `accounts`, `/api/v1/user/*` is
@@ -305,7 +303,7 @@ are `host` and `booking-manager`, the Settings group People is split into Team a
 contacts screen is Contacts, at `/contacts`), and the docs folder `users-and-security` is `people-and-security`.
 "Member" is never used bare.
 
-The structure pull request (batch AC1b, 19 November 2026) then kept the two sides apart. Better Auth's team tables are
+The structure pull request (19 November 2026) then kept the two sides apart. Better Auth's team tables are
 `team_logins`, `team_sessions`, `team_verifications`, `team_two_factors` and `team_passkeys` (were `auth_users`,
 `auth_sessions`, `auth_verifications`, `auth_two_factors` and `auth_passkeys`); the team's own "user" in code is
 "team member" (`useSession().teamMember`, `TeamMemberMenu.vue`, the admin's locals), Better Auth's own `user` apart;

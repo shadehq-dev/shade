@@ -80,7 +80,7 @@ like a plugin's health and alert (point 20).
     the sandbox passes to workerd (PATH and the like) are not configuration. The addresses are
     `SHADE_API_URL` (where the API answers) and `SHADE_ADMIN_URL` (where the team opens the admin and where the team's
     emails link; it defaults to the API's, so one address is enough), both without a path. A frontend's own
-    `SHADE_API_URL` names the same thing as that frontend reaches it; `SHADE_USER_URL` and `USER_API_URL` stay the
+    `SHADE_API_URL` names the same thing as that frontend reaches it; `SHADE_ACCOUNT_URL` and `ACCOUNT_API_URL` stay the
     frontend's settings, and the site's own address is the Site URL setting
     ([0016](0016-frontends-and-the-rendering-core.md)). The team's side and the accounts' side are kept apart: they
     never import each other, ids carry their side, and lint checks the words; "member" is never used bare.
@@ -96,7 +96,7 @@ like a plugin's health and alert (point 20).
     permission checks (deny by default, drafts only, the `ai` role's limits; [0010](0010-permissions.md)), not from a
     process boundary. If AI traffic ever needs isolating, it becomes a container role of the same image.
 15. **The API is versioned**: the content API at `/api/v1/content` (with full-text search, [0008](0008-content.md) point
-    12.5) and the user API at `/api/v1/user` (SHADE's own sign-in routes there are in the document,
+    12.5) and the account API at `/api/v1/account` (SHADE's own sign-in routes there are in the document,
     [0009](0009-signing-in.md) point 3). These paths are a promise: a breaking change comes as `/api/v2`, beside v1. The
     old unversioned paths answer 404, without aliases. The admin API is no contract; it changes with the admin. The SDK,
     the site, the frontend packages, the plugins' site parts and the payment webhook all use v1. The content API was
@@ -109,7 +109,7 @@ like a plugin's health and alert (point 20).
     on any breaking change. Plugins' routes and the admin API are not in the snapshot.
 16. **The OpenAPI 3.1 document** is served by every container role, without a token, built from the routes themselves:
     each described route carries the Zod schemas its controller parses with, so a route cannot drift from its
-    description, with no dependency. The public and user routes of enabled trusted plugins are in it; untrusted plugins'
+    description, with no dependency. The public and account routes of enabled trusted plugins are in it; untrusted plugins'
     routes stay out. Responses are described in words until their types become Zod schemas. With a token the content API
     takes (on the `public` container role a read token only), the document also gives the answers of the collection
     reads that token may read, answered privately and never cached; an invalid token is refused (401). Without one it
@@ -127,7 +127,7 @@ like a plugin's health and alert (point 20).
     note ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). The history is squashed into one baseline (17
     November 2026, and again just before 0.1.0). What applied migrations' tags and earlier audit entries' summaries say
     keeps its old name, and test names change with the code they test. A plugin package built before the capabilities
-    declaration is refused ([0011](0011-trusted-and-untrusted-plugins.md)). Every earlier name and
+    declaration is refused, without its signed capabilities, uses and adminPlaces ([0011](0011-trusted-and-untrusted-plugins.md)). Every earlier name and
     the pull request that changed it: `shade/ARCHITECTURE.md`, "Earlier names".
 19. **Error messages by key.** A refusal carries a key the admin translates, beside the English sentence.
     - 19.1. **A `ShadeError` may carry a key and parameters**, and so may each validation issue; the API sends them
