@@ -21,8 +21,8 @@ stable release" the same day. Old 0024's scope `@shadecms` (core `@shadecms/shad
 replaced by old 0074; its consequence about Coolify variables is history, as SHADE is host-neutral. Old 0045's docs
 address is now `docs.shadehq.dev` (old 0074). Old 0023 point 6's "their server and Coolify app" is now their server,
 however it runs Docker. **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/1.start/3.glossary.md`):
-`SHADE_API_URL` and `SHADE_ADMIN_URL` (was `PUBLIC_URL`); **team** (was editors) and **users** (was visitors with an
-account), so the `shade_user.*` cookies are the users'; trusted and untrusted plugins, **server packages** and
+`SHADE_API_URL` and `SHADE_ADMIN_URL` (was `PUBLIC_URL`); **team** (was editors) and **accounts** (was visitors with an
+account), so the `shade_account.*` cookies are the accounts'; trusted and untrusted plugins, **server packages** and
 **sandbox packages**; **deploy** means only shipping a new SHADE image.
 
 The frontend kit (0016 point 12). `shade` held two kinds of code: what the image is built from (the API, the admin,
@@ -55,7 +55,7 @@ What the image assumes (read in the code on 15 November 2026) is in `README.md`,
      SHADE's version and moving with it; the frontend kit from its own repository, `shade-frontend`, on a version line
      of its own (0016 point 12), the framework adapters on lines of their own inside it, released alone
      ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 7). Frontends and plugins install them from npm, so
-     each one's `@shadestack` dependencies must be installable too; the script refuses a package that is not public.
+     each one's `@shadestack` dependencies must be installable too; the script refuses a package that is not public. `shade-frontend` is one more repository to release, audit and keep public (0016 point 12).
    - **One release script per repository** (0016 point 12.8) stages each package with exactly the files its entry points reach and
      checks the tarball (the version, no `workspace:` left, imports inside the package or declared, the licence, 0001
      point 26). The SDK depends on core at SHADE's exact version and never carries core's files. It is a dry run
