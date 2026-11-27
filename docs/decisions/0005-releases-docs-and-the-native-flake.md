@@ -54,8 +54,9 @@ What the image assumes (read in the code on 15 November 2026) is in `README.md`,
    - **Packages to npm under `@shadestack`** (owned), all public: from `shade`, core, the plugin SDK and `svg`, carrying
      SHADE's version and moving with it; the frontend kit from its own repository, `shade-frontend`, on a version line
      of its own (0016 point 12), the framework adapters on lines of their own inside it, released alone
-     ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 7). Frontends and plugins install them from npm.
-   - **One release script per repository** stages each package with exactly the files its entry points reach and
+     ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 7). Frontends and plugins install them from npm, so
+     each one's `@shadestack` dependencies must be installable too; the script refuses a package that is not public.
+   - **One release script per repository** (0016 point 12.8) stages each package with exactly the files its entry points reach and
      checks the tarball (the version, no `workspace:` left, imports inside the package or declared, the licence, 0001
      point 26). The SDK depends on core at SHADE's exact version and never carries core's files. It is a dry run
      unless told to publish, over https only (npm's public registry by default); the token comes from the runner,
@@ -81,8 +82,9 @@ What the image assumes (read in the code on 15 November 2026) is in `README.md`,
      tests of the packages a change touches and their dependents (a change at the root runs everything); a weekly,
      by-hand and pre-release run takes the browser tests, the image scan and Better Auth's advisories (the framework
      matrix, [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 7, and the starters are `shade-frontend`'s,
-     0016 point 12); a version tag runs the full run, then the packages and the image. A check refuses a workflow
-     that breaks these rules. Until the repositories are public, CI is off: the full suite and Playwright run locally
+     0016 point 12); a version tag runs the full run, then the packages and the image. Every workflow is filtered by
+     paths, cancels a superseded run (a release never cancels) and has a time limit on every job; a check refuses a
+     workflow that breaks these rules. Until the repositories are public, CI is off: the full suite and Playwright run locally
      before merging.
    - **Release gates:** before each release, Better Auth's advisories are checked against the pinned version and
      recorded in the release notes with the date, the version and why each does or doesn't touch SHADE; one that
@@ -129,8 +131,9 @@ What the image assumes (read in the code on 15 November 2026) is in `README.md`,
    server (0004 point 15), each with its container roles as systemd services or one `all` service for the small profile
    (0004 point 3; `admin` alone migrates); its own system user, state folder, Postgres database and Redis server; its
    addresses and settings; secrets only from files read at start, never written into the Nix store, which every user of
-   the host can read; an optional proxy with the template's routing; systemd hardening on every service, only the
-   state folder writable, memory limits from the small-server budget (0004 point 10), never `MemoryDenyWriteExecute`,
+   the host can read, and the database reached over the local socket as the instance's own user, with no password; an
+   optional proxy with the template's routing, without which the operator routes the ports themselves; systemd
+   hardening on every service, no capabilities, only the state folder writable, memory limits from the small-server budget (0004 point 10), never `MemoryDenyWriteExecute`,
    which V8 cannot run under; readiness and graceful shutdown as in 0004 point 13.
 7. **Upgrades and rolling back.** A NixOS generation rolls the code back, never the data. SHADE already allows one step:
    releases only add tables and columns and remove them a release later, so the previous release runs on the new
@@ -165,15 +168,17 @@ and checking the native path needs Linux (WSL2 with Nix on Windows) while CI is 
   leaving.
 - **A licence that limits use and opens later** (old 0023 and old 0073: the BSL for core with AGPL-3.0 after two years,
   the FSL for the SDK and the framework packages; also considered: a revenue threshold, the Elastic License 2.0,
-  PolyForm Shield). Every user had to work out whether their use was allowed, contributions needed an agreement, and
+  PolyForm Shield). It kept a competing hosted offering for RG Digital, but every user had to work out whether their use was allowed, contributions needed an agreement, and
   limits push people towards forks. RG Digital doesn't earn from licences (Dimitri, 28 October 2026).
-- **Names with `cms` in them** (old 0074): they no longer said what SHADE is.
+- **Names with `cms` in them** (old 0074): they no longer said what SHADE is; `@shadecms`, `shadecms`, `cmsOrigin` and
+  `cms.` hosts are gone.
 - **`@shadestack/shade` as the core package** (old 0074): says the name twice.
 - **Docs inside `shade`** (old 0045): they would describe code that is no longer there once plugins live in their own
   repositories, and `shade` may not name a plugin.
 - **Aliases or fallbacks for old names** (old 0024, old 0074): nothing was published or live; a clean break.
 - **Keep the frontend kit in `shade`** (0016 point 12): simplest for the maintainers, but every renderer or adapter
-  contributor pays for the API's setup and the image build for packages it does not use.
+  contributor pays for the API's setup and the image build for packages it does not use. Once the packages are on
+  npm, the reason to keep them together is gone.
 - **Split the plugin SDK out** (0016 point 12): it re-exports core's services, shares core's version and is tested
   against core's contract, so nearly every change would be two pull requests; npm and `shade-plugin init` suffice.
 - **Split the admin app out** (0016 point 12): its screens live in each feature's `admin/` folder, next to the server
@@ -183,7 +188,8 @@ and checking the native path needs Linux (WSL2 with Nix on Windows) while CI is 
 - **Move `svg` into the kit as well** (0016 point 12): it would put the kit's code in the image through core. What the
   image needs lives in `shade`.
 - **Publish by hand first, then split the kit, then go public** (point 1 and [0016](0016-frontends-and-the-rendering-core.md) point 12; the order until 24 November 2026):
-  a hand publish carries no provenance and needs a maintainer's npm token outside CI, and CI is only free once public.
+  a hand publish carries no provenance and needs a maintainer's npm token outside CI, and CI is only free once public;
+  so the kit moved first and installs from the workspace until core is on npm.
 - **Only the image on NixOS** (compose or `oci-containers`): the instance stays outside the system's configuration, its
   files in a Docker volume and its secrets in a compose file; not what a Nix team expects.
 - **A repository of its own (`shade-nix`)**: a second release line that would drift from SHADE's versions and lockfile.
