@@ -25,6 +25,9 @@ with this feature's thresholds. The feature switches stay in settings (`features
   optional feature past them (`pauseFeature` in the settings part: stored in `feature_switches`, audited
   `features.pause`, announced on `features`); a required feature is only listed, and raises the `feature-health` alert
   (registered in `server/alerts.ts`) after 10 minutes unhealthy. Routes' errors are not counted; a durable subscriber's delivery that gave up counts as a job of its feature's.
+  Errors are attributed where they are recorded: the worker sets `error_log.feature` for a feature's schedules and
+  queues. Browsers' reports are not counted either. The gauge `shade_feature_state{feature,state}` reports each
+  feature's state.
 - **Outside services** (`server/outside-services.ts`): `listOutsideServices` (`plugins.read`, `GET
   /api/outside-services`) and `retryOutsideService` (`features.manage`, `POST /api/outside-services/retry`, audited
   `breakers.reset`, announced on `breakers` so every container calls `forgetOpenBreakers`; NOT_FOUND
