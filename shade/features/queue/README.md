@@ -55,6 +55,8 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   forgetting plugins' job queues (a job of a plugin switched off while it was sent is handed back, `QueueHandBack`,
   its try not counted: it waits, never given up); `manifest.ts`: the manifest part `jobs` and the `queue` capability
   (`shared/capability.ts`).
+- `shade/features/queue/server/report.ts`: `readQueueReport` (`errors.read`), each queue's jobs waiting, in flight,
+  failed and finished since a time, and the newest that gave up, never their data: the console's `queue` command.
 - `shade/features/queue/server/kept-data.ts` (retention kind `queue-jobs`) and `limit-counts.ts` (`queued-jobs`).
 - The ports: `WorkQueue` in `shade/kernel/ports.ts`, on Redis in `apps/api/src/redis/queue.ts` (with the Lua scripts
   `PROMOTE` and `SETTLE` in `scripts.ts`), in memory in `shade/kernel/coordination/memory.ts`.

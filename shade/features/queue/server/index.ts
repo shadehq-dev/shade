@@ -8,4 +8,5 @@ import './kept-data.ts'
 import './limit-counts.ts'
 
 export * from './queue.ts'
+export { type FailedJob, type QueueCounts, type QueueReport, readQueueReport } from './report.ts'
 export { cancelPluginJob, enqueueJob, failedJobsOf, pluginJobQueue, pluginOfJobQueue, type PluginJob } from './plugin-jobs.ts'

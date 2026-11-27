@@ -6,7 +6,8 @@
 //                               dist/console/new-env-file.mjs, dist/console/restore.mjs, dist/console/export.mjs, dist/console/import.mjs, dist/console/maintenance.mjs,
 //                               dist/console/create-member.mjs, dist/console/create-token.mjs, dist/console/settings.mjs,
 //                               dist/console/rotate-secrets.mjs, dist/console/doctor.mjs, dist/console/update-preview.mjs, dist/console/install.mjs,
-//                               dist/console/migrate.mjs, dist/console/status.mjs, dist/console/schema.mjs, and SHADE's licence beside them (decision 0005): LICENSE,
+//                               dist/console/migrate.mjs, dist/console/status.mjs, dist/console/schema.mjs, dist/console/env.mjs,
+//                               dist/console/plugin.mjs, dist/console/queue.mjs, and SHADE's licence beside them (decision 0005): LICENSE,
 //                               NOTICE, the admin template's MIT notice (apps/admin/LICENSE, as NOTICE names it) and
 //                               third-party-licences.json, which the About screen reads (src/http/controllers/about.ts)
 // Server packages (decision 0011) run on the API's own SDK, zod and drizzle: the server is built together with
@@ -52,7 +53,7 @@ export async function buildApi({ outdir = `${root}dist`, extraEntries = {} } = {
     entryPoints: { 'server': `${root}src/server.ts`, 'console/rotate-secrets': `${root}src/console/rotate-secrets.ts`, 'task-thread': `${root}src/threads/task-thread.ts`, 'process-thread': `${root}src/threads/process-thread.ts`, ...sharedModules(), ...extraEntries },
     outdir
   })
-  await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'new-env-file': `${root}src/console/new-env-file.ts`, 'restore': `${root}src/console/restore.ts`, 'export': `${root}src/console/export.ts`, 'import': `${root}src/console/import.ts`, 'maintenance': `${root}src/console/maintenance.ts`, 'create-member': `${root}src/console/create-member.ts`, 'create-token': `${root}src/console/create-token.ts`, 'settings': `${root}src/console/settings.ts`, 'doctor': `${root}src/console/doctor.ts`, 'update-preview': `${root}src/console/update-preview.ts`, 'install': `${root}src/console/install.ts`, 'migrate': `${root}src/console/migrate.ts`, 'status': `${root}src/console/status.ts`, 'schema': `${root}src/console/schema.ts` }, outdir: `${outdir}/console` })
+  await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'new-env-file': `${root}src/console/new-env-file.ts`, 'restore': `${root}src/console/restore.ts`, 'export': `${root}src/console/export.ts`, 'import': `${root}src/console/import.ts`, 'maintenance': `${root}src/console/maintenance.ts`, 'create-member': `${root}src/console/create-member.ts`, 'create-token': `${root}src/console/create-token.ts`, 'settings': `${root}src/console/settings.ts`, 'doctor': `${root}src/console/doctor.ts`, 'update-preview': `${root}src/console/update-preview.ts`, 'install': `${root}src/console/install.ts`, 'migrate': `${root}src/console/migrate.ts`, 'status': `${root}src/console/status.ts`, 'schema': `${root}src/console/schema.ts`, 'env': `${root}src/console/env.ts`, 'plugin': `${root}src/console/plugin.ts`, 'queue': `${root}src/console/queue.ts` }, outdir: `${outdir}/console` })
 }
 
 /**

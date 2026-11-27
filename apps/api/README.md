@@ -26,7 +26,7 @@ apps/api/src/
   console/             commands (create-admin, plugin-keys, sign-plugin, maintenance, restore…)
   redis/, threads/     the drivers behind the kernel's ports that need an outside client or a worker thread
   sandbox/             untrusted plugins in workerd
-  config.ts            the environment, checked with Zod
+  config.ts            the environment, checked with Zod; each variable's description is its schema's (`envVariables`, `env --json`)
   server.ts            start: migrations, schedules, listen, graceful shutdown
 ```
 

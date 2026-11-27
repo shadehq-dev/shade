@@ -1,0 +1,95 @@
+/**
+ * The API's environment variables, for an editor of an env file such as Shade Desk's: what each is, whether it holds a
+ * secret and whether the API needs it, and whether a file of them would let the API start. It never prints a value.
+ *
+ * Usage (from the repository root or apps/api; in the production container: `node console/env.mjs`):
+ *   env [--json]
+ *   env --check <file> [--json]
+ *
+ * Without `--check`: one line per variable, or with `--json` one object on stdout: `{ variables: [{ name, description,
+ * secret, required }] }`, in the order config.ts declares them. `required`: the API refuses to start without it; some
+ * others are required only with another set, which `--check` finds.
+ *
+ * `--check <file>`: the file's `NAME=value` lines, on their own (not the process's environment, nor the development
+ * `.env`), go through the same parse the API starts with. One line per problem, or with `--json` `{ ok, problems:
+ * [{ name, message }] }`; `name` is null for a problem of the whole file. Any secret value in a message is replaced by
+ * `***`.
+ *
+ * Exit code: 0 listed, or the file is valid; 1 the file has problems, cannot be read, or the usage was wrong.
+ */
+import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { parseArgs, parseEnv } from 'node:util'
+import { envVariables, readConfig } from '../config.ts'
+import { hideSecrets, secretsOf } from './secrets.ts'
+
+const USAGE = 'usage: env [--json] | env --check <file> [--json]'
+
+export interface EnvProblem {
+  /** The variable, or null for a problem of the whole file. */
+  name: string | null
+  message: string
+}
+
+/** What stops the API from starting with `env`, by variable, with every secret hidden. */
+export function envProblems(env: NodeJS.ProcessEnv): EnvProblem[] {
+  const read = readConfig(env)
+  if (!('problems' in read)) return []
+  const secrets = secretsOf(env)
+  return read.problems.map((problem) => {
+    const named = /^([A-Z][A-Z0-9_]*): ([\s\S]*)$/.exec(problem)
+    return named ? { name: named[1]!, message: hideSecrets(named[2]!, secrets) } : { name: null, message: hideSecrets(problem, secrets) }
+  })
+}
+
+export interface EnvDeps {
+  readFile: (path: string) => string
+  out: (line: string) => void
+  err: (line: string) => void
+}
+
+/** Runs the command with its parts given (the tests give their own); returns the exit code. */
+export function runEnv(argv: string[], deps: EnvDeps): number {
+  let values
+  try {
+    ({ values } = parseArgs({ args: argv, options: { check: { type: 'string' }, json: { type: 'boolean', default: false } }, strict: true, allowPositionals: false }))
+  } catch (error) {
+    deps.err(`${(error as Error).message}\n${USAGE}`)
+    return 1
+  }
+  if (values.check === undefined) {
+    const variables = envVariables()
+    if (values.json) deps.out(JSON.stringify({ variables }))
+    else for (const each of variables) deps.out(`${each.name}${each.required ? ' (required)' : ''}${each.secret ? ' (secret)' : ''}: ${each.description}`)
+    return 0
+  }
+  let text: string
+  try {
+    text = deps.readFile(values.check)
+  } catch (error) {
+    deps.err(`${values.check} cannot be read: ${(error as NodeJS.ErrnoException).code ?? (error as Error).message}`)
+    return 1
+  }
+  let env: NodeJS.ProcessEnv
+  try {
+    env = parseEnv(text)
+  } catch {
+    // The parser's message may quote a line, and a line may hold a secret.
+    deps.err(`${values.check} is not a file of NAME=value lines`)
+    return 1
+  }
+  const problems = envProblems(env)
+  if (values.json) deps.out(JSON.stringify({ ok: !problems.length, problems }))
+  else if (!problems.length) deps.out('The API starts with this file.')
+  else for (const { name, message } of problems) deps.out(name ? `${name}: ${message}` : message)
+  return problems.length ? 1 : 0
+}
+
+// Run only when executed directly (the source or the bundled console/env.mjs), not when imported by tests.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = runEnv(process.argv.slice(2), {
+    readFile: path => readFileSync(path, 'utf8'),
+    out: line => console.log(line),
+    err: line => console.error(line)
+  })
+}

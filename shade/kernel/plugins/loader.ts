@@ -354,6 +354,12 @@ const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value
  *   pages, sidebar, widgets, panels and settings sections, …).
  */
 export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = 'trusted'): void {
+  const problems = pluginProblems(plugin, trust)
+  if (problems.length) throw new Error(`Plugin "${plugin.name}" is invalid:\n- ${problems.join('\n- ')}`)
+}
+
+/** Everything `validatePlugin` finds wrong with a plugin, at once, without throwing: the console's `plugin check`. */
+export function pluginProblems(plugin: ShadePlugin, trust: PluginTrustLevel = 'trusted'): string[] {
   const { name } = plugin
   const problems: string[] = []
   const featureParts = manifestParts()
@@ -385,8 +391,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = 't
   problems.push(...contributionShapeProblems(plugin))
   problems.push(...sharesProblems(plugin))
   for (const part of featureParts) part.validate?.(plugin, problems)
-
-  if (problems.length) throw new Error(`Plugin "${name}" is invalid:\n- ${problems.join('\n- ')}`)
+  return problems
 }
 
 /** What is wrong with the plugin's name, and with the SHADE versions it says it works with. */

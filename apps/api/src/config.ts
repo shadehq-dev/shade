@@ -51,326 +51,164 @@ export function redisUrlProblem(value: string): string | null {
  * values come from (the environment, SHADE_ENV_FILE, the development .env): env-file.ts.
  */
 const Env = z.object({
-  /** A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts); read before this is parsed. */
-  SHADE_ENV_FILE: z.string().default(''),
-  /**
-   * The container role (decision 0004 point 3). `admin`: the team, the content and data API, MCP, uploads. `public`:
-   * visitor-facing routes, and the content API to read tokens only. `worker`: background work (core's and plugins'
-   * schedules, queued jobs and plugins' processes) and `/health` only; every split deployment has one, and `admin` never
-   * falls back to running it. `all`: everything in one process, for development and for the small profile
-   * (`deploy/compose.small.yml`).
-   */
-  SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all'),
-  /**
-   * Maintenance mode from the environment (decision 0004 point 14.1), for when the database cannot be used (a restore, a
-   * broken database): the container skips start-up (no database, no Redis, no plugins), answers the health checks and
-   * refuses everything else with 503 until it is started again without it. Wins over the switch in the admin.
-   */
-  SHADE_MAINTENANCE: bool.default(false),
-  /** Where the API's own server listens (src/server.ts). */
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  HOST: z.string().min(1).default('0.0.0.0'),
-  /**
-   * How long an idle keep-alive connection stays open, in milliseconds (bootstrap/listen.ts). Longer than the idle
-   * timeout of any proxy in front of the API (Traefik 90 s, Caddy 2 min, nginx and AWS's load balancer about 60 s), so
-   * the proxy always closes first. Node's own 5 s made a proxy reuse a connection the API was closing (ECONNRESET).
-   * Headers get one second more. At most 280 s: the headers timeout must stay below Node's 300 s request timeout.
-   */
-  KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(280_000).default(125_000),
-  /**
-   * How long a stopping container (SIGTERM, SIGINT, a restart asked for) waits for requests in flight and background
-   * work before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13). Keep the
-   * container's stop grace (`stop_grace_period` in deploy/compose.yml, 40 s) a little above it.
-   */
-  SHADE_STOP_GRACE_MS: z.coerce.number().int().min(1_000).max(600_000).default(30_000),
-  /**
-   * How long a container that never migrates (`public`, `worker`, and `admin` without `MIGRATE_ON_START`) waits for the
-   * database to hold every migration its image carries before it stops with an error, in milliseconds
-   * (bootstrap/start.ts; decision 0004 point 13). While it waits, `/health` says not ready. 0 does not wait.
-   */
-  SHADE_MIGRATION_WAIT_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000),
+  SHADE_ENV_FILE: z.string().default('').describe('A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts); read before this is parsed.'),
+  SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all').describe('The container role (decision 0004 point 3). `admin`: the team, the content and data API, MCP, uploads. `public`: visitor-facing routes, and the content API to read tokens only. `worker`: background work (core\'s and plugins\' schedules, queued jobs and plugins\' processes) and `/health` only; every split deployment has one, and `admin` never falls back to running it. `all`: everything in one process, for development and for the small profile (`deploy/compose.small.yml`).'),
+  SHADE_MAINTENANCE: bool.default(false).describe('Maintenance mode from the environment (decision 0004 point 14.1), for when the database cannot be used (a restore, a broken database): the container skips start-up (no database, no Redis, no plugins), answers the health checks and refuses everything else with 503 until it is started again without it. Wins over the switch in the admin.'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000).describe('Where the API\'s own server listens (src/server.ts).'),
+  HOST: z.string().min(1).default('0.0.0.0').describe('The address the API\'s server listens on: 0.0.0.0 for every interface, 127.0.0.1 for this machine only.'),
+  KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(280_000).default(125_000).describe('How long an idle keep-alive connection stays open, in milliseconds (bootstrap/listen.ts). Longer than the idle timeout of any proxy in front of the API (Traefik 90 s, Caddy 2 min, nginx and AWS\'s load balancer about 60 s), so the proxy always closes first. Node\'s own 5 s made a proxy reuse a connection the API was closing (ECONNRESET). Headers get one second more. At most 280 s: the headers timeout must stay below Node\'s 300 s request timeout.'),
+  SHADE_STOP_GRACE_MS: z.coerce.number().int().min(1_000).max(600_000).default(30_000).describe('How long a stopping container (SIGTERM, SIGINT, a restart asked for) waits for requests in flight and background work before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13). Keep the container\'s stop grace (`stop_grace_period` in deploy/compose.yml, 40 s) a little above it.'),
+  SHADE_MIGRATION_WAIT_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000).describe('How long a container that never migrates (`public`, `worker`, and `admin` without `MIGRATE_ON_START`) waits for the database to hold every migration its image carries before it stops with an error, in milliseconds (bootstrap/start.ts; decision 0004 point 13). While it waits, `/health` says not ready. 0 does not wait.'),
 
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
-  /** Signs sessions and preview tokens. Long, random, stable. */
-  APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters'),
-  /**
-   * The APP_SECRETs before the current one, newest first, comma-separated, while it is rotated (decision 0007 point 12):
-   * they only open and verify what they sealed and signed; nothing new is sealed or signed with them. Removed once
-   * `rotate-secrets` sealed everything again with APP_SECRET.
-   */
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required').describe('The Postgres database: postgres://<user>:<password>@<host>:5432/<database>, the password percent-encoded where it has characters a URL cannot hold.'),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10).describe('How many connections to Postgres this process keeps open at most.'),
+  APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters').describe('Signs sessions and preview tokens. Long, random, stable.'),
   APP_SECRET_PREVIOUS: z.string().default('').transform((value, context) => {
     const secrets = value.split(',').map(secret => secret.trim()).filter(Boolean)
     // The secrets are never repeated.
     if (secrets.some(secret => secret.length < 32)) context.addIssue({ code: 'custom', message: 'Each secret in APP_SECRET_PREVIOUS must be at least 32 characters', params: { key: 'api.errors.appSecretPrevious' } })
     return secrets
-  }),
-  /**
-   * How many passwords this process hashes at once (sign-ins, password changes); the rest wait their turn. Each takes
-   * about 128 MiB: without a limit a burst of sign-ins runs out of memory and they fail.
-   */
-  PASSWORD_HASH_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
+  }).describe('The APP_SECRETs before the current one, newest first, comma-separated, while it is rotated (decision 0007 point 12): they only open and verify what they sealed and signed; nothing new is sealed or signed with them. Removed once `rotate-secrets` sealed everything again with APP_SECRET.'),
+  PASSWORD_HASH_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2).describe('How many passwords this process hashes at once (sign-ins, password changes); the rest wait their turn. Each takes about 128 MiB: without a limit a burst of sign-ins runs out of memory and they fail.'),
 
-  /**
-   * Where the API answers (decision 0003 point 12): providers' webhooks, the content API, files, `security.txt`. Without
-   * a path; a trailing slash is ignored.
-   */
-  SHADE_API_URL: z.url().default('http://localhost:3000'),
-  /**
-   * Where the team opens the admin (decision 0003 point 13). Empty: `SHADE_API_URL`, so one address is enough. On an
-   * address of its own (`https://admin.example.com` beside `https://api.example.com`) it must reach these same
-   * containers: the admin is served there, and its sign-in, passkeys and the links in the team's emails use it;
-   * opening the admin at the API's address leads there.
-   */
-  SHADE_ADMIN_URL: z.union([z.url(), z.literal('')]).default(''),
-  /**
-   * Where visitors' browsers reach `/api/v1/account` (forms, accounts), the same value the site is built with. In the
-   * documented deployment that is the site's own domain (its Caddy passes `/api/v1/account` on), so visitor email
-   * links, and the sign-in cookie they set, land on the site. Empty = SHADE_API_URL.
-   */
-  SHADE_ACCOUNT_URL: z.union([z.url(), z.literal('')]).default(''),
-  /**
-   * The domain the user sign-in cookie is set for instead of the user address's host alone: the user address's own
-   * host (`api.example.org`), so its subdomains get it too, such as the site's island route on the instance
-   * (`islands.api.example.org`) for a site on a static host (plan FK1); never the site's domain, so the host never
-   * gets it. Empty: the user address's host only.
-   */
-  SHADE_ACCOUNT_COOKIE_DOMAIN: z.string().trim().toLowerCase().default(''),
+  SHADE_API_URL: z.url().default('http://localhost:3000').describe('Where the API answers (decision 0003 point 12): providers\' webhooks, the content API, files, `security.txt`. Without a path; a trailing slash is ignored.'),
+  SHADE_ADMIN_URL: z.union([z.url(), z.literal('')]).default('').describe('Where the team opens the admin (decision 0003 point 13). Empty: `SHADE_API_URL`, so one address is enough. On an address of its own (`https://admin.example.com` beside `https://api.example.com`) it must reach these same containers: the admin is served there, and its sign-in, passkeys and the links in the team\'s emails use it; opening the admin at the API\'s address leads there.'),
+  SHADE_ACCOUNT_URL: z.union([z.url(), z.literal('')]).default('').describe('Where visitors\' browsers reach `/api/v1/account` (forms, accounts), the same value the site is built with. In the documented deployment that is the site\'s own domain (its Caddy passes `/api/v1/account` on), so visitor email links, and the sign-in cookie they set, land on the site. Empty = SHADE_API_URL.'),
+  SHADE_ACCOUNT_COOKIE_DOMAIN: z.string().trim().toLowerCase().default('').describe('The domain the user sign-in cookie is set for instead of the user address\'s host alone: the user address\'s own host (`api.example.org`), so its subdomains get it too, such as the site\'s island route on the instance (`islands.api.example.org`) for a site on a static host; never the site\'s domain, so the host never gets it. Empty: the user address\'s host only.'),
 
-  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
-  STORAGE_LOCAL_ROOT: z.string().default('.data/uploads'),
-  /** Public base URL of stored files. Empty = `${SHADE_API_URL}/uploads`. */
-  STORAGE_PUBLIC_BASE_URL: z.string().default(''),
-  STORAGE_S3_BUCKET: z.string().default(''),
-  STORAGE_S3_REGION: z.string().default('auto'),
-  STORAGE_S3_ENDPOINT: z.string().default(''),
-  STORAGE_S3_ACCESS_KEY_ID: z.string().default(''),
-  STORAGE_S3_SECRET_ACCESS_KEY: z.string().default(''),
-  STORAGE_S3_FORCE_PATH_STYLE: bool.default(false),
-  STORAGE_S3_PREFIX: z.string().default(''),
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local').describe('Where uploaded media are stored: `local` (a folder; mount it as a volume) or `s3` (an S3-compatible bucket, STORAGE_S3_*).'),
+  STORAGE_LOCAL_ROOT: z.string().default('.data/uploads').describe('The local driver\'s folder for uploads, relative to apps/api when running from the source (the image uses /app/data).'),
+  STORAGE_PUBLIC_BASE_URL: z.string().default('').describe('Public base URL of stored files. Empty = `${SHADE_API_URL}/uploads`.'),
+  STORAGE_S3_BUCKET: z.string().default('').describe('The media bucket, for the s3 driver.'),
+  STORAGE_S3_REGION: z.string().default('auto').describe('The bucket\'s region: `auto` for R2, the service\'s region name elsewhere (nl-ams, fsn1, eu-central-1).'),
+  STORAGE_S3_ENDPOINT: z.string().default('').describe('The S3 service\'s address for a service other than AWS (Scaleway, Hetzner, R2, RustFS), without the bucket. Empty for AWS.'),
+  STORAGE_S3_ACCESS_KEY_ID: z.string().default('').describe('The media bucket\'s access key id, for the s3 driver.'),
+  STORAGE_S3_SECRET_ACCESS_KEY: z.string().default('').describe('The media bucket\'s secret access key, for the s3 driver.'),
+  STORAGE_S3_FORCE_PATH_STYLE: bool.default(false).describe('Addresses the bucket as <endpoint>/<bucket> instead of <bucket>.<endpoint>, for a service that needs it (RustFS, MinIO).'),
+  STORAGE_S3_PREFIX: z.string().default('').describe('A folder inside the media bucket that every file is stored under. Empty: the bucket\'s root.'),
 
-  /** The admin's built files (`nuxt generate`), served by the admin role (decision 0004). The image puts them in /app/admin. */
-  ADMIN_DIST: z.string().default('../admin/.output/public'),
+  ADMIN_DIST: z.string().default('../admin/.output/public').describe('The admin\'s built files (`nuxt generate`), served by the admin role (decision 0004). The image puts them in /app/admin.'),
 
-  MIGRATE_ON_START: bool.default(false),
-  MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations'),
-  /** The operator steps of every release, for this image's release file (`update-preview`, decision 0004 point 6): the image puts it in /app/releases. */
-  OPERATOR_STEPS_FILE: z.string().default('../../docs/releases/operator-steps.json'),
-  /** Core's texts for visitors, one `<language>.json` per language (batch ES2): the image puts them in /app/locales. */
-  LOCALES_DIR: z.string().default('../../shade/locales'),
+  MIGRATE_ON_START: bool.default(false).describe('Whether this container applies core\'s and the plugins\' migrations when it starts: true on the admin container only.'),
+  MIGRATIONS_DIR: z.string().default('../../shade/kernel/db/migrations').describe('Core\'s migrations: the image puts them in /app/migrations. Only needed when running the built API outside the image.'),
+  OPERATOR_STEPS_FILE: z.string().default('../../docs/releases/operator-steps.json').describe('The operator steps of every release, for this image\'s release file (`update-preview`, decision 0004 point 6): the image puts it in /app/releases.'),
+  LOCALES_DIR: z.string().default('../../shade/locales').describe('Core\'s texts for visitors, one `<language>.json` per language: the image puts them in /app/locales.'),
   /** Untrusted plugins (decision 0011): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
-  SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128),
-  SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),
-  /**
-   * The workerd binary the sandbox starts, at the version SHADE pins (decision 0005 point 5: the native install's,
-   * patched for the Nix store). Empty: the binary of the installed `workerd` package, as in the image.
-   */
-  SHADE_WORKERD_PATH: z.string().trim().default(''),
-  /**
-   * Keys plugins may be signed with (decision 0011): `name=<Ed25519 public key, base64>`, comma-separated. A server
-   * package signed with one is trusted; a sandbox package signed with one installs even while untrusted plugins are
-   * not allowed. `pnpm --filter @shadestack/api plugin:keys`.
-   */
-  SHADE_TRUSTED_PLUGIN_KEYS: z.string().default(''),
-  /**
-   * Development only (decision 0011): plugin folders to load as if installed, comma-separated, relative to the
-   * repository (`../plugins/appointments` in the workspace). A folder's plugin replaces an installed one of the same name.
-   */
-  SHADE_DEV_PLUGINS: z.string().default(''),
-  /** Where server packages are unpacked at start (decision 0011); emptied every start. */
-  PLUGIN_PACKAGES_DIR: z.string().default('.data/plugin-packages'),
-  REBUILD_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
-  /** A steady stream of changes still rebuilds this long after the first one (at least the debounce). */
-  REBUILD_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000),
+  SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128).describe('Untrusted plugins (decision 0011): the V8 heap of each plugin\'s sandbox process, in MB.'),
+  SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50).describe('Untrusted plugins (decision 0011): the CPU an untrusted plugin may use, in percent of one core, averaged over a minute (Linux only).'),
+  SHADE_WORKERD_PATH: z.string().trim().default('').describe('The workerd binary the sandbox starts, at the version SHADE pins (decision 0005 point 5: the native install\'s, patched for the Nix store). Empty: the binary of the installed `workerd` package, as in the image.'),
+  SHADE_TRUSTED_PLUGIN_KEYS: z.string().default('').describe('Keys plugins may be signed with (decision 0011): `name=<Ed25519 public key, base64>`, comma-separated. A server package signed with one is trusted; a sandbox package signed with one installs even while untrusted plugins are not allowed. `pnpm --filter @shadestack/api plugin:keys`.'),
+  SHADE_DEV_PLUGINS: z.string().default('').describe('Development only (decision 0011): plugin folders to load as if installed, comma-separated, relative to the repository (`../plugins/<name>` in the workspace). A folder\'s plugin replaces an installed one of the same name.'),
+  PLUGIN_PACKAGES_DIR: z.string().default('.data/plugin-packages').describe('Where server packages are unpacked at start (decision 0011); emptied every start.'),
+  REBUILD_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000).describe('How long publishing waits for more changes before it asks the frontends to build, in milliseconds.'),
+  REBUILD_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000).describe('A steady stream of changes still rebuilds this long after the first one (at least the debounce).'),
 
-  /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
-  BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024),
-  /**
-   * Shared with a static host's proxy in front of the site (Cloudflare Pages' worker, Netlify's Edge Function), at
-   * least 32 characters. A
-   * request that carries it in `X-Shade-Proxy-Secret` names its visitor in `X-Shade-Client-Ip`, so per-visitor limits
-   * (sign-in, forms) count each visitor, not the host's address (http/client-ip.ts). Empty: those headers are ignored.
-   */
-  SHADE_PROXY_SECRET: z.union([z.string().min(32, 'SHADE_PROXY_SECRET must be at least 32 characters'), z.literal('')]).default(''),
-  /**
-   * The proxy in front of SHADE is the operator's own, so an incoming `X-Request-Id` (up to 64 letters, digits, `-` and `_`)
-   * is kept as the request's id and a trace can run through the proxy (decision 0018 point 11.1). Off: every request gets a
-   * new id, so a visitor can't choose the id their request is logged under.
-   */
-  SHADE_TRUST_PROXY_IDS: bool.default(false),
-  /**
-   * How log lines are written (decision 0018 point 11.2): `json`, one object per line (default), or `text`, readable
-   * lines for development.
-   */
-  SHADE_LOG_FORMAT: z.enum(['json', 'text']).default('json'),
+  BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024).describe('JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES).'),
+  SHADE_PROXY_SECRET: z.union([z.string().min(32, 'SHADE_PROXY_SECRET must be at least 32 characters'), z.literal('')]).default('').describe('Shared with a static host\'s proxy in front of the site (Cloudflare Pages\' worker, Netlify\'s Edge Function), at least 32 characters. A request that carries it in `X-Shade-Proxy-Secret` names its visitor in `X-Shade-Client-Ip`, so per-visitor limits (sign-in, forms) count each visitor, not the host\'s address (http/client-ip.ts). Empty: those headers are ignored.'),
+  SHADE_TRUST_PROXY_IDS: bool.default(false).describe('The proxy in front of SHADE is the operator\'s own, so an incoming `X-Request-Id` (up to 64 letters, digits, `-` and `_`) is kept as the request\'s id and a trace can run through the proxy (decision 0018 point 11.1). Off: every request gets a new id, so a visitor can\'t choose the id their request is logged under.'),
+  SHADE_LOG_FORMAT: z.enum(['json', 'text']).default('json').describe('How log lines are written (decision 0018 point 11.2): `json`, one object per line (default), or `text`, readable lines for development.'),
   /*
    * Traces and logs over OpenTelemetry (decision 0018 point 11.3), off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set: the
    * standard OpenTelemetry names, read here and nowhere else. Set, SHADE sends spans and log lines over OTLP/HTTP
    * (to `<endpoint>/v1/traces` and `<endpoint>/v1/logs`); unset, no OpenTelemetry code is even loaded. The host must be
    * the operator's own or in the EU, and the client must know of it (decision 0017 point 3).
    */
-  /** Where the collector listens, such as `http://otel-collector:4318`. */
-  OTEL_EXPORTER_OTLP_ENDPOINT: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default(''),
-  /** Headers sent with every export, `name=value` pairs separated by commas (a collector's token). */
-  OTEL_EXPORTER_OTLP_HEADERS: z.string().max(2000).default(''),
-  /** The service name the signals carry. */
-  OTEL_SERVICE_NAME: z.string().min(1).max(100).default('shade'),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default('').describe('Where the collector listens, such as `http://otel-collector:4318`.'),
+  OTEL_EXPORTER_OTLP_HEADERS: z.string().max(2000).default('').describe('Headers sent with every export, `name=value` pairs separated by commas (a collector\'s token).'),
+  OTEL_SERVICE_NAME: z.string().min(1).max(100).default('shade').describe('The service name the signals carry.'),
   /*
    * Metrics (decision 0018 point 11.4): a Prometheus endpoint on a port of its own, off until SHADE_METRICS_PORT is set. Every
    * container role serves it about itself. The port stays inside the network (the deploy template never publishes it) and
    * the token is asked as well.
    */
-  /** The port GET /metrics listens on, beside the API's own. Empty: no metrics endpoint. */
-  SHADE_METRICS_PORT: z.union([z.literal(''), z.string().regex(/^[0-9]{1,5}$/, 'SHADE_METRICS_PORT is a port number')]).default(''),
-  /** The bearer token Prometheus sends, at least 32 characters; required with the port. */
-  SHADE_METRICS_TOKEN: z.string().default(''),
+  SHADE_METRICS_PORT: z.union([z.literal(''), z.string().regex(/^[0-9]{1,5}$/, 'SHADE_METRICS_PORT is a port number')]).default('').describe('The port GET /metrics listens on, beside the API\'s own. Empty: no metrics endpoint.'),
+  SHADE_METRICS_TOKEN: z.string().default('').describe('The bearer token Prometheus sends, at least 32 characters; required with the port.'),
   /*
    * Error reporting (decision 0018 point 11.5), off until SHADE_ERROR_REPORTING_DSN is set: each stored error also goes,
    * scrubbed, to a Sentry-compatible endpoint (a self-hosted GlitchTip or Sentry) the operator chose, in the EU or the
    * client's own and known to the client (decision 0017 point 3). A forwarding plugin, when on, is tried first.
    */
-  /** The endpoint's DSN, `https://<key>@<host>/<project>`. Empty: nothing is sent by core. */
-  SHADE_ERROR_REPORTING_DSN: z.string().default(''),
-  /** Also send errors browsers wrote (sites, plugins' admin parts). Default: server errors only. */
-  SHADE_ERROR_REPORTING_SITE: bool.default(false),
-  /** The `environment` the reports carry (`production`, `staging`); empty: none. */
-  SHADE_ERROR_REPORTING_ENVIRONMENT: z.string().max(64).regex(/^[A-Za-z0-9._-]*$/, 'SHADE_ERROR_REPORTING_ENVIRONMENT is letters, digits, ".", "_" and "-"').default(''),
-  /**
-   * Where a plugin's outside provider answers instead of its own address (decision 0013 point 3): comma-separated
-   * `<plugin>.<provider>=<url>` pairs, such as `payments.mollie=http://localhost:4343/v2` for a local stand-in in tests
-   * or a proxy. Read only from the environment, so no admin can set it: the plugin's `fetch` may then call that origin,
-   * over http and inside the network too, and only that plugin may (`providerUrl`). Empty by default.
-   */
-  SHADE_PROVIDER_URLS: z.string().default(''),
-  /**
-   * The first retry's wait of every one of core's queues, instead of each queue's own (a form delivery's is a minute).
-   * Only changed for tests, so a delivery runs out of its tries in seconds.
-   */
-  QUEUE_RETRY_WAIT_MS: z.coerce.number().int().min(1).optional(),
-  /**
-   * Where whoever finds a hole in this instance reports it, for `/.well-known/security.txt` (decision 0018): mailto:,
-   * https: or tel: addresses (or plain email addresses), comma-separated. Empty: the SHADE project's.
-   */
-  SHADE_SECURITY_CONTACT: z.string().max(1000).default(''),
-  /**
-   * Lets the email settings' SMTP host be an address inside the server's own network (a relay of the instance's own, a
-   * mail catcher in development): off by default, when such a host is refused before SHADE connects (security review S7).
-   * Read only from the environment, so no admin can point email inside the network.
-   */
-  SHADE_SMTP_ALLOW_INTERNAL: bool.default(false),
+  SHADE_ERROR_REPORTING_DSN: z.string().default('').describe('The endpoint\'s DSN, `https://<key>@<host>/<project>`. Empty: nothing is sent by core.'),
+  SHADE_ERROR_REPORTING_SITE: bool.default(false).describe('Also send errors browsers wrote (sites, plugins\' admin parts). Default: server errors only.'),
+  SHADE_ERROR_REPORTING_ENVIRONMENT: z.string().max(64).regex(/^[A-Za-z0-9._-]*$/, 'SHADE_ERROR_REPORTING_ENVIRONMENT is letters, digits, ".", "_" and "-"').default('').describe('The `environment` the reports carry (`production`, `staging`); empty: none.'),
+  SHADE_PROVIDER_URLS: z.string().default('').describe('Where a plugin\'s outside provider answers instead of its own address (decision 0013 point 3): comma-separated `<plugin>.<provider>=<url>` pairs, such as `shop.mollie=http://localhost:4343/v2` for a local stand-in in tests or a proxy. Read only from the environment, so no admin can set it: the plugin\'s `fetch` may then call that origin, over http and inside the network too, and only that plugin may (`providerUrl`). Empty by default.'),
+  QUEUE_RETRY_WAIT_MS: z.coerce.number().int().min(1).optional().describe('The first retry\'s wait of every one of core\'s queues, instead of each queue\'s own (a form delivery\'s is a minute). Only changed for tests, so a delivery runs out of its tries in seconds.'),
+  SHADE_SECURITY_CONTACT: z.string().max(1000).default('').describe('Where whoever finds a hole in this instance reports it, for `/.well-known/security.txt` (decision 0018): mailto:, https: or tel: addresses (or plain email addresses), comma-separated. Empty: the SHADE project\'s.'),
+  SHADE_SMTP_ALLOW_INTERNAL: bool.default(false).describe('Lets the email settings\' SMTP host be an address inside the server\'s own network (a relay of the instance\'s own, a mail catcher in development): off by default, when such a host is refused before SHADE connects (security review S7). Read only from the environment, so no admin can point email inside the network.'),
 
-  /**
-   * The instance's Redis (decision 0007 point 2), required: `redis://` or `rediss://`, with its password
-   * (`redis://:<password>@redis:6379`, a database number after the last `/` if wanted). Start-up also refuses one that
-   * does not answer (bootstrap/start.ts).
-   */
   REDIS_URL: z.string({ error: REDIS_URL_MISSING }).min(1, REDIS_URL_MISSING).superRefine((value, context) => {
     const problem = value ? redisUrlProblem(value) : null
     if (problem) context.addIssue({ code: 'custom', message: problem })
-  }),
-  /**
-   * What every Redis key and channel of this instance starts with. An instance has a Redis of its own (decision 0007),
-   * so this stays `shade:`; the test servers that share one Redis give each server its own, so their schedules'
-   * leases and messages never meet.
-   */
-  REDIS_PREFIX: z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,62}:$/, 'REDIS_PREFIX is letters, digits, _, . and -, ending in ":" (shade:)').default('shade:'),
+  }).describe('The instance\'s Redis (decision 0007 point 2), required: `redis://` or `rediss://`, with its password (`redis://:<password>@redis:6379`, a database number after the last `/` if wanted). Start-up also refuses one that does not answer (bootstrap/start.ts).'),
+  REDIS_PREFIX: z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,62}:$/, 'REDIS_PREFIX is letters, digits, _, . and -, ending in ":" (shade:)').default('shade:').describe('What every Redis key and channel of this instance starts with. An instance has a Redis of its own (decision 0007), so this stays `shade:`; the test servers that share one Redis give each server its own, so their schedules\' leases and messages never meet.'),
 
   /*
    * The plugin platform (decisions 0011, 0013).
    */
-  /**
-   * The admin approval flow for server packages no trusted key signed (decision 0011 point 6): off by default. On, an
-   * admin may approve such a package after signing in again with the password and two-factor or a passkey.
-   */
-  SHADE_PLUGIN_APPROVAL: bool.default(false),
-  /**
-   * The plugin catalogue (decision 0011 point 10): a folder in the image with plugin packages and `purposes.json`, from
-   * which a new instance's first-run step asks what the site is for. Empty: no such step.
-   */
-  SHADE_PLUGIN_CATALOGUE: z.string().default(''),
-  /**
-   * The update notice's feed (decision 0001 point 10; batch UP3): an https address the operator chooses, read on the
-   * admin's Settings, Updates. Empty, the default: no notice, and SHADE asks no one about newer versions.
-   */
-  SHADE_UPDATE_FEED_URL: z.union([z.url({ protocol: /^https$/, error: 'SHADE_UPDATE_FEED_URL must be an https:// address' }), z.literal('')]).default(''),
+  SHADE_PLUGIN_APPROVAL: bool.default(false).describe('The admin approval flow for server packages no trusted key signed (decision 0011 point 6): off by default. On, an admin may approve such a package after signing in again with the password and two-factor or a passkey.'),
+  SHADE_PLUGIN_CATALOGUE: z.string().default('').describe('The plugin catalogue (decision 0011 point 10): a folder in the image with plugin packages and `purposes.json`, from which a new instance\'s first-run step asks what the site is for. Empty: no such step.'),
+  SHADE_UPDATE_FEED_URL: z.union([z.url({ protocol: /^https$/, error: 'SHADE_UPDATE_FEED_URL must be an https:// address' }), z.literal('')]).default('').describe('The update notice\'s feed (decision 0001 point 10): an https address the operator chooses, read on the admin\'s Settings, Updates. Empty, the default: no notice, and SHADE asks no one about newer versions.'),
   /**
    * Usage limits per instance (decision 0004 point 15): the operator's, read only from the environment so no admin raises their
    * own. Empty means no limit. Storage and the database in megabytes; the others counts; API requests are counted per
    * month and never refused.
    */
-  SHADE_LIMIT_STORAGE_MB: limit,
-  SHADE_LIMIT_DATABASE_MB: limit,
-  SHADE_LIMIT_ENTRIES: limit,
-  SHADE_LIMIT_TEAM_MEMBERS: limit,
-  SHADE_LIMIT_ACCOUNTS: limit,
-  SHADE_LIMIT_EMAILS_PER_DAY: limit,
-  SHADE_LIMIT_QUEUED_JOBS: limit,
-  SHADE_LIMIT_API_REQUESTS_PER_MONTH: limit,
-  /** The sum of processes' `memoryMb` a worker container may start (decision 0013 point 12). */
-  SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192),
+  SHADE_LIMIT_STORAGE_MB: limit.describe('A usage limit (decision 0004 point 15): the media storage in MB. Empty: no limit. Read only from the environment, so no admin raises their own.'),
+  SHADE_LIMIT_DATABASE_MB: limit.describe('A usage limit: the database\'s size in MB. Empty: no limit.'),
+  SHADE_LIMIT_ENTRIES: limit.describe('A usage limit: how many entries the collections hold. Empty: no limit.'),
+  SHADE_LIMIT_TEAM_MEMBERS: limit.describe('A usage limit: how many team members. Empty: no limit.'),
+  SHADE_LIMIT_ACCOUNTS: limit.describe('A usage limit: how many accounts. Empty: no limit.'),
+  SHADE_LIMIT_EMAILS_PER_DAY: limit.describe('A usage limit: how many emails are sent a day. Empty: no limit.'),
+  SHADE_LIMIT_QUEUED_JOBS: limit.describe('A usage limit: how many jobs may wait in the queue. Empty: no limit.'),
+  SHADE_LIMIT_API_REQUESTS_PER_MONTH: limit.describe('A usage limit: API requests a month, counted and shown, never refused. Empty: no limit.'),
+  SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192).describe('The sum of processes\' `memoryMb` a worker container may start (decision 0013 point 12).'),
 
   /*
    * The host of the client's programs (decision 0006 point 2): shade-programs, beside this instance. Both or neither; without
    * them programs can be approved on the Programs screen, never run or called.
    */
-  /** Where shade-programs' API answers, on the instance's own network: `http://shade-programs:8090`. */
-  SHADE_PROGRAMS_URL: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default(''),
-  /** The token shade-programs was started with (its own `SHADE_PROGRAMS_TOKEN`), at least 32 characters. */
-  SHADE_PROGRAMS_TOKEN: z.union([z.string().min(32, 'SHADE_PROGRAMS_TOKEN must be at least 32 characters'), z.literal('')]).default(''),
+  SHADE_PROGRAMS_URL: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default('').describe('Where shade-programs\' API answers, on the instance\'s own network: `http://shade-programs:8090`.'),
+  SHADE_PROGRAMS_TOKEN: z.union([z.string().min(32, 'SHADE_PROGRAMS_TOKEN must be at least 32 characters'), z.literal('')]).default('').describe('The token shade-programs was started with (its own `SHADE_PROGRAMS_TOKEN`), at least 32 characters.'),
 
   /*
    * Backups (decision 0007 point 9): off until the operator gives a target. The worker takes one on the cron, encrypts it with
    * SHADE_BACKUP_KEY (not APP_SECRET) and sends it to the bucket: the database, and the local media volume.
    */
-  /** Where backups go: `s3://<bucket>` or `s3://<bucket>/<prefix>`. Empty: no built-in backups. */
-  SHADE_BACKUP_URL: z.string().default(''),
-  /** The key backups are encrypted with: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it with APP_SECRET, never in the bucket. */
-  SHADE_BACKUP_KEY: z.string().default(''),
-  SHADE_BACKUP_S3_REGION: z.string().default('auto'),
-  /** The bucket's address for a service other than AWS (Scaleway, Hetzner, R2, RustFS). */
-  SHADE_BACKUP_S3_ENDPOINT: z.string().default(''),
-  SHADE_BACKUP_S3_ACCESS_KEY_ID: z.string().default(''),
-  SHADE_BACKUP_S3_SECRET_ACCESS_KEY: z.string().default(''),
-  SHADE_BACKUP_S3_FORCE_PATH_STYLE: bool.default(false),
-  /** When backups run: a five-field cron expression, in the site's time zone unless SHADE_BACKUP_TIME_ZONE says one. */
-  SHADE_BACKUP_CRON: z.string().default('0 3 * * *'),
-  SHADE_BACKUP_TIME_ZONE: z.string().default(''),
+  SHADE_BACKUP_URL: z.string().default('').describe('Where backups go: `s3://<bucket>` or `s3://<bucket>/<prefix>`. Empty: no built-in backups.'),
+  SHADE_BACKUP_KEY: z.string().default('').describe('The key backups are encrypted with: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it with APP_SECRET, never in the bucket.'),
+  SHADE_BACKUP_S3_REGION: z.string().default('auto').describe('The backup bucket\'s region, as STORAGE_S3_REGION.'),
+  SHADE_BACKUP_S3_ENDPOINT: z.string().default('').describe('The bucket\'s address for a service other than AWS (Scaleway, Hetzner, R2, RustFS).'),
+  SHADE_BACKUP_S3_ACCESS_KEY_ID: z.string().default('').describe('The backup bucket\'s access key id. Required with SHADE_BACKUP_URL.'),
+  SHADE_BACKUP_S3_SECRET_ACCESS_KEY: z.string().default('').describe('The backup bucket\'s secret access key. Required with SHADE_BACKUP_URL.'),
+  SHADE_BACKUP_S3_FORCE_PATH_STYLE: bool.default(false).describe('Addresses the backup bucket path-style, as STORAGE_S3_FORCE_PATH_STYLE.'),
+  SHADE_BACKUP_CRON: z.string().default('0 3 * * *').describe('When backups run: a five-field cron expression, in the site\'s time zone unless SHADE_BACKUP_TIME_ZONE says one.'),
+  SHADE_BACKUP_TIME_ZONE: z.string().default('').describe('The time zone SHADE_BACKUP_CRON is read in (Europe/Amsterdam). Empty: the site\'s time zone.'),
   /** How many backups are kept: the newest of each of the last days, weeks and months. */
-  SHADE_BACKUP_KEEP_DAILY: z.coerce.number().int().min(1).max(366).default(7),
-  SHADE_BACKUP_KEEP_WEEKLY: z.coerce.number().int().min(0).max(104).default(4),
-  SHADE_BACKUP_KEEP_MONTHLY: z.coerce.number().int().min(0).max(120).default(6),
-  /** The `pg_dump` program (the image has the client matching the database's version). */
-  SHADE_BACKUP_PG_DUMP: z.string().min(1).default('pg_dump'),
-  /** The `pg_restore` program, for the restore command and the rehearsal. */
-  SHADE_BACKUP_PG_RESTORE: z.string().min(1).default('pg_restore'),
-  /**
-   * An empty database of its own, on the same Postgres server or another, where the worker restores the latest backup
-   * every week to check it (decision 0007 point 9.7), and empties it again. Never the instance's own database. The deployment
-   * template has a small Postgres for it and always sets this; without SHADE_BACKUP_URL it is ignored.
-   */
-  SHADE_BACKUP_REHEARSAL_DATABASE_URL: z.string().default(''),
-  /** Whether the admin container takes a backup before it applies a new image's migrations (decision 0007 point 9.5). */
-  SHADE_BACKUP_BEFORE_MIGRATE: bool.default(true),
+  SHADE_BACKUP_KEEP_DAILY: z.coerce.number().int().min(1).max(366).default(7).describe('How many daily backups are kept: the newest of each of the last days.'),
+  SHADE_BACKUP_KEEP_WEEKLY: z.coerce.number().int().min(0).max(104).default(4).describe('How many weekly backups are kept: the newest of each of the last weeks.'),
+  SHADE_BACKUP_KEEP_MONTHLY: z.coerce.number().int().min(0).max(120).default(6).describe('How many monthly backups are kept: the newest of each of the last months.'),
+  SHADE_BACKUP_PG_DUMP: z.string().min(1).default('pg_dump').describe('The `pg_dump` program (the image has the client matching the database\'s version).'),
+  SHADE_BACKUP_PG_RESTORE: z.string().min(1).default('pg_restore').describe('The `pg_restore` program, for the restore command and the rehearsal.'),
+  SHADE_BACKUP_REHEARSAL_DATABASE_URL: z.string().default('').describe('An empty database of its own, on the same Postgres server or another, where the worker restores the latest backup every week to check it (decision 0007 point 9.7), and empties it again. Never the instance\'s own database. The deployment template has a small Postgres for it and always sets this; without SHADE_BACKUP_URL it is ignored.'),
+  SHADE_BACKUP_BEFORE_MIGRATE: bool.default(true).describe('Whether the admin container takes a backup before it applies a new image\'s migrations (decision 0007 point 9.5).'),
 
   /*
    * Team sign-in through the client's identity providers (decision 0009 point 10): the operator's only, never the
    * database's, so an admin cannot change who may sign in. A provider is on when its client id is set.
    */
   /** Microsoft Entra ID: the client's tenant (a GUID, never `common` or `organizations`), its app's client id and secret. */
-  SHADE_OIDC_MICROSOFT_TENANT_ID: z.string().default(''),
-  SHADE_OIDC_MICROSOFT_CLIENT_ID: z.string().default(''),
-  SHADE_OIDC_MICROSOFT_CLIENT_SECRET: z.string().default(''),
+  SHADE_OIDC_MICROSOFT_TENANT_ID: z.string().default('').describe('Team sign-in with Microsoft Entra ID: the client\'s tenant, a GUID (never `common` or `organizations`).'),
+  SHADE_OIDC_MICROSOFT_CLIENT_ID: z.string().default('').describe('Team sign-in with Microsoft Entra ID: the app\'s client id. Set, the provider is on.'),
+  SHADE_OIDC_MICROSOFT_CLIENT_SECRET: z.string().default('').describe('Team sign-in with Microsoft Entra ID: the app\'s client secret.'),
   /** Google Workspace: the OAuth client's id and secret. */
-  SHADE_OIDC_GOOGLE_CLIENT_ID: z.string().default(''),
-  SHADE_OIDC_GOOGLE_CLIENT_SECRET: z.string().default(''),
+  SHADE_OIDC_GOOGLE_CLIENT_ID: z.string().default('').describe('Team sign-in with Google Workspace: the OAuth client\'s id. Set, the provider is on.'),
+  SHADE_OIDC_GOOGLE_CLIENT_SECRET: z.string().default('').describe('Team sign-in with Google Workspace: the OAuth client\'s secret.'),
   /** Keycloak: the realm's issuer (`https://<host>/realms/<realm>`), the client's id and secret. */
-  SHADE_OIDC_KEYCLOAK_ISSUER: z.string().default(''),
-  SHADE_OIDC_KEYCLOAK_CLIENT_ID: z.string().default(''),
-  SHADE_OIDC_KEYCLOAK_CLIENT_SECRET: z.string().default(''),
-  /** The email domains a provider's address must be in, separated by commas. Required with a provider. */
-  SHADE_OIDC_DOMAINS: z.string().default(''),
-  /** Team members other than admins sign in only through a provider (no password, reset link or passkey). */
-  SHADE_OIDC_REQUIRED: bool.default(false)
+  SHADE_OIDC_KEYCLOAK_ISSUER: z.string().default('').describe('Team sign-in with Keycloak: the realm\'s issuer, https://<host>/realms/<realm>.'),
+  SHADE_OIDC_KEYCLOAK_CLIENT_ID: z.string().default('').describe('Team sign-in with Keycloak: the client\'s id. Set, the provider is on.'),
+  SHADE_OIDC_KEYCLOAK_CLIENT_SECRET: z.string().default('').describe('Team sign-in with Keycloak: the client\'s secret.'),
+  SHADE_OIDC_DOMAINS: z.string().default('').describe('The email domains a provider\'s address must be in, separated by commas. Required with a provider.'),
+  SHADE_OIDC_REQUIRED: bool.default(false).describe('Team members other than admins sign in only through a provider (no password, reset link or passkey).')
 }).superRefine((value, context) => {
   if (value.APP_SECRET_PREVIOUS.includes(value.APP_SECRET)) {
     context.addIssue({ code: 'custom', path: ['APP_SECRET_PREVIOUS'], message: 'APP_SECRET_PREVIOUS holds APP_SECRET itself: list only the secrets before it', params: { key: 'api.errors.appSecretPreviousCurrent' } })
@@ -442,6 +280,29 @@ export type Env = z.infer<typeof Env>
 
 /** The names of every variable the API reads. */
 export const ENV_NAMES: readonly string[] = Object.keys(Env.shape)
+
+/** A variable whose name says its value is a secret. The doctor hides such values in what it prints. */
+export const SECRET_ENV_NAME = /SECRET|KEY|TOKEN|PASSWORD|DSN|HEADERS/
+
+/** A variable the API reads, as the console's `env` lists it: never its value. */
+export interface EnvVariable {
+  name: string
+  description: string
+  /** Its value is, or holds, a secret: by its name, or a database or Redis address, which holds a password. */
+  secret: boolean
+  /** The API refuses to start without it. Some others are required only with another set (`SHADE_BACKUP_KEY` with `SHADE_BACKUP_URL`). */
+  required: boolean
+}
+
+/** Every variable the API reads, in the order config.ts declares them. */
+export function envVariables(): EnvVariable[] {
+  return Object.entries(Env.shape).map(([name, schema]) => ({
+    name,
+    description: schema.description ?? '',
+    secret: SECRET_ENV_NAME.test(name) || /(DATABASE|REDIS)_URL$/.test(name),
+    required: !schema.safeParse(undefined).success
+  }))
+}
 
 /** `SHADE_BACKUP_*` as the worker uses them. */
 export interface BackupConfig {
