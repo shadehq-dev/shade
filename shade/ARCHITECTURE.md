@@ -135,7 +135,7 @@ its docs PR:
    `schedules`, `contentSecurity` → `allowedSources`;
 4. capabilities and trust: trusted and untrusted, sandbox and server packages, the sandbox bridge's `storage.*` →
    `kv.*` (done: the names nothing stores or signs); the `capabilities` declaration's names and the manifest's
-   `services` key gone came with building the declaration ([0011](0011-trusted-and-untrusted-plugins.md)), since
+   `services` key gone came with building the declaration ([0011](../docs/decisions/0011-trusted-and-untrusted-plugins.md)), since
    they change signed package fields and behaviour (below the table; done with the capabilities pull request);
 5. the plugin host tables (done);
 6. the team (done, with 7);
@@ -170,8 +170,8 @@ Settled with Dimitri on 21 October 2026, then renamed by later pull requests:
 | `shade/exports/plugin-slots.ts` | `shade/exports/manifest-parts.ts` | 3 (done) |
 | the sandbox bridge's `storage.*` (and the `shade` module's `storage`) | `kv.*` (`kv`) | 4 (done) |
 | `features/plugin-manager/shared/uploads.ts`, `server/uploads.ts`, `controllers/uploaded-plugins.ts`, `PluginUploadPanel.vue`, e2e `plugins-uploaded.spec.ts` | `untrusted.ts`, `untrusted.ts`, `untrusted-plugins.ts`, `PluginUntrustedPanel.vue`, `plugins-untrusted.spec.ts` | 4 (done) |
-| `setUploadedPlugins`, `isUploadedPlugin`, `UPLOADED_CORE_PARTS`, a feature part's `uploaded` | `setUntrustedPlugins`, `isUntrustedPlugin`, `UNTRUSTED_CORE_PARTS`, `untrusted` (the last two gone with batch B4a of [0002](0002-what-belongs-in-core.md): `UNTRUSTED_OPEN_PARTS` and `untrustedPartProblems`) | 4 (done) |
-| a capability definition's `allowedFor` and `trustProblems` | `untrusted` | B4a of [0002](0002-what-belongs-in-core.md) (done) |
+| `setUploadedPlugins`, `isUploadedPlugin`, `UPLOADED_CORE_PARTS`, a feature part's `uploaded` | `setUntrustedPlugins`, `isUntrustedPlugin`, `UNTRUSTED_CORE_PARTS`, `untrusted` (the last two gone with batch B4a of [0002](../docs/decisions/0002-what-belongs-in-core.md): `UNTRUSTED_OPEN_PARTS` and `untrustedPartProblems`) | 4 (done) |
+| a capability definition's `allowedFor` and `trustProblems` | `untrusted` | B4a of [0002](../docs/decisions/0002-what-belongs-in-core.md) (done) |
 | `uploadedPluginOf`, `stopUploadedPlugin`, `removeUploadedPlugin`, `reloadUploadedPlugins` and the other `*Uploaded*` services; `UploadedPluginInfo` and `PluginInfo.uploaded` | `untrustedPluginOf`, `stopUntrustedPlugin`, `removeUntrustedPlugin`, `reloadUntrustedPlugins`, `*Untrusted*`; `UntrustedPluginInfo`, `PluginInfo.untrusted` | 4 (done) |
 | `PluginFile` (format 1), `checkPluginFile`, `installPluginFile`, `UploadCapability` and the other `Upload*` schemas | `SandboxPackageFile`, `checkSandboxPackage`, `installSandboxPackage`, `SandboxCapability`, `Sandbox*` | 4 (done) |
 | `getUploadSettings`, `UploadSettings` and its `allowUploads`; the server package install's `acceptFullAccess` | `getUntrustedPluginSettings`, `UntrustedPluginSettings`, `allowUntrusted`; `acceptTrusted` | 4 (done) |
@@ -211,13 +211,13 @@ Settled with Dimitri on 21 October 2026, then renamed by later pull requests:
 | the table `capability_settings` (`capabilitySettings`), with its keys; the audit target type `service` of a settings change (`settings.update`) | `provider_settings` (`providerSettings`; migration 0031); `provider` | 15 (done) |
 | `features/publishing/server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`, `createPreviewToken`, `readPreviewToken`, `createPreviewTokens`, `PUBLISHED_ONLY`), `test/features/publishing/server/preview.test.ts` | `features/preview/server/preview.ts` behind `features/preview/server/index.ts` (same names; the preview part is the content layer, below publishing, so the layer map only changes its role) | 15 (done) |
 | the kernel's `setPluginServices`, `isServiceNeeded`; `servicesOfCapabilities`, `CAPABILITY_SERVICE`; `PluginInfo.missingServices` | `setPluginCapabilityNeeds`, `isCapabilityNeeded`; `settingsOfCapabilities`, `CAPABILITY_SETTINGS` (since folded into each capability definition's `settings`); `missingCapabilities` | 13 (done) |
-| the client services: `features/services`, the capability `services`, `callService`, `ServiceHost` and `ctx.serviceHost`, `serviceActor`, the token kind and role `service`, actions `services.*`, the table `services` (type `service_status`), the Services screen, `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` | programs: `features/programs`, `programs`, `callProgram`, `ProgramHost` and `ctx.programHost`, `programActor`, `program`, `programs.*`, `programs` (`program_status`, migration 0061), the Programs screen, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` | A5 of the core boundary batches (done, [0002](0002-what-belongs-in-core.md)) |
-| `features/usage` (`usage.ts`, `usageSources`; `test/features/usage/`) | `features/references` (`references.ts`, `referenceSources`; `test/features/references/`; `registerMediaUsers`, `findMediaUsers`, `registerContentCheck`, `hasContent`, `MediaUser` keep their names), so it no longer shares its word with the limits' Usage card | [0002](0002-what-belongs-in-core.md) batch S3 (done) |
+| the client services: `features/services`, the capability `services`, `callService`, `ServiceHost` and `ctx.serviceHost`, `serviceActor`, the token kind and role `service`, actions `services.*`, the table `services` (type `service_status`), the Services screen, `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` | programs: `features/programs`, `programs`, `callProgram`, `ProgramHost` and `ctx.programHost`, `programActor`, `program`, `programs.*`, `programs` (`program_status`, migration 0061), the Programs screen, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` | A5 of the core boundary batches (done, [0002](../docs/decisions/0002-what-belongs-in-core.md)) |
+| `features/usage` (`usage.ts`, `usageSources`; `test/features/usage/`) | `features/references` (`references.ts`, `referenceSources`; `test/features/references/`; `registerMediaUsers`, `findMediaUsers`, `registerContentCheck`, `hasContent`, `MediaUser` keep their names), so it no longer shares its word with the limits' Usage card | [0002](../docs/decisions/0002-what-belongs-in-core.md) batch S3 (done) |
 
 ### What was kept, and the later renames
 
 Naming pull request 4 renamed only names nothing stores or signs. Building the capabilities declaration
-([0011](0011-trusted-and-untrusted-plugins.md)) added the manifest's and the packages' `capabilities`, a server
+([0011](../docs/decisions/0011-trusted-and-untrusted-plugins.md)) added the manifest's and the packages' `capabilities`, a server
 package's signed `uses` and `bundled`, and removed the manifest's `services` key. A package without its signed
 `capabilities`, `uses` and `adminPlaces` is refused; the signed `abilities` of older server packages, their kinds
 (`jobs`, `outsideSources`, `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`…) and the reading
@@ -240,17 +240,17 @@ The user API pull request then renamed what named the visitor API: `/api/v1/user
 `shade_user.*` and its key's label `shade:user-auth:` (were `shade_visitor.*` and its label), and the rate limits
 `user.auth.*` and `user.account.*`. What means anyone on the site keeps "visitor": the content API's
 `visitorAccounts`, the render context's `visitor` and the tree's `visitor` bindings
-([0016](0016-frontends-and-the-rendering-core.md)).
+([0016](../docs/decisions/0016-frontends-and-the-rendering-core.md)).
 
 Naming pull request 15 renamed `features/references` to `features/usage`, `features/capabilities` to
 `features/providers` and gave `features/preview` the signing of preview tokens (`server/`, behind
 `server/index.ts`; the token's format is unchanged). Migration 0031 renamed the table `capability_settings` to
 `provider_settings` and the audit target type `service` of a settings change (`settings.update`) to `provider`. Batch
-S3 of [0002](0002-what-belongs-in-core.md) (15 November 2026) named `features/usage` `features/references` again, so
+S3 of [0002](../docs/decisions/0002-what-belongs-in-core.md) (15 November 2026) named `features/usage` `features/references` again, so
 it no longer shares its word with the limits' Usage card.
 What is stored keeps its old name: the settings rows (`email`, `payments`, `user-accounts`; they name the providers,
 not the registry; `alerts`, `alerts-checked`, `retention` and `backups` moved to their parts' tables in migration
-0063, [0002](0002-what-belongs-in-core.md) batch S4), the action `settings.update`, the applied migration
+0063, [0002](../docs/decisions/0002-what-belongs-in-core.md) batch S4), the action `settings.update`, the applied migration
 `0020_capabilities_settings_renamed`, and the summaries of earlier audit entries. Kept because they are the plugin
 capability model, a different thing: `kernel/plugins/capabilities/`, a capability definition's `settings`,
 `settingsOfCapabilities`, `setPluginCapabilityNeeds`, `isCapabilityNeeded`, `PluginInfo.missingCapabilities`, the
@@ -260,12 +260,12 @@ the table `plugin_capabilities`. The reserved plugin name `capability` (the firs
 
 New kernel parts get their names from the start: `Scheduler` (`kernel/schedules/scheduler.ts`),
 `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and `QueueConsumer` (`kernel/queue/consumer.ts`)
-([0013](0013-capabilities-shade-gives-plugins.md) point 12).
+([0013](../docs/decisions/0013-capabilities-shade-gives-plugins.md) point 12).
 
 SDK names change directly in `contract.json` with a release note, without deprecations, since 0.1.0 is not released
-([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). Until 0.1.0 a database rename is made in place in the
+([0012](../docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md)). Until 0.1.0 a database rename is made in place in the
 schema, stored names included, as a plain generated migration with no alias and no test on data
-([0004](0004-an-instance.md) point 6, amended 17 November 2026); the history is squashed into
+([0004](../docs/decisions/0004-an-instance.md) point 6, amended 17 November 2026); the history is squashed into
 one baseline (17 November 2026, and again just before 0.1.0). Batch K0 renamed what earlier batches had kept for
 old data: the audit action `plugins.uploads` → `plugins.untrusted`, `api_tokens.user_id` → `team_member_id`, the
 data migrations' `data_tasks`, `data-tasks.*` and `data-task` → `data_migrations`, `data-migrations.*` and
