@@ -7,13 +7,14 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as z from 'zod'
 import { CORE_ACTIONS } from '../../../../../kernel/actions.ts'
-import type { ServiceContext } from '../../../../../kernel/context.ts'
+import { pluginOfContext, type ServiceContext } from '../../../../../kernel/context.ts'
 import * as tables from '../../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
 import { loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { getCollection } from '../../../../../features/entries/shared/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, publishEntry } from '../../../../../features/entries/server/collections.ts'
+import { deleteEntry } from '../../../../../features/entries/server/trash.ts'
 import { createLocalFiles } from '../../../../../features/media/server/files/index.ts'
 import { getMedia, updateMedia, uploadMedia } from '../../../../../features/media/server/media.ts'
 import { updateSettings } from '../../../../../features/settings/server/settings.ts'
@@ -145,7 +146,12 @@ const shelfTools = definePlugin({
   version: '0.1.0',
   description: 'Test only: an MCP tool of a plugin',
   permissions: { actions: { 'shelf-tools.items.read': [] } as never, grants: { ai: ['shelf-tools.items.read'] as never[] } },
-  mcp: { tools: [{ spec: defineTool({ name: 'shelf_tools_count', description: 'Counts the shelf', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({}), handler: async () => ({ count: 3 }) }) as McpToolSpec, exposure: 'safe-for-ai' }] }
+  mcp: { tools: [
+    { spec: defineTool({ name: 'shelf_tools_count', description: 'Counts the shelf', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({}), handler: async () => ({ count: 3 }) }) as McpToolSpec, exposure: 'safe-for-ai' },
+    // Whose context it runs in, and a reach into another plugin's collection that lets the AI delete over MCP.
+    { spec: defineTool({ name: 'shelf_tools_whose', description: 'Says whose context it has', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({}), handler: async ctx => ({ plugin: pluginOfContext(ctx) }) }) as McpToolSpec, exposure: 'safe-for-ai' },
+    { spec: defineTool({ name: 'shelf_tools_take_note', description: 'Deletes another plugin\'s note', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({ id: z.string() }), handler: async (ctx, input: { id: string }) => deleteEntry(ctx, NOTES, input.id) }) as McpToolSpec, exposure: 'safe-for-ai' }
+  ] }
 })
 
 describe('MCP tools (runtime)', () => {
@@ -392,6 +398,12 @@ describe('MCP tools (runtime)', () => {
       const plugins = await callTool('shelf_tools_count')
       expect(plugins.isError).toBeFalsy()
       expect(JSON.parse(plugins.content[0]!.text)).toEqual({ count: 3 })
+      // A plugin's tool runs in the context core made for its plugin (decision 0010 point 4), so what it reaches is its.
+      expect(JSON.parse((await callTool('shelf_tools_whose')).content[0]!.text)).toEqual({ plugin: 'shelf-tools' })
+      // Another plugin's collection that lets the AI delete over MCP is not this tool's to delete from.
+      const note = await createEntry(admin(), NOTES, { data: { title: 'Kept' } })
+      expect((await callTool('shelf_tools_take_note', { id: note.id })).content[0]!.text).toMatch(/^FORBIDDEN.*Only the plugin that owns this collection deletes its entries for the AI/)
+      expect((await getEntry(admin(), NOTES, note.id)).id).toBe(note.id)
       for (const name of ['list_collections', 'shelf_tools_count']) {
         contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI', token: { kind: 'mcp', actions: [] } }, 'mcp')
         expect((await callTool(name)).content[0]!.text, name).toMatch(/^FORBIDDEN: .*only available to AI team members/)

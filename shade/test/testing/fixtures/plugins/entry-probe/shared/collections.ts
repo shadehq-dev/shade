@@ -117,7 +117,9 @@ export const probeNotes = defineCollection({
   ],
   admin: { group: 'Entry probe', icon: 'i-lucide-sticky-note', listColumns: ['title', 'updatedAt'] },
   publicApi: {},
-  access: { editor: ['read', 'create', 'update', 'delete'] }
+  // The AI may move a note to the trash (decision 0010 point 4's opt-in), never restore or purge one.
+  aiDeletes: true,
+  access: { editor: ['read', 'create', 'update', 'delete'], ai: ['read', 'delete'] }
 })
 
 export const PAGES = probePages.slug

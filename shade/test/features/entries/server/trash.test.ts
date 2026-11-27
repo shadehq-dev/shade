@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
-import type { ServiceContext } from '../../../../kernel/context.ts'
+import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
 import { log } from '../../../../kernel/log.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
@@ -156,6 +156,28 @@ describe('the trash (decision 0008 point 14)', () => {
     expect(await test.db.select().from(tables.entryTrash)).toEqual([])
     expect(await auditActions(target.id)).toEqual([`collections.${PAGES}.trash`])
     expect((await test.db.select({ action: tables.auditLog.action }).from(tables.auditLog).where(eq(tables.auditLog.targetId, target.id))).map(row => row.action)).toContain(`collections.${PAGES}.purge`)
+  })
+
+  it('lets the AI move an entry of a collection that says aiDeletes to the trash, never restore or purge it (decision 0010 point 4)', async () => {
+    // Over its MCP token, in the context core made for the collection's own plugin (its own MCP tool), only (decision
+    // 0010 point 4).
+    const overMcp = context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot', token: { kind: 'mcp', actions: [] } })
+    const ai = forPlugin(overMcp, 'entry-probe')
+    const note = await createEntry(admin(), NOTES, { data: { title: 'Weg' } })
+    // An AI member's data token reaches the data API's delete: refused, as is the AI without its MCP token.
+    await expectCode(deleteEntry(context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot', token: { kind: 'data', actions: ['collections.entry-probe-notes.read', 'collections.entry-probe-notes.delete'] } }), NOTES, note.id), 'FORBIDDEN')
+    await expectCode(deleteEntry(context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot' }), NOTES, note.id), 'FORBIDDEN')
+    // Another plugin's tool, or a context no plugin's (core's tools), is refused: only the owner's tool decides.
+    await expectCode(deleteEntry(forPlugin(overMcp, 'other-plugin'), NOTES, note.id), 'FORBIDDEN')
+    await expectCode(deleteEntry(overMcp, NOTES, note.id), 'FORBIDDEN')
+    // A plugin's code can't claim the owner by setting the field: only the mark core made counts.
+    await expectCode(deleteEntry({ ...overMcp, plugin: 'entry-probe' } as ServiceContext, NOTES, note.id), 'FORBIDDEN')
+    await deleteEntry(ai, NOTES, note.id)
+    expect(await auditActions(note.id)).toEqual(['collections.entry-probe-notes.trash'])
+    // Out of the trash, or out of SHADE for good, stays a person's.
+    await expectCode(restoreEntry(ai, NOTES, note.id), 'FORBIDDEN')
+    await expectCode(purgeEntry(ai, NOTES, note.id), 'FORBIDDEN')
+    await purgeEntry(admin(), NOTES, note.id)
   })
 
   it('brings an entry without drafts back live, with a rebuild', async () => {

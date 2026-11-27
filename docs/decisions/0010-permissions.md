@@ -43,7 +43,16 @@ only because the email service checked no permission. Plugins had their own acto
      plugin or program holds it; approving a plugin package or a program is one step of managing them, which signs in
      again for that step;
    - `never-plugin`: never in a plugin's or program's grants;
-   - `never-ai`: never for an AI member or MCP; publish and delete of every collection carry it.
+   - `never-ai`: never for an AI member or MCP; publish and delete of every collection carry it, except the delete of a
+     collection whose definition says `aiDeletes` (Dimitri, 27 November 2026: "Let it delete", confirmed "Correct"). A
+     plugin opts its own collection in and grants `delete` in its `access.ai`. The AI's delete is then allowed only when
+     both hold: the AI member calls with its MCP token (`decide`), and the call runs in a context core made for the
+     plugin that owns the collection while the AI's MCP actor is in place (entries' `can()`, which asks
+     `pluginOfContext`: a mark a plugin's code can't claim by setting a field). That is the plugin's MCP tool, which the
+     MCP server runs in such a context, or the plugin's own offered calls, checks and data sources running in that
+     request. An AI member's data token, any other route, core's tools and another plugin's code are refused, so the
+     owning plugin's checks can't be gone around. It deletes to the trash, where a person restores or removes it for
+     good (the AI is refused restoring and purging, whatever its grants). Publishing carries it always.
 
    The ceilings: the `admin` role none; any other team role `admin`; an AI member `admin` and `never-ai`; a token
    `in-person` and `reauth`, and its member's row too; a plugin and a program `admin`, `never-plugin`, `in-person` and
@@ -155,12 +164,14 @@ only because the email service checked no permission. Plugins had their own acto
 15. **The AI drafts, a person decides.** MCP is a route group of the API with its own token, actor and rate limit
     ([0003](0003-the-code-and-the-api.md)). Its safety comes from these checks, not from a process: deny by default,
     drafts only, and the AI's ceiling (classes `admin` and `never-ai`), which no tool may use and no grant gives the
-    `ai` role: plugins, releases, uploading and deleting media, settings, private records, `accounts.roles` (account roles),
-    the team, tokens, the audit and error logs, rebuilds, and publishing or deleting any collection's entries, a
-    plugin's included. A collection whose `access` gives the AI publishing or deleting is refused when registered. The
-    AI cannot draft the site's header and footer: the website plugin gives it read only. Each tool call is checked
-    again in core, whoever calls the server: an AI member with its MCP token, or nothing; an AI context without a token
-    gets no tool.
+    `ai` role: plugins, releases, uploading and deleting media, settings, private records, `accounts.roles` (account
+    roles), the team, tokens, the audit and error logs, rebuilds, and publishing or deleting any collection's entries, a
+    plugin's included, except moving to the trash the entries of a collection that says `aiDeletes`, over its MCP token
+    and in a context core made for the owning plugin (point 4). A collection whose `access` gives the AI publishing, or
+    deleting without `aiDeletes`, is refused when registered. What the AI may do with the site's header and footer is
+    the website plugin's to say (website:0001); its headers and footers say `aiDeletes`, and its own tool refuses one
+    the site shows. Each tool call is checked again in core, whoever calls the server: an AI member with its MCP token,
+    or nothing; an AI context without a token gets no tool.
 16. **A system actor for core's own work.** Work no person started acts as the system, never as a made-up admin or as
     nobody, so the audit log tells it from a person and a bug in it cannot do what an admin can.
     - 16.1. A `system` role holds the actions core's background work needs, listed in one place (reading content,
@@ -387,7 +398,7 @@ only because the email service checked no permission. Plugins had their own acto
 | An account given the `plugin` role to escape custom roles, or a person passing as a plugin | `TeamRole` refuses `plugin`; `TeamMemberName` refuses `plugin:` names | `permissions.test.ts`: "cannot be given to an account, so it never gets a custom role either (0010)"; `team.test.ts`: "never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0011)" |
 | A token doing more than its kind | Read tokens only read; only build tokens report builds; data tokens reach their collections within their owner's role | `permissions.test.ts`: "only read, whatever the owner may do", "never report builds; only a build token does", "reach only their collections, read or write, within the role of their owner"; `apps/api/test/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token"; `team.test.ts`: "creates, limits by kind, expires and revokes API tokens" |
 | An automation token doing what stays with people, outliving its owner's rights, or mixed with a session | The actions no automation token holds; its owner's role **and** its list; session-only route groups; never a token and a cookie together | `team.test.ts`: "makes automation tokens that act as their owner, within the actions chosen and never past them (point 14)", "expires and revokes automation tokens like the others"; `apps/api/test/sweep/access-sweep.ts` (run by `access.test.ts`): "takes an automation token or a session on the admin API, never both, and never mixes them up (point 14)"; `e2e/tests/tokens.spec.ts`: "creates an automation token that may use the admin API with only the actions chosen" |
-| The AI publishing, deleting or touching configuration | The AI's ceiling (`CEILINGS.ai`, classes `admin` and `never-ai`), read by `decide()` and `isMcpForbidden`; the `ai` role drafts only | `shade/test/features/ai/server/mcp/tools.test.ts`: "never uses a forbidden action", "classifies every action as allowed or forbidden (new actions must be decided explicitly)", "never lets MCP publish or delete entries of any collection, a plugin's too", "drafts entries, never publishing them" |
+| The AI publishing, deleting (but for moving an `aiDeletes` collection's entry to the trash), restoring or purging, or touching configuration | The AI's ceiling (`CEILINGS.ai`, classes `admin` and `never-ai`), read by `decide()` and `isMcpForbidden`; the `ai` role drafts only. An `aiDeletes` collection's delete is lifted only for the AI member's MCP token (`decide`) in a context core made for the owning plugin while the AI's MCP actor is in place: its MCP tool, or its own offered calls, checks and data sources running in that request (entries' `can()`, `pluginOfContext`); the trash refuses the AI restoring and purging | `shade/test/features/ai/server/mcp/tools.test.ts`: "never uses a forbidden action", "classifies every action as allowed or forbidden (new actions must be decided explicitly)", "never lets MCP publish or delete entries of any collection, a plugin's too", "drafts entries, never publishing them"; `shade/test/kernel/permissions.test.ts`: "deletes only from a collection whose definition lets it (aiDeletes), only over its MCP token, and never publishes (Dimitri, 27 November 2026)"; `shade/test/kernel/plugins/loader.test.ts`: "lets a safe-for-ai MCP tool delete from the plugin's own collection that says aiDeletes, and never publish"; `shade/test/features/entries/server/trash.test.ts`: "lets the AI move an entry of a collection that says aiDeletes to the trash, never restore or purge it (decision 0010 point 4)"; `shade/test/features/ai/server/mcp/tools.test.ts`: "refuses every tool to anyone but an AI team member with its MCP token: an AI context without one gets nothing" (a plugin tool runs in its plugin's context, and another plugin's collection is not its to delete) |
 | A role checked by hand beside `decide()`, which the one model no longer sees | A rule of who may do something is an action or a step with classes (point 4), asked with `can()`; what a service refuses beyond `decide()` is named in one table, by rule | `shade/test/kernel/permissions.test.ts`: "decides %s as the check it replaced did, for every principal and token"; `shade/test/contract/service-access.test.ts`: "%s lets in exactly whom decide() and its own rules let in" (`service-principals.ts`) |
 | An account step called on a visitor's behalf by a page: signing out, deleting, or reading who is signed in for another site | The account action reaches only SHADE's own routes, by fixed steps; only reading who is signed in runs on load; the user API answers the site's origin only ([0009](0009-signing-in.md)) | `packages/render/test/account.test.ts`: "reaches only SHADE's own account routes"; `packages/tree/test/events.test.ts`: "account reads who is signed in on load, and changes the account only from a form a visitor sends with its fields" |
 | An email link's token reaching the page, a binding, the state, analytics or the history | Read once by the island runtime, taken off the address bar at once (also an older `?token=`), kept in memory, given only to its step | `account.test.ts`: "takes an email link's token off the address bar at once, and gives it only to its own step"; the site's `e2e/site.spec.ts`: "the account pages keep the token of a link off the address bar, and out of the page" |
