@@ -6,7 +6,7 @@ import { addTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import type { Nuxt } from 'nuxt/schema'
 import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '@shadestack/core/schema'
 import type { NavSection } from '@shadestack/core/collections'
-import type { PluginEntryColumnView, PluginEntrySlotView, PluginInboxSourceView, PluginWidgetView } from '@shadestack/core/schema'
+import type { PluginEntryColumnView, PluginEntrySlotView, PluginInboxSourceView, PluginSearchSourceView, PluginWidgetView } from '@shadestack/core/schema'
 import { cachedPlugin, DEV_PLUGINS_CACHE_VERSION, filesToStamp, installRecord, readDevPluginsCache, stampsOf, writeDevPluginsCache, type CachedDevPlugin } from './shade-plugins/dev-plugins-cache.ts'
 import { ADMIN_LOCALES } from './shade-features.ts'
 
@@ -40,6 +40,8 @@ export interface ClientPluginSidebarEntry {
   requires: string
   /** Full API path of the badge endpoint, e.g. `/api/plugins/my-plugin/messages/unread-count`. */
   badge?: string
+  /** More words search finds it by: translation keys or plain text. */
+  keywords?: string[]
 }
 
 /**
@@ -61,6 +63,8 @@ export interface ClientPluginParts {
   entryColumns: PluginEntryColumnView[]
   /** What waits for the editor, in the Inbox: its routes are the plugin's own paths. */
   inbox?: PluginInboxSourceView[]
+  /** What the admin's search finds in the plugin: its routes are the plugin's own paths. */
+  search?: PluginSearchSourceView[]
 }
 
 /** A development plugin's collections, as plain data. */
@@ -176,7 +180,8 @@ function sidebarOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginSidebarEnt
       requires: entry.requires,
       ...(entry.badge ? { badge: `/api/plugins/${plugin.name}${entry.badge}` } : {}),
       ...(entry.area ? { area: entry.area } : {}),
-      ...(entry.section ? { section: entry.section } : {})
+      ...(entry.section ? { section: entry.section } : {}),
+      ...(entry.keywords?.length ? { keywords: entry.keywords } : {})
     }))
   )
 }
@@ -196,7 +201,7 @@ function permissionsOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginPermis
  * (returned), their components through a template the admin imports them from, each the first time it is shown.
  */
 function mountParts(plugins: DevPlugins): ClientPluginParts[] {
-  const parts: ClientPluginParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.contactPanels?.length || plugin.admin?.organisationPanels?.length || plugin.admin?.settings?.length || plugin.admin?.listActions?.length || plugin.admin?.entryActions?.length || plugin.admin?.entryChips?.length || plugin.admin?.entryColumns?.length || plugin.admin?.inbox?.length).map((plugin) => {
+  const parts: ClientPluginParts[] = plugins.manifests.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.contactPanels?.length || plugin.admin?.organisationPanels?.length || plugin.admin?.settings?.length || plugin.admin?.listActions?.length || plugin.admin?.entryActions?.length || plugin.admin?.entryChips?.length || plugin.admin?.entryColumns?.length || plugin.admin?.inbox?.length || plugin.admin?.search?.length).map((plugin) => {
     const view = adminPartsView(plugin.admin, file => file, true)
     return {
       plugin: plugin.name,
@@ -209,7 +214,8 @@ function mountParts(plugins: DevPlugins): ClientPluginParts[] {
       entryActions: view.entryActions.map(({ module: _module, ...slot }) => slot),
       entryChips: view.entryChips.map(({ module: _module, ...slot }) => slot),
       entryColumns: view.entryColumns,
-      inbox: view.inbox
+      inbox: view.inbox,
+      search: view.search
     }
   })
   addTemplate({

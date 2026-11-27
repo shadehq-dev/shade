@@ -69,6 +69,12 @@ function openCreate() {
   reactivating.value = false
   formOpen.value = true
 }
+// Opened from search's "Add a team member" (`?new=1`): the form opens, and the address loses it so a reload doesn't.
+onMounted(() => {
+  if (route.query.new === undefined) return
+  void router.replace({ query: { ...route.query, new: undefined } })
+  if (manage) openCreate()
+})
 
 /** Someone else changed the member being edited: the list and the form read them again (gone from this tab: it closes). */
 async function reloadSelected() {

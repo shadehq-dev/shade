@@ -4,7 +4,7 @@ import type { NavSection } from '@shadestack/core/collections'
 import type { AdminNavEntry, SettingsGroup } from '../../../app/utils/admin-nav.ts'
 import { buildAdminNav, INBOX_SCREEN, inSettingsArea, placeOf, SETTINGS_HOME, siteLink, topBarOf, type AdminNavInput, type InboxSource } from '../../../app/utils/build-admin-nav.ts'
 
-type Extra = Partial<Pick<AdminNavEntry, 'order' | 'requires' | 'orManagesTeam' | 'badge' | 'inSidebar' | 'feature'>>
+type Extra = Partial<Pick<AdminNavEntry, 'order' | 'requires' | 'orManagesTeam' | 'badge' | 'inSidebar' | 'feature' | 'keywords'>>
 const place = (to: string, extra: Extra) => ({ order: 10, label: `nav${to.replace(/\//g, '.')}`, icon: 'i-lucide-dot', to, ...extra })
 const workEntry = (to: string, section: Exclude<NavSection, 'inbox'> | 'foot', extra: Extra = {}): AdminNavEntry => ({ section, ...place(to, extra) })
 const settingsEntry = (to: string, settings: SettingsGroup, extra: Extra = {}): AdminNavEntry => ({ settings, ...place(to, extra) })
@@ -313,5 +313,42 @@ describe('the site link', () => {
     expect(siteLink('javascript:alert(1)')).toBeUndefined()
     expect(siteLink('not an address')).toBeUndefined()
     expect(siteLink('')).toBeUndefined()
+  })
+})
+
+describe('the admin’s search', () => {
+  const texts = {
+    t: (key: string, values?: Record<string, string>) => (values ? `«${key}» ${Object.values(values).join(' ')}` : key === 'kw.contacts' ? 'customer, client' : `«${key}»`),
+    has: (key: string) => key.includes('.') && !key.includes(' ')
+  }
+
+  it('finds a screen by its keywords, a core one’s and a plugin’s, each text split at its commas', () => {
+    const search = buildAdminNav(input({
+      texts,
+      core: core.map(entry => entry.to === '/contacts' ? { ...entry, keywords: ['kw.contacts'] } : entry),
+      pluginSidebar: [{ plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', keywords: ['letter, post'] }]
+    })).search
+    const work = search.find(group => group.id === 'work')!.items!
+    expect(work.find(item => item.to === '/contacts')).toMatchObject({ keywords: ['customer', 'client'] })
+    expect(work.find(item => item.to === '/plugins/greeter/inbox')).toMatchObject({ keywords: ['letter', 'post'] })
+    expect(work.find(item => item.to === '/media')).not.toHaveProperty('keywords')
+  })
+
+  it('offers to create in each collection the team member may add to, a team member and media, each opening its screen', () => {
+    const collectionGroups = [{ label: 'Website', collections: [
+      { slug: 'pages', labels: { plural: 'Pages', singular: 'Page' } },
+      { slug: 'home', singleton: true, labels: { plural: 'Home', singular: 'Home' } },
+      { slug: 'posts', labels: { plural: 'Posts', singular: 'Post' } }
+    ] }]
+    const create = (can: (action: string) => boolean, offFeatures: string[] = []) =>
+      buildAdminNav(input({ texts, collectionGroups, can, offFeatures })).search.find(group => group.id === 'create')?.items
+    expect(create(allBut())?.map(item => [item.label, item.to])).toEqual([
+      ['«app.search.newEntry» Page', '/collections/pages/new'],
+      ['«app.search.newEntry» Post', '/collections/posts/new'],
+      ['«app.search.newTeamMember»', '/team?new=1'],
+      ['«app.search.uploadMedia»', '/media']
+    ])
+    expect(create(allBut('collections.posts.create', 'team.manage'), ['media'])?.map(item => item.to)).toEqual(['/collections/pages/new'])
+    expect(create(allBut('collections.pages.create', 'collections.posts.create', 'team.manage', 'media.upload'))).toBeUndefined()
   })
 })

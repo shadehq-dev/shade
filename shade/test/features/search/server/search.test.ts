@@ -7,7 +7,7 @@ import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, listEntries, listPublicEntries, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
-import { fingerprintOf, indexEntry, queueRebuilds, searchPublished } from '../../../../features/search/server/index.ts'
+import { fingerprintOf, indexEntry, queueRebuilds, searchEntries, searchPublished } from '../../../../features/search/server/index.ts'
 import { queryOf, RANKED_MATCHES } from '../../../../features/search/server/query.ts'
 import { REBUILD_PAGE, rebuildPage } from '../../../../features/search/server/indexer.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
@@ -313,6 +313,25 @@ describe('search (decision 0008 point 12)', () => {
     expect(await runQueuedJobs(admin())).toEqual([])
     expect(new Set((await documents()).filter(row => row.collection === POSTS).map(row => row.entryId))).toEqual(new Set(entries.map(entry => entry.id)))
     expect(await queueRebuilds(admin())).not.toContain(POSTS)
+  })
+
+  it('finds drafts for the admin’s search palette, only in collections the team member may read, at most five', async () => {
+    const draft = await post('Kerstmarkt concept')
+    await indexEntry(admin(), POSTS, draft.id)
+    const found = await searchEntries(admin(), { q: 'kerst' })
+    expect(found.items).toEqual([{ id: `${POSTS}:${draft.id}`, title: 'Kerstmarkt concept', detail: expect.any(String), to: `/collections/${POSTS}/${draft.id}` }])
+    for (let index = 0; index < 6; index++) await indexEntry(admin(), POSTS, (await post(`Kerstboom ${index}`)).id)
+    expect((await searchEntries(admin(), { q: 'kerst' })).items).toHaveLength(5)
+
+    // A role that may read only the pages finds none of the posts; one with no content.read is refused.
+    setCustomRoles([{ key: 'pages-only', actions: ['content.read', `collections.${PAGES}.read`] }])
+    expect((await searchEntries(context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Piet', customRole: 'pages-only' }), { q: 'kerst' })).items).toEqual([])
+    setCustomRoles([])
+    await expect(searchEntries(context(null), { q: 'kerst' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(searchEntries(admin(), { q: 'k' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Nothing while the feature is off.
+    setFeatureSwitch(['search'])
+    expect(await searchEntries(admin(), { q: 'kerst' })).toEqual({ items: [] })
   })
 
   it('lists with its own text filter while the feature is off, and with the index when it is on', async () => {

@@ -6,7 +6,7 @@ import './kept-data.ts'
 import './jobs.ts'
 import './query.ts'
 
-export { searchPublished } from './query.ts'
+export { searchEntries, searchPublished } from './query.ts'
 export { fingerprintOf, indexEntry, rebuildPage, REBUILD_PAGE } from './indexer.ts'
 export { queueRebuilds, rebuildQueue } from './jobs.ts'
 export { rebuildSearchIndex, searchRebuildStatus } from './rebuild.ts'

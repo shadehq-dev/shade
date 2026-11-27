@@ -140,6 +140,14 @@ owning a part of another.
       items by time with a filter per source and a link to each one's screen, and the top bar's bell names the
       sources with a count. Only what can wait for someone is a source: a list of what is coming (today's bookings)
       stays on its own screen;
+    - search sources: what the admin's search (Ctrl+K) finds in the plugin as the team member types (`admin.search`:
+      `{ id, label, icon, requires, route }`). `route` is one of the plugin's routes, asked with `?q=` (two characters
+      or more) and answering `{ items: [{ id, title, detail?, to }] }` (best first, at most 5, each `to` one of the
+      plugin's pages). Each source is a group of its own; one that answers after 1.5 seconds is left out and one that
+      fails is one line, so no source holds up the others. Core's entries (drafts too) and contacts are sources the
+      same way. Search also finds screens by keywords that are not shown (`keywords` on core's entries and on sidebar
+      entries: "klant" finds Contacts), and offers Create: a new entry in each collection the team member may add to,
+      a team member, media. Every result opens a screen; search never acts by itself;
     - widgets: the dashboard's modules (point 22);
     - panels beside the entry editor of the collections it names: read-only, changing the entry only through the API
       with the team member's rights; only core's collections and the plugin's own (see Revisit when);

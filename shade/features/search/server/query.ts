@@ -8,7 +8,7 @@ import type { Action } from '../../../kernel/actions.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { registerEntrySearch, type EntrySearchRequest } from '../../entries/server/index.ts'
 import { publicLanguage, readLanguages } from '../../settings/server/index.ts'
-import { SEARCH_MAX_REACH, SearchInput, type SearchHighlight, type SearchHit, type SearchResult } from '../shared/index.ts'
+import { ENTRY_SEARCH_LIMIT, EntrySearchQuery, SEARCH_MAX_REACH, SearchInput, type EntrySearchResult, type SearchHighlight, type SearchHit, type SearchResult } from '../shared/index.ts'
 import { configSql, normalizeSql } from './language.ts'
 
 /*
@@ -198,4 +198,33 @@ export async function searchPublished(ctx: ServiceContext, input: SearchInput): 
     highlights: row.highlights.map(found => highlightOf(found.field, found.text, found.normalized, found.marked))
   }))
   return { items: hits, next: rows.length > query.limit && offset + query.limit < SEARCH_MAX_REACH ? String(offset + query.limit) : null }
+}
+
+/**
+ * The admin's search palette (decision 0012 point 12): the entries as they are being edited (drafts too) in the default
+ * language, of every collection the team member may read, best first, at most `ENTRY_SEARCH_LIMIT`; each opens in its
+ * editor, with its collection's singular label beside it. Nothing while the feature is off. Permission: `content.read`,
+ * and each collection's read.
+ */
+export async function searchEntries(ctx: ServiceContext, input: EntrySearchQuery): Promise<EntrySearchResult> {
+  assertCan(ctx.actor, 'content.read')
+  const query = parseInput(EntrySearchQuery, input)
+  const collections = listCollections().filter(collection => can(ctx.actor, `collections.${collection.slug}.read` as Action))
+  if (!collections.length || !isFeatureOn('search')) return { items: [] }
+
+  const language = (await readLanguages(ctx.db)).default
+  const where = sql`d.kind = 'working' and d.language = ${language} and d.collection in (${sql.join(collections.map(collection => sql`${collection.slug}`), sql`, `)})`
+  const rows = await underTimeout(ctx.db, tx => tx.execute<{ collection: string, entry_id: string, title: string }>(sql`
+    with q as (select ${queryOf(language, query.q)} as query)
+    select r.collection, r.entry_id, r.title from (${matches(query.q, where, ENTRY_SEARCH_LIMIT)}) r
+    order by r.rank desc, r.entry_at desc, r.entry_id`))
+  const bySlug = new Map(collections.map(collection => [collection.slug, collection]))
+  return {
+    items: rows.flatMap((row) => {
+      const collection = bySlug.get(row.collection)
+      if (!collection) return []
+      const to = collection.singleton ? `/collections/${collection.slug}` : `/collections/${collection.slug}/${encodeURIComponent(row.entry_id)}`
+      return [{ id: `${row.collection}:${row.entry_id}`, title: row.title || collection.labels.singular, detail: collection.labels.singular, to }]
+    })
+  }
 }

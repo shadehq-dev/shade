@@ -9,7 +9,7 @@ import { arrangeSidebarGroups } from './sidebar-groups.ts'
 /** A collection as the sidebar needs it. */
 export interface NavCollection {
   slug: string
-  labels: { plural: string }
+  labels: { plural: string, singular?: string }
   /** One entry, edited at its own form: the link goes there, with no list above it. */
   singleton?: boolean
   admin?: { icon?: string, section?: NavSection }
@@ -41,7 +41,7 @@ export interface AdminNavInput {
   /** The team member's role manages others (plugin roles): they see the Team screen too. */
   managesTeam: boolean
   /** The admin's texts: `has` for a key that may be plain text instead (plugins' labels). */
-  texts: { t: (key: string) => string, has: (key: string) => boolean }
+  texts: { t: (key: string, values?: Record<string, string>) => string, has: (key: string) => boolean }
   locale: string
   /** A plugin's title in the admin's language (usePluginTitle). */
   pluginTitle: (name: string) => string
@@ -57,6 +57,15 @@ export interface SettingsNavGroup {
   /** The settings home's cards and search's items: the links, and in Your business also General's own sections. */
   cards: NavigationMenuItem[]
 }
+
+/** Keywords of General's own sections (the settings home's cards), by their place: translation keys. */
+const SETTINGS_CARD_KEYWORDS: readonly (readonly [string, string])[] = [
+  ['/settings#site', 'app.search.keywords.site'],
+  ['/settings#languages', 'app.search.keywords.languages'],
+  ['/settings#seo', 'app.search.keywords.seo'],
+  ['/settings#retention', 'app.search.keywords.retention'],
+  ['/settings#maintenance', 'app.search.keywords.maintenance']
+]
 
 /** The settings home: every settings screen as a card, in the menu's groups, with a filter. */
 export const SETTINGS_HOME = '/settings-home'
@@ -75,7 +84,10 @@ export interface AdminNav {
   settingsMenu: NavigationMenuItem[]
   /** Where the Settings link leads, the settings home, or undefined when there is no settings page for this team member. */
   settingsHome: string | undefined
-  /** Search (Ctrl+K): every screen of both places, screens reached another way, and the site's settings cards. */
+  /**
+   * Search (Ctrl+K): every screen of both places, screens reached another way, and the site's settings cards, each
+   * found by its name and its keywords; then Create, the screens that make something new.
+   */
   search: CommandPaletteGroup[]
   /** Core's entries that are on, in order: their keyboard shortcuts and badges. */
   core: AdminNavEntry[]
@@ -161,6 +173,13 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const inGroup = (group: SettingsGroup) => core.filter(entry => entry.settings === group)
   const inSidebar = (entries: AdminNavEntry[]) => entries.filter(entry => entry.inSidebar !== false).map(coreLink)
   const pluginLink = (entry: ClientPluginSidebarEntry): SidebarLink => ({ label: textOf(entry.label), icon: entry.icon, to: entry.to, requires: entry.requires as Action, ...badge(entry.to) })
+  /** Each screen's keywords in the admin's language, by its `to`: one text may hold several, separated by commas. */
+  const keywordsOf = (keys: readonly string[] | undefined) => (keys ?? []).flatMap(key => textOf(key).split(',')).map(word => word.trim()).filter(Boolean)
+  const keywords = new Map<string, string[]>([
+    ...core.map(entry => [entry.to, keywordsOf(entry.keywords)] as const),
+    ...input.pluginSidebar.map(entry => [entry.to, keywordsOf(entry.keywords)] as const),
+    ...SETTINGS_CARD_KEYWORDS.map(([to, key]) => [to, keywordsOf([key])] as const)
+  ].filter(([, words]) => words.length))
 
   /** The links this team member may open, each closing the phone's menu when chosen. */
   const visible = (items: SidebarLink[]): NavigationMenuItem[] => items
@@ -267,14 +286,29 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   ]
 
   const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
-  const searchItems = (items: NavigationMenuItem[]) => items.map(({ label, icon, to }) => ({ label, icon: typeof icon === 'string' ? icon : undefined, to: typeof to === 'string' ? to : undefined }))
+  const searchItems = (items: NavigationMenuItem[]) => items.map(({ label, icon, to }) => ({
+    label,
+    icon: typeof icon === 'string' ? icon : undefined,
+    to: typeof to === 'string' ? to : undefined,
+    ...(typeof to === 'string' && keywords.has(to) ? { keywords: keywords.get(to) } : {})
+  }))
+  // Create: each collection the team member may add to (a singleton has its one entry already), then core's own. Each
+  // opens the screen that does it; nothing is made from the palette.
+  const creatable = input.collectionGroups.flatMap(group => group.collections)
+    .filter(collection => !collection.singleton && input.can(`collections.${collection.slug}.create` as Action))
+  const create = [
+    ...creatable.map(collection => ({ label: t('app.search.newEntry', { name: collection.labels.singular ?? collection.labels.plural }), icon: collection.admin?.icon ?? 'i-lucide-plus', to: `/collections/${collection.slug}/new` })),
+    ...(input.can('team.manage') ? [{ label: t('app.search.newTeamMember'), icon: 'i-lucide-user-plus', to: '/team?new=1' }] : []),
+    ...(input.can('media.upload') && !input.offFeatures.includes('media') ? [{ label: t('app.search.uploadMedia'), icon: 'i-lucide-upload', to: '/media' }] : [])
+  ]
   const search: CommandPaletteGroup[] = [
     { id: 'work', label: t('app.nav.content'), items: searchItems([...flat(work), ...trash, ...visible(core.filter(entry => entry.section && entry.inSidebar === false).map(coreLink))]) },
     ...settingsGroups.map(group => ({
       id: `settings-${group.group}`,
       label: `${t('app.nav.settingsArea')}: ${t(`app.nav.groups.${group.group}`)}`,
       items: searchItems(group.cards)
-    }))
+    })),
+    { id: 'create', label: t('app.search.create'), items: create }
   ].filter(group => group.items.length > 0)
 
   return { work, foot, settingsGroups, settingsMenu, settingsHome, search, core, inbox, waiting }

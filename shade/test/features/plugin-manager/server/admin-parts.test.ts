@@ -7,7 +7,7 @@ import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { asksForMore, derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins-all.ts'
-import { adminFilesOf, adminPartsView, adminPlacesOf, inboxItemsOf, sidebarEntriesOf, type PluginAdmin } from '../../../../features/plugin-manager/shared/admin-parts.ts'
+import { adminFilesOf, adminPartsView, adminPlacesOf, inboxItemsOf, searchItemsOf, sidebarEntriesOf, type PluginAdmin } from '../../../../features/plugin-manager/shared/admin-parts.ts'
 import { loadDevPlugins } from '../../../../kernel/plugins/dev.ts'
 import { adminFrameOrigins, pluginHasAdminPart } from '../../../../features/plugin-manager/server/admin-parts.ts'
 import { pluginPackagesAdmin, type LoadedPluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
@@ -238,6 +238,26 @@ describe('the admin slot (decision 0012)', () => {
     expect(inboxItemsOf({ items: [{ ...item, to: '//evil.example' }, { ...item, to: 'https://evil.example' }, { ...item, to: '/a/../b' }] }, null)).toEqual([])
   })
 
+  it('checks a search source’s route, action and id', () => {
+    const source = { id: 'messages', label: 'Messages', icon: 'i-lucide-mail', requires: 'slot-test.read', route: '/messages/search' }
+    expect(() => validatePlugin(withAdmin({ search: [source] }))).not.toThrow()
+    expect(() => validatePlugin(withAdmin({ search: [{ ...source, route: '/../../accounts' }] }))).toThrow(/the route of search source "messages" must be a path of one of the plugin's routes/)
+    expect(() => validatePlugin(withAdmin({ search: [{ ...source, requires: 'other.read' }] }))).toThrow(/search source "messages": "other.read" is neither/)
+    expect(() => validatePlugin(withAdmin({ search: [source, source] }))).toThrow(/search source "messages"/)
+    expect(() => validatePlugin(withAdmin({ search: [{ ...source, to: '/plugins/slot-test/messages' } as never] }))).toThrow(/admin\.search/)
+    expect(adminPartsView({ search: [source] } as PluginAdmin, file => file, false).search).toEqual([source])
+    expect(adminPlacesOf({ search: [source] } as PluginAdmin)).toEqual({})
+  })
+
+  it('keeps only a search source’s items of the right shape that open one of its pages, at most five', () => {
+    const item = { id: 'a', title: 'Ada', detail: 'Contact form', to: '/plugins/slot-test/messages/a' }
+    expect(searchItemsOf({ items: [item] }, 'slot-test')).toEqual([item])
+    expect(searchItemsOf({ items: [{ ...item, detail: undefined }] }, 'slot-test')).toEqual([{ id: 'a', title: 'Ada', to: item.to }])
+    expect(searchItemsOf({ items: [{ ...item, to: '/accounts' }, { ...item, title: '' }, { id: 'b' }] }, 'slot-test')).toEqual([])
+    expect(searchItemsOf({ items: Array.from({ length: 9 }, (_, index) => ({ ...item, id: String(index) })) }, 'slot-test')).toHaveLength(5)
+    expect(searchItemsOf({ items: [{ ...item, to: '/collections/pages/1' }, { ...item, to: '//evil.example' }] }, null)).toEqual([{ ...item, to: '/collections/pages/1' }])
+  })
+
   it('keeps a page’s name from replacing a route of the admin (review P3)', () => {
     const named = (...names: (string | undefined)[]) => withAdmin({ pages: names.map((name, index) => ({ path: `/plugins/slot-test/p${index}`, file: 'admin/Home.vue', ...(name === undefined ? {} : { name }) })) })
     for (const name of ['index', 'login', 'settings', 'team', 'other-plugin-page']) {
@@ -339,7 +359,8 @@ describe('the admin parts the server knows of', () => {
       entryActions: [],
       entryChips: [],
       entryColumns: [],
-      inbox: []
+      inbox: [],
+      search: []
     })
   })
 })

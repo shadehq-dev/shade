@@ -218,7 +218,11 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `PluginInboxSource`: a count route, an items route answering `PluginInboxItems`, and the plugin's screen;
   `adminInboxProblems` checks the paths, the action and repeated ids), counted in the sidebar's one Inbox row and
   listed on the Inbox screen, which keeps only items of the right shape that open one of the plugin's pages
-  (`inboxItemsOf`).
+  (`inboxItemsOf`). What the admin's search finds is a search source (`admin.search`, `PluginSearchSource`: a route
+  asked with `?q=` answering `PluginSearchItems`; `adminSearchProblems` checks the route, the action and repeated ids):
+  the palette asks each for at most `SEARCH_SOURCE_LIMIT` items, leaves one out that answers after
+  `SEARCH_SOURCE_TIMEOUT_MS`, and keeps only items that open one of the plugin's pages (`searchItemsOf`). A sidebar
+  entry's `keywords` are words search finds it by, not shown.
   `pluginPackagesAdmin` adds `sidebarGroup`, `widgets`, `panels`, `listActions` (experimental, batch E5: a button on
   every collection's list that opens one of the plugin's pages with `?collection=<slug>`; a link, never a component,
   so not one of the places an install lists), `entryActions` and `entryChips` (experimental, batch E4: a component

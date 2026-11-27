@@ -120,6 +120,7 @@
       "language": "Language",
       "about": "About SHADE",
       "logout": "Sign out",
+      "shortcuts": "Keyboard shortcuts",
       "system": "System"
     },
     "nav": {
@@ -446,6 +447,45 @@
       "nothingIn": "Nothing waits in {source}.",
       "failed": "{source} could not be read.",
       "more": "Showing the newest {count} of {total}."
+    },
+    "search": {
+      "entries": "Entries",
+      "failed": "{source} could not be searched.",
+      "create": "Create",
+      "newEntry": "New: {name}",
+      "newTeamMember": "Add a team member",
+      "uploadMedia": "Upload media",
+      "keywords": {
+        "contacts": "customer, client, person, people, address",
+        "accounts": "customer, login, sign-in",
+        "vatRates": "tax, VAT, rate",
+        "locations": "address, shop, branch, opening hours",
+        "team": "staff, colleague, user, invite",
+        "roles": "permissions, rights, access",
+        "tokens": "key, API key, integration",
+        "media": "image, photo, picture, file, upload",
+        "privacy": "GDPR, erase, export, data request",
+        "audit": "history, log, who changed",
+        "errors": "bug, crash, problem",
+        "webhooks": "integration, callback",
+        "email": "mail, SMTP, sender",
+        "general": "settings, configuration",
+        "site": "website, domain, address, URL",
+        "languages": "language, translation, locale",
+        "seo": "search engine, Google, description",
+        "retention": "delete, keep, how long, GDPR",
+        "maintenance": "offline, down, closed"
+      }
+    },
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "description": "Keys that work on every screen, except while you type in a field.",
+      "search": "Search or jump to a screen",
+      "goHome": "Go to Home",
+      "goTo": "Go to {screen}",
+      "help": "Show these shortcuts",
+      "close": "Close a dialog or search",
+      "then": "then"
     },
     "topBar": {
       "breadcrumbs": "Where you are",

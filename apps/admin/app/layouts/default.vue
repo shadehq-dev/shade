@@ -75,15 +75,26 @@ const settingsLinks = computed(() => nav.value.settingsMenu)
 const footLinks = computed(() => nav.value.foot)
 /** On a phone the top bar has no room for the site link, so the menu's foot has it. */
 const siteUrl = useSiteLink()
-const groups = computed(() => nav.value.search)
+/** What is typed in search, and what the search sources found for it (usePaletteSearch), before the screens. */
+const searchTerm = ref('')
+const found = usePaletteSearch(searchTerm)
+const groups = computed(() => [...found.groups.value, ...nav.value.search])
+/** Search finds screens by their keywords too, not shown. */
+const searchFuse = { fuseOptions: { keys: ['keywords'] } }
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
 
-// Keyboard shortcuts: `g` then a letter jumps to a screen (the dashboard, and the entries that name one).
+// Keyboard shortcuts: `g` then a letter jumps to a screen (the dashboard, and the entries that name one); `?` lists them
+// (never while typing in a field).
 const router = useRouter()
+const shortcutsOpen = useState('keyboard-shortcuts', () => false)
+const shortcutScreens = computed(() => nav.value.core.filter(entry => entry.shortcut && (!entry.requires || can(entry.requires as Action) || (entry.orManagesTeam && managesTeam.value))).map(entry => ({ label: t(entry.label), shortcut: entry.shortcut! })))
 defineShortcuts(Object.fromEntries([
   ['g-h', () => router.push('/')],
-  ...nav.value.core.filter(entry => entry.shortcut).map(entry => [entry.shortcut!, () => router.push(entry.to)])
+  ...nav.value.core.filter(entry => entry.shortcut).map(entry => [entry.shortcut!, () => router.push(entry.to)]),
+  ['?', () => {
+    shortcutsOpen.value = true
+  }]
 ]))
 
 /** The entries with a count this team member may see. */
@@ -250,7 +261,13 @@ const openGroups = computed<string[]>({
       </template>
     </UDashboardSidebar>
 
-    <UDashboardSearch :groups="groups" />
+    <UDashboardSearch
+      v-model:search-term="searchTerm"
+      :groups="groups"
+      :fuse="searchFuse"
+      :loading="found.loading.value"
+    />
+    <KeyboardShortcuts v-model:open="shortcutsOpen" :screens="shortcutScreens" />
 
     <!-- No worker container answers (decision 0004 point 3): said on every screen. -->
     <BackgroundWorkAlert />

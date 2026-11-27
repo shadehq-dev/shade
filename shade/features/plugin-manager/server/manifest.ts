@@ -140,6 +140,18 @@ function adminInboxProblems(plugin: ShadePlugin, admin: PluginAdmin, collections
   }
 }
 
+/** The search sources' routes and required actions (decision 0012 point 12). */
+function adminSearchProblems(plugin: ShadePlugin, admin: PluginAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+  for (const source of admin.search ?? []) {
+    const where = `search source "${source.id}"`
+    const found = [
+      adminPathProblem(`the route of ${where}`, source.route, 'badge', plugin.name),
+      requiresProblem(plugin, where, source.requires, collections)
+    ]
+    for (const problem of found) if (problem) problems.push(problem)
+  }
+}
+
 /** The list actions' links and the widgets' required actions. */
 function adminActionAndWidgetProblems(plugin: ShadePlugin, admin: PluginAdmin, collections: ReadonlySet<string>, problems: string[]): void {
   for (const action of admin.listActions ?? []) {
@@ -205,6 +217,7 @@ function adminRepeatProblems(admin: PluginAdmin, problems: string[]): void {
   problems.push(...repeatProblems('organisation panel', (admin.organisationPanels ?? []).map(panel => panel.id)))
   problems.push(...repeatProblems('settings section', (admin.settings ?? []).map(section => section.id)))
   problems.push(...repeatProblems('inbox source', (admin.inbox ?? []).map(source => source.id)))
+  problems.push(...repeatProblems('search source', (admin.search ?? []).map(source => source.id)))
 }
 
 /*
@@ -232,6 +245,7 @@ registerManifestPart({
     adminPanelProblems(plugin, admin, collections, problems)
     adminSlotProblems(plugin, admin, collections, problems)
     adminInboxProblems(plugin, admin, collections, problems)
+    adminSearchProblems(plugin, admin, collections, problems)
     adminRepeatProblems(admin, problems)
   },
   // Where it shows besides its pages (decision 0012), under the adminPlaces entry: for information only.

@@ -19,6 +19,16 @@ export const SearchQuery = z.object({
 })
 export type SearchQuery = z.input<typeof SearchQuery>
 
+/** `GET /api/search/entries?q=`: the admin's search palette, over the entries as they are being edited. */
+export const EntrySearchQuery = z.object({ q: z.string().trim().min(2).max(SEARCH_MAX_LENGTH) })
+export type EntrySearchQuery = z.input<typeof EntrySearchQuery>
+/** The most entries the palette shows. */
+export const ENTRY_SEARCH_LIMIT = 5
+/** What the palette's entries search answers: the shape of every source of the admin's search. */
+export interface EntrySearchResult {
+  items: { id: string, title: string, detail: string, to: string }[]
+}
+
 /** What the service takes: the query as the route parsed it (`collections` a list). */
 export const SearchInput = SearchQuery.extend({ collections: z.array(z.string().max(100)).max(50).optional() })
 export type SearchInput = z.input<typeof SearchInput>

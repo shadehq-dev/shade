@@ -26,6 +26,11 @@ interface AdminNavPlace {
   /** `false`: reached another way (a tab of another screen), only in search. */
   inSidebar?: boolean
   /**
+   * More words search (Ctrl+K) finds the screen by, not shown: translation keys, each text one word or several
+   * separated by commas ("customer, client").
+   */
+  keywords?: string[]
+  /**
    * The core feature it belongs to (the folder it is declared in; set by modules/shade-features.ts): hidden while an admin
    * has that feature switched off (decision 0003 point 20.5).
    */
