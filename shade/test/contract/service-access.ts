@@ -519,6 +519,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   recordPermissionRefusal: internal('the error log counts permission refusals where they happen (decision 0018 point 6) and audits the first of an account or plugin each hour; changes no answer (plan F2b)'),
   recordRefusal: internal('records a refusal the caller already made (a rate limit, a webhook, a failed sign-in) in the audit log, once per subject and window; changes no answer (plan F2a)'),
   createRebuildTrigger: internal(SERVER_START),
+  releaseRebuildLease: internal('the API gives the rebuild lease back as it closes, once its last burst is built (decision 0014 point 6)'),
   createTokenRequestLog: internal(`${SERVER_START}: writes the calls the API recorded for the tokens it authenticated (decision 0010 point 14)`),
   declaredCapabilities: internal('a plugin\'s declaration as this instance knows it, read by the worker for its processes\' parameters (decision 0013 point 12)'),
   createTeamAuth: internal(SERVER_START),

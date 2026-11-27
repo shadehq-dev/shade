@@ -1,6 +1,7 @@
 import {
   adminFrameOrigins,
   createRebuildTrigger,
+  releaseRebuildLease,
   createTokenRequestLog,
   createPreviewTokens,
   createTeamAuth,
@@ -334,7 +335,11 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     async close() {
       await Promise.all((followers ?? []).map(follower => follower.stop()))
       await untrusted.close()
-      if (rebuild) await rebuild.flush()
+      if (rebuild) {
+        await rebuild.flush()
+        // The next holder claims the rebuild's deliveries at once, not 30 seconds on (a restart, a rolling update).
+        releaseRebuildLease(rebuild)
+      }
       if (tokenRequests) await tokenRequests.flush()
       await redis?.close()
       await closeDb()

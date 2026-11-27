@@ -6,7 +6,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination, type MemoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { RebuildTrigger } from '../../../../kernel/ports.ts'
-import { REBUILD_LEASE } from '../../../../kernel/rebuild-lease.ts'
+import { REBUILD_LEASE, releaseRebuildLease } from '../../../../kernel/rebuild-lease.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
@@ -23,13 +23,18 @@ import { testContext } from '../../../testing/context.ts'
  */
 
 const builds: string[][] = []
+/** While set, a build waits for it: a build that is running. */
+let building: Promise<void> | null = null
 const counter = definePlugin({
   name: 'builds-probe',
   version: '0.1.0',
   description: 'Test only: counts the builds',
   uses: ['rebuild.request'],
   capabilities: { rebuild: {} },
-  rebuild: async (_ctx, { reasons }) => void builds.push([...reasons])
+  rebuild: async (_ctx, { reasons }) => {
+    builds.push([...reasons])
+    await building
+  }
 })
 
 /** The durable rebuild subscriber's queue (`events:<subscriber>`). */
@@ -43,6 +48,7 @@ describe('the rebuild with two workers', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     builds.length = 0
+    building = null
     await loadEntryProbe(test.db, { plugins: [counter] })
     ports = memoryCoordination()
     workers = ['w1', 'w2'].map((name) => {
@@ -56,6 +62,8 @@ describe('the rebuild with two workers', () => {
   })
   afterEach(async () => {
     await Promise.all(workers.filter(worker => !worker.stopped).map(worker => worker.consumer.stop()))
+    // Their renewals stop, as a worker's do when it closes.
+    for (const worker of workers) releaseRebuildLease(worker.trigger)
     await test.drop()
   })
   /** The admin's request: it writes the change and its event, with no rebuild of its own. */
@@ -65,12 +73,21 @@ describe('the rebuild with two workers', () => {
    * done; then each trigger's burst is built.
    */
   const settle = async () => {
+    await delivered()
+    await Promise.all(workers.map(worker => worker.trigger.flush()))
+  }
+  /** Until every rebuild delivery is done. */
+  const delivered = async () => {
     await relayOutbox(test.db, ports.queue)
     for (let round = 0; round < 100; round++) {
       if (!(await test.db.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, REBUILD_QUEUE), isNull(tables.queueOutbox.finishedAt)))).length) break
       await new Promise(resolve => setTimeout(resolve, 20))
     }
-    await Promise.all(workers.map(worker => worker.trigger.flush()))
+  }
+  /** The worker that holds the lease now. */
+  const holder = async () => {
+    const name = (await ports.leases.holderOf(REBUILD_LEASE))?.holder
+    return workers[name === 'w1' ? 0 : 1]!
   }
 
   it('builds once for one change', async () => {
@@ -86,20 +103,36 @@ describe('the rebuild with two workers', () => {
     expect(builds[0]?.sort()).toEqual(['create note "Drie"', 'create note "Een"', 'create note "Twee"', 'create note "Vier"'])
   })
 
-  it('builds on the other worker once the holder is gone', async () => {
+  it('builds a change that arrives while the holder builds, once that build is done', async () => {
+    await createEntry(admin(), NOTES, { data: { title: 'Een' } })
+    await delivered()
+    let done = () => {}
+    building = new Promise<void>((resolve) => {
+      done = resolve
+    })
+    const first = (await holder()).trigger.flush()
+    await createEntry(admin(), NOTES, { data: { title: 'Twee' } })
+    await delivered()
+    expect(builds).toEqual([['create note "Een"']])
+    done()
+    await first
+    await settle()
+    expect(builds).toEqual([['create note "Een"'], ['create note "Twee"']])
+  })
+
+  it('builds on the other worker once the holder stops and gives the lease back', async () => {
     await createEntry(admin(), NOTES, { data: { title: 'Een' } })
     await settle()
-    const holder = (await ports.leases.holderOf(REBUILD_LEASE))?.holder
-    expect(holder).toMatch(/^w[12]$/)
-    // The holder stops answering and its lease runs out (here: Redis forgets it).
-    const gone = workers[holder === 'w1' ? 0 : 1]!
+    // A restart or a rolling update: the API closes, flushes and gives the lease back (`runtime.close`).
+    const gone = await holder()
     gone.stopped = true
     await gone.consumer.stop()
-    ports.restart()
+    await gone.trigger.flush()
+    releaseRebuildLease(gone.trigger)
     builds.length = 0
     await createEntry(admin(), NOTES, { data: { title: 'Twee' } })
     await settle()
     expect(builds).toEqual([['create note "Twee"']])
-    expect((await ports.leases.holderOf(REBUILD_LEASE))?.holder).toBe(holder === 'w1' ? 'w2' : 'w1')
+    expect(await holder()).not.toBe(gone)
   })
 })
