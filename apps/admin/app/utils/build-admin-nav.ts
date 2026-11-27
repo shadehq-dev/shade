@@ -31,8 +31,12 @@ export interface AdminNavInput {
   settingsSectionPlugins: readonly string[]
   /** Untrusted plugins' admin pages; empty for whoever may not manage plugins. */
   pluginPages: readonly UntrustedPluginPageLink[]
-  /** Counts of what waits, by the entry's `to`. */
+  /** Counts of new items, by the entry's `to`. */
   badges: Readonly<Record<string, number>>
+  /** The Inbox's sources, core's and the plugins' (useInboxSources). */
+  inboxSources: readonly InboxSource[]
+  /** What waits in each source, by its `key`. */
+  inboxCounts: Readonly<Record<string, number>>
   can: (action: Action) => boolean
   /** The team member's role manages others (plugin roles): they see the Team screen too. */
   managesTeam: boolean
@@ -75,17 +79,50 @@ export interface AdminNav {
   search: CommandPaletteGroup[]
   /** Core's entries that are on, in order: their keyboard shortcuts and badges. */
   core: AdminNavEntry[]
-  /** What waits: the Inbox's screens with a count above nought (the top bar's bell). */
+  /** The Inbox's sources this team member may see, with their names in the admin's language and their counts. */
+  inbox: InboxSourceView[]
+  /** What waits: the sources with a count above nought (the top bar's bell), each opening the Inbox at it. */
   waiting: WaitingItem[]
 }
 
-/** A screen of the Inbox with what waits there. */
+/**
+ * A source of the Inbox (decision 0012 point 12): core's (`admin/inbox.ts`) or a plugin's (`admin.inbox`), with the
+ * API addresses of its count and items.
+ */
+export interface InboxSource {
+  /** Unique among all sources: `core:<id>` or `<plugin>:<id>`. */
+  key: string
+  /** The plugin it is of, or null for core's: its items may only open that plugin's pages. */
+  plugin: string | null
+  /** A translation key, or a plugin's plain text. */
+  label: string
+  icon: string
+  requires?: string
+  count: string
+  items: string
+  /** The screen with all of it. */
+  to: string
+  /** Core's: the feature it belongs to, hidden while that feature is switched off. */
+  feature?: string
+}
+
+/** A source as the Inbox screen and the bell show it. */
+export interface InboxSourceView extends InboxSource {
+  /** Its name in the admin's language. */
+  name: string
+  waiting: number
+}
+
+/** A source of the Inbox with what waits there. */
 export interface WaitingItem {
   label: string
   icon: string | undefined
   to: string
   count: number
 }
+
+/** The Inbox screen. */
+export const INBOX_SCREEN = '/inbox'
 
 /** Where a screen is in the navigation: the section or group's name, and the screen's own link (the top bar's breadcrumbs). */
 export interface AdminPlace {
@@ -160,13 +197,22 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   // in it (Content also has those without a section, in their groups), core's screens, then the plugins'. Each plugin's
   // own group follows the sections.
   const linksIn = (section: NavSection) => [...(section === 'content' ? arranged.content : []), ...collectionsIn(section), ...visible(inSidebar(inSection(section))), ...pluginEntriesIn(section)]
+  // The Inbox is one row of its own, like Home (its name is the section's), with the total of what waits in every source this team member may see.
+  const inbox: InboxSourceView[] = input.inboxSources
+    .filter(source => (!source.requires || input.can(source.requires as Action)) && !(source.feature && input.offFeatures.includes(source.feature)))
+    .map(source => ({ ...source, name: textOf(source.label), waiting: input.inboxCounts[source.key] ?? 0 }))
+  const total = inbox.reduce((sum, source) => sum + source.waiting, 0)
+  const inboxRow: NavigationMenuItem[] = inbox.length
+    ? [{ label: t('app.nav.sections.inbox'), icon: 'i-lucide-inbox', to: INBOX_SCREEN, ...(total ? { badge: String(total) } : {}), onSelect: input.onSelect }]
+    : []
   const sections = NAV_SECTIONS.flatMap((section) => {
+    if (section === 'inbox') return inboxRow
     const links = linksIn(section)
     return links.length ? [label(t(`app.nav.sections.${section}`)), ...links] : []
   })
-  const waiting: WaitingItem[] = linksIn('inbox')
-    .filter(link => Number(link.badge) > 0 && typeof link.to === 'string')
-    .map(link => ({ label: String(link.label), icon: typeof link.icon === 'string' ? link.icon : undefined, to: link.to as string, count: Number(link.badge) }))
+  const waiting: WaitingItem[] = inbox
+    .filter(source => source.waiting > 0)
+    .map(source => ({ label: source.name, icon: source.icon, to: `${INBOX_SCREEN}?source=${encodeURIComponent(source.key)}`, count: source.waiting }))
   const work = [
     ...visible([{ label: t('app.nav.home'), icon: 'i-lucide-house', to: '/', exact: true }]),
     ...sections,
@@ -231,7 +277,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     }))
   ].filter(group => group.items.length > 0)
 
-  return { work, foot, settingsGroups, settingsMenu, settingsHome, search, core, waiting }
+  return { work, foot, settingsGroups, settingsMenu, settingsHome, search, core, inbox, waiting }
 }
 
 /** Whether a path is in the settings area: its home, one of its entries' screens or under one, a plugin's settings or page. */

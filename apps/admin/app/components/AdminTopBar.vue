@@ -30,6 +30,8 @@ const waitingHeading = useId()
 // Below the bell, at its end, and named by its heading.
 const waitingContent = { 'side': 'bottom', 'align': 'end', 'aria-labelledby': waitingHeading } as const
 const waiting = computed(() => nav?.value.waiting ?? [])
+/** Whether this team member has an Inbox at all: a source they may see. */
+const hasInbox = computed(() => !!nav?.value.inbox.length)
 const waitingCount = computed(() => waiting.value.reduce((sum, item) => sum + item.count, 0))
 
 const siteUrl = useSiteLink()
@@ -114,6 +116,16 @@ const siteUrl = useSiteLink()
             <p v-else class="px-2 py-1 text-sm text-muted">
               {{ t('app.topBar.nothingWaits') }}
             </p>
+            <ULink
+              v-if="hasInbox"
+              :to="INBOX_SCREEN"
+              class="mt-1 flex min-h-11 items-center gap-2 rounded-md border-t border-default px-2 text-sm text-default hover:bg-elevated"
+              data-testid="top-bar-open-inbox"
+              @click="waitingOpen = false"
+            >
+              <UIcon name="i-lucide-inbox" class="size-4 text-muted" aria-hidden="true" />
+              {{ t('app.topBar.openInbox') }}
+            </ULink>
           </div>
         </template>
       </UPopover>

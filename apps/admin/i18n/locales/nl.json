@@ -438,12 +438,22 @@
       "nothing": "Geen instellingen gevonden.",
       "none": "Je hebt geen instellingen om te openen."
     },
+    "inbox": {
+      "title": "Inbox",
+      "filter": "Toon wat wacht in",
+      "all": "Alles",
+      "seeAll": "Alles bekijken: {source}",
+      "nothingIn": "Er wacht niets in {source}.",
+      "failed": "{source} kon niet worden gelezen.",
+      "more": "Je ziet de nieuwste {count} van {total}."
+    },
     "topBar": {
       "breadcrumbs": "Waar je bent",
       "back": "Terug naar {screen}",
       "waiting": "Wat wacht",
       "waitingCount": "Wat wacht: {count}",
       "nothingWaits": "Er wacht niets op je.",
+      "openInbox": "Open de Inbox",
       "viewSite": "Site bekijken",
       "viewSiteNewTab": "Site bekijken (opent in een nieuw tabblad)"
     }

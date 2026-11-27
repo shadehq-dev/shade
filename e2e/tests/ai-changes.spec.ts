@@ -20,7 +20,20 @@ test('looks at a change an AI client made over MCP, and reverts it', async ({ pa
   expect(call.ok()).toBe(true)
   expect(await call.text()).not.toContain('"isError":true')
 
-  await page.goto('/ai-changes')
+  // What waits: the sidebar's one Inbox row counts it, the Inbox lists it under AI changes, and it opens the review.
+  await page.goto('/')
+  const inbox = page.getByTestId('work-nav').getByRole('link', { name: /^Inbox/ })
+  await expect(inbox).toContainText(/\d/)
+  await inbox.click()
+  await expect(page).toHaveURL(/\/inbox$/)
+  await page.getByTestId('inbox-filters').getByRole('button', { name: /AI changes/ }).click()
+  await expect(page).toHaveURL(/\/inbox\?source=core(%3A|:)ai-changes$/)
+  await expect(page.getByTestId('inbox-see-all')).toHaveAttribute('href', '/ai-changes')
+  const item = page.getByTestId('inbox-list').getByRole('link', { name: new RegExp(`AI review ${stamp}`) })
+  await expect(item).toContainText('Schrijfbot')
+  await item.click()
+  await expect(page).toHaveURL(/\/ai-changes$/)
+
   const row = page.getByRole('row', { name: new RegExp(`AI review ${stamp}`) })
   await expect(row).toContainText('Schrijfbot')
   await expect(row).toContainText('Awaiting review')

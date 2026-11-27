@@ -169,7 +169,7 @@ export {
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
 
-export { listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
+export { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../features/ai/server/index.ts'
 export { listAudit, listAuditActions, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
 export { recordRefusal } from '../features/audit/server/refusals.ts'
 

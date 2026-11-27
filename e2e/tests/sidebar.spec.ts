@@ -151,13 +151,13 @@ test('every screen\'s top bar says where it is, what waits and links to the site
   await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Where you are' })).toHaveText(/Records and safety/)
 
-  // What waits, in a dialog named by its heading (core's instance has nothing with a count: the forms plugin's tests
-  // check a list); Escape gives the focus back to the bell.
+  // What waits, in a dialog named by its heading, with the way to the Inbox (the forms plugin's tests check its list);
+  // Escape gives the focus back to the bell.
   const bell = page.getByTestId('top-bar-waiting')
-  await expect(bell).toHaveAccessibleName('What waits')
+  await expect(bell).toHaveAccessibleName(/^What waits/)
   await bell.click()
   const waiting = page.getByRole('dialog', { name: 'What waits' })
-  await expect(waiting.getByText('Nothing waits for you.')).toBeVisible()
+  await expect(waiting.getByRole('link', { name: 'Open the Inbox' })).toHaveAttribute('href', '/inbox')
   await page.keyboard.press('Escape')
   await expect(waiting).toBeHidden()
   await expect(bell).toBeFocused()

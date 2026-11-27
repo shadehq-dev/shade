@@ -92,5 +92,11 @@ export function usePluginContributions() {
     ...(packages.value ?? []).flatMap(pkg => (pkg.entryColumns ?? []).map(column => ({ plugin: pkg.name, ...column })))
   ])
 
-  return { packages, sidebar, collections, parts, listActions, entryColumns }
+  /** What waits for the editor, in the Inbox (decision 0012 point 12): data, not components. */
+  const inbox = computed(() => [
+    ...fromDevelopment(config.pluginParts as ClientPluginParts[]).flatMap(plugin => (plugin.inbox ?? []).map(source => ({ plugin: plugin.plugin, ...source }))),
+    ...(packages.value ?? []).flatMap(pkg => (pkg.inbox ?? []).map(source => ({ plugin: pkg.name, ...source })))
+  ])
+
+  return { packages, sidebar, collections, parts, listActions, entryColumns, inbox }
 }

@@ -13,6 +13,7 @@ import type { NuxtPage } from 'nuxt/schema'
  * - `composables/` and `utils/` auto-imported,
  * - `locales/`     the feature's admin texts (`en.json`, `nl.json`), keys prefixed with the feature name,
  * - `nav.ts`       its sidebar entries (`AdminNavEntry`), gathered in `#build/shade-feature-nav.mjs` for the layout,
+ * - `inbox.ts`     its sources of the Inbox (`AdminInboxSource`), gathered in `#build/shade-feature-inbox.mjs`,
  * - `entry-editor.ts` its parts of the entry editor (`EntryEditorPart`), gathered in `#build/shade-entry-editor.mjs`.
  * Field types' editor components (`shade/fields/<kind>/admin/`) are auto-imported the same way.
  * Plugins' admin parts are mounted by modules/shade-plugins.ts.
@@ -59,6 +60,25 @@ export default defineNuxtModule({
       getContents: () => [
         'declare module \'#build/shade-feature-nav.mjs\' {',
         '  export const nav: import(\'~/utils/admin-nav\').AdminNavEntry[]',
+        '}',
+        ''
+      ].join('\n')
+    })
+    // Every feature's sources of the Inbox, in one list.
+    const inboxFiles = adminDirs.map(dir => join(dir, 'inbox.ts')).filter(file => existsSync(file))
+    addTemplate({
+      filename: 'shade-feature-inbox.mjs',
+      getContents: () => [
+        ...inboxFiles.map((file, index) => `import inbox${index} from ${JSON.stringify(file.replaceAll('\\', '/'))}`),
+        `export const inbox = [${inboxFiles.map((file, index) => `...inbox${index}.map(source => ({ ...source, feature: ${JSON.stringify(featureOf(dirname(file)))} }))`).join(', ')}]`,
+        ''
+      ].join('\n')
+    })
+    addTypeTemplate({
+      filename: 'types/shade-feature-inbox.d.ts',
+      getContents: () => [
+        'declare module \'#build/shade-feature-inbox.mjs\' {',
+        '  export const inbox: import(\'~/utils/admin-nav\').AdminInboxSource[]',
         '}',
         ''
       ].join('\n')

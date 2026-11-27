@@ -213,8 +213,12 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`shade/features/plugin-manager/server/manifest.ts`), checked with `PluginAdminPart`
   (`shared/admin-parts.ts`: the types, `sidebarEntriesOf`, `sidebarGroupOf`, `adminFilesOf`, `adminPartsView`).
   A sidebar entry or group may name the main sidebar's section it is listed in (`section`, core's `NAV_SECTIONS`;
-  `sidebarEntriesOf` hands a group's section to its entries); an Inbox entry needs a `badge`, and an entry in the
-  settings area takes no section (`adminSidebarProblems`).
+  `sidebarEntriesOf` hands a group's section to its entries); neither names the Inbox, and an entry in the
+  settings area takes no section (`adminSidebarProblems`). What waits is an inbox source instead (`admin.inbox`,
+  `PluginInboxSource`: a count route, an items route answering `PluginInboxItems`, and the plugin's screen;
+  `adminInboxProblems` checks the paths, the action and repeated ids), counted in the sidebar's one Inbox row and
+  listed on the Inbox screen, which keeps only items of the right shape that open one of the plugin's pages
+  (`inboxItemsOf`).
   `pluginPackagesAdmin` adds `sidebarGroup`, `widgets`, `panels`, `listActions` (experimental, batch E5: a button on
   every collection's list that opens one of the plugin's pages with `?collection=<slug>`; a link, never a component,
   so not one of the places an install lists), `entryActions` and `entryChips` (experimental, batch E4: a component

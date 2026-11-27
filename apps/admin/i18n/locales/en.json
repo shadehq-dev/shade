@@ -438,12 +438,22 @@
       "nothing": "No settings match.",
       "none": "You have no settings to open."
     },
+    "inbox": {
+      "title": "Inbox",
+      "filter": "Show what waits in",
+      "all": "All",
+      "seeAll": "See all: {source}",
+      "nothingIn": "Nothing waits in {source}.",
+      "failed": "{source} could not be read.",
+      "more": "Showing the newest {count} of {total}."
+    },
     "topBar": {
       "breadcrumbs": "Where you are",
       "back": "Back to {screen}",
       "waiting": "What waits",
       "waitingCount": "What waits: {count}",
       "nothingWaits": "Nothing waits for you.",
+      "openInbox": "Open the Inbox",
       "viewSite": "View site",
       "viewSiteNewTab": "View site (opens in a new tab)"
     }
