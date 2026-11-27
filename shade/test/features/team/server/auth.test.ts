@@ -28,6 +28,7 @@ import { accountBetterAuth } from '../../../../features/accounts/server/auth.ts'
 
 const ROOT = fileURLToPath(new URL('../../../../..', import.meta.url))
 const DECISION = 'docs/decisions/0009-signing-in.md'
+const CHECKS = 'shade/features/team/README.md'
 
 /** The plugins the editors' instance loads (shade/features/team/server/auth.ts), in order. */
 const EDITOR_PLUGINS = ['two-factor', 'passkey', 'generic-oauth', 'shade-sign-in']
@@ -330,7 +331,7 @@ describe('Better Auth kept within bounds (decision 0009)', () => {
     expect(configs[2]!.discoveryUrl).toBe('https://login.example.test/realms/team/.well-known/openid-configuration')
   })
 
-  it('has decision 0009 name every plugin, every file that imports Better Auth, and the reviewed version', () => {
+  it('has decision 0009 name every plugin and every file that imports Better Auth, and the team README the reviewed version', () => {
     const record = readFileSync(join(ROOT, DECISION), 'utf8')
     const missing = [
       ...[...EDITOR_PLUGINS, ...VISITOR_PLUGINS, ...NEVER].filter(id => !record.includes(`\`${id}\``)).map(id => `the plugin \`${id}\``),
@@ -338,19 +339,13 @@ describe('Better Auth kept within bounds (decision 0009)', () => {
       ...Object.values(ALLOWED_IMPORTS).flatMap(modules => Object.keys(modules)).filter(module => !record.includes(`\`${module}\``)).map(module => `the module \`${module}\``)
     ]
     expect(missing, `${DECISION} must name these (in backticks): update it with the review in the same change.`).toEqual([])
-    // The advisory check is recorded for the version pinned: "## The advisory check of <date>" and "Against `<version>`".
-    // Once 0009 is accepted its body is not rewritten (docs/decisions/index.md): a later upgrade records its check in a
-    // dated note under the Status line, "**Since then** (<date>): … the advisory check against `<version>` …", newest
-    // last. The latest check recorded is the one that counts.
-    const sections = record.split(/^## /m)
-    const check = sections.find(section => section.startsWith('The advisory check'))
-    expect(check, `${DECISION} has no section "The advisory check of …"`).toBeTruthy()
-    const checked = (pattern: RegExp, text: string) => [...text.matchAll(pattern)].map(match => match[1]!)
-    const notes = sections[0]!.split(/\r?\n\s*\r?\n/).filter(paragraph => paragraph.startsWith('**Since then** ('))
-      .flatMap(note => checked(/advisory check against `?(\d+\.\d+\.\d+[^`\s,]*)`?/gi, note))
-    const latest = [...checked(/^Against `?(\d+\.\d+\.\d+[^`\s,]*)`?[ ,]/gm, check ?? ''), ...notes].at(-1)
+    // The advisory check is kept in the team README (decision 0009 point 6): its section "## The advisory check" has
+    // one "### <date>: <version>" per check, newest last, each with "Against `<version>`". The last one counts.
+    const check = readFileSync(join(ROOT, CHECKS), 'utf8').split(/^## /m).find(section => section.startsWith('The advisory check'))
+    expect(check, `${CHECKS} has no section "The advisory check"`).toBeTruthy()
+    const latest = [...(check ?? '').matchAll(/^Against `?(\d+\.\d+\.\d+[^`\s,]*)`?[ ,]/gm)].map(match => match[1]!).at(-1)
     expect(latest,
-      `${DECISION}'s advisory check is not for ${REVIEWED_VERSION}: check Better Auth's advisories for it and record the check there (a Since then note under the Status line).`).toBe(REVIEWED_VERSION)
+      `${CHECKS}'s advisory check is not for ${REVIEWED_VERSION}: check Better Auth's advisories for it and add the check there, newest last.`).toBe(REVIEWED_VERSION)
   })
 
   it('pins Better Auth to one exact version everywhere, the one its advisories were checked against', () => {
