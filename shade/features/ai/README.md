@@ -98,8 +98,8 @@ Facts the guide used to give, kept here for developers.
 - The MCP endpoint `/api/mcp` (GET and POST) uses Streamable HTTP in stateless mode: a fresh server per request, no
   session kept. It needs `Authorization: Bearer shd_…` with a token of kind `mcp` of an active `ai` user, otherwise
   401; the route checks the role again (403). Each tool call is checked again in the server (`runMcpTool`): an `ai`
-  user with its MCP token, or nothing (an AI context without a token is UNAUTHORIZED, an MCP token of anyone else
-  FORBIDDEN; an `mcp` token resolves on `/api/mcp` only, so it also means the call came over MCP), then the input
+  user with its MCP token, or nothing (UNAUTHORIZED with no actor, FORBIDDEN for every other actor, an AI context
+  without its MCP token included; an `mcp` token resolves on `/api/mcp` only, so it also means the call came over MCP), then the input
   re-parsed with the tool's schema and the action allowed over MCP and granted. ShadeErrors
   come back as `CODE: message` plus each validation issue; anything else is "Internal error" (no stack traces). The
   rate limit (120 a minute per token) is counted after the token check, per request, and a request carries one

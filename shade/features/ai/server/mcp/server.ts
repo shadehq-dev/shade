@@ -62,12 +62,13 @@ function errorText(error: ShadeError): string {
 
 /**
  * Refuses everyone but an AI team member calling with its MCP token: an AI context without one gets nothing. An `mcp`
- * token is resolved on /api/mcp only (`TOKEN_PRESETS`), so it also means the call came over MCP.
+ * token is resolved on /api/mcp only (`TOKEN_PRESETS`), so it also means the call came over MCP. UNAUTHORIZED with no
+ * actor, FORBIDDEN for any other, as the services' own who-may-call refusals answer.
  */
 function assertMcpToken(actor: Actor | null): asserts actor is Actor {
-  if (actor?.token?.kind === 'mcp' && actor.role === 'ai') return
-  if (!actor?.token) throw unauthorized({ key: 'ai.errors.mcpTokenRequired' }, 'MCP tools need an AI team member\'s MCP token')
-  throw forbidden({ key: 'ai.errors.mcpAiOnly' }, 'MCP tools are only available to AI team members')
+  if (!actor) throw unauthorized({ key: 'ai.errors.mcpTokenRequired' }, 'MCP tools need an AI team member\'s MCP token')
+  if (actor.role !== 'ai') throw forbidden({ key: 'ai.errors.mcpAiOnly' }, 'MCP tools are only available to AI team members')
+  if (actor.token?.kind !== 'mcp') throw forbidden({ key: 'ai.errors.mcpTokenRequired' }, 'MCP tools need an AI team member\'s MCP token')
 }
 
 /**
