@@ -110,15 +110,15 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
       them, deleted with the account; [0017](0017-privacy-and-the-european-market.md) point 3) and needed by every
       method but email. When no chosen
       method can take it the message falls back to email, written on its row; when email can't either, notify refuses
-      and a planned message fails with the reason, never skipped quietly. Only the signed-in user of a plugin's user
-      route reads or changes their own choice, among that plugin's methods (experimental,
+      and a planned message fails with the reason, never skipped quietly. Only the signed-in account of a plugin's account
+      route reads or changes its own choice, among that plugin's methods (experimental,
       [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 6). The appointments plugin's reminders are the
       first user; WhatsApp and SMS providers come with their first plugin. "Channel" means only the team's chats a
       plugin's messages go to ([0013](0013-capabilities-shade-gives-plugins.md) point 26), never a notification
       method: Slack, Discord and Matrix call their rooms channels, and admins say it that way (19 November 2026).
    7. **Payments.** The provider logic (Mollie, later Stripe) is the official payments plugin (built 18 November
       2026), which commerce calls ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 25) and appointments'
-      deposits will. Core keeps the safety parts every money-touching plugin needs: idempotency, incoming webhook
+      deposits will. Core keeps the safety parts every integration and money-touching plugin needs: idempotency, incoming webhook
       verification and a money amount type (point 21.2).
    8. (built 18 November 2026) **Forms.** Forms leave core completely for an official forms plugin: the intake, inbox,
       tables, the built-in collection, the capability and part. Sites post through plugin routes; core's own form
@@ -176,7 +176,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
 17. **No product decisions.** A business part holds no prices, booking rules, flows or screens beyond its own
     settings. It answers "is this time open", "hold one of these", "the next number", never "what does a booking
     cost" or "may this customer book".
-18. **What it may use.** Business parts use foundation (audit, privacy, retention, files, users, the queue, events)
+18. **What it may use.** Business parts use foundation (audit, privacy, retention, files, accounts, the queue, events)
     and each other where the map lists it. Content, publishing, management and the frontends may read them. A
     business part never reads entries.
 19. **Always on.** Business parts have no feature switch: plugins depend on them and their data is often kept by law.
@@ -214,7 +214,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
       text the owner chose, read back by case only: a shop's `SUMMER25`), and a use given back when what used it did
       not happen. A link names the contact it is sent to and confirms it when used (point 24.3). SHADE serves links
       itself: the owner gives what a link shows and does as data, never HTML, shown on SHADE's page (in the site's
-      theme when a plugin gives one) or a frontend's own, through the user API. First users: appointments' confirm,
+      theme when a plugin gives one) or a frontend's own, through the account API. First users: appointments' confirm,
       cancel and reschedule links, then tickets' QR codes, discount codes, organisation invites (0009 point 24) and
       newsletter double opt-in.
    9. **Fiscal records**: an issued document (its number from point 21.7, an immutable file, its legal retention:
