@@ -55,6 +55,14 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   it gets every indexed or unique field and config index as a plain index, its `_locales` table `(locale, column)` for
   them, and the main table `<slug>_published_version_unique` on `published_version_id` where it is set (same test). See
   [Collections](https://docs.shadehq.dev/developers/collections).
+- **Generating them** (decision 0008 point 1): the generator refuses a table, column or constraint name over
+  Postgres's 63 bytes and shortens an index name that is too long with a stable hash at its end
+  (`shared/plan.ts`), so the name never drifts between migrations. Core's generated file holds core's built-in
+  collections only, none since forms moved to the forms plugin; the golden schema test
+  (`apps/api/test/console/generate-collections.test.ts`) checks it. A plugin's collections: `shade-plugin collections`
+  generates their tables with the same generator, the plugin declares them (`db.collectionTables`) and its own
+  migrations create them; the loader refuses a plugin collection without its generated tables, and a slug without the
+  plugin's prefix.
 - **Admin API** (`apps/api/src/http/controllers/collections.ts`, under `/api/collections`):
   - `GET /:slug` and `POST /:slug`
   - `GET /:slug/singleton`
@@ -152,7 +160,9 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   check's `changes`, `describeValueChanges` in `field-checks.ts`; the website plugin's pages node by node): plain
   data (`ValueChanges`, `shade/features/entries/shared/diff.ts`) that `ValueChangeList.vue` shows in the history
   and AI changes. A field whose check has no `changes`, or whose plugin is off, changes as a whole. Core never
-  reads the value's shape.
+  reads the value's shape. The website plugin lists a page's tree node by node with `summarizeChanges` of
+  `@shadestack/tree` (on `diffTrees`): added, removed (a subtree once, by its top node), moved and changed with the
+  fields, each with the node's first words; at most 200, the rest counted.
 - **Admin**: `shade/features/entries/admin/pages/collections/[slug]/[id].vue`,
   `shade/features/entries/admin/components/EditorVersionHistory.vue`, `FieldChangeList.vue` and `ValueChangeList.vue`
   (also used by the AI changes). Texts: `entries.history.*`, `entries.changes.*`, `entries.edit.*`.
@@ -194,7 +204,12 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   experimental: `(db, collection, entryId?)` giving a select of one column of lowercase version ids). `keptVersionsQuery`
   unions them for the versions' retention (`server/kept-data.ts`, inside its DELETE); `versionsAwaitingPublish(db, collection,
   id)` (SDK) lists them for one entry. Keeping a version only while it is the latest is the owner's
-  (`lockLatestVersion`, SDK, experimental). Tested in `shade/test/features/entries/server/waiting.test.ts` and
+  (`lockLatestVersion`, SDK, experimental: the version read again `FOR SHARE`, against a save's `FOR UPDATE`; CONFLICT
+  when a save came in between).
+- **Publish prechecks** (decision 0008 point 19): a plugin's slow publish check is an entry of the manifest's
+  `publishPrechecks`, run on the version being published before the publish's transaction (`publishMany`'s: before
+  its one transaction); its result reaches the save checks as `entry.prechecked`, and in the transaction core
+  refuses with CONFLICT when the entry was saved meanwhile, unless the publish named a version by id. Tested in `shade/test/features/entries/server/waiting.test.ts` and
   `shade/test/features/retention/server/retention.test.ts`.
 
 ### Tests
@@ -234,7 +249,8 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
 
 - **Settings**: `shade/features/settings/shared/settings.ts` (`LanguageCode`, `Languages`),
   `shade/features/settings/server/settings.ts` (`updateSettings` guard, `readLanguages`, `getLanguages`; an older
-  single `locale` setting is read as the default language). Admin: `apps/admin/app/pages/settings.vue` (an empty
+  single `locale` setting is read as the default language). The setting is `languages: { default, others: [{ code,
+  visible }] }`; the default language is fixed once the references registry's `hasContent` finds content. Admin: `apps/admin/app/pages/settings.vue` (an empty
   translation entry counts as no change, so the screen doesn't ask before leaving when nothing was typed;
   `e2e/tests/unsaved.spec.ts` runs with a second language), `settings/admin/composables/useLanguages.ts` (shared
   state, `nameOf` via `Intl.DisplayNames`).
@@ -251,7 +267,8 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
   `shade/features/entries/server/`: `entry-rows.ts` (`languageOf`), `collections.ts` (`saveLanguage`, snapshots
   with every language, `insertSnapshot`), `published.ts` (`translatePublished`, translated slug lookup in
   `getPublicEntry`).
-- **Editor side**: `shade/features/entries/shared/translation.ts` (`toTranslation`: what the editor sends);
+- **Editor side**: the language switch is the editor's `?language=<code>` query;
+  `shade/features/entries/shared/translation.ts` (`toTranslation`: what the editor sends);
   `entries/admin/pages/collections/[slug]/[id].vue`;
   `apps/admin/app/components/field/FieldRenderer.vue` (locks and hints); `shade/fields/repeater/admin` (fixed
   items).
@@ -398,14 +415,16 @@ point 14).
 - **Table:** `server/trash.sql.ts`, `entry_trash (collection, entry_id, title, deleted_at, deleted_by)`:
   an entry is in the trash while it has a row here; its own rows stay in its collection's tables.
 - **Reads:** `entry-rows.ts`: `notTrashed(model)` (and `notInTrash(collection, id)`, the plugin SDK's) is in every read
-  of a collection but the trash's own (lists, gets, versions, `entryBriefs`, `readPublished` for collections without
+  of a collection but the trash's own (saves and publishes find it gone, so a schedule or a release fails on it as on
+  a deleted entry; lists, gets, versions, `entryBriefs`, `readPublished` for collections without
   drafts, `readSearchSource` and `entryIdsPage`, `exportEntriesPage`, `lockLatestVersion`); `lockRow` locks the row and
   then reads the trash in a statement of its own (`trashedIds`, the SDK's `trashedEntryIds`), so a trash that committed
   while it waited is seen. `refs.ts`: a reference to a trashed entry is missing (`existing`), `findReferrers` leaves
   out referrers in the trash unless `{ trashed: true }` (then named "(in the trash)"), and the media users it answers
   are marked `trashed`.
 - **Service:** `server/trash.ts`: `deleteEntry` (moves to the trash: unpublishes, keeps the title, rebuilds when live;
-  `entries.entry.deleted`), `restoreEntry` (back as a draft; refused while it uses something in
+  `entries.entry.deleted`, so paths forget its addresses, reviews are withdrawn and search drops it; deleting forever
+  fires nothing), `restoreEntry` (back as a draft; refused while it uses something in
   the trash; `entries.entry.saved`), `purgeEntry` (deletes forever; refused while anything uses it),
   and, for the trash feature (`features/trash`, which has the Trash screen, "Empty trash" and retention's `trash` kind),
   `trashedEntries` (the newest of the given collections, and how many), `limitedTrashedEntries` (those the actor's
@@ -444,7 +463,13 @@ Importing entries into one collection, and the entries CSV, are the official `im
 
 - **Values:** each field type's `fromText` and `toText` (`fields/<kind>/server.ts`, `ServerFieldType`): how a CSV cell
   becomes its value and how a value is written in one; a type without them takes JSON only. `fieldFromText` and
-  `fieldToText` in `server/import-support.ts` ask them.
+  `fieldToText` in `server/import-support.ts` ask them. SHADE's CSV dialect, the one its exports write: UTF-8, an
+  optional byte order mark, a header row, commas, RFC 4180 quotes with newlines in cells, CRLF or LF, and the `'`
+  before a value a spreadsheet would take for a formula taken off again. Cells: numbers with a dot for decimals, money
+  in euros (cents in JSON, as in the API), yes or no as `true`/`false`, `yes`/`no`, `ja`/`nee` or `1`/`0`, dates as the
+  API takes them, an empty cell no value; a relation by id or by its collection's slug, a file or image by id or by its
+  file name (not found, or found twice, is the row's error). Groups, repeaters, many relations, emails, rich text,
+  links and json take no cell.
 - **Checks:** `collections.ts`: `checkEntryWrite` (a create or a save checked as `createEntry` and `saveEntry` make it,
   writing nothing, an update within the role's entry limit too, `assertWithinLimit`; they share `createdData`,
   `savedData` and `languageText`; `uniqueIssues` names a value another entry holds, the trash's with

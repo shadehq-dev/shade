@@ -485,6 +485,9 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
     slideover (texts under `team.tokens.calls.*`).
 - **Site**: `SHADE_API_TOKEN` (a build token) in `.env.example`, `site/astro.config.mjs`, `site/src/lib/shade.ts`.
 - **Data tokens** (decision 0016):
+  - a data token's collections are those with collection actions (`collections.<slug>.read` in the permission
+    registry: the team part asks the registry, not entries), never one whose entries have an address of their own
+    (`linkable`, decision 0008 point 9);
   - kind `data` and `TokenGrants` (collection slug → `read` | `write`) in `shared/auth.ts`; `api_tokens.grants`. `createApiToken` requires grants for data tokens (existing collections, not
     `pages`) and refuses them for the other kinds;
   - `resolveApiToken` gives the actor `token: { kind: 'data', actions }` with `dataTokenActions(grants)`: only
