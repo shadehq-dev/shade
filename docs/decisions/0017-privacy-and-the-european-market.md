@@ -259,66 +259,9 @@ What changed against the old records:
      text, its buttons' text or its main button's text would fall below 4.5:1 in any mode (`consentContrastIssues` in
      `@shadestack/styles`), so visitors can read what they agree to.
 7. **Analytics is the official plugin `analytics`** (`shade-plugin-analytics`; old 0047 point 5), installed like any
-   official plugin. Without it there is no counting and no script on the site.
-   - No cookies; no IP address or browser string stored. A visitor is recognised within one day only, by a keyed hash of
-     IP, browser and date (`analytics_seen`), deleted the next day; visitors add up per day.
-   - Bots, Do Not Track and Global Privacy Control are respected (the script doesn't send), as are the site's own paths
-     (`/preview`, `/account`). Only addresses the site has are counted, once it knows them.
-   - Stored: views and visitors per day and path (`analytics_daily`) and referring hosts per day
-     (`analytics_referrers`), in the site's time zone.
-   - **Goals** (batch AN1, 17 November 2026): the admin keeps a list of goal names (`analytics_goals`, at most 50),
-     and a site reports one reached through `POST /api/v1/user/analytics/event` (a goal and a path), under the same
-     rules and rate limit as a hit. Stored: a count per site, day, goal and page (`analytics_goals_daily`), at most
-     2,000 goal–page pairs per site and day (the rest counted on the goal's `(other)` page). A goal counts how often
-     something happened, never who: it doesn't touch the day's visitor hash. Unlike `/hit`, `/event` answers 404 for
-     a goal not on the list and 400 for a malformed body, so a site's wiring mistakes show. Removing a goal deletes
-     its counts; the retention purge and deleting a site cover them. The head part and other sites' script send a goal
-     when an element with `data-goal`, or one inside it, is clicked, with the page's path, as a beacon (batch AN2); the
-     plugin gives the website editor *Counted button* and *Counted link* for it. Nothing more is stored.
-   - **Campaigns** (batch AN3): a hit carries the page address's `utm_source`, `utm_medium` and `utm_campaign`, and
-     nothing else of its query. Stored: views per site, day, source, medium and campaign (`analytics_campaigns`), each
-     value in lower case and at most 100 characters, a value with `@` dropped (it may be an email address), at most
-     500 campaigns per site and day (the rest under `(other)`). No visitors: a campaign is never joined to the day's
-     hash.
-   - **Page paths** (batch AN4): when a hit's own referrer is another counted page of the same site, the pair is
-     counted. Stored: views per site, day, from-page and to-page (`analytics_paths`), at most 2,000 pairs per site and
-     day (the rest under `(other)`). Each view stands alone: pairs are never chained into a visitor's route, and never
-     joined to the day's hash.
-   - **Devices, countries, languages and not-found pages** (batch AN5): per site and day, each counted alone
-     (`analytics_breakdowns`, never combined with each other or the day's hash): the device class (phone, tablet or
-     desktop, worked out in the browser; only the class is sent); the country, as its two-letter code only, looked up
-     on the instance in DB-IP's IP to Country Lite (CC BY 4.0, shipped with the plugin and updated with its releases,
-     credited in its NOTICE and on its screen; no outside service, no region or city, the address not kept); the
-     page's language with the visitor's preferred one (primary codes, from `Accept-Language`); and own-site views of
-     paths the site doesn't have, by path, as not-found pages instead of page views. Caps: 200 language pairs and
-     2,000 missing paths per site and day.
-   - **For AI assistants** (batch AN6): three read-only MCP tools (`analytics_summary`, `analytics_goals`,
-     `analytics_paths`), `safe-for-ai`, gated by the plugin's `analytics.read` (granted to `ai`) and reading through the
-     same services as the screen (`content.read`). They give the counts above and nothing else: no visitor hash, nothing
-     about a person.
-   - **Other sites:** admins register a site (a name and its address) and get a site key and a script tag
-     (`<script defer src="https://<instance>/api/v1/user/analytics/script.js" data-site="<key>">`). A hit counts only
-     when its `Origin` is the registered site's. The screen shows one site at a time.
-   - Its routes are on the user API (`/api/v1/user/analytics/hit`, `event`, `script.js`); the hit route answers 204
-     whatever the body, only its rate limit answers 429. Its beacon is rendered through the plugins' head part and
-     hashed by the Content-Security-Policy like any inline script; `script.js` is a cross-origin public route.
-   - Its tables are in its own migrations (the registered sites in `analytics_sites`); reading needs `content.read`
-     and managing `settings.update` (core actions).
-   - **Its screen** (`/plugins/analytics/analytics`, a sidebar entry for those with `content.read`): totals, a daily
-     chart, the top pages and the top referrers over 7, 30 or 90 days, one site at a time. The team's routes for it are
-     the plugin's session routes under `/api/plugins/analytics/…` (`/report`, `/sites`).
-   - **Its legal basis** (16 November 2026, batch B3d, Dimitri). SHADE's position: counting needs no consent under the
-     Telecommunicatiewet, article 11.7a, the Dutch form of the ePrivacy Directive's article 5(3), because nothing is
-     stored on or read from the visitor's device: no cookie, no local storage, and the request is one the page makes
-     anyway. The one-day keyed hash of IP address, browser and date is personal data for a day, processed on legitimate
-     interest (GDPR article 6(1)(f)): knowing which pages are used is a real interest of the site owner; counting
-     needs only that day's hash, never the address or the browser string; it is gone the next day and is never
-     combined across days or sites; the visitor expects a site to know its visits, and Do Not Track and Global Privacy
-     Control stop it. The risk is named too: the EDPB's Guidelines 2/2023 on the technical scope of article 5(3) read
-     the rule more widely, and techniques that recognise a device without storing anything on it, as fingerprinting
-     does, can count. So the site owner confirms the position with their own counsel, and the plugin has a setting,
-     *Ask for consent* (`askConsent`, off by default), that puts its counting behind the category `analytics.statistics`
-     through `consent.askWhen` (point 6): while it is on, nothing is counted until a visitor allows it.
+   official plugin. Without it there is no counting and no script on the site. What it counts, keeps and shows, and
+   why counting needs no consent, are [analytics:0001](https://github.com/shadehq-dev/shade-plugin-analytics/blob/main/docs/decisions/0001-analytics-is-the-official-plugin.md) points 1 to 13. When the
+   owner switches its *Ask for consent* on, its counting waits for the visitor's consent (`consent.askWhen`, point 6).
 8. **EU-first providers** behind SHADE's capabilities, swappable per country ([0013](0013-capabilities-shade-gives-plugins.md)): Mollie for
    payments (Dutch; card data never touches the instance), SMTP as the default email (any EU host, Microsoft 365,
    Scaleway TEM) with Brevo (France) as a second driver, and error forwarding only to a server the client picks
@@ -337,8 +280,6 @@ What changed against the old records:
 - **OSS on by default**, or without the threshold (old 0029): a shop under it may keep Dutch VAT and must register
   first.
 - **VIES lookups** from the instance (old 0029): an outside service; the business checks the number itself.
-- **A country × weight grid** (old 0030): up to 140 amounts for what a base price per country plus weight bands gives
-  roughly, as most carriers' rates do.
 - **Prices excluding VAT for business shops** (old 0028): not needed by today's clients (see Revisit).
 - **An outside error service by default** (old 0054): errors carry paths and messages that can hold personal data.
 
@@ -358,9 +299,6 @@ What changed against the old records:
 | A user's roles kept after they asked to be forgotten | Role memberships registered as personal data, erased, gone with the account | `shade/test/features/accounts/server/roles.test.ts`: "is personal data: found, exported to the user, erased, and gone with the account" |
 | A plugin's kv keys for a user kept after they asked to be forgotten, past their period, or after the account went | kv's privacy entry by account id, erased before the account; kv's purge by the declared retention kind; deleting an account deletes its keys | `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account", "purges by the declared retention kind"; `shade/test/features/accounts/server/users.test.ts`: "lets users delete their own account, audited; a stale session needs the password" |
 | The privacy screen naming the wrong person in security alerts | Alerts are found by the team member's account id kept on each alert, never by a name in other text | `shade/test/features/errors/server/alerts.test.ts`: "finds the alerts about an editor by the account's id, never by a name other text contains" |
-| Analytics identifying or following a visitor | No cookie, no IP or browser string stored; a daily keyed hash deleted the next day | `plugins/analytics/test/server/analytics.test.ts`: "counts views, and visitors once a day, without keeping who they are"; `plugins/analytics/e2e/site/analytics.spec.ts`: "counts a page view without cookies" |
-| Another site's page counting hits under a registered site's key | A hit counts only when its `Origin` is the registered site's | `analytics.test.ts`: "counts another site registered with a key, only from its own address (decision 0017)" |
-| Made-up paths filling the analytics tables | Only addresses the site has are counted; bots and the site's own tools ignored | `analytics.test.ts`: "counts only addresses the site has, once it knows them", "ignores bots and the site's own tools" |
 | A plugin's script loading before the visitor chose | The banner allows nothing before the choice; scripts ask `window.shadeConsent` | `site/e2e/site.spec.ts`: "consent banner: asks before anything that needs consent, and keeps the choice in the browser" |
 | A restyled consent banner visitors can't read | Saving styles or the theme is refused below 4.5:1 for the banner's texts | `packages/styles/test/contrast.test.ts`: "refuses a banner whose text can't be read, against the theme where the site sets only one side"; `plugins/website/test/server/theme.test.ts`: "keeps the consent banner readable: its own colours and the theme's it falls back to (decision 0017)" |
 | A business dodging VAT with a made-up or foreign VAT number | The number must have the delivery country's format, or checkout refuses it | `plugins/commerce/test/server/eu-vat.test.ts`: "checks VAT numbers by the format of their country", "charges a business abroad the price without VAT, and no VAT" |
@@ -376,12 +314,10 @@ What changed against the old records:
 - An erased person stays in the encrypted backups until they expire, and in any file an admin downloaded; the docs
   page on erasure says so for downloaded files.
 - The first plugin with a consent category adds a browser test of its own use of the banner.
-- Countries outside the shop's 14 (`SHIPPING_COUNTRIES`) are not offered.
 - Release notes and the docs are public ([0005](0005-releases-docs-and-the-native-flake.md)): no client names or data in them.
 
 ## Revisit when
 - WCAG 2.2 AA or EU rules (the Accessibility Act, VAT, the GDPR's guidance) change what is required.
-- A client needs B2B prices excluding VAT, a maximum weight per parcel, or heavy orders split into several parcels.
+- A client needs B2B prices excluding VAT.
 - A client's bookkeeping software has no connector and no import for SHADE's invoices.
 - A client needs analytics or error reports in a service outside the instance.
-- A regulator or court settles whether recognising a visitor without storing anything needs consent (point 7).

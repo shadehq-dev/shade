@@ -310,7 +310,8 @@ wrong breaks a law, money or capacity.
    `contactConfirmed` says which). Core's confirmation link came with the business layer's codes and signed links (point 21.8, EB3): a
    link that names its contact confirms it when used; a plugin that proved the address another way still calls
    `confirmContact`.
-25. **The shop's tax and shipping rules** (the commerce plugin; old 0028, old 0029, old 0030). (to be built) The VAT
+25. **The shop's tax rules** (the commerce plugin; old 0028, old 0029, old 0030; its shipping rules are
+   [commerce:0001](https://github.com/shadehq-dev/shade-plugin-commerce/blob/main/docs/decisions/0001-the-shops-shipping-rules.md) points 1 and 2). (to be built) The VAT
    categories, rates, reverse charge, exports and the One-Stop-Shop split move out of commerce into the business
    layer's tax part (point 21.6), so events, memberships, rentals and quotes charge
    VAT the same way; invoice numbers and the invoices themselves become its numbering and fiscal records (points 21.7
@@ -320,12 +321,6 @@ wrong breaks a law, money or capacity.
      category's in the VAT country: in the Netherlands 21, 9 or 0. A stored category the code doesn't know fails
      loudly instead of being charged at the standard rate. VAT is worked out per rate from the gross amount: VAT = round(amount × rate / (100 + rate)). The cart, the
      customer's and the shop's emails, and the admin's order view show "including VAT N%" per rate.
-   - **Shipping follows the goods**: on an order with several rates, shipping and its VAT are split over the rates in
-     proportion to the goods at each rate (the Dutch tax office's rule); shipping alone counts at the standard rate.
-     With OSS, shipping follows the goods at the delivery country's rates; when reverse-charged, it goes without VAT in
-     the same proportion as the goods. The shop ships to the countries in its *Shipping countries* setting
-     (`shippingCountries`: EU countries and up to 8 export countries, each with an optional amount of its own; checkout
-     refuses any other), and shipping is that country's amount or the shop's one amount. Free shipping from an amount (0 means never) still wins over any weight.
    - **VAT countries apart from shipping countries** (batch K3): commerce knows all 27 EU countries' rates and VAT
      number formats, whichever countries the shop ships to. A delivery outside the EU is an **export at 0%**: the
      customer pays the price without Dutch VAT, as with reverse charge, and the order, emails and invoice say it is an
@@ -350,12 +345,6 @@ wrong breaks a law, money or capacity.
      switch on Settings, *VAT rates*, off by default, since no outside service is called unless the business chooses it
      (0017 point 3); VIES saying no refuses the number, and when VIES does not answer the format check decides and the
      order says so.
-   - **Shipping by weight**: a weight per variant in grams with packaging (empty weighs nothing; a nullable
-     `weight_grams` column on the variant tables); the parcel's weight is the sum of each line's weight × quantity. Up
-     to 10 weight bands add a surcharge on top of the country's amount (or the shop's one amount); the heaviest band the
-     parcel reaches counts, and below the lightest band nothing is added. Free shipping still wins: a shop that doesn't
-     want that for heavy goods leaves the free-shipping amount at 0. Heavy orders are not split into several parcels: a
-     shop that needs it sets a high band.
    - **Money is the SDK's type** (batch C9, 17 November 2026): the shop's amounts are money amounts (`Money`, made by `money`) from the plugin SDK
      (`shade/business/money`, point 21.2; experimental, [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 6): an
      integer of minor units and an ISO 4217 currency, never a float, arithmetic that refuses to mix currencies, and
