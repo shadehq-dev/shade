@@ -108,4 +108,29 @@ describe('the rebuild lease', () => {
     expect(await buildsHere(w1)).toBe(false)
     expect(await buildsHere(w2)).toBe(true)
   })
+
+  it('is given back after a question under way took it', async () => {
+    const { leases } = memoryCoordination(manualClock())
+    const w1 = worker(leases, 'w1')
+    // A delivery asks as the process closes: the lease it takes is given back too.
+    const asked = buildsHere(w1)
+    await releaseRebuildLease(w1)
+    expect(await asked).toBe(true)
+    expect(await leases.holderOf(REBUILD_LEASE)).toBeNull()
+  })
+
+  it('is given back when its last renewal went unanswered but the key still holds its value', async () => {
+    const { leases } = memoryCoordination(manualClock())
+    const lost = new AbortController()
+    const blip: Leases = { ...leases, hold: async (name, ttlMs, holder) => {
+      const lease = await leases.acquire(name, ttlMs, holder)
+      // As a lost lease does, its own release no longer drops the key.
+      return lease && ({ ...lease, lost: lost.signal, release: async () => lost.signal.aborted ? undefined : lease.release() } as Lease)
+    } }
+    const w1 = worker(blip, 'w1')
+    expect(await buildsHere(w1)).toBe(true)
+    lost.abort()
+    await releaseRebuildLease(w1)
+    expect(await leases.holderOf(REBUILD_LEASE)).toBeNull()
+  })
 })
