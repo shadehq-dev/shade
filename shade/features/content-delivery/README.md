@@ -148,6 +148,66 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   settings page (admins), and **Clear cache now** on the website plugin's Builds screen. The API tags cacheable plugin
   answers `shade-routes` (`apps/api/src/http/plugin-answers.ts`) and answers the content API `private, no-store`
   (`routes/content.ts`).
+- **What asks for a rebuild** (decision 0016 point 11.1): publish, unpublish and delete in a collection with a public
+  API and a save in one without drafts (`server/rebuild-events.ts`), media used on a published page
+  (`media/server/media.ts`), the site settings (`settings/server/settings.ts`), a plugin switched on or off
+  (`plugin-manager/server/plugins.ts`), and the website plugin's `requestRebuild` for the theme, its parts and
+  redirects. Scheduled publishes and releases run the same publish services; a release defers its requests until its
+  transaction commits (`server/deferred.ts`). The trigger gathers them for 30 seconds, at most 2 minutes
+  (`REBUILD_DEBOUNCE_MS`, `REBUILD_MAX_WAIT_MS`); a burst carries text reasons only, not paths. Every purge rides the
+  same burst, so there are no other call sites.
+- **Cache headers** (decision 0016 point 11.4): site pages `public, max-age=0, must-revalidate`; `/_astro/*` and
+  `/media/*` `public, max-age=31536000, immutable` (`site/Caddyfile`, shade-frontend's
+  `packages/astro/src/static-host/files.ts`); uploads immutable, with a new key whenever a file is replaced
+  (`apps/api/src/http/middleware/uploads.ts`, `media.ts`); the content API (`apps/api/src/routes/content.ts`,
+  `http/controllers/content.ts`) `private, no-store` with a read token required; plugins' read models `no-store`; a
+  plugin public `GET` route that declares `cache` (up to a day) `public, max-age=…[, stale-while-revalidate=…]`, with
+  the plugin's own cache headers, `Cache-Tag` and `Surrogate-Key` dropped and both tag headers set to `shade-routes`
+  (`apps/api/src/http/plugin-answers.ts`); islands `private, no-store`. Caddy's `CDN-Cache-Control: public,
+  max-age=86400` for site pages with a purge target is not built: it waits for a site setting, since the site's Caddy
+  can't know a target exists without one. Outgoing webhooks (`shade/features/webhooks/server/webhooks.ts`) carry
+  plugins' events; core's `entry.published` is an event inside SHADE, not a webhook.
+- **Purge targets in detail** (decision 0016 points 11.2 to 11.9; built 14 November 2026, Fastly and Netlify on 17
+  November 2026):
+  - What a target is in front of (`fronts`): `site`, `frontend` (with its frontend; removed with it), `api` or `media`
+    (the files' public address, `STORAGE_PUBLIC_BASE_URL`). A media target purges a deleted file's address when media
+    deletes a stored file (`media.file.deleted`: forever from the trash, by retention through the orphans job, or
+    replaced); Clear cache now purges a media target's whole host. The target's `cdn_id` (`cdnId`; `zone_id` until 17
+    November 2026) holds the CDN's id of what is purged: the zone, the service or the site.
+  - **Cloudflare** (by zone): `api.cloudflare.com/client/v4/zones/<zone>/purge_cache` with the target's API token
+    (Zone › Cache Purge), one kind per call (`hosts`, `tags`, `files`), at most 30 values a call, only
+    `success: true` counted as done. "Everything on its host" is Cloudflare's purge by host, not the whole zone.
+  - **Fastly** (by service): a token in `Fastly-Key` with only `purge_select` and `purge_all`; everything is
+    `purge_all` on the service (Fastly has no purge by host, so a service with more domains is cleared whole), tags as
+    `surrogate_keys` (at most 256 a call), URLs one a call as host and path, past 25 URLs the service purged whole.
+    Never the soft purge: a stale copy may still be served, which erasure doesn't allow.
+  - **Netlify** (by site, its Project ID): a personal access token as a bearer token at `api.netlify.com/api/v1/purge`;
+    everything is `site_id` alone, tags as `cache_tags` (Netlify reads `Cache-Tag`), and a URL purges the site whole,
+    since Netlify purges no single URL. The settings form says Netlify has nothing narrower than a personal token.
+  - Fastly and Netlify purge hard, any 2xx done; their requests follow the providers' documented APIs, cited beside
+    each request in `purge/fastly.ts` and `purge/netlify.ts`.
+  - **The purge webhook**: signed with Standard Webhooks headers as outgoing webhooks are; its body
+    `{ type: 'cache.purge', timestamp, data: { hosts, tags, urls } }`, at most 500 URLs a message; SHADE makes its
+    signing secret and shows it once, as the Webhooks screen does, so it has no token field.
+  - **The token** is sealed with the vault as provider secrets are (`shade/features/providers/server/settings.ts`),
+    set only with `settings.update`, shown masked, never returned, never in a plugin's context or a log line; changes
+    are audited as `settings.update`.
+  - **Merging and the limit**: what waits is kept on the target (`pending`: everything, tags, URLs; past 2,000 URLs
+    everything), with a counter so a purge clears only what it sent. One `content-delivery.purge` job per target, keyed
+    by its id; a first try within a minute of the last purge waits for the minute. Retries after 1, 2 and 4 minutes; a
+    breaker that is open waits without using a try.
+  - **Outcomes** in SHADE's own words (`token`, `rejected`, `limited`, `answered`, `redirect`, `internal`,
+    `unreachable`, `timeout`, `paused`, `secret`) with the status, in `last_purge_*`; after the last try the error log
+    gets `purge: <name>`. Calls go out through `guardedFetch` under publishing's breaker per host, whose
+    `outside-service` alert covers a CDN that keeps failing (decision 0018 point 13).
+  - **The site's moment**: the website plugin's report route calls `purgeSiteCaches(ctx)` (plugin SDK, server entry;
+    needs `build.report`) after a `succeeded` report; core's frontends report at `POST /api/frontends/:id/builds/report`
+    with a build token (`reportFrontendBuild`, 30 a minute per token).
+  - **Send test purge** purges the tag `shade-purge-test`, which nothing carries, at once, and keeps the outcome.
+  - **The "no purge" warning**: with no target, the settings card warns when the admin's own request came through a
+    CDN (`CF-Ray`, `CDN-Loop`, `X-Amz-Cf-Id`, `Fastly-Client-IP`, `CDN-RequestId`).
+  - **Clear cache now with no targets** queues nothing, audits nothing and answers `{ targets: 0 }`; the screens say no
+    CDN caches are set and point to Settings › CDN caches.
 ### Tests
 
 - `shade/test/features/content-delivery/server/previews.test.ts` (Postgres): a draft in the published shape through a

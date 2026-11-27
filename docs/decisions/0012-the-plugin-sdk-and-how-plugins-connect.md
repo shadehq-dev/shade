@@ -121,11 +121,13 @@ owning a part of another.
     - Any other key is refused. Both are capabilities on the consent, naming both plugins; an update that starts using
       a shared collection, or a provider that shares more, asks again.
 12. **Where a plugin appears in the admin.** The manifest's `admin` part, its screens compiled by `shade-plugin build`.
-    The admin has two places: work (the main sidebar) and settings (a menu of its own in six groups: Site, Team,
-    Accounts & contacts, Connections, Plugins, Records).
+    The admin has two places: work (the main sidebar: Home, then core's fixed sections in this order, Inbox, Content,
+    Customers, Sales, Bookings, Website, Insights, each shown only when it holds something the team member may open;
+    under them a pinned foot with the Trash and Settings) and settings (a menu of its own in five groups: Site, Team,
+    Connections, Plugins, Records).
     - pages under the plugin's own path, optionally full screen (no sidebar, its own header with a way back), still the
       plugin's own markup;
-    - sidebar entries in work after the content, under the plugin's title or a group it names, or in settings' Plugins
+    - sidebar entries in work after the sections, under the plugin's title or a group it names, or in settings' Plugins
       group. There is no catch-all "Extensions" group;
     - widgets: the dashboard's modules (point 22);
     - panels beside the entry editor of the collections it names: read-only, changing the entry only through the API

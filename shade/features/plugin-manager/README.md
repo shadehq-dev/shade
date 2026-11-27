@@ -427,6 +427,36 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   and says whether that run was with the current key (`finished`);
   `admin/components/SecretsRotationAlert.vue` warns on Settings while `APP_SECRET_PREVIOUS` is set (texts under
   `pluginManager.secretsRotation`).
+- **Keys and the vault** (decision 0007 point 12.1): `APP_SECRET_PREVIOUS` holds the earlier secrets, newest first,
+  comma-separated, each at least 32 characters and never `APP_SECRET` itself (refused at start, without repeating
+  them). A key id is 8 hex characters of HKDF-SHA-256 over the secret for the purpose `shade:key-id` alone
+  (`secretKeyId`, `kernel/vault.ts`). A value is sealed as `v2.<key id>.<iv>.<tag>.<data>`; a `v1` value
+  (`v1.<iv>.<tag>.<data>`) opens by trying the keys in order, current first, and `rotate-secrets` turns it into `v2`.
+  The vault (`ctx.vault`) has `keyId`, `isCurrent(value)` (from the prefix, without opening it), `reseal(value)` and
+  `hashMatches(value, hash)` (a keyed hash checked in constant time against the current and the previous keys).
+- **What a rotation does** (point 12.2): webhook receivers and the objections' hashes notice nothing (the signing
+  secret and the key are the same). A plugin's OAuth2 connection started and not yet finished (`plugin_oauth_states`)
+  keeps its sealed verifier for ten minutes at most, opened with the previous key, and is not sealed again. The team's
+  Better Auth gets versioned secrets (`teamAuthSecrets`, each version its key id as a number, current first); values
+  from before versions (bare hex) open with the oldest secret given. Better Auth signs its cookies with the current
+  secret alone, so everyone signs in again once. An account's confirmation link (a JWT signed with a key derived from
+  `APP_SECRET`) sent in the hour before stops working; password reset links are random tokens and keep working. Preview
+  tokens (`shade:preview-tokens`) are read with the previous keys too, for their 10 minutes. The appointments plugin's
+  cancel and confirm links check with `hashMatches`. Stored IP hashes (sign-ins, form submissions, downloads, exports,
+  orders, bookings) and the analytics plugin's daily visitor hash are one-way: the same address hashes differently
+  after, and a returning visitor counts twice that day. The rate limits' client key (`shade:client-key`) changes, so
+  counters start over. API and service tokens and approval tickets are SHA-256 without a key. A plugin's uninstall
+  backup is not sealed again: restoring one from before a rotation needs the old secret as previous, then
+  `rotate-secrets`.
+- **The command** (point 12.3): `node console/rotate-secrets.mjs [--batch-size <n>]` (100 rows by default), as
+  `system: rotate-secrets`; a row saved meanwhile is skipped (a second run takes the rest); exit code 0 when everything
+  is sealed with `APP_SECRET`, 2 when something is left (keep `APP_SECRET_PREVIOUS`), 1 when refused or failed. It loads
+  the trusted plugins without migrating, so it is built with the server and shares its modules. `onSecretsRotated(ctx)`
+  resolves to how many values the plugin sealed again. The operations guide has the steps (shade-docs
+  `content/2.run/`, "Rotating APP_SECRET").
+- **Status** (point 12.5): `finished` is true when the last run that left nothing was with the current key; plugins'
+  own tables are not counted, so `finished` is what covers them. The warning shows the count while there is one, else,
+  until `rotate-secrets` has finished, that it is still to run, else that the old secret can go.
 
 ### Tests
 

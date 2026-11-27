@@ -110,3 +110,12 @@ SHADE is under the Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTIC
 also commercially.
 
 RG Digital made the name SHADE and its logo. See [BRAND.md](BRAND.md).
+
+How the licence is kept (decision 0001 point 26): `package.json` `license` is `Apache-2.0` everywhere, and each
+repository has the Apache License as `LICENSE` and SHADE's `NOTICE`. `pnpm release:packages` refuses a package with
+another `license` or a licence file of its own, and checks that every packed tarball carries `LICENSE` and `NOTICE`.
+`apps/admin/LICENSE` (the MIT notice of the Nuxt UI dashboard template) stays, and `NOTICE` names it. The admin's About
+screen shows the `NOTICE` text read from the built image (`apps/api/src/http/controllers/about.ts`). Contributions are
+signed off under the Developer Certificate of Origin (`git commit -s`, [CONTRIBUTING.md](CONTRIBUTING.md)). Before a
+repository goes public its whole history is scanned for secrets: `shade` on 19 October 2026 with gitleaks, with no real
+secrets and four test fixtures allow-listed in `.gitleaks.toml`.

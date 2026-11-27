@@ -17,6 +17,12 @@ docs; the decision is 0007 point 3.
 - The cache port's groups (`CacheGroup`, `shade/kernel/ports.ts`): `set(key, value, ttlMs, { group })` keeps at most
   the group's limit, dropping the oldest written; in memory `kernel/coordination/memory.ts`, on Redis the script
   `CACHE_SET` (`apps/api/src/redis/scripts.ts`, `cache.ts`).
+- A tag is a version, not a list of keys: clearing it writes a new random version (one write, seen by every container
+  at once), and a value kept with an older version reads as a miss. A version lives a day, as long as the
+  longest-lived value, so one that expired never makes an older value valid again; `wrap` reads the versions before
+  it reads the content, so a change while it reads is never served afterwards. While Redis does not answer, a read is
+  a miss (`wrap` runs its function), a write or clear does nothing, and it is logged (a plugin's at most every 10
+  seconds).
 - A content clear that fails (Redis down) is owed by that container's cache port: `settleContentClears` moves the
   content epoch (`cache:content-epoch`, kept by every value) on before its next cache call and every 5 seconds (a
   follower in `apps/api/src/bootstrap/follow.ts`), so every value misses once Redis answers again. A container that
