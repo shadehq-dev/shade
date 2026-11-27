@@ -1,8 +1,33 @@
-# Kernel: logs, traces, metrics and circuit breakers
+# Kernel: error messages, logs, traces, metrics and circuit breakers
 
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
-`kernel/db/migrations/README.md`; this page holds what decision 0018 points 11 and 13 decide, as built.
+`kernel/db/migrations/README.md`; this page holds what decision 0003 point 19 and decision 0018 points 11 and 13 decide, as built.
+
+## Error messages by key (decision 0003 point 19)
+
+- **Keyed errors (19.1).** `errors.ts`: each helper (`validation`, `forbidden`, `notFound`, `conflict`,
+  `unauthorized`, `rateLimited`) takes `{ key, params }` (`MessageKey`) first, then the English sentence:
+  `validation({ key: 'retention.atLeastDays', params: { days: 30 } }, 'At least 30 days')`, `validation` with its issues
+  after the sentence. Each VALIDATION issue (`ValidationIssue`) may carry the same: an issue gives its key right after
+  its message, a zod refinement in its params (`params: { key }`), which `fromZodError` carries onto the issue; zod's
+  own checks with a message (`.regex`, `z.url`, `z.literal`, `.min`) are refinements so they can. A helper called with
+  nothing (`notFound()`, `rateLimited()`) says its own sentence by its `common.errors` key; "Invalid input" is
+  `validation(INVALID_INPUT, 'Invalid input', issues)`, and `fromZodError` keys it too. The API sends the key beside
+  the message (`apps/api/README.md`, "Errors").
+- **The admin (19.2).** `apps/admin/app/utils/api-error.ts` (`apiErrorMessage`, `apiFormErrors`) translates by key
+  (`t(key, params)`) from the feature's own `admin/locales` or a plugin's texts, and falls back to the sentence
+  otherwise. Two stored outcomes with a value (a build hook's and a webhook's redirect) keep their patterns
+  (`MESSAGE_PATTERNS`): they are stored sentences, not errors thrown.
+- **Plugins (19.3).** Keys under the plugin's own name (`<plugin>.errors.…`), from its admin texts;
+  `checkPluginTexts` (`shade/plugin-sdk/tools/texts.ts`) checks a plugin's keys are its own (`<plugin>.`, camel-cased)
+  and in its texts. A plugin's `errors.nl.json` by sentence keeps working until 1.0.
+- **Core's keys (19.4).** The features' `<feature>.errors`, the shell's `common.errors` (what several parts say:
+  "Invalid input", "Not found", "Required"…), `api.errors`, and the packages the website plugin passes on:
+  `tree.errors`, `styles.errors`, `interactions.errors` and `expressions.errors`. Core's `errors.nl.json` is gone. The
+  sandbox bridge's answers to a plugin's code stay sentences.
+- **Tests.** `apps/admin/test/checks/messages.test.ts` (every error key the API sends in English and Dutch; no fixed
+  sentence without its key), `shade/plugin-sdk/test/tools/texts.test.ts`, `apps/api/test/http/errors.test.ts`.
 
 ## Logs, traces and metrics (decision 0018 point 11)
 

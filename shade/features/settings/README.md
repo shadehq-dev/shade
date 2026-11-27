@@ -61,13 +61,36 @@ What switching optional core features off, pausing and resuming them is made of 
   channel.
 - **What each container keeps**: `shade/kernel/features.ts` (`setFeatureSwitch`, `featureState`, `isFeatureOn`,
   `assertFeatureOn`), re-read on the `features` channel and every 60 seconds (`apps/api/src/bootstrap/follow.ts`).
-- **Admin**: `admin/components/FeatureSwitches.vue` (the Settings card).
+- **Admin**: `admin/components/FeatureSwitches.vue` (the Settings card, `/settings#features`, admins: a switch per
+  feature, asking before switching off, saying what stops and that the data stays).
+- **Who may switch**: `features.manage` is never part of a custom role, a plugin's, an automation token's or MCP's.
+  VALIDATION for a feature that is not optional, NOT_FOUND for an unknown name; a row for a feature that is not
+  optional is ignored, and asking for the state a feature already has does nothing. Resuming:
+  `POST /api/settings/features/:name/resume`.
+- **What off does** (each gate asks `isFeatureOn`):
+  - routes: `featureOn(feature)` (`apps/api/src/http/middleware/features.ts`) at the head of the feature's routes
+    answers NOT_FOUND (`/api/webhooks`, `/api/payments` and the provider's webhook, the content API's data sources and
+    search); a route asked for `text/event-stream` answers as usual instead of streaming while live is off;
+  - the admin hides the feature's sidebar entries and pages (`offFeatures` from `/api/plugins/catalog/switches`);
+  - schedules tagged with the feature (`BackgroundSchedule.feature`, `ScheduledWork.feature`; today search's
+    `search.reconcile`) skip their due times; retention's purge keeps running for the feature's data;
+  - queued jobs of a queue tagged with it (`QueueSettings.feature`: `events.deliver`, `webhooks.deliver`,
+    `notify.send` and search's jobs) are neither sent by the relay nor claimed, so they wait and run when it is on
+    again; jobs already running finish;
+  - subscribers of the event bus with the feature (`subscribe(…, { feature })`): an immediate one skips, a durable
+    one's deliveries wait as the feature's queued jobs do;
+  - a plugin's call through a capability that names the feature (`CapabilityDefinition.feature`) is refused by
+    `requireCapability` with NOT_FOUND.
+- **What paused does**: the same gates stop, but the routes and plugin calls answer UNAVAILABLE (503, key
+  `settings.errors.featurePaused`), and the admin keeps the feature's screens so an admin can resume it.
 
 ### Tests
 
 - `shade/test/features/settings/server/features.test.ts` (Postgres): switching off and on, audits and messages, admins
   only, reading the switch again, pausing and resuming, and on again starting fresh.
-- `shade/test/kernel/features.test.ts`, `apps/api/test/routes/features.test.ts`.
+- `shade/test/kernel/features.test.ts`, `apps/api/test/routes/features.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`,
+  `shade/test/kernel/queue/consumer.test.ts`, `shade/test/kernel/events.test.ts`,
+  `shade/test/features/queue/server/queue.test.ts`, `e2e/tests/features.spec.ts`.
 
 ## Maintenance mode
 
