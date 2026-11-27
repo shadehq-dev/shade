@@ -22,6 +22,8 @@ import type { TeamMember } from '../../../../../features/team/shared/auth.ts'
 import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from '../../../../../features/ai/server/mcp/collection-tools.ts'
 import { handleMcpHttpRequest } from '../../../../../features/ai/server/mcp/http.ts'
 import { createMcpServer, MCP_MAX_TOOL_INPUT_ELEMENTS, type McpServerOptions } from '../../../../../features/ai/server/mcp/server.ts'
+import { activeMcpTools } from '../../../../../features/ai/server/mcp/manifest.ts'
+import { definePlugin } from '../../../../../kernel/plugins/define.ts'
 import { defineTool, type McpToolSpec } from '../../../../../features/ai/server/mcp/spec.ts'
 import {
   isMcpForbidden,
@@ -137,6 +139,15 @@ describe('MCP server (creation)', () => {
   })
 })
 
+/** A plugin with a `safe-for-ai` MCP tool of its own, which the server lists beside core's (`activeMcpTools`). */
+const shelfTools = definePlugin({
+  name: 'shelf-tools',
+  version: '0.1.0',
+  description: 'Test only: an MCP tool of a plugin',
+  permissions: { actions: { 'shelf-tools.items.read': [] } as never, grants: { ai: ['shelf-tools.items.read'] as never[] } },
+  mcp: { tools: [{ spec: defineTool({ name: 'shelf_tools_count', description: 'Counts the shelf', action: 'shelf-tools.items.read' as never, readOnly: true, input: z.object({}), handler: async () => ({ count: 3 }) }) as McpToolSpec, exposure: 'safe-for-ai' }] }
+})
+
 describe('MCP tools (runtime)', () => {
   let test: TestDatabase
   let root: string
@@ -147,7 +158,7 @@ describe('MCP tools (runtime)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test.db, { plugins: [shelfTools] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-mcp-'))
     ai = await createTeamMember(admin(), { email: 'ai@example.com', name: 'Assistant', role: 'ai' })
   })
@@ -166,7 +177,7 @@ describe('MCP tools (runtime)', () => {
     rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
-  const mcp = () => context({ id: ai.id, role: 'ai', name: ai.name }, 'mcp')
+  const mcp = () => context({ id: ai.id, role: 'ai', name: ai.name, token: { kind: 'mcp', actions: [] } }, 'mcp')
 
   /** Calls a handler the way the server does: input parsed with the tool's schema first. */
   const call = <I extends z.ZodObject>(tool: McpToolSpec<I>, input: z.input<I>, ctx = mcp()) =>
@@ -375,11 +386,28 @@ describe('MCP tools (runtime)', () => {
       expect(await test.db.select().from(tables.errorLog)).toEqual([])
     })
 
-    it('refuses every tool for non-ai actors, even admins, and outside MCP', async () => {
-      contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'mcp')
-      expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only available to AI team members/)
-      contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name }, 'api')
-      expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only be called over MCP/)
+    it('refuses every tool to anyone but an AI team member with its MCP token: an AI context without one gets nothing', async () => {
+      // Core's tools and a plugin's, as the route serves them.
+      options = { tools: activeMcpTools() }
+      const plugins = await callTool('shelf_tools_count')
+      expect(plugins.isError).toBeFalsy()
+      expect(JSON.parse(plugins.content[0]!.text)).toEqual({ count: 3 })
+      for (const name of ['list_collections', 'shelf_tools_count']) {
+        contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI', token: { kind: 'mcp', actions: [] } }, 'mcp')
+        expect((await callTool(name)).content[0]!.text, name).toMatch(/^FORBIDDEN: .*only available to AI team members/)
+        contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'mcp')
+        expect((await callTool(name)).content[0]!.text, name).toMatch(/^FORBIDDEN: .*only available to AI team members/)
+        contextFactory = () => context(null, 'mcp')
+        expect((await callTool(name)).content[0]!.text, name).toMatch(/^UNAUTHORIZED: .*MCP token/)
+        // The AI team member signed in some other way, or its context made by hand: no token, nothing.
+        for (const via of ['mcp', 'admin', 'api'] as const) {
+          contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name }, via)
+          expect((await callTool(name)).content[0]!.text, `${name} ${via}`).toMatch(/^FORBIDDEN: .*MCP token/)
+        }
+        // Another kind of token of the AI team member: refused too.
+        contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name, token: { kind: 'data', actions: [] } }, 'mcp')
+        expect((await callTool(name)).content[0]!.text, name).toMatch(/^FORBIDDEN: .*MCP token/)
+      }
     })
 
     it('returns FORBIDDEN when the ai role lacks the action, and validation issues as text', async () => {

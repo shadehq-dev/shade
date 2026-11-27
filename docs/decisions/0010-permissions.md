@@ -158,7 +158,9 @@ only because the email service checked no permission. Plugins had their own acto
     `ai` role: plugins, releases, uploading and deleting media, settings, private records, `accounts.roles` (account roles),
     the team, tokens, the audit and error logs, rebuilds, and publishing or deleting any collection's entries, a
     plugin's included. A collection whose `access` gives the AI publishing or deleting is refused when registered. The
-    AI cannot draft the site's header and footer: the website plugin gives it read only.
+    AI cannot draft the site's header and footer: the website plugin gives it read only. Each tool call is checked
+    again in core, whoever calls the server: an AI member with its MCP token, or nothing; an AI context without a token
+    gets no tool.
 16. **A system actor for core's own work.** Work no person started acts as the system, never as a made-up admin or as
     nobody, so the audit log tells it from a person and a bug in it cannot do what an admin can.
     - 16.1. A `system` role holds the actions core's background work needs, listed in one place (reading content,
@@ -398,6 +400,7 @@ only because the email service checked no permission. Plugins had their own acto
 | An action registered without a ceiling class reaches plugins, tokens or AI | The type refuses a core action without classes; registration refuses a plugin's | `shade/test/kernel/permissions.test.ts`: "decides the classes of every registered action: core's, collections' and plugins'", "refuses an action without decided classes, or with unknown ones (point 4)" |
 | A custom role widened by the change to grants | Before 0.1.0 there are no stored roles to convert (0004 point 6); the role service builds grants from what an admin chooses, and the access sweep runs on every change | `shade/test/features/team/server/roles.test.ts`; the access sweep (`apps/api/test/sweep`) |
 | A token outlives its member's demotion | Token grants are intersected with the member's at every request | `shade/test/features/team/server/team.tokens.test.ts`: "shrinks every kind of a demoted member's tokens at once" |
+| An AI context without its MCP token calls a tool | Each tool call is checked again in core (`runMcpTool`): an AI member with its MCP token, or nothing | `shade/test/features/ai/server/mcp/tools.test.ts`: "refuses every tool to anyone but an AI team member with its MCP token: an AI context without one gets nothing"; the service sweep's rule `mcp-token` (`shade/test/contract/service-principals.ts`) |
 | A token is used on an API it was not made for | Each kind's surfaces are its preset's; a route asks for a surface | `shade/test/features/team/server/team.tokens.test.ts`: "accepts each kind on its own surfaces only"; the access sweep (`apps/api/test/sweep`) |
 | A plugin role grants a core action | Plugin roles may only hold the plugin's own actions | `teamRoleProblems` today; (to be built) the same rule on the unified roles |
 | `team.roles.give` lets a member hand out a role above their own | `team.roles.give` only names roles of the same plugin and never `admin`; only a plugin role holds it, in person | `shade/test/kernel/plugins/loader.test.ts`: "rejects a team role naming a core action, another plugin's action or another plugin's role (plugin roles)"; `shade/test/kernel/permissions.test.ts`: "gives the roles of a plugin role's team.roles.give to its holder in person, never to a token of theirs or the AI"; `shade/test/features/team/server/team.plugin-roles.test.ts` |

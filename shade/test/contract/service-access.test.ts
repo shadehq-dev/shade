@@ -222,6 +222,7 @@ function ruleRefuses(rule: PrincipalRule, actor: Actor): boolean {
     case 'team-member': return teamMemberIdOf({ actor }) === null
     case 'no-token': return !!actor.token
     case 'system': return actor.role !== 'system'
+    case 'mcp-token': return actor.role !== 'ai' || actor.token?.kind !== 'mcp'
     // The sweep's contexts are no plugin's, carry no account and come from the admin: these refuse every principal.
     case 'own-plugin':
     case 'account':

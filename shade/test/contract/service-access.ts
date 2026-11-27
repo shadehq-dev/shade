@@ -1,3 +1,5 @@
+import { listDataSourcesTool } from '../../features/ai/server/mcp/tools.ts'
+
 /**
  * Who may call each service that `@shadestack/core/services` and the plugin SDK's server entry export (decision 0018,
  * point 1; AGENTS.md: every service starts with a permission check). `service-access.test.ts` finds every exported
@@ -269,6 +271,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   revokePluginApproval: checks({ approvalsOn: true }, ID),
   revokeProgram: checks('x'),
   runAsReader: checks(),
+  runMcpTool: refuses('UNAUTHORIZED', 'FORBIDDEN', 'an MCP tool call: the MCP token of an AI team member, or nothing (decision 0010 point 15)', [listDataSourcesTool, {}]),
   saveDashboardLayout: signedIn({ scope: 'own', modules: [] }),
   saveEntry: checks(PROBE_COLLECTION, ID),
   saveUntrustedPluginPage: checks(),

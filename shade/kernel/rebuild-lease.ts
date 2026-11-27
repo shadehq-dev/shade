@@ -61,8 +61,15 @@ export function keepRebuildLease(trigger: RebuildTrigger, options: RebuildLeaseO
     // Given back at once: another worker claims at its next poll instead of after the TTL.
     release: async () => {
       closed = true
+      // A question under way may still take or resume it: its answer first, so nothing is left held behind the drop.
+      await asking?.catch(() => false)
+      // Lost to an unanswered renewal while the key may still hold this holder's value: taken back (compare-and-extend)
+      // to be dropped (compare-and-delete), rather than left until it runs out.
+      const last = held?.lost.aborted
+        ? await leases.resume(REBUILD_LEASE, REBUILD_LEASE_TTL_MS, holder, held.token, new AbortController().signal).catch(() => null)
+        : held
       // Awaited here, before the renewals' signal aborts (which would drop it without waiting).
-      await held?.release().catch(() => {})
+      await last?.release().catch(() => {})
       kept.abort()
     }
   })
