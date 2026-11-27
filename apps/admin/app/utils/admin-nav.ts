@@ -3,18 +3,8 @@
  * its sidebar entries (`admin.sidebar`): the layout gathers every feature's (modules/shade-features.ts) and shows those
  * the signed-in editor may use.
  */
-export interface AdminNavEntry {
-  /**
-   * Where it is (navigation rework N1): `work`, the main sidebar, what editors use every day; `settings`, the settings
-   * area, running the instance, with a menu of its own.
-   */
-  area: 'work' | 'settings'
-  /**
-   * Its group in that area. Work: `inbox` (what waits, with counts) or `content` (after the collections). Settings:
-   * `site`, `people`, `connections`, `plugins` or `records` (`SETTINGS_GROUPS`).
-   */
-  group: WorkGroup | SettingsGroup
-  /** Its place in its group, lowest first. */
+interface AdminNavPlace {
+  /** Its place in its section or group, lowest first. */
   order: number
   /** A translation key. */
   label: string
@@ -40,9 +30,20 @@ export interface AdminNavEntry {
   feature?: string
 }
 
-export type WorkGroup = 'inbox' | 'content'
+/**
+ * Where an entry is: a `section` of the main sidebar, what the team works on every day (`NAV_SECTIONS`, or `foot`, pinned
+ * under them), or a `settings` group, running the instance, in the settings area's menu (`SETTINGS_GROUPS`).
+ */
+export type AdminNavEntry = AdminNavPlace & ({ section: NavSection | 'foot', settings?: never } | { settings: SettingsGroup, section?: never })
+
+/**
+ * The main sidebar's sections, in the order it shows them (decision 0012 point 12): named after the business's work, each
+ * shown only when it holds something the team member may open. Home is the dashboard's link above them.
+ */
+export const NAV_SECTIONS = ['inbox', 'content', 'customers', 'sales', 'bookings', 'website', 'insights'] as const
+export type NavSection = (typeof NAV_SECTIONS)[number]
 /** The settings area's groups, in the order its menu shows them. */
-export const SETTINGS_GROUPS = ['site', 'team', 'accounts', 'connections', 'plugins', 'records'] as const
+export const SETTINGS_GROUPS = ['site', 'team', 'connections', 'plugins', 'records'] as const
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]
 
 /** A feature's sidebar entries, typed. */

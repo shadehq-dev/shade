@@ -36,7 +36,11 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   within its next round, as their dedupe keys are gone. Handlers are idempotent: a job may run twice.
 - **Plugins' jobs** (decision 0007 point 8.4): the manifest part `jobs` with the `queue` capability; each kind is a queue
   `plugin:<plugin>:<job>`, run as the plugin's own actor. Uninstalling the plugin removes its jobs not finished
-  (`registerPluginOwnedData`, key `jobs`); its finished ones stay for their retention.
+  (`registerPluginOwnedData`, key `jobs`); its finished ones stay for their retention. A job kind is declared as
+  `{ name, run, giveUp? }`, its retries and optional `timeoutMs` in `capabilities.queue.queues`; `enqueueJob` and
+  `cancelPluginJob` in the plugin SDK. A job of a plugin that is off waits its tries out.
+- **One backoff.** `backoffDelay` (`shade/kernel/backoff.ts`), with a cap and jitter, is shared by the consumer, the
+  process supervisor and webhooks.
 
 ## Code
 
@@ -57,8 +61,8 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 - The worker: `startQueues` in `apps/api/src/bootstrap/worker.ts` runs the relay and the consumer. Woken while it
   relays, the relay goes round once more, since the jobs it was woken for may have committed after it read the outbox
   (`apps/api/test/bootstrap/worker.test.ts`).
-- Core's queues: `webhooks.deliver`, `email.send`, `notify.send` and `data-migrations.run` (the batches of
-  background data migrations, `features/data-migrations`).
+- Core's queues: `webhooks.deliver`, `email.send`, `notify.send` (a notification at a set time, keyed
+  `<plugin>:<key>`) and `data-migrations.run` (the batches of background data migrations, `features/data-migrations`).
 
 ## Tests
 
