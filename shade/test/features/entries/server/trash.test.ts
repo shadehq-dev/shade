@@ -158,6 +158,17 @@ describe('the trash (decision 0008 point 14)', () => {
     expect((await test.db.select({ action: tables.auditLog.action }).from(tables.auditLog).where(eq(tables.auditLog.targetId, target.id))).map(row => row.action)).toContain(`collections.${PAGES}.purge`)
   })
 
+  it('lets the AI move an entry of a collection that says aiDeletes to the trash, never restore or purge it (decision 0010 point 4)', async () => {
+    const ai = context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot' })
+    const note = await createEntry(admin(), NOTES, { data: { title: 'Weg' } })
+    await deleteEntry(ai, NOTES, note.id)
+    expect(await auditActions(note.id)).toEqual(['collections.entry-probe-notes.trash'])
+    // Out of the trash, or out of SHADE for good, stays a person's.
+    await expectCode(restoreEntry(ai, NOTES, note.id), 'FORBIDDEN')
+    await expectCode(purgeEntry(ai, NOTES, note.id), 'FORBIDDEN')
+    await purgeEntry(admin(), NOTES, note.id)
+  })
+
   it('brings an entry without drafts back live, with a rebuild', async () => {
     const note = await createEntry(admin(), NOTES, { data: { title: 'Notitie' } })
     await settle()

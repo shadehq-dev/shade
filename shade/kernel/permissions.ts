@@ -89,7 +89,11 @@ export const CEILINGS: Readonly<Record<Holder, readonly ActionClass[]>> = {
 
 const COLLECTION_ACTION = /^collections\.([a-z][a-z0-9-]*)\.(read|create|update|publish|delete)$/
 
-/** What every collection's verb carries (decision 0010 point 4): nobody but a person publishes or deletes entries. */
+/**
+ * What every collection's verb carries (decision 0010 point 4): nobody but a person publishes or deletes entries, but
+ * for moving to the trash the entries of a collection that says `aiDeletes` (`aiDeletable`; restoring and purging stay
+ * a person's, `features/entries/server/trash.ts`).
+ */
 const COLLECTION_VERB_CLASSES: Readonly<Record<string, readonly ActionClass[]>> = { publish: ['never-ai'], delete: ['never-ai'] }
 
 /** The classes a collection's definition adds to every verb of it (`classes`), by slug; set with its actions. */

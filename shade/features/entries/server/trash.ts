@@ -1,7 +1,7 @@
 import { and, count, desc, eq, getTableName, inArray, lt } from 'drizzle-orm'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, notFound, validation } from '../../../kernel/errors.ts'
+import { conflict, forbidden, notFound, validation } from '../../../kernel/errors.ts'
 import { entryLimitOf } from '../../../kernel/permissions.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
@@ -21,7 +21,8 @@ import { assertWithinLimit, forgetEntryGroups, limitedIds } from './entry-groups
 /*
  * The trash (decision 0008 point 14). Deleting an entry moves it here: it is unpublished, and every read but the trash's
  * own leaves it out (`notTrashed`, `lockRow`), while its rows, versions and translations stay. Restoring gives it back
- * as a draft; deleting it forever removes it. Permission: the collection's `delete` action for all three. Each entry's
+ * as a draft; deleting it forever removes it. Permission: the collection's `delete` action for all three; the AI, which
+ * holds it only where a collection says `aiDeletes`, only moves to the trash (`refuseAi`). Each entry's
  * mark is its row in `entry_trash`, kept here; the Trash screen, which lists entries and media together, and
  * retention's `trash` kind that empties it after its period are the trash feature's (`features/trash`).
  */
@@ -96,6 +97,7 @@ async function lockTrashRow(tx: DbOrTx, model: Model, key: Key): Promise<typeof 
 export async function restoreEntry(ctx: ServiceContext, slug: string, id: string): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'delete')
+  refuseAi(ctx, 'restore')
   const key = keyOf(model, id)
   const entry = await inTransaction(ctx, async ({ db: tx }) => {
     const trashed = await lockTrashRow(tx, model, key)
@@ -137,10 +139,19 @@ async function purgeIn(tx: DbOrTx, model: Model, key: Key): Promise<string> {
   return trashed.title
 }
 
+/**
+ * The AI holds a collection's `delete` only where the collection says `aiDeletes`, and then only to move an entry to
+ * the trash (decision 0010 point 4): restoring it or deleting it forever stays a person's, whatever its grants say.
+ */
+function refuseAi(ctx: ServiceContext, what: 'restore' | 'purge'): void {
+  if (ctx.actor?.role === 'ai') throw forbidden(`Only a person ${what === 'restore' ? 'restores an entry from the trash' : 'deletes an entry forever'}`)
+}
+
 /** Deletes an entry in the trash forever. Permission: delete. NOT_FOUND, CONFLICT as `purgeIn`. Audit `collections.<slug>.purge`. */
 export async function purgeEntry(ctx: ServiceContext, slug: string, id: string): Promise<void> {
   const model = resolveModel(slug)
   can(ctx, model, 'delete')
+  refuseAi(ctx, 'purge')
   const key = keyOf(model, id)
   await ctx.db.transaction(async (tx) => {
     const row = await lockAnyRow(tx, model, key)
