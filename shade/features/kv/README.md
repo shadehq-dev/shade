@@ -1,0 +1,43 @@
+# kv
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+How it works, and its rules: [kv](https://docs.shadehq.dev/developers/kv) in the developer docs; the decision is 0013
+points 9 and 14.
+
+## Code
+
+- `shade/features/kv/server/kv.sql.ts`: `plugin_kv`, every plugin's keys, trusted and untrusted (one row per key; a
+  counter's count in `counter`; an account's keys under `account_id`). Untrusted plugins' keys moved here from
+  `uploaded_plugin_data` in one migration.
+- `shade/features/kv/server/kv.ts` (foundation): `pluginKv(ctx)` (`get`, `set` with an optional `ttlMs`, `delete`,
+  `list` by prefix with a cursor, `increment`, `forAccount(id)`). The plugin is the one core made the context for
+  (`pluginOfContext`), never `ctx.plugin`. Every call checks the `kv` capability first through the kernel's
+  `requireCapability`, which gives the quotas the admin agreed to: `maxKeys` (`KV_DEFAULT_MAX_KEYS` 10 000, at most
+  `KV_MAX_MAX_KEYS` 100 000; an account's keys count too) and `maxValueBytes` (`KV_DEFAULT_MAX_VALUE_BYTES` 256 KB, at
+  most `KV_MAX_MAX_VALUE_BYTES` 1 MB); a key is at most `KV_MAX_KEY_LENGTH` (200). A new key is added under a lock per
+  plugin, in the write's transaction. `increment` is one atomic statement on the row. `kvOfAccounts` and
+  `forgetKvOfAccounts` (a person's export and erasure, decision 0017), `kvRowsOf` (a plugin's backup before
+  uninstalling, and its export) and `forgetKv`.
+- `shade/features/kv/server/purge.ts`: `purgeKvKeys` and the core schedule `kv.purge` (`KV_PURGE_SCHEDULE`, every 15
+  minutes on the worker container role): expired keys only. Keys not written within the plugin's declared retention
+  kind (`capabilities.kv.data.retention`) go with retention's own purge (`features/retention/README.md`).
+- `shade/features/kv/server/manifest.ts`: the `kv` capability and its parameters.
+- `shade/features/kv/server/admin-values.ts`: `readAdminKvValue` and `writeAdminKvValue`, the values an untrusted
+  plugin's admin page saves (`ADMIN_KV_PREFIX`, `admin:`).
+- Untrusted plugins: `kv.get|set|delete|list|increment` on the sandbox bridge, through the `shade` module's `kv`,
+  answered by `pluginKv` as the plugin itself (`features/plugin-manager/README.md`, Untrusted plugins).
+- Uninstalling a trusted plugin backs its keys up with its data, then deletes them; removing an untrusted one deletes
+  them (its export saves them first).
+- Redis holds nothing of kv; it may only speed up counters and expiring keys later, rebuilt from `plugin_kv`. What a
+  plugin can rebuild belongs in its cache (`features/cache/README.md`).
+
+## Tests
+
+- `shade/test/features/kv/server/kv.test.ts` (Postgres): one plugin kept from another's keys, the capability checked on
+  every call for both kinds of plugin, the quotas, atomic increments under concurrency, an account's keys exported and
+  erased with them.
+- `shade/test/features/kv/server/admin-values.test.ts`: an untrusted plugin's admin page values.
+- `apps/api/test/sandbox/host.test.ts`: "gives an untrusted plugin kv.increment only with the kv capability,
+  atomically".

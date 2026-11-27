@@ -20,8 +20,8 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   200 characters by the message's schema (`EmailSubject`), so callers pass it as they build it.
   `sendEmailInLanguages(ctx, recipients, language => message)` sends one email per language (`languageGroups`, a tag
   each): the business's side of a form, an order or a booking.
-- `shade/features/email/server/drivers/`: `types.ts` (`EmailDriver.send(message)`), `smtp.ts` (nodemailer),
-  `brevo.ts` (fetch). Both send through the circuit breaker of decision 0018 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `email`: Brevo's host, or the SMTP
+- `shade/features/email/server/drivers/`: `types.ts` (`EmailDriver.send(message)`), `smtp.ts` (nodemailer, always
+  encrypted: TLS, or STARTTLS required; the Email screen preselects SMTP), `brevo.ts` (fetch). Both send through the circuit breaker of decision 0018 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `email`: Brevo's host, or the SMTP
   server's `host:port` (`judgeSmtp`: no connection, a time-out or a 421 is a failure; a refused recipient or a wrong
   password is the server up; a host the rules refused is neither). Before each SMTP send the host is resolved once and
   checked with `checkedAddress` (`shade/kernel/outbound.ts`, security review S7): an address inside the server's own
@@ -70,7 +70,13 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   - `server/email.ts`: `sendSettingsTest(ctx, to, message)` (`settings.update`), shared by the test email and the test
     of a wording.
   - `server/email.sql.ts`: table `email_templates` (`template`, `language`, `subject`, `body`, `updated_at`; key on
-    template and language).
+    template and language; migration `0055_email_templates`). A text equal to the default stores nothing.
+  - Core's emails: team `team.invite`, `team.password-reset`, `team.email-change` (to the new address) and
+    `team.email-change-notice` (to the old one); users `users.confirm`, `users.account-exists` and
+    `users.password-reset`; alerts `alerts.security` (every alert rule; the alert's title and lines stay SHADE's),
+    `alerts.backup-downloaded`, `alerts.instance-exported`, `alerts.audit-exported` and `alerts.plugin-switched-off`.
+    The audit entry `email.templates.update` has `meta.change` `edit` or `reset` and `meta.language`; the screen is
+    Settings › Email › Messages (`/email/messages`).
   - API: `GET /api/email/templates`, `POST /api/email/templates/:id/test`, and with the session only
     `PUT /api/email/templates/:id/:language` and `DELETE /api/email/templates/:id/:language?baseUpdatedAt=`.
   - Admin: `admin/components/EmailTabs.vue` (Settings and Messages), `admin/pages/email/messages/index.vue` (the list,
@@ -169,6 +175,23 @@ Facts the guide used to give, kept here for developers.
 
 ## Bounces and complaints (decision 0013 point 22)
 
+- Migration `0043_email_suppressions`. `email_suppressions` keeps the address (lower case, unique), the reason (`hard`,
+  `soft`, `complaint`, `manual`), where it came from (`brevo`, `smtp`, `admin`), first and last time and a soft-bounce
+  count; of the provider's diagnostic only a code of up to 20 letters, digits and `.-_`. `email_log` has
+  `provider_message_id`, with an index. The audit entry `email.suppressions.update` has `meta.change` `block` or
+  `unblock`.
+- Brevo's webhook: the token is random, made when Brevo is saved, sealed as a provider secret, its address shown in
+  that answer only; **New webhook address** replaces it. Rate limit `email.events`: 300 a minute per address. The
+  webhook marks in the cache that an event arrived (30 days), which the Brevo card shows. Brevo's limits: the blocked
+  list (`GET /v3/smtp/blockedContacts`, reasons `hardBounce` and `contactFlaggedAsSpam`) shares sending's limit (3.6
+  million requests an hour on every plan); the events endpoint (`GET /v3/smtp/statistics/events`, `event=softBounces`)
+  allows 300 an hour on the general plans, so soft bounces are read once an hour; the hourly run reads both since its
+  last run (kept in the cache; two hours back when it is not known), so a soft bounce counts once. A `429` queues the
+  confirmation again for `x-sib-ratelimit-reset`. A busy instance makes about two calls an hour plus one per hard
+  bounce or complaint.
+- The Personal data screen's label for `email-suppressions` says that erasing it means mail may reach that address
+  again.
+
 - `shade/kernel/ports.ts`: `EmailDriver.send` returns `SentEmail` (`messageId`, `rejected`) or nothing; the optional
   `parseEvent`, `confirmEvent` and `recentEvents`; `EmailEvent`, `EmailRejectedError` (a permanent refusal of every
   recipient) and `EmailRateLimitedError` (Brevo's `429`, with its reset time).
@@ -222,7 +245,11 @@ keyed to contacts; email sends their mail, blocks addresses and keeps erased peo
   The key is derived once from APP_SECRET (the vault's HKDF hash key, purpose `shade:email-objections`) and kept sealed in
   `provider_settings` (row `email-objections`), which `rotate-secrets` seals again with the providers' secrets: the hashes
   survive a rotation. `sendBulkEmail`, the queue's retry and the import check it; a confirmed new sign-up lifts it.
-- Table `email_objections` (`email.sql.ts`); the lists' personal data source reports a kept objection, without its hash.
+- Table `email_objections` (`email.sql.ts`); the lists' personal data source reports a kept objection, without its hash
+  (`privacy.kinds.emailObjectionKept`). An instance export carries no secrets, so no key either; a key no secret of the
+  instance opens stops a bulk send and an import with an error.
+- The email log's `kind` column (`transactional` or `bulk`; migration `0004_email_bulk_subscriptions`). Bulk mail has
+  `Precedence: bulk` beside the one-click headers, and the drivers pass `headers` on (SMTP, Brevo).
 - Tests: `shade/test/features/email/server/objections.test.ts` (erasure, import, rotation); the lists' own tests are in
   `shade/test/business/mailing-lists`.
 

@@ -4,7 +4,8 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 The business layer's time rules (decision 0002 point 21.4, batch E1): when something is open, as a plugin's named
-rules in the site's time zone. What the plugin SDK's time rules in the docs' [background and
+rules in the site's time zone (the site setting `timeZone`, Europe/Amsterdam by default; times are handled with
+`Intl` alone, no date library, decision 0013 point 5). What the plugin SDK's time rules in the docs' [background and
 services](https://docs.shadehq.dev/developers/plugins/background-and-services) page are made of. Replaced, with holds,
 core's calendars (decision 0002 point 22).
 
