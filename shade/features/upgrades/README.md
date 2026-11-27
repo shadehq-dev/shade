@@ -22,7 +22,7 @@ backups](https://docs.shadehq.dev/run/updating-and-backups).
   after `current` up to the file's (`stepsBetween`, a step naming plugins only where one of them is installed) and
   each migration's note. No actor, check or audit: the console runs it. `previewUpdate(ctx, text, current)` is the
   admin's: the check (`upgrades.preview`), then the upload read, the plan, and the audit entry `upgrades.preview` with
-  the versions and what would be left out. Nothing is stored and nothing runs. Sandbox packages have no SHADE range and no migrations, so they are not in the plan.
+  the versions and what would be left out. Nothing is stored and nothing runs. Staged server packages (`stagedPackagesForPlan`) count as the target's plugins. Sandbox packages have no SHADE range and no migrations, so they are not in the plan.
 - **The history** (`server/history.ts`): `listUpgradeHistory` (`upgrades.read`), the kernel's `upgrade_history`
   newest first, with the plugins that changed between a row's versions (`changedPlugins`) and the backup taken before
   its migrations (`backup_id`, from the `UpgradeBackup` port's `taken()`).

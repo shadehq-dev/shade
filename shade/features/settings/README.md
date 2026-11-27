@@ -31,6 +31,17 @@ code it describes.
   until made visible), `readLanguages`, `getLanguages` and `publicLanguage` (the language a public read asks for:
   NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `features/references`). Admin:
   `admin/composables/useLanguages.ts`.
+- **The Site URL** (decision 0016 point 5): team members with Settings access change it (`settings.update`), everything
+  else reads it. The API reads its origin once (`Runtime.siteOrigin()`) and keeps it until a change is announced on the
+  `site` channel or the 60-second safety re-read, so a change on the `admin` container role reaches the `public` one's
+  processes: CORS on the user API, the users' sign-in's trusted origins (Better Auth takes them as a function), the
+  admin's Content-Security-Policy (`frame-src`) and the link in a confirmation email a team member resends. The
+  `shade()` Astro integration takes Astro's `site` from `GET /api/v1/content/site` unless the site sets `site` itself.
+  `SITE_URL` is not read. At start-up users' email links and the sign-in cookie belong to `SHADE_USER_URL` (else
+  `SHADE_API_URL`), and the API warns on the container roles that serve visitors when its host is not the site's. A
+  frontend's own variables keep their names: its `SHADE_API_URL` is the API as that frontend reaches it (for a site's
+  build often `http://shade-api:4000`), `SHADE_USER_URL` where visitors' browsers reach the user API, `USER_API_URL`
+  where the site's Caddy forwards them; `.env.example` and the deployment guide say which is which.
 - The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `features/references`).
 - **Admin**: the Settings screen is the admin app's (`apps/admin/app/pages/settings.vue`): it puts together the cards of
   several parts above settings, so it lives in the app, the layer that assembles; settings keeps its own cards
@@ -117,8 +128,22 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
   (`kernel/queue/consumer.ts`), processes stop and start again (`apps/api/src/bootstrap/processes.ts`), rebuilds wait
   (`features/content-delivery/server/rebuild-trigger.ts`), open realtime streams and sockets end (`apps/api/src/server.ts`).
 - **Health**: `checks.maintenance` in `apps/api/src/bootstrap/readiness.ts`; never unready for it.
-- **Console**: `apps/api/src/console/maintenance.ts` (`node console/maintenance.mjs on|off [--message <text>]`), and the
-  restore's refusal and switch (`apps/api/src/console/restore.ts`).
+- **Console**: `apps/api/src/console/maintenance.ts` (`node console/maintenance.mjs on|off [--message <text>]`, audited
+  as `system: maintenance`; it needs `DATABASE_URL`, and `REDIS_URL` only to announce), and the restore's refusal and
+  switch (`apps/api/src/console/restore.ts`): `restore --replace` asks Redis for the worker heartbeat first, refuses
+  while one is younger than two minutes or Redis cannot be asked (unless `--worker-stopped`, which a fresh heartbeat
+  overrides), and after its comparison with the manifest, also when it finds a difference, switches maintenance on in
+  the restored database as `system: restore`, beside the erasures to redo. The docs' restore steps: set
+  `SHADE_MAINTENANCE=true` on `admin` and `public`, stop the worker, restore, remove the variable, start everything.
+- **`SHADE_MAINTENANCE=true`** is read only in `apps/api/src/config.ts`: the container skips start-up and metrics (no
+  database, no Redis, no plugins), answers the always-open routes and the admin's files, refuses everything else, and
+  its `/health` leaves out the `redis` and `database` checks.
+- **Always open**: `/health`, `/health/live`, `/.well-known/security.txt`, `/api/v1/openapi.json`, the admin's own files
+  and reading uploads. The user API is refused after CORS, so a page reads the refusal and its preflight is answered;
+  the islands' statuses are `closed` (`CALL_ROUTE_STATUSES`, `SEND_FORM_STATUSES`). At sign-in a signed-out team member
+  still gets 401 from `/api/auth/me` and every sign-in route stays open; once the session is read, the team's API
+  refuses those without `maintenance.manage`. Rebuilds are held per container: one is asked when it turns off if any
+  was asked meanwhile.
 - **Admin**: `admin/components/MaintenanceSwitch.vue` (the Settings card), `apps/admin/app/components/MaintenanceBanner.vue`,
   `apps/admin/app/pages/maintenance.vue` ("back soon"), `apps/admin/app/composables/useMaintenance.ts`, and
   `features/team/admin/composables/useSession.ts` (the refusal at sign-in).

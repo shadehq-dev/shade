@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
 import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
-import { nav } from '#build/shade-feature-nav.mjs'
-import { SETTINGS_GROUPS, type AdminNavEntry } from '~/utils/admin-nav'
-import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
+import { nav as coreEntries } from '#build/shade-feature-nav.mjs'
 import { StorageSerializers } from '@vueuse/core'
 
 const open = ref(false)
@@ -15,41 +12,7 @@ await usePluginSwitch().load().catch(() => null)
 const route = useRoute()
 /** The plugin whose page this is (`meta.plugin`, set for every plugin page), or null on the admin's own screens. */
 const pagePlugin = computed(() => typeof route.meta.plugin === 'string' ? route.meta.plugin : null)
-
-interface SidebarLink extends NavigationMenuItem {
-  /** Hidden unless the signed-in team member may perform this action. */
-  requires?: Action
-  /** Shown too to an editor whose role manages others (plugin roles). */
-  orManagesTeam?: true
-}
 const managesTeam = useManagesTeam()
-
-/*
- * Two places (navigation rework N1): work, the main sidebar with what editors use every day (the inbox, the content,
- * each plugin's work pages under its own title), and settings, running the instance, with a menu of its own in
- * five groups and "Back to work" at its top. A Settings link at the foot of the main sidebar opens it.
- */
-// The entries of a feature an admin switched off are gone (decision 0003 point 20.5).
-const coreNav = computed(() => [...nav].filter(entry => !entry.feature || !usePluginSwitch().offFeatures.value.includes(entry.feature)).sort((a, b) => a.order - b.order))
-const coreLink = (entry: AdminNavEntry): SidebarLink => ({
-  label: t(entry.label),
-  icon: entry.icon,
-  to: entry.to,
-  requires: entry.requires as Action | undefined,
-  ...(entry.orManagesTeam ? { orManagesTeam: true as const } : {}),
-  ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
-})
-const entriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => coreNav.value.filter(entry => entry.area === area && entry.group === group)
-const sidebarEntriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => entriesOf(area, group).filter(entry => entry.inSidebar !== false).map(coreLink)
-const dashboard = (): SidebarLink => ({ label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true })
-const label = (text: string): NavigationMenuItem => ({ label: text, type: 'label' })
-
-// Keyboard shortcuts: `g` then a letter jumps to a screen (the dashboard, and the entries that name one).
-const router = useRouter()
-defineShortcuts(Object.fromEntries([
-  ['g-h', () => router.push('/')],
-  ...coreNav.value.filter(entry => entry.shortcut).map(entry => [entry.shortcut!, () => router.push(entry.to)])
-]))
 
 /** Admin pages of untrusted plugins that are on (decision 0011), in the settings area's Plugins group; admins only. */
 const pluginPages = ref<UntrustedPluginPageLink[]>([])
@@ -70,35 +33,63 @@ onMounted(() => void loadPluginPlaces())
 watch(() => usePluginSwitch().enabled.value?.join(','), () => void loadPluginPlaces())
 useEventListener(window, 'focus', () => void loadPluginPlaces())
 
-function visible(items: SidebarLink[]): NavigationMenuItem[] {
-  return items
-    .filter(item => !item.requires || can(item.requires) || (item.orManagesTeam && managesTeam.value))
-    .map(({ requires: _requires, orManagesTeam: _manages, ...item }) => ({
-      ...item,
-      onSelect: () => {
-        open.value = false
-      }
-    }))
-}
-
-// Plugin entries, declared in each plugin's manifest. Their labels are translation keys (plain text also works);
-// entries of plugins that are off disappear because their `requires` action is refused.
-// Server packages' and development plugins' (usePluginContributions).
+// Plugin entries, declared in each plugin's manifest (server packages' and development plugins', usePluginContributions).
 const { sidebar: pluginSidebar } = usePluginContributions()
 const { settings: settingsSections } = usePluginParts()
+const pluginTitle = usePluginTitle()
 /** Counts of new items next to core's entries (what waits for you) and the plugins' own. */
 const badges = ref<Record<string, number>>({})
+
+/*
+ * The navigation (buildAdminNav): work, the main sidebar with what editors use every day; settings, running the
+ * instance, with a menu of its own and "Back to work" at its top; search over both. The foot, pinned under both, holds
+ * the Trash, the Settings link that opens the settings area, and the account menu.
+ */
+const nav = computed(() => buildAdminNav({
+  core: coreEntries,
+  offFeatures: usePluginSwitch().offFeatures.value,
+  collectionGroups: useCollections().groups,
+  pluginSidebar: pluginSidebar.value,
+  catalog: configurable.value,
+  settingsSectionPlugins: settingsSections.value.map(section => section.plugin),
+  pluginPages: pluginPages.value,
+  badges: badges.value,
+  can,
+  managesTeam: managesTeam.value,
+  texts: { t, has: te },
+  locale: locale.value,
+  pluginTitle,
+  onSelect: () => {
+    open.value = false
+  }
+}))
+const workLinks = computed(() => nav.value.work)
+const settingsLinks = computed(() => nav.value.settingsMenu)
+const footLinks = computed(() => nav.value.foot)
+const groups = computed(() => nav.value.search)
+/** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
+const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
+
+// Keyboard shortcuts: `g` then a letter jumps to a screen (the dashboard, and the entries that name one).
+const router = useRouter()
+defineShortcuts(Object.fromEntries([
+  ['g-h', () => router.push('/')],
+  ...nav.value.core.filter(entry => entry.shortcut).map(entry => [entry.shortcut!, () => router.push(entry.to)])
+]))
+
+/** The entries with a count this team member may see. */
+const counted = () => [...nav.value.core, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
 async function loadBadges() {
-  const entries = [...coreNav.value, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
+  const entries = counted()
   const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge!, { headers: BACKGROUND_REQUEST }).then(body => body.count, () => 0)))
   badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
 }
 onMounted(() => void loadBadges())
 // Read again when they can have changed (review API 7): on entering or leaving a counted screen (reading there lowers
 // its count), when the window gets focus, and every minute for what arrives meanwhile; not on every navigation.
-const counted = (path: string | undefined) => !!path && [...coreNav.value, ...pluginSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
+const isCounted = (path: string | undefined) => !!path && [...nav.value.core, ...pluginSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
 watch(() => route.path, (to, from) => {
-  if (counted(to) || counted(from)) void loadBadges()
+  if (isCounted(to) || isCounted(from)) void loadBadges()
 })
 useEventListener(window, 'focus', () => void loadBadges())
 useIntervalFn(() => void loadBadges(), 60_000)
@@ -122,93 +113,6 @@ watch(() => route.path, () => {
 })
 onBeforeUnmount(() => clearTimeout(announcing))
 
-const textOf = (text: string) => (te(text) ? t(text) : text)
-const linkOf = (entry: ClientPluginSidebarEntry): SidebarLink => ({
-  label: textOf(entry.label),
-  icon: entry.icon,
-  to: entry.to,
-  requires: entry.requires as Action,
-  ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
-})
-/** A plugin's own title, else its name in words. */
-const titleOf = usePluginTitle()
-
-// Collections from the content model and modules, grouped by `admin.group` (phase 09).
-// Computed so the label of the ungrouped collections follows the admin language.
-const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.map(group => ({
-  label: group.label,
-  icon: 'i-lucide-database',
-  value: `collections:${group.label}`,
-  children: group.collections
-    .filter(collection => can(`collections.${collection.slug}.read` as Action))
-    .map(collection => ({
-      label: collection.labels.plural,
-      icon: collection.admin?.icon,
-      to: `/collections/${collection.slug}`
-    }))
-})).filter(group => group.children.length > 0))
-
-/** Each plugin's work pages under its own title (or the group it names, decision 0012), after the content. */
-const pluginGroups = computed<NavigationMenuItem[]>(() => {
-  const work = pluginSidebar.value.filter(entry => (entry.area ?? 'work') === 'work')
-  return [...new Set(work.map(entry => entry.plugin))].flatMap((plugin) => {
-    const entries = work.filter(entry => entry.plugin === plugin)
-    const group = entries.find(entry => entry.group)?.group
-    const links = visible(entries.map(linkOf))
-    return links.length ? [{ label: group ? textOf(group.label) : titleOf(plugin), icon: group?.icon ?? 'i-lucide-blocks', value: `plugin:${plugin}`, children: links }] : []
-  })
-})
-
-/** One group per name, and a group of one entry as that entry (arrangeSidebarGroups). */
-const arranged = computed(() => arrangeSidebarGroups(visible(collectionLinks.value), pluginGroups.value, () => {
-  open.value = false
-}))
-
-const inbox = computed(() => visible(sidebarEntriesOf('work', 'inbox')))
-const workLinks = computed<NavigationMenuItem[]>(() => {
-  const content = [...arranged.value.content, ...visible(sidebarEntriesOf('work', 'content'))]
-  return [
-    ...visible([dashboard()]),
-    ...(inbox.value.length ? [label(t('app.nav.inbox')), ...inbox.value] : []),
-    ...(content.length ? [label(t('app.nav.content')), ...content] : []),
-    ...arranged.value.plugins
-  ]
-})
-
-/** The settings area's groups, each with its entries; Plugins also lists each plugin's settings and pages. */
-const settingsGroups = computed(() => SETTINGS_GROUPS.map((group) => {
-  const own = sidebarEntriesOf('settings', group)
-  const extra: SidebarLink[] = group !== 'plugins'
-    ? []
-    : [
-        ...configurable.value
-          .filter(plugin => plugin.enabled && (plugin.settings || settingsSections.value.some(section => section.plugin === plugin.name)))
-          .map(plugin => ({ label: titleOf(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/plugin-settings/${plugin.name}`, requires: 'plugins.manage' as Action })),
-        ...pluginPages.value.map(page => ({
-          label: (locale.value === 'nl' ? page.title.nl : undefined) ?? page.title.en,
-          icon: page.icon,
-          to: `/plugin-pages/${page.plugin}/${page.slug}`,
-          requires: 'plugins.manage' as Action
-        })),
-        ...pluginSidebar.value.filter(entry => entry.area === 'settings').map(linkOf)
-      ]
-  return { group, links: visible([...own, ...extra]) }
-}).filter(group => group.links.length))
-const settingsLinks = computed<NavigationMenuItem[]>(() => [
-  { label: t('app.nav.backToWork'), icon: 'i-lucide-arrow-left', to: '/', onSelect: () => { open.value = false } },
-  ...settingsGroups.value.flatMap(group => [label(t(`app.nav.groups.${group.group}`)), ...group.links])
-])
-/** The first settings page this team member may open: where the Settings link leads. */
-const settingsHome = computed(() => settingsGroups.value[0]?.links[0]?.to as string | undefined)
-
-/** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
-const inSettings = computed(() => {
-  const path = route.path
-  const under = (to: string) => path === to || (to !== '/plugins' && path.startsWith(`${to}/`))
-  return settingsGroups.value.some(group => group.links.some(link => typeof link.to === 'string' && under(link.to)))
-    || path.startsWith('/plugin-settings/') || path.startsWith('/plugin-pages/')
-})
-
 /**
  * Which collection and plugin groups are open (frontend plan step 6): remembered per browser once someone opens or
  * closes one; until then all are open. The group of the current screen opens too, without that being remembered.
@@ -228,35 +132,6 @@ const openGroups = computed<string[]>({
     storedGroups.value = value
   }
 })
-
-/**
- * The site's settings cards on General (navigation rework N2), each found by name in search and opened at its place:
- * the cards of the site, its languages and SEO, other frontends, data retention and the security alerts.
- */
-const settingsCards = computed<NavigationMenuItem[]>(() => (can('settings.read')
-  ? [
-      { label: t('settings.settings.site.title'), icon: 'i-lucide-globe', to: '/settings#site' },
-      { label: t('settings.settings.languages.title'), icon: 'i-lucide-languages', to: '/settings#languages' },
-      { label: t('settings.settings.seo.title'), icon: 'i-lucide-search', to: '/settings#seo' },
-      { label: t('contentDelivery.frontends.title'), icon: 'i-lucide-monitor-smartphone', to: '/settings#frontends' },
-      { label: t('retention.title'), icon: 'i-lucide-calendar-clock', to: '/settings#retention' },
-      ...(can('errors.read') ? [{ label: t('errors.alerts.settings.title'), icon: 'i-lucide-bell', to: '/settings#security-alerts' }] : []),
-      ...(can('features.manage') ? [{ label: t('settings.features.title'), icon: 'i-lucide-toggle-right', to: '/settings#features' }] : []),
-      ...(can('maintenance.manage') ? [{ label: t('settings.maintenance.title'), icon: 'i-lucide-construction', to: '/settings#maintenance' }] : []),
-      { label: t('limits.title'), icon: 'i-lucide-gauge', to: '/settings#usage' }
-    ]
-  : []))
-
-// Search (Ctrl+K) finds every screen of both places by name, the screens that are not in the sidebar and the settings' cards too.
-const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
-const groups = computed<CommandPaletteGroup[]>(() => [
-  { id: 'work', label: t('app.nav.content'), items: [...flat(workLinks.value), ...visible(entriesOf('work', 'inbox').filter(entry => entry.inSidebar === false).map(coreLink))].map(({ label, icon, to }) => ({ label, icon, to })) },
-  ...settingsGroups.value.map(group => ({
-    id: `settings-${group.group}`,
-    label: `${t('app.nav.settingsArea')}: ${t(`app.nav.groups.${group.group}`)}`,
-    items: [...group.links, ...(group.group === 'site' ? settingsCards.value : [])].map(({ label, icon, to }) => ({ label, icon, to }))
-  }))
-].filter(group => group.items.length > 0))
 </script>
 
 <template>
@@ -325,21 +200,20 @@ const groups = computed<CommandPaletteGroup[]>(() => [
             popover
             data-testid="work-nav"
           />
-          <div v-if="settingsHome" class="mt-auto flex flex-col gap-1">
-            <USeparator v-if="collapsed" />
-            <UNavigationMenu
-              :collapsed="collapsed"
-              :items="[{ label: t('app.nav.settingsArea'), icon: 'i-lucide-settings', to: settingsHome, onSelect: () => { open = false } }]"
-              orientation="vertical"
-              tooltip
-              data-testid="settings-link"
-            />
-          </div>
         </template>
       </template>
 
+      <!-- Pinned, never scrolled away with the sections above: the Trash, Settings and the account. -->
       <template #footer="{ collapsed }">
         <div class="flex w-full flex-col gap-1">
+          <UNavigationMenu
+            v-if="footLinks.length"
+            :collapsed="collapsed"
+            :items="footLinks"
+            orientation="vertical"
+            tooltip
+            data-testid="sidebar-foot"
+          />
           <TeamMemberMenu :collapsed="collapsed" />
         </div>
       </template>

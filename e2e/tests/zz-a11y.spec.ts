@@ -47,12 +47,12 @@ test('the search palette, open, meets WCAG 2.1 AA', async ({ page }) => {
   await page.goto('/')
   await page.locator('#dashboard-sidebar-default').getByRole('button', { name: /Search/ }).click()
   const search = page.getByRole('dialog')
-  await expect(search.getByRole('option', { name: 'Dashboard' })).toBeVisible()
+  await expect(search.getByRole('option', { name: 'Home', exact: true })).toBeVisible()
   await expectAccessible(page)
   // Filtered: checked once the list has settled on what was typed.
   await search.locator('input').first().fill('Data retention')
   await expect(search.getByRole('option', { name: 'Data retention' })).toBeVisible()
-  await expect(search.getByRole('option', { name: 'Dashboard' })).toHaveCount(0)
+  await expect(search.getByRole('option', { name: 'Home', exact: true })).toHaveCount(0)
   await expectAccessible(page)
 })
 
