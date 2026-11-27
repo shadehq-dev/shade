@@ -73,7 +73,7 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     const picture = { mediaId: image.id }
     // The default social image: shared links show it (absolute URL in og:image).
     await updateSettings(ctx, { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: picture } })
-    // The site as a frontend with a preview route (C14): the admin's Preview links, and the site tests', open its
+    // The site as a frontend with a preview route: the admin's Preview links, and the site tests', open its
     // /preview with a signed token, as a release's or a theme draft's does.
     await createFrontend(ctx, { name: 'Voorbeeld', address: siteUrl, previewPath: '/preview' })
     // A price list (a document in the media library).
