@@ -49,13 +49,14 @@ only because the email service checked no permission. Plugins had their own acto
    `in-person` and `reauth`, and its member's row too; a plugin and a program `admin`, `never-plugin`, `in-person` and
    `reauth`; core's own work none. A **step** is part of what someone does that only a ceiling limits: everyone but
    core's own work holds it, no grant gives or takes it, and it is checked beside the action it is part of. Core's
-   steps (signing in at all, signing in without the identity provider, making a preview link, undoing an AI change,
-   changing a media item beyond its alt texts) replaced the role checks written by hand in those services.
+   steps replaced the role checks written by hand in those services: signing in at all (never the AI), signing in
+   without the identity provider where it is required (admins only), making a preview link (a person signed in, never
+   the AI or a token), and undoing an AI change or changing a media item beyond its alt texts (never the AI).
 5. **Tokens are their member's grants intersected with the token's own.** A token has its own grant set and a
    **surface** (content, data, admin or MCP). The six kinds stay as stored names and become presets, so the surface
-   follows from the kind and is not stored: read, build (read plus reporting builds), data (chosen collections),
-   automation (chosen actions on the admin API, never `in-person`), MCP (the AI member's grants) and a program's token
-   (point 6). At run time a token holds what both its member's role and its own set allow, so every kind of a demoted
+   follows from the kind and is not stored: read (every read action, on the content surface), build (read plus
+   reporting builds), data (chosen collections, on the data surface), automation (chosen actions on the admin API,
+   never `in-person`), MCP (the AI member's grants, on MCP) and a program's token (point 6). At run time a token holds what both its member's role and its own set allow, so every kind of a demoted
    member's tokens shrinks at once. A route asks for a surface, not for a kind.
 6. **Plugins, programs and the system hold grants directly.** A plugin's `uses` and a program's declared uses are their
    grant sets, under their ceilings. The system holds its fixed set and reads every collection (point 16). A program
@@ -111,7 +112,7 @@ only because the email service checked no permission. Plugins had their own acto
     settings or audit log) and `ai` (reads and drafts; never publishes, deletes, uploads or touches the site's
     configuration; media changes limited to alt text). An actor's role adds three no account can have: `plugin` (rights
     only from its declaration, 0011), `system` (point 16) and `program` (exactly the actions its approved declaration
-    uses, [0004](0004-an-instance.md) point 14). A person's name may not start with `plugin:` or `program:`. None of them
+    uses, [0006](0006-programs-and-shade-desk.md) point 2). A person's name may not start with `plugin:` or `program:`. None of them
     gets a custom role. These roles are the team's only; users have the roles plugins declare (point 20).
 13. **Custom roles**: a named set of grants made on the Roles screen by admins, beside the built-in roles, read only.
     - It replaces an editor's defaults: an editor with a custom role has exactly its actions. Admins, AI accounts,
@@ -128,8 +129,9 @@ only because the email service checked no permission. Plugins had their own acto
     - A role in use cannot be deleted: its team members are listed first, to move them.
     - Every change is audited and raises the `admins` security alert.
 14. **API tokens are SHADE's own**, for systems, not people: hashed, shown once, with expiry, revocation and last use
-    (to the minute, so most requests write nothing), managed by admins, where a token's kind and, for a data token,
-    its collections, or for an automation token, its actions, are chosen. Better Auth's API keys are not used.
+    (to the minute, so most requests write nothing), made and revoked on the tokens screen under `tokens.manage`, where
+    a token's kind and, for a data token, its collections, or for an automation token, its actions, are chosen; every
+    change is audited. Better Auth's API keys are not used.
     - **read** only reads, whatever its owner may do. **build** reads and reports builds; no other token does.
       **mcp** is for AI accounts' MCP clients; leaving the `ai` role loses them.
     - **data** gives per collection `read` or `write` on the data API (in the OpenAPI document), as its owner **and**
@@ -141,7 +143,7 @@ only because the email service checked no permission. Plugins had their own acto
       an owner gone ends it too. What stays with people is enforced twice: no token of any kind holds an `in-person`
       action (since 16 November 2026), and route groups that take a session only refuse any `Authorization` header. A
       person's own account and signing in again refuse a token too. A request is a token's or a session's, never both.
-    - **program** is made only when an admin approves a client's program ([0006](0006-programs-and-shade-desk.md) point
+    - **program** is made only when an admin approves a client's program, never on the tokens screen ([0006](0006-programs-and-shade-desk.md) point
       2), accepted where a read or data token is (never on MCP), and acts as the program with exactly its declared
       actions, never one a plugin may not hold. It belongs to the approving admin, so it ends with their account, and is
       revoked with its program. Managing programs stays with admins.
@@ -192,8 +194,8 @@ only because the email service checked no permission. Plugins had their own acto
     - 17.4. **Updates, turning off and removal.** The roles are a consent entry (0011): an update adding a role, a
       required or default action or a managed role asks again. At start an update's new actions are added; an admin's
       choices are never undone, and `required` and the roles given follow the manifest. Turned off, nothing changes.
-      Removed, its roles go and their members are deactivated and marked, keeping their history; reactivating one
-      needs a role in the same request (the editor defaults count when chosen on purpose), never a fallback.
+      Removed, its roles go and their members are deactivated and marked, keeping their history but unable to sign in
+      until an admin gives them another role; reactivating one needs a role in the same request (the editor defaults count when chosen on purpose), never a fallback.
 18. **Field rules of custom roles** (Dimitri, 14 November 2026). On the Roles screen each collection a custom role may
     read expands to its fields, each **Edit**, **Read only** or **Hidden**. Edit is the collection's own permission and
     is never stored, so a role changes nothing until someone sets a field.
@@ -210,21 +212,24 @@ only because the email service checked no permission. Plugins had their own acto
     - 18.4. **Writes keep what is stored.** A locked field left out keeps its value; a create gives it its default. A
       read-only field sent changed, or a hidden field sent at all, refuses the save with VALIDATION naming it: more
       honest than ignoring it. Each language is guarded alike; restoring a version keeps the locked fields as they are.
-      Known limit: a hidden required field without a default refuses a create or a publish; the docs advise against it.
+      Publishing and unpublishing change no field; there are no bulk edits or duplicates of entries, and exports of
+      entries stay with admins. Known limit: a hidden required field without a default refuses a create or a publish; the docs advise against it.
     - 18.5. **The admin** leaves hidden fields out of the editor and the list, and shows read-only ones disabled, with
       a note.
 19. **Team groups and entry limits of custom roles** (Dimitri, 14 November 2026). Beside field rules, a custom role
     may limit which entries its members change.
-    - 19.1. **Team groups.** Admins make groups on the Team screen and put team members in them, one in several if
+    - 19.1. **Team groups.** Admins (`team.manage`) make groups on the Team screen and put team members in them, one in several if
       need be. Every change is audited. Deleting a group takes it off its members and every entry; a deleted member
       leaves their groups.
     - 19.2. **An entry belongs to its creator's groups** as they are when it is made; nothing is picked. The creator is
       the team member behind the actor, a token's owner included; core's own work, a plugin and a service start entries
-      in no group, and singletons have none. Admins change an entry's groups in the entry editor, audited.
+      in no group, and singletons have none. Deleting an entry forever forgets its groups; a plugin's are backed up and
+      forgotten with its collections. Only admins change an entry's groups, in the entry editor, audited.
     - 19.3. **The limit**, per collection, one setting for editing, deleting and publishing (not singletons): **All
       entries** (the default, never stored), **Their group's entries** (sharing a group, and their own) or **Only their
       own**. One setting, because publishing only some entries is what reviews already give. Stored as the `entries`
-      condition of those grants, checked like field rules and announced as custom roles are.
+      condition of those grants, and announced as custom roles are; a collection that does not exist, a singleton, or
+      any limit on a plugin's role is refused.
     - 19.4. **Enforced in core's services**, on the entry's locked row after their own permission check: saving,
       restoring a version (and so reverting an AI change), publishing, unpublishing, deleting, restoring from the
       trash, deleting forever, scheduling (a schedule's publish is checked again as its maker), reviews and releases.
@@ -238,10 +243,12 @@ only because the email service checked no permission. Plugins had their own acto
 20. **A plugin declares its account roles** in its manifest part `accounts`: each role's abilities (`can`), the roles
     it includes, an optional scope, whether it is the default, and at most one profile table. Core stores a role as
     `<plugin>:<role>` and shows abilities as `<plugin>.<ability>`; names are short keys (at most 60 characters), never
-    a prototype member, with at most 50 roles, 100 abilities per role and 50 names in `includes` or in what a role gives.
+    a prototype member. A role has only `can`, `includes`, `scope` and `default`, and the part only roles and a
+    profile; at most 50 roles, 100 abilities per role and 50 names in `includes` or in what a role gives.
     - A **default** role (built 18 November 2026) is every account's with a confirmed address while the plugin is
       loaded, with no stored membership; it has no scope, gives no roles and includes no role with a scope or that
-      gives roles, and no role gives it. Whether a role may be the default per organisation is settled with the
+      gives roles. No role gives it and giving it is refused, an unconfirmed account never has it, a membership of it
+      given before is not counted twice, and other roles may include it. Whether a role may be the default per organisation is settled with the
       `organisation` scope ([0009](0009-signing-in.md) point 25).
     - `includes` makes the layers: only the plugin's own roles, no cycle.
     - `accounts.roles.give` (point 9) names roles a role's members may give and take: only roles below it, never itself,
@@ -286,7 +293,7 @@ only because the email service checked no permission. Plugins had their own acto
 26. **Plugins stay apart.** A plugin reads and gives only its own roles. One that requires another may check the
     abilities of roles that plugin shares ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)), named
     `<plugin>:<ability>`, and never gives them. An ability of a plugin it does not require, or one no shared role gives,
-    is refused at load. The consent lists the shared roles on the provider and the abilities checked on the consumer.
+    is refused at load and left out at start. The consent lists the shared roles on the provider and the abilities checked on the consumer.
 27. **Abilities are not actions, and the two never cross.** Team members' actions are checked by `can()` (the admin,
     its API, tokens, core's services); accounts' abilities only on account routes, sockets and by `inScope`. An ability
     never reaches `can()`, the admin or a token; an action never opens an account route or a scope. A plugin's writes
