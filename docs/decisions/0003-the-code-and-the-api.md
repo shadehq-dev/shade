@@ -1,6 +1,6 @@
 # 0003 — The code: TypeScript, one core by feature, layers, locked boxes and the API app
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except a rebuild request when a feature the site uses is switched off (point 20.5), counting the errors of a feature's listeners and routes with a threshold per feature (point 20.6), and hosting the admin's static files apart from the API (point 13). How it is built: `shade/README.md` (layout, layers, front doors, owners' services, every earlier name), `scripts/architecture/README.md` (the architecture test and its baseline), `apps/api/README.md` (the API's layout, addresses, versions, contract snapshot and OpenAPI document), `shade/kernel/README.md` (error messages by key), `shade/features/settings/README.md` (the feature switch) and `shade/features/health/README.md` (feature health). Changes: [history](history/0003.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except a rebuild request when a feature the site uses is switched off (point 20.5), counting the errors of a feature's listeners and routes with a threshold per feature (point 20.6), and hosting the admin's static files apart from the API (point 13). How it is built: `shade/ARCHITECTURE.md` (layout, layers, front doors, owners' services, every earlier name), `scripts/architecture/README.md` (the architecture test and its baseline), `apps/api/README.md` (the API's layout, addresses, versions, contract snapshot and OpenAPI document), `shade/kernel/README.md` (error messages by key), `shade/features/settings/README.md` (the feature switch) and `shade/features/health/README.md` (feature health). Changes: [history](history/0003.md).
 
 ## Context
 The code went through several shapes. The backend was ported to Go in phase 11 and the port reverted as a whole; only
@@ -119,7 +119,7 @@ like a plugin's health and alert (point 20).
     with no alias and no test on data ([0004](0004-an-instance.md) point 6); SDK names change directly with a release
     note ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). What applied migrations' tags and earlier audit
     entries' summaries say keeps its old name, and test names change with the code they test. Every earlier name and
-    the pull request that changed it: `shade/README.md`, "Earlier names".
+    the pull request that changed it: `shade/ARCHITECTURE.md`, "Earlier names".
 19. **Error messages by key.** A refusal carries a key the admin translates, beside the English sentence.
     - 19.1. **A `ShadeError` may carry a key and parameters**, and so may each validation issue; the API sends them
       beside the message. The English sentence stays: the log, the API's other clients and the OpenAPI document keep

@@ -2,7 +2,7 @@
 
 Where the check that holds core to its layers, front doors, tables and feature manifests lives, and which tests cover
 it. Keep it true in the same pull request as the code it describes. Decision 0003 points 8, 9 and 20 say why; the
-layers, front doors and owners themselves are described in `shade/README.md`.
+layers, front doors and owners themselves are described in `shade/ARCHITECTURE.md`.
 
 ## Code
 
