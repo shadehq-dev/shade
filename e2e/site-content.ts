@@ -7,7 +7,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createApiToken, createLocalFiles, createPreviewTokens, createVault, updateEmailSettings, createAccountAuth, signUpAccount, updateAccountSettings, createTeamMember, SYSTEM_ACTOR_ID, updateMedia, updateSettings, uploadMedia, log, trace, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createFrontend, createLocalFiles, createPreviewTokens, createVault, updateEmailSettings, createAccountAuth, signUpAccount, updateAccountSettings, createTeamMember, SYSTEM_ACTOR_ID, updateMedia, updateSettings, uploadMedia, log, trace, type ServiceContext } from '@shadestack/core/services'
 import { registerCollectionActions, registerCollections } from '@shadestack/core/testing'
 import { builtinCollections } from '@shadestack/core/collections'
 import { createDb, type Database } from '@shadestack/core/db'
@@ -73,6 +73,9 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     const picture = { mediaId: image.id }
     // The default social image: shared links show it (absolute URL in og:image).
     await updateSettings(ctx, { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: picture } })
+    // The site as a frontend with a preview route: the admin's Preview links, and the site tests', open its
+    // /preview with a signed token, as a release's or a theme draft's does.
+    await createFrontend(ctx, { name: 'Voorbeeld', address: siteUrl, previewPath: '/preview' })
     // A price list (a document in the media library).
     await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 

@@ -222,7 +222,10 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   10-minute link pinned to its version, audited without the token; forged, plugin and expired tokens and a switched-off
   maker refused; share links of up to 7 days listed and revoked; a plugin's version set with what it unpublishes; no link
   without a frontend that previews or from a read token; a plugin's `previewLinkFor`. `apps/api/test/http/middleware/request-log.test.ts`:
-  the token never in a log line.
+  the token never in a log line. In the browser, SHADE's site (`site/e2e/preview.spec.ts`): the Preview link of the
+  website plugin's theme draft, made as the admin's button makes it, shows the home page on the site's `/preview` in
+  the draft's colours (`previewTheme`), while the site keeps the published theme; SHADE's site seed
+  (`e2e/site-content.ts`) registers the site as a frontend with that preview route.
 - `shade/test/features/content-delivery/server/rebuild.test.ts`: `requestRebuild` asks for an editor's change with the
   plugin's name and one line of reason, needs `rebuild.request` in the uses of the plugin's own actor or of a service
   calling a plugin's route with its token, and refuses a read token and no actor. The builds' log, bursts, Rebuild now
