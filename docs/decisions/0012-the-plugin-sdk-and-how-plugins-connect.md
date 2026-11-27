@@ -57,7 +57,7 @@ owning a part of another.
      release listed must still be listed, with the same kind and `since`, so a name taken out of the code and the
      contract together stops the release; a missing tag stops it too. Before the first release it is a no-op.
    - **Experimental names** (15 November 2026). A name may be marked experimental: it works, but its shape may change in
-     a minor version, from 1.0 too; its removal still needs a deprecation kept for a minor version. It covers the SDK's
+     a minor version, from 1.0 too; its removal still needs a deprecation, kept for a minor version rather than until the next major. It covers the SDK's
      shape only: stored data follows the release rules ([0004](0004-an-instance.md) point 6). A name leaves the list when
      a second, different plugin uses it, never a fixture; an admin pattern when a second screen does (point 16). In 0.1
      that covers the manifest parts work in 0002 will reshape or no official plugin uses yet, and the newest primitives
@@ -67,7 +67,8 @@ owning a part of another.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and `@shadestack/svg` carry SHADE's version and move
    with it. The frontend kit lives in `shade-frontend` on a line of its own ([0016](0016-frontends-and-the-rendering-core.md) point 12).
    - **The website plugin's package has a line of its own** ([website:0001](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0001-website-editing-is-an-official-plugin.md) point 20): the SDK as a peer with one caret range
-     that holds the version its tests ran against, its own changelog, repository and release job.
+     that holds the version its tests ran against, its own changelog, repository and release job, which hold it to the
+     rules SHADE's release script holds an adapter to.
    - **The Next.js, Nuxt and SvelteKit adapters have lines of their own**, so a framework major ships as an adapter
      release without a kit release. The Astro adapter stays on the kit's line: SHADE's site and plugins' site parts use it.
    - **An adapter supports a range of kit versions**: the kit's client, render and interactions packages as peers, never
@@ -80,8 +81,9 @@ owning a part of another.
    - **Released alone**: the kit's packages, or only the named adapters at their own versions; every run packs and
      checks every package.
    - **The framework matrix** runs each adapter's typecheck, tests and the render bundles' browser tests against the
-     locked version, the next major's newest (at least the minimum release age old), the newest of each older major its
-     range promises, or an exact one; other versions are installed in CI only, on a throwaway checkout, nightly and by hand.
+     locked version, the next major's newest release, else pre-release (at least the minimum release age old), the newest
+     of each older major its range promises, or an exact one; other versions are installed in CI only, on a throwaway
+     checkout and never in the lockfile, nightly and by hand.
    - From 1.0, removing or changing a name is a major version, a whole minor after its deprecation; a plugin's `shade`
      range (`^1.4.0`) then promises every 1.x from 1.4.
    - Before 1.0 a minor may still break plugins (`^0.1.0` is 0.1.x only); every name is in the contract and every change
@@ -104,7 +106,8 @@ owning a part of another.
     - At the API's start a plugin whose requirements are not met is left out with those that build on it; the rest
       start, and the Plugins screen, the log and the error log say why. The loader itself still refuses such a set.
     - A plugin counts as off while one it requires is off. Switching off, uninstalling or removing a plugin an enabled
-      plugin requires is refused; switching on needs the required ones on first.
+      plugin requires is refused; switching on needs the required ones on first. Uninstalling names the plugins that
+      build on it while they are off.
     - Versions are read as npm reads them, a pre-release before its release.
     - `requires` is signed in the package; at start a manifest that differs from the signed list is left out. Installing
       checks it against what is installed, both ways.
@@ -131,7 +134,7 @@ owning a part of another.
 13. **Who sees what.** Nothing of a plugin shows while it is off. Widgets and panels need `requires` (nothing shows to
     every team member by default): one of the plugin's own actions, a core action, or an action of core's or the
     plugin's collections. Settings sections are configuration, for admins only (`plugins.manage`; Dimitri: only admins
-    do anything plugin-related), sent only to them, and every route a section calls checks `plugins.manage` itself.
+    do anything plugin-related), take no `requires`, are sent only to them, and every route a section calls checks `plugins.manage` itself.
     Hiding is a convenience; the API decides.
 14. **Checked strictly.** The admin part refuses a key SHADE doesn't know at every level; ids are kebab-case and unique
     per kind, sizes known, files `.vue` inside the plugin's folder, `requires` known, paths free of `.`/`..`, `//`,
@@ -139,7 +142,8 @@ owning a part of another.
 15. **Contained failures.** Each widget, panel and settings section has its own error boundary. A failure shows a notice
     naming the part, never the error, and is reported once per part and message as the plugin's, with the path but
     never who was signed in, marked as a browser's, its group including the part; only from signed-in team members, for
-    parts of trusted plugins that are on, 16 KB at most, 30 per account in ten minutes, an overflow group past 50 an hour.
+    parts of trusted plugins that are on, past the session routes' origin check, 16 KB at most, 30 per account in ten
+    minutes, an overflow group past 50 an hour.
     Errors outside Vue are not caught by it. The error log's side is [0018](0018-errors-alerts-and-security-testing.md).
 16. **Field forms and admin patterns as host components.** The admin host lists what plugins' screens build forms with
     (the form from field descriptors, the field renderer, every field kind's editor), part of the contract and checked
@@ -149,7 +153,7 @@ owning a part of another.
        tokens (`shade-brand`).
     2. It is accessible as a whole: every chart has a table or text summary, every status a word beside its colour, and
        it works by keyboard and at 375 px.
-    3. It ships with the screen that first needs it, is shown in each state in the admin's gallery, and is experimental
+    3. It ships with the screen that first needs it, is shown in each state in the admin's gallery (development only), and is experimental
        until a different plugin's screen uses it (the same plugin's widget, or the admin's own field renderer, doesn't
        count); the contact panel list was stable from the start, since two plugins use it.
 17. **Where a package shows is on the consent, for information.** Admin places give no data access the admin code
@@ -158,15 +162,15 @@ owning a part of another.
     start a package that shows in more places than its list is left out ([0011](0011-trusted-and-untrusted-plugins.md)).
 18. **A package's stylesheet applies to its own markup only.** The build puts every rule under the plugin's root
     element, which wraps its pages, parts and overlays. Global names (keyframes, fonts, registered properties) must carry
-    the plugin's prefix, and any other global at-rule, `@scope` and `@import` are refused; Tailwind's own output is
-    exempt. A selector naming what is outside matches nothing. It keeps mistakes off the admin's screens, not a hostile
+    the plugin's prefix, and any other global at-rule, `@scope` and `@import` are refused, naming the plugin and the rule;
+    Tailwind's own output is exempt. A selector naming what is outside matches nothing. It keeps mistakes off the admin's screens, not a hostile
     package, whose code can add styles at runtime.
 19. **The rest of the SDK's surface** serves [website:0001](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0001-website-editing-is-an-official-plugin.md) and others: the content API's part, paths
     and their moves, preview tokens, rebuild, save and publish checks, media users, admin frames, the plugin switch's
-    event, the versions waiting to be published, a head part for site parts, cross-origin public routes and the user
-    API's client; the json field's checks ([0008](0008-content.md) point 6a); error helpers taking a message key under
+    event, the versions waiting to be published, a head part for site parts (in every page's head while the plugin is
+    on; a site part exports only its head), cross-origin public routes and the user API's client; the json field's checks ([0008](0008-content.md) point 6a); error helpers taking a message key under
     the plugin's own texts ([0003](0003-the-code-and-the-api.md) point 19); an SVG drawn as a PNG with the image library
-    SHADE already runs (experimental). Page shapes and the theme are the kit's and the website plugin's, not the SDK's.
+    SHADE already runs, checked as an SVG upload is (experimental). Page shapes and the theme are the kit's and the website plugin's, not the SDK's.
     The testing names that went with the website may go before 0.1.0 (point 6).
 20. **Untrusted plugins get none of points 10 to 18 and 22.** No `requires`, `shares`, `uses` or `admin` part; they keep
     admin pages described with fields, for admins only, and declare their capabilities as server packages do
@@ -184,8 +188,8 @@ owning a part of another.
 22. **Dashboard modules** (Dimitri, 11 November 2026). The dashboard is a layout of modules each team member may arrange;
     the plugins' part stays the admin's widgets (point 12).
     1. **Everything on it is a module**, core's and the plugins': an id, a label and description, its sizes and default
-       size, whether it is in the default layout, its `requires`, optional settings (fields). Each shows only to a team
-       member who may open what it shows. Core's are the greeting with quick actions and **Edited lately**: the ten
+       size, whether it is in the default layout, its `requires`, optional settings (fields; core's take none). Each shows only to a
+       team member who may open what it shows. Core's are the greeting with quick actions and **Edited lately**: the ten
        entries changed last, everyone's, with who and when, only of collections the viewer may read, never in the trash,
        title only, which field rules never hide. What waits for review or a schedule is the editorial plugin's.
     2. **A layout is a list of modules** with sizes and settings: at most 24, in order, on a 12-column grid (small 4,
@@ -199,7 +203,7 @@ owning a part of another.
        default.
     5. **The plugin part.** Widgets gain a description, sizes, a default size (small when left out), whether in the
        default layout (yes) and settings, which the component gets as a prop; without sizes, all three.
-    6. **The editor**: add, remove, move (dragging, or by keyboard), size and fill in settings; then save, save as
+    6. **The editor**: add, remove, move (dragging, or by keyboard), size and fill in settings from the fields' defaults; then save, save as
        default for everyone (admins), or reset.
 23. **Each plugin owns its own data and screens; no plugin owns a part of another.** It connects to others in four ways
     only, chosen in this order:
@@ -240,33 +244,35 @@ owning a part of another.
    ([0016](0016-frontends-and-the-rendering-core.md) point 3). The website editor's starters keep the same state in the
    browser, so a site may mix them with its own pages. Website editing is one frontend, not the way in. (commerce's cart
    built, 26 November 2026; its order status and appointments' booking to be built)
-30. **Order.** The shared primitives first (webhook verification, money, notify channels, spam checks, email templates,
-   uploads on plugin routes), then the contact (0002 point 24) and calls (point 25), then the payments and forms plugins
+30. **Order.** The shared primitives first (webhook verification, money, notify channels, spam checks, email
+   templates; uploads on plugin routes with the forms plugin), then the contact (0002 point 24) and calls (point 25), then the payments and forms plugins
    with points 24 and 26, then panels (point 27), MCP tools (point 28) and the headless helpers (point 29).
 31. **What core keeps**, for any collection and any plugin: the json field, whose check the plugin keeping the site
     brings ([0015](0015-pages-are-typed-data.md) point 8); data sources ([0008](0008-content.md)); the paths registry,
     where entries with an address are and were last public, per language; preview tokens and links (the canvas protocol
     is the editor's, [website:0002](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0002-editing-over-the-real-frontend.md)); the Site URL ([0016](0016-frontends-and-the-rendering-core.md)); user accounts,
-    consent, privacy, retention and media; the site data's own keys. **Core keeps no site structure** (Dimitri, 7
+    consent, privacy, retention and media; the site data's own keys (the settings, the plugins that are on, consent,
+    outside sources, user accounts), in the SDK. **Core keeps no site structure** (Dimitri, 7
     November 2026): navigation and footer are the website plugin's, page shapes the kit's. **No editor engine**: core
     and the SDK import and depend on none of the editor's packages, and lint refuses it.
 32. **What core gives a plugin for this**, each through the SDK and in its contract:
     - **read models** under the content API's prefix for the plugin's name, served like core's, and keys of the site
       data. A plugin named like one of core's read segments serves none; two plugins never meet on a route; site keys
       are first come, first served. A read model runs as the plugin's reader (its own actor, reading only what its
-      `uses` list and what is published), in a read-only transaction core locks before the first statement; its own
+      `uses` list and what is published, never writing, never another plugin's drafts, whoever's token called it), in a read-only transaction core locks before the first statement; its own
       answer goes out only as a 2xx or 4xx of an allowed type. Core hard-codes no plugin's path.
-    - **paths**: a plugin's address sources and item paths; after a publish core compares where entries are with
+    - **paths**: a plugin's address sources and item paths, counted while it is on; after a publish core compares where entries are with
       where they were and states that addresses moved, reading only what the publish may have moved.
-    - **preview tokens per plugin**, signed and read back only by the plugin that made them.
+    - **preview tokens per plugin**, signed with the API's secret and read back only by the plugin that made them, in code SHADE called as it.
     - **core's previews of entries and releases** (16 November 2026): a link to a frontend's preview address for an
-      entry's version or a release, 10 minutes, or 1 hour to 7 days as a revocable share link; checked every time as its
+      entry's version or a release, 10 minutes, or 1 hour to 7 days as a share link, kept (never its token), listed and revocable; checked every time as its
       maker, audited, the token never logged. A plugin's records get a link there too (experimental); the website
       plugin's pages keep their own preview for now.
     - **a rebuild target**, run once per burst after the other frontends' hooks, as the plugin; what a target asks for
       itself is dropped, so rebuilds can't loop. Asking for one needs the grantable rebuild action ([0011](0011-trusted-and-untrusted-plugins.md)).
     - **the checks of json fields**: the plugin decides a value at every save and publish, with the entry's other
-      values, and may describe what changed for history, reviews and AI changes ([0015](0015-pages-are-typed-data.md) points 8 and 9).
+      values, and may describe what changed for history, reviews and AI changes; an item template's collection needs one (a
+      top-level json field checked by one of the plugin's own checks) ([0015](0015-pages-are-typed-data.md) points 8 and 9).
     - smaller parts: save checks in the save's transaction; publish prechecks before the publish's transaction (CONFLICT
       when the entry changed meanwhile); media users; admin frames; what it accepts; the plugin switch's event; a
       collection's linkable and template options; thread tasks with a budget ([0013](0013-capabilities-shade-gives-plugins.md)
@@ -276,7 +282,7 @@ owning a part of another.
     names check flags `website` only as the plugin names itself (its namespaces and folder), since it is an everyday word.
 34. **The SDK says what went.** The testing names and page hooks that went with the website were removed before 0.1.0
     with release notes: a plugin's tests read the website's read models and add redirects through its own service, and
-    a plugin hears the entry events for the pages' collection in `on`.
+    a plugin hears the entry events for the pages' collection in `on`, an untrusted plugin in their ids view.
 
 ## Rejected alternatives
 - **Core's tables in the SDK** (as first built): every core table, accounts and tokens included, for three real uses.
