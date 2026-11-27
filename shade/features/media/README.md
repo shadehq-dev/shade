@@ -37,7 +37,30 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (each request, its three attempts as one call, through the circuit breaker of decision 0018 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`) of its `owner`, `media` or `backups`; its four calls with `fetch`, signed by `s3-signing.ts`: Signature Version 4 with `node:crypto`, decision 0008 point 13; `pnpm s3:check` runs it against a real bucket), `s3-objects.ts` (`createS3Objects`: a stream of any length put as one PUT or a multipart upload, aborted when a part or the stream fails, and listing, for backups, decisions 0007 point 9 and 0008 point 13),
     on the service context as `ctx.files`. The driver is chosen
     in `apps/api/src/bootstrap/files.ts`, used by `runtime.ts`; config in
-    `apps/api/src/config.ts`.
+    `apps/api/src/config.ts`. S3-compatible services: AWS, Scaleway, Hetzner, Cloudflare R2, MinIO, RustFS; what a
+    provider needs (a region name, path-style addressing) is set through `STORAGE_S3_*`, static keys only (the AWS SDK's
+    credential chain is not rebuilt).
+  - **The S3 client** (decision 0008 point 13; `@aws-sdk/client-s3` is gone from `shade/package.json` and the lockfile):
+    - `s3.ts`: `createS3Files` on `createS3Requester`, with the options `bucket`, `region`, `endpoint`,
+      `forcePathStyle`, the keys, `publicBaseUrl`, `prefix` and an injected `fetch` for tests. `s3-signing.ts`
+      (`signS3Request`, `uriEncode`, naming the specification it follows): the canonical request, the string to sign,
+      the derived signing key and the `Authorization` header, with `x-amz-content-sha256` the SHA-256 of the body; no
+      other checksum headers.
+    - PUT, GET, DELETE and HEAD; AWS addressed by its region; `Cache-Control` on upload. A missing key is `null` from
+      `get`, `false` from `exists` and fine for `delete`. 30 seconds an attempt, an upload 30 seconds plus a second per
+      MB, at most 5 minutes (`putTimeoutMs`); at most three attempts, again only after a network error, a 5xx or a 429,
+      with a short backoff. `checkKey` refuses absolute paths, backslashes, empty keys and `.` and `..` segments.
+    - Errors carry the action, the key, the HTTP status and S3's code, read from the error body's `<Code>` with a
+      pattern (no XML parser); a HEAD answer has no body, so its errors have the status only.
+    - `s3-objects.ts` (`createS3Objects`, `S3Objects`): `put(key, stream, { contentType?, signal? })` takes any
+      `AsyncIterable<Uint8Array>`; a stream that fits one part (`partSize`, 16 MiB by default, at least S3's 5 MiB) is
+      one PUT, a longer one a multipart upload (`POST ?uploads`, one `PUT ?partNumber&uploadId` per part, `POST
+      ?uploadId` with the parts and their ETags; an `<Error>` in a 200 answer counts as failed). Parts go one after the
+      other, at most two in memory, at most 10,000 parts (160 GB with the default). A part is sent again from its buffer
+      on a retry; a part that fails for good, a stream that throws or an aborted `signal` sends `DELETE ?uploadId` and
+      throws the original error. `list(prefix)` pages through ListObjectsV2 (continuation tokens; keys, sizes and times
+      read with patterns, entities decoded); `getStream(key)` reads an object as a stream. A part gets 5 minutes, a
+      stream being read 6 hours.
   - `server/media.sql.ts`: tables `media` (file name, storage key, mime, size, width, height, alt, focal,
     variants as jsonb, created by/at, `deleted_at`/`deleted_by` while in the trash) and `media_locales` (alt text per language, deleted with the item).
   - `admin/`: `pages/media.vue`, `components/MediaDetailSlideover.vue`, `MediaFocalPointPicker.vue`,
@@ -101,9 +124,14 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   upload check refuses and a size out of range.
 - `shade/test/features/media/server/files/local.test.ts`: key safety (path traversal), write/read/delete, tidy
   folders, URLs.
-- `shade/test/features/media/server/files/s3.test.ts`: against an in-memory S3 (signing, path-style and
-  virtual-host addressing, prefix, cache header, errors without credentials); against a real server when
-  `SHADE_TEST_S3_ENDPOINT` is set (not in CI).
+- `shade/test/features/media/server/files/s3.test.ts`: the signer against AWS's published Signature Version 4 example
+  for S3 (GET Object with a range), to the byte; against an in-memory S3 that checks each request's signature with the
+  signer's own maths (path-style and virtual-host addressing, prefix, cache header, retries, errors without
+  credentials); against a real server when `SHADE_TEST_S3_ENDPOINT` (with `SHADE_TEST_S3_ACCESS_KEY_ID` and
+  `SHADE_TEST_S3_SECRET_ACCESS_KEY`) is set, making its own bucket with a signed `PUT`: meant for RustFS
+  (`rustfs/rustfs`, Apache 2.0), since MinIO no longer publishes a public image. CI runs the unit tests only.
+- `pnpm s3:check` (`scripts/s3-check.ts`), by hand with the `STORAGE_S3_*` settings: puts, reads, checks and deletes one
+  object under `shade-s3-check/`, streams 11 MiB as three parts and tries a refused signature.
 - shade-frontend's `packages/astro/test/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
   a missing file fails the build.
 - `e2e/tests/media.spec.ts` (Playwright): upload an image and set alt text in two languages; upload a PDF,
@@ -150,7 +178,8 @@ Facts the guide used to give, kept here for developers.
   upload area needs `media.upload`; the detail panel sends only changed fields; the picker is `MediaPicker.vue`, used
   by `FieldImage` and `FieldFile`; texts in `shade/features/media/admin/locales/{en,nl}.json`.
 - Upload rules: `MAX_UPLOAD_BYTES` 20 MB per file, video and audio `MAX_PLAYABLE_UPLOAD_BYTES` 100 MB, a request up
-  to 200 MB in total; type sniffing: MP4 an `ftyp` box at offset 4 with a video brand, WebM an EBML header with the
+  to 200 MB in total; type sniffing: MP4 an `ftyp` box at offset 4 with a video brand (not audio-only `M4A ` or
+  QuickTime), WebM an EBML header with the
   DocType `webm`, MP3 an ID3 tag or a Layer III frame header, WebVTT UTF-8 text starting with `WEBVTT` (after an
   optional byte order mark), SVG is a text file
   starting with `<`, PDF a file whose first 1024 bytes contain `%PDF-`, WOFF2 a file starting with `wOF2`. Video,

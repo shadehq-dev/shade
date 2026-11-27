@@ -11,13 +11,25 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   value, list cell), `server.ts` (row mapping, filter, references), `admin/` (component). Registries:
   `shade/fields/shared.ts` (`FIELD_TYPES`, `isTranslatable`, `emptyValue`) and `shade/fields/server/index.ts`.
   Interfaces: `shade/fields/types.ts`, `shade/fields/server-types.ts`; what a field produces (columns, tables,
-  schema modes) in `shade/fields/plan.ts` (decision 0008). The json field (`shade/fields/json`, decision 0008
+  schema modes) in `shade/fields/plan.ts` (decision 0008 point 5: `ColumnType`, `ColumnPlan`, `IndexPlan`, `TablePlan`
+  and `EntrySchemaMode`, which entries plans whole collections from and re-exports for its own callers). A kind's
+  checks see other collections only as `{ singleton? }`, all the relation field asks; the relation picker describes
+  the little it shows of an entry (title, status) itself. The json field (`shade/fields/json`, decision 0008
   point 6a) holds a JSON value that the plugin registering its `check` decides
   (`features/entries/server/field-checks.ts`): the website plugin's pages hold their node trees in one, checked by
-  `website:tree`. `shade/fields/references.ts` finds the links and media inside it (media of any type: its check
-  decides what each place takes), `holdsJson` keeps it out of settings and data source parameters, and
-  `jsonValueType<V>(name, from)` types its value for the generated tables and `EntryData`. The blocks field was
-  removed in editor plan C9, the tree field on 7 November 2026 (the website editor's engine moves out of core).
+  `website:tree`. The field is `{ kind: 'json', name, check: '<plugin>:<name>' }`; the check is an entry of the
+  manifest's `fieldChecks`, `{ check(value, context, stored), empty(), changes? }`: `empty()` stands in for a missing
+  value, and the context holds the plugin's context, the database, the collection, the entry and its other values as
+  written, the field's path, the mode and whether it is a save or a publish. `changes(before, after, { locale })`
+  gives `ValueChanges` (at most 200, each added, removed, moved or changed, with what it is, a few of its words, what
+  changed in it and a note; every text by the plugin's admin text key, decision 0003 point 19, or as it is).
+  `shade/fields/references.ts` finds the links and media inside it (`findEntryLinks`, `findMediaReferences`; media of
+  any type: its check decides what each place takes); `findMediaReferences` is exported from `exports/core.ts` and the
+  SDK, not re-exported by the media service. `holdsJson` keeps it out of settings and data source parameters; its column
+  is a nullable `jsonb`, and `valueType: { name, from }`, made with `jsonValueType<V>(name, from)`, types its value for
+  the generated tables and `EntryData`. The blocks field was removed in editor plan C9, the tree field
+  (`shade/fields/tree`, 28 October to 7 November 2026: `validateTree` and the manifest parts `treeComponents`,
+  `treeEmbeds`, `treeRoles` and `treeInteractions`) on 7 November 2026 (the website editor's engine moves out of core).
 - Field kinds: `shade/fields/descriptor.ts` (`FIELD_KINDS`, `FieldDescriptor`; the fields part's front door is `shade/fields/index.ts`), `zod.ts`
   (`buildEntrySchema` in `publish`/`draft`/`patch` mode), `plan.ts` (`planCollection`, tables and columns),
   `registry.ts` (`validateCollections`), `translation.ts`; server side `mapping.ts`, `filters.ts`, `refs.ts`,
