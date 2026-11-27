@@ -42,8 +42,8 @@ const badges = ref<Record<string, number>>({})
 
 /*
  * The navigation (buildAdminNav): work, the main sidebar with what editors use every day; settings, running the
- * instance, with a menu of its own and "Back to work" at its top; search over both. A Settings link at the foot of the
- * main sidebar opens the settings area.
+ * instance, with a menu of its own and "Back to work" at its top; search over both. The foot, pinned under both, holds
+ * the Trash, the Settings link that opens the settings area, and the account menu.
  */
 const nav = computed(() => buildAdminNav({
   core: coreEntries,
@@ -65,7 +65,7 @@ const nav = computed(() => buildAdminNav({
 }))
 const workLinks = computed(() => nav.value.work)
 const settingsLinks = computed(() => nav.value.settingsMenu)
-const settingsHome = computed(() => nav.value.settingsHome)
+const footLinks = computed(() => nav.value.foot)
 const groups = computed(() => nav.value.search)
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
@@ -200,21 +200,20 @@ const openGroups = computed<string[]>({
             popover
             data-testid="work-nav"
           />
-          <div v-if="settingsHome" class="mt-auto flex flex-col gap-1">
-            <USeparator v-if="collapsed" />
-            <UNavigationMenu
-              :collapsed="collapsed"
-              :items="[{ label: t('app.nav.settingsArea'), icon: 'i-lucide-settings', to: settingsHome, onSelect: () => { open = false } }]"
-              orientation="vertical"
-              tooltip
-              data-testid="settings-link"
-            />
-          </div>
         </template>
       </template>
 
+      <!-- Pinned, never scrolled away with the sections above: the Trash, Settings and the account. -->
       <template #footer="{ collapsed }">
         <div class="flex w-full flex-col gap-1">
+          <UNavigationMenu
+            v-if="footLinks.length"
+            :collapsed="collapsed"
+            :items="footLinks"
+            orientation="vertical"
+            tooltip
+            data-testid="sidebar-foot"
+          />
           <TeamMemberMenu :collapsed="collapsed" />
         </div>
       </template>

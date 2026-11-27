@@ -1,7 +1,7 @@
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
 import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
 import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
-import { SETTINGS_GROUPS, type AdminNavEntry, type SettingsGroup } from './admin-nav.ts'
+import { NAV_SECTIONS, SETTINGS_GROUPS, type AdminNavEntry, type NavSection, type SettingsGroup } from './admin-nav.ts'
 import { arrangeSidebarGroups } from './sidebar-groups.ts'
 
 /** A collection as the sidebar needs it. */
@@ -48,8 +48,10 @@ export interface SettingsNavGroup {
 }
 
 export interface AdminNav {
-  /** The main sidebar: the dashboard, the inbox, the content, then each plugin's work pages. */
+  /** The main sidebar: Home, each section that holds something under its name, then each plugin's work pages. */
   work: NavigationMenuItem[]
+  /** Pinned under the main sidebar, never scrolled away: the Trash, then the Settings link when there is a settings page. */
+  foot: NavigationMenuItem[]
   /** The settings area's groups, empty ones left out. */
   settingsGroups: SettingsNavGroup[]
   /** The settings area's menu: "Back to work", then each group under its name. */
@@ -89,8 +91,9 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     ...(entry.orManagesTeam ? { orManagesTeam: true as const } : {}),
     ...badge(entry.to)
   })
-  const entriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => core.filter(entry => entry.area === area && entry.group === group)
-  const sidebarEntriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => entriesOf(area, group).filter(entry => entry.inSidebar !== false).map(coreLink)
+  const inSection = (section: NavSection | 'foot') => core.filter(entry => entry.section === section)
+  const inGroup = (group: SettingsGroup) => core.filter(entry => entry.settings === group)
+  const inSidebar = (entries: AdminNavEntry[]) => entries.filter(entry => entry.inSidebar !== false).map(coreLink)
   const pluginLink = (entry: ClientPluginSidebarEntry): SidebarLink => ({ label: textOf(entry.label), icon: entry.icon, to: entry.to, requires: entry.requires as Action, ...badge(entry.to) })
 
   /** The links this team member may open, each closing the phone's menu when chosen. */
@@ -118,12 +121,15 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   })
   const arranged = arrangeSidebarGroups(visible(collectionLinks), pluginGroups, input.onSelect)
 
-  const inbox = visible(sidebarEntriesOf('work', 'inbox'))
-  const content = [...arranged.content, ...visible(sidebarEntriesOf('work', 'content'))]
+  // Home, then each section under its name, left out while it holds nothing this team member may open; the collections
+  // are content. Each plugin's own group follows the sections.
+  const sections = NAV_SECTIONS.flatMap((section) => {
+    const links = [...(section === 'content' ? arranged.content : []), ...visible(inSidebar(inSection(section)))]
+    return links.length ? [label(t(`app.nav.sections.${section}`)), ...links] : []
+  })
   const work = [
-    ...visible([{ label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true }]),
-    ...(inbox.length ? [label(t('app.nav.inbox')), ...inbox] : []),
-    ...(content.length ? [label(t('app.nav.content')), ...content] : []),
+    ...visible([{ label: t('app.nav.home'), icon: 'i-lucide-house', to: '/', exact: true }]),
+    ...sections,
     ...arranged.plugins
   ]
 
@@ -142,8 +148,14 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     ...input.pluginSidebar.filter(entry => entry.area === 'settings').map(pluginLink)
   ]
   const settingsGroups = SETTINGS_GROUPS
-    .map(group => ({ group, links: visible([...sidebarEntriesOf('settings', group), ...(group === 'plugins' ? pluginPlaces : [])]) }))
+    .map(group => ({ group, links: visible([...inSidebar(inGroup(group)), ...(group === 'plugins' ? pluginPlaces : [])]) }))
     .filter(group => group.links.length > 0)
+  const settingsHome = settingsGroups[0]?.links[0]?.to as string | undefined
+  const trash = visible(inSidebar(inSection('foot')))
+  const foot = [
+    ...trash,
+    ...(settingsHome ? [{ label: t('app.nav.settingsArea'), icon: 'i-lucide-settings', to: settingsHome, onSelect: input.onSelect }] : [])
+  ]
   const settingsMenu: NavigationMenuItem[] = [
     { label: t('app.nav.backToWork'), icon: 'i-lucide-arrow-left', to: '/', onSelect: input.onSelect },
     ...settingsGroups.flatMap(group => [label(t(`app.nav.groups.${group.group}`)), ...group.links])
@@ -166,7 +178,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
   const searchItems = (items: NavigationMenuItem[]) => items.map(({ label, icon, to }) => ({ label, icon: typeof icon === 'string' ? icon : undefined, to: typeof to === 'string' ? to : undefined }))
   const search: CommandPaletteGroup[] = [
-    { id: 'work', label: t('app.nav.content'), items: searchItems([...flat(work), ...visible(entriesOf('work', 'inbox').filter(entry => entry.inSidebar === false).map(coreLink))]) },
+    { id: 'work', label: t('app.nav.content'), items: searchItems([...flat(work), ...trash, ...visible(core.filter(entry => entry.section && entry.inSidebar === false).map(coreLink))]) },
     ...settingsGroups.map(group => ({
       id: `settings-${group.group}`,
       label: `${t('app.nav.settingsArea')}: ${t(`app.nav.groups.${group.group}`)}`,
@@ -174,7 +186,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     }))
   ].filter(group => group.items.length > 0)
 
-  return { work, settingsGroups, settingsMenu, settingsHome: settingsGroups[0]?.links[0]?.to as string | undefined, search, core }
+  return { work, foot, settingsGroups, settingsMenu, settingsHome, search, core }
 }
 
 /** Whether a path is in the settings area: one of its entries' screens or under one, a plugin's settings or page. */

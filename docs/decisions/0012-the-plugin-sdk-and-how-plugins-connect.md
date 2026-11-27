@@ -280,12 +280,14 @@ another or each stays in its own plugin, open to connections. A reading of the c
       shares more, asks again.
 12. **Where a plugin appears in the admin** (the manifest's `admin` part, the plugin manager's feature part,
     `features/plugin-manager/shared/admin-parts.ts`, each a `.vue` file compiled by `shade-plugin build` into
-    `admin-dist/`). The admin has two places: work (the main sidebar) and settings (a menu of its own in six groups:
-    Site, Team, Accounts & contacts, Connections, Plugins, Records).
+    `admin-dist/`). The admin has two places: work (the main sidebar: Home, then core's fixed sections in this order,
+    Inbox, Content, Customers, Sales, Bookings, Website, Insights, each shown only when it holds something the team
+    member may open; under them a pinned foot with the Trash and Settings) and settings (a menu of its own in five
+    groups: Site, Team, Connections, Plugins, Records).
     - pages under `/plugins/<name>/`. A page may be `fullScreen`: it gets the whole window, in the admin's `full-screen`
       layout, without the sidebar, and brings its own header with a way back (the website editor). It stays the
       plugin's own markup, where its package's stylesheet applies;
-    - sidebar entries: in work, after the content, under the plugin's own title (`<camelName>.plugin.title`) or a
+    - sidebar entries: in work, after the sections, under the plugin's own title (`<camelName>.plugin.title`) or a
       group it names (`sidebar: { group: { label, icon }, entries }`); with `area: 'settings'`, in the settings area's
       Plugins group. There is no catch-all "Extensions" group;
     - `widgets`: the dashboard's modules (point 22), `{ id, label, file, requires, description?, size?, sizes?,
