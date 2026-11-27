@@ -4,6 +4,7 @@ import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/co
 import { nav } from '#build/shade-feature-nav.mjs'
 import { SETTINGS_GROUPS, type AdminNavEntry } from '~/utils/admin-nav'
 import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
+import { StorageSerializers } from '@vueuse/core'
 
 const open = ref(false)
 const can = useCan()
@@ -129,11 +130,8 @@ const linkOf = (entry: ClientPluginSidebarEntry): SidebarLink => ({
   requires: entry.requires as Action,
   ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
 })
-/** A plugin's own title (`<camelName>.plugin.title` in its admin texts), else its name. */
-const titleOf = (plugin: string) => {
-  const key = `${plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`
-  return te(key) ? t(key) : plugin
-}
+/** A plugin's own title, else its name in words. */
+const titleOf = usePluginTitle()
 
 // Collections from the content model and modules, grouped by `admin.group` (phase 09).
 // Computed so the label of the ungrouped collections follows the admin language.
@@ -184,7 +182,7 @@ const settingsGroups = computed(() => SETTINGS_GROUPS.map((group) => {
     ? []
     : [
         ...configurable.value
-          .filter(plugin => plugin.settings || settingsSections.value.some(section => section.plugin === plugin.name))
+          .filter(plugin => plugin.enabled && (plugin.settings || settingsSections.value.some(section => section.plugin === plugin.name)))
           .map(plugin => ({ label: titleOf(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/plugin-settings/${plugin.name}`, requires: 'plugins.manage' as Action })),
         ...pluginPages.value.map(page => ({
           label: (locale.value === 'nl' ? page.title.nl : undefined) ?? page.title.en,
@@ -215,7 +213,7 @@ const inSettings = computed(() => {
  * Which collection and plugin groups are open (frontend plan step 6): remembered per browser once someone opens or
  * closes one; until then all are open. The group of the current screen opens too, without that being remembered.
  */
-const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null)
+const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null, { serializer: StorageSerializers.object })
 /** Groups holding the current screen, opened for it; closing one by hand takes it out. */
 const currentGroups = ref<string[]>([])
 watch([() => route.path, workLinks], () => {
@@ -283,6 +281,7 @@ const groups = computed<CommandPaletteGroup[]>(() => [
       v-model:open="open"
       collapsible
       resizable
+      :menu="{ title: t('app.nav.menu') }"
       class="bg-elevated/25"
       :ui="{ footer: 'lg:border-t lg:border-default' }"
     >

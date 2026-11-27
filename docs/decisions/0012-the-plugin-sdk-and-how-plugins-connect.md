@@ -280,8 +280,8 @@ another or each stays in its own plugin, open to connections. A reading of the c
       shares more, asks again.
 12. **Where a plugin appears in the admin** (the manifest's `admin` part, the plugin manager's feature part,
     `features/plugin-manager/shared/admin-parts.ts`, each a `.vue` file compiled by `shade-plugin build` into
-    `admin-dist/`). The admin has two places: work (the main sidebar) and settings (a menu of its own in five groups:
-    Site, People, Connections, Plugins, Records).
+    `admin-dist/`). The admin has two places: work (the main sidebar) and settings (a menu of its own in six groups:
+    Site, Team, Accounts & contacts, Connections, Plugins, Records).
     - pages under `/plugins/<name>/`. A page may be `fullScreen`: it gets the whole window, in the admin's `full-screen`
       layout, without the sidebar, and brings its own header with a way back (the website editor). It stays the
       plugin's own markup, where its package's stylesheet applies;

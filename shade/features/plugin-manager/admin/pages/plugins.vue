@@ -66,12 +66,10 @@ const { data: backups, refresh: refreshBackups } = await useFetch<PluginBackupSu
 
 /** Plugin texts are translation keys under the plugin's camelCase name (`appointments.plugin.title`). */
 const key = (plugin: PluginInfo, path: string) => `${plugin.name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.${path}`
-const titleOf = (plugin: PluginInfo) => (te(key(plugin, 'title')) ? t(key(plugin, 'title')) : plugin.name)
+/** A plugin's own title, else its name in words. */
+const titleNamed = usePluginTitle()
+const titleOf = (plugin: PluginInfo) => titleNamed(plugin.name)
 const descriptionOf = (plugin: PluginInfo) => (te(key(plugin, 'description')) ? t(key(plugin, 'description')) : plugin.description)
-const titleNamed = (name: string) => {
-  const plugin = plugins.value.find(candidate => candidate.name === name)
-  return plugin ? titleOf(plugin) : name
-}
 
 async function toggle(plugin: PluginInfo, enabled: boolean) {
   if (!enabled) {

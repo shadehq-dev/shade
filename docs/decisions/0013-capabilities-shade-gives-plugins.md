@@ -75,25 +75,12 @@ What "channel" means, and notify's notification methods: see [0002](0002-what-be
 3. **Payments through a hosted checkout, in the official payments plugin** (a core capability, `features/payments`,
    until batch E2 moved it out on 18 November 2026; [0002](0002-what-belongs-in-core.md) point 9.7). Card data never
    touches the instance, which keeps it out of PCI DSS scope beyond the simplest questionnaire; the provider is the one
-   outside service a shop cannot avoid, and it is the client's own account.
-   - The provider's logic is the plugin `payments` (`shadehq-dev/shade-plugin-payments`): Mollie over `fetch` (its
-     `pluginFetch`, https to `api.mollie.com` only), the payments table, the key as its secret setting (test or live
-     comes from the key), the Payments screen. Core keeps the safety parts every money-touching plugin needs:
-     idempotency, incoming webhook verification (`verifyByFetchingBack`) and the money type
-     ([0002](0002-what-belongs-in-core.md) point 21.2).
-   - A plugin that takes money `requires` the payments plugin and calls it ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)
-     point 25): `start`, `get`, `getMany`, `cancel`, `refund`, amounts as `Money` in euros. Each call reaches only the
-     caller's own payments, so another plugin's payment is not found. The same idempotency key returns the same payment,
-     also for two requests at the same moment.
-   - The webhook (`POST /api/v1/user/payments/webhook`, the plugin's public route, 300 a minute per IP) only names a
-     payment; the plugin fetches it again from Mollie before anything changes. A paid amount or currency that differs
-     counts as failed. The address given to Mollie is built from `SHADE_API_URL`.
+   outside service a shop cannot avoid, and it is the client's own account. The plugin's own part (Mollie, its calls,
+   the webhook, events and refunds) is [payments:0001](https://github.com/shadehq-dev/shade-plugin-payments/blob/main/docs/decisions/0001-payments-through-a-hosted-checkout.md) points 1 to 5.
+   - Core keeps the safety parts every money-touching plugin needs: idempotency, incoming webhook verification
+     (`verifyByFetchingBack`) and the money type ([0002](0002-what-belongs-in-core.md) point 21.2).
    - A checkout validates the cart and the stock, reserves the stock in a transaction, starts the payment and redirects
      to the provider (old 0006); how a shop does that is the commerce plugin's (see *Consequences*).
-   - Every change is an event, `payments.payment.<status>` and `payments.payment.refunded` (a refund made in Mollie's
-     dashboard too), heard durably in the starting plugin's `on` ([0014](0014-one-event-bus-and-realtime.md) point 6): retried when
-     its handler fails, kept while it is off. The `onStatus` handler and its `handled_status` are gone.
-   - A refund is at most what is left, refunds made at the same moment are all recorded, and a refund is never made twice.
    - Tests and proxies: the operator may name another address for a plugin's provider in `SHADE_PROVIDER_URLS`
      (`<plugin>.<provider>=<url>`, replacing `MOLLIE_API_URL`; Dimitri, 18 November 2026). Only the environment sets
      it, never an admin; the plugin reads its own with `providerUrl(ctx, name)`, and its `pluginFetch` may call that
@@ -134,34 +121,12 @@ What "channel" means, and notify's notification methods: see [0002](0002-what-be
    - One time zone per site (the site setting `timeZone`, Europe/Amsterdam by default) still holds for every rule: one
      instance is one business. Times are handled with `Intl` alone, no date library; clock changes are tested.
 6. **Forms: the official forms plugin owns the builder and the intake** (the contact form plugin was merged into it,
-   old 0025; Dimitri, 21 October 2026; built 18 November 2026, batch E3a, which took the intake out of core too).
+   old 0025; Dimitri, 21 October 2026; built 18 November 2026, batch E3a, which took the intake out of core too). The
+   builder, visitors' posts, the contact form, submissions and the inbox are [forms:0001](https://github.com/shadehq-dev/shade-plugin-forms/blob/main/docs/decisions/0001-the-forms-plugin-owns-the-builder-and-the-intake.md) points 1 to 5.
    - **Core has no forms feature.** The forms plugin (`shade-plugin-forms`, plugin name `forms`) owns the visual form
      builder, receiving safely, storing submissions and the inbox. Core's `features/forms`, the built-in `forms`
      collection, `form_submissions` and its delivery tables, `/api/forms/*`, the `forms` manifest part and capability,
      the `lead-probe` fixture, the dashboard count and `sendForm` in the shared rendering packages are gone.
-   - **The builder** is the plugin's collection `forms-forms`: a name, fields (label, kind, required, choices, help), a
-     button, a message after sending, the consent it asks for and where submissions are emailed (left out of the
-     content API). Every field and choice has a stable `key`, following its label until the form is published and then
-     kept; a field may carry a purpose (`role`, from HTML's autocomplete names); the form has its own `key`. The
-     publish check refuses a published form's key changing and a field's key changing its kind.
-   - **Visitors post** to `POST /api/v1/user/forms/submit` (the plugin's route, the same prefix as before), rate-limited
-     per IP. Only published forms and only their fields are accepted, each checked against its kind; answers are
-     keyed by field key. The shared spam check (honeypot, fill time, rate limit) drops bots quietly. Only a keyed hash
-     of the IP is kept. Each published version has a JSON Schema of its answers (`forms_contracts`).
-   - **A contact form** is a form with name, email and message fields. On a website page it is the forms plugin's Form
-     starter, which the website editor lists with a pick of the form (point 17 of
-     [0012](0012-the-plugin-sdk-and-how-plugins-connect.md); [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 26)
-     and which sends with the tree's `callRoute` action ([0015](0015-pages-are-typed-data.md)); placing it on
-     a page is the website plugin's.
-   - **Submissions** (`forms_submissions`) keep each answer's key, kind, purpose and value, the form's key and version,
-     the language and the consent, and are linked to a contact through the field with the purpose `email`, unconfirmed
-     ([0002](0002-what-belongs-in-core.md) point 24). They are emailed to the form's addresses in each
-     recipient's language with the plugin's own email template `forms.submission` (point 25), reply-to the sender.
-   - **The inbox** is the plugin's own screen (`/plugins/forms/submissions`) with a dashboard widget: new submissions
-     counted, read and unread, a CSV export (UTF-8 with BOM, values that would be spreadsheet formulas defused; a
-     session-only route, `personal: true`, experimental), delete on request. Its actions are the plugin's own,
-     `forms.submissions.read` and `forms.submissions.delete`: editors have both, the AI neither ([0010](0010-permissions.md)).
-     Building forms is the collection's own actions.
 7. **Media storage drivers.** Local volume or S3 behind `FilesDriver` (the `files` port)
     ([0008](0008-content.md)). Private file storage per plugin (`files`, point 17) does
     not use them: what they hold is served.
@@ -646,9 +611,6 @@ What "channel" means, and notify's notification methods: see [0002](0002-what-be
   SHADE gave its code, so it can't name another.
 - **The form builder in core** (and, since batch E3a, the intake too): how a form looks, is laid out and is received
   belongs to a plugin, rendered the same by every frontend from its data.
-- **Each plugin its own Mollie client and webhook**: commerce had one; it was removed for one payments integration (the
-  payments plugin since 18 November 2026).
-- **A payment SDK**: Mollie over `fetch` is enough and adds no dependency.
 - **Card data on the server**: it would pull the instance into PCI DSS scope.
 - **Rich HTML email**: plain text only; no HTML templates to sanitise (the wording admins edit, point 23, is plain text).
 - **A date library** for scheduling: `Intl` handles the time zones.
@@ -659,7 +621,6 @@ What "channel" means, and notify's notification methods: see [0002](0002-what-be
   still report itself healthy. Measured health covers untrusted plugins too.
 - **Health as a capability**: it gives the plugin nothing, so there is nothing to agree to.
 - **A time zone per calendar**: one instance is one business; nothing could set it anyway.
-- **Two form features** (a contact form plugin beside the form builder): they did almost the same thing.
 - **Core connecting forms to plugins** (an admin's per-form connection, resend and delivery log): not rebuilt with the
   forms plugin; plugins hear the event and filter on the form (0014 point 10; Dimitri, 18 November 2026).
 - **Redis as the store of dead letters or delivery logs**: they must survive and be exported
@@ -728,10 +689,6 @@ What "channel" means, and notify's notification methods: see [0002](0002-what-be
 | A failing job hammered | Retries wait 1, 2, 4 and 8 minutes, then stop | `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed webhook delivery), before the job leaves the queue | `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
-| A forged webhook marking an order paid | The webhook only names a payment; the payments plugin fetches it from Mollie | shade-plugin-payments `test/server/mollie.test.ts`: "verifies a webhook by fetching back: only a payment id of Mollie's shape is asked about (decision 0002 point 9.9)"; `test/server/service.test.ts`: "follows Mollie on webhooks, and states each change once as an event", "refuses a webhook naming no Mollie payment, ignores one it does not know, and records both once a minute" |
-| A payment of a lower amount counting as paid | A differing amount or currency counts as failed | shade-plugin-payments `service.test.ts`: "counts a payment of the wrong amount as failed" |
-| A double charge on a retried checkout | One payment per idempotency key, also at the same moment | shade-plugin-payments `service.test.ts`: "starts a payment once per idempotency key, with the webhook address, for the plugin that calls", "gives two starts with the same key at the same moment one payment" |
-| Refunding more than was paid, or twice | At most what is left; concurrent refunds recorded | shade-plugin-payments `service.test.ts`: "refunds at most what was paid, and records refunds made at the same moment", "keeps a refund Mollie made whose record was lost, and never refunds it twice" |
 | An admin, or another plugin, pointing a plugin's provider inside the network | Only `SHADE_PROVIDER_URLS`, from the environment, names another address, and only for the plugin it names; a setting's origin stays https and public | `shade/test/features/plugin-manager/server/network.test.ts`: "calls the operator's address for the plugin's own provider inside the network, never for another plugin, and never from an admin's setting (point 3)"; `apps/api/test/config.test.ts`: "reads SHADE_PROVIDER_URLS as none by default, …" |
 | A plugin reaching another plugin's payments | Each call reaches only the caller's own; a plugin that does not require payments calls nothing | shade-plugin-payments `service.test.ts`: "keeps a plugin to its own payments: …"; `shade/test/kernel/plugins/calls.test.ts`: "refuses a plugin that does not require the other, …" |
 | A lost status when the shop fails or is off | Each change is an event, delivered durably: retried, kept while the plugin is off | `shade/test/features/events/` (the bus's durable delivery); shade-plugin-commerce `test/server/service.test.ts` |
@@ -786,8 +743,6 @@ What "channel" means, and notify's notification methods: see [0002](0002-what-be
 | A plugin learning who bounced (point 22) | Plugins see only their own send result; no events, no list | `shade/test/features/email/server/suppressions.test.ts` (the result); nothing else is exported to plugins |
 | Personal data in the webhook's body or the provider's diagnostic kept (point 22) | Only kind, address and message id read; only a short code kept; the body never stored | `shade/test/features/email/server/events.test.ts`, `suppressions.test.ts` |
 | A blocked address kept forever (point 22) | Retention kind `email-suppressions`; found, exported and erased with the address | `suppressions.test.ts` |
-| Bots or forged fields in a form | Published forms only, each field checked; honeypot and fill time | `plugins/forms/test/server/submit.test.ts`: "refuses what the form doesn't take, every field at once, in the page's language", "drops spam quietly and takes only published forms" |
-| A CSV export running formulas in a spreadsheet | Formula-like values defused | `plugins/forms/test/server/inbox.test.ts`: "exports a form's submissions as CSV, by key, a formula defused, and audits it" |
 | A team member locked out by a stale block (point 22) | Link mail always goes and lifts `hard` and `soft`; admins can unblock | `suppressions.test.ts` |
 | The business silently missing form submissions (point 22) | Alert `email-suppressed` for team addresses (a form's addresses are not watched since batch E3a) | `shade/test/features/errors/server/alerts.test.ts`, `suppressions.test.ts` |
 | A mail server's time-out misread as a hard bounce (point 22) | Only `EENVELOPE` with a 5xx `responseCode` counts; connection errors stay retries | `shade/test/features/email/server/drivers/smtp.test.ts` |

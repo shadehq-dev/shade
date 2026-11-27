@@ -25,11 +25,8 @@ const redirectTo = ref('/')
 const blocked = computed(() => !!impact.value && (impact.value.guards.some(guard => guard.level === 'block') || impact.value.requiredBy.length > 0))
 const rowCount = computed(() => impact.value?.data.reduce((sum, table) => sum + table.rows, 0) ?? 0)
 const message = (text: string) => (te(text) ? t(text) : text)
-/** A plugin's translated title (`<camelName>.plugin.title`), or its name. */
-const titleNamed = (name: string) => {
-  const key = `${name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`
-  return te(key) ? t(key) : name
-}
+/** A plugin's own title, else its name in words. */
+const titleNamed = usePluginTitle()
 
 const { busy: busy, run: turnOff } = useApiAction(async () => {
   await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })

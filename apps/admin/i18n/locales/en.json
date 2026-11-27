@@ -119,7 +119,8 @@
       "dark": "Dark",
       "language": "Language",
       "about": "About SHADE",
-      "logout": "Sign out"
+      "logout": "Sign out",
+      "system": "System"
     },
     "nav": {
       "dashboard": "Dashboard",
@@ -157,7 +158,8 @@
         "plugins": "Plugins",
         "records": "Records"
       },
-      "trash": "Trash"
+      "trash": "Trash",
+      "menu": "Menu"
     },
     "dashboard": {
       "title": "Dashboard",
