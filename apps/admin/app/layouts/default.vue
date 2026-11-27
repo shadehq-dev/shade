@@ -63,6 +63,7 @@ const nav = computed(() => buildAdminNav({
     open.value = false
   }
 }))
+provide(ADMIN_NAV, nav)
 const workLinks = computed(() => nav.value.work)
 const settingsLinks = computed(() => nav.value.settingsMenu)
 const footLinks = computed(() => nav.value.foot)

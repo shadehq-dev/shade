@@ -149,6 +149,7 @@
       "general": "Algemeen",
       "settingsArea": "Instellingen",
       "backToWork": "Terug naar het werk",
+      "allSettings": "Alle instellingen",
       "sections": {
         "inbox": "Inbox",
         "content": "Inhoud",
@@ -159,11 +160,11 @@
         "insights": "Inzichten"
       },
       "groups": {
-        "site": "Site",
-        "team": "Team",
+        "business": "Je bedrijf",
+        "team": "Team en toegang",
         "connections": "Koppelingen",
         "plugins": "Plug-ins",
-        "records": "Registers"
+        "records": "Registers en veiligheid"
       },
       "trash": "Prullenbak",
       "menu": "Menu"
@@ -431,6 +432,10 @@
       "closed": "SHADE is gesloten voor onderhoud. Alleen beheerders kunnen er nu in werken.",
       "tryAgain": "Opnieuw proberen",
       "signOut": "Afmelden"
+    },
+    "settingsHome": {
+      "filter": "Instellingen filteren",
+      "nothing": "Geen instellingen gevonden."
     }
   },
   "api": {

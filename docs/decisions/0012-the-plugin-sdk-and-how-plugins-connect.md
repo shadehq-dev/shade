@@ -123,8 +123,9 @@ owning a part of another.
 12. **Where a plugin appears in the admin.** The manifest's `admin` part, its screens compiled by `shade-plugin build`.
     The admin has two places: work (the main sidebar: Home, then core's fixed sections in this order, Inbox, Content,
     Customers, Sales, Bookings, Website, Insights, each shown only when it holds something the team member may open;
-    under them a pinned foot with the Trash and Settings) and settings (a menu of its own in five groups: Site, Team,
-    Connections, Plugins, Records).
+    under them a pinned foot with the Trash and Settings) and settings (a menu of its own in five groups: Your
+    business, Team and access, Connections, Plugins, Records and safety; Settings opens its home, every settings
+    screen as a card in those groups, with a filter).
     - pages under the plugin's own path, optionally full screen (no sidebar, its own header with a way back), still the
       plugin's own markup;
     - sidebar entries in work: in the section an entry or its group names, as links under the section's name after
