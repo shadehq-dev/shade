@@ -27,8 +27,11 @@ export type DurableHandler = (ctx: ServiceContext, event: ShadeEvent) => Promise
 /** An immediate subscriber's handler: the event as stored, after the commit, without a database. */
 export type ImmediateHandler = (ctx: Omit<ServiceContext, 'db'>, event: ShadeEvent) => void | Promise<void>
 
+/** Whether this process claims a durable subscriber's deliveries now (the queue's `claimsHere`). */
+type ClaimsHere = (ctx: ServiceContext) => Promise<boolean>
+
 type SubscribeOptions
-  = | { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber, view?: EventView }
+  = | { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber, view?: EventView, claimsHere?: ClaimsHere }
     | { delivery: 'immediate', feature?: string, repair: string, plugin?: PluginSubscriber }
 
 /** A plugin's subscription (`plugin-subscriptions.ts`): which plugin, and which load registered it. */
@@ -71,12 +74,13 @@ export async function readEvent(db: DbOrTx, id: string): Promise<(ShadeEvent & {
   return { id: row.id, name: row.name, source: row.source, subject: { type: row.subjectType, id: row.subjectId }, at: row.at.toISOString(), causedBy: row.causedBy, requestId: row.requestId, data: row.data, depth: row.depth }
 }
 
-function queueOf(key: string, feature: string | undefined, plugin: string | undefined): QueueDefinition<DeliveryJob> {
+function queueOf(key: string, feature: string | undefined, plugin: string | undefined, claimsHere?: ClaimsHere): QueueDefinition<DeliveryJob> {
   const known = queues.get(key)
   if (known) return known
   const queue = defineQueue<DeliveryJob>({
     name: deliveryQueue(key),
     ...(feature ? { feature } : {}),
+    ...(claimsHere ? { claimsHere } : {}),
     // A plugin's deliveries wait while it is off (decision 0014 point 5), as its jobs do.
     ...(plugin ? { plugin } : {}),
     concurrency: 2,
@@ -107,9 +111,11 @@ function queueOf(key: string, feature: string | undefined, plugin: string | unde
 
 /**
  * Subscribes `handle` to the event `name` under `key` (at import, by the feature that cares). A key subscribes once
- * per event; the same key may hear several events (one queue). An immediate subscription names its `repair`.
+ * per event; the same key may hear several events (one queue), whose options come from its first subscription. A
+ * durable one's `claimsHere` keeps its deliveries to the worker it answers true on. An immediate subscription names its
+ * `repair`.
  */
-export function subscribe(name: string, key: string, handle: DurableHandler, options?: { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber, view?: EventView }): void
+export function subscribe(name: string, key: string, handle: DurableHandler, options?: { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber, view?: EventView, claimsHere?: ClaimsHere }): void
 export function subscribe(name: string, key: string, handle: ImmediateHandler, options: { delivery: 'immediate', feature?: string, repair: string, plugin?: PluginSubscriber }): void
 export function subscribe(name: string, key: string, handle: DurableHandler | ImmediateHandler, options: SubscribeOptions = {}): void {
   const { feature, plugin } = options
@@ -121,7 +127,7 @@ export function subscribe(name: string, key: string, handle: DurableHandler | Im
   }
   if (eventDeclaration(name)?.immediateOnly) throw new Error(`${name} is heard immediately only: ${key} subscribes with { delivery: 'immediate', repair }`)
   const view = options.view
-  subscriptions.register(`${name}#${key}`, { name, key, delivery: 'durable', queue: queueOf(key, feature, plugin?.name), handle: handle as DurableHandler, ...extra, ...(view ? { view } : {}) })
+  subscriptions.register(`${name}#${key}`, { name, key, delivery: 'durable', queue: queueOf(key, feature, plugin?.name, options.claimsHere), handle: handle as DurableHandler, ...extra, ...(view ? { view } : {}) })
 }
 
 /** Takes back the subscription of `key` to `name` (a test's own); its queue stays for the deliveries already written. */

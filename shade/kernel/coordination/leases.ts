@@ -87,6 +87,41 @@ export function leasesOn(store: LeaseStore, clock: CoordinationClock = systemClo
     }
   }
 
+  /**
+   * Renews `held` every third of its TTL until `signal` aborts (then it releases it) or a renewal fails. The listener
+   * on `signal` goes with the lease, so a signal kept across many leases gathers none.
+   */
+  async function keep(held: Lease | null, ttlMs: number, signal: AbortSignal): Promise<Lease | null> {
+    if (!held) return null
+    const every = Math.max(1, Math.floor(checkTtl(ttlMs) / 3))
+    let timer: unknown
+    const stopped = () => signal.aborted || held.lost.aborted
+    const next = () => {
+      if (stopped()) return
+      timer = clock.setTimeout(() => {
+        if (stopped()) return
+        void held.renew().then(renewed => renewed && next())
+      }, every)
+    }
+    const giveUp = () => {
+      clock.clearTimeout(timer)
+      // Given up: another holder may take it at once. When Redis does not answer, it expires with its TTL.
+      held.release().catch(() => {})
+    }
+    signal.addEventListener('abort', giveUp, { once: true })
+    held.lost.addEventListener('abort', () => {
+      clock.clearTimeout(timer)
+      signal.removeEventListener('abort', giveUp)
+    }, { once: true })
+    // Aborted while it was being taken: given back at once.
+    if (signal.aborted) {
+      await held.release().catch(() => {})
+      return null
+    }
+    next()
+    return held
+  }
+
   const leases: Leases = {
     async acquire(name, ttlMs, holder) {
       const ttl = checkTtl(ttlMs)
@@ -96,32 +131,15 @@ export function leasesOn(store: LeaseStore, clock: CoordinationClock = systemClo
     },
     async hold(name, ttlMs, holder, signal) {
       if (signal.aborted) return null
-      const held = await leases.acquire(name, ttlMs, holder)
-      if (!held) return null
-      const every = Math.max(1, Math.floor(checkTtl(ttlMs) / 3))
-      let timer: unknown
-      const stopped = () => signal.aborted || held.lost.aborted
-      const next = () => {
-        if (stopped()) return
-        timer = clock.setTimeout(() => {
-          if (stopped()) return
-          void held.renew().then(renewed => renewed && next())
-        }, every)
-      }
-      const stop = () => clock.clearTimeout(timer)
-      held.lost.addEventListener('abort', stop, { once: true })
-      signal.addEventListener('abort', () => {
-        stop()
-        // Given up: another holder may take it at once. When Redis does not answer, it expires with its TTL.
-        held.release().catch(() => {})
-      }, { once: true })
-      // Aborted while it was being taken: given back at once.
-      if (signal.aborted) {
-        await held.release().catch(() => {})
-        return null
-      }
-      next()
-      return held
+      return keep(await leases.acquire(name, ttlMs, holder), ttlMs, signal)
+    },
+    async resume(name, ttlMs, holder, token, signal) {
+      if (signal.aborted) return null
+      const ttl = checkTtl(ttlMs)
+      const at = clock.now()
+      // Only while its key still holds this holder's value: a takeover meanwhile, or a key that ran out, is not undone.
+      const extended = await store.extend(name, leaseValue(holder, token), ttl)
+      return keep(extended ? lease(name, holder, token, ttl, at) : null, ttlMs, signal)
     },
     async once(name, ttlMs, holder) {
       return store.claim(name, checkTtl(ttlMs), holder)

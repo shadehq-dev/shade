@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events'
 import { describe, expect, it } from 'vitest'
 import type { CoordinationPorts, ShadeMessage } from '../ports.ts'
 import { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_MAX_OPEN_MS } from './breakers.ts'
@@ -143,6 +144,35 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       // Nothing to hold when it is taken, or when the signal already aborted.
       expect(await leases.hold('held', TTL, 'c', new AbortController().signal)).toBeNull()
       expect(await leases.hold('free', TTL, 'c', AbortSignal.abort())).toBeNull()
+    }))
+
+    it('holds again a lease whose key still holds the holder\'s value, and never one taken over or run out', run(async ({ ports: { leases }, wait }) => {
+      const stop = new AbortController()
+      const first = (await leases.acquire('resumed', TTL, 'a'))!
+      // A renewal that went unanswered: the lease is lost to its holder, the key still says a.
+      const again = (await leases.resume('resumed', TTL, 'a', first.token, stop.signal))!
+      expect(again.token).toBe(first.token)
+      await wait(TTL * 2.5)
+      expect(again.lost.aborted).toBe(false)
+      expect((await leases.holderOf('resumed'))?.holder).toBe('a')
+      // Another holder's token, or a's after b took over, is not this key's value.
+      expect(await leases.resume('resumed', TTL, 'b', first.token, stop.signal)).toBeNull()
+      stop.abort()
+      await eventually(async () => expect(await leases.holderOf('resumed')).toBeNull())
+      expect(await leases.resume('resumed', TTL, 'a', first.token, new AbortController().signal)).toBeNull()
+      expect(await leases.acquire('resumed', TTL, 'b')).not.toBeNull()
+      expect(await leases.resume('resumed', TTL, 'a', first.token, new AbortController().signal)).toBeNull()
+    }))
+
+    it('leaves no listener on a signal kept across many leases', run(async ({ ports: { leases } }) => {
+      const kept = new AbortController()
+      for (let round = 0; round < 12; round++) {
+        const held = (await leases.hold('kept', TTL, 'a', kept.signal))!
+        await held.release()
+      }
+      // Each lease's give-up went with it: past ten, Node would warn of a leak (MaxListenersExceededWarning).
+      expect(getEventListeners(kept.signal, 'abort')).toHaveLength(0)
+      expect(await leases.holderOf('kept')).toBeNull()
     }))
 
     it('marks a due time once across holders, until it expires', run(async ({ ports: { leases }, wait }) => {

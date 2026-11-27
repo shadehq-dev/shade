@@ -58,6 +58,8 @@ export interface QueueDefinition<T> extends QueueSettings {
   giveUp: (ctx: ServiceContext, data: T, error: unknown) => Promise<void>
   /** The plugin whose queue it is: while that plugin is off its jobs wait, neither sent nor run (decision 0014 point 5). */
   plugin?: string
+  /** Whether this process claims its jobs now (the consumer's `claimsHere`), asked with the system's context. */
+  claimsHere?: (ctx: ServiceContext) => Promise<boolean>
 }
 
 /** Whether a queue's jobs may go now: its feature and its plugin, if it has one, are on. */
@@ -106,8 +108,9 @@ function inJobOf<T>(queue: string, step: string, causedBy: string | null | undef
  * `backoffMs` instead of each queue's own first wait (tests: `QUEUE_RETRY_WAIT_MS`).
  */
 export function consumedQueues(contextFor: (queue: string) => ServiceContext, options: { backoffMs?: number | undefined } = {}): ConsumedQueue[] {
-  return [...queues.values()].map(definition => ({
+  return [...queues.values()].map(({ claimsHere, ...definition }) => ({
     name: definition.name,
+    ...(claimsHere ? { claimsHere: () => claimsHere(contextFor(definition.name)) } : {}),
     concurrency: definition.concurrency,
     retries: definition.retries,
     backoffMs: options.backoffMs ?? definition.backoffMs,

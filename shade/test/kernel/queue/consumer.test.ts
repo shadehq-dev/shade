@@ -73,6 +73,27 @@ describe('the queue consumer (decision 0013 point 15)', () => {
     }
   })
 
+  it('claims a queue only while its `claimsHere` says so, and claims nothing when it can\'t tell', async () => {
+    let here: boolean | Error = false
+    const { clock, ports, handled, errors, queue, consumer } = setup({ claimsHere: async () => {
+      if (here instanceof Error) throw here
+      return here
+    } })
+    await ports.queue.add('test.jobs', { n: 1 })
+    consumer.start([queue])
+    await clock.advance(QUEUE_POLL_MS * 2)
+    expect(handled).toEqual([])
+    here = new Error('Redis is not answering')
+    await clock.advance(QUEUE_POLL_MS)
+    expect(handled).toEqual([])
+    expect(errors).toEqual([here])
+    expect(await ports.queue.depth('test.jobs')).toEqual({ ready: 1, delayed: 0, claimed: 0 })
+    here = true
+    await clock.advance(QUEUE_POLL_MS)
+    expect(handled).toEqual([{ n: 1 }])
+    await consumer.stop()
+  })
+
   it('claims nothing in maintenance mode: every queue\'s jobs stay in place until it ends (decision 0004 point 14.8)', async () => {
     const { clock, ports, handled, queue, consumer } = setup()
     await ports.queue.add('test.jobs', { n: 1 })

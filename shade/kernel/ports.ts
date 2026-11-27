@@ -260,6 +260,11 @@ export interface Leases {
   acquire(name: string, ttlMs: number, holder: string): Promise<Lease | null>
   /** Holds it, renewing every ttlMs/3, until `signal` aborts or the lease is lost. */
   hold(name: string, ttlMs: number, holder: string, signal: AbortSignal): Promise<Lease | null>
+  /**
+   * Holds again, as `hold` does, a lease this holder lost while its key still holds its value (`<holder>:<token>`): a
+   * renewal Redis did not answer. Null when the key changed meanwhile (taken over, or run out).
+   */
+  resume(name: string, ttlMs: number, holder: string, token: number, signal: AbortSignal): Promise<Lease | null>
   holderOf(name: string): Promise<{ holder: string, expiresAt: number } | null>
   /**
    * Marks `name` as taken by `holder` when nobody took it yet (SET NX PX, no fencing token, never renewed): true for

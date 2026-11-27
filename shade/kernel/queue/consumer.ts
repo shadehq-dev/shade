@@ -62,6 +62,11 @@ export interface QueueSettings {
 export interface ConsumedQueue extends QueueSettings {
   /** Runs a job; throws for a failure worth trying again. */
   handle: (job: QueuedJob, signal: AbortSignal) => Promise<void>
+  /**
+   * Whether this process claims the queue's jobs now, asked before each claim: a queue only one worker runs, while it
+   * holds a lease (the rebuild's, `kernel/rebuild-lease.ts`). Without it, every worker claims.
+   */
+  claimsHere?: () => Promise<boolean>
   /** A job past its retries, with its last error: recorded where it belongs. */
   giveUp: (job: QueuedJob, error: unknown) => Promise<void>
 }
@@ -190,7 +195,7 @@ export class QueueConsumer {
       // A queue of a feature that is off waits (decision 0003 point 20.5), and every queue in maintenance (decision 0004 point 14
       // point 8): its jobs stay where they are.
       const paused = isMaintenanceOn() || (!!state.queue.feature && !isFeatureOn(state.queue.feature))
-      if (free > 0 && !paused) {
+      if (free > 0 && !paused && (await state.queue.claimsHere?.() ?? true)) {
         const jobs = await this.#options.queue.claim(name, this.#options.consumer, { max: free, visibilityMs: QUEUE_VISIBILITY_MS })
         full = jobs.length === free
         for (const job of jobs) {

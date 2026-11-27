@@ -84,6 +84,14 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   (`paths/server/moves.ts`), and the trigger waits while a `paths.addresses.moved` delivery is under way (`pending`,
   at most its max wait), so a build never starts before the website's redirects of that publish
   (`test/features/content-delivery/server/rebuild-events.test.ts`).
+- With more than one worker (`--scale worker=2`), each has a trigger of its own and the deliveries are shared out between
+  them, so a burst would build once on each. The API's trigger takes the rebuild lease (`lease`, `kernel/rebuild-lease.ts`):
+  only the worker that holds it claims the `content-delivery.rebuild` and `paths.moves` deliveries (the queues'
+  `claimsHere`). The runtime gives the lease back as it closes (`releaseRebuildLease`), and a worker that stops
+  answering loses it 30 seconds after its last renewal; either way another takes over
+  (`test/features/content-delivery/server/rebuild-workers.test.ts`, `test/kernel/rebuild-lease.test.ts`,
+  `apps/api/test/bootstrap/runtime.rebuild.test.ts`). The admin container's own requests (settings, media, a plugin
+  switched, a publish of many) still go to its own trigger.
 - **Scheduled publish, review requests and releases** (decision 0008) are the editorial plugin's (`shade-plugin-editorial`,
   batch E4, 19 November 2026): their tables, services, routes and screens left core. Core keeps what they stand on:
   drafts, versions and publish (`entries`), `publishMany` (several entries live at once, all or nothing), the kept
