@@ -3,6 +3,7 @@ import * as z from 'zod'
 import { inTransaction, systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
+import { buildsHere } from '../../../kernel/rebuild-lease.ts'
 import { defineEvent, emitEvents, extendExternalView, subscribe } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { rebuildReason, resolveModel } from '../../entries/server/index.ts'
@@ -112,6 +113,9 @@ async function storedAt(tx: DbOrTx, addresses: readonly PublishedAddress[]): Pro
   return new Map(rows.map(row => [row.key, row.path]))
 }
 
+/** The path moves (one queue) run on the worker whose trigger builds what they ask for. */
+const rebuildsHere = (ctx: ServiceContext) => buildsHere(ctx.rebuild)
+
 // Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0012). Under the
 // same lock as `followPublicPaths`: one that read the addresses before the delete stores them first, and this then
 // removes the entry's.
@@ -121,20 +125,21 @@ subscribe('entries.entry.deleted', 'paths.moves', async (ctx, event) => {
     await advisoryLock(tx, 'paths.moves')
     await tx.delete(publicPaths).where(like(publicPaths.key, `${event.subject.id}:%`))
   })
-})
+}, { claimsHere: rebuildsHere })
 
 // An entry with an address that was published may have moved (decision 0012), whichever route published it. Durable,
 // so a publish whose request stopped after its commit still tells the plugins (decision 0014).
 //
 // The publish's rebuild is asked for here, once the addresses are followed (decision 0014): the moves' deliveries are
-// written by then, and the rebuild trigger waits for them, so a site never builds without its redirects.
+// written by then, and the rebuild trigger waits for them, so a site never builds without its redirects. With more than
+// one worker, only the one that holds the rebuild lease claims the moves (`kernel/rebuild-lease.ts`), whose trigger builds.
 subscribe('entries.entry.published', 'paths.moves', async (ctx, event) => {
   const { collection, title } = event.data as { collection: string, title: string }
   if (!hasAddresses(collection)) return
   await followPublicPaths(ctx, { collection, id: event.subject.id })
   const model = resolveModel(collection)
   if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), event.causedBy?.kind === 'member' ? event.causedBy.id : null)
-})
+}, { claimsHere: rebuildsHere })
 
 // What webhooks get of an entry event names its address (decision 0014; Dimitri, 16 November 2026): where it is (or was
 // last) public in the event's language, or null for an entry without one.

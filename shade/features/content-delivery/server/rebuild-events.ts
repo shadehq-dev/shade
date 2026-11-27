@@ -2,6 +2,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { subscribe, type ShadeEvent } from '../../events/server/index.ts'
 import { rebuildReason, resolveModel, type EntryEventData, type Model } from '../../entries/server/index.ts'
 import { hasAddresses } from '../../paths/server/index.ts'
+import { buildsHere } from '../../../kernel/rebuild-lease.ts'
 
 /*
  * The rebuild trigger hears the entries (decision 0014 point 6): a durable subscriber of their events asks for the
@@ -9,7 +10,8 @@ import { hasAddresses } from '../../paths/server/index.ts'
  * content changed: a publish or unpublish of a collection on the public API, a deletion of a live entry, and a save of
  * a collection without drafts (live at once). A publish of a collection with addresses is asked for by the path moves
  * instead, after they followed the addresses (`paths/server/moves.ts`), and the trigger waits for those moves'
- * deliveries (the website plugin's redirects) before it builds.
+ * deliveries (the website plugin's redirects) before it builds. With more than one worker, only the one that holds the
+ * rebuild lease claims these deliveries (`kernel/rebuild-lease.ts`), so its trigger hears every one.
  */
 
 /** The model of an event's collection, or undefined once it is gone. */
@@ -45,5 +47,5 @@ for (const verb of Object.keys(VERBS) as (keyof typeof VERBS)[]) {
     if (!asksRebuild(verb, model, data)) return
     const reasonVerb = verb === 'saved' ? data.change ?? VERBS.saved : VERBS[verb]
     ctx.rebuild.request(rebuildReason(model, reasonVerb, data.title ?? ''), memberOf(event))
-  })
+  }, { claimsHere: ctx => buildsHere(ctx.rebuild) })
 }

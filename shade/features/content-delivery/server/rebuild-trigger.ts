@@ -8,6 +8,7 @@ import type { Database } from '../../../kernel/db/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
+import { keepRebuildLease, type RebuildLeaseOptions } from '../../../kernel/rebuild-lease.ts'
 import { deliveriesUnfinished } from '../../events/server/index.ts'
 // What asks for a rebuild on the worker: the entries' events (decision 0014).
 import './rebuild-events.ts'
@@ -39,6 +40,11 @@ export interface RebuildTriggerOptions {
    */
   pending?: () => Promise<boolean>
   pendingPollMs?: number
+  /**
+   * The rebuild lease (`kernel/rebuild-lease.ts`): with more than one worker, only the trigger that holds it hears the
+   * entries' events, so a burst shared out between the workers builds once. Without it, this trigger hears them all.
+   */
+  lease?: RebuildLeaseOptions
 }
 
 /**
@@ -63,6 +69,8 @@ export interface RebuildTriggerOptions {
  *   container leaves maintenance.
  * - Before a burst builds, it waits while a delivery of the path moves is under way (`pending`), at most `maxWaitMs`:
  *   a publish's redirects are written before the site builds (decision 0014).
+ * - With `lease`, the entries' events reach only the worker that holds the rebuild lease (`kernel/rebuild-lease.ts`), so
+ *   two workers don't each build part of a burst.
  */
 /** The rebuild port of a rebuild target's context: what it asks for is dropped. */
 const noRebuild: RebuildTrigger = { request: () => {}, flush: async () => {} }
@@ -139,7 +147,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
     if (!on && reasons.length) void fire()
   })
 
-  return {
+  const trigger: RebuildTrigger = {
     request(reason, requestedBy) {
       try {
         if (!reasons.includes(reason)) reasons.push(reason)
@@ -157,4 +165,6 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
     },
     flush: () => fire()
   }
+  if (options.lease) keepRebuildLease(trigger, options.lease)
+  return trigger
 }

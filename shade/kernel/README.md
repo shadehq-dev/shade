@@ -88,7 +88,9 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
 - **Leases** (`shade/kernel/coordination/leases.ts`). Schedules run on the worker container role through the
   `Scheduler` (`kernel/schedules/scheduler.ts`): each due time is taken once across workers (`once`, SET NX PX, a key of
   its own beside the leases), then the run holds the schedule's lease, renewed while it goes on and checked before its
-  transaction commits. `croner` only works out when a cron schedule is next due (decision 0013 point 13).
+  transaction commits. `croner` only works out when a cron schedule is next due (decision 0013 point 13). The rebuild
+  lease (`kernel/rebuild-lease.ts`, `content-delivery.rebuild`) keeps the deliveries that ask for a rebuild to one
+  worker's trigger (`keepRebuildLease`, `buildsHere`; the queues' `claimsHere`).
 - **Messages** (`shade/kernel/coordination/follow.ts`). A service calls `announce` after its transaction commits, without
   waiting. The channels are `ShadeChannels` in `kernel/ports.ts`: `plugins` (a switch, a removed server package, an
   optional capability), `features`, `maintenance`, `breakers`, `sandbox` (an untrusted plugin installed, updated or

@@ -61,7 +61,8 @@ webhooks at all.
    - **Realtime**: a plugin may map events to realtime topics in its `realtime` part (an immediate subscription); a
      plugin's direct realtime updates and socket messages stay for what is not an event.
    - **The rebuild trigger**: a durable subscriber to the publishing events with its debounce, so a request that dies
-     after publishing still rebuilds.
+     after publishing still rebuilds. With more than one worker, only the one that holds the rebuild lease claims its
+     deliveries and the path moves', so a burst of changes builds once.
    - **0002's extension point D5**: a finished build and a deleted media file are catalogue events; purge subscribes to
      them, and plugins can too. The deleted-files listener went.
    - **Form submissions** (built 18 November 2026; decided with Dimitri) and **payments' status** (built
@@ -266,6 +267,7 @@ webhooks at all.
 | An event leaks personal data to a webhook or the sandbox | Views per audience; `external` only with a declared shape and consent; `ids` for untrusted | `emit.test.ts`: "offers each audience its view: full as declared, ids without data, external in its public shape"; entries' `events.test.ts`: the external view without the fields' data (the consent per address: to be built) |
 | An untrusted plugin learning what it may not read through an event | Its `on` list gets the ids view only (no data), an entry's only for a collection with a public API; never an immediate-only event; each event a consent line | `shade/test/features/plugin-manager/server/untrusted.test.ts`: "hears the events of its on list in their ids view…" |
 | A build starts before the redirects of the publish it is for | The publish's rebuild is asked for after the path moves, and the trigger waits while their deliveries are under way | `rebuild-events.test.ts`: "builds a publish with addresses only once its moves' redirects are written" |
+| Two workers each build part of one burst of changes | The rebuild lease: only its holder's worker claims the rebuild's and the path moves' deliveries; another takes over when it stops answering | `rebuild-workers.test.ts`: "builds a burst shared out between the workers once", "builds on the other worker once the holder is gone" |
 | A crash after commit loses an event | Events are written in the transaction; durable delivery from the outbox | `delivery.test.ts`: "delivers after a crash between the commit and the delivery: the job waits in the outbox, and runs once" |
 | A subscriber runs twice | Every subscriber is idempotent on the event `id`; the delivery record claims it | `delivery.test.ts`: the same test, the job given again runs no second time |
 | Events loop between plugins | `causedBy` depth limit of 8 | `emit.test.ts`: "refuses the ninth event of a chain, each emitted while handling the one before (a loop)" |

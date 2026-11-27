@@ -27,7 +27,8 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   comes back as its next try. A claim that ran out (the worker died) counts as a try, and a job claimed again past its
   last try is given up without running. A job still running when its worker stops, past the stop deadline less five
   seconds, has its signal aborted and is given back at once (`release`), the try not counted (decision 0004 point
-  15.3). A handler that throws `QueueHandBack` leaves its job to another container: it goes back after the delay
+  15.3). A queue whose definition has `claimsHere` is claimed only by a worker where it answers true, asked before
+  each claim (the rebuild lease's queues, `kernel/rebuild-lease.ts`). A handler that throws `QueueHandBack` leaves its job to another container: it goes back after the delay
   asked (`release` with a delay), its try not counted (a background data migration during a rolling update).
 - **What stays.** Finished jobs are kept without their data for the retention kind `queue-jobs` (7 days by default).
   Unfinished jobs count toward the instance's `queued-jobs` limit (decision 0004 point 15).
@@ -77,7 +78,8 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 - `shade/test/features/queue/server/manifest.test.ts`: the queue capability's words and what asks again on an update;
   the manifest part `jobs` refused when it is no list or the capability names a job it does not have.
 - `shade/test/kernel/queue/consumer.test.ts`: retries, postponing, timeouts, concurrency, maintenance, acking only
-  after the record, a job that stopped its worker, a job given back at the stop deadline, a job its handler hands back, metrics.
+  after the record, a job that stopped its worker, a job given back at the stop deadline, a job its handler hands back,
+  a queue claimed only while its `claimsHere` says so, metrics.
 - `shade/kernel/coordination/contract.ts`: the queue port's contract (dedupe, delay, retry, postpone, release at once or after a delay, a claim that ran
   out counting as a try, a Redis restart), on the memory ports (`shade/test/kernel/coordination/leases.test.ts`) and on
   Redis (`apps/api/test/redis/driver.test.ts`, which also checks the dedupe key's renewal).

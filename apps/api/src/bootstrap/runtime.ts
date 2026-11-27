@@ -47,6 +47,7 @@ import { createLifecycle, type Lifecycle } from './lifecycle.ts'
 import { followChanges } from './follow.ts'
 import { loadInstalledAndDevPlugins, NO_PLUGINS_AT_START, type PluginEntry, type PluginsAtStart } from './plugin-loading.ts'
 import { createUntrustedSync, type ReloadCause, type UntrustedReloadStage } from './untrusted.ts'
+import { workerId } from './worker.ts'
 import { createThreadTasks } from '../threads/task-threads.ts'
 import { log } from '@shadestack/core/services'
 import { createErrorReporter } from '../error-reporting/sentry.ts'
@@ -258,7 +259,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     vault,
     get rebuild() {
-      rebuild ??= rebuildTriggerOrLog(() => createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system('rebuild') }))
+      // The rebuild lease (decision 0014 point 6): with more than one worker, only its holder's trigger builds the bursts
+      // the entries' events ask for. Asked on the worker only, where the events' deliveries run.
+      rebuild ??= rebuildTriggerOrLog(() => createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system('rebuild'), lease: { leases: runtime.redis.ports.leases, holder: workerId() } }))
       return rebuild
     },
     get tokenRequests() {
