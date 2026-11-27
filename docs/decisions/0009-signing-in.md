@@ -22,15 +22,15 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
 ## What it decides
 ### Signing in
 1. **Better Auth answers "who is this"; SHADE decides "what may they do".** Better Auth signs in **the team** and
-   **users** as two separate instances, with their own tables, cookies, signing keys and paths; a user account never
+   **accounts** as two separate instances, with their own tables, cookies, signing keys and paths; an account never
    reaches the admin. SHADE keeps its own roles, permissions (deny by default), custom roles, API tokens, the plugin
    and system actors and the audit log.
-   - **One user account per instance, kept by core.** Sign-in, its security, and privacy's export and erase are core's;
-     plugins never keep accounts of their own. A plugin declares roles for users and may keep a profile table keyed to
+   - **One account per instance, kept by core.** Sign-in, its security, and privacy's export and erase are core's;
+     plugins never keep accounts of their own. A plugin declares account roles and may keep a profile table keyed to
      the account.
    - **Actions and abilities never cross.** What team members may do are actions, checked by `can()` in the admin, the
-     admin API, tokens and services; what users may do are abilities, checked on user routes and by `inScope`. An
-     ability never passes `can()`, and an action never opens a user route.
+     admin API, tokens and services; what accounts may do are abilities, checked on account routes and by `inScope`. An
+     ability never passes `can()`, and an action never opens an account route.
 2. **The team** signs in on Better Auth's own tables; who a member is and may be (role, active, last sign-in) stays in
    SHADE's, and so do SHADE's one-time values (invitation, password and email-change links, the leave to add a
    passkey), never in Better Auth's. Ids are uuids; Better Auth's telemetry is off.
@@ -60,42 +60,42 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
      ([0006](0006-programs-and-shade-desk.md) point 2), downloading a backup ([0007](0007-postgres-and-redis.md) point
      10), exporting the instance ([0007](0007-postgres-and-redis.md) point 11) and exporting the audit log
      ([0018](0018-errors-alerts-and-security-testing.md) point 12).
-3. **Users** sign in on a second Better Auth instance, separate in every way: its own tables, cookie and signing key
-   (derived from `APP_SECRET`). It is never served over HTTP: the public role answers SHADE's own user API on a fixed
-   list, in the OpenAPI document, with SHADE's errors; no frontend speaks Better Auth's protocol. A user's session never
+3. **Accounts** sign in on a second Better Auth instance, separate in every way: its own tables, cookie and signing key
+   (derived from `APP_SECRET`). It is never served over HTTP: the public role answers SHADE's own account API on a fixed
+   list, in the OpenAPI document, with SHADE's errors; no frontend speaks Better Auth's protocol. An account's session never
    verifies as a team member's, also with the cookie renamed, and the other way round.
-   - The cookie belongs to the user address's host; only the operator may set it for that address's own domain (so a
+   - The cookie belongs to the account API address's host; only the operator may set it for that address's own domain (so a
      static host's island route on a subdomain gets it, [0016](0016-frontends-and-the-rendering-core.md)); never a
      domain Better Auth guesses, and never the static host's.
-   - Off until an admin switches user accounts on (switching on needs email); while off, the endpoints answer 404.
-   - Sign-up is open while accounts are on; signing in needs a confirmed address (point 8). Users reset a password by
-     email and delete their own account (a stale session needs the password). Admins list users, correct a name, resend
-     the confirmation, sign a user out, send a link to choose a password and delete an account on request; the audit
+   - Off until an admin switches accounts on (switching on needs email); while off, the endpoints answer 404.
+   - Sign-up is open while accounts are on; signing in needs a confirmed address (point 8). Accounts reset a password by
+     email and delete their own account (a stale session needs the password). Admins list accounts, correct a name, resend
+     the confirmation, sign an account out, send a link to choose a password and delete an account on request; the audit
      entry keeps no name or address.
-   - Emails go through the email service in the language of the page the user came from, else the site's default, and
-     lead back to that page (`/account` otherwise). A failed send is logged, never shown to the user.
+   - Emails go through the email service in the language of the page the account came from, else the site's default, and
+     lead back to that page (`/account` otherwise). A failed send is logged, never shown to the visitor.
    - The account pages are the site's own, built from the website plugin's starters and edited like any page. Their
      interactive parts reach the account only through the account action ([0015](0015-pages-are-typed-data.md)),
-     whose fixed steps call the user API and nothing else. An email link's token is read once, taken off the address
+     whose fixed steps call the account API and nothing else. An email link's token is read once, taken off the address
      bar and given only to its step, so no binding, state or page holds it; other frameworks get the same.
-   - CORS sends cookies for the Site URL's origin only, on the user accounts' routes and the plugins' user routes;
+   - CORS sends cookies for the Site URL's origin only, on the account routes and the plugins' account routes;
      every sign-in route refuses a request from another site, as the confirm route does.
 4. **Only reviewed parts of Better Auth**: its core (email and password, sessions, email confirmation, password reset),
    two-factor and passkeys. The team loads `two-factor`, `passkey` (from `@better-auth/passkey`, its
    `authentication.afterVerification` option for signing in again, point 2), `generic-oauth` (for point 10, loaded
    with no provider when none is set) and `shade-sign-in` (SHADE's own, auditing a sign-in once two-factor has
-   decided); users load none. `shade/test/features/team/server/auth.test.ts` lists both exactly.
+   decided); accounts load none. `shade/test/features/team/server/auth.test.ts` lists both exactly.
    - `oidc-provider`, `mcp` and `device-authorization` are never loaded nor imported (the same test). Should SHADE be
      an identity provider for a client's own apps, it uses Better Auth's OAuth 2.1 provider plugin, after its own
      decision and review; so does any other plugin (organisations, for one, would need
      `requireEmailVerificationOnInvitation: true`, GHSA-fmh4-wcc4-5jm3, which upgrading alone does not fix).
    - The core options the advisory check relied on are held by the same test, so switching one on is a reviewed change:
      no `socialProviders`, `session.cookieCache` or `secondaryStorage` (also now that every instance has Redis); no
-     `account.accountLinking` for users, and for the team only a provider's account linked by an address SHADE proved
+     `account.accountLinking` for accounts, and for the team only a provider's account linked by an address SHADE proved
      (point 10: no provider trusted by name, never another address, no provider tokens kept,
      `updateAccountOnSignIn: false`); no `user.changeEmail`; `rateLimit.storage` never the database.
    - Passkeys check the admin's own `origin`, never the request's, without promising user verification
-     (`userVerification` not `required`), one `passkey()` per team instance; the team has `disableSignUp`. Users have
+     (`userVerification` not `required`), one `passkey()` per team instance; the team has `disableSignUp`. Accounts have
      `requireEmailVerification`, `/verify-email` off with `beforeEmailVerification` refusing it,
      `autoSignInAfterVerification: false`, `onPasswordReset`, `revokeSessionsOnPasswordReset`, Better Auth's limiter
      off and the reset redirect `GET /reset-password/:token` refused by `hooks.before`.
@@ -128,7 +128,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
      newest last, and in the release notes: the date, the version, each advisory that covers it and why it does or
      does not touch SHADE. One that touches SHADE's parts holds the release until an upgrade or its workaround.
 7. **SHADE's own limits stay in front.** SHADE's rate limits on signing in and signing up run before Better Auth sees
-   the request, so a bypass in Better Auth's limiter doesn't open sign-in. Better Auth's limiter is off for users and
+   the request, so a bypass in Better Auth's limiter doesn't open sign-in. Better Auth's limiter is off for accounts and
    stays behind SHADE's for the team (in memory, on the passkey endpoints only, never in secondary storage).
    - Counted per address: IPv4 as it is, IPv6 by its /64, an IPv4-mapped IPv6 address as its IPv4 in either spelling,
      so one client never has two budgets. The endpoint is read as a router matches it (repeated slashes as one, any
@@ -136,22 +136,22 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
    - **Behind a static host** the address is the visitor's, not the host's, or every visitor would share one budget.
      The host's proxy names the visitor in a header, trusted only with the operator's proxy secret (at least 32
      characters, compared in constant time); without it, or with a wrong one, the headers are ignored. The forwarding
-     code reads the secret from the host's environment at runtime, sends it to the user API only and drops both headers
+     code reads the secret from the host's environment at runtime, sends it to the account API only and drops both headers
      when a visitor sends them; plugins never see it.
    - Each attempt is counted in one atomic step on Redis, so a burst never passes the limit (the flaw of
      GHSA-44jh-23m7-hpcf in Better Auth's database-backed limiter).
    - And per account, however many addresses ask, because a /48 holds 65,536 /64s: 20 sign-ins per 15 minutes. Reset
      links have a budget of their own (3 an hour), apart from sign-up and confirmation emails (3 an hour together), so
-     what anyone can request for any address never keeps the owner from choosing a password. For users SHADE's limiter
+     what anyone can request for any address never keeps the owner from choosing a password. For accounts SHADE's limiter
      is the only one, so such a request without an email address is refused before Better Auth sees it.
    - Accepted: anyone can use up one account's budget and keep its owner from signing in for a quarter hour, or from a
      reset link for up to an hour. It only delays: the attacker must keep asking, never gets the link, each refusal is
-     audited, and an admin can still send the owner a link to choose a password, which no user budget limits.
+     audited, and an admin can still send the owner a link to choose a password, which no account budget limits.
    - The counters live in Redis on the counters port ([0007](0007-postgres-and-redis.md) point 3), shared by every
      container; a restart resets them, and the per-account limits and the audit still hold. Sign-in fails closed: while
      Redis does not answer, every limited sign-in step is refused with 503 and recorded in the error log. Nobody signs
      in while Redis is down; that is the price of a limit nobody can switch off by taking Redis down.
-8. **A user's address is confirmed by its owner, not by a link.** Sign-up is open, so someone could sign up first with
+8. **An account's address is confirmed by its owner, not by a link.** Sign-up is open, so someone could sign up first with
    another person's address and a password of their own (pre-account hijacking) and, once it was confirmed, download
    everything kept for it (submissions, orders, bookings, also from before the account). A GET of a link proves
    nothing: a mail scanner opens it without the owner. So:
@@ -169,20 +169,20 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
      never served, and the account page takes a `?token=` off the address bar on load;
    - signing up with an address that has an account gets the same answer as a new one and sends the address a link to
      choose a password;
-   - an admin never confirms an address by hand, which would confirm whatever password the account has: the Users
+   - an admin never confirms an address by hand, which would confirm whatever password the account has: the Accounts
      screen sends a link to choose a password instead, and an admin's edit takes only the name and refuses the
      confirmed flag.
 
-   The data export asks only for a confirmed address, so only the owner gets one; user roles go only to confirmed
+   The data export asks only for a confirmed address, so only the owner gets one; account roles go only to confirmed
    accounts.
-9. **Password hashing has a limit.** The team and users share the process's places (2 by default; a hash takes about
-   128 MiB) but wait in lines of their own, and a freed place goes to the team's line first, so a flood of user sign-ins
+9. **Password hashing has a limit.** The team and accounts share the process's places (2 by default; a hash takes about
+   128 MiB) but wait in lines of their own, and a freed place goes to the team's line first, so a flood of account sign-ins
    never keeps a team member out for longer than one hash. Each line holds at most 50 and none waits longer than 10
    seconds; past either the request fails with 503 (in the error log), never as a wrong password. Hashes are SHADE's
    own scrypt format, plugged into Better Auth.
 10. **Team sign-in through the client's identity provider** (OpenID Connect; Dimitri, 14 November 2026, widened to three
     providers on 18–19 November 2026). An instance may let its team sign in with the client's own Microsoft Entra ID,
-    Google Workspace or Keycloak, through Better Auth's `generic-oauth` plugin on the team's instance only; users keep
+    Google Workspace or Keycloak, through Better Auth's `generic-oauth` plugin on the team's instance only; accounts keep
     their own sign-in (point 3). `@better-auth/sso` is not used: one client per instance means one tenant and a
     provider or two, so SAML, providers per organisation and routing by domain bring nothing.
     - 10.1. **The operator sets it in the environment**: a provider is on when its client id is set (Microsoft with the
@@ -222,7 +222,7 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
     Accounts sign in with email and password. How Better Auth is kept within bounds is [0010](0010-permissions.md).
 12. **Off until an admin switches them on** on the Accounts screen; switching on needs email, and while off the
     endpoints answer 404. Accounts confirm their address with the link's token and their password before they can sign
-    in ([0010](0010-permissions.md)); they reset a password by email, export their data (confirmed address only) and
+    in (point 8 of this record); they reset a password by email, export their data (confirmed address only) and
     delete their own account. Admins list accounts and delete one on request; the audit entry keeps no name or address.
 13. **Emails** (confirmation, reset, existing account) go out in the language of the page the account came from, else
     the site's default, through the email service ([0013](0013-capabilities-shade-gives-plugins.md)); a failed send is
