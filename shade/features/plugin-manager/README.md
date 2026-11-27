@@ -309,10 +309,10 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `/testing`, `/test-database` and `/contract` (`shade/plugin-sdk/package.json` `exports`); the website plugin's SDK
   (`@shadestack/plugin-website/sdk` and `/sdk/testing`: the tree and style builders, starter helpers, `NodeTree`,
   `TreeNode`, the binding types and `checkComponent`). In place of core's tables (`server.ts`): `teamMemberReference`,
-  `userReference`, `isSitePath`, `getPaymentById` (also in a transaction), `collectionReferences` (`media`),
+  `accountReference`, `isSitePath`, `getPaymentById` (also in a transaction), `collectionReferences` (`media`),
   `findDataSource`, `dataSourceParameterIssues`, `findMediaTypes`, the content services (`listEntries`, `getEntry`,
   `createEntry`, `saveEntry`, `publishEntry`, `unpublishEntry`, `deleteEntry`, `listMedia`, `getMedia`, `uploadMedia`),
-  `actAsPlugin`, `ownedBy`, `inScope` and `assignUserRole`; tests take `tables` and `pluginContext` from `/testing`.
+  `actAsPlugin`, `ownedBy`, `inScope` and `assignAccountRole`; tests take `tables` and `pluginContext` from `/testing`.
   `getPluginSettings` goes by `pluginOfContext`; core's own code uses `readPluginSettings` (`server/plugins.ts`), not
   in the SDK. `recordAudit` and `SYSTEM_ACTOR_ID` stay in the SDK; `audit_log.actor_plugin` names the plugin. The
   contract's kinds: each entry's exports, the manifest's parts (`manifest`) and the admin host's `ADMIN_HOST_IMPORTS`,
@@ -327,7 +327,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `adminFrames`, `accepts`, `plugins.plugin.switched`, a collection's `linkable` and `templates`, `threadTasks` and
   `runThreadTask`, `versionsAwaitingPublish`, `previewLinkFor`, a site part's `head` (`site/index.ts`, an Astro component
   in every page's `<head>` while the plugin is on), `crossOrigin: true` on a public route
-  (`Cross-Origin-Resource-Policy: cross-origin`), `callUserRoute` (`@shadestack/client/user`, `/api/v1/user/*`, the site
+  (`Cross-Origin-Resource-Policy: cross-origin`), `callAccountRoute` (`@shadestack/client/account`, `/api/v1/account/*`, the site
   context's `userApiUrl`); the json field's `fieldChecks` with `changes`, `jsonValueType`, `JsonValueType`, `data` in a
   check's context and `setCustomRoles` (testing); `AnswerType` (server, plain data); the error helpers (`notFound`,
   `forbidden`, `unauthorized`, `conflict`, `validation`) taking `{ key, params }` (`MessageKey`, `<plugin>.errors.…`,
@@ -363,7 +363,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `listBuildHooks`, `reportBuildHooks`, `BuildHookDelivery`, `BuildHookStatus`, `BuildReportStatus`,
   `ReportBuildHookInput`, `BuildHookBurst`, `BuildHookResult`; the website plugin); `svgToPng`; `definePluginCalls`
   and `callPlugin` (until a second pair); the keys `profile` (commerce) and a role's `default` (appointments) inside the
-  part `users`, which the notice doesn't name (it names whole parts) but the changelog lists; each admin pattern.
+  part `accounts`, which the notice doesn't name (it names whole parts) but the changelog lists; each admin pattern.
   Stable since 18 November 2026, the forms plugin the second user: `emailTemplates`, `composePluginEmail`,
   `PluginEmailTemplate`, `SpamCheckFields`, `isSpam` and `SPAM_CHECK_RATE_LIMIT`. The changelog lists them under
   "Experimental".

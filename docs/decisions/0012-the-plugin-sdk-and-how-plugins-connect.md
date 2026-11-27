@@ -109,7 +109,7 @@ owning a part of another.
       plugin requires is refused; switching on needs the required ones on first. Uninstalling names the plugins that
       build on it while they are off.
     - Versions are read as npm reads them, a pre-release before its release.
-    - `requires` is signed in the package; at start a manifest that differs from the signed list is left out. Installing
+    - `requires` is in the package, covered by its signature or approval hash; at start a manifest that differs from that list is left out. Installing
       checks it against what is installed, both ways.
 11. **`shares`: what a plugin offers the plugins that require it.**
     - Its own collections only, whose actions a requiring plugin's `uses` may list; anything else is refused at load and
@@ -117,7 +117,7 @@ owning a part of another.
       ([0011](0011-trusted-and-untrusted-plugins.md)) still holds.
     - At install, whose collection a grant names is settled by the plugin that declares or shares it, else by the
       namespace rule over every installed plugin.
-    - User roles whose abilities a requiring plugin may check ([0009](0009-signing-in.md)).
+    - Account roles (`shares.accountRoles`) whose abilities a requiring plugin may check ([0009](0009-signing-in.md)).
     - Any other key is refused. Both are capabilities on the consent, naming both plugins; an update that starts using
       a shared collection, or a provider that shares more, asks again.
 12. **Where a plugin appears in the admin.** The manifest's `admin` part, its screens compiled by `shade-plugin build`.
@@ -159,8 +159,8 @@ owning a part of another.
        until a different plugin's screen uses it (the same plugin's widget, or the admin's own field renderer, doesn't
        count); the contact panel list was stable from the start, since two plugins use it.
 17. **Where a package shows is on the consent, for information.** Admin places give no data access the admin code
-    didn't have, but a widget runs in every eligible team member's session. So the build writes the places into the
-    signed package, the consent lists them under "Where it shows in the admin" and marks new ones without asking, and at
+    didn't have, but a widget runs in every eligible team member's session. So the build writes the places into the package, covered by its signature or approval hash,
+    the consent lists them under "Where it shows in the admin" and marks new ones without asking, and at
     start a package that shows in more places than its list is left out ([0011](0011-trusted-and-untrusted-plugins.md)).
 18. **A package's stylesheet applies to its own markup only.** The build puts every rule under the plugin's root
     element, which wraps its pages, parts and overlays. Global names (keyframes, fonts, registered properties) must carry
@@ -170,7 +170,7 @@ owning a part of another.
 19. **The rest of the SDK's surface** serves [website:0001](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0001-website-editing-is-an-official-plugin.md) and others: the content API's part, paths
     and their moves, preview tokens, rebuild, save and publish checks, media users, admin frames, the plugin switch's
     event, the versions waiting to be published, a head part for site parts (in every page's head while the plugin is
-    on; a site part exports only its head), cross-origin public routes and the user API's client; the json field's checks ([0008](0008-content.md) point 6a); error helpers taking a message key under
+    on; a site part exports only its head), cross-origin public routes and the account API's client; the json field's checks ([0008](0008-content.md) point 6a); error helpers taking a message key under
     the plugin's own texts ([0003](0003-the-code-and-the-api.md) point 19); an SVG drawn as a PNG with the image library
     SHADE already runs, checked as an SVG upload is (experimental). Page shapes and the theme are the kit's and the website plugin's, not the SDK's.
     The testing names that went with the website may go before 0.1.0 (point 6).
@@ -252,9 +252,9 @@ owning a part of another.
 31. **What core keeps**, for any collection and any plugin: the json field, whose check the plugin keeping the site
     brings ([0015](0015-pages-are-typed-data.md) point 8); data sources ([0008](0008-content.md)); the paths registry,
     where entries with an address are and were last public, per language; preview tokens and links (the canvas protocol
-    is the editor's, [website:0002](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0002-editing-over-the-real-frontend.md)); the Site URL ([0016](0016-frontends-and-the-rendering-core.md)); user accounts,
+    is the editor's, [website:0002](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0002-editing-over-the-real-frontend.md)); the Site URL ([0016](0016-frontends-and-the-rendering-core.md)); accounts,
     consent, privacy, retention and media; the site data's own keys (the settings, the plugins that are on, consent,
-    outside sources, user accounts), in the SDK. **Core keeps no site structure** (Dimitri, 7
+    outside sources, accounts), in the SDK. **Core keeps no site structure** (Dimitri, 7
     November 2026): navigation and footer are the website plugin's, page shapes the kit's. **No editor engine**: core
     and the SDK import and depend on none of the editor's packages, and lint refuses it.
 32. **What core gives a plugin for this**, each through the SDK and in its contract:
