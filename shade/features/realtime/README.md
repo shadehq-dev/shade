@@ -26,6 +26,10 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   default `listenForChanges` (also in `@shadestack/render/island`). A frontend of its own listens with
   `text/event-stream` on the same route.
 - The plugin SDK's server entry exports `sendRealtimeUpdate`.
+- How a route names its topic (decision 0014 point 11): `realtime: request => 'order:<id>'` on a public or account `GET`
+  route; a client island's repeating call with `repeat.realtime` asks the route's address for `text/event-stream`, and
+  still asks every 30 seconds (`every`). An update is a `changed` event on the channel `realtime:<plugin>:<topic>`
+  between containers.
 
 ### Team members' screens
 
@@ -51,6 +55,33 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   schema per type, 20 a second, one handler at a time, pings, 30 minutes, a check every 15 seconds that the plugin, the
   feature, the user's session and ability still allow it) and `endSockets` (on shutdown). Wired in `apps/api/src/server.ts`
   for the roles that serve visitors.
+- The manifest part (decision 0014 point 15.1): `realtime: { sockets }` (was the part `sockets`), each socket with `path`,
+  `auth`, `rateLimit`, `messages`, `maxMessagesPerSecond`, `maxConnectionsPerAddress`, `topics` and `message`; its auth
+  `'public'`, `'account'` or `{ account: '<ability>' }`, the ability one of the plugin's own roles (a required plugin's
+  `<plugin>:<ability>` is not offered). Served at `/api/v1/account/<plugin>/…`; a consent line reads
+  `socket /rooms/:room (account: chat.talk)`.
+- The upgrade's checks in order (point 15.2), each with its answer: the socket, plugin, `realtime` feature and capability
+  (404); the page's `Origin` against the site's origin and Settings → Other frontends (403, none sent too); the rate
+  limits as an account route's (429); the `shade_account.*` cookie's account, its ability and the plugin's `topics`
+  (401, 403, or the plugin's own error); this address's open connections (429); the Redis subscriptions (503). The
+  `Sec-Fetch-Site: cross-site` check of account routes applies too.
+- Close codes (points 15.3 and 15.5, `SOCKET_CLOSE`): binary 1003; JSON that is not `{ type, data }` or whose data does
+  not fit 1007; an unknown type or too many messages a second 1008; a frame over 64 KB 1009; a handler's error other than
+  a `ShadeError` 1011 (the `ShadeError` goes back as an `error` message; the other to the error log, `scope: 'socket'`);
+  30 minutes up or the container stopping 1001; over 1 MB unsent 1013; the plugin, feature or capability off 4404; the
+  session or ability gone 4403.
+- Sending (point 15.4): `sendRealtimeMessage(ctx, topic, type, data)` (was `sendSocketMessage`), a topic being a room or
+  one account (`account:<id>`); the messages port's optional `data`, for these channels only, holds up to 66,000
+  characters. The handler runs per message as the plugin's own actor with `message.account` and its roles as they are
+  now (`forPlugin`, `bindRequestAccount`). In `inTransaction` it publishes once the transaction commits; without Redis
+  it fails with UNAVAILABLE before the change.
+- Metrics (point 15.5): `shade_socket_connections_open`, `shade_socket_closes_total{reason}` and
+  `shade_socket_messages_total{direction}`.
+- The islands (point 15.6): `@shadestack/render/island`, its socket code in a chunk of its own (`socket.ts`). The `socket`
+  state is `{ status, count, type }`, `status` one of `connecting`, `open`, `closed` or `failed`. `listenSocket` (a
+  `load` action) names the plugin, the socket's declared path (`/rooms/:room`, its `:params` by expressions) and the
+  state, with `then` (up to 4 actions); `sendSocket` sends `{ type, data }`. It does not reconnect after the closes
+  1000, 1003, 1007, 1008, 1009, 4403 and 4404, and ends on the island's `stop`.
 - `apps/api/src/routes/account.ts` sends an upgrade to `socketUpgrade`; `plugins.ts` shares `signedInAccount` and
   `requireAccountAbility` with it.
 - The switch: off, the realtime feature refuses upgrades (404) and closes open connections within 15 seconds (4404).

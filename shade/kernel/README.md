@@ -215,6 +215,43 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   and `{ error: { code: 'UNAVAILABLE', reason: 'open', retryAt } }`. A plugin's open breakers show on its health card
   and never change its badge.
 
+## Long-lived connections of a process (decision 0014 point 13)
+
+- **The declaration (13.1).** The `streams` option of the `network` capability: its type in
+  `kernel/plugins/capabilities/types.ts`, defined in `features/plugin-manager/server/capability-definitions.ts`, schema
+  `NetworkParamsSchema`, each entry a `StreamPattern` (`features/plugin-manager/shared/capabilities.ts`): `network: { streams: ['wss://stream.example.com',
+  'https://events.example.com', 'https://*.example.org'] }`.
+- **Opening one (13.2).** `ctx.connections.open(url, options)`. `Connections` is a port on `ServiceContext`
+  (`kernel/ports.ts`), set only on the context a process's thread makes for the plugin (`withProcessConnections`,
+  `features/plugin-manager/server/connections.ts`). `open` is async and resolves as the first attempt starts; a refusal
+  (FORBIDDEN in `connectionRefusal`'s words, counted in `plugin_refusals` as `capability.network`) throws there. Options:
+  `headers`, `protocols`, and the handlers `open`, `message`, `closed` and `failed`. The connection has `send` (WebSocket
+  only; false when not open) and `close()`.
+  - The address rules: `kernel/connections.ts` calls `checkedAddress` and `nodeSend` of `kernel/outbound.ts`, after the
+    plugin manager's verdict (`connectionVerdict`: declared host and protocol, default port).
+  - The WebSocket client is `ws`, imported in `apps/api` only (`apps/api/src/threads/websocket-client.ts`); the kernel
+    declares the port `WebSocketConnector` and the process thread passes the API's implementation to
+    `withProcessConnections`. It hands `ws` a TLS socket to the checked address (`createConnection`: no lookup of its
+    own), with `followRedirects: false`, `maxPayload` 1 MB and no compression.
+  - A stream is a `GET` read as it comes (`accept-encoding: identity`, status 200). The plugin's headers never include
+    `Host`, `Upgrade`, `Connection` or `Sec-WebSocket-*`. Without the port (the SDK's `runProcessOnce`) only streams open.
+- **Limits (13.3).** For a WebSocket the hold of a megabyte behind reaches the socket's `pause`; 10 seconds behind
+  closes it as `too-slow`, 2 minutes without data as `idle`, each with a `closed` event. The count of 8 is shared by the
+  threads of a plugin's processes on one worker: a `SharedArrayBuffer` with a slot per thread and the total after them,
+  raised by compare and swap only while below 8; the thread factory (`apps/api/src/threads/thread-factory.ts`) frees an
+  ended thread's slot (`freeConnectionSlot`).
+- **Reconnecting (13.4).** `ConnectionManager` in the thread; a refusal at an attempt ends with `failed` and
+  `willReconnect: false`. The thread posts every change of state to the `ProcessSupervisor`, which writes it to
+  `plugin_process_status.connections` (kind, scheme and host only, state, attempts, last error scrubbed); the Plugins
+  page lists them in `PluginProcessesTable.vue`. When the process's signal aborts, the thread closes every connection (a
+  close frame, the socket destroyed a second later) and refuses new ones, also one whose `open` was still checking its
+  address; a terminated thread takes its sockets with it, so a stop needs no more than the process's `stopTimeoutMs`.
+  The metrics registry is the API's, not a thread's, so connections are not counted there.
+- Tests: `shade/test/kernel/connections.test.ts` (refusals, internal and mixed answers, a literal address, a stream,
+  a redirect), `apps/api/test/threads/websocket-client.test.ts` (the checked address, too large, too slow, idle, the
+  hold reaching the socket, local and shared counts, an upgrade answered with a redirect) and
+  `shade/test/features/plugin-manager/server/connections.test.ts` (declared hosts and protocols).
+
 ## Background work: schedules, processes and thread tasks (decision 0013 points 10, 12, 13 and 21)
 
 Three parts of the kernel run background work, beside the plugin loader, since core's own schedules use them too:
