@@ -80,7 +80,7 @@ audience, and settled the one-liner, the description, the "Our approach" text an
    the dump and the export ([0002](0002-what-belongs-in-core.md) point 21.9); and which outside accounts are connected
    and how to connect each again (OAuth tokens are never exported, [0002](0002-what-belongs-in-core.md) point 9.9).
    With the licence (point 26) anyone can run and change the instance without RG Digital or any other provider: plain
-   TypeScript, a familiar layout, no licence keys and no outside service SHADE needs to run (point 10).
+   TypeScript, a familiar layout, no licence keys and no outside service SHADE needs to run (point 10). Any competent developer must be able to take an instance over.
 8. **Who it is for:** businesses and organisations, with the owner first: shops, practices and studios, but also clubs,
    foundations and verenigingen. Businesses are the main example, not the fence around it. Someone else usually sets
    SHADE up (a developer, an agency or a host), the second audience. The site and the docs' opening pages speak to the
