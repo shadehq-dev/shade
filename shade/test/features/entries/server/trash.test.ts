@@ -159,8 +159,12 @@ describe('the trash (decision 0008 point 14)', () => {
   })
 
   it('lets the AI move an entry of a collection that says aiDeletes to the trash, never restore or purge it (decision 0010 point 4)', async () => {
-    const ai = context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot' })
+    // Over its MCP token only: the plugin's own tool is the only way to it (decision 0010 point 4).
+    const ai = context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot', token: { kind: 'mcp', actions: [] } })
     const note = await createEntry(admin(), NOTES, { data: { title: 'Weg' } })
+    // An AI member's data token reaches the data API's delete: refused, as is the AI without its MCP token.
+    await expectCode(deleteEntry(context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot', token: { kind: 'data', actions: ['collections.entry-probe-notes.read', 'collections.entry-probe-notes.delete'] } }), NOTES, note.id), 'FORBIDDEN')
+    await expectCode(deleteEntry(context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot' }), NOTES, note.id), 'FORBIDDEN')
     await deleteEntry(ai, NOTES, note.id)
     expect(await auditActions(note.id)).toEqual(['collections.entry-probe-notes.trash'])
     // Out of the trash, or out of SHADE for good, stays a person's.

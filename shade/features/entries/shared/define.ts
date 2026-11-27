@@ -101,7 +101,8 @@ export interface CollectionConfig<
   /**
    * Lets the `ai` role hold this collection's `delete` (decision 0010 point 4 as amended on 27 November 2026), granted
    * in `access.ai` like any verb: for a plugin's own tools that delete through the entry service, never core's MCP
-   * collection tools. To the trash only: restoring and purging stay a person's, as does publishing. Default off.
+   * collection tools, and held over the AI member's MCP token only. To the trash only: restoring and purging stay a
+   * person's, as does publishing. Default off.
    */
   aiDeletes?: boolean
 

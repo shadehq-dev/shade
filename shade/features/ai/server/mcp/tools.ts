@@ -113,9 +113,9 @@ export const MCP_COLLECTION_VERBS = ['read', 'create', 'update'] as const
 /**
  * Whether MCP may never reach `action`, whatever the ai role's grants become: what an AI team member may never hold
  * (`CEILINGS.ai`: the `admin` and `never-ai` classes, decision 0010 point 4), which includes publishing and deleting
- * any collection's entries (but for the delete of a collection that says `aiDeletes`, to the trash only), uploads,
- * settings, rebuilds and releases.
+ * any collection's entries (but for the delete of a collection that says `aiDeletes`, which the AI's MCP token holds, to
+ * the trash only), uploads, settings, rebuilds and releases.
  */
 export function isMcpForbidden(action: string): boolean {
-  return !mayHold('ai', action)
+  return !mayHold('ai', action, true)
 }

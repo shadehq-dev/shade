@@ -40,23 +40,28 @@ describe('ai role', () => {
     }
   })
 
-  it('deletes only from a collection whose definition lets it (aiDeletes), and never publishes (Dimitri, 27 November 2026)', () => {
+  it('deletes only from a collection whose definition lets it (aiDeletes), only over its MCP token, and never publishes (Dimitri, 27 November 2026)', () => {
     registerCollectionActions([
       { slug: 'parts', aiDeletes: true, access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'update', 'delete'] } },
       { slug: 'posts', access: { editor: ['read', 'create', 'update', 'publish', 'delete'] } }
     ] as never)
     try {
-      // The opt-in lifts `never-ai` from that collection's delete alone.
-      expect(classesOf('collections.parts.delete')).toEqual([])
-      expect(mayHold('ai', 'collections.parts.delete')).toBe(true)
-      expect(can(ai, 'collections.parts.delete' as Action)).toBe(true)
-      expect(mayHold('ai', 'collections.parts.publish')).toBe(false)
-      // Another collection keeps it, and can't grant it.
-      expect(mayHold('ai', 'collections.posts.delete')).toBe(false)
+      const overMcp = { ...ai, token: { kind: 'mcp' as const, actions: [] } }
+      const dataToken = { ...ai, token: { kind: 'data' as const, actions: dataTokenActions({ parts: 'write' as const }) } }
+      // The delete keeps `never-ai`; the opt-in lifts it for the AI member's MCP token alone, where the plugin's own
+      // tool is the only way to it (decision 0010 point 4).
+      expect(classesOf('collections.parts.delete')).toEqual(['never-ai'])
+      expect(can(overMcp, 'collections.parts.delete' as Action)).toBe(true)
+      expect(can(ai, 'collections.parts.delete' as Action)).toBe(false)
+      expect(can(dataToken, 'collections.parts.delete' as Action)).toBe(false)
+      expect(mayHold('ai', 'collections.parts.delete')).toBe(false)
+      expect(can(overMcp, 'collections.parts.publish' as Action)).toBe(false)
+      // Another collection keeps it over MCP too, and can't grant it.
+      expect(can(overMcp, 'collections.posts.delete' as Action)).toBe(false)
       expect(() => registerCollectionActions([{ slug: 'notes', access: { ai: ['delete'] } }] as never)).toThrow(/ai/)
       // A collection's classes still apply to its delete.
-      registerCollectionActions([{ slug: 'private', aiDeletes: true, classes: ['never-plugin'] }] as never)
-      expect(classesOf('collections.private.delete')).toEqual(['never-plugin'])
+      registerCollectionActions([{ slug: 'private', aiDeletes: true, classes: ['admin'], access: { editor: [] } }] as never)
+      expect(can({ ...overMcp }, 'collections.private.delete' as Action)).toBe(false)
     } finally {
       resetPermissions()
     }

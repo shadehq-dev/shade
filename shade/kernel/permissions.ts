@@ -90,9 +90,9 @@ export const CEILINGS: Readonly<Record<Holder, readonly ActionClass[]>> = {
 const COLLECTION_ACTION = /^collections\.([a-z][a-z0-9-]*)\.(read|create|update|publish|delete)$/
 
 /**
- * What every collection's verb carries (decision 0010 point 4): nobody but a person publishes or deletes entries, but
- * for moving to the trash the entries of a collection that says `aiDeletes` (`aiDeletable`; restoring and purging stay
- * a person's, `features/entries/server/trash.ts`).
+ * What every collection's verb carries (decision 0010 point 4): nobody but a person publishes or deletes entries. The
+ * one exception is decided per call, not here: the AI's MCP token moving to the trash the entries of a collection that
+ * says `aiDeletes` (`liftedOverMcp`; restoring and purging stay a person's, `features/entries/server/trash.ts`).
  */
 const COLLECTION_VERB_CLASSES: Readonly<Record<string, readonly ActionClass[]>> = { publish: ['never-ai'], delete: ['never-ai'] }
 
@@ -100,10 +100,19 @@ const COLLECTION_VERB_CLASSES: Readonly<Record<string, readonly ActionClass[]>> 
 const collectionClasses = new Map<string, readonly ActionClass[]>()
 
 /**
- * The collections whose definition lets the `ai` role delete their entries (`aiDeletes`, decision 0010 point 4 as
- * amended on 27 November 2026): their `delete` doesn't carry `never-ai`. Publishing always does.
+ * The collections whose definition lets the AI delete their entries (`aiDeletes`, decision 0010 point 4 as amended on
+ * 27 November 2026): over the AI member's MCP token only, where the plugin's own tool is the way to it, their `delete`'s
+ * `never-ai` is lifted (`liftedOverMcp`). On every other route (a data token, the admin's API) it holds. Publishing's
+ * always does.
  */
 const aiDeletable = new Set<string>()
+
+/** Whether `cls` of `action` is lifted for `holder` over the AI's MCP token: `never-ai` on an `aiDeletes` collection's delete. */
+function liftedOverMcp(holder: Holder, action: string, cls: ActionClass): boolean {
+  if (holder !== 'ai' || cls !== 'never-ai') return false
+  const collection = COLLECTION_ACTION.exec(action)
+  return !!collection && collection[2] === 'delete' && aiDeletable.has(collection[1]!)
+}
 
 /** The classes of the registered plugins' actions (`permissions.actions`), by action. */
 const pluginClasses = new Map<string, readonly ActionClass[]>()
@@ -117,24 +126,22 @@ export function classesOf(action: string): readonly ActionClass[] {
   if (Object.hasOwn(CORE_ACTION_CLASSES, action)) return CORE_ACTION_CLASSES[action as CoreAction]
   if (isStep(action)) return CORE_STEPS[action]
   const collection = COLLECTION_ACTION.exec(action)
-  if (collection) {
-    const slug = collection[1]!
-    const verb = collection[2]!
-    const own = verb === 'delete' && aiDeletable.has(slug) ? [] : COLLECTION_VERB_CLASSES[verb] ?? []
-    return [...own, ...collectionClasses.get(slug) ?? []]
-  }
+  if (collection) return [...COLLECTION_VERB_CLASSES[collection[2]!] ?? [], ...collectionClasses.get(collection[1]!) ?? []]
   return pluginClasses.get(action) ?? []
 }
 
 /** The class that keeps `action` from `holder` (`CEILINGS`), or null when the ceiling allows it. */
-export function ceilingOf(holder: Holder, action: string): ActionClass | null {
+export function ceilingOf(holder: Holder, action: string, overMcp = false): ActionClass | null {
   const refused = CEILINGS[holder]
-  return classesOf(action).find(cls => refused.includes(cls)) ?? null
+  return classesOf(action).find(cls => refused.includes(cls) && !(overMcp && liftedOverMcp(holder, action, cls))) ?? null
 }
 
-/** Whether `holder` may ever hold `action` (`ceilingOf`); grants decide whether it does. */
-export function mayHold(holder: Holder, action: string): boolean {
-  return ceilingOf(holder, action) === null
+/**
+ * Whether `holder` may ever hold `action` (`ceilingOf`); grants decide whether it does. With `overMcp`, as the AI's MCP
+ * token holds it (`liftedOverMcp`).
+ */
+export function mayHold(holder: Holder, action: string, overMcp = false): boolean {
+  return ceilingOf(holder, action, overMcp) === null
 }
 
 /** What is wrong with an action's classes as a manifest declares them, or null: a list of known classes. */
@@ -234,7 +241,9 @@ export function registerActions<N extends string>(
     if (role === 'admin') continue
     for (const action of list) {
       if (!registered.has(action) && !own.has(action)) throw new Error(`Cannot grant unregistered action "${action}"`)
-      const refused = (own.get(action) ?? classesOf(action)).find(cls => CEILINGS[GRANTABLE_HOLDER[role]].includes(cls))
+      // An `aiDeletes` collection's delete may be granted to `ai`: it is held over the AI's MCP token only (`decide`).
+      const holder = GRANTABLE_HOLDER[role]
+      const refused = (own.get(action) ?? classesOf(action)).find(cls => CEILINGS[holder].includes(cls) && !liftedOverMcp(holder, action, cls))
       if (refused) throw new Error(`Cannot grant "${action}" to the ${role} role: it is ${refused}`)
     }
   }
@@ -618,8 +627,10 @@ function holds(actor: DecidingActor, action: string): boolean {
 export function decide(actor: DecidingActor, action: string, target?: DecideTarget): Decision {
   if (!isAvailable(action)) return { allowed: false, reason: 'switched-off' }
   if (!registered.has(action) && !isStep(action)) return { allowed: false, reason: 'not-granted' }
+  // The AI's MCP token is where an `aiDeletes` collection's delete is lifted (decision 0010 point 4).
+  const overMcp = actor.token?.kind === 'mcp'
   for (const holder of holdersOf(actor)) {
-    const refused = ceilingOf(holder, action)
+    const refused = ceilingOf(holder, action, overMcp)
     if (refused) return { allowed: false, reason: 'ceiling', class: refused }
   }
   if (!holds(actor, action)) return { allowed: false, reason: 'not-granted' }
