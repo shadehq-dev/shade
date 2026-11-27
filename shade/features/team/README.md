@@ -147,7 +147,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   and a second factor, 5 tries in 15 minutes per admin; a five-minute ticket bound to the admin, the session, the kind
   and the options, used once); `startTakeData` (the ticket taken, a lease per kind for one at a time, five a day per kind,
   then the producer's `prepare`, the audit entry `data.taken` with `kind`, `bytes`, `ipHash` and the producer's own
-  fields, and the email to every admin in the producer's template, all before the first byte; the lease and what the
+  fields, and the email to every active admin in the producer's template, in their own language with the site's name, all before the first byte; the lease and what the
   producer holds are given back when the body ends, fails or is dropped; what it holds is kept for five minutes);
   `takeDataResult` (what the copy holds, for the admin and session that started it). Confirming and starting refuse with CONFLICT
   (`team.takeData.errors.emailNotSetUp`) until email is set up. Shared inputs `shared/take-data.ts`
@@ -744,7 +744,7 @@ touches the parts SHADE uses, so SHADE took 1.7.14 first.
 | GHSA-q747-mqgr-4gh7 (high) | The phone number plugin saves a number before it is verified; phone codes share a namespace | 1.7.16 | **Covers it**, but only with the phone number plugin: not used (point 4) |
 | GHSA-fvxx-76fc-893x | Revoked sessions stay valid with secondary storage, or with the cookie cache on passkey registration and two-factor enrolment | 1.7.16 | **Covers it** (`better-auth`, `@better-auth/passkey`), but only with `secondaryStorage` or `session.cookieCache`: neither is on, held by the core options test. A revoked session is gone from Postgres and every request reads it there |
 | GHSA-gv75-j3v8-3crm (low) | Passkeys checked against the request's origin, and `userVerification: "required"` not enforced | 1.7.16 | **Covers it**, but not SHADE's case: the team's passkeys set `origin` to the admin's own (`SHADE_ADMIN_URL`), which 1.7.14 uses before the request's, and keep the default `preferred`. Held by the core options test |
-| GHSA-hwq2-v29r-p69r | Email change links stay valid after the old address changes hands | 1.7.16 | **Covers it**, but only with `user.changeEmail`: off for the team and accounts, held by the core options test. SHADE's confirmation refuses a change link (`confirmUserAddress`) and needs the account's password | <!-- words-ok: Better Auth's own user option -->
+| GHSA-hwq2-v29r-p69r | Email change links stay valid after the old address changes hands | 1.7.16 | **Covers it**, but only with `user: { changeEmail }`: off for the team and accounts, held by the core options test. SHADE's confirmation refuses a change link (`confirmUserAddress`) and needs the account's password |
 | GHSA-2f9c-7xj7-gh55 | The email OTP plugin's attempt limit can be raced; change codes loosely bound; lookups on accent-insensitive collations | 1.7.16 | **Covers it**, but only with the `emailOTP()` plugin: not used. Postgres compares addresses exactly, and a reset email goes to the account's own address |
 | GHSA-9hm7-xhfp-cx58 | OAuth sign-in reads a string `email_verified` of `"false"` as verified | 1.7.16 | **Covers it**, but only with social or generic OAuth sign-in: none (`socialProviders`, held by the test) |
 | GHSA-c85h-5mrr-mgx4 | Organisation admins invite an owner with a padded role name | 1.7.16 | **Covers it**, but only with the organisation plugin: not used |
