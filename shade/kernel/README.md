@@ -1,10 +1,49 @@
-# Kernel: Redis behind the ports, logs, traces, metrics, circuit breakers and names
+# Kernel: permissions, Redis behind the ports, logs, traces, metrics, circuit breakers and names
 
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
-`kernel/db/migrations/README.md`; this page holds what decision 0007 points 2, 3, 6 and 13 and decision 0018 points
-11 and 13 decide, as built, the numbers of the background work of decision 0013 points 10, 12, 13 and 21, and the
-names SHADE's code and runtime use (decision 0001 point 27).
+`kernel/db/migrations/README.md`; this page holds what decision 0010 (permissions), decision 0007 points 2, 3, 6 and
+13 and decision 0018 points 11 and 13 decide, as built, the numbers of the background work of decision 0013 points
+10, 12, 13 and 21, and the names SHADE's code and runtime use (decision 0001 point 27).
+
+## Permissions (decision 0010)
+
+Roles, custom roles, plugin roles, groups, member runs and API tokens are in `../features/team/README.md`; field rules
+and entry limits as the entries apply them in `../features/entries/README.md`; account roles in
+`../features/accounts/README.md`. What the kernel itself holds:
+
+- **Principals and roles (points 1 and 12).** `shade/kernel/actor.ts`: `TeamRole` (`admin`, `editor`, `ai`, the
+  database enum `role`) and `Role`, which adds `plugin`, `system` and `program`, roles no team account can have (the
+  team's schemas take `TeamRole`); `pluginActor` (`plugin:<name>`), `systemActor` and `programActor`. The ceilings'
+  holders are `Holder` in `permissions.ts`: `admin`, `member`, `ai`, `token`, `plugin`, `program`, `system`.
+- **Classes and ceilings (point 4).** `ACTION_CLASSES` and `CORE_ACTION_CLASSES` (`kernel/actions.ts`): every core
+  action with its classes, so a new core action fails to compile until they are decided; the actions of class `admin`
+  are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14). A
+  collection's classes come from its verb (publish and delete are `never-ai`) and its definition's `classes`; a
+  plugin's from `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load without them. `CEILINGS`
+  (`kernel/permissions.ts`) is the table of what each holder may never hold; a token is checked as itself and as its
+  member's role.
+- **Steps (point 4).** `CORE_STEPS` (`kernel/actions.ts`, `isStep`): `team.sign-in` (never the AI),
+  `team.sign-in.without-provider` (admins), `content.preview.make` (a person signed in, never the AI or a token),
+  `ai.changes.revert` and `media.edit` (never the AI). Not registered actions: no role, token or `uses` grants them.
+- **One decision (point 7).** `decide(actor, action, target?)` in `kernel/permissions.ts` answers `allowed` or a
+  `Refusal`, checked in order: `switched-off` (`isAvailable`, `kernel/plugins/switch.ts`), `ceiling`, `not-granted`,
+  `condition`. `can`, `assertCan` and `canOnEntry` (the entry as target) wrap it; `assertSignedIn` and `assertInPerson`
+  refuse the system and tokens. Maintenance is the request's check before any service (`allowTeamMember`,
+  `../features/settings/README.md`). The refusal's reason reaches the audit (`refusal.permission`) and the Roles screen's
+  `explainPermission`.
+- **Tokens (point 5).** `TOKEN_PRESETS` (surfaces and own set per kind), `dataTokenActions(grants)` and
+  `isDataTokenCollection` (no collection that is `linkable`, the site's pages, for a data token) in `permissions.ts`.
+- **Conditions (points 2, 8, 18 and 19).** `fieldRulesOf`, `entryLimitOf`, `roleView` and `roleGrants` in
+  `permissions.ts`; the SDK's `conditionsOf(ctx, action)` (`plugin-sdk/server.ts`, experimental) returns the
+  `entries` condition as a filter for a plugin's own tables.
+- **The system (point 16).** `SYSTEM_ACTIONS` (`permissions.ts`: `content.read`, `media.read`, `settings.read`,
+  `settings.update`, `errors.read`, `plugins.read`, `plugins.manage`, `email.send`) and reading every collection, never
+  writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
+  `system: <name>` (`system: content-delivery.build-hooks.sweep`, `system: retention`); over a plugin's context it is
+  no plugin's (`pluginOfContext` answers null). A new background job adds what it needs to `SYSTEM_ACTIONS` in the
+  same change.
+- **MCP's ceiling (point 15).** `isMcpForbidden` (`../features/ai/README.md`) reads `CEILINGS.ai`.
 
 ## Redis behind the ports (decision 0007 points 2, 3 and 6)
 
@@ -257,6 +296,9 @@ of their names, so they are not confused with the worker container role or worke
 
 ## Tests
 
+- `shade/test/kernel/permissions.test.ts` — the classes, ceilings, steps, presets, conditions and the system role;
+  `shade/test/contract/service-access.test.ts` (`service-principals.ts`) — every service against every principal and
+  token kind; `shade/test/kernel/context.test.ts` — `systemContext`.
 - `apps/api/test/http/middleware/request-log.test.ts` — request ids, `traceparent`, nothing personal in any span or log
   record; `shade/test/kernel/scrub.test.ts`; `shade/test/kernel/metrics.test.ts`; `apps/api/test/metrics/server.test.ts`;
   `apps/api/test/config.test.ts`; `apps/api/test/error-reporting/sentry.test.ts`.
