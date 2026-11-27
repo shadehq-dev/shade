@@ -1,6 +1,6 @@
 # 0014 — One event bus, and realtime
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except live updates on team members' screens (point 11), listeners in untrusted plugins (point 12) and the islands' action and state for a socket (point 15.6). The event bus (points 1 to 9) was built in batch P2b, 16 November 2026, its forms and payments adapters on 18 November 2026. How it is built: `shade/features/events/README.md`, `shade/features/webhooks/README.md`, `shade/features/realtime/README.md`, `shade/features/presence/README.md`, `shade/features/content-delivery/README.md`, `shade/features/plugin-manager/README.md` and `shade/kernel/README.md` ("Long-lived connections of a process"). Changes: [history](history/0014.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except live updates on team members' screens (point 11), listeners in untrusted plugins (point 12) and the islands' action and state for a socket (point 15.6). The event bus (points 1 to 9) was built on 16 November 2026, its forms and payments adapters on 18 November 2026. How it is built: `shade/features/events/README.md`, `shade/features/webhooks/README.md`, `shade/features/realtime/README.md`, `shade/features/presence/README.md`, `shade/features/content-delivery/README.md`, `shade/features/plugin-manager/README.md` and `shade/kernel/README.md` ("Long-lived connections of a process"). Changes: [history](history/0014.md).
 
 ## Context
 On 15 November 2026 "something happened" travelled on nine separate fan-outs (core's entry events, plugin hooks, hooks
@@ -16,7 +16,7 @@ webhooks at all.
    principal of [0010](0010-permissions.md) point 1), its request and its data. The name is
    `<source>.<thing>.<verb>` (`entries.entry.published`, `commerce.order.paid`), the source a core feature or plugin,
    and the id is the idempotency key for every subscriber.
-2. **A catalog of events.** Every event is declared once, where its source lives (a core feature beside its code, a
+2. **A catalogue of events.** Every event is declared once, where its source lives (a core feature beside its code, a
    plugin in its manifest part `emits`, which replaced the `webhooks` capability's event map): its data's schema and
    the **views** it offers: `full` (core and trusted plugins), `ids` (untrusted plugins: subject and ids only) and
    `external` (webhooks: a declared public shape; personal data only when the event says so and the endpoint is shown
@@ -45,7 +45,7 @@ webhooks at all.
 5. **Subscriptions.** Core features subscribe in code: search, path moves and review withdrawal durably, cache tag
    clearing and team presence immediately; the kernel's own core events are gone.
    Plugins subscribe in the manifest part `on`, with the capability `subscribe` (its consent lines are the events it
-   hears), which takes core events too: the nine hooks became subscriptions to catalog events, and a plugin hears
+   hears), which takes core events too: the nine hooks became subscriptions to catalogue events, and a plugin hears
    them in `on` only. Three names, one job each: `emits` declares a plugin's events, `on` hears them, `subscribe`
    allows hearing them; the word `events` left the manifest. A durable plugin subscription runs as the plugin's own
    principal, with who caused it in its context; what the caller could do no longer travels with it, so a plugin that
@@ -53,7 +53,7 @@ webhooks at all.
    plugin or feature is off; durable deliveries of a switched-off plugin wait instead of being dropped.
 6. **The other paths become adapters:**
    - **Plugin hooks and `on`**: plugin subscriptions (point 5).
-   - **Untrusted plugins**: subscriptions delivered to the sandbox with the `ids` view, durable, and for any catalog
+   - **Untrusted plugins**: subscriptions delivered to the sandbox with the `ids` view, durable, and for any catalogue
      event their capabilities allow, not four.
    - **Outgoing webhooks**: an external subscriber per endpoint with the `external` view, keeping Standard Webhooks
      signing, the delivery log and resend. Core events with an `external` view (an entry published) can now be sent
@@ -62,10 +62,10 @@ webhooks at all.
      plugin's direct realtime updates and socket messages stay for what is not an event.
    - **The rebuild trigger**: a durable subscriber to the publishing events with its debounce, so a request that dies
      after publishing still rebuilds.
-   - **0002's extension point D5**: a finished build and a deleted media file are catalog events; purge subscribes to
+   - **0002's extension point D5**: a finished build and a deleted media file are catalogue events; purge subscribes to
      them, and plugins can too. The deleted-files listener went.
-   - **Form submissions** (built 18 November 2026, batch E3a; decided with Dimitri) and **payments' status** (built
-     with E2, 18 November 2026): the forms plugin emits one event per submission, and a subscriber filters on the
+   - **Form submissions** (built 18 November 2026; decided with Dimitri) and **payments' status** (built
+     18 November 2026): the forms plugin emits one event per submission, and a subscriber filters on the
      form's key itself; an admin's per-form connection, resend and per-form webhook consent are not rebuilt and wait
      until after 0.1.0, and core has no form deliveries. The payments plugin emits an event per status and per refund
      in the webhook's transaction, and commerce subscribes durably in `on`, keeping to its own payments by the
@@ -84,7 +84,7 @@ webhooks at all.
    Payments emits status events; forms emits submissions (each subscriber filters on the form's key); editorial
    subscribes to entry events (translation state, review withdrawal) and emits its own; import emits one event per
    finished import.
-10. **Form submissions for plugins are an event** (decided with Dimitri, 18 November 2026; built in batch E3a; it
+10. **Form submissions for plugins are an event** (decided with Dimitri, 18 November 2026; built the same day; it
     replaced the capability `forms` and the form's submission handler). The forms plugin emits one event per
     submission, with the form (id, key, version), the language, the answers and the consent. A plugin hears it in `on`
     (point 6) and filters on the form's key itself; the delivery, its retries and its health card are the event bus's
@@ -96,7 +96,7 @@ webhooks at all.
     2026, [0002](0002-what-belongs-in-core.md) point 9.1): the updates channel of the `realtime` capability,
     server-sent events that tell the pages keeping a route's answer that it changed, so they ask again. Its other
     channel is a trusted plugin's sockets (point 15).
-    - A public or user `GET` route that says what it answers names its answer's topic. A page that keeps the answer
+    - A public or account `GET` route that says what it answers names its answer's topic. A page that keeps the answer
       asks the route's own address for an event stream, and the API runs the route as for any call (its rate limit,
       auth and handler) before it opens the stream, so only whoever may read the answer listens.
     - The plugin sends an update after its change committed; an update says only "ask again", never what changed, so
@@ -127,7 +127,7 @@ webhooks at all.
     - **12.1 A plugin's declared webhook events are its events for other plugins too.** The `webhooks` capability's
       `events` (0013 point 16) already names each event with what it means; a separate declaration would only repeat
       it. A plugin with events but no addresses on the Webhooks screen still has listeners.
-    - **12.2 A plugin listens with `on`**, a manifest part keyed by a catalog event's full name (core's events too,
+    - **12.2 A plugin listens with `on`**, a manifest part keyed by a catalogue event's full name (core's events too,
       point 5), never the plugin's own, each with its handler and delivery. It needs the capability `subscribe`, whose
       lines are the events it hears ("hears commerce.order.paid"), so the consent says what it learns of another
       plugin's changes; a new event asks again. It may be optional. Trusted plugins only.
@@ -182,7 +182,7 @@ webhooks at all.
       in a language of its own, and a trusted plugin reaches it with `callProgram` (its `programs` capability). A
       client system that needs another protocol or a private network (an ERP over a VPN, SOAP inside the client's
       network) needs a decision of its own, on shade-programs' egress, not this capability.
-14. **Form submissions reach a plugin as an event, not a capability.** (Built 18 November 2026, batch E3a; decided with
+14. **Form submissions reach a plugin as an event, not a capability.** (Built 18 November 2026; decided with
     Dimitri the same day, replacing the `forms` capability and the admin's per-form connection.) Forms left core for the
     forms plugin, which sends one event per submission (point 10); a plugin that wants submissions subscribes in `on`
     and filters on the form's key itself (point 6). There is no `forms` capability, no submission handler and no
@@ -229,7 +229,7 @@ webhooks at all.
       answer a ping (every 25 seconds) is cut, and one with over 1 MB unsent is closed. Connections, closes and messages
       are metrics ([0018](0018-errors-alerts-and-security-testing.md) point 11). A renewed session cookie is not passed
       on in the upgrade's answer.
-    - 15.6. **The islands' actions and state** (built, batch C13 of [0002](0002-what-belongs-in-core.md), 17 November
+    - 15.6. **The islands' actions and state** (built under [0002](0002-what-belongs-in-core.md), 17 November
       2026, experimental until a second, different plugin gives islands a socket; appointments' Free times, live is the
       first account): the website plugin's engine, not core's ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)),
       its code loaded only by a page whose island listens.
