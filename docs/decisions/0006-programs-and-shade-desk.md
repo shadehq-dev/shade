@@ -16,7 +16,7 @@ where Shade Desk belongs.
    plugin never starts a container itself. The `sideContainer` capability and its orchestrator adapters were never
    built and are dropped: two ways to run the same thing.
 2. **A host for client code: `shade-programs`.** Programs ("client programs"; called client services until
-   15 November 2026, [0002](0002-what-belongs-in-core.md), batch A5) are for code in other languages, long-running work and
+   15 November 2026, [0002](0002-what-belongs-in-core.md)) are for code in other languages, long-running work and
    anything that needs its own ports. TypeScript plugins, trusted or untrusted, stay the way to extend SHADE itself in
    small steps: routes, hooks, admin pages, starter components. A client's project may use both. The repository and
    its image are `shade-programs` (Dimitri, 16 November 2026, after the programs rename; `shade-services` from

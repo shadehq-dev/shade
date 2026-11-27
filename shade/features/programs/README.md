@@ -74,6 +74,15 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - `shade/features/programs/server/memory-host.ts`: `memoryProgramHost()`, a host in memory for tests (with the
   tokens starts brought, log lines and samples). The plugin SDK's testing entry builds `fakeProgramHost(db, answers)`
   on it: each named program approved in the test database and running, answering what the test's function returns.
+- What shade-programs (the host, its own repository) does for these, as decided in 0006 point 2:
+  - A declaration pins its image by digest, `<image>@sha256:…`; the host pulls that digest, checks Docker holds exactly
+    it, scans it with Trivy and runs it. SHADE registers every approved program with `trusted: true`; the host's
+    `trusted: false` programs run under gVisor and are refused where Docker lacks it.
+  - SHADE's sanctioned call is the host's `POST /v1/programs/:name/call` (`callProgram` above), only to a running
+    program, a declared port and a path only.
+  - The host keeps the token a start brought in its state file (mode 0600, in a folder of mode 0700) and passes it to
+    the container; logs, metrics and each egress decision and call are kept for `SHADE_PROGRAMS_KEEP_DAYS` (14 days by
+    default).
 - The port, in the kernel (`kernel/ports.ts`): `ProgramHost` (`list`, `register`, `start(name, token)`, `stop`,
   `remove`, `logs`, `metrics`, `call`, `personalData`), `HostedProgram`, `ProgramMetricSample`, `ProgramHostCall`, `ProgramHostAnswer`, `PersonalDataSubject`, `ProgramHostError`
   with its codes; `ctx.programHost` (`kernel/context.ts`).
