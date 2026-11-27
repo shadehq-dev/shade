@@ -50,8 +50,36 @@ never paid after 90 days, never a paid or pending one).
 
 Facts the guide used to give, kept here for developers.
 
-- The schedule runs as the job `retention.purge`, every hour on the worker container role, one run at a time across
-  workers. Each kind is cleaned up in its own transaction; a kind that fails is logged and the others still run.
+- The schedule runs as the job `retention.purge`, every hour on the worker container role (and `all`, never `admin`),
+  one run at a time across workers. Each kind is cleaned up in its own transaction; a kind that fails is logged and the others still run.
   `previewPurge` (*Check what goes*) runs every kind's purge in a transaction that is rolled back, so counts are exact
   and nothing is deleted; *Clean up now* is the same `purgeExpired` as the job, audited as the admin. The job's audit
   entries are made by the system actor, named `retention.purge`, via `cli`.
+- Changing a period needs `settings.update` (Settings, *Data retention*); a fixed kind can't be changed.
+- The kinds decision 0017 point 4 names, with their default and minimum in days (a plugin's keys carry its name):
+
+  | Kind (key) | Default | Minimum | Counted from |
+  | --- | --- | --- | --- |
+  | Email log (`email-log`) | 90 | 7 | sending |
+  | Blocked email addresses (`email-suppressions`, decision 0013 point 22.7) | 365 | 30 | the last bounce or complaint |
+  | Form submissions (plugin `forms.submissions`) | 365 | 30 | sending |
+  | Audit log (`audit-log`), failed sign-ins included | 730 | 180 | the entry |
+  | Error log (`error-log`), with its counts per hour, the refusals and the alerts | 30 | 7 | last seen |
+  | Old versions of entries (`versions`), never the latest or the published one | 730 | 30 | the version |
+  | Paid payments (plugin `payments.paid`) | 2557 (7 years) | 2557 | the payment |
+  | Unpaid payments (plugin `payments.unpaid`) | 90 | 30 | the payment |
+  | Notifications (`notifications`), never one still waiting or sending | 30 | 7 | the time it was due |
+  | Webhook deliveries (`webhook-deliveries`) | 30 | 7 | the delivery |
+  | Finished queued jobs (`queue-jobs`, decision 0007 point 8) | 7 | 1 | finishing |
+  | Backups of uninstalled plugins (`plugin-backups`) | 90 | 7 | uninstalling |
+  | Expired API tokens (`expired-tokens`) | 90 | 1 | expiry |
+  | API tokens' calls (`token-requests`, at most 10,000 per token; decision 0010 point 14) | 30 | 7 | the call |
+  | Expired sessions, the team's and accounts' (`expired-sessions`, `expired-account-sessions`) | 1 | 1 | expiry |
+  | Request protection (`request-protection`: idempotency keys) | 1, fixed | — | the window |
+  | Consent receipts (`consent-receipts`) | 3 years, fixed | — | the choice |
+  | Appointments (plugin `appointments.appointments`) | 365 | 1 | the end of the appointment |
+  | Carts (plugin `commerce.carts`), which hold nothing personal | 30 | 1 | the last change |
+  | Orders (plugin `commerce.orders`), lines and reservations with them | 2557 (7 years) | 2557 | the order |
+  | Unpaid orders (plugin `commerce.unpaid-orders`) | 90 | 30 | the order |
+  | Analytics: recognising a visitor (plugin `analytics.visitors`) | 1, fixed | — | the day |
+  | Analytics counts (plugin `analytics.counts`) | 730 | 90 | the day |

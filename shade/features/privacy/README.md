@@ -12,7 +12,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
 - Sources: every part registers what it keeps in its own `server/kept-data.ts`, loaded by its service (cleanup step
   5), so privacy reads no other part's table: email (`email-log`; `email-suppressions` in `suppressions.ts`), errors
   (`error-log`, `security-records`), notify (`notifications`), team (`editor-account`,
-  `audit-log`), accounts (`account-roles`, `account-account`), the plugin manager (`plugin-backups`), webhooks
+  `audit-log`, which also finds the audit log's failed sign-ins, `team.login-failed`, by the address tried), accounts (`account-roles`, `account-account`), the plugin manager (`plugin-backups`), webhooks
   (`webhook-deliveries`) and search (`search-index`, derived data that lists and erases nothing of its own); plugins
   through their manifest's `personalData`; the client's programs (`programs`, `shade/features/programs/server/kept-data.ts`,
   through the host).
@@ -23,7 +23,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   deletes their own, before Better Auth deletes anything): an erase that fails stops the delete with the account
   whole. `erasePersonalData` erases the source that deletes the accounts (`accounts: true`, accounts' `account-account`)
   after every other one, so a plugin's rows that refer to an account are erased by its own source, not by the
-  cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`), its summary saying no personal data was deleted when the first source failed. The sources today are kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`; [kv](https://docs.shadehq.dev/developers/kv)) and the services' `services-accounts` (`services/server/kept-data.ts`).
+  cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`), its summary saying no personal data was deleted when the first source failed. The sources today are kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`: a plugin's keys for an account, `forAccount`, `personal: 'account'`; [kv](https://docs.shadehq.dev/developers/kv)) and the services' `services-accounts` (`services/server/kept-data.ts`).
 - Plugins: the manifest's `personalData` field (`shade/kernel/plugins/define.ts`):
   `[{ key, label, tables?, find(ctx, email, accountIds, contactIds), erase?(ctx, email, accountIds, contactIds), keepReason? }]`
   (erase, keepReason or both: with both, what `find` still returns after the erase is counted as kept). The loader
