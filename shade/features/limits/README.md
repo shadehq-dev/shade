@@ -26,9 +26,12 @@ Why, and the rules: decision [0004 point 15](../../../docs/decisions/0004-an-ins
     snapshot, or count live while it is stale (older than two rounds, or taken before email's day began). `hasRoom`
     answers without refusing (email, accounts). `assertTeamRoom(db, actor)`: the database limit, for
     the team's roles only;
-  - `countRequest(counters)`: one hit per content or account API request, per UTC hour, on the counters port;
-  - `takeUsageSnapshot`: the database size (`pg_database_size`), entries, emails today, queued jobs and the last two
-    hours' requests; run by the core schedule `limits.snapshot` (`server/schedule.ts`, every 5 minutes);
+  - `countRequest(counters)`: one hit per content or account API request on the counters port, under
+    `<REDIS_PREFIX>usage:requests:<hour>` (UTC), kept 3 hours; the snapshot writes each hour's count as a row, keeping
+    the larger count so taking it twice never counts twice, and the month is those rows added up by UTC month;
+  - `takeUsageSnapshot`: the database size (`pg_database_size`), entries (over every collection's main table), emails
+    today (`sent`, `retrying`, `bounced` or `complained`), queued jobs (`queue_outbox` on its partial index) and the
+    last two hours' requests; run by the core schedule `limits.snapshot` (`server/schedule.ts`, every 5 minutes);
   - `getUsage(ctx)` (`settings.read`) for the Usage card, `usageForMetrics` for the gauges, `limitsToAlert` for the
     `limits` alert rule (`features/errors/server/alerts.ts`): each level once a day, and 80% not after 100% that day;
   - `assertTeamRoom` takes the team's roles from `TeamRole` (`kernel/actor.ts`).
@@ -38,13 +41,16 @@ Why, and the rules: decision [0004 point 15](../../../docs/decisions/0004-an-ins
   and `assertTeamRoom`), `features/accounts/server/auth.ts` (Better Auth's `user.create.before` refuses early, 409
   `LIMIT_USERS`; its transaction ends before the insert, so `account.create.before` counts again with the new user in
   it, under the lock, and deletes and refuses a sign-up past the limit before its email goes),
-  `features/email/server/email.ts` (over the day: logged `limited`, not sent; `LIMIT_EXEMPT` and mail with a link
-  always go), `features/queue/server/plugin-jobs.ts` (a plugin's `enqueueJob`).
-- `apps/api`: `config.ts` (`SHADE_LIMIT_*`), `server.ts` (`setLimits`), `http/middleware/usage.ts` (`countRequests` on
+  `features/email/server/email.ts` (over the day: logged `limited`, not sent; `LIMIT_EXEMPT`, core's own sources `alerts`,
+  `test`, `invitation`, `password-reset`, `email-change`, `accounts`, `backups` and `plugins` (the approval mail, never
+  a plugin's own), and mail with a link always go; a planned `notify` ends `skipped` with `limited`), `features/queue/server/plugin-jobs.ts` (a plugin's `enqueueJob`).
+- `apps/api`: `config.ts` (`SHADE_LIMIT_STORAGE_MB`, `SHADE_LIMIT_DATABASE_MB`, `SHADE_LIMIT_ENTRIES`,
+  `SHADE_LIMIT_TEAM_MEMBERS`, `SHADE_LIMIT_ACCOUNTS`, `SHADE_LIMIT_EMAILS_PER_DAY`, `SHADE_LIMIT_QUEUED_JOBS`,
+  `SHADE_LIMIT_API_REQUESTS_PER_MONTH`: a whole number from 1, or empty for none), `server.ts` (`setLimits`), `http/middleware/usage.ts` (`countRequests` on
   the content and user routes), `GET /api/settings/usage` (`http/controllers/settings.ts`), the gauges
   `shade_limit_used` and `shade_limit_max` (`metrics/collectors.ts`).
 - Admin: `admin/components/UsageCard.vue` (Settings, `#usage`), `admin/components/LimitsBanner.vue` (both layouts, at
-  80% and 100%, for `settings.read`), texts in `admin/locales`.
+  80% and 100%, for `settings.read`, asked every 5 minutes), texts in `admin/locales`.
 
 ## Tests
 

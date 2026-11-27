@@ -1,0 +1,197 @@
+import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
+import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
+import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
+import { NAV_SECTIONS, SETTINGS_GROUPS, type AdminNavEntry, type NavSection, type SettingsGroup } from './admin-nav.ts'
+import { arrangeSidebarGroups } from './sidebar-groups.ts'
+
+/** A collection as the sidebar needs it. */
+export interface NavCollection {
+  slug: string
+  labels: { plural: string }
+  admin?: { icon?: string }
+}
+
+/** Everything the admin's navigation is built from: what is installed, what is on, and what the team member may do. */
+export interface AdminNavInput {
+  /** Core features' entries (`admin/nav.ts`, gathered by modules/shade-features.ts). */
+  core: readonly AdminNavEntry[]
+  /** Core features an admin switched off: their entries are gone (decision 0003 point 20.5). */
+  offFeatures: readonly string[]
+  /** Collections grouped by their `admin.group`, the ungrouped ones under one name (useCollections). */
+  collectionGroups: readonly { label: string, collections: readonly NavCollection[] }[]
+  /** Plugins' sidebar entries (usePluginContributions). */
+  pluginSidebar: readonly ClientPluginSidebarEntry[]
+  /** The plugin catalog, for the settings area's Plugins group; empty for whoever may not manage plugins. */
+  catalog: readonly Pick<PluginInfo, 'name' | 'enabled' | 'settings'>[]
+  /** Plugins with settings sections of their own (usePluginParts). */
+  settingsSectionPlugins: readonly string[]
+  /** Untrusted plugins' admin pages; empty for whoever may not manage plugins. */
+  pluginPages: readonly UntrustedPluginPageLink[]
+  /** Counts of what waits, by the entry's `to`. */
+  badges: Readonly<Record<string, number>>
+  can: (action: Action) => boolean
+  /** The team member's role manages others (plugin roles): they see the Team screen too. */
+  managesTeam: boolean
+  /** The admin's texts: `has` for a key that may be plain text instead (plugins' labels). */
+  texts: { t: (key: string) => string, has: (key: string) => boolean }
+  locale: string
+  /** A plugin's title in the admin's language (usePluginTitle). */
+  pluginTitle: (name: string) => string
+  /** What choosing a link does besides going there: the phone's menu closes. */
+  onSelect: () => void
+}
+
+/** The settings area's groups, each with the links this team member may open, in the menu's order. */
+export interface SettingsNavGroup {
+  group: SettingsGroup
+  links: NavigationMenuItem[]
+}
+
+export interface AdminNav {
+  /** The main sidebar: Home, each section that holds something under its name, then each plugin's work pages. */
+  work: NavigationMenuItem[]
+  /** Pinned under the main sidebar, never scrolled away: the Trash, then the Settings link when there is a settings page. */
+  foot: NavigationMenuItem[]
+  /** The settings area's groups, empty ones left out. */
+  settingsGroups: SettingsNavGroup[]
+  /** The settings area's menu: "Back to work", then each group under its name. */
+  settingsMenu: NavigationMenuItem[]
+  /** The first settings page this team member may open (where the Settings link leads), or undefined for none. */
+  settingsHome: string | undefined
+  /** Search (Ctrl+K): every screen of both places, screens reached another way, and the site's settings cards. */
+  search: CommandPaletteGroup[]
+  /** Core's entries that are on, in order: their keyboard shortcuts and badges. */
+  core: AdminNavEntry[]
+}
+
+interface SidebarLink extends NavigationMenuItem {
+  /** Hidden unless the signed-in team member may perform this action. */
+  requires?: Action
+  /** Shown too to a team member whose role manages others (plugin roles). */
+  orManagesTeam?: true
+}
+
+/**
+ * The admin's navigation: two places, work (the main sidebar with what editors use every day)
+ * and settings (running the instance, with a menu of its own), and search over both. Pure: the layout gathers the
+ * input and renders the result.
+ */
+export function buildAdminNav(input: AdminNavInput): AdminNav {
+  const { t, has } = input.texts
+  const textOf = (text: string) => (has(text) ? t(text) : text)
+  const badge = (to: string) => (input.badges[to] ? { badge: String(input.badges[to]) } : {})
+  const label = (text: string): NavigationMenuItem => ({ label: text, type: 'label' })
+
+  const core = input.core.filter(entry => !entry.feature || !input.offFeatures.includes(entry.feature)).sort((a, b) => a.order - b.order)
+  const coreLink = (entry: AdminNavEntry): SidebarLink => ({
+    label: t(entry.label),
+    icon: entry.icon,
+    to: entry.to,
+    requires: entry.requires as Action | undefined,
+    ...(entry.orManagesTeam ? { orManagesTeam: true as const } : {}),
+    ...badge(entry.to)
+  })
+  const inSection = (section: NavSection | 'foot') => core.filter(entry => entry.section === section)
+  const inGroup = (group: SettingsGroup) => core.filter(entry => entry.settings === group)
+  const inSidebar = (entries: AdminNavEntry[]) => entries.filter(entry => entry.inSidebar !== false).map(coreLink)
+  const pluginLink = (entry: ClientPluginSidebarEntry): SidebarLink => ({ label: textOf(entry.label), icon: entry.icon, to: entry.to, requires: entry.requires as Action, ...badge(entry.to) })
+
+  /** The links this team member may open, each closing the phone's menu when chosen. */
+  const visible = (items: SidebarLink[]): NavigationMenuItem[] => items
+    .filter(item => !item.requires || input.can(item.requires) || (item.orManagesTeam && input.managesTeam))
+    .map(({ requires: _requires, orManagesTeam: _manages, ...item }) => ({ ...item, onSelect: input.onSelect }))
+
+  // Collections, grouped by `admin.group`; a group with nothing to read is left out.
+  const collectionLinks: SidebarLink[] = input.collectionGroups.map(group => ({
+    label: group.label,
+    icon: 'i-lucide-database',
+    value: `collections:${group.label}`,
+    children: group.collections
+      .filter(collection => input.can(`collections.${collection.slug}.read` as Action))
+      .map(collection => ({ label: collection.labels.plural, icon: collection.admin?.icon, to: `/collections/${collection.slug}` }))
+  })).filter(group => group.children.length > 0)
+
+  // Each plugin's work pages under its own title, or the group it names (decision 0012), after the content.
+  const workEntries = input.pluginSidebar.filter(entry => (entry.area ?? 'work') === 'work')
+  const pluginGroups: NavigationMenuItem[] = [...new Set(workEntries.map(entry => entry.plugin))].flatMap((plugin) => {
+    const entries = workEntries.filter(entry => entry.plugin === plugin)
+    const group = entries.find(entry => entry.group)?.group
+    const links = visible(entries.map(pluginLink))
+    return links.length ? [{ label: group ? textOf(group.label) : input.pluginTitle(plugin), icon: group?.icon ?? 'i-lucide-blocks', value: `plugin:${plugin}`, children: links }] : []
+  })
+  const arranged = arrangeSidebarGroups(visible(collectionLinks), pluginGroups, input.onSelect)
+
+  // Home, then each section under its name, left out while it holds nothing this team member may open; the collections
+  // are content. Each plugin's own group follows the sections.
+  const sections = NAV_SECTIONS.flatMap((section) => {
+    const links = [...(section === 'content' ? arranged.content : []), ...visible(inSidebar(inSection(section)))]
+    return links.length ? [label(t(`app.nav.sections.${section}`)), ...links] : []
+  })
+  const work = [
+    ...visible([{ label: t('app.nav.home'), icon: 'i-lucide-house', to: '/', exact: true }]),
+    ...sections,
+    ...arranged.plugins
+  ]
+
+  // The settings area: core's entries per group; Plugins also lists the settings of each plugin that is on, untrusted
+  // plugins' pages and plugins' settings entries.
+  const pluginPlaces: SidebarLink[] = [
+    ...input.catalog
+      .filter(plugin => plugin.enabled && (plugin.settings || input.settingsSectionPlugins.includes(plugin.name)))
+      .map(plugin => ({ label: input.pluginTitle(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/plugin-settings/${plugin.name}`, requires: 'plugins.manage' as Action })),
+    ...input.pluginPages.map(page => ({
+      label: (input.locale === 'nl' ? page.title.nl : undefined) ?? page.title.en,
+      icon: page.icon,
+      to: `/plugin-pages/${page.plugin}/${page.slug}`,
+      requires: 'plugins.manage' as Action
+    })),
+    ...input.pluginSidebar.filter(entry => entry.area === 'settings').map(pluginLink)
+  ]
+  const settingsGroups = SETTINGS_GROUPS
+    .map(group => ({ group, links: visible([...inSidebar(inGroup(group)), ...(group === 'plugins' ? pluginPlaces : [])]) }))
+    .filter(group => group.links.length > 0)
+  const settingsHome = settingsGroups[0]?.links[0]?.to as string | undefined
+  const trash = visible(inSidebar(inSection('foot')))
+  const foot = [
+    ...trash,
+    ...(settingsHome ? [{ label: t('app.nav.settingsArea'), icon: 'i-lucide-settings', to: settingsHome, onSelect: input.onSelect }] : [])
+  ]
+  const settingsMenu: NavigationMenuItem[] = [
+    { label: t('app.nav.backToWork'), icon: 'i-lucide-arrow-left', to: '/', onSelect: input.onSelect },
+    ...settingsGroups.flatMap(group => [label(t(`app.nav.groups.${group.group}`)), ...group.links])
+  ]
+
+  // The site's settings cards on General, each found by name in search and opened at its place.
+  const settingsCards: NavigationMenuItem[] = input.can('settings.read')
+    ? [
+        { label: t('settings.settings.site.title'), icon: 'i-lucide-globe', to: '/settings#site' },
+        { label: t('settings.settings.languages.title'), icon: 'i-lucide-languages', to: '/settings#languages' },
+        { label: t('settings.settings.seo.title'), icon: 'i-lucide-search', to: '/settings#seo' },
+        { label: t('contentDelivery.frontends.title'), icon: 'i-lucide-monitor-smartphone', to: '/settings#frontends' },
+        { label: t('retention.title'), icon: 'i-lucide-calendar-clock', to: '/settings#retention' },
+        ...(input.can('errors.read') ? [{ label: t('errors.alerts.settings.title'), icon: 'i-lucide-bell', to: '/settings#security-alerts' }] : []),
+        ...(input.can('features.manage') ? [{ label: t('settings.features.title'), icon: 'i-lucide-toggle-right', to: '/settings#features' }] : []),
+        ...(input.can('maintenance.manage') ? [{ label: t('settings.maintenance.title'), icon: 'i-lucide-construction', to: '/settings#maintenance' }] : []),
+        { label: t('limits.title'), icon: 'i-lucide-gauge', to: '/settings#usage' }
+      ]
+    : []
+  const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
+  const searchItems = (items: NavigationMenuItem[]) => items.map(({ label, icon, to }) => ({ label, icon: typeof icon === 'string' ? icon : undefined, to: typeof to === 'string' ? to : undefined }))
+  const search: CommandPaletteGroup[] = [
+    { id: 'work', label: t('app.nav.content'), items: searchItems([...flat(work), ...trash, ...visible(core.filter(entry => entry.section && entry.inSidebar === false).map(coreLink))]) },
+    ...settingsGroups.map(group => ({
+      id: `settings-${group.group}`,
+      label: `${t('app.nav.settingsArea')}: ${t(`app.nav.groups.${group.group}`)}`,
+      items: searchItems([...group.links, ...(group.group === 'site' ? settingsCards : [])])
+    }))
+  ].filter(group => group.items.length > 0)
+
+  return { work, foot, settingsGroups, settingsMenu, settingsHome, search, core }
+}
+
+/** Whether a path is in the settings area: one of its entries' screens or under one, a plugin's settings or page. */
+export function inSettingsArea(path: string, settingsGroups: readonly SettingsNavGroup[]): boolean {
+  const under = (to: string) => path === to || (to !== '/plugins' && path.startsWith(`${to}/`))
+  return settingsGroups.some(group => group.links.some(link => typeof link.to === 'string' && under(link.to)))
+    || path.startsWith('/plugin-settings/') || path.startsWith('/plugin-pages/')
+}

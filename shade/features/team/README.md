@@ -149,7 +149,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   and a second factor, 5 tries in 15 minutes per admin; a five-minute ticket bound to the admin, the session, the kind
   and the options, used once); `startTakeData` (the ticket taken, a lease per kind for one at a time, five a day per kind,
   then the producer's `prepare`, the audit entry `data.taken` with `kind`, `bytes`, `ipHash` and the producer's own
-  fields, and the email to every admin in the producer's template, all before the first byte; the lease and what the
+  fields, and the email to every active admin in the producer's template, in their own language with the site's name, all before the first byte; the lease and what the
   producer holds are given back when the body ends, fails or is dropped; what it holds is kept for five minutes);
   `takeDataResult` (what the copy holds, for the admin and session that started it). Confirming and starting refuse with CONFLICT
   (`team.takeData.errors.emailNotSetUp`) until email is set up. Shared inputs `shared/take-data.ts`
@@ -678,14 +678,14 @@ Auth packages in the lockfile). The same day's check against 1.7.6, the version 
 | Advisory | What | Fixed in | SHADE on 1.7.10 |
 | --- | --- | --- | --- |
 | GHSA-fmh4-wcc4-5jm3 | Organisation invitations accepted by an unconfirmed account | needs `requireEmailVerificationOnInvitation` | **Covers it** (no fixed version), but only with the organisation plugin: not used (point 4 names the setting for later) |
-| GHSA-44jh-23m7-hpcf (September, low) | Database-backed rate limits on PostgreSQL exceeded under concurrency (`better-auth`, `@better-auth/drizzle-adapter`) | 1.7.7 | Past it; Better Auth's limiter is in memory (the team) or off (users), and SHADE's counts each attempt in one atomic step |
+| GHSA-44jh-23m7-hpcf (September, low) | Database-backed rate limits on PostgreSQL exceeded under concurrency (`better-auth`, `@better-auth/drizzle-adapter`) | 1.7.7 | Past it; Better Auth's limiter is in memory (the team) or off (accounts), and SHADE's counts each attempt in one atomic step |
 | GHSA-965c-763c-88jm (September, critical) | OAuth state accepted as a magic link token | 1.7.7 | Past it; no magic link, no social or generic OAuth |
 | GHSA-r4xp-prcw-77qf (September) | OAuth Proxy accepts a forged profile | 1.7.7 | Past it; the plugin is not used |
 | GHSA-xg6x-h9c9-2m83 (April) | Two-factor skipped through the session cookie cache | 1.4.6 / 1.4.9 | Past it; no cookie cache either |
 | GHSA-p6v2-xcpg-h6xw (May) | The limiter keys IPv6 addresses one by one | 1.4.17 | Past it; SHADE's limiter in front, by /64 |
-| GHSA-qq9h-g4jm-xgf3 (June) | Pre-account hijacking after magic link or email OTP sign-in | 1.6.22, 1.7.0-beta.10 | Past it; no magic link or email OTP. Users' own case: point 8 |
+| GHSA-qq9h-g4jm-xgf3 (June) | Pre-account hijacking after magic link or email OTP sign-in | 1.6.22, 1.7.0-beta.10 | Past it; no magic link or email OTP. Accounts' own case: point 8 |
 | GHSA-g38m-r43w-p2q7 (May) | OAuth sign-in links to an account registered in advance | 1.6.11, 1.7.0-beta.4 | Past it; no social sign-in |
-| GHSA-2vg6-77g8-24mp (May) | Deleted users stay signed in with secondary storage | 1.6.11 | Past it; no secondary storage |
+| GHSA-2vg6-77g8-24mp (May) | Deleted accounts stay signed in with secondary storage | 1.6.11 | Past it; no secondary storage |
 | GHSA-wxw3-q3m9-c3jr (May) | OAuth state in a cookie accepted forged | 1.6.2 | Past it; no OAuth |
 | GHSA-pw9m-5jxm-xr6h, GHSA-9h47-pqcx-hjr4, GHSA-86j7-9j95-vpqj | OIDC provider and MCP plugins: refresh tokens without the secret, plain PKCE and `alg=none`, `javascript:` redirect URIs | 1.6.11–1.6.13, 1.7.0-beta.4 | Past them; never used (point 4) |
 | GHSA-cq3f-vc6p-68fh, GHSA-q84f-53jg-9ppm | Device authorisation: anyone approves, the approval doesn't show the client | 1.6.11, 1.7.0-rc.3 | Past them; never used |
@@ -693,7 +693,7 @@ Auth packages in the lockfile). The same day's check against 1.7.6, the version 
 | `@better-auth/sso`, `@better-auth/scim`, `@better-auth/stripe` (eight in 2026) | SSO, SCIM and Stripe plugins | — | Not installed |
 
 In the reviewed parts of 1.7.10: `onAPIError.onError` is awaited and what it throws is only logged (1.7.9), so the
-users' failures on the server's side reach the error log through `handleUserAuth`; a password reset spends its token
+accounts' failures on the server's side reach the error log through `handleUserAuth`; a password reset spends its token
 only with the new password saved and ends the sessions before writing it, `onPasswordReset` still after (1.7.8); the
 Drizzle adapter's database-backed rate limits hold under concurrency (1.7.7); prefixed cookies are always `Secure`.
 `hooks.before` still sees `/reset-password/:token`, `disabledPaths` and `beforeEmailVerification` work as before, and
@@ -707,11 +707,11 @@ touches the parts SHADE uses, so SHADE took 1.7.14 first.
 
 | Advisory | What | Fixed in | SHADE on 1.7.14 |
 | --- | --- | --- | --- |
-| GHSA-4wq4-2ppv-q3hg (critical) | The `@better-auth/expo` plugin's authorization proxy signs a value it did not issue with the secret; wildcard trusted origins match too much | 1.7.16 | **Covers it**, but only with the `expo()` plugin: not installed. Users' trusted origin is the Site URL's exact origin, no wildcard |
+| GHSA-4wq4-2ppv-q3hg (critical) | The `@better-auth/expo` plugin's authorization proxy signs a value it did not issue with the secret; wildcard trusted origins match too much | 1.7.16 | **Covers it**, but only with the `expo()` plugin: not installed. Accounts' trusted origin is the Site URL's exact origin, no wildcard |
 | GHSA-q747-mqgr-4gh7 (high) | The phone number plugin saves a number before it is verified; phone codes share a namespace | 1.7.16 | **Covers it**, but only with the phone number plugin: not used (point 4) |
 | GHSA-fvxx-76fc-893x | Revoked sessions stay valid with secondary storage, or with the cookie cache on passkey registration and two-factor enrolment | 1.7.16 | **Covers it** (`better-auth`, `@better-auth/passkey`), but only with `secondaryStorage` or `session.cookieCache`: neither is on, held by the core options test. A revoked session is gone from Postgres and every request reads it there |
 | GHSA-gv75-j3v8-3crm (low) | Passkeys checked against the request's origin, and `userVerification: "required"` not enforced | 1.7.16 | **Covers it**, but not SHADE's case: the team's passkeys set `origin` to the admin's own (`SHADE_ADMIN_URL`), which 1.7.14 uses before the request's, and keep the default `preferred`. Held by the core options test |
-| GHSA-hwq2-v29r-p69r | Email change links stay valid after the old address changes hands | 1.7.16 | **Covers it**, but only with `user.changeEmail`: off for the team and users, held by the core options test. SHADE's confirmation refuses a change link (`confirmUserAddress`) and needs the account's password |
+| GHSA-hwq2-v29r-p69r | Email change links stay valid after the old address changes hands | 1.7.16 | **Covers it**, but only with `user: { changeEmail }`: off for the team and accounts, held by the core options test. SHADE's confirmation refuses a change link (`confirmUserAddress`) and needs the account's password |
 | GHSA-2f9c-7xj7-gh55 | The email OTP plugin's attempt limit can be raced; change codes loosely bound; lookups on accent-insensitive collations | 1.7.16 | **Covers it**, but only with the `emailOTP()` plugin: not used. Postgres compares addresses exactly, and a reset email goes to the account's own address |
 | GHSA-9hm7-xhfp-cx58 | OAuth sign-in reads a string `email_verified` of `"false"` as verified | 1.7.16 | **Covers it**, but only with social or generic OAuth sign-in: none (`socialProviders`, held by the test) |
 | GHSA-c85h-5mrr-mgx4 | Organisation admins invite an owner with a padded role name | 1.7.16 | **Covers it**, but only with the organisation plugin: not used |
@@ -737,7 +737,7 @@ What changed in the reviewed parts between 1.7.14 and 1.7.17:
   refuses one for another account, even with the same address. `confirmUserAddress` checks the `userId` itself, before
   the password (point 8); Better Auth's own refusal would be a 401. A change link, which `confirmUserAddress` refuses
   anyway, no longer makes a session without one.
-- A `hooks.before` hook that returns nothing now passes on the headers and cookies it set (1.7.15); the users' hook
+- A `hooks.before` hook that returns nothing now passes on the headers and cookies it set (1.7.15); the accounts' hook
   only refuses Better Auth's reset redirect, by throwing.
 - Passkeys take the expected origin from the server's configuration, never the request, and enforce
   `userVerification: "required"` (1.7.16); the team's passkeys already set `origin` to the admin's own and keep
@@ -774,7 +774,7 @@ What changed in the reviewed parts between 1.7.18 and 1.7.26:
   `sendVerificationEmail` or `onExistingUserSignUp` is logged and the sign-up still answers as usual (1.7.21). SHADE
   never relied on that throw: `sendAccountMail` sends through the email service, which records a failed delivery on
   the Email screen and does not throw, so a sign-up whose email fails answers like any other, the account stays
-  unconfirmed, and an admin can send the confirmation again. The users' flow test holds it ("answers a sign-up whose
+  unconfirmed, and an admin can send the confirmation again. The accounts' flow test holds it ("answers a sign-up whose
   email could not be sent like any other"). The accounts limit refuses in `databaseHooks.user.create.before`, as
   Better Auth now advises.
 - Sessions: `getSession` no longer leaves an expired session in the request's context, and `revokeSession`,

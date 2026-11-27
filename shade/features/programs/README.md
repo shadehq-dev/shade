@@ -62,6 +62,8 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - `shade/features/programs/server/kept-data.ts`: the personal data source `programs` (label
   `privacy.kinds.programs`): every approved program with `personalData`, asked through `ctx.programHost.personalData` with
   `{ email }` (`kept: person`) or `{ accountIds }` (`kept: user`, the ids privacy passes as the sources' third argument);
+  the host asks the program at `POST /.well-known/shade/personal-data/find` (`{ records }`) and `…/erase`
+  (`{ deleted }`), called only by the host;
   a program that cannot answer fails the lookup or the erase (`programs.errors.personalDataNoHost` without a host).
   It is `outsideDatabase` (`features/privacy`): `erasePersonalData` erases such sources first, outside any
   transaction, then what is kept by account id, then the other sources, so a failing program stops the erase before
@@ -72,6 +74,15 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - `shade/features/programs/server/memory-host.ts`: `memoryProgramHost()`, a host in memory for tests (with the
   tokens starts brought, log lines and samples). The plugin SDK's testing entry builds `fakeProgramHost(db, answers)`
   on it: each named program approved in the test database and running, answering what the test's function returns.
+- What shade-programs (the host, its own repository) does for these, as decided in 0006 point 2:
+  - A declaration pins its image by digest, `<image>@sha256:…`; the host pulls that digest, checks Docker holds exactly
+    it, scans it with Trivy and runs it. SHADE registers every approved program with `trusted: true`; the host's
+    `trusted: false` programs run under gVisor and are refused where Docker lacks it.
+  - SHADE's sanctioned call is the host's `POST /v1/programs/:name/call` (`callProgram` above), only to a running
+    program, a declared port and a path only.
+  - The host keeps the token a start brought in its state file (mode 0600, in a folder of mode 0700) and passes it to
+    the container; logs, metrics and each egress decision and call are kept for `SHADE_PROGRAMS_KEEP_DAYS` (14 days by
+    default).
 - The port, in the kernel (`kernel/ports.ts`): `ProgramHost` (`list`, `register`, `start(name, token)`, `stop`,
   `remove`, `logs`, `metrics`, `call`, `personalData`), `HostedProgram`, `ProgramMetricSample`, `ProgramHostCall`, `ProgramHostAnswer`, `PersonalDataSubject`, `ProgramHostError`
   with its codes; `ctx.programHost` (`kernel/context.ts`).
@@ -82,7 +93,8 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   in `bootstrap/runtime.ts` (`runtime.programHost`) and put on every context (`http/context.ts`). Its settings,
   `SHADE_PROGRAMS_URL` (http or https) and `SHADE_PROGRAMS_TOKEN` (at least 32 characters), both or neither, are read
   only in `apps/api/src/config.ts` (`config.programHost`); `.env.example` and `deploy/compose.yml` pass them to every
-  container role.
+  container role. The host gives a started container the program's token as `SHADE_TOKEN` and SHADE's API address as
+  `SHADE_API_URL`, as environment variables passed to `docker run` by name only, never on a command line.
 - `shade/features/programs/server/alerts.ts`: the security alert rule `programs` (`programs.approve`,
   `programs.revoke`).
 - `shade/features/programs/server/programs.sql.ts`: `programs` (name pk, description, declaration jsonb,
