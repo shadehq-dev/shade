@@ -90,7 +90,8 @@ tree's `visitorRoutes` (user routes) keep the word.
      elements;
    - instances against their component's interface (properties, slots, allowed components, variants), **seen through
      both ways**: an instance counts as the tag it renders as, with the interactive content, islands and embeds it
-     holds, and slot content is checked where the slot stands. `describeComponent` computes this from a component's
+     holds (a card holding a link can't stand in a link, one holding a form or an embed not in a form, one holding an
+     island not in an island), and slot content is checked where the slot stands (no link in a link component's slot). `describeComponent` computes this from a component's
      tree; the website plugin keeps it with the component, again when it changes, checking its instances again (a code
      component declares it). Without the components every instance is refused;
    - size and depth limits on the raw input before parsing (5,000 nodes and 64 levels by default, `maxNodes`,
@@ -122,8 +123,10 @@ tree's `visitorRoutes` (user routes) keep the word.
    runs it on create, save, restore and publish (the precheck and again in the transaction), so every route goes
    through it, and stores what it gives back; core's services, the admin API, `website_get_page` and the content API
    (`PublishedPage.tree`) give the tree as saved. The check migrates and validates (`readTree`) with the site's
-   languages and point 9's lookups, and refuses media of a type its place doesn't take (core takes a file of any type
-   and checks only that it exists); run twice on a publish, it does nothing slow. A stored value is read with
+   languages and point 9's lookups, and refuses media of a type its place doesn't take (an image for an image's `src`, a
+   video's `poster` and a component's image property; a video, audio or WebVTT file where the attribute takes one;
+   core takes a file of any type and checks only that it exists); run twice on a publish, it does nothing slow (the
+   accessibility check stays the publish check's). A stored value is read with
    `asNodeTree` and `isNodeTree`; core's `findEntryLinks` and `findMediaReferences` (`shade/fields/references.ts`) scan
    stored JSON. Core has no tree field.
 9. **What the check holds a tree to**, from the plugin's own data; what it can't look up is refused:
@@ -140,13 +143,15 @@ tree's `visitorRoutes` (user routes) keep the word.
 10. **Bindings, loops and island actions are checked when saved**, by the plugin's check (`server/bindings.ts`), through
     lookups that are not about trees:
     - a `TypeEnvironment` (`treeTypes`, `fieldsExpressionType`, `sourceItemType`) from the entry's own fields (in an
-      item template, the item's; files, relations and json fields not read), the site (name, address), the page
+      item template, the item it is shown for; the check reads the entry's other values; files, relations and json
+      fields are not read), the site (name, address), the page
       (`page.language`; `page.languages`: code, name in that language, address, whether it is the page's own) and each
       source's items (fields, `id`, their page's `path`). In a server island `visitor` is `VISITOR_EXPRESSION_TYPE`:
       `signedIn` (`visitorValue`, `{ signedIn: false }` for nobody) and the allow-listed `name` and `email`, nothing
       else. `lang` and `hreflang` may be bound, checked as language codes when rendered;
-    - Each nodes over a source and a component's `source` property (`ComponentProperty.source`) against core's registry
-      (`findDataSource`, `dataSourceParameterIssues`); the tree itself checks only the parameters' shape;
+    - Each nodes over a source and a component's `source` property (`ComponentProperty.source`, the one source it takes, whose item
+      fields its tree reads) against core's registry (`findDataSource`, `dataSourceParameterIssues`): the source exists
+      and takes those settings; the tree itself checks only the parameters' shape;
     - route calls against the plugins that are on (`visitorRoutes`, `findVisitorRoute`: a `user` or `public` route with
       its answer's type, point 12);
     - media of the type each place takes (`findMediaTypes`).
@@ -158,13 +163,13 @@ tree's `visitorRoutes` (user routes) keep the word.
     alone (`PublishedPage.component`, `resolvePage`'s `component`). A frontend fetches the items of the sources a tree
     loops over (`pageSources`) before it renders.
 12. **Typed route answers.** A user or public route may say what it answers (`PluginRoute.answer`: objects, lists, text,
-    URLs, numbers, on/off, dates and times (`z.iso.date()`, `z.iso.datetime()`), each maybe nothing); SHADE sends only
+    URLs, numbers, on/off, dates and times (`z.iso.date()`, `z.iso.datetime()`, typed `date`), each maybe nothing); SHADE sends only
     what fits. Route calls go to the user API (`userApiBase`, the page's `shade-user-api`), and plugins' public routes
     take credentialed calls from the site's origin ([0009](0009-signing-in.md) point 18).
 13. **Components are data**: stored trees with typed properties in the website plugin's library
     ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)), so renderers need no code per component and stay in
     SHADE's repository, released with it. The escape hatch is **code components**, registered in a frontend's
-    repository with typed properties, through git and review (rule 1). The old blocks came back as starter components.
+    repository with typed properties, through git and review (rule 1). The old blocks came back as starter components, which an admin adds to the library.
 
 ### Expressions (`@shadestack/expressions`)
 14. **An expression is a small typed tree, stored as JSON**, in a package with no dependencies.
@@ -182,7 +187,8 @@ tree's `visitorRoutes` (user routes) keep the word.
     - **The approved functions**, the only calls, pure and checked twice (number and types when saved, `arity` and
       values when run): `formatDate` (short, medium, long, full, datetime, time), `formatNumber`, `formatMoney`,
       `translate` (the page's locale, the site's time zone and texts); `lower`, `upper`, `trim`, `slice`, `includes`,
-      `startsWith`, `replace` (plain text, never a pattern); `length`, `first`, `last`, `join`, `isEmpty`; `min`,
+      `startsWith`, `replace` (plain text, never a pattern); `length`, `first`, `last`, `slice`, `join`, `includes`,
+      `isEmpty` on lists; `min`,
       `max`, `round`, `floor`, `ceil`, `abs`. The registry is a `Map`.
     - **One interpreter on one runtime**: `evaluate(expression, values, runtime)` calls the runtime
       (`createRuntime({ locale, timeZone, translations })`, frozen, without a prototype) for every read, operator and
@@ -210,10 +216,12 @@ tree's `visitorRoutes` (user routes) keep the word.
       first(…)`); nesting is limited (2,000 parentheses refused, never a stack overflow).
     - `createExpressionChecker(environment)` is what `validateTree` takes: it types `entry`, `site`, `page`, `visitor`,
       `props`, a client island's `state` (a list's items from `items`) and each loop's item and index, maps each place
-      to what it accepts (`EXPECTED`), types each loop's item once (linear in the tree), and reads nothing untyped.
+      to what it accepts (`EXPECTED`: a text shows nothing for an empty value, a condition must decide, a key is text or
+      a number, a route call's field is plain data), types each loop's item once (linear in the tree), and reads nothing untyped.
 15. **Events and actions in client islands.** An element inside one may answer `events` (`click`, `submit`, `change`,
     `input`, `keydown` narrowed to a key, `load`), each a list of actions run in order:
-    - `setState` (to an expression of exactly the state's type: never nothing or a data source; it may read
+    - `setState` (to an expression of exactly the state's type: never nothing, a list's items of its type, never a data
+      source; it may read
       `event.value` and `event.checked`), `toggleState` (on/off only);
     - `navigate` (the link scheme allow-list: a literal, or a binding never nothing, known texts checked when saved and
       the result with `url` before going);
@@ -222,12 +230,12 @@ tree's `visitorRoutes` (user routes) keep the word.
     - `searchSite`: the site's index for an expression, its results (title, address, excerpt) in a list state of
       `searchResult` items, which starts empty;
     - `callRoute`: a plugin's user or public route through `callUserRoute` ([0009](0009-signing-in.md)), its path of
-      letters, digits, `-` and `_` segments only, with checked `query` and `body`; the dispatcher's session, origin and
+      letters, digits, `-` and `_` segments only, so it can't leave the plugin's routes, with checked `query` and `body`; the dispatcher's session, origin and
       rate checks still decide. The answer goes in an `answer` state of that route (`result`), typed by its declared
       answer; how it went in a text state (`status`: `sending`, `done`, `refused`, `busy`, `failed`), and with a status a
       call that goes wrong stops the next actions unreported. `form` (`true` or a form's id; POST, PUT, PATCH) sends the
       form's controls by name, `website`, `elapsedMs` and a ticked `consent` box's label, `body` on top; an invalid form
-      isn't sent (`refused`). `idempotent` (not GET) sends an `Idempotency-Key` kept until a call of it is done.
+      isn't sent (`refused`). `idempotent` (not GET) sends an `Idempotency-Key` kept until a call of it is done, so trying again never orders twice.
       `repeat` (GET only, `{ every, while }`, 2 to 60 seconds) calls again while the condition holds, for at most two
       minutes (`MAX_REPEAT_MS`); with `realtime` too (`live` in trees stored before [0002](0002-what-belongs-in-core.md)
       point 9.1, read as it), also as soon as SHADE says the answer changed ([0013](0013-capabilities-shade-gives-plugins.md));
@@ -236,7 +244,7 @@ tree's `visitorRoutes` (user routes) keep the word.
       stopping the rest; on a gesture only, never `load`;
     - `account`: fixed steps on SHADE's account routes (`ACCOUNT_STEPS`: `session`, `signIn`, `signUp`, `signOut`,
       `forgotPassword`, `resetPassword`, `confirm`, `deleteAccount`, `downloadData`), how each went in a text state
-      (`ACCOUNT_STATUSES`), who is signed in in an `account` state (`name`, `email`) only it changes, and a form's
+      (`ACCOUNT_STATUSES`), who is signed in in an `account` state (`name`, `email`; nothing while no one is) only it changes, and a form's
       fields by fixed names (`ACCOUNT_FIELDS`; `fullName`, as a control named `name` clobbers its form). A form holding a
       password is written `method="post"`, and the runtime empties a step's password fields after it runs.
 
@@ -266,7 +274,7 @@ tree's `visitorRoutes` (user routes) keep the word.
       or a node given another page's id on purpose would pick up that page's styles;
     - **rules**, one context each: the base or one condition (a breakpoint, a container query, a visitor's setting, a
       feature test, or in a client island its state being one of its options, `island: { state, is }`, written
-      `:where([data-shade-state~="<state>:<is>"])` before the selector); no state or `hover`, `focus`, `focus-visible`,
+      `:where([data-shade-state~="<state>:<is>"])` before the selector, so specificity stays the same); no state or `hover`, `focus`, `focus-visible`,
       `active`, `disabled`; the element or `::before`, `::after`, `::placeholder`, `::marker`. **The only selectors**;
     - **variables**: colour, size, font, radius, shadow and number, in collections with modes (`light`, `dark`; the first
       the default), each the custom property `--<name>`, referring to another of a type it takes, never in a loop;
@@ -298,12 +306,13 @@ tree's `visitorRoutes` (user routes) keep the word.
 
     Beyond the first set, typed: `overflow-x`/`-y`; `grid-template-areas` (rows of equal length, names of lowercase
     letters, digits and dashes, never a CSS keyword, each a rectangle, `.` empty) and `grid-area`; `column-count` (`auto`,
-    1–12), `column-width`, `column-rule-*`; `scroll-snap-type`, `scroll-snap-align`, `scroll-padding-*` and
-    `scroll-margin-*` (lengths only, negative allowed: an anchor under a sticky bar); `text-shadow` (no spread or inset);
+    1–12), `column-width`, `column-rule-*`; `scroll-snap-type` (`none`, `x`, `y` or `both`, alone or with `mandatory` or `proximity`), `scroll-snap-align`, `scroll-padding-*` and
+    `scroll-margin-*` (lengths only, negative allowed: an anchor under a sticky bar); `text-shadow` (no spread or inset, a shadow variable's value held to that too);
     `transform-origin`; `filter` and `backdrop-filter` (1–8 functions: `blur` in px, rem or em; `brightness`,
     `contrast`, `saturate` 0–10; `grayscale`, `invert`, `opacity`, `sepia` 0–1; `hue-rotate`; `drop-shadow`);
-    `mix-blend-mode` (its sixteen keywords); `clip-path` (`inset()` with rounded corners, `circle()`, `ellipse()`,
-    `polygon()` of 3–24 points); `text-wrap`, `text-underline-offset`, `text-decoration-thickness`; and a number from the
+    `mix-blend-mode` (its sixteen keywords); `clip-path` (`inset()` with rounded corners, `circle()`, `ellipse()` with
+    radii (a length, `closest-side` or `farthest-side`) and a centre, `polygon()` of 3–24 points; every length a length
+    or a percentage); `text-wrap`, `text-underline-offset`, `text-decoration-thickness`; and a number from the
     client island around (`{ kind: 'state-number', state, min, max, rest, unit? }`, a number state with a `range`),
     written `clamp(<min>,var(--shade-value-<state>,<rest>),<max>)` times its `unit`, its ends and rest in range and the
     rest between, shown before and outside the island, never on a whole-number property or in a feature test, read by
@@ -315,17 +324,18 @@ tree's `visitorRoutes` (user routes) keep the word.
     - 3D: `perspective` (`none`, 0–10000 without a percentage, or a size variable), `perspective-origin`,
       `transform-style`, `backface-visibility`; `rotate` about one axis (`x`, `y`, `z`) and `translate` with a depth
       (-10000 to 10000, no percentage or `calc()`);
-    - a mask: `mask-image` (`none` or a gradient, never an image) and `mask-size`, `-position`, `-repeat` as their
+    - a mask: `mask-image` (`none` or a gradient, never an image, so no `url()` or `data:` reaches it; a media library image
+      as a mask waits for a first use) and `mask-size`, `-position`, `-repeat` as their
       `background-*` twins, written unprefixed (Safari 15.4, Chromium 120); text under one may warn (`text-masked`);
     - a radial gradient's centre following the pointer (`position: 'pointer'`, a `rest` `{ x, y }` in percent, the
       middle by default), in `background-image` and `mask-image`, written `at var(--shade-pointer-x,<x>%)
       var(--shade-pointer-y,<y>%)` (point 32), so with no script, on touch and under reduced motion it rests; a `rest`
-      without `'pointer'` is refused, and publishing refuses one on a node no `pointer` interaction follows, nor one
+      without `'pointer'` is refused; saving styles doesn't look at the trees, but publishing refuses one on a node no `pointer` interaction follows, nor one
       around it, in the page or its components (`untrackedPointers`).
 
     `transform` is not listed: `rotate`, `scale`, `translate` and `transform-origin` cover it. Only longhands, but two
     overlaps CSS has (`overflow` with its axes, `grid-area` with `grid-column`/`grid-row`), where the narrower comes later
-    and wins. Looping keyframe animations are not styles: the interactions (points 27–19) run motion, with point 30's
+    and wins. Looping keyframe animations are not styles: the interactions (points 27–34) run motion, with point 30's
     limits. `validateStyles` is the gate before storing: it reads its input once into a plain JSON copy, checks and gives
     back that copy (what isn't JSON is refused), and lists at most 200 issues (then how many more), quoting at most 40
     characters of a key.
@@ -385,7 +395,7 @@ tree's `visitorRoutes` (user routes) keep the word.
 23. **Rendering**: an element's `class` holds its ids as they are (selectors escape a leading digit, `\32 col`, and `-`
     as `\2d `, hex only). A node with local styles gets `data-s="<tree hook>:<node id>"` (`localStyleKey`; `treeHook`, a
     short hash of the tree id, stable across publishes; two trees of one sheet with one hook are refused); only renderers
-    write it, since the tree refuses `data-s`. A published page names those nodes (`localStyles`); in edit mode every
+    write it, since the tree refuses `data-s` and every `data-shade-*` attribute. A published page names those nodes (`localStyles`); in edit mode every
     element carries its key, so unsaved local styles apply. An instance's classes and local styles, and its variant's
     classes, render on its component's top elements, as the checker reads them; a component's nodes are styled alike in
     every instance. A page picks a mode with `data-shade-mode` on `<html>` or any element. The render package's tests
@@ -411,7 +421,8 @@ tree's `visitorRoutes` (user routes) keep the word.
       after it (`hero-split`); a class the styles already have is kept. As own styles beat classes, a variant's change is
       never in the outer element's own styles: the usual look is a default variant's class (`hero-centered`).
     - The Site styles screen manages the base, breakpoints, container queries and collections; removing what is used is
-      refused, listing where. The theme's collection is changed on the Theme screen. Renaming a variable rewrites every
+      refused, listing where (validation refuses a sheet naming a breakpoint, container query or variable it lacks
+      anyway). The theme's collection is changed on the Theme screen. Renaming a variable rewrites every
       reference to it.
     - A node's `styles` lock: only a designer changes a locked node's local styles ([website:0003](https://github.com/shadehq-dev/shade-plugin-website/blob/main/docs/decisions/0003-what-each-editor-role-may-change.md)).
     - The style panel styles the selected element: a bare element's own styles, or a class picked (every element with
@@ -469,9 +480,10 @@ tree's `visitorRoutes` (user routes) keep the word.
       node shows counts together (opacity, colour, background colour and movement that hides it, as opacity 0:
       `HIDING`, a scale of 0.1 or less, a blur of 8px or 0.5rem or more, a translate of its own size, the screen's, or
       1000px), with its animated ancestors'. A change is a stretch only rising or falling, from one colour to another, or
-      between shown and hidden; jumps count; changes within 8 ms of a group's first (`FOLD_MS`) are one, two of one part
-      of one node always two. Times come from step starts, iterations, direction, computed offsets and the easing curve
-      itself. Interactions count apart, but a tree's `load` ones together; for what follows the scroll, eight changes at
+      between shown and hidden; keyframes that keep going one way are one change; jumps count; every step of a timeline
+      adds its changes, and movement that doesn't hide a node isn't counted; changes within 8 ms of a group's first (`FOLD_MS`) are one, two of one part
+      of one node always two. Times come from step starts, iterations, direction, computed offsets (missing ones spread
+      evenly, as CSS does) and the easing curve itself (which may crowd keyframes, and for the `-back` easings adds turns). Interactions count apart, but a tree's `load` ones together; for what follows the scroll, eight changes at
       all are too many. This refuses some sequences WCAG's luminance and area thresholds would pass.
 31. **The page's JSON** (`pageInteractions(interactions, treeIds, styles)`, `page.ts`): the interactions of the trees a
     page can render, defaults filled, times in milliseconds and scopes as width bands drawn with the very media queries
@@ -495,8 +507,9 @@ tree's `visitorRoutes` (user routes) keep the word.
       a frame, and counts a zero-height element in view while its top is on the screen;
     - **`prefers-reduced-motion` is read every time something plays**; a run built before a change is built again;
     - **endless motion** plays only on a page with a `shade-pause-motion` element (`no-pause-control` otherwise) and never
-      under reduced motion; `pause(paused)` holds every endless animation (later ones too) and finishes the others at
-      their end; `bootPageInteractions` follows the control's `shade:motion` event, and the visitor's kept choice
+      under reduced motion, whatever `reducedMotion` says (turning it on stops one, turning it off starts it as its
+      trigger says); `pause(paused)` holds every endless animation (later ones too) and finishes the others at their
+      end, so nothing is left half faded, and resuming lets the held ones go on; `bootPageInteractions` follows the control's `shade:motion` event, and the visitor's kept choice
       (`shade-motion` in storage) holds the next page's endless motion;
     - **runs never pile up**: a run takes only the elements another animates; seeking never takes them back, playing
       again does; runs of elements gone from the page are dropped;
@@ -706,7 +719,7 @@ tree's `visitorRoutes` (user routes) keep the word.
 - **Hiding content in the browser** for conditions (Bubble): a condition removes content on the server.
 - **Checking only the first 64 known URLs**: it let a `javascript:` branch after the 64th through. Every limit refuses.
 - **Free CSS or free selectors** (Webflow's custom code, the WordPress builders): they load files, close the `<style>`
-  element and reach the editor's own markup.
+  element and reach the editor's own markup. Every value is typed and selectors are built.
 - **Local styles keyed by node id alone**: a copied or imported page, or a node given another's id, takes its styles.
 - **Local styles winning at every breakpoint**: a second specificity level, breaking "order is the cascade".
 - **`transform` as one property**: a second way to set what `rotate`, `scale` and `translate` set.
@@ -722,14 +735,17 @@ tree's `visitorRoutes` (user routes) keep the word.
 - **Clicks on any input or a `div` with a `tabindex`**: only elements whose click the keyboard reaches.
 - **A separate interactions lock**: the `styles` lock covers them, as only a designer changes either.
 - **Blocking on rules stricter than WCAG** (one `h1`, labelled navigations, a focus style wherever there is a hover style,
-  nesting on the rendered page, first children, unresolved colours): Dimitri chose the client's freedom (old 0072).
+  nesting on the rendered page, first children, unresolved colours): Dimitri chose the client's freedom (old 0072). A page that meets WCAG 2.1 AA publishes, with the advice shown.
 - **Trusting a report from the editor**: anyone can call the publish API; only the server's run on the stored trees decides.
 - **Running the check on the request path**: bounded, but a thread with a budget keeps one slow page from holding the API.
 - **A component-blind audit** (Webflow's four checks): problems hide in components, slots and unseen branches.
-- **Inferring a code component from a missing tree**: a record that lost its tree would pass unseen.
+- **Inferring a code component from a missing tree**: a record that lost its tree would pass unseen; the library
+  says `code: true`.
 - **Taking two Ifs with opposite-looking conditions as exclusive**: conditions aren't comparable yet; If and Else say it.
-- **Blocking every page with a binding the checker can't resolve**: every page bound to its entry would block.
-- **Leaving an image without alt out of the page**: the page would silently lose content.
+- **Blocking every page with a binding the checker can't resolve**: every page bound to its entry would block; such
+  a binding is taken to show something.
+- **Leaving an image without alt out of the page**: the page would silently lose content; it is written decorative,
+  reported, and refused at publish.
 - **Warnings that hold up a publish**: they stay warnings, listed after the publish went through.
 
 ## Threat model
