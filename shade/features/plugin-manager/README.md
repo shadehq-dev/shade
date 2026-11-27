@@ -239,8 +239,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   that are on only.
   The places' shapes (decision 0012 point 12), each part a `.vue` file compiled into `admin-dist/`: pages under
   `/plugins/<name>/`, a `fullScreen` page in the admin's `full-screen` layout; sidebar entries under
-  `<camelName>.plugin.title` or `sidebar: { group: { label, icon }, entries }`, `area: 'settings'` for the settings
-  area's Plugins group; `widgets` `{ id, label, file, requires, description?, size?, sizes?, inDefault?, settings? }`;
+  `<camelName>.plugin.title` or `sidebar: { group: { label, icon, section }, entries }`, an entry's or group's
+  `section` for a section of the main sidebar, `area: 'settings'` for the settings area's Plugins group; `widgets` `{ id, label, file, requires, description?, size?, sizes?, inDefault?, settings? }`;
   `panels` `{ id, label, file, requires, collections }`, given the entry read-only (`PluginPanelProps`) and emitting
   `changed` so the editor reloads it (unless it has unsaved changes, whose save then meets the usual conflict);
   `settings` sections `{ id, label, file }` (`PluginSettingsProps`) on `/plugin-settings/<name>`, after
