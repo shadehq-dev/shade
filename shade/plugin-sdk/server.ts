@@ -97,6 +97,8 @@ export type { PluginAdmin, PluginAdminPage, PluginListAction, PluginPanel, Plugi
 export type { PluginEntryColumn, PluginEntryColumnValues, PluginEntrySlot } from '../features/plugin-manager/shared/index.ts'
 // What waits for the editor in the plugin, in the Inbox (decision 0012 point 12).
 export type { PluginInboxItem, PluginInboxItems, PluginInboxSource } from '../features/plugin-manager/shared/index.ts'
+// What the admin's search finds in the plugin (decision 0012 point 12).
+export type { PluginSearchItem, PluginSearchItems, PluginSearchSource } from '../features/plugin-manager/shared/index.ts'
 
 // Services: context, permissions, errors, audit.
 export type { ServiceContext } from '../kernel/context.ts'

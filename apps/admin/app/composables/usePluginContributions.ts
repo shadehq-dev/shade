@@ -98,5 +98,11 @@ export function usePluginContributions() {
     ...(packages.value ?? []).flatMap(pkg => (pkg.inbox ?? []).map(source => ({ plugin: pkg.name, ...source })))
   ])
 
-  return { packages, sidebar, collections, parts, listActions, entryColumns, inbox }
+  /** What the admin's search finds in each plugin (decision 0012 point 12): data, not components. */
+  const search = computed(() => [
+    ...fromDevelopment(config.pluginParts as ClientPluginParts[]).flatMap(plugin => (plugin.search ?? []).map(source => ({ plugin: plugin.plugin, ...source }))),
+    ...(packages.value ?? []).flatMap(pkg => (pkg.search ?? []).map(source => ({ plugin: pkg.name, ...source })))
+  ])
+
+  return { packages, sidebar, collections, parts, listActions, entryColumns, inbox, search }
 }

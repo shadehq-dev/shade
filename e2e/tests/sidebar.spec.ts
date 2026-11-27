@@ -70,6 +70,63 @@ test('search finds every screen and each card of the site\'s settings, and opens
   await expect(page.locator('#retention')).toBeInViewport()
 })
 
+test('search finds entries as typed, screens by their keywords, and offers what may be created', async ({ page }) => {
+  // Something to find: a draft post (the entry-probe fixture's), indexed for the admin as it is saved.
+  const title = `Zoekbaar ${Date.now()}`
+  const created = await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title, slug: title.toLowerCase().replace(' ', '-') } } })
+  expect(created.ok()).toBe(true)
+  const { id } = await created.json() as { id: string }
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  const open = async () => {
+    await page.locator('#dashboard-sidebar-default').getByRole('button', { name: /Search/ }).click()
+    return page.getByRole('dialog')
+  }
+  let search = await open()
+  const input = search.locator('input').first()
+  // The index is written beside the save: typed again until it is there.
+  await expect(async () => {
+    await input.fill('')
+    await input.fill(title)
+    await expect(search.getByRole('option', { name: title })).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 20_000 })
+  await search.getByRole('option', { name: title }).click()
+  await expect(page).toHaveURL(new RegExp(`/collections/entry-probe-posts/${id}$`))
+
+  // A word that is no screen's name: "customer" finds Contacts.
+  search = await open()
+  await search.locator('input').first().fill('customer')
+  await search.getByRole('option', { name: 'Contacts' }).click()
+  await expect(page).toHaveURL(/\/contacts$/)
+
+  // Create opens the screen that does it, here the team's form.
+  search = await open()
+  await search.locator('input').first().fill('Add a team member')
+  await search.getByRole('option', { name: 'Add a team member' }).click()
+  await expect(page).toHaveURL(/\/team$/)
+  await expect(page.getByRole('dialog').getByText('New team member').first()).toBeVisible()
+})
+
+test('? lists the keyboard shortcuts, from the account menu too, but not while typing in a field', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/audit')
+  await expect(page.getByRole('heading', { name: 'Audit log' }).first()).toBeVisible()
+  await page.locator('body').press('?')
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByTestId('keyboard-shortcuts')).toContainText('Go to Media')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  await page.getByRole('textbox', { name: 'Search the summaries' }).press('?')
+  await expect(dialog).toBeHidden()
+
+  await page.locator('#dashboard-sidebar-default [data-slot="footer"]').getByRole('button').last().click()
+  await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).click()
+  await expect(dialog).toBeVisible()
+})
+
 test('on a phone the menu opens from the left with the place it is in, and the account at its foot (navigation rework N2)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')

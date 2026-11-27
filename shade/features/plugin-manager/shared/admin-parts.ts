@@ -47,6 +47,11 @@ export interface PluginSidebarEntry<N extends string = string> {
    * plugin's own title (or its group) after the sections. Not `inbox`: the Inbox is one row, fed by `admin.inbox`.
    */
   section?: PluginNavSection
+  /**
+   * More words the admin's search (Ctrl+K) finds the entry by, not shown: translation keys from the plugin's admin texts,
+   * or plain text, each one word or several separated by commas (`commerce.sidebar.ordersKeywords`: "invoice, sale").
+   */
+  keywords?: string[]
 }
 
 /** The title of the plugin's group in the main sidebar (decision 0012); without one, the plugin's own title. */
@@ -101,6 +106,46 @@ export interface PluginInboxItem {
 export interface PluginInboxItems {
   items: PluginInboxItem[]
 }
+
+/**
+ * A source of the admin's search (decision 0012 point 12): what the plugin finds for what the team member types in the
+ * search palette (Ctrl+K), such as orders by number or name. Its results are a group of their own; a source that
+ * answers late (`SEARCH_SOURCE_TIMEOUT_MS`) or wrongly is left out. The route checks the team member's rights itself;
+ * the source is asked only for team members who may perform `requires`.
+ */
+export interface PluginSearchSource<N extends string = string> {
+  id: string
+  /** The group's name in the palette: a translation key from the plugin's admin texts, or plain text. */
+  label: string
+  /** Iconify name, e.g. `i-lucide-package`. */
+  icon: string
+  requires: PluginAction<N> | Action
+  /** One of the plugin's routes (`/search`), under `/api/plugins/<name>`, asked with `?q=` and answering `PluginSearchItems`. */
+  route: string
+}
+
+/** One thing found, as a search source's route answers it. */
+export interface PluginSearchItem {
+  /** Unique within the source. */
+  id: string
+  /** What it is, in the team member's words: an order's number, a name. */
+  title: string
+  /** A line beside the title: the customer's name, the status. */
+  detail?: string
+  /** Admin route under `/plugins/<name>/` that opens it; another is left out. */
+  to: string
+}
+
+/** What a search source's route answers: the best matches first, at most `SEARCH_SOURCE_LIMIT`. */
+export interface PluginSearchItems {
+  items: PluginSearchItem[]
+}
+
+/** The most results the palette shows of one source. */
+export const SEARCH_SOURCE_LIMIT = 5
+
+/** How long the palette waits for one source before it leaves it out. */
+export const SEARCH_SOURCE_TIMEOUT_MS = 1500
 
 /**
  * How wide a dashboard module is on a 12-column grid (decision 0012 point 22): `small` 4 columns, `medium` 6, `wide` 12; on
@@ -260,6 +305,8 @@ export interface PluginAdmin<N extends string = string> {
   entryColumns?: PluginEntryColumn<N>[]
   /** What waits for the editor, in the Inbox. */
   inbox?: PluginInboxSource<N>[]
+  /** What the admin's search finds in the plugin. */
+  search?: PluginSearchSource<N>[]
 }
 
 /** What a panel gets: the entry it is shown beside, read-only, and its collection. */
@@ -315,7 +362,7 @@ const Folder = z.string().max(300).regex(/^(?:\.\/)?(?:(?!\.{1,2}(?:\/|$))[\w.@-
 
 // Their paths are checked with the plugin's name (`adminPathProblem`, server/manifest.ts).
 const Section = z.enum(NAV_SECTIONS)
-const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).optional(), area: z.enum(['work', 'settings']).optional(), section: Section.optional() })
+const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).optional(), area: z.enum(['work', 'settings']).optional(), section: Section.optional(), keywords: z.array(z.string().trim().min(1).max(200)).max(10).optional() })
 
 const SlotCollections = z.array(z.string().max(100)).min(1).max(50)
 const EntrySlot = z.strictObject({ id: Id, file: VueFile, requires: Requires, collections: SlotCollections.optional() })
@@ -361,16 +408,35 @@ export const PluginAdminPart = z.strictObject({
     filter: z.strictObject({ label: Label, options: z.array(z.strictObject({ value: z.string().min(1).max(100), label: Label })).min(1).max(20) }).optional()
   })).max(5).optional(),
   // Their routes and links are checked with the plugin's name, as a badge's and a sidebar entry's are.
-  inbox: z.array(z.strictObject({ id: Id, label: Label, icon: Icon, requires: Requires, count: z.string().max(300), items: z.string().max(300), to: z.string().max(300) })).max(5).optional()
+  inbox: z.array(z.strictObject({ id: Id, label: Label, icon: Icon, requires: Requires, count: z.string().max(300), items: z.string().max(300), to: z.string().max(300) })).max(5).optional(),
+  search: z.array(z.strictObject({ id: Id, label: Label, icon: Icon, requires: Requires, route: z.string().max(300) })).max(5).optional()
 })
 
-const InboxItem = z.object({
+const SearchItem = z.object({
   id: z.string().min(1).max(200),
   title: z.string().trim().min(1).max(300),
   detail: z.string().max(300).optional(),
-  at: z.iso.datetime({ offset: true }),
   to: z.string().max(300)
 })
+const InboxItem = SearchItem.extend({ at: z.iso.datetime({ offset: true }) })
+
+/**
+ * The first `max` items of a source's answer that have the right shape and a `to` that opens a page of its own
+ * (`opens`): one left out makes room for the next, and reading stops once `max` are kept.
+ */
+function itemsOf<T extends { detail?: string | undefined, to: string }>(body: unknown, schema: z.ZodType<T>, opens: (to: string) => boolean, max: number) {
+  const items = (body as { items?: unknown } | null)?.items
+  if (!Array.isArray(items)) return []
+  const kept: (Omit<T, 'detail'> & { detail?: string })[] = []
+  for (const item of items) {
+    if (kept.length === max) break
+    const parsed = schema.safeParse(item)
+    if (!parsed.success || !opens(parsed.data.to)) continue
+    const { detail, ...rest } = parsed.data
+    kept.push({ ...rest, ...(detail ? { detail } : {}) })
+  }
+  return kept
+}
 
 /** An admin route of core's own: one path from the admin's root, without `//`, `\`, `%` or `..`. */
 const coreAdminPath = (path: string) => /^\/(?!\/)[^\s\\%]*$/.test(path) && !path.split(/[?#]/)[0]!.split('/').some(segment => segment === '.' || segment === '..')
@@ -381,15 +447,20 @@ const coreAdminPath = (path: string) => /^\/(?!\/)[^\s\\%]*$/.test(path) && !pat
  * Anything else is left out, never shown.
  */
 export function inboxItemsOf(body: unknown, plugin: string | null): PluginInboxItem[] {
-  const items = (body as { items?: unknown } | null)?.items
-  if (!Array.isArray(items)) return []
-  return items.slice(0, 20).flatMap((item) => {
-    const parsed = InboxItem.safeParse(item)
-    if (!parsed.success || (plugin === null ? !coreAdminPath(parsed.data.to) : adminPathProblem('item', parsed.data.to, 'link', plugin))) return []
-    const { detail, ...rest } = parsed.data
-    return [{ ...rest, ...(detail ? { detail } : {}) }]
-  })
+  return itemsOf(body, InboxItem, opensFor(plugin), 20)
 }
+
+/**
+ * What one search source found, from its route's answer: the items of the right shape whose `to` is one of the
+ * plugin's admin pages, or for core's own (`plugin` null) an admin route, at most `SEARCH_SOURCE_LIMIT`. Anything else
+ * is left out, never shown.
+ */
+export function searchItemsOf(body: unknown, plugin: string | null): PluginSearchItem[] {
+  return itemsOf(body, SearchItem, opensFor(plugin), SEARCH_SOURCE_LIMIT)
+}
+
+/** Whether an item's `to` opens one of the plugin's admin pages, or for core's own (null) an admin route. */
+const opensFor = (plugin: string | null) => (to: string) => plugin === null ? coreAdminPath(to) : !adminPathProblem('item', to, 'link', plugin)
 
 /**
  * What is wrong with a path of the plugin's admin part, or null: `where` names it. Pages and sidebar links stay under
@@ -493,6 +564,15 @@ export interface PluginEntryColumnView {
   filter: { label: string, options: { value: string, label: string }[] } | null
 }
 
+/** A search source as the admin gets it. `route` is the plugin's own path. */
+export interface PluginSearchSourceView {
+  id: string
+  label: string
+  icon: string
+  requires: string
+  route: string
+}
+
 /** An inbox source as the admin gets it. `count` and `items` are the plugin's own paths; `to` an admin route. */
 export interface PluginInboxSourceView {
   id: string
@@ -527,6 +607,8 @@ export interface PluginAdminPartsView {
   entryColumns: PluginEntryColumnView[]
   /** What waits for the editor, in the Inbox. */
   inbox: PluginInboxSourceView[]
+  /** What the admin's search finds in the plugin. */
+  search: PluginSearchSourceView[]
 }
 
 /**
@@ -562,7 +644,8 @@ export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: s
       collections: [...column.collections ?? []],
       filter: column.filter ? { label: column.filter.label, options: column.filter.options.map(option => ({ value: option.value, label: option.label })) } : null
     })),
-    inbox: (part?.inbox ?? []).map(source => ({ id: source.id, label: source.label, icon: source.icon, requires: source.requires, count: source.count, items: source.items, to: source.to }))
+    inbox: (part?.inbox ?? []).map(source => ({ id: source.id, label: source.label, icon: source.icon, requires: source.requires, count: source.count, items: source.items, to: source.to })),
+    search: (part?.search ?? []).map(source => ({ id: source.id, label: source.label, icon: source.icon, requires: source.requires, route: source.route }))
   }
 }
 

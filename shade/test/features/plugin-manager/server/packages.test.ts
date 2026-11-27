@@ -117,6 +117,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       listActions: [],
       entryActions: [],
       inbox: [],
+      search: [],
       entryChips: [],
       entryColumns: [],
       settings: [],

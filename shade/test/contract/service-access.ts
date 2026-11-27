@@ -595,6 +595,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   rebuildPage: open(`${CORE_WORK}: the search's job indexes a page of a collection's entries (decision 0008 point 12.4)`),
   queueRebuilds: open(`${CORE_WORK}: the search's schedule queues the build of a collection's index (decision 0008 point 12.4)`),
   searchPublished: checks({ q: 'x' }),
+  searchEntries: checks({ q: 'xx' }),
   rebuildSearchIndex: checks(),
   searchRebuildStatus: checks(),
   listDataMigrations: checks(),

@@ -527,7 +527,7 @@ export { listVatRates, setVatRate } from '../business/tax/server/rates.ts'
 export { setVatNumberCheck } from '../business/tax/server/vies.ts'
 export { ossCsv, ossReport } from '../business/tax/server/oss.ts'
 // The search index and the content API's search (decision 0008 point 12).
-export { rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
+export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
 
 // Core's queues (decision 0013 point 15): the worker's relay and consumer run them.
 // Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.

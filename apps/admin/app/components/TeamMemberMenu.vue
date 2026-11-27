@@ -8,6 +8,8 @@ defineProps<{
 const colorMode = useColorMode()
 const { teamMember, logout } = useSession()
 const { t, locale, locales, setLocale } = useI18n()
+/** The keyboard shortcuts dialog, opened here too so it is found without knowing `?` (the layout shows it). */
+const shortcutsOpen = useState('keyboard-shortcuts', () => false)
 
 /** One choice of the appearance: the system's setting (the default), light or dark, kept per browser. */
 const appearance = (preference: 'system' | 'light' | 'dark', icon: string): DropdownMenuItem => ({
@@ -46,6 +48,12 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
     checked: locale.value === option.code,
     onSelect: () => setLocale(option.code)
   }))
+}, {
+  label: t('app.teamMemberMenu.shortcuts'),
+  icon: 'i-lucide-keyboard',
+  onSelect: () => {
+    shortcutsOpen.value = true
+  }
 }, {
   label: t('app.teamMemberMenu.about'),
   icon: 'i-lucide-info',

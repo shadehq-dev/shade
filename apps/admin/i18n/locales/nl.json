@@ -120,6 +120,7 @@
       "language": "Taal",
       "about": "Over SHADE",
       "logout": "Uitloggen",
+      "shortcuts": "Sneltoetsen",
       "system": "Systeem"
     },
     "nav": {
@@ -446,6 +447,45 @@
       "nothingIn": "Er wacht niets in {source}.",
       "failed": "{source} kon niet worden gelezen.",
       "more": "Je ziet de nieuwste {count} van {total}."
+    },
+    "search": {
+      "entries": "Items",
+      "failed": "In {source} kon niet worden gezocht.",
+      "create": "Maken",
+      "newEntry": "Nieuw: {name}",
+      "newTeamMember": "Teamlid toevoegen",
+      "uploadMedia": "Media uploaden",
+      "keywords": {
+        "contacts": "klant, klanten, persoon, mensen, adres, relatie",
+        "accounts": "klant, inloggen, login",
+        "vatRates": "btw, belasting, tarief",
+        "locations": "adres, winkel, vestiging, openingstijden",
+        "team": "personeel, collega, medewerker, gebruiker, uitnodigen",
+        "roles": "rechten, toegang, bevoegdheden",
+        "tokens": "sleutel, API-sleutel, koppeling",
+        "media": "afbeelding, foto, plaatje, bestand, uploaden",
+        "privacy": "AVG, wissen, exporteren, inzageverzoek",
+        "audit": "geschiedenis, logboek, wie wijzigde",
+        "errors": "fout, storing, probleem",
+        "webhooks": "koppeling, callback",
+        "email": "mail, SMTP, afzender",
+        "general": "instellingen, configuratie",
+        "site": "website, domein, adres, URL",
+        "languages": "taal, vertaling",
+        "seo": "zoekmachine, Google, omschrijving",
+        "retention": "bewaartermijn, verwijderen, bewaren, AVG",
+        "maintenance": "offline, onderhoud, gesloten"
+      }
+    },
+    "shortcuts": {
+      "title": "Sneltoetsen",
+      "description": "Toetsen die op elk scherm werken, behalve terwijl je in een veld typt.",
+      "search": "Zoeken of naar een scherm gaan",
+      "goHome": "Naar Home",
+      "goTo": "Naar {screen}",
+      "help": "Deze sneltoetsen tonen",
+      "close": "Een venster of de zoekbalk sluiten",
+      "then": "dan"
     },
     "topBar": {
       "breadcrumbs": "Waar je bent",

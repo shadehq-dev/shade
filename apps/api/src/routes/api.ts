@@ -163,8 +163,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.get('/maintenance', settings.maintenance)
     .put('/maintenance', settings.switchMaintenance)
 
-  // Building the search index again (decision 0008 point 12.4): its button and progress in Settings, admins only.
+  // The admin's search palette over the entries (decision 0012 point 12), and building the search index again
+  // (decision 0008 point 12.4): its button and progress in Settings, admins only.
   api.group({ prefix: '/search', middleware: [featureOn('search')] }, group => group
+    .get('/entries', search.entries)
     .get('/rebuild', search.rebuildStatus)
     .post('/rebuild', search.rebuild))
 
