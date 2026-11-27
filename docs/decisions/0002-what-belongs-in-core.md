@@ -79,7 +79,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
 8. (to be built) **Moving a part out needs its extension point first**, each built as a general extension point in
    its own change: editor slots, entry-list columns and filters, a save hook with the previous data, publishing many
    in one transaction, events for a finished build and a deleted media file ([0014](0014-one-event-bus-and-realtime.md),
-   built). A plugin's session route may be personal, as core's are ([0010](0010-permissions.md) point 14): a signed-in
+   built), which the purge hears and plugins may too. A plugin's session route may be personal, as core's are ([0010](0010-permissions.md) point 14): a signed-in
    team member's session, never an automation token (built; the forms plugin's CSV export is its first user). File
    uploads on plugins' public routes wait for the plugin that first needs them, after 0.1.0 (Dimitri).
 9. **The primitives, decided (Dimitri, 15 November 2026).**
@@ -105,9 +105,10 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
       merged into `network` as its `streams` option, with the same limits.
    6. (built) **Notifications.** notify is the notification method layer: email now, WhatsApp and SMS later, each a
       method registered in notify that names its provider in the provider registry and is usable while that provider
-      is ready. A message's methods are decided when it goes: those the person chose, the plugin declares and are
-      ready, email when they chose nothing. Choosing is the person's opt-in, kept with their account
-      ([0017](0017-privacy-and-the-european-market.md) point 3) and needed by every method but email. When no chosen
+      is ready. A message's methods are decided when it goes, a planned one's too: those the person chose, the plugin declares and are
+      ready, email when they chose nothing. Choosing is the person's opt-in, kept with their account by its id (found, downloaded and erased with
+      them, deleted with the account; [0017](0017-privacy-and-the-european-market.md) point 3) and needed by every
+      method but email. When no chosen
       method can take it the message falls back to email, written on its row; when email can't either, notify refuses
       and a planned message fails with the reason, never skipped quietly. Only the signed-in user of a plugin's user
       route reads or changes their own choice, among that plugin's methods (experimental,
@@ -120,7 +121,8 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
       deposits will. Core keeps the safety parts every money-touching plugin needs: idempotency, incoming webhook
       verification and a money amount type (point 21.2).
    8. (built 18 November 2026) **Forms.** Forms leave core completely for an official forms plugin: the intake, inbox,
-      tables, the built-in collection, the capability and part. Sites post through plugin routes. Delivery to other
+      tables, the built-in collection, the capability and part. Sites post through plugin routes; core's own form
+      sending goes. Delivery to other
       plugins is not per form (Dimitri, 18 November 2026): the plugin emits one event per submission and a subscriber
       filters on the form's key itself; an admin's per-form connect, resend and webhook consent wait until after
       0.1.0. Core keeps the consent types, rate limiting and the queue.
@@ -134,17 +136,22 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
         cannot declare one yet), with three schemes: plain HMAC, Stripe's and Standard Webhooks. Over the raw body as
         it arrived: the timestamp first, within five minutes either way, so a captured request is refused before any
         signature is computed; then the signature with the current or the previous secret (at most two, sealed in
-        the vault), compared in constant time; then the delivery id as the route's idempotency key, kept a day, so a
+        the vault and again on a secrets rotation), compared in constant time; then the delivery id as the route's idempotency key, kept a day, so a
         delivery runs once. Every refusal is the same 401, why audited once per route a minute. A provider that signs
         nothing (Mollie) is verified by fetching back: the body is trusted for an id of the provider's shape, whole,
         and the state is what its API answers. Users: the fixture `webhook-probe`, and the payments plugin (stable).
       - **The OAuth2 client** is the plugin manager's. A trusted plugin names its providers in its manifest, their
         token and revocation endpoints on hosts its `network` capability names, so the consent lists them. An admin
-        (a session, never a token) connects an account with the authorization code flow and PKCE (`S256` only), the
-        state bound to the admin's session and taken once within ten minutes, one redirect address made from the
-        configuration, never the request. The tokens are core's: sealed, refreshed by one container at a time without
-        ever spending a refresh token twice, never in a backup, an export or an answer, and revoked at the provider on
-        uninstall or disconnect. Experimental until a second, different plugin uses it; the fixture `oauth-probe` is
+        who may manage plugins (a session, never a token) connects an account with the authorization code flow and
+        PKCE (`S256` only, the verifier never leaving the server), the state bound to the admin's session and team
+        member and taken once within ten minutes, one redirect address made from the configuration, never the request,
+        and a callback that leads back only to the admin; every refused callback is the same 403, why audited once per
+        plugin a minute. SHADE calls the token and revocation endpoints itself, to exactly their origin with no
+        redirect, and the plugin's calls never follow a redirect to another origin. The tokens are core's: sealed and
+        sealed again on a secrets rotation, refreshed by one container at a time with no transaction open during the
+        provider's call and never spending a refresh token twice, never in a backup, an export or an answer, and
+        revoked at the provider on uninstall or disconnect. A refused refresh token marks the account broken, audited
+        once; a provider that does not answer is audited once a minute and the call is unavailable. Experimental until a second, different plugin uses it; the fixture `oauth-probe` is
         its first user, and one manual check against Google (read-only) is to be made before it is called done.
 10. **Paused work is judged by this record.** The core items, the quick wins, the update and fleet items and the
     AI-native pass paused on 15 November 2026 resume only after each is checked against points 1–3.
@@ -239,8 +246,8 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
    4. Plugins' rows that refer to a contact are personal data by construction: privacy finds, exports and erases by
       contact through each plugin's personal data source, and a contact is erased with everything that refers to it;
       rows the law keeps keep their contact. Find by email stays for plain columns that predate it.
-   5. A plugin sees only its own rows of a contact. Seeing what others know is the admin's People screen, where each
-      plugin adds a panel (0012 point 27); the team member needs each plugin's own read action.
+   5. A plugin sees only its own rows of a contact. Seeing what others know is the admin's People screen, for whoever may read
+      personal data, where each plugin adds a panel (0012 point 27); the team member needs each plugin's own read action.
    6. The profile table of 0009 point 16 stays for what a plugin keeps about an account; a contact is the person
       before and beside any account. An organisation groups accounts ([0009](0009-signing-in.md)); it holds no
       contacts.
@@ -257,10 +264,12 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
    commerce builds them: its `README.md`. The rules:
    - **Prices include VAT, with a VAT category per product** (standard by default, reduced or zero), shared by its
      variants, charged at the category's rate in the VAT country (in the Netherlands 21, 9 or 0); a stored category
-     the code doesn't know fails loudly. VAT is worked out per rate from the gross amount, and the cart, the emails
+     the code doesn't know fails loudly, never charged at the standard rate. VAT is worked out per rate from the
+     gross amount (VAT = round(amount × rate / (100 + rate))), and the cart, the emails
      and the admin's order view show "including VAT N%" per rate.
    - **VAT countries apart from shipping countries**: commerce knows all 27 EU countries' rates and VAT number
-     formats. A delivery outside the EU is an **export at 0%**, said on the order, emails and invoice. The order's VAT
+     formats. A delivery outside the EU is an **export at 0%**: the customer pays the price without Dutch VAT, as with
+     reverse charge, and the order, emails and invoice say so. The order's VAT
      country is the delivery country with One-Stop-Shop or for an export, and otherwise NL.
    - **One-Stop-Shop** (*Charge the customer's country VAT*) is off by default: under the €10,000 threshold a Dutch
      shop may keep Dutch VAT, and must register first. With it a category is charged at the delivery country's rates;
@@ -272,19 +281,22 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
      price everywhere; only the VAT inside it changes, so the cart never surprises anyone.
    - **Reverse charge** (*Sell to businesses*, off by default): a business in another EU country whose VAT number has
      that country's format pays no VAT ("VAT reverse-charged (Article 196 VAT Directive)", with company and number);
-     a Dutch business pays Dutch VAT; a number that doesn't fit the delivery country is refused at checkout. The
-     optional VIES check (point 21.6) is one switch, off by default; VIES saying no refuses the number.
+     a Dutch business pays Dutch VAT; a number that doesn't fit the delivery country is refused at checkout, and the
+     number's format is always checked. The optional VIES check (point 21.6) is one switch, off by default, since no
+     outside service is called unless the business chooses it (0017 point 3); VIES saying no refuses the number, and
+     when VIES does not answer the format check decides and the order says so.
    - **Money is the SDK's type** (point 21.2): integer minor units and a currency, never a float, no mixing
      currencies, exact products; the shop works in euro, in integer cents. **Rounding is half-up** (away from zero, so
-     a refund rounds like its charge), as the Dutch tax office's examples assume. VAT from gross uses the rate in
-     tenths of a percent (5.5 and 25.5 exact; more decimals refused). Shipping split over the rates gives the
+     a refund rounds like its charge), as the Dutch tax office's examples assume; half-even is in the type for a rule that says so, and the shop
+     uses none. VAT from gross is round(gross × tenths / (1000 + tenths)), the rate in tenths of a percent (5.5 and
+     25.5 exact; more decimals refused). The refund field is read as money, never multiplied by 100. Shipping split over the rates gives the
      leftover to the largest share, then the highest rate, so the parts add up. Every amount is the same to the cent
      as before the type.
    - **One calculation, on the server**, when the cart is shown and again at checkout, so they always agree; the
      browser keeps only the cart's id. Each order keeps what was charged: line prices and rates (one decimal), VAT per
      rate, the VAT country, reverse charge, the company and number, and the shipping.
    - **Invoices at the sale, nothing after it**: an invoice when an order is paid and a credit invoice for each
-     refund, one unbroken series per year, a PDF with the seller's name, address, KvK and VAT numbers, sent to the
+     refund, one unbroken series per year, a PDF in the shop's private files with the seller's name, address, KvK and VAT numbers, sent to the
      customer, downloadable by the team and kept with its order for seven years: a fallback for shops without
      bookkeeping software.
    - **SHADE does no bookkeeping.** Ledgers, VAT and One-Stop-Shop returns, annual accounts and payroll follow rules
