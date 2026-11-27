@@ -110,7 +110,7 @@ function adminPageProblems(admin: PluginAdmin, name: string, problems: string[])
   problems.push(...repeatProblems('page name', (admin.pages ?? []).flatMap(page => (page.name === undefined ? [] : [page.name]))))
 }
 
-/** The sidebar entries' links, badges and required actions. */
+/** The sidebar entries' links, badges, required actions and sections. */
 function adminSidebarProblems(plugin: ShadePlugin, admin: PluginAdmin, collections: ReadonlySet<string>, problems: string[]): void {
   for (const entry of sidebarEntriesOf(admin)) {
     for (const problem of [adminPathProblem(`sidebar entry "${entry.label}"`, entry.to, 'link', plugin.name), entry.badge ? adminPathProblem(`the badge of sidebar entry "${entry.label}"`, entry.badge, 'badge', plugin.name) : null]) {
@@ -118,6 +118,9 @@ function adminSidebarProblems(plugin: ShadePlugin, admin: PluginAdmin, collectio
     }
     const problem = requiresProblem(plugin, `sidebar entry "${entry.label}"`, entry.requires, collections)
     if (problem) problems.push(problem)
+    // The Inbox lists what waits: an entry there says how much (decision 0012 point 12).
+    if (entry.section === 'inbox' && !entry.badge) problems.push(`sidebar entry "${entry.label}" is in the inbox section, so it needs a badge: the count of what waits`)
+    if (entry.section && entry.area === 'settings') problems.push(`sidebar entry "${entry.label}" is in the settings area, which has no sections: leave out its section`)
   }
 }
 

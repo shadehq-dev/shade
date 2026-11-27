@@ -287,9 +287,13 @@ another or each stays in its own plugin, open to connections. A reading of the c
     - pages under `/plugins/<name>/`. A page may be `fullScreen`: it gets the whole window, in the admin's `full-screen`
       layout, without the sidebar, and brings its own header with a way back (the website editor). It stays the
       plugin's own markup, where its package's stylesheet applies;
-    - sidebar entries: in work, after the sections, under the plugin's own title (`<camelName>.plugin.title`) or a
-      group it names (`sidebar: { group: { label, icon }, entries }`); with `area: 'settings'`, in the settings area's
-      Plugins group. There is no catch-all "Extensions" group;
+    - sidebar entries: in work, in the section an entry names (`section`, one of core's `NAV_SECTIONS`), or the one
+      its group names (`sidebar: { group: { label, icon, section }, entries }`), as links under the section's name
+      after core's screens there; an entry in the Inbox shows the count of what waits there, so it must have a `badge`.
+      Without a section, after the sections, under the plugin's own title (`<camelName>.plugin.title`) or its group.
+      With `area: 'settings'`, in the settings area's Plugins group, which has no sections. A collection places itself
+      the same way with `admin.section`; without one it is in Content, under its `admin.group`. The plugin manager and
+      the collection check refuse an unknown section. There is no catch-all "Extensions" group;
     - `widgets`: the dashboard's modules (point 22), `{ id, label, file, requires, description?, size?, sizes?,
       inDefault?, settings? }`;
     - `panels`: beside the entry editor of the named collections, `{ id, label, file, requires, collections }`; it gets

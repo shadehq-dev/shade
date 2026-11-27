@@ -772,7 +772,8 @@ export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly Loaded
       to: entry.to,
       requires: entry.requires,
       ...(entry.badge ? { badge: `/api/plugins/${plugin.name}${entry.badge}` } : {}),
-      ...(entry.area ? { area: entry.area } : {})
+      ...(entry.area ? { area: entry.area } : {}),
+      ...(entry.section ? { section: entry.section } : {})
     })),
     permissions: plugin.permissions
       ? { actions: Object.fromEntries(Object.entries(plugin.permissions.actions).map(([action, classes]) => [action, [...classes as readonly ActionClass[]]])), grants: Object.fromEntries(Object.entries(plugin.permissions.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]])) }

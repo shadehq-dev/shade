@@ -1,6 +1,7 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { describe, expect, it } from 'vitest'
-import type { AdminNavEntry, NavSection, SettingsGroup } from '../../../app/utils/admin-nav.ts'
+import type { NavSection } from '@shadestack/core/collections'
+import type { AdminNavEntry, SettingsGroup } from '../../../app/utils/admin-nav.ts'
 import { buildAdminNav, inSettingsArea, type AdminNavInput } from '../../../app/utils/build-admin-nav.ts'
 
 type Extra = Partial<Pick<AdminNavEntry, 'order' | 'requires' | 'orManagesTeam' | 'badge' | 'inSidebar' | 'feature'>>
@@ -72,6 +73,41 @@ describe('the admin’s navigation', () => {
       '«nav.organisations»',
       // A plugin without a group of its own: under its title; a group of one entry is that entry.
       '«greeter.inbox»'
+    ])
+  })
+
+  it('lists a collection or a plugin’s entry that names a section under that section, after core’s screens there', () => {
+    const work = labels(buildAdminNav(input({
+      collectionGroups: [
+        { label: 'Shop', collections: [{ slug: 'products', labels: { plural: 'Products' }, admin: { section: 'sales' } }] },
+        { label: 'Website', collections: [{ slug: 'pages', labels: { plural: 'Pages' } }, { slug: 'posts', labels: { plural: 'Posts' }, admin: { section: 'website' } }] }
+      ],
+      pluginSidebar: [
+        { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', badge: '/api/plugins/greeter/count', section: 'inbox' },
+        { plugin: 'till', label: 'Orders', icon: 'i-lucide-receipt', to: '/plugins/till/orders', requires: 'till.read', section: 'sales' },
+        { plugin: 'till', label: 'Till keys', icon: 'i-lucide-key', to: '/plugins/till/keys', requires: 'till.read', area: 'settings' },
+        { plugin: 'loose', label: 'Loose', icon: 'i-lucide-dot', to: '/plugins/loose/one', requires: 'loose.read' }
+      ]
+    })).work)
+    expect(work).toEqual([
+      '«app.nav.home»',
+      '«app.nav.sections.inbox»',
+      '«nav.ai-changes»',
+      '«greeter.inbox»',
+      '«app.nav.sections.content»',
+      // A group whose collections are all elsewhere is gone; one of a single link is that link.
+      'Pages',
+      '«nav.media»',
+      '«app.nav.sections.customers»',
+      '«nav.contacts»',
+      '«nav.organisations»',
+      '«app.nav.sections.sales»',
+      'Products',
+      'Orders',
+      '«app.nav.sections.website»',
+      'Posts',
+      // A plugin entry without a section: under the plugin’s title after the sections.
+      'Loose'
     ])
   })
 

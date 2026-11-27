@@ -1,14 +1,15 @@
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
 import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
 import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
-import { NAV_SECTIONS, SETTINGS_GROUPS, type AdminNavEntry, type NavSection, type SettingsGroup } from './admin-nav.ts'
+import { NAV_SECTIONS, type NavSection } from '@shadestack/core/collections'
+import { SETTINGS_GROUPS, type AdminNavEntry, type SettingsGroup } from './admin-nav.ts'
 import { arrangeSidebarGroups } from './sidebar-groups.ts'
 
 /** A collection as the sidebar needs it. */
 export interface NavCollection {
   slug: string
   labels: { plural: string }
-  admin?: { icon?: string }
+  admin?: { icon?: string, section?: NavSection }
 }
 
 /** Everything the admin's navigation is built from: what is installed, what is on, and what the team member may do. */
@@ -101,18 +102,24 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     .filter(item => !item.requires || input.can(item.requires) || (item.orManagesTeam && input.managesTeam))
     .map(({ requires: _requires, orManagesTeam: _manages, ...item }) => ({ ...item, onSelect: input.onSelect }))
 
-  // Collections, grouped by `admin.group`; a group with nothing to read is left out.
+  // Collections: one in a section is a link there; the others are in Content, grouped by `admin.group`, a group with
+  // nothing to read left out.
+  const readable = (collection: NavCollection) => input.can(`collections.${collection.slug}.read` as Action)
+  const collectionLink = (collection: NavCollection): NavigationMenuItem => ({ label: collection.labels.plural, icon: collection.admin?.icon, to: `/collections/${collection.slug}` })
   const collectionLinks: SidebarLink[] = input.collectionGroups.map(group => ({
     label: group.label,
     icon: 'i-lucide-database',
     value: `collections:${group.label}`,
-    children: group.collections
-      .filter(collection => input.can(`collections.${collection.slug}.read` as Action))
-      .map(collection => ({ label: collection.labels.plural, icon: collection.admin?.icon, to: `/collections/${collection.slug}` }))
+    children: group.collections.filter(collection => !collection.admin?.section && readable(collection)).map(collectionLink)
   })).filter(group => group.children.length > 0)
+  const collectionsIn = (section: NavSection) => input.collectionGroups
+    .flatMap(group => group.collections.filter(collection => collection.admin?.section === section && readable(collection)))
+    .map(collection => ({ ...collectionLink(collection), onSelect: input.onSelect }))
 
-  // Each plugin's work pages under its own title, or the group it names (decision 0012), after the content.
-  const workEntries = input.pluginSidebar.filter(entry => (entry.area ?? 'work') === 'work')
+  // Plugins' work pages: one in a section is a link there; the others are under the plugin's own title, or the group it
+  // names (decision 0012), after the sections.
+  const workEntries = input.pluginSidebar.filter(entry => (entry.area ?? 'work') === 'work' && !entry.section)
+  const pluginEntriesIn = (section: NavSection) => visible(input.pluginSidebar.filter(entry => (entry.area ?? 'work') === 'work' && entry.section === section).map(pluginLink))
   const pluginGroups: NavigationMenuItem[] = [...new Set(workEntries.map(entry => entry.plugin))].flatMap((plugin) => {
     const entries = workEntries.filter(entry => entry.plugin === plugin)
     const group = entries.find(entry => entry.group)?.group
@@ -121,10 +128,11 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   })
   const arranged = arrangeSidebarGroups(visible(collectionLinks), pluginGroups, input.onSelect)
 
-  // Home, then each section under its name, left out while it holds nothing this team member may open; the collections
-  // are content. Each plugin's own group follows the sections.
+  // Home, then each section under its name, left out while it holds nothing this team member may open: the collections
+  // in it (Content also has those without a section, in their groups), core's screens, then the plugins'. Each plugin's
+  // own group follows the sections.
   const sections = NAV_SECTIONS.flatMap((section) => {
-    const links = [...(section === 'content' ? arranged.content : []), ...visible(inSidebar(inSection(section)))]
+    const links = [...(section === 'content' ? arranged.content : []), ...collectionsIn(section), ...visible(inSidebar(inSection(section))), ...pluginEntriesIn(section)]
     return links.length ? [label(t(`app.nav.sections.${section}`)), ...links] : []
   })
   const work = [

@@ -1,4 +1,5 @@
 import type { ActionClass } from '../../../kernel/actions.ts'
+import type { NavSection } from '../../entries/shared/index.ts'
 import type { PluginAdminPartsView } from './admin-parts.ts'
 
 /*
@@ -102,7 +103,7 @@ export interface PluginPackageAdmin extends PluginAdminPartsView {
   version: string
   /** Pages to add to the router; `module` is the URL of the compiled page. */
   pages: { path: string, name: string, module: string, fullScreen?: boolean }[]
-  sidebar: { label: string, icon: string, to: string, requires: string, badge?: string, area?: 'work' | 'settings' }[]
+  sidebar: { label: string, icon: string, to: string, requires: string, badge?: string, area?: 'work' | 'settings', section?: NavSection }[]
   permissions: { actions: Record<string, ActionClass[]>, grants: Record<string, string[]> } | null
   /** Its collections' definitions (plain data, as the content model has them): screens like any collection's. */
   collections: unknown[]

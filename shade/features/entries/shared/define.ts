@@ -10,6 +10,14 @@ export type CollectionVerb = (typeof COLLECTION_VERBS)[number]
 export type CollectionAction<S extends string = string> = `collections.${S}.${CollectionVerb}`
 
 /**
+ * The admin's main sidebar's sections, in the order it shows them (decision 0012 point 12): named after the business's
+ * work, each shown only while it holds something the team member may open. Collections, plugins' sidebar entries and
+ * core's own screens say which they are in.
+ */
+export const NAV_SECTIONS = ['inbox', 'content', 'customers', 'sales', 'bookings', 'website', 'insights'] as const
+export type NavSection = (typeof NAV_SECTIONS)[number]
+
+/**
  * A content type, defined in code. The single source of truth for validation, database tables
  * (shade-docs: content/4.developers/2.collections.md), versions, permissions, API routes, admin screens, SDK types and MCP access.
  */
@@ -51,6 +59,11 @@ export interface CollectionConfig<
    */
   templates?: { collection: F[number]['name'], path: F[number]['name'] }
   admin?: {
+    /**
+     * The main sidebar's section it is listed in (decision 0012 point 12): its entries are links under the section's name.
+     * Without one, it is in Content, under its `group`.
+     */
+    section?: NavSection
     /** Sidebar group, e.g. "Content", "Shop". Collections without a group go under "Collections". */
     group?: string
     icon?: string

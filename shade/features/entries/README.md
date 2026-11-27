@@ -469,7 +469,7 @@ Facts the guide used to give, kept here for developers.
   list redirects to `/collections/<slug>/singleton`), `drafts: false` (saves live at once, no versions, no
   publish/unpublish (refused with VALIDATION), no status filter; each save requests a rebuild when the collection has
   `publicApi`), `titleField` (defaults to the first text field), `slugField` (slug lookups in the public API, item page
-  addresses), `itemPages` (needs `slugField` and `publicApi`, not a singleton), `admin.group`, `icon`, `listColumns`,
+  addresses), `itemPages` (needs `slugField` and `publicApi`, not a singleton), `admin.group` (in Content), `section` (one of the sidebar's sections instead), `icon`, `listColumns`,
   `defaultSort`, `hidden`, `editor`, `editorRoute` (a plugin's own admin path for the entry, `:id` for its id; where
   `useEditorUrl` leads, for AI changes, the dashboard and media usage), `access` (default grants for editor and ai), `publicApi` (optionally `fields`;
   filters, search and sort through the public API work on those fields only), `ai: { read, write }` (MCP tools; off by
@@ -506,7 +506,7 @@ Facts the guide used to give, kept here for developers.
   published entry in a collection with `publicApi` request a rebuild.
 - `validateCollections` checks at startup (the API refuses to start on errors): kebab-case, unique, non-reserved slugs;
   camelCase field names; `titleField`, `slugField`, `listColumns` and `publicApi.fields` refer to real fields;
-  `itemPages` has a slug field and `publicApi`; `ai.write` comes with drafts.
+  `itemPages` has a slug field and `publicApi`; `admin.section` is one of `NAV_SECTIONS`; `ai.write` comes with drafts.
 - Conflict guard: every save and restore sends `baseVersionId` (the version the editor started from; `null` only before
   the first version); the service locks the row and compares it with `latest_version_id`; if they differ: 409 CONFLICT
   "This page was changed by someone else. Reload to see their changes." The MCP collection tools take `baseVersionId`

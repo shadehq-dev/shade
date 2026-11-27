@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import type { FieldDescriptor } from '../../../fields/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
+import { NAV_SECTIONS, type NavSection } from '../../entries/shared/index.ts'
 import type { PluginAction } from '../../../kernel/plugins/define.ts'
 
 /*
@@ -37,10 +38,15 @@ export interface PluginSidebarEntry<N extends string = string> {
   /** Badge endpoint (plugin route path) returning `{ count }`, e.g. unread submissions. */
   badge?: string
   /**
-   * Where the entry shows (navigation rework N1): `work` (the default), the main sidebar under the plugin's own title;
-   * `settings`, the settings area's Plugins group, for configuring the plugin.
+   * Where the entry shows: `work` (the default), the main sidebar; `settings`, the settings area's Plugins group, for
+   * configuring the plugin.
    */
   area?: 'work' | 'settings'
+  /**
+   * The main sidebar's section it is listed in (decision 0012 point 12), or its group's; without one, it is under the
+   * plugin's own title (or its group) after the sections. An entry in `inbox` has a `badge`: the count of what waits.
+   */
+  section?: NavSection
 }
 
 /** The title of the plugin's group in the main sidebar (decision 0012); without one, the plugin's own title. */
@@ -49,6 +55,8 @@ export interface PluginSidebarGroup {
   label: string
   /** Iconify name; `i-lucide-blocks` when left out. */
   icon?: string
+  /** The section its entries are listed in, unless one names its own: the group's name gives way to the section's. */
+  section?: NavSection
 }
 
 /**
@@ -261,7 +269,8 @@ const Icon = z.string().max(100).regex(/^i-[a-z0-9]+(-[a-z0-9]+)*$/, 'must be an
 const Folder = z.string().max(300).regex(/^(?:\.\/)?(?:(?!\.{1,2}(?:\/|$))[\w.@-]+\/)*(?!\.{1,2}\/?$)[\w.@-]+\/?$/, 'must be a folder inside the plugin\'s folder')
 
 // Their paths are checked with the plugin's name (`adminPathProblem`, server/manifest.ts).
-const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).optional(), area: z.enum(['work', 'settings']).optional() })
+const Section = z.enum(NAV_SECTIONS)
+const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).optional(), area: z.enum(['work', 'settings']).optional(), section: Section.optional() })
 
 const SlotCollections = z.array(z.string().max(100)).min(1).max(50)
 const EntrySlot = z.strictObject({ id: Id, file: VueFile, requires: Requires, collections: SlotCollections.optional() })
@@ -275,7 +284,7 @@ export const PluginAdminPart = z.strictObject({
   locales: Folder.optional(),
   sidebar: z.union([
     z.array(SidebarEntry).max(20),
-    z.strictObject({ group: z.strictObject({ label: Label, icon: Icon.optional() }), entries: z.array(SidebarEntry).min(1).max(20) })
+    z.strictObject({ group: z.strictObject({ label: Label, icon: Icon.optional(), section: Section.optional() }), entries: z.array(SidebarEntry).min(1).max(20) })
   ]).optional(),
   widgets: z.array(z.strictObject({
     id: Id,
@@ -326,11 +335,13 @@ export function adminPathProblem(where: string, path: string, kind: 'page' | 'li
   return bad ? `${where} must ${what} ${base} without "." or ".." segments, "//", "\\" or "%"` : null
 }
 
-/** The sidebar entries of an `admin` part, wherever they are written. */
+/** The sidebar entries of an `admin` part, wherever they are written; an entry of the main sidebar takes its group's section. */
 export function sidebarEntriesOf<N extends string>(admin: PluginAdmin<N> | undefined): PluginSidebarEntry<N>[] {
   const sidebar = admin?.sidebar
   if (!sidebar) return []
-  return Array.isArray(sidebar) ? sidebar : sidebar.entries
+  if (Array.isArray(sidebar)) return sidebar
+  const section = sidebar.group.section
+  return section ? sidebar.entries.map(entry => (entry.section || entry.area === 'settings' ? entry : { ...entry, section })) : sidebar.entries
 }
 
 /** The plugin's own sidebar group, or null when its entries go under the plugin's title. */

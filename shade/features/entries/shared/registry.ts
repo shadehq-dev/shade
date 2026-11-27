@@ -1,5 +1,5 @@
 import { fieldType, SEARCH_WEIGHTS, type FieldDescriptor, type SharedFieldType } from '../../../fields/index.ts'
-import type { CollectionConfig } from './define.ts'
+import { NAV_SECTIONS, type CollectionConfig } from './define.ts'
 import { planCollection, type TablePlan } from './plan.ts'
 import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming.ts'
 import { fieldSchema } from './zod.ts'
@@ -126,11 +126,15 @@ function checkNamedFields(check: Check): void {
   if (slugField && !slugField.unique) problems.push(`${where}: slugField "${slugField.name}" should be unique`)
 }
 
-/** The admin's list columns: top-level fields and the entry's own dates and status. */
-function checkListColumns(check: Check): void {
+/** The admin's list columns (top-level fields and the entry's own dates and status) and its sidebar section. */
+function checkAdminOptions(check: Check): void {
   const listable = new Set([...check.top.keys(), 'status', 'createdAt', 'updatedAt', 'publishedAt'])
   for (const name of check.collection.admin?.listColumns ?? []) {
     if (!listable.has(name)) check.problems.push(`${check.where}: listColumns references unknown field "${name}"`)
+  }
+  const section: string | undefined = check.collection.admin?.section
+  if (section !== undefined && !(NAV_SECTIONS as readonly string[]).includes(section)) {
+    check.problems.push(`${check.where}: admin.section "${section}" is not one of the sidebar's sections (${NAV_SECTIONS.join(', ')})`)
   }
 }
 
@@ -232,7 +236,7 @@ export function validateCollections(collections: readonly CollectionConfig[]): v
     const check: Check = { collection, where: `Collection "${collection.slug}"`, top: new Map(collection.fields.map(field => [field.name, field])), problems }
     checkFields(check, bySlug, collection.fields, [], [], new Set())
     checkNamedFields(check)
-    checkListColumns(check)
+    checkAdminOptions(check)
     checkIndexes(check)
     checkPublicApi(check)
     checkPages(check)

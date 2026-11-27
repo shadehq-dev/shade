@@ -7,7 +7,7 @@ import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { asksForMore, derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins-all.ts'
-import { adminFilesOf, adminPartsView, adminPlacesOf, type PluginAdmin } from '../../../../features/plugin-manager/shared/admin-parts.ts'
+import { adminFilesOf, adminPartsView, adminPlacesOf, sidebarEntriesOf, type PluginAdmin } from '../../../../features/plugin-manager/shared/admin-parts.ts'
 import { loadDevPlugins } from '../../../../kernel/plugins/dev.ts'
 import { adminFrameOrigins, pluginHasAdminPart } from '../../../../features/plugin-manager/server/admin-parts.ts'
 import { pluginPackagesAdmin, type LoadedPluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
@@ -196,6 +196,19 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validatePlugin(badge('/../../accounts/me'))).toThrow(/the badge of sidebar entry "Home" must be a path of one of the plugin's routes/)
     expect(() => validatePlugin(badge('unread-count'))).toThrow(/the badge of sidebar entry "Home"/)
     expect(() => validatePlugin(badge('/messages/unread-count'))).not.toThrow()
+  })
+
+  it('places a sidebar entry or group in one of the sidebar’s sections, an inbox entry with its count', () => {
+    const entry = { label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read' }
+    expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, section: 'sales' }] }))).not.toThrow()
+    expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, section: 'shop' as never }] }))).toThrow(/admin\.sidebar/)
+    expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X', section: 'shop' as never }, entries: [entry] } }))).toThrow(/admin\.sidebar/)
+    expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, section: 'inbox' }] }))).toThrow(/sidebar entry "Home" is in the inbox section, so it needs a badge/)
+    expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, section: 'inbox', badge: '/count' }] }))).not.toThrow()
+    expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, area: 'settings', section: 'sales' }] }))).toThrow(/sidebar entry "Home" is in the settings area, which has no sections/)
+    // A group's section is its entries', unless one names its own; an entry of the settings area takes none.
+    const grouped = { sidebar: { group: { label: 'X', section: 'website' }, entries: [entry, { ...entry, to: '/plugins/slot-test/b', section: 'content' }, { ...entry, to: '/plugins/slot-test/c', area: 'settings' }] } } as PluginAdmin
+    expect(sidebarEntriesOf(grouped).map(item => item.section)).toEqual(['website', 'content', undefined])
   })
 
   it('keeps a page’s name from replacing a route of the admin (review P3)', () => {
