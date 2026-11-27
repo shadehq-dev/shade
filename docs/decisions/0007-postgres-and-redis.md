@@ -27,7 +27,8 @@ one could not be replaced.
    jobs, webhook delivery logs, processes' status, memberships, idempotency keys. One backup holds an instance's records,
    and privacy's find, export and erase and retention's purge are queries on one database ([0017](0017-privacy-and-the-european-market.md)).
 2. **Redis is required on every instance**, as part of it ([0004](0004-an-instance.md)), so no part needs a fallback:
-   the API refuses to start without it. Only on the instance's own network, with a password. The server shipped is
+   the API refuses to start when it is missing, has no password or does not answer. Only on the instance's own
+   network, with a password. The server shipped is
    Valkey (BSD-licensed), with no eviction and no persistence; any server that speaks the protocol works, and "Redis"
    stays the role's name in code, settings and docs.
 3. **Redis is always behind SHADE's own ports.** The kernel declares them as interfaces; foundation's providers use them;
@@ -41,17 +42,18 @@ one could not be replaced.
      once due; a job Redis lost is sent again; a job out of tries is recorded in Postgres where it belongs, never in Redis.
    - **Messages between containers**: every change other containers must see (the plugin switch, roles, the Site URL,
      the sandbox, restarts, features, maintenance, breakers, the queue's wake-up) is announced after it commits, without
-     waiting, and each container re-reads Postgres when told, when Redis comes back, and every 60 seconds, so a lost
+     waiting (a message that cannot be sent never fails or slows the change), and each container re-reads Postgres when told, when Redis comes back, and every 60 seconds, so a lost
      message delays a change by at most a minute. The untrusted plugins' switch is compared every 5 seconds
      ([0011](0011-trusted-and-untrusted-plugins.md) point 7). A message says only "re-read"; Postgres stays the truth.
      Live updates to visitors fan out through it too.
    - **Counters**: every rate limit, per address (IPv6 by /64), account, user or token, each attempt counted atomically
      so a burst never passes, as a sliding window over two clock-aligned windows; the client is a keyed hash, never the
      value. A refusal answers 429 and is audited. **Fails closed**: while Redis does not answer, a limited request gets
-     503 and the error log records it, never let through uncounted, and fails at once once the connection is known down.
+     503 and the error log records it, never let through uncounted (sign-in, the user API, plugins' routes, the
+     approval step and the sandbox bridge alike), and fails at once once the connection is known down.
    - **Cache**: values that can be rebuilt, always with an expiry (the worker's heartbeat, tickets, schedules' last runs).
      **The plugins' cache**, for trusted plugins with the `cache` capability ([0011](0011-trusted-and-untrusted-plugins.md)
-     point 11): keys and tags scoped to the plugin core made the context for; every value expires (an hour by default,
+     point 11): keys and tags scoped to the plugin core made the context for, never one it names; every value expires (an hour by default,
      a day at most), with quotas of size and count per plugin, the oldest written dropped past them. Values are tagged
      with the content they depend on, and core clears the tags on every content event after the commit
      ([0014](0014-one-event-bus-and-realtime.md)). A tag is a version, not a list of keys: one write clears it for every
@@ -75,13 +77,14 @@ one could not be replaced.
 8. **Later work on one queue.** Work that runs once, later or again goes on the queue; timed work that repeats stays a
    schedule. A job waits in Postgres until due and only then moves to Redis, so a reminder days ahead is a row and a
    Redis restart loses nothing. Finished jobs keep how they ended without their data, for 7 days by default. A job that
-   gave up is in the error log and on its owner's health card ([0013](0013-capabilities-shade-gives-plugins.md) point 19).
+   gave up is in the error log and on its owner's health card ([0013](0013-capabilities-shade-gives-plugins.md) point 19);
+   core's own show on the Errors screen.
    1. **One queue**: a job may wait for a time and hold a key, one waiting job per key (a moved appointment replaces its
       reminder), and can be called off. One backoff, with a cap and jitter, is shared by the queue, processes and webhooks.
    2. **Email goes on the queue**: five more tries after the first, from a minute doubling to an hour, sent only while
       its log entry still waits. The log keeps what was sent and how it went, no message and no retry state.
    3. **Notifications at a set time are jobs** with their time and key: moving one moves the job, calling it off takes
-      it back. No poller.
+      it back. No poller; a notification still shows on the plugin's records.
    4. **Plugins get jobs** with the `queue` capability, trusted plugins only: their own declared job kinds, with retries
       and an optional timeout, each run on the worker as the plugin's own actor, counted on its health card, and waiting
       while the plugin is off.
@@ -98,25 +101,28 @@ one could not be replaced.
       with S3 media, the list of their keys, and a manifest written last, so a folder without one is unfinished. The
       manifest holds the versions, migrations, row counts and each part's size and hash, so damage is found before
       anything is decrypted. All of it is read in one snapshot while the instance works; the dump streams to the bucket,
-      never held whole, and a failed dump is never stored as good. `APP_SECRET` and the environment are never in it.
+      never held whole, and a failed dump is never stored as good. With S3 media the bucket is the client's own.
+      `APP_SECRET` and the environment are never in it.
    3. **Encrypted before it leaves**: AES-256-GCM in authenticated frames under a key per part, so a changed, moved,
       repeated or missing frame fails. The backup key is its own, not `APP_SECRET`, so one leaked secret opens only one.
    4. **Retention**: after a good backup, the newest of each of the last 7 days, 4 weeks and 6 months stay; unfinished
       folders a day old go. A failed run deletes nothing. The bucket's object lock is advised.
    5. **One before every migration**, on the admin container when the image carries migrations the database lacks (core's
-      or a plugin's with some applied). If it fails, the migrations don't run, unless the operator turns this off.
+      or a plugin's with some applied), one per start, with no row or audit entry of its own (those tables may be about to
+      migrate). If it fails, start-up throws and the migrations don't run, unless the operator turns this off.
    6. **A restore command**, on the server with the API stopped. It checks every part and frame before anything changes;
       refuses a database that isn't empty, or with `--replace` refuses while a worker is alive and asks for the
       instance's address typed back. It then compares the result with the manifest and lists the erasures recorded after
       the backup for an admin to redo: a restore must not bring back a person who asked to be forgotten. Every restore
-      leaves maintenance mode on ([0004](0004-an-instance.md) point 14.5). It reads a download too (point 10.7).
+      leaves maintenance mode on ([0004](0004-an-instance.md) point 14.5), so the instance starts closed until an admin
+      has redone the erasures and opens it. It reads a download too (point 10.7).
    7. **A restore rehearsal every week** into a scratch database the operator provides, verified (migrations, rows, media
       keys, sampled private files) and emptied whatever the outcome. It may not be the instance's own database, and one
       that holds anything is refused and left as it was. Nothing in it is served.
    8. **Shown in health and alerted.** Each backup and rehearsal is recorded, audited and measured; the Backups card shows
       them. The `backups` alert ([0018](0018-errors-alerts-and-security-testing.md) point 7) fires when no good backup is
-      younger than 26 hours, and for a failed rehearsal. **Back up now** queues a backup under the scheduled run's lease,
-      refused without a target or while one runs or is asked for.
+      younger than 26 hours, and for a failed rehearsal. **Back up now**, with settings rights and audited, queues a backup under the scheduled
+      run's lease, refused without a target or while one runs or is asked for.
    9. **The operator's own backups stay supported**: the built-in one is a second line, or the only one. A client leaving
       can be handed the latest backup that opens, still encrypted and checked; the keys go over apart from it, printed only
       when asked. Admins can also download any good backup (point 10); the operator still hands over the key.
@@ -127,10 +133,11 @@ one could not be replaced.
     out of the admin, always, so a stolen admin session cannot open a backup. Every copy an admin takes (the backup, the
     instance export of point 11, the audit log export of [0018](0018-errors-alerts-and-security-testing.md) point 12) is
     one kind of one way out, written once: items 2, 5 and 6 below hold for every kind, through one route set and one
-    dialog. A kind may allow more copies a day (the audit log's ten).
+    dialog. The kinds keep their own files and actions; a kind may allow more copies a day (the audit log's ten) and
+    show what the copy holds while the browser saves it.
     1. **A Download action per good backup** in the bucket, for the admin role only, never a custom role, a plugin, a
        token or MCP; session only.
-    2. **Sign in again first**, with the password and a second factor ([0010](0010-permissions.md)): a five-minute ticket
+    2. **Sign in again first**, with the password and a second factor ([0010](0010-permissions.md)), after the kind's action is checked: a five-minute ticket
        bound to the admin, the session, the kind and what to take, used once; 5 tries in 15 minutes per admin.
     3. **The backup as it is, still encrypted**: one uncompressed `.tar`, streamed from the bucket by the API with each
        part checked on the way, so nothing incomplete looks finished. The bucket's keys never leave the server.
@@ -138,7 +145,8 @@ one could not be replaced.
     5. **Seen by every admin**: audited before the first byte, with the IP as a keyed hash ([0018](0018-errors-alerts-and-security-testing.md)
        point 12), and emailed to every active admin, so a copy nobody expected is noticed the same day. Refused until
        email is set up.
-    6. **Limits**: one copy of each kind at a time per instance, five of each a day; one that stops part way counts.
+    6. **Limits**: one copy of each kind at a time per instance (a lease, given back when the stream ends, fails or the
+       browser stops reading), five of each a day, counted at the start; one that stops part way counts.
     7. **Restoring a download happens on the server**, with the restore command (point 9.6), needing the backup key and no
        bucket, so a client who leaves restores on a server of their own, even a backup retention has since removed. A file that is no tar, cut short or holding more
        than one backup is refused before the database is touched.
@@ -162,21 +170,22 @@ one could not be replaced.
        error logs, entry history and media variants. Private files come only through their plugin's part.
     4. **Plugins: a manifest part `export`.** Without it a plugin gets its settings without secrets, its own tables and
        what core keeps for it. A trusted plugin may write its own files instead, as itself, in the snapshot, the same both
-       times, inside its folder only; an untrusted plugin always gets the default. (to be built) Its other half, `import(ctx, read)`, comes with
+       times, inside its folder only. An untrusted plugin with the part is refused at load; untrusted plugins always get
+       the default. (to be built) Its other half, `import(ctx, read)`, comes with
        point 11.7.
     5. **Who**: the admin role only, never a custom role or a token; the export is the kind `instance` of point 10, with
        signing in again, one at a time and five a day.
     6. **Seen by every admin**: audited before the first byte with its counts, and emailed to every admin. The screen and
        the email say plainly that the file is not encrypted and holds personal data. Refused until email is set up.
     7. **An import of the same format, on the server.** (to be built) A console command, into an empty instance with the
-       same plugins: hashes checked first, ids kept, fields compared with the schema files, media through the media
-       service. Team members and accounts come back without passwords and get a link to set one; the erasures made after
+       same plugins: hashes checked first, ids kept, fields compared with the schema files (a mismatch stops before
+       anything is written), media through the media service. Team members and accounts come back without passwords and get a link to set one; the erasures made after
        the export are listed, if it can read them. (when a client asks) An import by upload in the admin.
 
     *Part 2: importing from WordPress*
     8. **An official trusted plugin, `wordpress-import`.** (to be built) In its own repository; not core
-       ([0011](0011-trusted-and-untrusted-plugins.md) point 3) and not inside the website plugin (uninstalled after the
-       move). It builds trees with the website plugin's SDK.
+       ([0011](0011-trusted-and-untrusted-plugins.md) point 3) and not inside the website plugin (most instances never
+       need it, and it is uninstalled after the move). It builds trees with the website plugin's SDK.
     9. **WordPress's REST API first.** (to be built) JSON, so no new dependency. Published pages, posts, media,
        categories, tags and authors come from its public endpoints; drafts and menus need an application password, kept
        as a secret setting (sealed, sent only to the site's origin over https) and revoked after the move. The site's
@@ -211,11 +220,14 @@ one could not be replaced.
           and each plugin's settings without secrets. Never the team, accounts, plugins' tables, kv, private files or
           any secret.
         - The console only, with the export's action; whoever runs it has the server's environment already, so no second
-          sign-in and no email; audited with its scope and counts. It refuses while a plugin cannot be loaded.
-        - Its import loads a content export into an empty instance with the same plugins, the admin role only, console
-          only. Nothing is written until the whole file checks out; then one transaction through each owner's services
+          sign-in and no email; audited with its scope and counts. It refuses while a plugin cannot be loaded or is on but not installed (its
+          collections would be missing).
+        - Its import loads a content export into an empty instance with the same plugins: the admin role only, never a
+          custom role, a token, a plugin or MCP; console only. Nothing is written until the whole file checks out (every
+          file against the manifest, no file it does not list, the plugins installed, each collection's fields equal to
+          its schema file, no media without an original); then one transaction through each owner's services
           (every media upload check, each provider's and plugin's settings service); a setting its service refuses is
-          named. Entries keep their ids, status and times; plugins are not switched on. Point 11.7 for an instance's
+          named. Entries keep their ids, status and times; audited as a whole; plugins are not switched on. Point 11.7 for an instance's
           export stays to be built.
 12. **Rotating `APP_SECRET`.** (built 14 November 2026) An operator replaces it without losing what was sealed with it:
     the new one in `APP_SECRET`, the old one in `APP_SECRET_PREVIOUS`, a restart, `rotate-secrets`, then the old one removed.
@@ -241,13 +253,13 @@ one could not be replaced.
        as the system, audited, while the instance serves; its exit code says whether something is left.
     4. **Plugins re-seal through a hook**, `onSecretsRotated`: core never knows a plugin's tables
        ([0011](0011-trusted-and-untrusted-plugins.md) point 3), and without it the old key could never go.
-    5. **Status**: how many previous secrets are set, what of core's is left, and whether `rotate-secrets` finished with
+    5. **Status**, for those who may read errors: how many previous secrets are set, what of core's is left, and whether `rotate-secrets` finished with
        the current key; Settings warns while a previous secret is set.
     6. **No background job**: the values are few, and the console command is enough.
 13. **`doctor`: one report from the console.** (built 15 November 2026) An operator, or Shade Desk, checks what an instance
     needs, in each container whose environment they want checked. It only reads; nothing is written, and it adds no
     setting or table. Its checks (the settings, the passwords in URLs, Redis, sealed values opening, the backup key) each
-    say ok, warning or failed with the reason, and no secret value is ever printed.
+    say ok, warning or failed with the reason; a failed check fails the command. No secret value is ever printed.
 
 ## Rejected alternatives
 - **Redis optional**: every user of it would need a Postgres fallback, tested both ways; requiring it costs one small container.
