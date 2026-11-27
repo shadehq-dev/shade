@@ -118,8 +118,8 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
 17. **Private file storage per plugin** (trusted plugins only, until untrusted plugins have a personal data part, 0011
     point 21), in Postgres, not on the media drivers, which serve what they hold. A file is never served by SHADE, is
     saved in the transaction of its change (an invoice exactly when its order is paid) and is in every backup. At most
-    25 MB a file and 1 GB a plugin, under a lock: enough for invoices, labels, UBL files and signatures; a plugin that
-    needs large files (video) brings this point back. A plugin reaches only its own files and serves them through its
+    25 MB a file, and a plugin's declared `maxBytes`, at most 1 GB, under a lock: enough for invoices, labels, UBL
+    files and signatures; a plugin that needs large files (video) brings this point back. A plugin reaches only its own files and serves them through its
     own routes after its own check; files follow its retention kind and privacy, and leave with it. The shop numbers
     invoices in an unbroken series per year, attaches the PDF, makes a credit invoice per refund, with a writer of its own.
 18. **Cache headers on routes** (trusted and untrusted plugins alike): a public `GET` route may declare how long its
@@ -164,9 +164,9 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
       Brevo's API whether it happened, as payments ask Mollie, keeping to Brevo's limits (hard bounces and complaints
       one call each, soft bounces together once an hour, an hourly backstop). An SMTP server's 5xx to a recipient is a
       hard bounce, not retried; a 4xx and connection errors stay retries. Later bounces go to the sender's mailbox,
-      which SHADE does not read; the docs say so, and an admin blocks such an address by hand (29.5).
+      which SHADE does not read; the docs say so, and an admin blocks such an address by hand (22.5).
     - **22.2 A suppression list per address**, with no message text. A hard bounce, complaint or an admin's block holds
-      until an admin lifts it, or (hard only) a link mail is delivered (29.3); three soft bounces in seven days block
+      until an admin lifts it, or (hard only) a link mail is delivered (22.3); three soft bounces in seven days block
       for seven days. A complaint is the strongest reason and never weakened, then an admin's block, then a hard bounce;
       a soft bounce on an address blocked otherwise only moves its last time.
     - **22.3 What stops and what still goes.** Mail with a link (a reset, an invitation, account mail) always goes, and
@@ -205,8 +205,8 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
 24. **Bulk mail rules** (experimental until a second, different plugin uses them, 0012 point 6). Marketing mail has rules
     transactional mail does not. The lists are the business layer's mailing lists, per contact (0002 point 21.1).
     - **24.1 Two kinds of mail, two doors.** Transactional mail never waits for a list; a plugin's list mail goes only
-      through the bulk door, which core marks as bulk. Bulk mail is not counted toward the emails-per-day limit (point
-      13 of [0004](0004-an-instance.md)) and has its own cap, 5000 a day per plugin, so a newsletter never takes the room
+      through the bulk door, which core marks as bulk. Bulk mail is not counted toward the emails-per-day limit
+      ([0004](0004-an-instance.md) points 15.1 and 15.4) and has its own cap, 5000 a day per plugin, so a newsletter never takes the room
       of an order confirmation. Trusted plugins with `email` only; core's own code has no lists.
     - **24.2 Double opt-in with proof**: the consent text as the person saw it, where and when they asked, when they
       confirmed; no IP address or user agent. The token is 256 random bits, stored hashed, valid seven days, and a link
