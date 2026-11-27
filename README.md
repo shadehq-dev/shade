@@ -88,6 +88,89 @@ pnpm test:e2e:run tests/pages.spec.ts   # one spec (or --last-failed, -g "name")
 A change to what users can do, or to a feature's code or tests, comes with a pull request in `shade-docs`; the two link
 each other and are merged together. Check `shade-docs` out next to this repository, as `../shade-docs`.
 
+## Releasing
+
+Decision 0005 point 1. Nothing is published by hand: the release job publishes once the repositories are public and
+CI runs on them.
+
+**Packages.** Every package whose `package.json` has `publishConfig` goes to npm under `@shadestack`: the plugin SDK,
+`@shadestack/core` and `@shadestack/svg`, all at SHADE's version. The frontend kit (`@shadestack/client`, `astro`,
+`next`, `nuxt`, `sveltekit`, `cloudflare`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y`) is
+published from `shade-frontend` with its own copy of the script. In the workspace the packages stay `private` (all at
+0.1.0, none published yet).
+
+`pnpm release:packages` (`scripts/release-packages.mjs`) stages each package as its folder with exactly the files its
+entry points reach and its dependencies at their versions (`workspace:` becomes that package's version), packs it
+with pnpm and checks the tarball: the repository's version (SHADE's here; in `shade-frontend` the kit's, or an
+adapter's own with a range of kit versions that holds the kit's and a changelog section for it), no `workspace:` left,
+every relative import inside the package, every other import declared, and the licence. The SDK depends on
+`@shadestack/core` at SHADE's exact version and imports core through it (`@shadestack/core/internal/<path>`, which
+core has only as published). Every package must be `publishConfig.access: 'public'`. The registry is npm's public one
+unless `--registry` names another (https only), and the token comes from the release runner's npm configuration. It is
+a dry run unless given `--publish`; in `shade-frontend`, `--publish --adapter <name>` publishes only that adapter.
+
+Each package is built where it is staged: one TypeScript program per package with its own compiler options, relative
+imports ending in `.js`, `exports` giving `{ types, default }` and no TypeScript source left, since Node refuses to
+strip types under `node_modules` (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`). Every run unpacks the packed
+packages into a scratch project, imports every entry and runs every bin on plain Node (components, CSS and framework
+modules are left to the bundler). `shade-plugin init` writes a plugin depending on `@shadestack/plugin-sdk` `^0.1.0`
+from npm with no `.npmrc`; inside the workspace a plugin switches it to `workspace:^`.
+
+**Workflows** (`.github/workflows`; `pnpm ci:check` in the workspace fails on a workflow that breaks these rules):
+- `ci.yml`, on pull requests (drafts skipped) and pushes to `main`: lint, the typecheck, the security checks and
+  `pnpm test:affected` (each package's own `test` script under pnpm's filter `...[origin/main]`, no other tool; a
+  change at the root runs everything).
+- `full.yml`, weekly, by hand and before a release: the browser tests by area side by side, the image scan and Better
+  Auth's advisories (`pnpm advisories:better-auth`, see `shade/features/team/README.md`; the release notes record the
+  date, the version and why each advisory does or doesn't touch SHADE).
+- `release.yml`, on a version tag (`v1.4.0`): the full run, then `pnpm release:packages --publish` with npm
+  provenance (`id-token: write`, `NPM_CONFIG_PROVENANCE`, the token as the secret `NPM_TOKEN`), then the image to
+  GitHub Container Registry, scanned and started before the push, tagged by version (`1.4.0`) and channel (`stable`,
+  or `next` for a prerelease).
+
+Every workflow has `paths` filters, a `concurrency` group that cancels a superseded run (a release never cancels), a
+`timeout-minutes` on every job, Ubuntu runners (the desktop app's installers aside) and a pnpm store cache; Dependabot
+is weekly and grouped. Until the repositories are public every job checks `!github.event.repository.private`, so CI is
+off. The site, the official plugins, the workspace and the docs check out the SHADE workspace with their own commit in
+it, using the secret `SHADE_WORKSPACE_TOKEN` (a token that may read the `shadehq-dev` repositories) while the
+submodules are private, and install with `--frozen-lockfile` from the workspace's `pnpm-lock.yaml`.
+
+Where Nix is available (Linux or WSL2) the release also builds the native package and runs its VM test, and says when
+it skipped them (`pnpm release:gates`, gate `nix`).
+
+## Running natively on NixOS
+
+Experimental in 0.1 (decision 0005 points 3 to 11); the image stays the reference way to run SHADE. `flake.nix` gives
+`packages.<system>.shade` (`nix/package.nix`, for `x86_64-linux` and `aarch64-linux`), `nixosModules.shade`
+(`nix/module.nix`), `checks.<system>.nixos` (the VM test, `nix/test.nix`) and `checks.<system>.module` (the module's
+refusals, `nix/module-check.nix`).
+
+What the image assumes, and the package reproduces (read in the code on 15 November 2026): one writable folder,
+`/app/data` (uploads, plugin packages, backups); port 4000; `node server.mjs` as `USER node`; the Postgres client of the
+server's major version (18) for backups and restore (`bootstrap/backups.ts`, `console/restore.ts`); `sharp` and
+`workerd` as native npm packages beside the bundle, `workerd` started by `require('workerd')` and `spawn`
+(`sandbox/host.ts`), on glibc (the reason the image is Debian, not Alpine). Everything else comes from the environment
+(`apps/api/src/config.ts`).
+
+The package: the pnpm dependencies are one fixed-output download (`fetchPnpmDeps`) pinned by its hash, which changes
+with `pnpm-lock.yaml`; Node is nixpkgs' `nodejs_26`; `workerd` and `sharp` are the npm binaries SHADE pins, patched to
+the Nix store's glibc with `autoPatchelfHook`; the Postgres client is `postgresql_18`; the admin's typefaces, Geist and
+Geist Mono, come from `geist-font`. The output holds `server.mjs`, `console/`, `admin/` and the two native packages, as
+`/app` does in the image (without `console/install`, which sets up Docker Compose); `SHADE_WORKERD_PATH` names the
+patched `workerd`.
+
+The module, `services.shade.instances.<name>`, per instance: `roles` (`admin`, `public` and `worker` as systemd
+services `shade-<name>-<role>`, or `[ "all" ]`; `admin` alone migrates, as `MIGRATE_ON_START` does); its own system
+user, state folder `/var/lib/shade/<name>` in place of `/app/data`, Postgres database (`services.postgresql`, reached
+over the local socket as the instance's user, so no password) and Redis server (`services.redis.servers.<name>`,
+Valkey as package); `apiUrl`, `adminUrl` and `settings` (any further environment variable, as in `config.ts`; a
+secret's name is refused); `environmentFile` for secrets (`APP_SECRET` and the backup and provider secrets) and
+`redis.passwordFile`, which the Redis server reads too, both read at start; an optional `proxy = "caddy"` with the
+template's routing (`/api/v1/account` to `public`, the rest to `admin`, as `deploy/compose.yml` says). Every service is
+hardened: `ProtectSystem=strict` with only the state folder writable, `PrivateTmp`, `NoNewPrivileges`, no
+capabilities, memory limits from the small-server budget, never `MemoryDenyWriteExecute`. Readiness and shutdown are
+the image's: `/health` answers the same and `SIGTERM` drains the same.
+
 ## Contributing and security
 
 Issues, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a vulnerability
