@@ -199,3 +199,13 @@ describe('rotating APP_SECRET (decision 0007 point 12)', () => {
     }
   })
 })
+
+describe('media in a bucket (STORAGE_DRIVER s3)', () => {
+  const S3 = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379', STORAGE_DRIVER: 's3', STORAGE_S3_BUCKET: 'voorbeeld-media', STORAGE_S3_ACCESS_KEY_ID: 'id', STORAGE_S3_SECRET_ACCESS_KEY: 'secret', STORAGE_PUBLIC_BASE_URL: 'https://media.example.org' }
+
+  it('refuses an endpoint that ends in the bucket, as R2 shows its S3 address: the bucket would be named twice', () => {
+    const message = '[config] STORAGE_S3_ENDPOINT: STORAGE_S3_ENDPOINT ends in the bucket that STORAGE_S3_BUCKET names: remove /voorbeeld-media from the endpoint'
+    expect(refusal({ ...S3, STORAGE_S3_ENDPOINT: 'https://0123abcd.r2.cloudflarestorage.com/voorbeeld-media' })).toEqual([message])
+    expect(loadConfig({ ...S3, STORAGE_S3_ENDPOINT: 'https://0123abcd.r2.cloudflarestorage.com' }).STORAGE_S3_ENDPOINT).toBe('https://0123abcd.r2.cloudflarestorage.com')
+  })
+})

@@ -47,6 +47,16 @@ describe('the settings of backups (decision 0007 point 9)', () => {
   it('refuse a key without a target: it would never be used', () => {
     expect(refusal({ ...BASE, SHADE_BACKUP_KEY: key })[0]).toContain('SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL')
   })
+
+  it('refuse an endpoint that ends in the bucket, as R2 shows its S3 address: the bucket would be named twice', () => {
+    const endpoint = 'https://0123abcd.eu.r2.cloudflarestorage.com'
+    const message = '[config] SHADE_BACKUP_S3_ENDPOINT: SHADE_BACKUP_S3_ENDPOINT ends in the bucket that SHADE_BACKUP_URL names: remove /voorbeeld-backups from the endpoint'
+    expect(refusal({ ...BACKUPS, SHADE_BACKUP_S3_ENDPOINT: `${endpoint}/voorbeeld-backups` })).toEqual([message])
+    expect(refusal({ ...BACKUPS, SHADE_BACKUP_S3_ENDPOINT: `${endpoint}/voorbeeld-backups/` })).toEqual([message])
+    // A path of the service's own, or another bucket's name, is left alone.
+    expect(loadConfig({ ...BACKUPS, SHADE_BACKUP_S3_ENDPOINT: `${endpoint}/s3` }).backups).toMatchObject({ endpoint: `${endpoint}/s3` })
+    expect(loadConfig({ ...BACKUPS, SHADE_BACKUP_S3_ENDPOINT: `${endpoint}/other-bucket` }).backups).not.toBeNull()
+  })
 })
 
 describe('the backup key for the restore command (decision 0007 point 10.7)', () => {
