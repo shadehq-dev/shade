@@ -8,6 +8,10 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
 
 ## Code
 
+- **Names** (decision 0009, the glossary): the manifest part `accounts`, its `can` and `accounts.roles.give`, the route
+  auth `'account' | { account: '<ability>' }`, `request.account`, the action `accounts.roles`, the capability
+  `accounts` (with `http` for the routes) and the account API under `/api/v1/account/*`. "Visitor" keeps its meaning:
+  the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts`.
 - **Feature folder** `shade/features/accounts/`:
   - `shared/accounts.ts`: `Account`, `AccountSettings` (`{ enabled }`), `AccountSettingsView`
     (`+ emailReady`), `AccountListQuery` (page, perPage, search), `UpdateAccountInput` (a strict `{ name? }`:
@@ -41,6 +45,8 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     confirmation email's link is `confirmationLink(...)`, every reset email's `resetLink(...)`; `hooks.before`
     answers 404 for Better Auth's `GET /reset-password/:token` (`RESET_REDIRECT_PATH`), the redirect that would put
     the reset token in the site's query string, should anything reach it: nothing serves Better Auth over HTTP;
+    `disabledPaths` compares whole paths, so it can't name a path with a token in it, which is why the reset redirect
+    is refused by `hooks.before` instead, and SHADE's own route answers 404 for any spelling of `/verify-email`;
     `account.create.before` makes SHADE's `accounts` row first and gives Better Auth's copy, `account_logins`, its id),
     `confirmAccountAddress(auth, db, { token, password }, headers)` (checks the token with `verifyJWT` and the
     instance's key, that it was sent to this account (its `accountId`, which Better Auth binds a link to since 1.7.16),
@@ -75,7 +81,10 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     (`originGuard(siteRule)`), 404 while accounts are off, limited per IP (`account.auth.<action>`, 10 a minute;
     reading the session `account.auth.read`, 120) before the body is read, then by `ACCOUNT_LIMITS` per address for
     `sign-in` (`account.auth.sign-in-account`), `sign-up` (`account.auth.email-account`) and `password-reset`
-    (`account.auth.reset-account`): `GET /session` (`{ account: { name, email } | null }`, no-store, a renewed cookie
+    (`account.auth.reset-account`), and a request for these without an email address is refused before Better Auth
+    sees it. Per address: 20 sign-ins per 15 minutes; 3 sign-up and confirmation emails an hour together; 3 reset links
+    an hour of their own, so an inbox gets at most 6 such emails an hour (`ACCOUNT_LIMITS`). The action is read from the
+    path as a router would match it (repeated slashes as one, any case). The routes: `GET /session` (`{ account: { name, email } | null }`, no-store, a renewed cookie
     forwarded), `POST /sign-in`, `/sign-up`, `/sign-out`, `/password-reset`, `/password-reset/confirm` (the token in the
     body only) and `/delete` (the password). Better Auth itself is never served; `/api/v1/account/auth/*` falls to
     the plugins' dispatcher, where `auth` is a reserved name, and answers 404.
@@ -394,5 +403,16 @@ Facts the guide used to give, kept here for developers.
   `crossSubDomainCookies`): the account address's own host, so the site's island route at a subdomain of it gets it (a
   site on a static host, plan FK1: `islands.api.example.com`), never the static host. The domain must be the account
   address's or a parent of it (refused at start otherwise); SHADE warns when it takes in the site's own host, which
-  would then get every signed-in visitor's cookie. The admin's *Send
+  would then get every signed-in visitor's cookie.
+- Behind a static host (decision 0009 point 7; shade-docs `content/2.run/3.static-hosts.md`): the forwarding code is one
+  for both hosts, shade-frontend's `@shadestack/client/forward`. The Cloudflare Worker (`@shadestack/cloudflare`,
+  forwarding only when `ACCOUNT_API_URL` switches it on) writes the visitor's address from `CF-Connecting-IP`; for
+  Netlify the site's build writes an Edge Function to `.netlify/v1/edge-functions/` in the site's root, outside the
+  published folder, taking Netlify's `context.ip` and replacing the proxy rules in `_redirects`. Each reads
+  `SHADE_PROXY_SECRET` from the host's environment at runtime (the Worker's, `Netlify.env`), never from a file, sends
+  it to the account API only as `X-Shade-Proxy-Secret` with `X-Shade-Client-Ip`, and drops both headers when a visitor
+  sends them (the API's side is in `../../kernel/protection/README.md`).
+- The client: `callAccountRoute(plugin, path, options)` is `@shadestack/client/account`; a frontend's server finds the
+  account API at `SHADE_ACCOUNT_URL`. In the OpenAPI document the plugins' account routes are under the `Account` tag's
+  routes with the `accountSession` scheme, one tag per plugin, each with its own `doc` when it gives one. The admin's *Send
   confirmation email again* on a confirmed address answers CONFLICT.

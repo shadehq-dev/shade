@@ -10,6 +10,12 @@ addresses and erased people's objections; the lists plug into it through email's
 
 ## Code
 
+- Keyed to contacts since migration `0012_mailing_lists`. Tokens are 256 random bits: the confirmation token works for
+  seven days and only its SHA-256 is stored; the unsubscribe token belongs to one subscription. A sign-up's statuses
+  for the plugin: `cooldown` (one confirmation an hour per subscription), `limited` (200 an hour per plugin) and
+  `blocked` (a standing block, no mail). An import takes at most 1000 a call and answers the counts `imported`,
+  `already`, `left`, `blocked` and `objected`.
+
 - Table: `server/mailing-lists.sql.ts`, `mailing_list_subscriptions`: one row per plugin, list and contact
   (`contact_id`, on delete restrict), the status (`pending`, `confirmed`, `unsubscribed`, `bounced`, `complained`), the
   consent text, source and times as the proof, the confirmation token's SHA-256 and the unsubscribe token.
@@ -20,7 +26,7 @@ addresses and erased people's objections; the lists plug into it through email's
   confirmation mail, a cooldown of an hour a subscription and 200 an hour a plugin), `confirmBulkSubscription` (also
   confirms the contact: the person proved the address), `unsubscribeBulk` (`one-click` or `link`), `sendBulkEmail` (one
   confirmed subscriber, `List-Unsubscribe` and `List-Unsubscribe-Post`, a footer in the language asked for, from core's visitor texts, a cap of
-  `BULK_PER_DAY` a plugin) and `importBulkSubscribers` (people who agreed elsewhere, `confirmed` with the plugin's proof,
+  `BULK_PER_DAY`, 5000 in 24 hours, a plugin) and `importBulkSubscribers` (people who agreed elsewhere, `confirmed` with the plugin's proof,
   their contacts added unconfirmed; never a blocked address, an objection or anyone who left). Plugins' only, with the
   `email` capability. A plugin names people by address; the lists keep their contact.
 - `server/state.ts`: what email asks (`confirmedAmong` before a retry, `endSubscriptions` after a hard bounce or a
