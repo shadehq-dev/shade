@@ -531,7 +531,7 @@ export { rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../fea
 // Core's queues (decision 0013 point 15): the worker's relay and consumer run them.
 // Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.
 export { dataMigrationRecords, listDataMigrations, pauseDataMigration, queueDataMigrations, resumeDataMigration, retryDataMigration } from '../features/data-migrations/server/index.ts'
-export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
+export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, type QueueReport, readQueueReport, relayOutbox, settleJob } from '../features/queue/server/index.ts'
 // The event bus's failed deliveries, which admins send again (decision 0014 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/events/server/index.ts'
 // Channels (decision 0013): the Channels screen's services, and a plugin's messages to the team's chats.

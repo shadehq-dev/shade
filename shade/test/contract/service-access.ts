@@ -402,6 +402,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   notifyChoices: open(`${PLUGIN_CONTEXT}; it checks the plugin's notify capability, then reads only the choice of the signed-in user of its request (decision 0002 point 9.6)`),
   listFailedEventDeliveries: checks(),
   resendFailedEventDelivery: checks('00000000-0000-4000-8000-000000000001'),
+  readQueueReport: checks(),
   callPlugin: open(`${PLUGIN_CONTEXT}; FORBIDDEN unless the caller requires the plugin it calls, and the offering plugin checks what is its own (decision 0012 point 25)`),
   emit: open(`${PLUGIN_CONTEXT}; FORBIDDEN outside one, and it writes only the plugin's own declared events, in its change's transaction (decision 0014)`),
   sendChannelMessage: open(`${PLUGIN_CONTEXT}; FORBIDDEN outside one, and it checks the plugin's channels capability and the kind declared in it; it writes in its change's transaction (decision 0013)`),

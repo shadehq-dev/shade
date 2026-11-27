@@ -23,8 +23,9 @@ import { createDb, type Database } from '@shadestack/core/db'
 import { createVault, openSealed, parseBackupKey } from '@shadestack/core/services'
 import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/tables'
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
-import { ENV_NAMES, readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
+import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
+import { hideSecrets, secretsOf, urlsWithPasswords } from './secrets.ts'
 import { checkDatabase, checkRedis } from '../bootstrap/start.ts'
 import { createRedisPorts } from '../redis/driver.ts'
 import { clockCheck, networkProbes, parseProxy, proxyChecks, type ProxyProbes } from '../deploy/proxy-checks.ts'
@@ -77,21 +78,6 @@ export function envCheck(env: NodeJS.ProcessEnv): DoctorCheck {
 /** A password a URL holds as it is: unreserved characters and sub-delimiters, or percent-encoded (valid UTF-8). */
 const URL_SAFE = /^(?:[A-Za-z0-9\-._~!$&'()*+,;=]|%[0-9A-Fa-f]{2})*$/
 
-/**
- * The password in a connection URL, as written, or null without one: what lies between the first `:` after `://` and
- * the last `@`, so a password with an unencoded `@`, `/` or `#` is still found whole.
- */
-function passwordOf(value: string): string | null {
-  const start = value.indexOf('://')
-  if (start < 0) return null
-  const rest = value.slice(start + 3)
-  const at = rest.lastIndexOf('@')
-  if (at < 0) return null
-  const userinfo = rest.slice(0, at)
-  const colon = userinfo.indexOf(':')
-  return colon < 0 ? null : userinfo.slice(colon + 1)
-}
-
 function urlSafe(password: string): boolean {
   if (!URL_SAFE.test(password)) return false
   try {
@@ -100,14 +86,6 @@ function urlSafe(password: string): boolean {
   } catch {
     return false
   }
-}
-
-/** The connection URLs the API reads (`*_URL`) that hold a password, by name. */
-function urlsWithPasswords(env: NodeJS.ProcessEnv): [string, string][] {
-  return ENV_NAMES.filter(name => name.endsWith('_URL')).flatMap((name) => {
-    const password = passwordOf(env[name] ?? '')
-    return password ? [[name, password] as [string, string]] : []
-  })
 }
 
 /** The passwords inside the connection URLs are URL-safe or percent-encoded; names the variable, never the value. */
@@ -200,24 +178,6 @@ export function lastUpgradeCheck(state: DatabaseState | Error): DoctorCheck {
   return check('last-upgrade', 'ok', `SHADE ${last.shadeTo}, recorded ${last.ranAt.toISOString()} by ${last.ranBy}.`)
 }
 
-/**
- * The values no message may show: every variable the API reads whose name says it is a secret, and the passwords in
- * the connection URLs, as written and decoded. A check's reason passes through this before it is printed.
- */
-function secretsOf(env: NodeJS.ProcessEnv): string[] {
-  const named = ENV_NAMES.filter(name => /SECRET|KEY|TOKEN|PASSWORD|DSN|HEADERS/.test(name))
-    .flatMap(name => (env[name] ?? '').split(',').map(part => part.trim()))
-  const passwords = urlsWithPasswords(env).flatMap(([, password]) => {
-    try {
-      return [password, decodeURIComponent(password)]
-    } catch {
-      return [password]
-    }
-  })
-  // Longest first, so a secret that holds another is hidden whole; too short to mean anything, left alone.
-  return [...new Set([...named, ...passwords])].filter(value => value.length >= 4).sort((a, b) => b.length - a.length)
-}
-
 /** Runs every check; prints the report; returns the exit code. */
 export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<number> {
   let json: boolean
@@ -246,7 +206,7 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
     ...proxy ? await proxyChecks(env, proxy, deps.proxyProbes ?? networkProbes) : []
   ]
   const secrets = secretsOf(env)
-  for (const each of checks) each.message = secrets.reduce((message, secret) => message.replaceAll(secret, '***'), each.message)
+  for (const each of checks) each.message = hideSecrets(each.message, secrets)
   const failed = checks.filter(each => each.status === 'failed').length
   const warnings = checks.filter(each => each.status === 'warning').length
   if (json) {

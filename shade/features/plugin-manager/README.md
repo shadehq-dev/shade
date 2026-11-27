@@ -36,7 +36,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   The approval, consent, turn-off and typed-confirm (uninstall, remove) dialogs cannot be closed while their request runs
   (`:dismissible="!busy"`, no close button, Cancel off), so their `done` is never lost and the list behind them reloads.
 - **Kernel:** `shade/kernel/plugins/define.ts` (the manifest type, `definePlugin`), `loader.ts`
-  (`validatePlugin`, `loadPlugins`, `activeMcpTools`, `matchPluginRoute`), `shade/kernel/schedules/scheduler.ts`
+  (`validatePlugin`, and `pluginProblems`, its list without throwing, for the console's `plugin check`; `loadPlugins`, `activeMcpTools`, `matchPluginRoute`), `shade/kernel/schedules/scheduler.ts`
   (`Scheduler`, which runs the schedules on the worker container role), `switch.ts`
   (`setPluginSwitch`, `isPluginOn`, `pluginOf`, `isAvailable`), `compat.ts` (`satisfiesVersion`, `isVersionRange`:
   the SHADE versions a plugin works with, its manifest's `shade`, decision 0011; `isRangeWithinMajor`: the ranges
