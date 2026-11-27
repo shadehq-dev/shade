@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
 import { nav as coreEntries } from '#build/shade-feature-nav.mjs'
+import { inbox as coreInbox } from '#build/shade-feature-inbox.mjs'
 import { StorageSerializers } from '@vueuse/core'
 
 const open = ref(false)
@@ -37,8 +38,11 @@ useEventListener(window, 'focus', () => void loadPluginPlaces())
 const { sidebar: pluginSidebar } = usePluginContributions()
 const { settings: settingsSections } = usePluginParts()
 const pluginTitle = usePluginTitle()
-/** Counts of new items next to core's entries (what waits for you) and the plugins' own. */
+/** Counts of new items next to core's entries and the plugins' own. */
 const badges = ref<Record<string, number>>({})
+/** What waits in each source of the Inbox (decision 0012 point 12), by its key: the Inbox row's total and the bell. */
+const inboxSources = useInboxSources(coreInbox)
+const inboxCounts = ref<Record<string, number>>({})
 
 /*
  * The navigation (buildAdminNav): work, the main sidebar with what editors use every day; settings, running the
@@ -54,6 +58,8 @@ const nav = computed(() => buildAdminNav({
   settingsSectionPlugins: settingsSections.value.map(section => section.plugin),
   pluginPages: pluginPages.value,
   badges: badges.value,
+  inboxSources: inboxSources.value,
+  inboxCounts: inboxCounts.value,
   can,
   managesTeam: managesTeam.value,
   texts: { t, has: te },
@@ -82,15 +88,23 @@ defineShortcuts(Object.fromEntries([
 
 /** The entries with a count this team member may see. */
 const counted = () => [...nav.value.core, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
+const countOf = (url: string) => $fetch<{ count: number }>(url, { headers: BACKGROUND_REQUEST }).then(body => body.count, () => 0)
 async function loadBadges() {
   const entries = counted()
-  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge!, { headers: BACKGROUND_REQUEST }).then(body => body.count, () => 0)))
+  const sources = nav.value.inbox
+  const [counts, waiting] = await Promise.all([Promise.all(entries.map(entry => countOf(entry.badge!))), Promise.all(sources.map(source => countOf(source.count)))])
   badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
+  inboxCounts.value = Object.fromEntries(sources.map((source, index) => [source.key, waiting[index]!]))
 }
 onMounted(() => void loadBadges())
+// A source that shows only once the plugins are read, or a plugin switched on.
+watch(() => nav.value.inbox.map(source => source.key).join(','), () => void loadBadges())
 // Read again when they can have changed (review API 7): on entering or leaving a counted screen (reading there lowers
-// its count), when the window gets focus, and every minute for what arrives meanwhile; not on every navigation.
-const isCounted = (path: string | undefined) => !!path && [...nav.value.core, ...pluginSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
+// its count; the Inbox and each source's own screen), when the window gets focus, and every minute for what arrives
+// meanwhile; not on every navigation.
+const isCounted = (path: string | undefined) => !!path && (path.startsWith(INBOX_SCREEN)
+  || [...nav.value.core, ...pluginSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
+  || nav.value.inbox.some(source => path.startsWith(source.to)))
 watch(() => route.path, (to, from) => {
   if (isCounted(to) || isCounted(from)) void loadBadges()
 })

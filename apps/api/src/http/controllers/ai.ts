@@ -1,4 +1,4 @@
-import { forbidden, listAiChanges, revertAiChange, validation } from '@shadestack/core/services'
+import { aiChangesInbox, countAiChangesAwaiting, forbidden, listAiChanges, revertAiChange, validation } from '@shadestack/core/services'
 import { activeMcpTools } from '@shadestack/core/plugins'
 import { AiChangeQuery, RevertAiChangeQuery } from '@shadestack/core/schema'
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response'
@@ -7,6 +7,9 @@ import { param, query } from '../input.ts'
 
 /** AI changes to review and revert (routes/api.ts: /api/ai-changes). */
 export const changes = async (c: Ctx) => c.json(await listAiChanges(c.var.ctx, query(c, AiChangeQuery)))
+/** The Inbox's count and list of what awaits review (/api/ai-changes/count, /api/ai-changes/inbox). */
+export const count = async (c: Ctx) => c.json(await countAiChangesAwaiting(c.var.ctx))
+export const inbox = async (c: Ctx) => c.json(await aiChangesInbox(c.var.ctx))
 export const revert = async (c: Ctx) =>
   c.json(await revertAiChange(c.var.ctx, param(c, 'versionId'), query(c, RevertAiChangeQuery)))
 

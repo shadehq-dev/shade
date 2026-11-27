@@ -126,6 +126,28 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
   return { items, total: results.reduce((sum, result) => sum + result.total, 0), page: parsed.page, perPage: parsed.perPage }
 }
 
+/** How many AI changes await review (`pendingOnly`), for the Inbox's count. Permission: `content.read`. */
+export async function countAiChangesAwaiting(ctx: ServiceContext): Promise<{ count: number }> {
+  return { count: (await listAiChanges(ctx, { pendingOnly: true, perPage: 1 })).total }
+}
+
+/**
+ * The AI changes awaiting review as the Inbox lists them (decision 0012 point 12): the newest 20, each opening the
+ * review screen, where its diff, approval and revert are. Permission: `content.read`.
+ */
+export async function aiChangesInbox(ctx: ServiceContext): Promise<{ items: { id: string, title: string, detail?: string, at: string, to: string }[] }> {
+  const { items } = await listAiChanges(ctx, { pendingOnly: true, perPage: 20 })
+  return {
+    items: items.map(change => ({
+      id: change.versionId,
+      title: change.title || change.collection,
+      ...(change.authorName ? { detail: change.note ? `${change.authorName}: ${change.note}` : change.authorName } : {}),
+      at: change.createdAt,
+      to: '/ai-changes'
+    }))
+  }
+}
+
 /**
  * Undoes an AI change by restoring the version before it, so the revert is itself a new, auditable version.
  * - Permission: updating the entry (`collections.<slug>.update`); an AI user may not revert

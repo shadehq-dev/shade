@@ -44,9 +44,9 @@ export interface PluginSidebarEntry<N extends string = string> {
   area?: 'work' | 'settings'
   /**
    * The main sidebar's section it is listed in (decision 0012 point 12), or its group's; without one, it is under the
-   * plugin's own title (or its group) after the sections. An entry in `inbox` has a `badge`: the count of what waits.
+   * plugin's own title (or its group) after the sections. Not `inbox`: the Inbox is one row, fed by `admin.inbox`.
    */
-  section?: NavSection
+  section?: PluginNavSection
 }
 
 /** The title of the plugin's group in the main sidebar (decision 0012); without one, the plugin's own title. */
@@ -56,7 +56,50 @@ export interface PluginSidebarGroup {
   /** Iconify name; `i-lucide-blocks` when left out. */
   icon?: string
   /** The section its entries are listed in, unless one names its own: the group's name gives way to the section's. */
-  section?: NavSection
+  section?: PluginNavSection
+}
+
+/** The main sidebar's sections a plugin's entries may be listed in: all but the Inbox, which is one row of its own. */
+export type PluginNavSection = Exclude<NavSection, 'inbox'>
+
+/**
+ * A source of the Inbox (decision 0012 point 12): what waits for the editor in the plugin, such as unread
+ * submissions. The sidebar's Inbox row shows the total of every source's `count`, and the Inbox screen lists every
+ * source's `items` by time, with a filter per source and a link to `to`, the plugin's own screen for all of it. Both
+ * routes check the editor's rights themselves; the source shows only to editors who may perform `requires`.
+ */
+export interface PluginInboxSource<N extends string = string> {
+  id: string
+  /** Its name on the Inbox screen and in the top bar's list: a translation key from the plugin's admin texts, or plain text. */
+  label: string
+  /** Iconify name, e.g. `i-lucide-inbox`. */
+  icon: string
+  requires: PluginAction<N> | Action
+  /** One of the plugin's routes (`/unread-count`), under `/api/plugins/<name>`, answering `{ count }`. */
+  count: string
+  /** One of the plugin's routes (`/inbox`), under `/api/plugins/<name>`, answering `PluginInboxItems`. */
+  items: string
+  /** Admin route under `/plugins/<name>/`: the plugin's screen with all of it ("See all"). */
+  to: string
+}
+
+/** One thing that waits, as an inbox source's `items` route answers it. */
+export interface PluginInboxItem {
+  /** Unique within the source. */
+  id: string
+  /** What it is, in the editor's words: the sender's name, an order's number, an entry's title. */
+  title: string
+  /** A line under the title: the form's name, the amount. */
+  detail?: string
+  /** When it arrived (ISO 8601): the Inbox lists every source's items newest first. */
+  at: string
+  /** Admin route under `/plugins/<name>/` that opens it; another is left out. */
+  to: string
+}
+
+/** What an inbox source's `items` route answers: what waits, newest first, at most 20 (the rest under `to`). */
+export interface PluginInboxItems {
+  items: PluginInboxItem[]
 }
 
 /**
@@ -215,6 +258,8 @@ export interface PluginAdmin<N extends string = string> {
   entryChips?: PluginEntrySlot<N>[]
   /** Columns in core's entry list (experimental). */
   entryColumns?: PluginEntryColumn<N>[]
+  /** What waits for the editor, in the Inbox. */
+  inbox?: PluginInboxSource<N>[]
 }
 
 /** What a panel gets: the entry it is shown beside, read-only, and its collection. */
@@ -314,8 +359,37 @@ export const PluginAdminPart = z.strictObject({
     requires: Requires,
     collections: SlotCollections.optional(),
     filter: z.strictObject({ label: Label, options: z.array(z.strictObject({ value: z.string().min(1).max(100), label: Label })).min(1).max(20) }).optional()
-  })).max(5).optional()
+  })).max(5).optional(),
+  // Their routes and links are checked with the plugin's name, as a badge's and a sidebar entry's are.
+  inbox: z.array(z.strictObject({ id: Id, label: Label, icon: Icon, requires: Requires, count: z.string().max(300), items: z.string().max(300), to: z.string().max(300) })).max(5).optional()
 })
+
+const InboxItem = z.object({
+  id: z.string().min(1).max(200),
+  title: z.string().trim().min(1).max(300),
+  detail: z.string().max(300).optional(),
+  at: z.iso.datetime({ offset: true }),
+  to: z.string().max(300)
+})
+
+/** An admin route of core's own: one path from the admin's root, without `//`, `\`, `%` or `..`. */
+const coreAdminPath = (path: string) => /^\/(?!\/)[^\s\\%]*$/.test(path) && !path.split(/[?#]/)[0]!.split('/').some(segment => segment === '.' || segment === '..')
+
+/**
+ * What waits of one inbox source, from its `items` route's answer: the items of the right shape whose `to` is one of
+ * the plugin's admin pages (`adminPathProblem`), or for core's own (`plugin` null) an admin route, at most 20.
+ * Anything else is left out, never shown.
+ */
+export function inboxItemsOf(body: unknown, plugin: string | null): PluginInboxItem[] {
+  const items = (body as { items?: unknown } | null)?.items
+  if (!Array.isArray(items)) return []
+  return items.slice(0, 20).flatMap((item) => {
+    const parsed = InboxItem.safeParse(item)
+    if (!parsed.success || (plugin === null ? !coreAdminPath(parsed.data.to) : adminPathProblem('item', parsed.data.to, 'link', plugin))) return []
+    const { detail, ...rest } = parsed.data
+    return [{ ...rest, ...(detail ? { detail } : {}) }]
+  })
+}
 
 /**
  * What is wrong with a path of the plugin's admin part, or null: `where` names it. Pages and sidebar links stay under
@@ -419,6 +493,17 @@ export interface PluginEntryColumnView {
   filter: { label: string, options: { value: string, label: string }[] } | null
 }
 
+/** An inbox source as the admin gets it. `count` and `items` are the plugin's own paths; `to` an admin route. */
+export interface PluginInboxSourceView {
+  id: string
+  label: string
+  icon: string
+  requires: string
+  count: string
+  items: string
+  to: string
+}
+
 export interface PluginSettingsView {
   id: string
   label: string
@@ -440,6 +525,8 @@ export interface PluginAdminPartsView {
   entryActions: PluginEntrySlotView[]
   entryChips: PluginEntrySlotView[]
   entryColumns: PluginEntryColumnView[]
+  /** What waits for the editor, in the Inbox. */
+  inbox: PluginInboxSourceView[]
 }
 
 /**
@@ -474,7 +561,8 @@ export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: s
       requires: column.requires,
       collections: [...column.collections ?? []],
       filter: column.filter ? { label: column.filter.label, options: column.filter.options.map(option => ({ value: option.value, label: option.label })) } : null
-    }))
+    })),
+    inbox: (part?.inbox ?? []).map(source => ({ id: source.id, label: source.label, icon: source.icon, requires: source.requires, count: source.count, items: source.items, to: source.to }))
   }
 }
 

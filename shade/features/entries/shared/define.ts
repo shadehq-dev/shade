@@ -61,7 +61,7 @@ export interface CollectionConfig<
   admin?: {
     /**
      * The main sidebar's section it is listed in (decision 0012 point 12): its entries are links under the section's name.
-     * Without one, it is in Content, under its `group`. Not `inbox`: that lists what waits, each with its count.
+     * Without one, it is in Content, under its `group`. Not `inbox`: that is one row, of what waits in the inbox sources.
      */
     section?: NavSection
     /** Sidebar group, e.g. "Content", "Shop". Collections without a group go under "Collections". */

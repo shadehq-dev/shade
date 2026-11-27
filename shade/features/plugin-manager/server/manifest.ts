@@ -118,9 +118,25 @@ function adminSidebarProblems(plugin: ShadePlugin, admin: PluginAdmin, collectio
     }
     const problem = requiresProblem(plugin, `sidebar entry "${entry.label}"`, entry.requires, collections)
     if (problem) problems.push(problem)
-    // The Inbox lists what waits: an entry there says how much (decision 0012 point 12).
-    if (entry.section === 'inbox' && !entry.badge) problems.push(`sidebar entry "${entry.label}" is in the inbox section, so it needs a badge: the count of what waits`)
+    // The Inbox is one row, fed by inbox sources (decision 0012 point 12): no entry is listed there.
+    if ((entry.section as string) === 'inbox') problems.push(`sidebar entry "${entry.label}" may not be in the inbox section: declare what waits as an inbox source (admin.inbox)`)
     if (entry.section && entry.area === 'settings') problems.push(`sidebar entry "${entry.label}" is in the settings area, which has no sections: leave out its section`)
+  }
+  const group = admin.sidebar && !Array.isArray(admin.sidebar) ? admin.sidebar.group : undefined
+  if ((group?.section as string | undefined) === 'inbox') problems.push(`sidebar group "${group!.label}" may not be in the inbox section: declare what waits as an inbox source (admin.inbox)`)
+}
+
+/** The inbox sources' routes, links and required actions (decision 0012 point 12). */
+function adminInboxProblems(plugin: ShadePlugin, admin: PluginAdmin, collections: ReadonlySet<string>, problems: string[]): void {
+  for (const source of admin.inbox ?? []) {
+    const where = `inbox source "${source.id}"`
+    const found = [
+      adminPathProblem(`the count of ${where}`, source.count, 'badge', plugin.name),
+      adminPathProblem(`the items of ${where}`, source.items, 'badge', plugin.name),
+      adminPathProblem(where, source.to, 'link', plugin.name),
+      requiresProblem(plugin, where, source.requires, collections)
+    ]
+    for (const problem of found) if (problem) problems.push(problem)
   }
 }
 
@@ -188,6 +204,7 @@ function adminRepeatProblems(admin: PluginAdmin, problems: string[]): void {
   problems.push(...repeatProblems('contact panel', (admin.contactPanels ?? []).map(panel => panel.id)))
   problems.push(...repeatProblems('organisation panel', (admin.organisationPanels ?? []).map(panel => panel.id)))
   problems.push(...repeatProblems('settings section', (admin.settings ?? []).map(section => section.id)))
+  problems.push(...repeatProblems('inbox source', (admin.inbox ?? []).map(source => source.id)))
 }
 
 /*
@@ -214,6 +231,7 @@ registerManifestPart({
     adminActionAndWidgetProblems(plugin, admin, collections, problems)
     adminPanelProblems(plugin, admin, collections, problems)
     adminSlotProblems(plugin, admin, collections, problems)
+    adminInboxProblems(plugin, admin, collections, problems)
     adminRepeatProblems(admin, problems)
   },
   // Where it shows besides its pages (decision 0012), under the adminPlaces entry: for information only.

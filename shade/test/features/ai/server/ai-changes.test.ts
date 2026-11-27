@@ -7,7 +7,7 @@ import { createEntry, deleteEntry, getEntry, saveEntry } from '../../../../featu
 import { restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { createTeamMember, updateTeamMember } from '../../../../features/team/server/team.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
-import { listAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes.ts'
+import { aiChangesInbox, countAiChangesAwaiting, listAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /** A page's tree of one rule (`<hr>`), its id given; `size` names its class, so two sizes are two versions. */
@@ -153,5 +153,17 @@ describe('AI changes', () => {
     await publishPage(admin(), page.id, { versionId: aiVersion.id })
     expect((await listAiChanges(admin(), { pendingOnly: true })).items).toEqual([])
     expect((await listAiChanges(admin(), {})).items).toMatchObject([{ versionId: aiVersion.id, isLatest: true, isPublished: true }])
+  })
+
+  it('counts and lists the changes awaiting review for the Inbox, each opening the review screen', async () => {
+    const page = await createPage(admin(), { title: 'Over ons', slug: 'over-ons', content: spacer('a') })
+    expect(await countAiChangesAwaiting(admin())).toEqual({ count: 0 })
+    const aiVersion = await saveDraft(asAi(), page.id, { content: spacer('a', 'xl'), baseVersionId: page.draft!.id, note: 'Bigger space' })
+    expect(await countAiChangesAwaiting(admin())).toEqual({ count: 1 })
+    const { items } = await aiChangesInbox(admin())
+    expect(items).toEqual([{ id: aiVersion.id, title: 'Over ons', detail: 'Bot: Bigger space', at: expect.any(String), to: '/ai-changes' }])
+    await publishPage(admin(), page.id, { versionId: aiVersion.id })
+    expect(await countAiChangesAwaiting(admin())).toEqual({ count: 0 })
+    expect((await aiChangesInbox(admin())).items).toEqual([])
   })
 })

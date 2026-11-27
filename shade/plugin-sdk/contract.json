@@ -408,6 +408,9 @@
       "PluginEntryColumn": { "since": "0.1.0", "kind": "type", "experimental": true },
       "PluginEntryColumnValues": { "since": "0.1.0", "kind": "type", "experimental": true },
       "PluginEntrySlot": { "since": "0.1.0", "kind": "type", "experimental": true },
+      "PluginInboxItem": { "since": "0.1.0", "kind": "type" },
+      "PluginInboxItems": { "since": "0.1.0", "kind": "type" },
+      "PluginInboxSource": { "since": "0.1.0", "kind": "type" },
       "PluginSidebarEntry": { "since": "0.1.0", "kind": "type" },
       "PluginSidebarGroup": { "since": "0.1.0", "kind": "type" },
       "PluginSpanAttributes": { "since": "0.1.0", "kind": "type" },
@@ -1264,7 +1267,8 @@
         "Rate-limit counters in a plugin's tests (26 November 2026): the testing entry's `memoryCounters()` gives a context's `counters` in memory, with the same fixed windows as the Redis counters (`ctx(role, { extra: { counters: memoryCounters() } })`).",
         "Holds count a time range by its peak (26 November 2026): `hold` and `heldCount` with `during` count the most held at any one moment of the range, not the sum of every hold overlapping it, so with 2 places a 90-minute hold fits beside two 30-minute holds that follow each other. `peakHeld(ranges, during, bufferMinutes?)` counts `heldRanges`' ranges the same way, for a page of free times.",
         "A plugin's drawing as a PNG (26 November 2026): `svgToPng(svg, { width, height })` in the server entry, experimental, checks the SVG as an SVG upload is checked and draws it with the image library SHADE already runs, at 1 to 4096 pixels a side; text is drawn with the server's fonts, so draw it as outlines.",
-        "Audit entries in the change's transaction (26 November 2026): `recordAudit(tx, ctx, entry)` refuses a handle that is not a transaction, as `emit` does, so an entry exists exactly when the change it records committed. Record it in the change's `inTransaction`; a read or an export that only records an entry opens one for it: `await inTransaction(ctx, inTx => recordAudit(inTx.db, ctx, entry))`."
+        "Audit entries in the change's transaction (26 November 2026): `recordAudit(tx, ctx, entry)` refuses a handle that is not a transaction, as `emit` does, so an entry exists exactly when the change it records committed. Record it in the change's `inTransaction`; a read or an export that only records an entry opens one for it: `await inTransaction(ctx, inTx => recordAudit(inTx.db, ctx, entry))`.",
+        "Inbox sources (27 November 2026, decision 0012 point 12): the `admin` part's `inbox` lists what waits for the editor in the plugin, each source a `PluginInboxSource` `{ id, label, icon, requires, count, items, to }`: `count` one of the plugin's routes answering `{ count }`, `items` one answering `PluginInboxItems` (`{ items: PluginInboxItem[] }`, each `{ id, title, detail?, at, to }`, newest first, at most 20, `to` one of the plugin's admin pages), `to` the plugin's screen with all of it. The sidebar's Inbox is one row with the total, and the Inbox screen lists every source's items by time. A sidebar entry or group may no longer name the `inbox` section: list the entry in its own section and declare what waits as an inbox source."
       ]
     }
   }

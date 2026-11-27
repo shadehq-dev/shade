@@ -190,6 +190,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // AI changes.
   api.get('/ai-changes', ai.changes)
+    .get('/ai-changes/count', ai.count)
+    .get('/ai-changes/inbox', ai.inbox)
     .post('/ai-changes/:versionId/revert', ai.revert)
 
   api.group({ prefix: '/media' }, group => group

@@ -122,18 +122,24 @@ owning a part of another.
       a shared collection, or a provider that shares more, asks again.
 12. **Where a plugin appears in the admin.** The manifest's `admin` part, its screens compiled by `shade-plugin build`.
     The admin has two places: work (the main sidebar: Home, then core's fixed sections in this order, Inbox, Content,
-    Customers, Sales, Bookings, Website, Insights, each shown only when it holds something the team member may open;
-    under them a pinned foot with the Trash and Settings) and settings (a menu of its own in five groups: Your
-    business, Team and access, Connections, Plugins, Records and safety; Settings opens its home, every settings
-    screen as a card in those groups, with a filter).
+    Customers, Sales, Bookings, Website, Insights, each shown only when it holds something the team member may open, the
+    Inbox as one row with the total of what waits; under them a pinned foot with the Trash and Settings) and settings (a
+    menu of its own in five groups: Your business, Team and access, Connections, Plugins, Records and safety; Settings
+    opens its home, every settings screen as a card in those groups, with a filter).
     - pages under the plugin's own path, optionally full screen (no sidebar, its own header with a way back), still the
       plugin's own markup;
     - sidebar entries in work: in the section an entry or its group names, as links under the section's name after
-      core's screens (an Inbox entry needs a badge, the count of what waits); without one, after the sections, under
-      the plugin's title or a group it names; or in settings' Plugins group, which has no sections. A collection names
-      its section the same way, or stays in Content under its group, never the Inbox (it has no count of what
-      waits). An unknown section is refused. There is no
-      catch-all "Extensions" group;
+      core's screens; without one, after the sections, under the plugin's title or a group it names; or in settings'
+      Plugins group, which has no sections. A collection names its section the same way, or stays in Content under
+      its group. Neither names the Inbox, and an unknown section is refused. There is no catch-all "Extensions" group;
+    - inbox sources: what waits for the team member in the plugin (`admin.inbox`: `{ id, label, icon, requires,
+      count, items, to }`), beside its sidebar entry, which stays in its own section. `count` and `items` are the
+      plugin's routes, answering `{ count }` and `{ items: [{ id, title, detail?, at, to }] }` (newest first, at most
+      20, each `to` one of the plugin's pages); `to` is its screen with all of it. Core's features declare theirs the
+      same way (AI changes). The Inbox row counts every source the team member may see, the Inbox screen lists their
+      items by time with a filter per source and a link to each one's screen, and the top bar's bell names the
+      sources with a count. Only what can wait for someone is a source: a list of what is coming (today's bookings)
+      stays on its own screen;
     - widgets: the dashboard's modules (point 22);
     - panels beside the entry editor of the collections it names: read-only, changing the entry only through the API
       with the team member's rights; only core's collections and the plugin's own (see Revisit when);

@@ -171,6 +171,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   switchToKeptPackage: checks('x', {}, { trustedKeys: [], approvalsOn: false }),
   instanceTrust: checks({ trustedPluginKeys: [], pluginApprovals: false, devPlugins: [] }),
   listAiChanges: checks(),
+  countAiChangesAwaiting: checks(),
+  aiChangesInbox: checks(),
   listAlerts: checks(),
   listApiTokens: checks(),
   listTokenRequests: checks(ID),

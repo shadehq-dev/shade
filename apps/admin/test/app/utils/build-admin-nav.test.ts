@@ -2,21 +2,27 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 import { describe, expect, it } from 'vitest'
 import type { NavSection } from '@shadestack/core/collections'
 import type { AdminNavEntry, SettingsGroup } from '../../../app/utils/admin-nav.ts'
-import { buildAdminNav, inSettingsArea, placeOf, SETTINGS_HOME, siteLink, topBarOf, type AdminNavInput } from '../../../app/utils/build-admin-nav.ts'
+import { buildAdminNav, INBOX_SCREEN, inSettingsArea, placeOf, SETTINGS_HOME, siteLink, topBarOf, type AdminNavInput, type InboxSource } from '../../../app/utils/build-admin-nav.ts'
 
 type Extra = Partial<Pick<AdminNavEntry, 'order' | 'requires' | 'orManagesTeam' | 'badge' | 'inSidebar' | 'feature'>>
 const place = (to: string, extra: Extra) => ({ order: 10, label: `nav${to.replace(/\//g, '.')}`, icon: 'i-lucide-dot', to, ...extra })
-const workEntry = (to: string, section: NavSection | 'foot', extra: Extra = {}): AdminNavEntry => ({ section, ...place(to, extra) })
+const workEntry = (to: string, section: Exclude<NavSection, 'inbox'> | 'foot', extra: Extra = {}): AdminNavEntry => ({ section, ...place(to, extra) })
 const settingsEntry = (to: string, settings: SettingsGroup, extra: Extra = {}): AdminNavEntry => ({ settings, ...place(to, extra) })
 
 /** Whether `action` is one of `refused`: a team member who may do everything else. */
 const allBut = (...refused: string[]) => (action: string) => !refused.includes(action)
 
+/** What waits: core's AI changes and a plugin's messages. */
+const inboxSources: InboxSource[] = [
+  { key: 'core:ai-changes', plugin: null, label: 'nav.ai-changes', icon: 'i-lucide-sparkles', requires: 'ai.review', count: '/api/ai-changes/count', items: '/api/ai-changes/inbox', to: '/ai-changes', feature: 'ai' },
+  { key: 'greeter:messages', plugin: 'greeter', label: 'Messages', icon: 'i-lucide-mail', requires: 'greeter.read', count: '/api/plugins/greeter/count', items: '/api/plugins/greeter/inbox', to: '/plugins/greeter/inbox' }
+]
+
 const core: AdminNavEntry[] = [
-  workEntry('/ai-changes', 'inbox', { requires: 'ai.review', badge: '/api/ai-changes/count' }),
+  workEntry('/ai-changes', 'content', { order: 21, requires: 'ai.review', badge: '/api/ai-changes/count' }),
   workEntry('/trash', 'foot'),
   workEntry('/media', 'content', { order: 10, requires: 'media.read', feature: 'media' }),
-  workEntry('/changes', 'inbox', { inSidebar: false }),
+  workEntry('/changes', 'content', { inSidebar: false }),
   workEntry('/organisations', 'customers', { order: 20, requires: 'accounts.organisations.read' }),
   workEntry('/contacts', 'customers', { requires: 'private.read' }),
   settingsEntry('/settings', 'business', { requires: 'settings.read' }),
@@ -46,6 +52,8 @@ function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
     settingsSectionPlugins: ['greeter'],
     pluginPages: [{ plugin: 'boxed', slug: 'setup', title: { en: 'Boxed setup', nl: 'Boxed instellen' }, icon: 'i-lucide-box' }],
     badges: { '/ai-changes': 3 },
+    inboxSources,
+    inboxCounts: { 'core:ai-changes': 3, 'greeter:messages': 2 },
     can: allBut('collections.hidden.read'),
     managesTeam: false,
     texts: { t: key => `«${key}»`, has: key => key.includes('.') && !key.includes(' ') },
@@ -62,12 +70,13 @@ describe('the admin’s navigation', () => {
   it('builds the work sidebar: Home, each section that holds something, in order, then each plugin’s pages', () => {
     expect(labels(buildAdminNav(input()).work)).toEqual([
       '«app.nav.home»',
+      // The Inbox: one row of its own, with no heading above it.
       '«app.nav.sections.inbox»',
-      '«nav.ai-changes»',
       '«app.nav.sections.content»',
       // A plugin group with a collection group’s name joins it, after its collections.
       ['Website', ['Pages', 'Posts', 'Redirects']],
       '«nav.media»',
+      '«nav.ai-changes»',
       '«app.nav.sections.customers»',
       '«nav.contacts»',
       '«nav.organisations»',
@@ -83,7 +92,7 @@ describe('the admin’s navigation', () => {
         { label: 'Website', collections: [{ slug: 'pages', labels: { plural: 'Pages' } }, { slug: 'posts', labels: { plural: 'Posts' }, admin: { section: 'website' } }] }
       ],
       pluginSidebar: [
-        { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', badge: '/api/plugins/greeter/count', section: 'inbox' },
+        { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', badge: '/api/plugins/greeter/count', section: 'customers' },
         { plugin: 'till', label: 'Orders', icon: 'i-lucide-receipt', to: '/plugins/till/orders', requires: 'till.read', section: 'sales' },
         { plugin: 'till', label: 'Till keys', icon: 'i-lucide-key', to: '/plugins/till/keys', requires: 'till.read', area: 'settings' },
         { plugin: 'loose', label: 'Loose', icon: 'i-lucide-dot', to: '/plugins/loose/one', requires: 'loose.read' }
@@ -92,15 +101,15 @@ describe('the admin’s navigation', () => {
     expect(work).toEqual([
       '«app.nav.home»',
       '«app.nav.sections.inbox»',
-      '«nav.ai-changes»',
-      '«greeter.inbox»',
       '«app.nav.sections.content»',
       // A group whose collections are all elsewhere is gone; one of a single link is that link.
       'Pages',
       '«nav.media»',
+      '«nav.ai-changes»',
       '«app.nav.sections.customers»',
       '«nav.contacts»',
       '«nav.organisations»',
+      '«greeter.inbox»',
       '«app.nav.sections.sales»',
       'Products',
       'Orders',
@@ -127,13 +136,13 @@ describe('the admin’s navigation', () => {
     expect(work.filter(item => typeof item === 'string' && item.startsWith('«app.nav.sections.'))).toEqual(['«app.nav.sections.inbox»', '«app.nav.sections.content»'])
   })
 
-  it('counts what waits next to its entry', () => {
+  it('counts new items next to their entry', () => {
     const aiChanges = buildAdminNav(input()).work.find(item => item.to === '/ai-changes')
     expect(aiChanges?.badge).toBe('3')
   })
 
   it('leaves out what the team member may not do, a collection group with nothing to read and empty headings', () => {
-    const work = buildAdminNav(input({ can: allBut('ai.review', 'collections.hidden.read', 'media.read') })).work
+    const work = buildAdminNav(input({ can: allBut('ai.review', 'greeter.read', 'collections.hidden.read', 'media.read') })).work
     expect(labels(work)).not.toContain('«app.nav.sections.inbox»')
     expect(work.some(item => item.to === '/media')).toBe(false)
     expect(work.some(item => item.label === 'Secret')).toBe(false)
@@ -224,10 +233,28 @@ describe('the settings area', () => {
 })
 
 describe('what waits', () => {
-  it('lists the Inbox’s screens with a count, and nothing while none has one', () => {
-    expect(buildAdminNav(input()).waiting).toEqual([{ label: '«nav.ai-changes»', icon: 'i-lucide-dot', to: '/ai-changes', count: 3 }])
-    expect(buildAdminNav(input({ badges: {} })).waiting).toEqual([])
-    expect(buildAdminNav(input({ can: allBut('ai.review') })).waiting).toEqual([])
+  it('shows the Inbox as one row with the total of every source the team member may see', () => {
+    const row = (overrides: Partial<AdminNavInput> = {}) => buildAdminNav(input(overrides)).work.find(item => item.to === INBOX_SCREEN)
+    expect(row()).toMatchObject({ label: '«app.nav.sections.inbox»', icon: 'i-lucide-inbox', badge: '5' })
+    expect(row({ can: allBut('greeter.read') })?.badge).toBe('3')
+    // Nothing waits: the row stays, without a count; no source to see: no row.
+    expect(row({ inboxCounts: {} })).not.toHaveProperty('badge')
+    expect(row({ can: allBut('ai.review', 'greeter.read') })).toBeUndefined()
+    // A core feature switched off takes its source with it.
+    expect(buildAdminNav(input({ offFeatures: ['ai'] })).inbox.map(source => source.key)).toEqual(['greeter:messages'])
+  })
+
+  it('names each source in the admin’s language, a plugin’s plain text as it is', () => {
+    expect(buildAdminNav(input()).inbox.map(source => [source.key, source.name, source.waiting])).toEqual([['core:ai-changes', '«nav.ai-changes»', 3], ['greeter:messages', 'Messages', 2]])
+  })
+
+  it('lists the sources with a count in the bell, each opening the Inbox at it, and nothing while none has one', () => {
+    expect(buildAdminNav(input()).waiting).toEqual([
+      { label: '«nav.ai-changes»', icon: 'i-lucide-sparkles', to: '/inbox?source=core%3Aai-changes', count: 3 },
+      { label: 'Messages', icon: 'i-lucide-mail', to: '/inbox?source=greeter%3Amessages', count: 2 }
+    ])
+    expect(buildAdminNav(input({ inboxCounts: {} })).waiting).toEqual([])
+    expect(buildAdminNav(input({ can: allBut('ai.review') })).waiting.map(item => item.label)).toEqual(['Messages'])
   })
 })
 

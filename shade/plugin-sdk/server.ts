@@ -95,6 +95,8 @@ export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/
 export type { PluginAdmin, PluginAdminPage, PluginListAction, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/index.ts'
 // The entry editor's actions and chips and the entry list's columns (E4 point 3; experimental).
 export type { PluginEntryColumn, PluginEntryColumnValues, PluginEntrySlot } from '../features/plugin-manager/shared/index.ts'
+// What waits for the editor in the plugin, in the Inbox (decision 0012 point 12).
+export type { PluginInboxItem, PluginInboxItems, PluginInboxSource } from '../features/plugin-manager/shared/index.ts'
 
 // Services: context, permissions, errors, audit.
 export type { ServiceContext } from '../kernel/context.ts'

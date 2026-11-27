@@ -37,7 +37,7 @@ interface AdminNavPlace {
  * `foot`, pinned under them), or a `settings` group, running the instance, in the settings area's menu
  * (`SETTINGS_GROUPS`).
  */
-export type AdminNavEntry = AdminNavPlace & ({ section: NavSection | 'foot', settings?: never } | { settings: SettingsGroup, section?: never })
+export type AdminNavEntry = AdminNavPlace & ({ section: Exclude<NavSection, 'inbox'> | 'foot', settings?: never } | { settings: SettingsGroup, section?: never })
 
 /** The settings area's groups, in the order its menu shows them. */
 export const SETTINGS_GROUPS = ['business', 'team', 'connections', 'plugins', 'records'] as const
@@ -45,3 +45,28 @@ export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]
 
 /** A feature's sidebar entries, typed. */
 export const defineAdminNav = (entries: AdminNavEntry[]): AdminNavEntry[] => entries
+
+/**
+ * A core feature's source of the Inbox (decision 0012 point 12), declared in its `admin/inbox.ts` the way a plugin
+ * declares one (`admin.inbox`): what waits for the team member there, counted in the sidebar's Inbox row and listed on
+ * the Inbox screen. The layout gathers every feature's (modules/shade-features.ts).
+ */
+export interface AdminInboxSource {
+  id: string
+  /** A translation key. */
+  label: string
+  icon: string
+  /** Hidden unless the signed-in team member may perform this action. */
+  requires?: string
+  /** The API path of its count: `{ count }`. */
+  count: string
+  /** The API path of its items: `{ items: [{ id, title, detail?, at, to }] }`, newest first. */
+  items: string
+  /** The screen with all of it ("See all"). */
+  to: string
+  /** The core feature it belongs to (set by modules/shade-features.ts): hidden while that feature is switched off. */
+  feature?: string
+}
+
+/** A feature's inbox sources, typed. */
+export const defineAdminInbox = (sources: AdminInboxSource[]): AdminInboxSource[] => sources

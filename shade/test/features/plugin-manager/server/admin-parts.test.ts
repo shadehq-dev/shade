@@ -7,7 +7,7 @@ import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { asksForMore, derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins-all.ts'
-import { adminFilesOf, adminPartsView, adminPlacesOf, sidebarEntriesOf, type PluginAdmin } from '../../../../features/plugin-manager/shared/admin-parts.ts'
+import { adminFilesOf, adminPartsView, adminPlacesOf, inboxItemsOf, sidebarEntriesOf, type PluginAdmin } from '../../../../features/plugin-manager/shared/admin-parts.ts'
 import { loadDevPlugins } from '../../../../kernel/plugins/dev.ts'
 import { adminFrameOrigins, pluginHasAdminPart } from '../../../../features/plugin-manager/server/admin-parts.ts'
 import { pluginPackagesAdmin, type LoadedPluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
@@ -198,17 +198,44 @@ describe('the admin slot (decision 0012)', () => {
     expect(() => validatePlugin(badge('/messages/unread-count'))).not.toThrow()
   })
 
-  it('places a sidebar entry or group in one of the sidebar’s sections, an inbox entry with its count', () => {
+  it('places a sidebar entry or group in one of the sidebar’s sections, never the Inbox', () => {
     const entry = { label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read' }
     expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, section: 'sales' }] }))).not.toThrow()
     expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, section: 'shop' as never }] }))).toThrow(/admin\.sidebar/)
     expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X', section: 'shop' as never }, entries: [entry] } }))).toThrow(/admin\.sidebar/)
-    expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, section: 'inbox' }] }))).toThrow(/sidebar entry "Home" is in the inbox section, so it needs a badge/)
-    expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, section: 'inbox', badge: '/count' }] }))).not.toThrow()
+    expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, section: 'inbox' as never, badge: '/count' }] }))).toThrow(/sidebar entry "Home" may not be in the inbox section: declare what waits as an inbox source/)
+    expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X', section: 'inbox' as never }, entries: [{ ...entry, section: 'content' }] } }))).toThrow(/sidebar group "X" may not be in the inbox section/)
     expect(() => validatePlugin(withAdmin({ sidebar: [{ ...entry, area: 'settings', section: 'sales' }] }))).toThrow(/sidebar entry "Home" is in the settings area, which has no sections/)
     // A group's section is its entries', unless one names its own; an entry of the settings area takes none.
     const grouped = { sidebar: { group: { label: 'X', section: 'website' }, entries: [entry, { ...entry, to: '/plugins/slot-test/b', section: 'content' }, { ...entry, to: '/plugins/slot-test/c', area: 'settings' }] } } as PluginAdmin
     expect(sidebarEntriesOf(grouped).map(item => item.section)).toEqual(['website', 'content', undefined])
+  })
+
+  it('checks an inbox source’s routes, link, action and id', () => {
+    const source = { id: 'messages', label: 'Messages', icon: 'i-lucide-mail', requires: 'slot-test.read', count: '/messages/unread-count', items: '/messages/inbox', to: '/plugins/slot-test/messages' }
+    expect(() => validatePlugin(withAdmin({ inbox: [source] }))).not.toThrow()
+    expect(() => validatePlugin(withAdmin({ inbox: [{ ...source, count: '/../../accounts/me' }] }))).toThrow(/the count of inbox source "messages" must be a path of one of the plugin's routes/)
+    expect(() => validatePlugin(withAdmin({ inbox: [{ ...source, items: 'inbox' }] }))).toThrow(/the items of inbox source "messages" must be a path of one of the plugin's routes/)
+    expect(() => validatePlugin(withAdmin({ inbox: [{ ...source, to: '/accounts' }] }))).toThrow(/inbox source "messages" must link under \/plugins\/slot-test\//)
+    expect(() => validatePlugin(withAdmin({ inbox: [{ ...source, requires: 'other.read' }] }))).toThrow(/inbox source "messages": "other.read" is neither/)
+    expect(() => validatePlugin(withAdmin({ inbox: [source, source] }))).toThrow(/inbox source "messages"/)
+    expect(() => validatePlugin(withAdmin({ inbox: [{ ...source, extra: true } as never] }))).toThrow(/admin\.inbox/)
+    expect(adminPartsView({ inbox: [source] } as PluginAdmin, file => file, false).inbox).toEqual([source])
+    expect(adminPlacesOf({ inbox: [source] } as PluginAdmin)).toEqual({})
+  })
+
+  it('keeps only an inbox source’s items of the right shape that open one of its pages', () => {
+    const item = { id: 'a', title: 'Ada', detail: 'Contact form', at: '2026-11-27T10:00:00.000Z', to: '/plugins/slot-test/messages/a' }
+    expect(inboxItemsOf({ items: [item] }, 'slot-test')).toEqual([item])
+    expect(inboxItemsOf({ items: [{ ...item, detail: undefined }] }, 'slot-test')).toEqual([{ id: 'a', title: 'Ada', at: item.at, to: item.to }])
+    // Another place, a broken date, an empty title, no list at all: left out.
+    expect(inboxItemsOf({ items: [{ ...item, to: '/accounts' }, { ...item, to: '/plugins/slot-test/../../accounts' }, { ...item, at: 'today' }, { ...item, title: ' ' }] }, 'slot-test')).toEqual([])
+    expect(inboxItemsOf({ items: 'nope' }, 'slot-test')).toEqual([])
+    expect(inboxItemsOf(null, 'slot-test')).toEqual([])
+    expect(inboxItemsOf({ items: Array.from({ length: 30 }, (_, index) => ({ ...item, id: String(index) })) }, 'slot-test')).toHaveLength(20)
+    // Core's own: any admin route, never another site.
+    expect(inboxItemsOf({ items: [{ ...item, to: '/ai-changes?entry=1' }] }, null)).toHaveLength(1)
+    expect(inboxItemsOf({ items: [{ ...item, to: '//evil.example' }, { ...item, to: 'https://evil.example' }, { ...item, to: '/a/../b' }] }, null)).toEqual([])
   })
 
   it('keeps a page’s name from replacing a route of the admin (review P3)', () => {
@@ -311,7 +338,8 @@ describe('the admin parts the server knows of', () => {
       listActions: [],
       entryActions: [],
       entryChips: [],
-      entryColumns: []
+      entryColumns: [],
+      inbox: []
     })
   })
 })
