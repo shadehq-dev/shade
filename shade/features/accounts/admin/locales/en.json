@@ -110,7 +110,6 @@
       "startFailed": "Could not start the organisation",
       "owner": "First owner's email address",
       "ownerHelp": "The owner invites and removes organisation members, and may rename or delete the organisation.",
-      "back": "Back to organisations",
       "members": "Organisation members",
       "noMembers": "No organisation members yet: the invitation to its owner is waiting.",
       "rename": "Rename",

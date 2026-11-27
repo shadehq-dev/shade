@@ -27,11 +27,7 @@ useSeoMeta({ title: () => t('pluginManager.settings.title', { name: title.value 
 <template>
   <UDashboardPanel id="plugin-settings">
     <template #header>
-      <UDashboardNavbar :title="t('pluginManager.settings.title', { name: title })">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('pluginManager.settings.title', { name: title })" />
     </template>
 
     <template #body>

@@ -20,7 +20,7 @@ function ping() {
 <template>
   <UDashboardPanel id="dev-probe">
     <template #header>
-      <UDashboardNavbar :title="t('devProbe.title')" />
+      <AdminTopBar :title="t('devProbe.title')" />
     </template>
     <template #body>
       <div class="probe-box flex flex-col gap-3 p-4 text-pink-700" data-testid="dev-probe-page">

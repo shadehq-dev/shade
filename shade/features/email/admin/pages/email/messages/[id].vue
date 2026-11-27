@@ -133,10 +133,7 @@ async function reload() {
 <template>
   <UDashboardPanel id="email-message">
     <template #header>
-      <UDashboardNavbar :title="title">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="title" :parent="{ label: t('email.tabs.messages'), to: '/email/messages' }">
         <template #right>
           <UButton
             v-if="template"
@@ -146,7 +143,7 @@ async function reload() {
             @click="save"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
       <EmailTabs />
     </template>
 

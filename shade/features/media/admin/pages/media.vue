@@ -134,14 +134,11 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
 <template>
   <UDashboardPanel id="media">
     <template #header>
-      <UDashboardNavbar :title="t('media.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('media.title')">
         <template #right>
           <span class="text-sm text-muted">{{ t('media.library.count', data.total) }}</span>
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
 
       <UDashboardToolbar>
         <template #left>

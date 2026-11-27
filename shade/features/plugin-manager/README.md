@@ -230,7 +230,10 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   the Settings tabs (`apps/admin/app/pages/settings.vue`, `?tab=<plugin>-<id>`), the plugins' sidebar groups
   (`app/layouts/default.vue`). Development plugins' parts: `modules/shade-plugins.ts` (`pluginParts` in the runtime
   config, `#build/shade-dev-plugin-parts.mjs`). The host's components: `ADMIN_HOST_COMPONENTS`
-  (`shared/admin-host.ts`), `FieldForm` (`apps/admin/app/components/field/FieldForm.vue`, which `EntryForm` uses) and
+  (`shared/admin-host.ts`), `AdminTopBar` (`apps/admin/app/components/AdminTopBar.vue`, every screen's top bar: where
+  the screen is from `topBarOf`, or the `parent` a page names, search, what waits from the nav's `waiting`, the site
+  through `useSiteLink`, also in the phone menu's foot; `apps/admin/test/checks/top-bar.test.ts` refuses `UDashboardNavbar` anywhere else and a panel
+  without it, and `shade-plugin build` refuses the same in a plugin, full-screen pages apart: `topBarProblems`), `FieldForm` (`apps/admin/app/components/field/FieldForm.vue`, which `EntryForm` uses) and
   the admin patterns (`apps/admin/app/components/patterns`, experimental, decision 0012 point 16; shown in the
   gallery, `apps/admin/gallery`). A plugin's settings form draws its toggles as `SettingRow`s (`FieldRenderer`); the shop's orders screen is
   built from `ListDetail`, `StatusBadge`, `KeyValue` and `Timeline`.

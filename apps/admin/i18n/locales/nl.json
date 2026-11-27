@@ -437,6 +437,15 @@
       "filter": "Instellingen filteren",
       "nothing": "Geen instellingen gevonden.",
       "none": "Je hebt geen instellingen om te openen."
+    },
+    "topBar": {
+      "breadcrumbs": "Waar je bent",
+      "back": "Terug naar {screen}",
+      "waiting": "Wat wacht",
+      "waitingCount": "Wat wacht: {count}",
+      "nothingWaits": "Er wacht niets op je.",
+      "viewSite": "Site bekijken",
+      "viewSiteNewTab": "Site bekijken (opent in een nieuw tabblad)"
     }
   },
   "api": {

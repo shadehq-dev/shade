@@ -521,19 +521,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
   <UDashboardPanel :id="`entry-${collection?.slug}-${id}`">
     <template #header>
       <div ref="header" :style="{ '--title-min': `${titleMin}px` }">
-        <UDashboardNavbar :title="title" :ui="{ title: headerWidth >= 576 ? 'min-w-(--title-min)' : '' }">
-          <template #leading>
-            <UButton
-              v-if="!collection?.singleton"
-              icon="i-lucide-arrow-left"
-              color="neutral"
-              variant="ghost"
-              :to="`/collections/${collection?.slug}`"
-              :aria-label="t('common.actions.back')"
-              :title="t('common.actions.back')"
-            />
-            <UDashboardSidebarCollapse v-else />
-          </template>
+        <AdminTopBar :title="title" :ui="{ title: headerWidth >= 576 ? 'min-w-(--title-min)' : '' }">
           <template #right>
             <!-- Core features' parts in the header (presence's initials). -->
             <template v-for="(part, index) in editorParts" :key="`header-${index}`">
@@ -598,7 +586,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
               />
             </UDropdownMenu>
           </template>
-        </UDashboardNavbar>
+        </AdminTopBar>
         <UDashboardToolbar v-if="!wide" data-testid="entry-status-row">
           <ReuseStatus />
         </UDashboardToolbar>

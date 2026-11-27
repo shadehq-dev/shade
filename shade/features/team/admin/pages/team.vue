@@ -231,10 +231,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
 <template>
   <UDashboardPanel id="teamMembers">
     <template #header>
-      <UDashboardNavbar :title="t('team.list.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('team.list.title')">
         <template #right>
           <UButton
             v-if="manage && tab !== 'groups'"
@@ -243,7 +240,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
             @click="openCreate"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

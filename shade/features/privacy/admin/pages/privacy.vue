@@ -111,11 +111,7 @@ async function erase() {
 <template>
   <UDashboardPanel id="privacy" :ui="{ body: 'lg:py-12' }">
     <template #header>
-      <UDashboardNavbar :title="t('privacy.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('privacy.title')" />
     </template>
 
     <template #body>

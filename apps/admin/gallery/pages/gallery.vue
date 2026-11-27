@@ -18,10 +18,7 @@ const modes = computed(() => (['light', 'dark', 'system'] as const).map(mode => 
 <template>
   <UDashboardPanel id="gallery">
     <template #header>
-      <UDashboardNavbar :title="t('gallery.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('gallery.title')">
         <template #right>
           <UFieldGroup role="group" :aria-label="t('gallery.mode.label')">
             <UButton
@@ -37,7 +34,7 @@ const modes = computed(() => (['light', 'dark', 'system'] as const).map(mode => 
             />
           </UFieldGroup>
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
     <template #body>
       <div class="flex flex-col gap-10" data-testid="gallery">

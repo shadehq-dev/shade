@@ -114,10 +114,7 @@ const columns = computed<TableColumn<Location>[]>(() => [
 <template>
   <UDashboardPanel id="locations">
     <template #header>
-      <UDashboardNavbar :title="t('locations.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('locations.title')">
         <template #right>
           <UButton
             v-if="canChange"
@@ -127,7 +124,7 @@ const columns = computed<TableColumn<Location>[]>(() => [
             @click="openForm(null)"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

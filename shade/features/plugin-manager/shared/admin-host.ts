@@ -48,6 +48,8 @@ export const ADMIN_HOST_IMPORTS = [
  * - `FieldRenderer`: one field with its label, help and the server's message for it (`field`, `v-model`, `path`);
  * - the field editors themselves, one per field kind (`FieldText`, `FieldSelect`, …: `field`, `v-model`), which
  *   `FieldRenderer` picks by the field's kind;
+ * - `AdminTopBar`: the top bar every admin screen starts with (`title`, the screen's one heading; its own actions in the
+ *   `right` slot), which adds where the screen is, search, what waits and the site, the same on every screen;
  * - `RelativeTime`: how long ago a moment was, for lists (`value`: an ISO time), with the exact moment on hover in the
  *   site's time zone;
  * - the admin patterns (plan admin-patterns, decision 0012 point 16), built from Nuxt UI and the theme only, experimental
@@ -64,7 +66,7 @@ export const ADMIN_HOST_IMPORTS = [
  *   (plugin-sdk/contract.json) says which are still experimental.
  */
 export const ADMIN_HOST_COMPONENTS = [
-  'FieldForm', 'FieldRenderer', 'RelativeTime',
+  'AdminTopBar', 'FieldForm', 'FieldRenderer', 'RelativeTime',
   'BarChart', 'ConnectionCard', 'ContactPanelList', 'CopyField', 'KeyValue', 'ListDetail', 'PageHeader', 'PluginEntrySlots', 'RankList', 'SectionLabel', 'SettingRow', 'StatCard', 'StatRow',
   'StatusBadge', 'Timeline',
   'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldJson', 'FieldLink', 'FieldMoney', 'FieldNumber', 'FieldRelation', 'FieldRepeater',

@@ -155,7 +155,12 @@ owning a part of another.
 16. **Field forms and admin patterns as host components.** The admin host lists what plugins' screens build forms with
     (the form from field descriptors, the field renderer, every field kind's editor), part of the contract and checked
     against the admin. The admin's layout and data patterns are host components too (18 November 2026), built from Nuxt
-    UI and the theme only; Nuxt UI's own components stay what plugins build everything else with, unwrapped.
+    UI and the theme only; Nuxt UI's own components stay what plugins build everything else with, unwrapped. The one
+    exception is the top bar (27 November 2026): every screen, a plugin's too, starts with the admin's, so where a
+    screen is, search, what waits and the site are the same on each; none draws Nuxt UI's navbar itself, and
+    `shade-plugin build` refuses a page that does or has no top bar. A full-screen page brings its own header instead.
+    A screen whose address doesn't say what is above it names that screen itself. On a phone the bar keeps the back
+    link and what waits, and the site link is in the menu's foot.
     1. A pattern is something Nuxt UI doesn't have, with no colour or radius of its own; a missing value goes into the
        tokens (`shade-brand`).
     2. It is accessible as a whole: every chart has a table or text summary, every status a word beside its colour, and

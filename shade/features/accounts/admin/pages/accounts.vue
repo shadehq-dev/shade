@@ -157,11 +157,7 @@ const columns = computed<TableColumn<Account>[]>(() => [
 <template>
   <UDashboardPanel id="accounts">
     <template #header>
-      <UDashboardNavbar :title="t('accounts.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('accounts.title')" />
     </template>
 
     <template #body>

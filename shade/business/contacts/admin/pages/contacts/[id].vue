@@ -25,17 +25,7 @@ const shown = computed(() => contact.value
 <template>
   <UDashboardPanel id="person">
     <template #header>
-      <UDashboardNavbar :title="contact?.email ?? t('contacts.title')">
-        <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            to="/contacts"
-            :aria-label="t('contacts.back')"
-          />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="contact?.email ?? t('contacts.title')" />
     </template>
 
     <template #body>

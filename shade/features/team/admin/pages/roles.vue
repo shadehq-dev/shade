@@ -180,14 +180,11 @@ const answerText = computed(() => {
 <template>
   <UDashboardPanel id="roles">
     <template #header>
-      <UDashboardNavbar :title="t('team.customRoles.pageTitle')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('team.customRoles.pageTitle')">
         <template #right>
           <UButton icon="i-lucide-plus" :label="t('team.customRoles.new')" @click="startNew" />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

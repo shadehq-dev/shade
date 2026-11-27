@@ -277,7 +277,7 @@ test('links the menu button to a post, chosen in the link picker (cleanup step 4
   await page.getByRole('button', { name: 'Choose link' }).last().click()
   await page.getByRole('combobox', { name: 'Kind of page' }).click()
   await page.getByRole('option', { name: 'Posts' }).click()
-  await page.getByRole('button', { name: 'Search…', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Choose link' }).getByRole('button', { name: 'Search…', exact: true }).click()
   await page.getByPlaceholder('Search…').last().fill(title)
   await page.getByRole('option', { name: new RegExp(title) }).click()
   await page.getByRole('button', { name: 'Apply' }).click()

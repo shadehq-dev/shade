@@ -132,11 +132,7 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
 <template>
   <UDashboardPanel id="ai-changes">
     <template #header>
-      <UDashboardNavbar :title="t('ai.changes.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('ai.changes.title')" />
       <UDashboardToolbar>
         <template #left>
           <USwitch v-model="pendingOnly" :label="t('ai.changes.awaitingReviewOnly')" />

@@ -145,11 +145,7 @@ async function reloadCard(card: Card) {
 <template>
   <UDashboardPanel id="settings" :ui="{ body: 'lg:py-12' }">
     <template #header>
-      <UDashboardNavbar :title="t('settings.settings.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('settings.settings.title')" />
     </template>
 
     <template #body>

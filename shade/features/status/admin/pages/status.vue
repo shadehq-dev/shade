@@ -23,10 +23,7 @@ const barColor = (used: number, max: number) => (used >= max ? 'error' : used >=
 <template>
   <UDashboardPanel id="status">
     <template #header>
-      <UDashboardNavbar :title="t('status.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('status.title')">
         <template #right>
           <UButton
             icon="i-lucide-refresh-cw"
@@ -38,7 +35,7 @@ const barColor = (used: number, max: number) => (used >= max ? 'error' : used >=
             @click="refresh()"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

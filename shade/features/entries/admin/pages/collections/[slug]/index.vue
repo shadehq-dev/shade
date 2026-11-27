@@ -364,10 +364,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
 <template>
   <UDashboardPanel :id="`collection-${collection?.slug}`">
     <template #header>
-      <UDashboardNavbar :title="collection?.labels.plural">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="collection?.labels.plural ?? ''">
         <template #right>
           <UButton
             v-for="action in listActions"
@@ -386,7 +383,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
             :to="`/collections/${collection?.slug}/new`"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
       <UDashboardToolbar>
         <template #left>
           <UInput

@@ -64,11 +64,7 @@ async function reload() {
 <template>
   <UDashboardPanel id="plugin-page">
     <template #header>
-      <UDashboardNavbar :title="text(page?.title)">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="text(page?.title)" />
     </template>
 
     <template #body>

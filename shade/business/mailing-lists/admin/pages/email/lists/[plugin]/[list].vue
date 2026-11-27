@@ -61,19 +61,12 @@ const columns = computed<TableColumn<BulkSubscriberView>[]>(() => [
 <template>
   <UDashboardPanel id="email-list">
     <template #header>
-      <UDashboardNavbar :title="t('email.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <AdminTopBar :title="t('email.title')" :parent="{ label: t('email.tabs.lists'), to: '/email/lists' }" />
       <EmailTabs />
     </template>
 
     <template #body>
       <AdminPage width="wide">
-        <ULink to="/email/lists" class="self-start text-sm">
-          ← {{ t('mailingLists.back') }}
-        </ULink>
         <PageHeader :title="list" :lead="t('mailingLists.ofPlugin', { plugin })">
           <template #actions>
             <USelect

@@ -80,6 +80,11 @@ test('on a phone the menu opens from the left with the place it is in, and the a
   const box = (await menu.boundingBox())!
   expect(box.x).toBeLessThanOrEqual(1)
   expect(box.height).toBeGreaterThan(700)
+  // The site, which the top bar has no room for on a phone, in a new tab that the link names.
+  const site = menu.getByRole('link', { name: 'View site (opens in a new tab)' })
+  await expect(site).toHaveAttribute('target', '_blank')
+  await expect(site).toHaveAttribute('rel', 'noopener noreferrer')
+  await expect(page.getByTestId('top-bar-view-site')).toBeHidden()
   await menu.getByTestId('sidebar-foot').getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings-home$/)
   await page.getByRole('button', { name: 'Open sidebar' }).first().click()
@@ -138,4 +143,45 @@ test('the settings home tells a team member with no settings to open so, without
   await expect(home.getByRole('status')).toHaveText('You have no settings to open.')
   await expect(home.getByRole('searchbox')).toHaveCount(0)
   await context.close()
+})
+
+test('every screen\'s top bar says where it is, what waits and links to the site', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/audit')
+  await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Where you are' })).toHaveText(/Records and safety/)
+
+  // What waits, in a dialog named by its heading (core's instance has nothing with a count: the forms plugin's tests
+  // check a list); Escape gives the focus back to the bell.
+  const bell = page.getByTestId('top-bar-waiting')
+  await expect(bell).toHaveAccessibleName('What waits')
+  await bell.click()
+  const waiting = page.getByRole('dialog', { name: 'What waits' })
+  await expect(waiting.getByText('Nothing waits for you.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(waiting).toBeHidden()
+  await expect(bell).toBeFocused()
+
+  // The site's address from the general settings, in a new tab that the link names, telling the site nothing.
+  const { siteUrl } = await (await page.request.get('/api/settings/public')).json() as { siteUrl: string }
+  const site = page.getByRole('link', { name: 'View site (opens in a new tab)' })
+  await expect(site).toHaveAttribute('href', siteUrl)
+  await expect(site).toHaveAttribute('target', '_blank')
+  await expect(site).toHaveAttribute('rel', 'noopener noreferrer')
+})
+
+test('an item\'s top bar links back to its list, as one back link on a phone', async ({ page }) => {
+  const stamp = Date.now()
+  const post = await (await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: `Top bar ${stamp}`, slug: `top-bar-${stamp}` } } })).json() as { id: string }
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(`/collections/entry-probe-posts/${post.id}`)
+  const crumbs = page.getByRole('navigation', { name: 'Where you are' })
+  await crumbs.getByRole('link').click()
+  await expect(page).toHaveURL(/\/collections\/entry-probe-posts$/)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/collections/entry-probe-posts/${post.id}`)
+  await expect(crumbs).toBeHidden()
+  await page.getByTestId('top-bar-back').click()
+  await expect(page).toHaveURL(/\/collections\/entry-probe-posts$/)
 })
