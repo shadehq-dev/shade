@@ -16,6 +16,12 @@ EB1). Browser-safe: the server, the admin, plugins and frontends use the same co
 - The plugin SDK re-exports it from `@shadestack/plugin-sdk/shared` (experimental); the money field
   (`shade/fields/money/shared.ts`) formats with it.
 - No tables, no feature switch (`feature.ts`: business parts are always on).
+- First user: commerce (decision 0002 point 25). Its amounts are `Money` in euro, made by its `eur(cents)` over integer
+  `…Cents` columns, rounded half-up; shipping split over the VAT rates is `allocateMoney` (the leftover on the largest
+  share, then the highest rate), a refund's share of an invoice's VAT lines and reverse-charged shipping are
+  `scaleMoney`, the admin's refund field is read by `parseMoney`, and amounts are written by `formatMoney` (`nl-NL`,
+  `en-GB`), with no cents formatter of the shop's own. A property test holds every amount to the formulas the shop used
+  before the type.
 
 ## Tests
 
