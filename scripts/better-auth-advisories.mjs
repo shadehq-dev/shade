@@ -1,14 +1,14 @@
 // Better Auth's security advisories against the pinned version (decision 0009): run before each release
 // (`pnpm advisories:better-auth`, the release steps of 0005). It asks GitHub for every advisory on Better Auth's
 // repository and in the GitHub Advisory Database for the Better Auth packages SHADE installs (pnpm-lock.yaml), keeps
-// those that cover an installed version, and fails when one of them is not named in decision 0009's advisory check: such an advisory has
+// those that cover an installed version, and fails when one of them is not named in the advisory check of the team README (decision 0009 point 6): such an advisory has
 // not been reviewed. It needs the network, so it is not part of `pnpm test`; its logic is tested offline
 // (better-auth-advisories.test.ts). Set GITHUB_TOKEN to raise GitHub's limit of 60 requests an hour.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-export const DECISION = 'docs/decisions/0009-signing-in.md'
+export const CHECKS = 'shade/features/team/README.md'
 
 /**
  * The Better Auth packages installed, with their versions, from pnpm's lockfile: the ones SHADE depends on (pinned
@@ -122,7 +122,7 @@ async function main() {
     fetchAll(`https://api.github.com/advisories?ecosystem=npm&per_page=100&affects=${encodeURIComponent(Object.keys(installed).join(','))}`, token)
   ])
   const found = covering([...repository, ...database], installed)
-  const named = namedIn(readFileSync(`${root}${DECISION}`, 'utf8'))
+  const named = namedIn(readFileSync(`${root}${CHECKS}`, 'utf8'))
   const unreviewed = found.filter(advisory => !named.has(advisory.id))
   const versions = Object.entries(installed).map(([name, list]) => `${name}@${list.join('|')}`).join(', ')
   console.log(`Installed: ${versions}.`)
@@ -131,10 +131,10 @@ async function main() {
     console.log(`${named.has(advisory.id) ? 'reviewed  ' : 'UNREVIEWED'} ${advisory.id} (${advisory.severity}, ${advisory.published.slice(0, 10)}) ${advisory.packages.join(', ')}: ${advisory.summary}`)
   }
   if (unreviewed.length) {
-    console.error(`\n${unreviewed.length} advisory(ies) cover an installed version and are not in ${DECISION}. Review each against the parts SHADE uses, record it there and in the release notes, and hold the release when one touches SHADE.`)
+    console.error(`\n${unreviewed.length} advisory(ies) cover an installed version and are not in ${CHECKS}. Review each against the parts SHADE uses, record it there and in the release notes, and hold the release when one touches SHADE.`)
     process.exitCode = 1
   } else {
-    console.log(`\nEvery advisory that covers an installed version is in ${DECISION}'s advisory check. Record this check in the release notes.`)
+    console.log(`\nEvery advisory that covers an installed version is in ${CHECKS}'s advisory check. Record this check in the release notes.`)
   }
 }
 
