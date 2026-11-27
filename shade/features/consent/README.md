@@ -30,14 +30,16 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
 - `consent.askWhen(ctx)` (decision 0017 point 7, batch B3d): beside an exemption, the categories an owner may choose
   to ask for; `askWhen` answers, as the plugin, whether they apply now (refused without both an exemption and
   categories, and both without it). The entry's lines show both.
-- Core: `shade/features/consent/` with `shared/consent.ts` (schemas; its front door is `shared/index.ts`),
+- Core: `shade/features/consent/` with `shared/consent.ts` (schemas, among them `ConsentText` and `GivenConsent`,
+  the consent a plugin's form records, which stay in core when forms are a plugin: decision 0002 points 9.3 and 9.8;
+  its front door is `shared/index.ts`),
   `server/consent.ts` (`activeConsentCategories(ctx)`: the categories of plugins that are on, a plugin with `askWhen`
   only while it asks or when asking fails; `publicConsentCategories(categories, locale, siteDefault)`: each text from
   its plugin's file for the page's language, its primary code, the site's default language or English
   (`messagesFrom`); `siteConsent(ctx, locale)`, which reads the site's default language through the settings' front
   door, used by `getPublicSite` as `site.consent` and `site.consentConfiguration`; front door `server/index.ts`).
 - Proof (decision 0017 point 6, batch B3d): `server/proof.ts` with the tables in `server/consent.sql.ts`
- . `recordConsentConfiguration` logs a new configuration (a hash of the categories and SHADE's
+  (`consent_configurations`, `consent_receipts`). `recordConsentConfiguration` logs a new configuration (a hash of the categories and SHADE's
   version; each category with its texts in every language) when the site first reads it, closing the live one, under an advisory lock; `storeConsentReceipt` keeps a
   receipt that answers exactly the configuration's categories and versions where one needs proof (the account API's
   `POST /api/v1/account/consent-receipt`, rate limit `consent.receipt`, the account of a signed-in caller only);
@@ -64,6 +66,9 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
   `shadeConsent.grant` in `runtime.ts`). Tests: the render conformance fixture `consent embed` (every framework, and
   shade-frontend's `packages/client/test/consent/embed.test.ts` against it), and `site/e2e/site.spec.ts`, "an outside video waits
   behind its notice …" (the website plugin's Vimeo embed: load this one, always allow).
+  The frame is lazy, named by its title, with a referrer policy, an `allow` list and a sandbox. The website plugin's
+  categories are `website.youtube` (through youtube-nocookie.com), `website.vimeo` and `website.maps` (OpenStreetMap),
+  with its "Video or map" starter turning a pasted watch or share link into the embed address.
 
 ## Tests
 
@@ -106,5 +111,8 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
 
 Facts the guide used to give, kept here for developers.
 
+- Withdrawal expires each first-party cookie the category declared, by its exact name or, for `name*`, by prefix.
+- The banner's contrast check is `consentContrastIssues` in shade-frontend's `@shadestack/styles`, run when the
+  website plugin saves a site's styles or theme.
 - The visitor's choice is stored in localStorage under the key `shade-consent` (the categories asked about, the ones
   allowed, and when); if storage is blocked, the choice holds for the current page.

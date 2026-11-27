@@ -50,6 +50,13 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     widgets' own words, the consent banner, an embed's notice); tested in
     `shade/test/features/content-delivery/server/public.test.ts` (German from a `de.json` fixture). The
     preview links and the page read models are the website plugin's (`server/preview.ts`, `server/read.ts`).
+  - `server/read-api.ts`: plugins' read models (the manifest part `read`, decision 0012 point 32). A plugin named like
+    one of core's read segments (`CORE_READ_SEGMENTS`: `site`, `media`, `data`, `collections`, `plugin-sites`,
+    `openapi.json`) serves none, and core's site keys are never a plugin's. A read model runs as the plugin's reader
+    (`pluginReader`) in a read-only transaction, its `ctx.db`: core runs `select 1` right after
+    `SET TRANSACTION READ ONLY`, before the read model's first statement, so that one can't turn writes back on. Its own
+    answer is sent with its status only for a 2xx or 4xx of an allowed type, with its own headers. An untrusted plugin
+    reads one by its path (`shade.content.read('/website/pages')`).
   - The preview part (`shade/features/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`; the canvas
     protocol, editor ↔ canvas, is `@shadestack/tree/canvas`) and `server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`,
     `PREVIEW_TOKEN_TTL_SECONDS`, `createPreviewToken`, `readPreviewToken`, behind `server/index.ts`); the read API asks it
