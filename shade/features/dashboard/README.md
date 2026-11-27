@@ -25,6 +25,11 @@ instance default that admins set and a layout of each team member on top of it.
   entries changed last across the collections the viewer may read, never one in the trash, the title only), as
   `EditedEntry`; its component is `apps/admin/app/components/dashboard/DashboardEditedLately.vue`, registered in
   `useDashboardModules` (in the default layout).
+- Module ids are `core:<name>` or `<plugin>:<id>`; the plugins' modules are their manifest's `admin.widgets` entries
+  (`description`, `sizes`, `size` as the default, `small` when left out, `inDefault`, default true, and `settings`, which
+  the component gets as the prop `settings`; `large` became `wide` directly in `contract.json` before 0.1.0). Which
+  modules a team member may see: `useDashboardModules`. The editor (Customize):
+  `apps/admin/app/components/dashboard/DashboardEditor.vue`.
 - API: `GET`, `PUT` and `DELETE /api/dashboard/layout` (`?scope=own|default` on delete) and
   `GET /api/dashboard/edited-lately`, `apps/api/src/http/controllers/dashboard.ts`.
 
