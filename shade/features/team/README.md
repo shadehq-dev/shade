@@ -147,7 +147,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   and a second factor, 5 tries in 15 minutes per admin; a five-minute ticket bound to the admin, the session, the kind
   and the options, used once); `startTakeData` (the ticket taken, a lease per kind for one at a time, five a day per kind,
   then the producer's `prepare`, the audit entry `data.taken` with `kind`, `bytes`, `ipHash` and the producer's own
-  fields, and the email to every admin in the producer's template, all before the first byte; the lease and what the
+  fields, and the email to every active admin in the producer's template, in their own language with the site's name, all before the first byte; the lease and what the
   producer holds are given back when the body ends, fails or is dropped; what it holds is kept for five minutes);
   `takeDataResult` (what the copy holds, for the admin and session that started it). Confirming and starting refuse with CONFLICT
   (`team.takeData.errors.emailNotSetUp`) until email is set up. Shared inputs `shared/take-data.ts`
