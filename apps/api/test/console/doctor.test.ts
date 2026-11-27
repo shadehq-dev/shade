@@ -33,6 +33,12 @@ describe('the env check', () => {
     expect(check.status).toBe('failed')
     expect(check.message).not.toContain('leak')
   })
+
+  it('fails a backup endpoint that ends in the bucket, saying what to remove', () => {
+    const check = envCheck({ ...ENV, SHADE_BACKUP_URL: 's3://voorbeeld-backups/shade', SHADE_BACKUP_KEY: BACKUP_KEY, SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret', SHADE_BACKUP_S3_ENDPOINT: 'https://0123abcd.eu.r2.cloudflarestorage.com/voorbeeld-backups' })
+    expect(check.status).toBe('failed')
+    expect(check.message).toContain('remove /voorbeeld-backups from the endpoint')
+  })
 })
 
 describe('the url-passwords check', () => {

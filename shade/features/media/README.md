@@ -39,7 +39,10 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     in `apps/api/src/bootstrap/files.ts`, used by `runtime.ts`; config in
     `apps/api/src/config.ts`. S3-compatible services: AWS, Scaleway, Hetzner, Cloudflare R2, MinIO, RustFS; what a
     provider needs (a region name, path-style addressing) is set through `STORAGE_S3_*`, static keys only (the AWS SDK's
-    credential chain is not rebuilt).
+    credential chain is not rebuilt). The config refuses an endpoint whose path ends in the bucket
+    (`STORAGE_S3_ENDPOINT` and `STORAGE_S3_BUCKET`, `SHADE_BACKUP_S3_ENDPOINT` and the bucket in `SHADE_BACKUP_URL`), as
+    the address R2 shows for a bucket does: the client adds the bucket itself, so every object would answer
+    `404 NoSuchKey`. The doctor's env check reports it the same way.
   - **The S3 client** (decision 0008 point 13; `@aws-sdk/client-s3` is gone from `shade/package.json` and the lockfile):
     - `s3.ts`: `createS3Files` on `createS3Requester`, with the options `bucket`, `region`, `endpoint`,
       `forcePathStyle`, the keys, `publicBaseUrl`, `prefix` and an injected `fetch` for tests. `s3-signing.ts`

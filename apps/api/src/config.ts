@@ -391,6 +391,10 @@ const Env = z.object({
     for (const name of ['SHADE_BACKUP_S3_ACCESS_KEY_ID', 'SHADE_BACKUP_S3_SECRET_ACCESS_KEY'] as const) {
       if (!value[name]) context.addIssue({ code: 'custom', path: [name], message: `${name} is required with SHADE_BACKUP_URL` })
     }
+    const backupBucket = value.SHADE_BACKUP_URL.slice('s3://'.length).split('/')[0] ?? ''
+    if (endpointEndsInBucket(value.SHADE_BACKUP_S3_ENDPOINT, backupBucket)) {
+      context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_S3_ENDPOINT'], message: `SHADE_BACKUP_S3_ENDPOINT ends in the bucket that SHADE_BACKUP_URL names: remove /${backupBucket} from the endpoint` })
+    }
     try {
       parseCron(value.SHADE_BACKUP_CRON)
     } catch (error) {
@@ -436,7 +440,25 @@ const Env = z.object({
   for (const name of ['STORAGE_S3_BUCKET', 'STORAGE_S3_ACCESS_KEY_ID', 'STORAGE_S3_SECRET_ACCESS_KEY', 'STORAGE_PUBLIC_BASE_URL'] as const) {
     if (!value[name]) context.addIssue({ code: 'custom', path: [name], message: `${name} is required when STORAGE_DRIVER is s3` })
   }
+  if (endpointEndsInBucket(value.STORAGE_S3_ENDPOINT, value.STORAGE_S3_BUCKET)) {
+    context.addIssue({ code: 'custom', path: ['STORAGE_S3_ENDPOINT'], message: `STORAGE_S3_ENDPOINT ends in the bucket that STORAGE_S3_BUCKET names: remove /${value.STORAGE_S3_BUCKET} from the endpoint` })
+  }
 })
+
+/**
+ * Whether an S3 endpoint's path ends in the bucket, as the address R2 shows for a bucket does. The bucket is added to
+ * the endpoint on every request, so it would be named twice and every object answer `404 NoSuchKey`.
+ */
+function endpointEndsInBucket(endpoint: string, bucket: string): boolean {
+  if (!endpoint || !bucket) return false
+  let path: string
+  try {
+    path = new URL(endpoint).pathname
+  } catch {
+    return false
+  }
+  return path.replace(/\/+$/, '').split('/').at(-1) === bucket
+}
 
 export type Env = z.infer<typeof Env>
 
