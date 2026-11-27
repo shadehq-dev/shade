@@ -131,6 +131,23 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_list', 'my-shop.items.read')] } }))).not.toThrow()
   })
 
+  it('lets a safe-for-ai MCP tool delete from the plugin\'s own collection that says aiDeletes, and never publish', () => {
+    const collection = (aiDeletes: boolean) => ({ slug: 'my-shop-parts', labels: { singular: 'Part', plural: 'Parts' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }], ...(aiDeletes ? { aiDeletes: true } : {}), access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'delete'] } })
+    const withTool = (aiDeletes: boolean, action: string) => testPlugin('my-shop', { collections: [collection(aiDeletes)] as never, mcp: { tools: [tool('my_shop_remove', action, false)] } })
+    // What validating says of the tool (the fixture's collection has no tables, which is refused on its own).
+    const said = (plugin: ReturnType<typeof withTool>) => {
+      try {
+        validatePlugin(plugin)
+        return ''
+      } catch (error) {
+        return String(error)
+      }
+    }
+    expect(said(withTool(true, 'collections.my-shop-parts.delete'))).not.toMatch(/my_shop_remove/)
+    expect(said(withTool(false, 'collections.my-shop-parts.delete'))).toMatch(/my_shop_remove.*never allowed over MCP/)
+    expect(said(withTool(true, 'collections.my-shop-parts.publish'))).toMatch(/my_shop_remove.*never allowed over MCP/)
+  })
+
   it('rejects a safe-for-ai MCP tool that writes behind a read action', () => {
     expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_rename', 'my-shop.items.read', false)] } })))
       .toThrow(/writes but its action "my-shop.items.read" is a read/)

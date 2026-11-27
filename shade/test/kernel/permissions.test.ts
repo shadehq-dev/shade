@@ -39,6 +39,28 @@ describe('ai role', () => {
       resetPermissions()
     }
   })
+
+  it('deletes only from a collection whose definition lets it (aiDeletes), and never publishes (Dimitri, 27 November 2026)', () => {
+    registerCollectionActions([
+      { slug: 'parts', aiDeletes: true, access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'update', 'delete'] } },
+      { slug: 'posts', access: { editor: ['read', 'create', 'update', 'publish', 'delete'] } }
+    ] as never)
+    try {
+      // The opt-in lifts `never-ai` from that collection's delete alone.
+      expect(classesOf('collections.parts.delete')).toEqual([])
+      expect(mayHold('ai', 'collections.parts.delete')).toBe(true)
+      expect(can(ai, 'collections.parts.delete' as Action)).toBe(true)
+      expect(mayHold('ai', 'collections.parts.publish')).toBe(false)
+      // Another collection keeps it, and can't grant it.
+      expect(mayHold('ai', 'collections.posts.delete')).toBe(false)
+      expect(() => registerCollectionActions([{ slug: 'notes', access: { ai: ['delete'] } }] as never)).toThrow(/ai/)
+      // A collection's classes still apply to its delete.
+      registerCollectionActions([{ slug: 'private', aiDeletes: true, classes: ['never-plugin'] }] as never)
+      expect(classesOf('collections.private.delete')).toEqual(['never-plugin'])
+    } finally {
+      resetPermissions()
+    }
+  })
 })
 
 describe('editor role', () => {

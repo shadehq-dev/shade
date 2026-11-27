@@ -95,6 +95,12 @@ const COLLECTION_VERB_CLASSES: Readonly<Record<string, readonly ActionClass[]>> 
 /** The classes a collection's definition adds to every verb of it (`classes`), by slug; set with its actions. */
 const collectionClasses = new Map<string, readonly ActionClass[]>()
 
+/**
+ * The collections whose definition lets the `ai` role delete their entries (`aiDeletes`, decision 0010 point 4 as
+ * amended on 27 November 2026): their `delete` doesn't carry `never-ai`. Publishing always does.
+ */
+const aiDeletable = new Set<string>()
+
 /** The classes of the registered plugins' actions (`permissions.actions`), by action. */
 const pluginClasses = new Map<string, readonly ActionClass[]>()
 
@@ -107,7 +113,12 @@ export function classesOf(action: string): readonly ActionClass[] {
   if (Object.hasOwn(CORE_ACTION_CLASSES, action)) return CORE_ACTION_CLASSES[action as CoreAction]
   if (isStep(action)) return CORE_STEPS[action]
   const collection = COLLECTION_ACTION.exec(action)
-  if (collection) return [...COLLECTION_VERB_CLASSES[collection[2]!] ?? [], ...collectionClasses.get(collection[1]!) ?? []]
+  if (collection) {
+    const slug = collection[1]!
+    const verb = collection[2]!
+    const own = verb === 'delete' && aiDeletable.has(slug) ? [] : COLLECTION_VERB_CLASSES[verb] ?? []
+    return [...own, ...collectionClasses.get(slug) ?? []]
+  }
   return pluginClasses.get(action) ?? []
 }
 
@@ -683,6 +694,7 @@ export function resetPermissions(): void {
   singletonCollections.clear()
   collectionTitles.clear()
   collectionClasses.clear()
+  aiDeletable.clear()
   pluginClasses.clear()
   pluginGrants.clear()
 }
@@ -693,7 +705,7 @@ export function resetPermissions(): void {
  * get nothing here — their access goes through the collection's `ai` option and MCP (read and drafts only).
  */
 export function registerCollectionActions(
-  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>>, classes?: readonly ActionClass[], linkable?: boolean, singleton?: boolean, titleField?: string, fields?: readonly { name: string, kind: string }[] }[]
+  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>>, classes?: readonly ActionClass[], aiDeletes?: boolean, linkable?: boolean, singleton?: boolean, titleField?: string, fields?: readonly { name: string, kind: string }[] }[]
 ): void {
   for (const collection of collections) {
     const problem = collection.classes === undefined ? null : actionClassesProblem(`collections.${collection.slug}`, collection.classes)
@@ -703,6 +715,8 @@ export function registerCollectionActions(
   for (const collection of collections) {
     if (collection.classes?.length) collectionClasses.set(collection.slug, [...collection.classes])
     else collectionClasses.delete(collection.slug)
+    if (collection.aiDeletes === true) aiDeletable.add(collection.slug)
+    else aiDeletable.delete(collection.slug)
     if (collection.linkable) pageCollections.add(collection.slug)
     else pageCollections.delete(collection.slug)
     collectionFields.set(collection.slug, (collection.fields ?? []).map(field => field.name))

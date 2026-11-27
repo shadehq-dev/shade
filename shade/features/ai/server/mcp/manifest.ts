@@ -1,6 +1,8 @@
 import { isPluginOn } from '../../../../kernel/plugins/switch.ts'
 import { namespaceProblem } from '../../../../kernel/plugins/names.ts'
 import { registerManifestPart } from '../../../../kernel/plugins/manifest-parts.ts'
+import type { ActionClass } from '../../../../kernel/actions.ts'
+import { CEILINGS } from '../../../../kernel/permissions.ts'
 import type { McpToolSpec } from './spec.ts'
 import { isMcpForbidden, MCP_TOOLS } from './tools.ts'
 
@@ -43,6 +45,14 @@ registerManifestPart({
       ...plugin.permissions?.grants?.ai ?? [],
       ...(plugin.collections ?? []).flatMap(collection => (collection.access?.ai ?? []).map(verb => `collections.${collection.slug}.${verb}`))
     ])
+    // The deletes of its own collections that say `aiDeletes` (decision 0010 point 4): allowed over MCP, as the ceiling
+    // allows them once the collections are registered, unless the collection's own classes keep them from the AI.
+    const aiDeletes = new Map<string, readonly ActionClass[]>((plugin.collections ?? []).filter(collection => collection.aiDeletes === true)
+      .map(collection => [`collections.${collection.slug}.delete`, collection.classes ?? []]))
+    const forbidden = (action: string) => {
+      const classes = aiDeletes.get(action)
+      return classes ? classes.some(cls => CEILINGS.ai.includes(cls)) : isMcpForbidden(action)
+    }
     const coreToolNames = new Set(MCP_TOOLS.map(tool => tool.name))
     for (const { spec, exposure } of plugin.mcp?.tools ?? []) {
       if (exposure !== 'safe-for-ai') continue
@@ -55,7 +65,7 @@ registerManifestPart({
         continue
       }
       if (!aiGrants.has(spec.action)) problems.push(`${where}: action "${spec.action}" is not granted to ai`)
-      if (isMcpForbidden(spec.action)) problems.push(`${where}: action "${spec.action}" is never allowed over MCP`)
+      if (forbidden(spec.action)) problems.push(`${where}: action "${spec.action}" is never allowed over MCP`)
       if (spec.readOnly && !spec.action.endsWith('.read')) problems.push(`${where} is read-only but its action "${spec.action}" is not a read`)
       // A write gated only by a read action would let the AI write with read rights, unless the handler checks again.
       if (!spec.readOnly && spec.action.endsWith('.read')) problems.push(`${where} writes but its action "${spec.action}" is a read`)

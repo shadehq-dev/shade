@@ -89,13 +89,21 @@ export interface CollectionConfig<
   access?: Partial<Record<GrantableRole, readonly CollectionVerb[]>>
 
   /**
-   * Classes every verb of this collection carries besides its own (decision 0010 point 4; publishing and deleting are
-   * always `never-ai`): `never-plugin` for entries holding personal data no plugin or program may reach.
+   * Classes every verb of this collection carries besides its own (decision 0010 point 4; publishing is always
+   * `never-ai`, deleting too unless `aiDeletes`): `never-plugin` for entries holding personal data no plugin or program
+   * may reach.
    */
   classes?: readonly ActionClass[]
 
   /** Exposed through the read API to the site build: published entries only, optionally only some fields. */
   publicApi?: false | { fields?: readonly F[number]['name'][] }
+
+  /**
+   * Lets the `ai` role hold this collection's `delete` (decision 0010 point 4 as amended on 27 November 2026), granted
+   * in `access.ai` like any verb: for a plugin's own tools that delete through the entry service, never core's MCP
+   * collection tools. Publishing stays a person's. Default off.
+   */
+  aiDeletes?: boolean
 
   /** MCP exposure for ai team members: reads and/or draft writes. Never publish or delete. Default off. */
   ai?: false | { read: boolean, write: boolean }

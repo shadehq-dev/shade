@@ -44,7 +44,8 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
 - **Classes and ceilings (point 4).** `ACTION_CLASSES` and `CORE_ACTION_CLASSES` (`kernel/actions.ts`): every core
   action with its classes, so a new core action fails to compile until they are decided; the actions of class `admin`
   are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14). A
-  collection's classes come from its verb (publish and delete are `never-ai`) and its definition's `classes`; a
+  collection's classes come from its verb (publish and delete are `never-ai`; delete isn't for a collection whose
+  definition says `aiDeletes`, decision 0010 point 4) and its definition's `classes`; a
   plugin's from `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load without them. `CEILINGS`
   (`kernel/permissions.ts`) is the table of what each holder may never hold; a token is checked as itself and as its
   member's role.

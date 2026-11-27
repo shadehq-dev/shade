@@ -43,7 +43,10 @@ only because the email service checked no permission. Plugins had their own acto
      plugin or program holds it; approving a plugin package or a program is one step of managing them, which signs in
      again for that step;
    - `never-plugin`: never in a plugin's or program's grants;
-   - `never-ai`: never for an AI member or MCP; publish and delete of every collection carry it.
+   - `never-ai`: never for an AI member or MCP; publish and delete of every collection carry it, except the delete of a
+     collection whose definition says `aiDeletes` (Dimitri, 27 November 2026: "Let it delete", confirmed "Correct"):
+     a plugin opts its own collection in, grants `delete` in its `access.ai`, and deletes through its own tools and the
+     entry service. Publishing carries it always.
 
    The ceilings: the `admin` role none; any other team role `admin`; an AI member `admin` and `never-ai`; a token
    `in-person` and `reauth`, and its member's row too; a plugin and a program `admin`, `never-plugin`, `in-person` and
