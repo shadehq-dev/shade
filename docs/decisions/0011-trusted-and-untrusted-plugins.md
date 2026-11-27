@@ -100,7 +100,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
      code runs in the admin. **Contributions** are plain JSON, checked by the loader and the receiver, so no plugin code
      reaches visitors.
    - **What it does not get**: writing content, drafts, team members or accounts, form submissions, orders or any
-     personal data, user routes and roles,
+     personal data, account routes and roles,
      `uses`, `requires`, `shares`, admin parts in Vue, the event `errors.error.reported`, private files, webhooks and the
      queue (point 21). Schedules are within point 20's limits. A later decision may open one of these as a capability of
      its own, never what a trusted plugin can do. The events it hears carry ids only, an entry's only for a collection
@@ -208,7 +208,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
     - **Never grantable** (the classes `admin`, `never-plugin`, `in-person` and `reauth`, [0010](0010-permissions.md)
       point 4; a program's the same), refused by the loader and by `decide()`: everything under `team.`, `tokens.`,
       `audit.`, `errors.`, `plugins.`, `features.`, `maintenance.` and `programs.`; `settings.read`, `settings.update`,
-      `private.read` and `users.roles`; the forms plugin's inbox actions (built 18 November 2026: they reach every visitor's submissions, and the AI has neither); and
+      `private.read` and `accounts.roles`; the forms plugin's inbox actions (built 18 November 2026: they reach every visitor's submissions, and the AI has neither); and
       `media.delete`, `releases.read`, `releases.manage`, `rebuild.read`, `rebuild.trigger` and `build.report`. Of what
       MCP never reaches, only `media.upload` and `rebuild.request` are grantable, each with its own consent words.
     - No plugin grants to the `plugin` role, and a collection's access has no `plugin` key. Untrusted plugins have no `uses`.
