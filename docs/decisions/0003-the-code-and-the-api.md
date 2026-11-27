@@ -94,7 +94,7 @@ What changed against the old records:
    - **foundation**: people (the team, users); records (audit, errors, health, settings, privacy, retention, consent, references,
      media, limits); providers (the provider registry, email, payments, kv, queue, files, notify, realtime,
      webhooks), each behind its capability ([0013](0013-capabilities-shade-gives-plugins.md));
-   - **business** (the layer is in the map, with no parts yet; [0002](0002-what-belongs-in-core.md)): facts several product plugins must agree on:
+   - **business** (its parts are in `shade/business/`; [0002](0002-what-belongs-in-core.md) points 15 to 23): facts several product plugins must agree on:
      contacts, money, locations, time rules, holds, tax, numbering, codes and signed links, fiscal records, terms
      acceptance; above foundation and below content;
    - **content**: fields, entries, search, data, preview, paths, presence, trash;

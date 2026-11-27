@@ -117,6 +117,9 @@ npm packages beside the bundle, `workerd` started by `require('workerd')` and `s
      provenance (`id-token: write`, `NPM_CONFIG_PROVENANCE`) and the npm token as the repository secret `NPM_TOKEN`.
      Nothing is published by hand. The order is: the repositories go public, then CI runs on them, then the first
      publish comes from Actions.
+   - **The flake is released with every version** (point 4): the release script builds the native package and runs its
+     VM test (point 8) where Nix is available (Linux or WSL2) and says when it skipped it; it is not a release gate
+     while the native install is experimental.
    - **Images to GitHub Container Registry**, built once per release by the same workflow (scanned and started before
      the push), tagged by version (`1.4.0`) and channel (`stable`, or `next` for a prerelease) (old 0017); instances
      pull them. Signing the images, if wanted, comes later. Waves, pinning and backups before migrations are in
@@ -172,10 +175,7 @@ npm packages beside the bundle, `workerd` started by `require('workerd')` and `s
      leaves `content/`);
    - what a leaving client gets ([0001](0001-what-shade-is.md) point 7) includes the docs: an export of the site, or
      access to `shade-docs` (public from the first stable release).
-3. **A second way to run one SHADE release.** An instance is one SHADE release plus Postgres plus Redis: from the image
-   wherever the image runs, or natively on NixOS from the flake. Both run the same code at the same version: the same
-   API bundle, admin files, migrations and console commands, the same container roles (here: systemd services), the
-   same environment variables. One instance per client, never a shared database or process, as in 0004 point 1.
+3. **A second way to run one SHADE release**: see [0004](0004-an-instance.md) points 1 and 5.
 4. **The flake lives in `shade`.** A `flake.nix` at the repository's root, released with every version
    (`github:shadehq-dev/shade/v0.1.0`), gives:
    - `packages.<system>.shade` for `x86_64-linux` and `aarch64-linux`;
@@ -219,8 +219,7 @@ npm packages beside the bundle, `workerd` started by `require('workerd')` and `s
 8. **Experimental in 0.1**, as the parts marked by batch Q4: documented and tested, but it may change in a minor
    version. Its test is a NixOS VM test: boot one instance with all three roles, wait for `/health`, create an admin
    and a token with the console, write and publish an entry, read it through the content API on `public`, and run an
-   untrusted fixture plugin in the sandbox. The release script builds the package and runs the test where Nix is
-   available (Linux or WSL2) and says when it skipped it; it is not a release gate while experimental.
+   untrusted fixture plugin in the sandbox. How a release runs it: see point 1.
 9. **Nothing in core knows about Nix.** The module sets environment variables, paths and units; no code, setting or
    check in core names NixOS, as no code names Coolify (0004 point 2). The docs get one page next to "Own server".
 10. **Plugins are unchanged.** Signed server packages and sandbox packages install on a native instance as on the

@@ -156,7 +156,10 @@ is preparation. Several instances stay one client's; one instance never holds se
    `apps/api/src/threads/thread-factory.ts` and the entry `apps/api/src/threads/process-thread.ts`, `process-thread.mjs`
    beside the server; thread tasks' entry is `threads/task-thread.ts`, `task-thread.mjs`). "Worker" alone means the
    container role; a thread is always called a worker thread.
-5. **Every client runs the same image at some version** (old 0017). A client is the image version, their database, their
+5. **Every client runs the same image at some version** (old 0017), or natively on NixOS the same release from the
+   flake ([0005](0005-releases-docs-and-the-native-flake.md) points 4 to 11). Both run the same code at the same
+   version: the same API bundle, admin files, migrations and console commands, the same container roles (systemd
+   services on NixOS) and the same environment variables. A client is the release version, their database, their
    Redis, their environment variables and their installed plugins. No client branches, no client repositories, no
    per-client config file.
    - **What the image holds** (old 0033 point 6): the API's bundle, the admin's built static files, core's migrations
