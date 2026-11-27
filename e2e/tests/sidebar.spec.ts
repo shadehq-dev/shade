@@ -1,23 +1,36 @@
 import { expect, test } from '../test.ts'
 
-// Two places (navigation rework N1): work in the main sidebar, and the settings area with a menu of its own, reached by
-// one Settings link at the foot and left by "Back to work". Every screen stays reachable on a laptop screen.
-test('the sidebar holds daily work, and the settings area its own menu', async ({ page }) => {
+// Two places: work in the main sidebar, in sections, and the settings area with a menu of its own, reached by one
+// Settings link in the pinned foot and left by "Back to work". Every screen stays reachable on a laptop screen.
+test('the sidebar holds daily work in sections, and the settings area its own menu', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
   const sidebar = page.locator('#dashboard-sidebar-default')
-  // Work: the content, the AI changes, the plugins' pages; no admin screens, no "Extensions".
-  await expect(sidebar.getByRole('link', { name: 'AI changes' })).toBeVisible()
+  // Work: Home, the sections that hold something (the customers among them), the plugins' pages; no admin screens, no
+  // "Extensions", and no section with nothing in it.
+  const work = page.getByTestId('work-nav')
+  await expect(work.getByRole('link', { name: 'Home' })).toBeVisible()
+  await expect(work.getByRole('link', { name: 'AI changes' })).toBeVisible()
+  await expect(work.getByText('Customers', { exact: true })).toBeVisible()
+  await expect(work.getByRole('link', { name: 'Contacts' })).toBeVisible()
+  await expect(work.getByRole('link', { name: 'Organisations' })).toBeVisible()
+  await expect(work.getByText('Bookings', { exact: true })).toHaveCount(0)
   await expect(sidebar.getByRole('link', { name: 'Audit log' })).toHaveCount(0)
   await expect(sidebar.getByText('Extensions')).toHaveCount(0)
-  // The footer (the account) stays on the screen.
+  // The foot (the Trash, Settings and the account) stays on the screen, out of the sections.
+  const foot = page.getByTestId('sidebar-foot')
+  await expect(foot.getByRole('link', { name: 'Trash' })).toBeInViewport()
+  await expect(work.getByRole('link', { name: 'Trash' })).toHaveCount(0)
   await expect(sidebar.locator('[data-slot="footer"]')).toBeInViewport()
 
   // Settings opens the settings area: its groups, and back.
-  await sidebar.getByTestId('settings-link').getByRole('link', { name: 'Settings' }).click()
+  await foot.getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   const menu = page.getByTestId('settings-nav')
-  for (const group of ['Site', 'Team', 'Accounts & contacts', 'Connections', 'Plugins', 'Records']) await expect(menu.getByText(group, { exact: true }).first()).toBeVisible()
+  for (const group of ['Site', 'Team', 'Connections', 'Plugins', 'Records']) await expect(menu.getByText(group, { exact: true }).first()).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Contacts' })).toHaveCount(0)
+  // The same foot here: the Trash and Settings stay where they were.
+  await expect(foot.getByRole('link', { name: 'Trash' })).toBeVisible()
   await menu.getByRole('link', { name: 'Audit log' }).click()
   await expect(page).toHaveURL(/\/audit$/)
   await expect(page.getByTestId('settings-nav')).toBeVisible()
@@ -50,7 +63,7 @@ test('on a phone the menu opens from the left with the place it is in, and the a
   const box = (await menu.boundingBox())!
   expect(box.x).toBeLessThanOrEqual(1)
   expect(box.height).toBeGreaterThan(700)
-  await menu.getByTestId('settings-link').getByRole('link', { name: 'Settings' }).click()
+  await menu.getByTestId('sidebar-foot').getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await page.getByRole('button', { name: 'Open sidebar' }).first().click()
   await expect(page.getByRole('dialog').getByTestId('settings-nav').getByRole('link', { name: 'Back to work' })).toBeVisible()

@@ -27,6 +27,14 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   keys are `<REDIS_PREFIX>counter:<limit name>:<client>:<window>`, the client an HMAC of the address, token, account
   or user with `APP_SECRET`. Without the port, or when Redis does not answer, it throws `UNAVAILABLE` (503): a limit
   never lets a request through uncounted. Until 23 October 2026 the counts were in Postgres (`rate_limits`).
+  Each attempt is one Lua script (INCR, then PEXPIRE on the first), so a burst at once never passes a limit. What
+  counts there: sign-in and the team's auth steps, the account API's (`account.auth.*`, `account.*`, the data
+  route), error reports, the payment webhook, MCP, plugins' declared and default route limits, the approval step's
+  re-authentication, the sandbox bridge's call limit, and the daily limits of copies of the instance's data. A refusal
+  answers 429 with `Retry-After` and `RateLimit-*` and is audited. Once the connection is known to be down a count
+  fails at once, so a lost Redis answers quickly; the sandbox bridge then refuses an untrusted plugin's calls. The
+  counters expire in Redis at most two windows after their first hit; the retention kind `request-protection` covers
+  the idempotency keys only.
 - **Tables** (`shade/kernel/protection/protection.sql.ts`): `idempotency_keys` (key, route, request_hash, status
   `processing`/`done`, response_status, response_body, created_at; primary key key + route), listed as a core table
   in `shade/features/entries/shared/registry.ts` (with `rate_limits`, kept there so no collection takes the name).

@@ -23,7 +23,7 @@ service.
 - **Shared:** `shared/trash.ts`: `TrashType`, `TrashQuery`, `TrashItem`, `EmptyTrashResult`.
 - **Admin API** (`apps/api/src/http/controllers/trash.ts`, under `/api/trash`): `GET` (`type`, `page`, `perPage`) and
   `DELETE` (empty); the restore and delete-forever routes beside them call entries' and media's services.
-- **Admin screens:** `admin/pages/trash.vue` (Content › Trash, `admin/nav.ts`), texts under `trash.*`
+- **Admin screens:** `admin/pages/trash.vue` (in the sidebar's pinned foot, `admin/nav.ts`), texts under `trash.*`
   (`admin/locales`).
 
 ## Tests

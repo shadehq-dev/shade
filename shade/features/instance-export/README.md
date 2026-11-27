@@ -82,6 +82,48 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
 
 ## Behaviour in detail
 
+- **The layout** (decision 0007 point 11.2). A `README.md` first, saying what each file holds and what is left out, then:
+  `collections/<slug>.schema.json` (`slug`, `labels`, `description`, `singleton`, `drafts`, `titleField`, `slugField`
+  and `fields` as declared) and `collections/<slug>.ndjson`, one entry a line with `id`, `status`, `createdAt`,
+  `updatedAt`, `publishedAt`, `data` (the published version in the default language, or the working copy when nothing
+  is published or the collection has no drafts), `translations` (each other language's text as stored, never filled in
+  from the default), `draft` (only when the working copy differs), relations and media as ids; current versions only,
+  `createdBy` and `updatedBy` left out. `media/media.ndjson` (id, filename, type, size, `alt` by language code) and
+  `media/files/<id>/<filename>`, the originals only, the name made safe and cut to 100 bytes with its extension kept.
+  `team.ndjson` (`id`, `name`, `email`, `role`, `customRole`, `active`, `createdAt`, `lastSeenAt`) and
+  `accounts.ndjson` (`id`, `name`, `email`, `emailVerified`, `roles` with their scope, `createdAt`, `lastSeenAt` from a
+  session still kept, so it can be null). `settings.json`: the site's settings and each registered provider's without
+  secrets; core's own rows (alerts, retention, backups) left out. No `forms/` section: a form's submissions are the forms
+  plugin's own table and travel as a plugin's data does (its inbox has its own CSV export). `plugins/<name>/` for every
+  installed plugin, on or off. `manifest.json`, last: format `shade-export/1`, its `scope`, SHADE's version, the admin's
+  address (or the API's) with the site's `siteUrl`, the language codes and the default, when it was made, each plugin
+  with its version, whether it is trusted and whether it is on, every file with its rows (null for non-NDJSON) and
+  SHA-256 in tar order, and `missingMedia`. The file is named `<host>-export-<day>.tar`.
+- **A plugin's folder** (point 11.4). Without the manifest part `export`: `settings.json` (without its secret
+  settings), `tables/<table>.ndjson` for its own tables (read in pages by `ctid`) and `core/<table>.ndjson` for what core
+  keeps for it (kv, private files, roles and the rest, as uninstall's backup reads them); its collections are already
+  under `collections/`. With it, `export(ctx, write)` runs as the plugin (`asPlugin`) in the snapshot, twice;
+  `write(path, body)` takes a relative path of plain parts (at most 120 characters, no `..`, each path once) and a
+  string, bytes or an iterable of either. An untrusted plugin with the part is refused at load.
+- **Who** (point 11.5). Never with a token (`assertInPerson`); the routes take a session only. The audit entry
+  `data.taken` (kind `instance`, target type `instance`) carries `bytes`, `parts` (counts of files, collections, entries,
+  media, missing media, team members and accounts, and the plugins' names) and `ipHash`; the email carries the size and
+  the counts.
+- **Size.** The API carries the export's bytes: a few gigabytes take as long as the connection needs, and the limits are
+  per instance and per day, not per size. A large export holds one read-only transaction open while it streams. The
+  API's only writable disk is a 64 MB tmpfs.
+- **The content export** (point 11.12). `node console/export.mjs --content --out <file>`, or `--out -` for stdout with
+  the log on stderr (as `docker exec … > content.tar` needs: the API's `/tmp` is small); `scope: "content"` in
+  `manifest.json` (the admin's download says `"instance"`). Its `settings.json` holds the wording admins gave core's
+  emails (decision 0013 point 23); forms' definitions are the forms plugin's `forms-forms` collection. The console loads
+  the installed plugins as the API does, without migrating, serving or starting them (an untrusted plugin's manifest
+  only, its code refused). Its import counts an instance as empty with no entries in any collection and no media;
+  `importMedia` runs every upload check, strips metadata and makes the variants again, keeping ids, names and times;
+  each provider's settings go through its own update service (Dimitri's choice of 14 November 2026). Entries come in
+  two passes (`importEntryShell`, then `importEntryContent`), since relations are foreign keys and entries point at
+  each other; the published version and the draft become two versions, and items of lists get new ids. No hook runs per
+  entry. Plugins are not switched on: the command names those the export says were on. Media files a failed import
+  stored stay in storage: start again from an emptied instance.
 - **Two passes, one snapshot.** A tar header gives a file's size first, the export holds no file whole, and the API's
   `/tmp` is a small tmpfs: every file but the media originals is written twice from one read-only `repeatable read`
   transaction, measured, then streamed and checked. A plugin's `export` runs twice too, and must write the same files.
@@ -90,4 +132,5 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
   size differs from the library's ends the stream with an error.
 - **Left out** (decision 0007 point 11.3): password hashes, sessions, passkeys, two-factor secrets, tokens, preview tokens,
   webhook signing secrets, settings marked secret, the environment, Redis, the
-  audit and error logs, entry history and media variants.
+  audit and error logs, entry history and media variants; also API and service tokens, `APP_SECRET`,
+  `SHADE_BACKUP_KEY`, storage keys and focal points. Private files come only through their plugin's part.

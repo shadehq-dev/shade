@@ -1,8 +1,67 @@
-# Kernel: logs, traces, metrics and circuit breakers
+# Kernel: Redis behind the ports, logs, traces, metrics, circuit breakers and names
 
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
-`kernel/db/migrations/README.md`; this page holds what decision 0018 points 11 and 13 decide, as built.
+`kernel/db/migrations/README.md`; this page holds what decision 0007 points 2, 3, 6 and 13 and decision 0018 points
+11 and 13 decide, as built, and the names SHADE's code and runtime use (decision 0001 point 27).
+
+## Redis behind the ports (decision 0007 points 2, 3 and 6)
+
+- **The server.** `REDIS_URL`, read only in `apps/api/src/config.ts`; the API refuses to start when it is missing, has
+  no password or does not answer. The compose files and the deploy template ship Valkey (BSD-licensed, the Linux
+  Foundation's fork of Redis 7.2; the `redis` service) with a password, `--maxmemory-policy noeviction` (a full Redis
+  refuses writes instead of dropping a lease) and no persistence (`--appendonly no --save ""`), on the instance's
+  network only, no port published. The development and test compose files have it too, and the test suites a Redis for
+  the tests that need one. "Redis" names the role in code, settings and docs.
+- **Ports and drivers.** The kernel declares the ports as interfaces only (`shade/kernel/ports.ts`); foundation's
+  providers use them; the client (`ioredis`, a dependency of `apps/api` alone) and the drivers live in
+  `apps/api/src/redis/` (`driver.ts`, `leases.ts`, `queue.ts`, `messages.ts`, `counters.ts`, `cache.ts`,
+  `breakers.ts`, the Lua scripts in `scripts.ts`, key names in `keys.ts`). The memory ports
+  (`shade/kernel/coordination/memory.ts`) and the Redis drivers pass one contract (`shade/kernel/coordination/contract.ts`).
+  `eslint.config.mjs` refuses `ioredis` everywhere but the API's drivers. The plugin SDK offers what is built on the
+  ports (leases, the queue, messages, counters, kv), never Redis itself.
+- **Leases** (`shade/kernel/coordination/leases.ts`). Schedules run on the worker container role through the
+  `Scheduler` (`kernel/schedules/scheduler.ts`): each due time is taken once across workers (`once`, SET NX PX, a key of
+  its own beside the leases), then the run holds the schedule's lease, renewed while it goes on and checked before its
+  transaction commits. `croner` only works out when a cron schedule is next due (decision 0013 point 13).
+- **Messages** (`shade/kernel/coordination/follow.ts`). A service calls `announce` after its transaction commits, without
+  waiting. The channels are `ShadeChannels` in `kernel/ports.ts`: `plugins` (a switch, a removed server package, an
+  optional capability), `features`, `maintenance`, `breakers`, `sandbox` (an untrusted plugin installed, updated or
+  removed), `roles`, `site` (the Site URL, the site's time zone, which plugins' cron schedules without one of their own
+  run in, the frontends, a plugin's settings, which may hold a framed address), `restart` and `queue`; a feature adds
+  its own by extending `ShadeChannels` where it lives. Live updates use the `realtime:`, `socket:` and `team:` topics.
+  Each container follows them (`follow`; the API's `Runtime.follow()` and `followRestartRequests` in
+  `apps/api/src/bootstrap/restart.ts`, where the row of a restart request is the request): it re-reads at once on a
+  message, at once on `onReconnect`, and every `SAFETY_REREAD_MS` (60 seconds); re-reads never run twice at once. The
+  untrusted plugins' switch and versions are compared every `UNTRUSTED_SWITCH_REREAD_MS` (5 seconds).
+- **Cache port.** Besides the plugins' cache (`features/cache`): the worker's heartbeat, the tickets of signing in again,
+  the last run of each schedule for the plugins' health and when an email event was last seen. The OpenAPI document is
+  still built once per process.
+- **Before Redis, and the move.** Until 20 October 2026 the processes polled Postgres (the plugin switch, custom roles
+  and the untrusted plugins' version every 5 seconds, the Site URL and frame origins at most every 10, restart requests
+  every 5), schedules ran on the `admin` container role under `pg_try_advisory_xact_lock` per schedule name, and rate
+  limits were fixed-window counters in `rate_limits`, dropped in migration `0014_protection_rate_limits_to_redis` with
+  its purge. Switching plugins keeps its Postgres advisory lock, `shade:plugins`
+  (`features/plugin-manager/server/capabilities.ts`).
+- **Tests.** The contract on the memory ports (`shade/test/kernel/coordination/leases.test.ts`) and on Valkey
+  (`apps/api/test/redis/driver.test.ts`); `shade/test/kernel/coordination/follow.test.ts`,
+  `apps/api/test/bootstrap/runtime.messages.test.ts`, `apps/api/test/bootstrap/restart.test.ts`,
+  `shade/test/kernel/schedules/scheduler.test.ts`, `test/scripts/redis-imports.test.ts` and
+  `test/scripts/deploy-template.test.ts`.
+
+## The console's doctor (decision 0007 point 13)
+
+- `node console/doctor.mjs [--json]` (`apps/api/src/console/doctor.ts`), run in each container whose environment is to
+  be checked. It reads only (selects, a ping). Five checks, each `ok`, `warning` or `failed` with its reason: `env` (the
+  API's own start check, `readConfig` in `config.ts`, which `loadConfig` also uses), `url-passwords` (the password in
+  every `*_URL` the API reads is URL-safe or percent-encoded; it names the variable, never the value), `redis` (a ping
+  within 3 seconds), `sealed-values` (up to 20 rows of each store sealed with the vault, opened with `APP_SECRET` and
+  then with `APP_SECRET_PREVIOUS`, counted as opened of tried; the database's reach is part of it; two-factor secrets
+  and plugins' own tables are not tried) and `backup-key` (`SHADE_BACKUP_KEY` usable when backups are on, a failure
+  without it, a warning while backups are off). A missing `APP_SECRET_PREVIOUS` is fine. Exit code 1 when a check
+  failed, else 0; `--json` prints `{ ok, checks: [{ name, status, message }] }`. Every message passes a filter that
+  hides the secret variables' values and the URLs' passwords.
+- Tests: `apps/api/test/console/doctor.test.ts`, `doctor.database.test.ts` and `doctor.sealed.test.ts`.
 
 ## Logs, traces and metrics (decision 0018 point 11)
 
@@ -152,6 +211,28 @@ code it describes. The kernel's other parts are described where they are used (t
   a redirect), `apps/api/test/threads/websocket-client.test.ts` (the checked address, too large, too slow, idle, the
   hold reaching the socket, local and shared counts, an upgrade answered with a redirect) and
   `shade/test/features/plugin-manager/server/connections.test.ts` (declared hosts and protocols).
+
+## Names in code and at runtime (decision 0001 point 27)
+
+- **Packages:** `@shadestack/core`, with the entry points `@shadestack/core/services` and `@shadestack/core/permissions`
+  (so no import reads `core/core`); the others keep their names under the scope (`@shadestack/plugin-sdk`,
+  `@shadestack/tree`, `@shadestack/astro`, …). Published packages' `repository`, `bugs` and `homepage` name their
+  repository in `shadehq-dev` and `https://docs.shadehq.dev`; submodule URLs, CI checkouts and the security reporting
+  address point at `shadehq-dev` too.
+- **The frontend option** `adminOrigin` (the admin's origin a preview accepts messages from and may be framed by), with
+  `data-admin-origin` on the site.
+- **Code:** `Shade*` (`ShadeError`, `ShadePlugin`, `createShadeClient`, `useShade`).
+- **Environment variables** `SHADE_*` (`SHADE_API_ROLE`, `SHADE_API_URL`, `SHADE_ADMIN_URL`, `SHADE_API_TOKEN`,
+  `SHADE_USER_URL`, `SHADE_MEDIA_BASE_URL`, `SHADE_TEST_*`) and the site's build secret `shade_api_token`.
+- **Cookies** `shade.*` (the team), `shade_user.*` (users), `shade_admin_locale`; **browser storage** `shade-consent` and
+  the islands' kept state `shade.kept.<name>` (decision 0015), the `shade:consent` event.
+- **Markup:** CSS classes `.shade-*`, `data-shade-*` attributes, the meta tags `shade-user-api` and `shade-preview`, the
+  preview bridge's `source: 'shade'`.
+- **Key derivation:** the vault's HKDF salt `shade` with purposes `shade:secrets` and `shade:plugin-settings`, and the
+  users' auth key `shade:user-auth:`.
+- **Default hosts** `shade-api` and `shade-preview`; **API tokens** prefixed `shd_` (older `vsl_` tokens are refused).
+- **Not renamed:** Docker images (`shade`, `shade-site`, `shade-preview`, `shade-site-runner`), database names (`shade`,
+  `shade_e2e_*`, `shade_test_*`) and plugins' package names (`shade-plugin-*`).
 
 ## Tests
 

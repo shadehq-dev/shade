@@ -21,10 +21,12 @@ for plugin authors.
   (reset to the beginning) and its first batch.
 - **A batch per job** of the queue `data-migrations.run` (`server/tasks.ts`, `runDataMigrationBatch`): in one transaction with the
   task's row locked (`for update skip locked`), skipped when the row is at another version, another batch count
-  (`batches`) or not `pending`/`running`; the next batch is queued in the same transaction, `pauseMs` later, under the
-  key `task:<id>`. A locked row, an older version of the task in this container, or a plugin that is off hands the
-  job back for `DATA_MIGRATION_HAND_BACK_MS` (`QueueHandBack`), its try not counted and nothing marked on the task; a stop's abort rolls back and the queue gives the job back. A failing try records its number and
-  error; past `DATA_MIGRATION_RETRIES` the queue's give-up marks the task `failed`.
+  (`batches`) or not `pending`/`running`; the next batch is queued in the same transaction, `pauseMs` later (`DATA_MIGRATION_PAUSE_MS`, 1 second by default;
+  sent at the outbox relay's next round, within 5 seconds), under the key `task:<id>`; one batch at a time per worker. A locked row, an older version of the task in this container, or a plugin that is off hands the
+  job back for `DATA_MIGRATION_HAND_BACK_MS` (15 seconds; `QueueHandBack`, the queue port's `release` with a delay), its try not counted and nothing marked on the task; a stop's abort rolls back and the queue gives the job back. A failing try records its number and
+  error; past `DATA_MIGRATION_RETRIES` (4 more tries, with backoff from 30 seconds) the queue's give-up marks the
+  task `failed`. A row's states are `pending`, `running`, `done`, `failed` and `paused`; it keeps its cursor, batches,
+  processed and total, the failed tries of the batch under way with the last error, and when it started and finished.
 - **Settings** (`server/manage.ts`): `listDataMigrations`, `pauseDataMigration` (takes back the waiting batch), `resumeDataMigration`
   and `retryDataMigration` (which marks the batch that gave up `retried`, so the feature's health no longer counts it),
   `features.manage`, audited as `data-migrations.<verb>`; the API's `GET /api/data-migrations` and
