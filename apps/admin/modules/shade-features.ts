@@ -3,6 +3,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { addComponentsDir, addImportsDir, addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import type { NuxtPage } from 'nuxt/schema'
+import { gatheredList } from './shade-features/gathered.ts'
 
 /**
  * Mounts the admin part of every core feature (`shade/features/<name>/admin/`, and the business layer's
@@ -46,15 +47,9 @@ export default defineNuxtModule({
       if (existsSync(join(dir, 'pages'))) pages.push(...scanPages(join(dir, 'pages')).map(page => ({ ...page, meta: { ...page.meta, feature: featureOf(dir) } })))
     }
     // Every feature's sidebar entries, in one list.
-    const navFiles = adminDirs.map(dir => join(dir, 'nav.ts')).filter(file => existsSync(file))
-    addTemplate({
-      filename: 'shade-feature-nav.mjs',
-      getContents: () => [
-        ...navFiles.map((file, index) => `import nav${index} from ${JSON.stringify(file.replaceAll('\\', '/'))}`),
-        `export const nav = [${navFiles.map((file, index) => `...nav${index}.map(entry => ({ ...entry, feature: ${JSON.stringify(featureOf(dirname(file)))} }))`).join(', ')}]`,
-        ''
-      ].join('\n')
-    })
+    // Each feature's file of one kind, with the feature it belongs to.
+    const filesNamed = (name: string) => adminDirs.map(dir => join(dir, name)).filter(file => existsSync(file)).map(file => ({ file, feature: featureOf(dirname(file)) }))
+    addTemplate({ filename: 'shade-feature-nav.mjs', getContents: () => gatheredList('nav', filesNamed('nav.ts')) })
     addTypeTemplate({
       filename: 'types/shade-feature-nav.d.ts',
       getContents: () => [
@@ -65,15 +60,7 @@ export default defineNuxtModule({
       ].join('\n')
     })
     // Every feature's sources of the Inbox, in one list.
-    const inboxFiles = adminDirs.map(dir => join(dir, 'inbox.ts')).filter(file => existsSync(file))
-    addTemplate({
-      filename: 'shade-feature-inbox.mjs',
-      getContents: () => [
-        ...inboxFiles.map((file, index) => `import inbox${index} from ${JSON.stringify(file.replaceAll('\\', '/'))}`),
-        `export const inbox = [${inboxFiles.map((file, index) => `...inbox${index}.map(source => ({ ...source, feature: ${JSON.stringify(featureOf(dirname(file)))} }))`).join(', ')}]`,
-        ''
-      ].join('\n')
-    })
+    addTemplate({ filename: 'shade-feature-inbox.mjs', getContents: () => gatheredList('inbox', filesNamed('inbox.ts')) })
     addTypeTemplate({
       filename: 'types/shade-feature-inbox.d.ts',
       getContents: () => [
@@ -84,15 +71,7 @@ export default defineNuxtModule({
       ].join('\n')
     })
     // Every feature's parts of the entry editor, in one list: the editor shows them without importing the features.
-    const editorFiles = adminDirs.map(dir => join(dir, 'entry-editor.ts')).filter(file => existsSync(file))
-    addTemplate({
-      filename: 'shade-entry-editor.mjs',
-      getContents: () => [
-        ...editorFiles.map((file, index) => `import parts${index} from ${JSON.stringify(file.replaceAll('\\', '/'))}`),
-        `export const entryEditorParts = [${editorFiles.map((file, index) => `...parts${index}.map(part => ({ ...part, feature: ${JSON.stringify(featureOf(dirname(file)))} }))`).join(', ')}]`,
-        ''
-      ].join('\n')
-    })
+    addTemplate({ filename: 'shade-entry-editor.mjs', getContents: () => gatheredList('entryEditorParts', filesNamed('entry-editor.ts')) })
     addTypeTemplate({
       filename: 'types/shade-entry-editor.d.ts',
       getContents: () => [
