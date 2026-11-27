@@ -1,3 +1,5 @@
+import type { NavSection } from '@shadestack/core/collections'
+
 /**
  * A core feature's place in the admin's sidebar (review API 6), declared in its `admin/nav.ts` the way a plugin declares
  * its sidebar entries (`admin.sidebar`): the layout gathers every feature's (modules/shade-features.ts) and shows those
@@ -31,17 +33,12 @@ interface AdminNavPlace {
 }
 
 /**
- * Where an entry is: a `section` of the main sidebar, what the team works on every day (`NAV_SECTIONS`, or `foot`, pinned
- * under them), or a `settings` group, running the instance, in the settings area's menu (`SETTINGS_GROUPS`).
+ * Where an entry is: a `section` of the main sidebar, what the team works on every day (core's `NAV_SECTIONS`, or
+ * `foot`, pinned under them), or a `settings` group, running the instance, in the settings area's menu
+ * (`SETTINGS_GROUPS`).
  */
 export type AdminNavEntry = AdminNavPlace & ({ section: NavSection | 'foot', settings?: never } | { settings: SettingsGroup, section?: never })
 
-/**
- * The main sidebar's sections, in the order it shows them (decision 0012 point 12): named after the business's work, each
- * shown only when it holds something the team member may open. Home is the dashboard's link above them.
- */
-export const NAV_SECTIONS = ['inbox', 'content', 'customers', 'sales', 'bookings', 'website', 'insights'] as const
-export type NavSection = (typeof NAV_SECTIONS)[number]
 /** The settings area's groups, in the order its menu shows them. */
 export const SETTINGS_GROUPS = ['site', 'team', 'connections', 'plugins', 'records'] as const
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]

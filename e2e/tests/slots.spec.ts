@@ -60,7 +60,8 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
     expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe widget is broken on purpose', scope: 'widget broken', plugin: 'slot-probe', path: '/', reported: 'browser' })]))
   }).toPass()
 
-  // Its page in the sidebar, after core's: its group has one entry, so the entry stands on its own (dashboard polish).
+  // Its group names the Insights section: its page is a link under that section's name, the group's own name gone.
+  await expect(page.getByTestId('work-nav').getByText('Insights', { exact: true })).toBeVisible()
   await expect(page.locator('#dashboard-sidebar-default').getByRole('link', { name: 'Probe form', exact: true })).toBeVisible()
   await expect(page.locator('#dashboard-sidebar-default').getByText('Slot probe', { exact: true })).toHaveCount(0)
   await page.goto('/')

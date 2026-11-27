@@ -72,7 +72,7 @@ export default definePlugin({
     locales: 'admin/locales',
     pages: [{ path: '/plugins/slot-probe/form', name: 'slot-probe-form', file: 'admin/FormPage.vue' }],
     sidebar: {
-      group: { label: 'slotProbe.group', icon: 'i-lucide-flask-round' },
+      group: { label: 'slotProbe.group', icon: 'i-lucide-flask-round', section: 'insights' },
       entries: [{ label: 'slotProbe.sidebar', icon: 'i-lucide-text-cursor-input', to: '/plugins/slot-probe/form', requires: 'slot-probe.read' }]
     },
     widgets: [

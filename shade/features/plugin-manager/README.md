@@ -212,6 +212,9 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 - **Admin places** (decision 0012): the manifest's `admin` part is the plugin manager's feature part
   (`shade/features/plugin-manager/server/manifest.ts`), checked with `PluginAdminPart`
   (`shared/admin-parts.ts`: the types, `sidebarEntriesOf`, `sidebarGroupOf`, `adminFilesOf`, `adminPartsView`).
+  A sidebar entry or group may name the main sidebar's section it is listed in (`section`, core's `NAV_SECTIONS`;
+  `sidebarEntriesOf` hands a group's section to its entries); an Inbox entry needs a `badge`, and an entry in the
+  settings area takes no section (`adminSidebarProblems`).
   `pluginPackagesAdmin` adds `sidebarGroup`, `widgets`, `panels`, `listActions` (experimental, batch E5: a button on
   every collection's list that opens one of the plugin's pages with `?collection=<slug>`; a link, never a component,
   so not one of the places an install lists), `entryActions` and `entryChips` (experimental, batch E4: a component
@@ -236,8 +239,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   that are on only.
   The places' shapes (decision 0012 point 12), each part a `.vue` file compiled into `admin-dist/`: pages under
   `/plugins/<name>/`, a `fullScreen` page in the admin's `full-screen` layout; sidebar entries under
-  `<camelName>.plugin.title` or `sidebar: { group: { label, icon }, entries }`, `area: 'settings'` for the settings
-  area's Plugins group; `widgets` `{ id, label, file, requires, description?, size?, sizes?, inDefault?, settings? }`;
+  `<camelName>.plugin.title` or `sidebar: { group: { label, icon, section }, entries }`, an entry's or group's
+  `section` for a section of the main sidebar, `area: 'settings'` for the settings area's Plugins group; `widgets` `{ id, label, file, requires, description?, size?, sizes?, inDefault?, settings? }`;
   `panels` `{ id, label, file, requires, collections }`, given the entry read-only (`PluginPanelProps`) and emitting
   `changed` so the editor reloads it (unless it has unsaved changes, whose save then meets the usual conflict);
   `settings` sections `{ id, label, file }` (`PluginSettingsProps`) on `/plugin-settings/<name>`, after
@@ -507,7 +510,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `plugins-untrusted.spec.ts`: the bar's badge, the trust card and the badges.
 - Admin places (decision 0012). `shade/test/features/plugin-manager/server/admin-parts.test.ts`: the feature part takes widgets,
   panels, settings sections, list actions (links to the plugin's own pages only), entry actions, chips and columns (on
-  core's or its own collections, a column's route one of the plugin's) and a sidebar group; refuses an unknown key at every level, a settings section with
+  core's or its own collections, a column's route one of the plugin's) and a sidebar group, its entries in a section; refuses an unknown key at every level, a settings section with
   `requires`, a widget or panel without one, ids that aren't kebab-case or repeat, unknown sizes, files outside the
   plugin's folder, another plugin's or undeclared or unknown actions, panels beside another plugin's collection or the
   pages, pages and entries outside `/plugins/<name>/`; lists every problem and registers nothing; refuses admin parts

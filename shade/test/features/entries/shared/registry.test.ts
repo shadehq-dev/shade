@@ -97,7 +97,7 @@ describe('validateCollections', () => {
       titleField: 'rank',
       slugField: 'slug',
       indexes: [{ fields: ['items'] }, { fields: ['slug'], where: { items: true, rank: Number.NaN } as never }],
-      admin: { listColumns: ['nope'] },
+      admin: { listColumns: ['nope'], section: 'shop' as never },
       publicApi: { fields: ['missing'] }
     })])
     expect(message).toContain('titleField "rank" must be a text or slug field')
@@ -107,6 +107,7 @@ describe('validateCollections', () => {
     expect(message).toContain('an index\'s where references "items", which is not a top-level scalar field')
     expect(message).toContain('an index\'s where gives "rank" a value that is not a text, a number or on/off')
     expect(message).toContain('listColumns references unknown field "nope"')
+    expect(message).toContain('admin.section "shop" is not one of the sidebar')
     expect(message).toContain('publicApi.fields references unknown field "missing"')
   })
 
