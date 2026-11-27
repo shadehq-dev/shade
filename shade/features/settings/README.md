@@ -31,6 +31,17 @@ code it describes.
   until made visible), `readLanguages`, `getLanguages` and `publicLanguage` (the language a public read asks for:
   NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `features/references`). Admin:
   `admin/composables/useLanguages.ts`.
+- **The Site URL** (decision 0016 point 5): team members with Settings access change it (`settings.update`), everything
+  else reads it. The API reads its origin once (`Runtime.siteOrigin()`) and keeps it until a change is announced on the
+  `site` channel or the 60-second safety re-read, so a change on the `admin` container role reaches the `public` one's
+  processes: CORS on the user API, the users' sign-in's trusted origins (Better Auth takes them as a function), the
+  admin's Content-Security-Policy (`frame-src`) and the link in a confirmation email a team member resends. The
+  `shade()` Astro integration takes Astro's `site` from `GET /api/v1/content/site` unless the site sets `site` itself.
+  `SITE_URL` is not read. At start-up users' email links and the sign-in cookie belong to `SHADE_USER_URL` (else
+  `SHADE_API_URL`), and the API warns on the container roles that serve visitors when its host is not the site's. A
+  frontend's own variables keep their names: its `SHADE_API_URL` is the API as that frontend reaches it (for a site's
+  build often `http://shade-api:4000`), `SHADE_USER_URL` where visitors' browsers reach the user API, `USER_API_URL`
+  where the site's Caddy forwards them; `.env.example` and the deployment guide say which is which.
 - The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `features/references`).
 - **Admin**: the Settings screen is the admin app's (`apps/admin/app/pages/settings.vue`): it puts together the cards of
   several parts above settings, so it lives in the app, the layer that assembles; settings keeps its own cards

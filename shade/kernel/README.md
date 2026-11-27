@@ -1,9 +1,9 @@
-# Kernel: Redis behind the ports, logs, traces, metrics and circuit breakers
+# Kernel: Redis behind the ports, logs, traces, metrics, circuit breakers and names
 
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
 `kernel/db/migrations/README.md`; this page holds what decision 0007 points 2, 3, 6 and 13 and decision 0018 points
-11 and 13 decide, as built.
+11 and 13 decide, as built, and the names SHADE's code and runtime use (decision 0001 point 27).
 
 ## Redis behind the ports (decision 0007 points 2, 3 and 6)
 
@@ -174,6 +174,28 @@ code it describes. The kernel's other parts are described where they are used (t
 - **Plugins (13.13).** `OutboundFailureReason` has `open`; an untrusted plugin's `fetch` answers 503 with `Retry-After`
   and `{ error: { code: 'UNAVAILABLE', reason: 'open', retryAt } }`. A plugin's open breakers show on its health card
   and never change its badge.
+
+## Names in code and at runtime (decision 0001 point 27)
+
+- **Packages:** `@shadestack/core`, with the entry points `@shadestack/core/services` and `@shadestack/core/permissions`
+  (so no import reads `core/core`); the others keep their names under the scope (`@shadestack/plugin-sdk`,
+  `@shadestack/tree`, `@shadestack/astro`, …). Published packages' `repository`, `bugs` and `homepage` name their
+  repository in `shadehq-dev` and `https://docs.shadehq.dev`; submodule URLs, CI checkouts and the security reporting
+  address point at `shadehq-dev` too.
+- **The frontend option** `adminOrigin` (the admin's origin a preview accepts messages from and may be framed by), with
+  `data-admin-origin` on the site.
+- **Code:** `Shade*` (`ShadeError`, `ShadePlugin`, `createShadeClient`, `useShade`).
+- **Environment variables** `SHADE_*` (`SHADE_API_ROLE`, `SHADE_API_URL`, `SHADE_ADMIN_URL`, `SHADE_API_TOKEN`,
+  `SHADE_USER_URL`, `SHADE_MEDIA_BASE_URL`, `SHADE_TEST_*`) and the site's build secret `shade_api_token`.
+- **Cookies** `shade.*` (the team), `shade_user.*` (users), `shade_admin_locale`; **browser storage** `shade-consent` and
+  the islands' kept state `shade.kept.<name>` (decision 0015), the `shade:consent` event.
+- **Markup:** CSS classes `.shade-*`, `data-shade-*` attributes, the meta tags `shade-user-api` and `shade-preview`, the
+  preview bridge's `source: 'shade'`.
+- **Key derivation:** the vault's HKDF salt `shade` with purposes `shade:secrets` and `shade:plugin-settings`, and the
+  users' auth key `shade:user-auth:`.
+- **Default hosts** `shade-api` and `shade-preview`; **API tokens** prefixed `shd_` (older `vsl_` tokens are refused).
+- **Not renamed:** Docker images (`shade`, `shade-site`, `shade-preview`, `shade-site-runner`), database names (`shade`,
+  `shade_e2e_*`, `shade_test_*`) and plugins' package names (`shade-plugin-*`).
 
 ## Tests
 
