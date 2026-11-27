@@ -271,5 +271,5 @@ Most rules that keep this record true are checked in other records.
   points 18 and 19 against it.
 - SHADE gets a legal entity of its own: the `NOTICE`, the copyright holder and point 16.
 - The community accounts exist: the placeholders of point 20 are replaced and this line goes.
-- A shop scenario is load-tested (R0): until then no performance claim against other shop software is published.
+- A shop scenario is load-tested: until then no performance claim against other shop software is published.
 - Someone rebrands SHADE and sells it as their own: whether a request is still enough.
