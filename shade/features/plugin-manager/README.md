@@ -780,6 +780,12 @@ What decision 0011 (trusted and untrusted plugins) said about the code before it
   plugin a context is for is a module-level `WeakMap` that `forPlugin` and `asPlugin` (`shade/kernel/context.ts`) fill
   and `pluginOfContext` reads along the prototypes. Core reads settings with `readPluginSettings`, which is not in the
   SDK. The never-grantable classes are under `CEILINGS.plugin` (a program's under `CEILINGS.program`).
+- **Consent words of `uses`** (`pluginUseText`, pinned by `packages.uses-words.test.ts`), under "Acts on its own, in
+  its background work, its data sources and its routes for users and for anyone, and may then …": for example
+  `media.update` "Change media in the library: replace and crop its files, and edit alt text, focal point and name",
+  `media.upload` "Upload images, PDF files and fonts to the media library", `rebuild.request` "Ask for a new build of
+  the site and the other frontends after a change of its own", and a shared collection's verb names its owner ("Read
+  Shelf items, drafts included (shared by the shelf plugin)").
 - **The capabilities' parameters and earlier names**, as the record listed them (what an untrusted plugin may have
   of each is in the record's point 11).
 

@@ -7,7 +7,7 @@ from decision 0011" hold what left this record), `shade/kernel/README.md`, `shad
 
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
-Plugins began as a catalog built into every image; every plugin is now a package installed per instance, so a client
+Plugins began as a catalogue built into every image; every plugin is now a package installed per instance, so a client
 owns the code made for them. SHADE is self-hosted, and owners should choose what they run, with SHADE regulating what
 custom plugins can do (old 0031, Dimitri). An SDK alone cannot enforce that: code in the API's process can import a
 database driver or read the environment. So code nobody reviewed runs in a separate process behind a gate, and code in
@@ -25,21 +25,24 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
 ## What it decides
 1. **Two kinds of plugin, named by what they are given.** Trusted and untrusted are their only names.
    - **Trusted**: a server package a trusted key signed (point 5) or an admin approved (point 6). It runs in the API's
-     process and can do anything that process can; its declaration bounds what core grants it, not what its code can do,
-     and the consent says plainly that it can read and change everything.
+     process, with its own tables, migrations, routes, schedules, admin screens, collections, site part and MCP tools,
+     and can do anything that process can; its declaration bounds what core grants it (its `uses`, what it may do as
+     itself, its hosts), not what its code can do, and the consent says plainly that it can read and change everything.
    - **Untrusted**: a sandbox package, run in `workerd` behind a gate (point 7), reaching only what its declaration lists
      and the admin approved. A sandbox package is always untrusted, whoever signed it.
    - A server package neither signed by a trusted key nor approved does not run: its Node code cannot be sandboxed.
    - **SHADE works trust out, never the plugin**, from the package and the instance's state only, at install and at every
      start. A manifest or package with a `trust`, `trusted` or `approval` key is refused.
+   - The docs, the admin and the code say trusted and untrusted (not signed and unsigned, native and sandboxed,
+     installed and uploaded, or "full access"); test names keep their old words until the code they test changes.
 2. **Every plugin is installed; none is built in.** A plugin is one package file, installed in the admin or by the
    operator; the official plugins are server packages like any other, and a fresh instance has none. A server package
    holds its code (on the instance's own SDK and the few modules SHADE shares), its migrations (only adding: removing a
    plugin keeps its tables until an admin deletes its data), its admin screens, site sources, texts in both languages and
    its signed declaration. Installs, updates and removals take effect after a restart; a plugin updates on its own,
-   without a new image ([0004](0004-an-instance.md)). A package names the SHADE versions it works with. At start the API
-   loads what still checks out and leaves out the rest with the reason, so one bad package never stops an instance.
-3. **Core never knows a plugin.** No code, table, text, build step or test of core names a plugin or reaches into its
+   without a new image, in the same waves as SHADE's updates ([0004](0004-an-instance.md)). A package names the SHADE
+   versions it works with, and SHADE refuses one made for another version. At start the API loads what still checks out and leaves out the rest with the reason, so one bad package never stops an instance.
+3. **Core never knows a plugin.** No code, table, migration, text, build step or test of core names a plugin or reaches into its
    folder; core offers manifest parts any plugin fills, and its tests use fixture plugins. A lint check keeps it true;
    outside its own folder a plugin's name appears only in comments. A provider is named only in its driver and settings,
    so another driver replaces it untouched. A plugin brings its own tests on a test instance with it installed, and may
@@ -53,7 +56,8 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
    outside service or licence check. A package carries a signature of its canonical JSON; a file changed after signing
    is refused, and an unknown key or none is no trust. Every start checks again, so removing a key leaves its packages
    out. The private key is never in a repository or on a server; whoever signs keeps an offline backup key pair that
-   every instance also trusts, so a lost or leaked main key is replaced at once. A client who leaves signs with a key of
+   every instance also trusts, so a lost or leaked main key is replaced at once. A leaked key is removed from every
+   instance and a new one made. A client who leaves signs with a key of
    their own. The Plugins screen shows admins, in plain words, what each kind may do and how many run, and in details the
    keys by name and fingerprint (never the key), whether approvals and development folders are on, and approved hashes.
 6. **Trusted by approval**, for operators who don't sign: off by default, switched on per instance only in the
@@ -62,19 +66,23 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
    - it waits, uploaded and unrun, one version per name, audited; a sandbox package is never approved;
    - the admin signs in again with the password and two-factor or a passkey, never the password alone (an admin with
      neither sets one up first). That gives a single-use ticket for five minutes, bound to the team member, the session
-     and the package's hash; five attempts per team member a quarter hour, each failure audited;
+     and the package's hash; five attempts per team member a quarter hour, each failure audited. Approving checks the
+     findings, the consent and what the package builds on before it takes the ticket (the consent again under the
+     lock), so an unticked consent item costs no second sign-in;
    - SHADE shows the build's automated checks, the modules it imports, its declaration and a vulnerability check of its
      bundled packages against the advisory list shipped with the release, kept up to date by hand before each release
-     (no outside call). The checks are information: what code does beyond its declaration shows only when it runs;
+     (no outside call). The checks are information: what code does beyond its declaration shows only when it runs, so
+     every start holds the code to its declaration (point 12);
    - the admin acknowledges each finding, agrees to its capabilities and types the plugin's name; SHADE records the hash,
      approver, time and checks, audits it and raises the `plugins` security alert to every admin
      ([0018](0018-errors-alerts-and-security-testing.md)). It runs after the next restart;
-   - revoking (the same alert) switches it off at once in every container and leaves it out at the next start.
+   - revoking (the same alert) switches it off at once in every container, its processes and schedules stopping with
+     it; it can't be switched on again and is left out at the next start.
 
    Any change to the code makes it untrusted until approved again; the approved version runs until then. **The checks
    are information, not a sandbox**; approving makes the package trusted, as signing does.
 7. **Untrusted plugins run in the sandbox.**
-   - **The sandbox package** is one JSON file: who it is, its declaration, settings with secrets, routes, the events it
+   - **The sandbox package** is one JSON file: who it is (its name never a trusted plugin's), its declaration, settings with secrets, routes, the events it
      hears (ids only), schedules, admin pages, contributions and one ES module in the Workers format.
    - **The runtime**: `workerd` (Apache-2.0, which needs glibc, so the image is Debian slim), one child process per
      plugin, started while any untrusted plugin is on, in every container role, the worker's included
@@ -91,10 +99,12 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
      (point 21), and admin pages described with fields, rendered by SHADE for admins and saved into its kv; no plugin
      code runs in the admin. **Contributions** are plain JSON, checked by the loader and the receiver, so no plugin code
      reaches visitors.
-   - **What it does not get**: writing content, team members or accounts, personal data, user routes and roles,
+   - **What it does not get**: writing content, drafts, team members or accounts, form submissions, orders or any
+     personal data, user routes and roles,
      `uses`, `requires`, `shares`, admin parts in Vue, the event `errors.error.reported`, private files, webhooks and the
      queue (point 21). Schedules are within point 20's limits. A later decision may open one of these as a capability of
-     its own, never what a trusted plugin can do.
+     its own, never what a trusted plugin can do. The events it hears carry ids only, an entry's only for a collection
+     with a public API.
    - **Decided by its capabilities** (16 November 2026): a part is allowed when every capability it needs is one an
      untrusted plugin may have, within its limits. Parts needing none (who it is, its declaration, settings, health
      check, contributions) stay open; any other part, and one giving no lines, is refused, deny by default.
@@ -103,7 +113,8 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
      watchdog stops a process over half a core averaged over a minute (by default) or over twice its heap cap in resident
      memory, switches the plugin off, and says so on the Plugins screen, in the audit log and in a security alert; on
      Windows and macOS only the heap cap applies. A process that stops by itself is logged once and not restarted until
-     its code changes or it is switched off and on; one that failed to start is tried again at each re-read.
+     its code changes or it is switched off and on; one that failed to start is tried again at each re-read. A plugin
+     that needs more memory than its cap runs out in its own process only; the API and other plugins carry on.
    - **Upload and consent**: off by default, behind "Allow untrusted plugins" with a warning. Consent in plain words in
      both languages, confirmed; installed switched off; an update asking for more asks again. Removing deletes it, its
      settings and what core keeps for it after a typed confirmation, with an export of its kv first. All audited.
@@ -117,16 +128,21 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
    - **On and off at runtime**, by admins, with no rebuild or migration. **Off means unreachable, on the server**: routes
      answer 404, schedules and AI tools stop, the events it hears wait, its permissions are refused (admins too), its
      admin pages, entries and parts are hidden, its collections' item pages leave the site. The site rebuilds when a
-     plugin that shows anything there is switched. Switching is serialised by a Postgres advisory lock
-     ([0007](0007-postgres-and-redis.md)), so a plugin and one it requires cannot be switched off together.
+     plugin that shows anything there is switched, and other containers hear of a switch through Redis at once.
+     Switching is serialised by a Postgres advisory lock, which it keeps because it guards a transaction on records, not
+     work in flight ([0007](0007-postgres-and-redis.md)), so a plugin and one it requires cannot be switched off together.
    - **Settings** follow the manifest's schema; secrets are sealed with the vault, sent once and never returned. A plugin
      with incomplete settings shows "Needs setup" and cannot be switched on; a plugin reads its own settings only.
-   - **Turning a plugin off is a guided flow**: an impact report with counts, its guards (blocking, such as bookings in
+   - **Hooks**: on enable, on disable and on uninstall (after the backup, before the data goes; throwing stops it).
+   - **Turning a plugin off is a guided flow**: an impact report with counts (its entries and public item pages in every
+     language, open business such as unpaid orders and upcoming bookings, plugins that require it, the data kept), its guards (blocking, such as bookings in
      the next 24 hours, or warning; a failing guard blocks), temporary redirects (302) for its item pages, an optional
      export, no typed name (its data is kept), then everything stops, the site rebuilds, it is audited and other admins
-     are emailed. A plain switch off takes the same path.
-   - **Uninstall** is the only destructive step, refused while it or a plugin requiring it is on. A JSON backup comes first
-     (in the same database, downloadable, deletable, since it may hold personal data); its tables are emptied and stay,
+     are emailed in their own language when email is set up; afterwards it reads "Off, data kept", with turn on again,
+     export or uninstall. The redirects go when it is on again. A plain switch off takes the same path.
+   - **Uninstall** is the only destructive step, for admins only, refused while it or a plugin requiring it is on. A JSON
+     backup comes first (in the same database, not a full backup; downloadable, and admins are asked to delete it when no
+     longer needed, since it may hold personal data), read without the plugin's own permissions; its tables are emptied and stay,
      and what core keeps for it is forgotten in the same transaction, each feature saying how. Its payments and webhook
      deliveries are kept, as the audit log is. Its name is typed again.
    - Privacy requests reach plugins that are off too ([0017](0017-privacy-and-the-european-market.md)).
@@ -134,7 +150,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
    could import core's files or read memory; the SDK keeps honest code from reaching too far by accident. Against
    trusted code that sets out to get around SHADE's checks, the defence is who may sign or approve, and the review
    before. A trusted plugin calling out past `pluginFetch` is not stopped: the build warns and the approval checks show
-   it. The manifest has no part for middleware, so no plugin changes core's requests through SHADE; that a trusted plugin
+   it. The manifest has no part for middleware and the loader refuses a key it doesn't know, so no plugin changes core's requests through SHADE; that a trusted plugin
    could still patch the API's process is kept on purpose (14 November 2026).
 10. **A plugin catalogue for the first run.** The operator may put a folder of packages and the purposes a site may be
     for in the image. While no plugin is installed, the dashboard leads an admin to a first-run step that preselects
@@ -151,7 +167,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
       `email` (the admins only), `content` (reading only) and `adminPages`. `cache`, `queue`, `process`, `files`,
       `webhooks`, `events`, `programs`, `users`, `rebuild`, `personalData`, `allowedSources`, `sharedCollections` and
       `adminPlaces` (for information) are trusted only.
-    - kv, files and notify take the plugin from the context SHADE gave its code, never from an argument. A call to a
+    - Payments, kv, files and notify take the plugin from the context SHADE gave its code, never from an argument. A call to a
       program `programs` doesn't name is refused and counted. **Health is not a capability**: SHADE measures it.
     - **The manifest's `services` key is gone**: needing email or accounts is a capability; a plugin is switched on only
       once its capabilities are set up, and a capability cannot be switched off while a plugin that is on needs it
@@ -170,16 +186,19 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
       optional one made required); taking away asks nothing, and information entries are listed without asking.
     - **Optional capabilities** may stay off at install and be switched on later, audited; SHADE refuses what one gives
       while off, counted for the plugin (point 18).
-    - **At start, a package whose manifest does more than its declaration is left out**: the admin agreed to the list.
+    - **At start, a package whose manifest does more than its declaration is left out**: the admin agreed to the list,
+      not to the code. A package built before a kind existed lists none of it, and loads while its manifest uses none.
 13. **Every plugin declares its outbound hosts.** The gate enforces them for untrusted plugins; for trusted ones
     `pluginFetch` calls only the `network` hosts over https on the default port, or a declared setting's current origin,
-    with 10 seconds and 5 MB, refusals counted. Both refuse any address inside the server's network, on every redirect,
+    with 10 seconds and 5 MB, refusals counted; a plugin calls its build hook through it. Both refuse any address inside the server's network, on every redirect,
     pinned per connection (each checked address in turn, so a host listing IPv6 first works without IPv6). **Every call
-    out also counts against 120 a minute per plugin and host**, on shared Redis counters, refused at once over it, never
-    queued, before the breaker ([0018](0018-errors-alerts-and-security-testing.md) point 13) and no capability refusal.
+    out also counts against 120 a minute per plugin and host**, in a fixed window on shared Redis counters, refused at
+    once over it with when to try again, never queued, before the breaker ([0018](0018-errors-alerts-and-security-testing.md) point 13) and no capability refusal.
     A plugin may declare fewer and an admin set fewer; the lowest holds and none raises it. Without Redis each container
-    counts its own. Experimental ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 16) until a second plugin
-    adopts it; its first user is error forwarding. Outside sources for site parts and admin screens are declared too and
+    counts its own. Core's own callers keep their breakers, not this limit. The Plugins page shows each plugin's calls in
+    the last minute and those refused in the last hour, per host. Experimental
+    ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 16) until a second plugin adopts it; its first user is
+    error forwarding, whose send over the limit is kept and recorded. Outside sources for site parts and admin screens are declared too and
     feed the content security policy; a `script` source names one host, never its subdomains.
 14. **`uses`: what a plugin's own actor may do with core's actions**: exactly those listed, nothing by default.
     - A use is a core action, one of core's collections' or its own, its own declared actions, or a shared collection of
@@ -189,7 +208,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
     - **Never grantable** (the classes `admin`, `never-plugin`, `in-person` and `reauth`, [0010](0010-permissions.md)
       point 4; a program's the same), refused by the loader and by `decide()`: everything under `team.`, `tokens.`,
       `audit.`, `errors.`, `plugins.`, `features.`, `maintenance.` and `programs.`; `settings.read`, `settings.update`,
-      `private.read` and `users.roles`; the forms plugin's inbox actions (built 18 November 2026: personal data); and
+      `private.read` and `users.roles`; the forms plugin's inbox actions (built 18 November 2026: they reach every visitor's submissions, and the AI has neither); and
       `media.delete`, `releases.read`, `releases.manage`, `rebuild.read`, `rebuild.trigger` and `build.report`. Of what
       MCP never reaches, only `media.upload` and `rebuild.request` are grantable, each with its own consent words.
     - No plugin grants to the `plugin` role, and a collection's access has no `plugin` key. Untrusted plugins have no `uses`.
@@ -199,20 +218,23 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
     scheduled to publish. A test pins every text in both languages.
 16. **The plugin actor.** Work of a plugin that no team member started runs as the plugin's own actor.
     - **Its schedules and queued jobs** get it whatever the context factory gives. **Core's own work** acts as the system
-      actor ([0010](0010-permissions.md) point 16), never as a plugin; a scheduled publish acts as who scheduled it.
+      actor ([0010](0010-permissions.md) point 16), never as a plugin; a scheduled publish acts as who scheduled it. A
+      system context made over a plugin's is no plugin's, so nothing about the system actor widens a plugin.
     - **Its public and account routes** run as the plugin; the account is no actor ([0009](0009-signing-in.md)). **Its
       webhooks** act as the plugin, not as the admin who switched it on.
     - **Session and token routes, and hooks a team member caused**, keep that team member's, token's or system's rights;
       a plugin's grants never add to them. **Another plugin's hook** acts as that plugin, with its own grants and name.
     - **Its data sources** run as whoever asked, and ask the SDK to act as the plugin when they need its grants; personal
-      data sources, guards and switch hooks get the caller's context unchanged.
+      data sources, guards and switch hooks get the caller's context unchanged. Its read models run as its reader,
+      reading only ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)).
     - **Which plugin a context is for is core's record, not `ctx.plugin`**, which a plugin could set. Acting as a plugin
       fails for a context core did not make; settings are given for the recorded plugin only. MCP tools get no plugin context.
     - A plugin actor is nobody signed in: services for any signed-in team member refuse it. The SDK cannot make one.
 17. **The audit log names a plugin by its role, never by a name**: no actor id, the name `plugin:<name>` and the plugin in
-    a column of its own, set only for the `plugin` role. A person's name may not start with `plugin:` ([0010](0010-permissions.md)).
+    a column of its own, set only for the `plugin` role; the audit screen shows "Plugin <name>" only from it. A person's name may not start with `plugin:` ([0010](0010-permissions.md)).
 18. **A plugin's refusals are counted per plugin.** A refusal of a plugin acting as itself carries the plugin and is
-    counted per plugin and hour; the `plugin-refusals` alert names it at 10 within an hour, throttled and switchable
+    counted per plugin and hour; its message names the plugin and it concerns no account. The `plugin-refusals` alert
+    names it at 10 within an hour, throttled, switchable and purged like every rule
     ([0018](0018-errors-alerts-and-security-testing.md)). The accounts' alert counts accounts only: anyone can make a
     public route try what its `uses` leave out.
 19. **What this is not.** A trusted plugin can do anything the API's process can, make up an actor included. The
@@ -239,7 +261,8 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
       consent lines and the tests below.
 21. **More capabilities for untrusted plugins**, each with a reason.
     - 21.1. **`realtime` opens to untrusted plugins**, its updates only: an update says "ask again" to pages that may
-      already read the route ([0014](0014-one-event-bus-and-realtime.md) point 11) and carries no data. A package still
+      already read the route ([0014](0014-one-event-bus-and-realtime.md) point 11) and carries no data; such a route is
+      never cached. A package still
       saying `live` is refused as unknown. Sockets stay trusted: their messages carry data.
     - 21.2. **`notify` opens for the instance's admins only**, now or at a set time, never another address, as emailing
       the admins already is. Each call checks its capability first and counts against the bridge's rate limit.
@@ -249,7 +272,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
       sandbox's limits do not cover yet.
 
 ## Rejected alternatives
-- **A catalog built into every image.** A client could not own the code made for them, and nobody else could ship one.
+- **A catalogue built into every image.** A client could not own the code made for them, and nobody else could ship one.
 - **Unsigned uploads that can do anything, as WordPress has.** Code nobody reviewed reaching the database and secrets.
 - **A Postgres role and schema each, a Node permission-model process, admin screens in a sandboxed iframe.** Large;
   `workerd` is a stronger boundary for what untrusted plugins need, and trusted ones need core's services.
