@@ -12,7 +12,7 @@ there. An official plugin's own decisions are in its repository's `docs/decision
 
 | Record | Title | Status | In one line |
 | --- | --- | --- | --- |
-| [0001](0001-what-shade-is.md) | What SHADE is, and an open project for the business | Built | SHADE is the base businesses and organisations run their own systems on, an open project free to host; the wording rule, the voice; the principles in one list |
+| [0001](0001-what-shade-is.md) | What SHADE is, and an open project for the business | Built, except a default-empty trusted key pinned by a test and a check for the old framing | SHADE is the base businesses and organisations run their own systems on, an open project free to host; the wording rule, the voice; the principles in one list |
 | [0002](0002-what-belongs-in-core.md) | What belongs in core: the platform, its primitives and the business layer | Built, except the bookkeeping connector | Product features are plugins; core keeps the content model, its guarantees, the plugin platform, safe primitives and the business layer |
 | [0003](0003-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, locked boxes and the API app | Built, except a rebuild request when a feature the site uses is switched off, counting a feature's errors and serving the admin apart | Layers and front doors held by a test; each feature owns its tables; the versioned API |
 | [0004](0004-an-instance.md) | An instance: one business, one image, Postgres and Redis, and how it runs | Built, except update waves, the release script, read replicas, parts of graceful shutdown; several instances when a client asks | One instance is one business; container roles, updates, limits, maintenance mode |
