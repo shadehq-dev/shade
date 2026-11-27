@@ -131,7 +131,8 @@ owning a part of another.
     - sidebar entries in work: in the section an entry or its group names, as links under the section's name after
       core's screens (an Inbox entry needs a badge, the count of what waits); without one, after the sections, under
       the plugin's title or a group it names; or in settings' Plugins group, which has no sections. A collection names
-      its section the same way, or stays in Content under its group. An unknown section is refused. There is no
+      its section the same way, or stays in Content under its group, never the Inbox (it has no count of what
+      waits). An unknown section is refused. There is no
       catch-all "Extensions" group;
     - widgets: the dashboard's modules (point 22);
     - panels beside the entry editor of the collections it names: read-only, changing the entry only through the API

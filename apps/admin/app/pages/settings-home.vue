@@ -16,6 +16,13 @@ const groups = computed(() => {
     return { id: group.group, title, cards: matches(title) ? group.cards : group.cards.filter(card => matches(String(card.label ?? ''))) }
   }).filter(group => group.cards.length > 0)
 })
+/** Whether this team member may open any settings screen at all. */
+const anySettings = computed(() => (nav?.value.settingsGroups.length ?? 0) > 0)
+/** What the status line says: nothing to open, nothing matching what was typed, or nothing (cards are shown). */
+const message = computed(() => {
+  if (!anySettings.value) return t('app.settingsHome.none')
+  return query.value.trim() && !groups.value.length ? t('app.settingsHome.nothing') : ''
+})
 </script>
 
 <template>
@@ -31,6 +38,7 @@ const groups = computed(() => {
     <template #body>
       <div class="flex flex-col gap-6" data-testid="settings-home">
         <UInput
+          v-if="anySettings"
           v-model="query"
           type="search"
           icon="i-lucide-search"
@@ -59,8 +67,9 @@ const groups = computed(() => {
             </li>
           </ul>
         </section>
-        <p v-if="!groups.length" role="status" class="text-muted">
-          {{ t('app.settingsHome.nothing') }}
+        <!-- Always there, so a screen reader announces the change of its text. -->
+        <p role="status" class="text-muted">
+          {{ message }}
         </p>
       </div>
     </template>

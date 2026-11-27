@@ -435,7 +435,8 @@
     },
     "settingsHome": {
       "filter": "Instellingen filteren",
-      "nothing": "Geen instellingen gevonden."
+      "nothing": "Geen instellingen gevonden.",
+      "none": "Je hebt geen instellingen om te openen."
     }
   },
   "api": {

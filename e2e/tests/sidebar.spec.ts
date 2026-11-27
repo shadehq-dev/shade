@@ -1,3 +1,4 @@
+import { createTeamMember, signIn } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 // Two places: work in the main sidebar, in sections, and the settings area with a menu of its own, reached by one
@@ -43,6 +44,7 @@ test('the sidebar holds daily work in sections, and the settings area its own me
   await filter.fill('nothing like this')
   await expect(home.getByRole('status')).toHaveText('No settings match.')
   await filter.fill('')
+  await expect(home.getByRole('status')).toHaveText('')
   await expect(menu.getByRole('link', { name: 'Contacts' })).toHaveCount(0)
   // The same foot here: the Trash and Settings stay where they were.
   await expect(foot.getByRole('link', { name: 'Trash' })).toBeVisible()
@@ -120,4 +122,20 @@ test('the appearance follows the system until someone picks one, and can go back
   await expect(page.getByRole('menuitemcheckbox', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
   await page.getByRole('menuitemcheckbox', { name: 'System' }).click()
   await expect(html).toHaveClass(/dark/)
+})
+
+test('the settings home tells a team member with no settings to open so, without a filter', async ({ page, browser }) => {
+  const stamp = Date.now()
+  const email = `ed-settings-${stamp}@voorbeeld.test`
+  const password = `settings-home-password-${stamp}`
+  await createTeamMember(page.request, { email, name: 'Ed Settings', role: 'editor', password })
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const ed = await context.newPage()
+  await signIn(ed, email, password)
+  await expect(ed.getByTestId('sidebar-foot').getByRole('link', { name: 'Settings' })).toHaveCount(0)
+  await ed.goto('/settings-home')
+  const home = ed.getByTestId('settings-home')
+  await expect(home.getByRole('status')).toHaveText('You have no settings to open.')
+  await expect(home.getByRole('searchbox')).toHaveCount(0)
+  await context.close()
 })

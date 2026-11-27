@@ -435,7 +435,8 @@
     },
     "settingsHome": {
       "filter": "Filter settings",
-      "nothing": "No settings match."
+      "nothing": "No settings match.",
+      "none": "You have no settings to open."
     }
   },
   "api": {
