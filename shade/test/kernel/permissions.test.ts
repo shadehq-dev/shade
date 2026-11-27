@@ -48,8 +48,8 @@ describe('ai role', () => {
     try {
       const overMcp = { ...ai, token: { kind: 'mcp' as const, actions: [] } }
       const dataToken = { ...ai, token: { kind: 'data' as const, actions: dataTokenActions({ parts: 'write' as const }) } }
-      // The delete keeps `never-ai`; the opt-in lifts it for the AI member's MCP token alone, where the plugin's own
-      // tool is the only way to it (decision 0010 point 4).
+      // The delete keeps `never-ai`; the opt-in lifts it for the AI member's MCP token alone, and entries' `can()` then
+      // asks for a context core made for the owning plugin (decision 0010 point 4).
       expect(classesOf('collections.parts.delete')).toEqual(['never-ai'])
       expect(can(overMcp, 'collections.parts.delete' as Action)).toBe(true)
       expect(can(ai, 'collections.parts.delete' as Action)).toBe(false)

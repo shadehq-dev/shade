@@ -55,7 +55,7 @@
       "onlyGroup": "Je rol mag alleen de {items} van je groepen wijzigen, en je eigen",
       "singletonGroups": "{item} is één enkel item: het hoort bij geen groep",
       "uniqueTaken": "Een andere {item} gebruikt dit {field} al",
-      "aiOwnTool": "Alleen de tool van de plugin die deze collectie bezit verwijdert er items uit voor de AI",
+      "aiOwnTool": "Alleen de plugin die deze collectie bezit verwijdert er items uit voor de AI",
       "aiRestore": "Alleen een persoon zet een item terug uit de prullenbak",
       "aiPurge": "Alleen een persoon verwijdert een item definitief"
     },

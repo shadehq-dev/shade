@@ -402,7 +402,7 @@ describe('MCP tools (runtime)', () => {
       expect(JSON.parse((await callTool('shelf_tools_whose')).content[0]!.text)).toEqual({ plugin: 'shelf-tools' })
       // Another plugin's collection that lets the AI delete over MCP is not this tool's to delete from.
       const note = await createEntry(admin(), NOTES, { data: { title: 'Kept' } })
-      expect((await callTool('shelf_tools_take_note', { id: note.id })).content[0]!.text).toMatch(/^FORBIDDEN/)
+      expect((await callTool('shelf_tools_take_note', { id: note.id })).content[0]!.text).toMatch(/^FORBIDDEN.*Only the plugin that owns this collection deletes its entries for the AI/)
       expect((await getEntry(admin(), NOTES, note.id)).id).toBe(note.id)
       for (const name of ['list_collections', 'shelf_tools_count']) {
         contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI', token: { kind: 'mcp', actions: [] } }, 'mcp')

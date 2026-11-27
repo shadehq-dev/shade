@@ -78,8 +78,9 @@ registerManifestPart({
   reset: () => pluginTools.clear(),
   register: (plugin) => {
     for (const tool of plugin.mcp?.tools ?? []) {
-      // Its handler runs in the context core makes for its plugin (`forPlugin`), never one the plugin can claim: what it
-      // reaches is its plugin's, which an `aiDeletes` collection's delete asks of it (decision 0010 point 4).
+      // Its handler runs in the context core makes for its plugin (`forPlugin`), a mark a plugin's code can't claim by
+      // setting a field: what it reaches is its plugin's, which an `aiDeletes` collection's delete asks of it (decision
+      // 0010 point 4).
       const { handler } = tool.spec
       if (tool.exposure === 'safe-for-ai') pluginTools.set(tool.spec.name, { plugin: plugin.name, spec: { ...tool.spec, handler: (ctx, input) => handler(forPlugin(ctx, plugin.name), input) } })
     }

@@ -101,9 +101,9 @@ const collectionClasses = new Map<string, readonly ActionClass[]>()
 
 /**
  * The collections whose definition lets the AI delete their entries (`aiDeletes`, decision 0010 point 4 as amended on
- * 27 November 2026): over the AI member's MCP token only, where the plugin's own tool is the way to it, their `delete`'s
- * `never-ai` is lifted (`liftedOverMcp`). On every other route (a data token, the admin's API) it holds. Publishing's
- * always does.
+ * 27 November 2026): their `delete`'s `never-ai` is lifted over the AI member's MCP token only (`liftedOverMcp`), and
+ * entries' `can()` then asks for a context core made for the plugin that owns the collection. On every other route (a
+ * data token, the admin's API) it holds. Publishing's always does.
  */
 const aiDeletable = new Set<string>()
 
