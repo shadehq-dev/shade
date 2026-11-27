@@ -41,7 +41,10 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`setPluginSwitch`, `isPluginOn`, `pluginOf`, `isAvailable`), `compat.ts` (`satisfiesVersion`, `isVersionRange`:
   the SHADE versions a plugin works with, its manifest's `shade`, decision 0011; `isRangeWithinMajor`: the ranges
   `requires` takes, an exact version, `^` or `~`, decision 0012) and `shade/kernel/version.ts`
-  (`SHADE_VERSION`). The SDK plugins import is its own package, `@shadestack/plugin-sdk` (`shade/plugin-sdk/`).
+  (`SHADE_VERSION`). A plugin's session route may declare `personal: true` (decision 0002 point 8): a signed-in
+  team member's session only, never an automation token, as core's `personal` routes (decision 0010 point 14);
+  the loader refuses it on any other route. The forms plugin's CSV export is its first user; file uploads on plugins'
+  public routes are not built. The SDK plugins import is its own package, `@shadestack/plugin-sdk` (`shade/plugin-sdk/`).
   Server packages (decision 0011): `shade/features/plugin-manager/server/packages.ts`
   (`inspectPluginPackage`, `installPluginPackage`, `removePluginPackage`, `listPluginPackages`, `requestRestart`,
   `latestRestartRequest`, `pluginPackagesForStart`, `importedModules`, `unlistedCapabilities`), tables `plugin_packages`
@@ -234,6 +237,22 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `adminPathProblem` (`shared/admin-parts.ts`) keeps pages, sidebar links and badges free of `.`/`..` segments, `//`,
   backslashes and `%`, and `locales` is a folder inside the plugin's. `pluginHasAdminPart` knows the parts of plugins
   that are on only.
+  The places' shapes (decision 0012 point 12), each part a `.vue` file compiled into `admin-dist/`: pages under
+  `/plugins/<name>/`, a `fullScreen` page in the admin's `full-screen` layout; sidebar entries under
+  `<camelName>.plugin.title` or `sidebar: { group: { label, icon }, entries }`, `area: 'settings'` for the settings
+  area's Plugins group; `widgets` `{ id, label, file, requires, description?, size?, sizes?, inDefault?, settings? }`;
+  `panels` `{ id, label, file, requires, collections }`, given the entry read-only (`PluginPanelProps`) and emitting
+  `changed` so the editor reloads it (unless it has unsaved changes, whose save then meets the usual conflict);
+  `settings` sections `{ id, label, file }` (`PluginSettingsProps`) on `/plugin-settings/<name>`, after
+  `settings.fields`, saving through session routes that start with `assertPluginAdmin(ctx)` or through
+  `PUT /api/plugins/catalog/<name>/settings`. The SDK exports the types from the shared part: `PluginAdmin`,
+  `PluginWidget`, `PluginPanel`, `PluginSettingsSection`, `PluginSidebarGroup`, `PluginWidgetSize`, `PluginPanelProps`
+  and `PluginSettingsProps`; a manifest with an unknown `admin` key does not load.
+  The admin patterns (decision 0012 point 16) and their first screens: `PageHeader`, `StatCard` in a `StatRow`,
+  `RankList`, `BarChart` (with "Show as a table"), `CopyField` and `SectionLabel` (analytics' report); `SettingRow`
+  (every toggle field in `FieldRenderer`) and `ConnectionCard` (the newsletter's Brevo); `StatusBadge`, `ListDetail`,
+  `Timeline` and `KeyValue` (the shop's orders); `ContactPanelList` (contact panels on the People screen, stable from
+  the start). The fixture `slot-probe` tests the admin places.
 - **The plugin's own markup** (decision 0012): `PluginScope` (`apps/admin/app/components/plugin/PluginScope.vue`)
   wraps a plugin's pages (in `app/layouts/default.vue`, by the route's `meta.plugin`) and each part (`PluginPart`) in
   `data-shade-plugin="<name>"` (`PLUGIN_ROOT_ATTRIBUTE`), and points Nuxt UI's portal at the plugin's own container
@@ -242,7 +261,11 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   stylesheet to it (`shade/plugin-sdk/tools/scope-css.ts`: `scopeStylesheet`, `topLevelRules`, `pluginRootSelector`),
   and refuses what cannot be scoped (`ownStylesheetProblems`: `@scope`, `@import`, a global name without the plugin's
   prefix, any other global at-rule, in the plugin's own CSS; Tailwind's output, passed apart by `tools/admin.ts`, is
-  exempt). Core's settings stay on one "Site" tab (decision 0012: reorganized later, as the need shows).
+  exempt). The prefixes (decision 0012 point 18): `@keyframes`, `@counter-style` and `@font-face` names start with
+  `<name>-`, `@property`, `@font-palette-values` and `@position-try` names with `--<name>-`, and every `font-family` in
+  an `@font-face` carries it (a browser uses the last one). Layer order statements stay; the admin's stylesheet loads
+  first; dark mode is Tailwind's `dark:` variant. Packages built before scoping keep an unscoped stylesheet until built
+  again. Core's settings stay on one "Site" tab (decision 0012: reorganized later, as the need shows).
 - **Where a package shows, on the consent** (decision 0012): `PluginAdminPlaces`, `adminPlacesOf`,
   `adminPlacesBeyond` (`shared/admin-parts.ts`); the package's `adminPlaces` (written by `shade-plugin build`,
   signed), `PluginPackageSummary.adminPlaces` and `newAdminPlaces`, shown on the install screen
@@ -283,6 +306,102 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `requires` is left out (`importPluginPackages`); the shared-collection rule is `sharedUseProblems` in
   `kernel/plugins/requires.ts`, used by the collections feature part (refuses the set) and `withRequirementsMet` (leaves the
   plugin out). The uninstall dialog names the plugins that build on it while they are off (`PluginInfo.builtOnBy`).
+- **More of `requires`** (decision 0012 point 10): `isRangeWithinMajor` (`kernel/plugins/compat.ts`) and
+  `requiresRangeProblem` (`kernel/plugins/requires.ts`, at load, build and install) refuse a range beyond one major,
+  naming both plugins; the refusals read like `Plugins "hen" → "egg" → "hen" require each other in a cycle` and
+  `Plugin "reader" requires "shelf" ^1.0.0, but "shelf" is 2.0.0`; switching off a provider is CONFLICT under
+  `plugins.manage`. The fixtures `shelf`, `reader` and `needs-probe` (`e2e/fixtures/make-requires-packages.ts`) test it.
+- **The SDK's surface** (decision 0012 points 1 to 5, 19 and 31 to 34). Entry points `/shared`, `/server`, `/site`,
+  `/testing`, `/test-database` and `/contract` (`shade/plugin-sdk/package.json` `exports`); the website plugin's SDK
+  (`@shadestack/plugin-website/sdk` and `/sdk/testing`: the tree and style builders, starter helpers, `NodeTree`,
+  `TreeNode`, the binding types and `checkComponent`). In place of core's tables (`server.ts`): `teamMemberReference`,
+  `accountReference`, `isSitePath`, `getPaymentById` (also in a transaction), `collectionReferences` (`media`),
+  `findDataSource`, `dataSourceParameterIssues`, `findMediaTypes`, the content services (`listEntries`, `getEntry`,
+  `createEntry`, `saveEntry`, `publishEntry`, `unpublishEntry`, `deleteEntry`, `listMedia`, `getMedia`, `uploadMedia`),
+  `actAsPlugin`, `ownedBy`, `inScope` and `assignAccountRole`; tests take `tables` and `pluginContext` from `/testing`.
+  `getPluginSettings` goes by `pluginOfContext`; core's own code uses `readPluginSettings` (`server/plugins.ts`), not
+  in the SDK. `recordAudit` and `SYSTEM_ACTOR_ID` stay in the SDK; `audit_log.actor_plugin` names the plugin. The
+  contract's kinds: each entry's exports, the manifest's parts (`manifest`) and the admin host's `ADMIN_HOST_IMPORTS`,
+  `ADMIN_VUE_IMPORTS` and `ADMIN_HOST_COMPONENTS` (`shared/admin-host.ts`); `/contract` also exports `SdkContract`,
+  `ContractName` and `deprecatedHostNamesIn`. Reviewed for 0.1.0 (25 November 2026): `TEST_DATABASE_URL` and the release
+  guards internal; kept as toolbox the withdrawal right, opening hours' `withoutPast`, `toTranslation`,
+  `sendEmailInLanguages`, `PeekedCode`, `RedeemedCode`, `DataMigrationBatch`, `DataMigrationInput`,
+  `UnsubscribeBulkInput` and `CapabilityNeed`. The rest of the surface: the manifest part `read` (read models under
+  `/api/v1/content/<plugin>/…`, the `content` capability), `paths` with `paths.addresses.moved`, `createPreviewToken`,
+  `readPreviewToken`, the `rebuild` target and `requestRebuild` (the `rebuild` capability, `rebuild.request` in the
+  plugin actor's `uses`), `saveChecks`, `publishChecks`, `publishPrechecks` (`entry.prechecked`), `mediaUsers`,
+  `adminFrames`, `accepts`, `plugins.plugin.switched`, a collection's `linkable` and `templates`, `threadTasks` and
+  `runThreadTask`, `versionsAwaitingPublish`, `previewLinkFor`, a site part's `head` (`site/index.ts`, an Astro component
+  in every page's `<head>` while the plugin is on), `crossOrigin: true` on a public route
+  (`Cross-Origin-Resource-Policy: cross-origin`), `callAccountRoute` (`@shadestack/client/account`, `/api/v1/account/*`, the site
+  context's `userApiUrl`); the json field's `fieldChecks` with `changes`, `jsonValueType`, `JsonValueType`, `data` in a
+  check's context and `setCustomRoles` (testing); `AnswerType` (server, plain data); the error helpers (`notFound`,
+  `forbidden`, `unauthorized`, `conflict`, `validation`) taking `{ key, params }` (`MessageKey`, `<plugin>.errors.…`,
+  checked by `checkPluginTexts`); `svgToPng(svg, { width, height })` (checked by `checkSvg`, drawn with sharp; the
+  website's social image the first user). `PublishedSiteData` has no `theme` or `fontFaces`; navigation and footer
+  (`NavigationContent`, `FooterContent`, `NavigationItem`) are the website plugin's `shared/layout.ts`, given as keys
+  of the site data (`read.site`). Gone before 0.1.0, with release notes: `createRedirect`, `getPublicPage`,
+  `listPublicPages` and `listPublicRedirects` (a plugin's tests use `readPluginModel(ctx, '/website/pages')`,
+  `/website/pages/by-slug`, `/website/redirects`) and core's page hooks (`onPageSave`, `onPublish`, …; a plugin hears
+  `entries.entry.saved`, `.published`, `.unpublished` and `.deleted`). No editor engine: `NO_ENGINE`
+  (`eslint.config.mjs`) refuses `@shadestack/tree`, `styles`, `expressions`, `render`, `interactions` and `a11y` in
+  `shade/`. Core never names the plugin: the AI's page tools come through the `mcp` part, the layout through `read`,
+  redirects follow `plugins.plugin.switched`; the architecture test refuses a part of core named `pages`, `layout`,
+  `theme`, `redirects` or `deploys`, and `scripts/plugin-names.mjs` flags `website` only as `website-…`, `website_…`,
+  `website.…` and `plugins/website`.
+- **Experimental names** (decision 0012 point 6; `experimental: true` in `contract.json`, the list `sdk.test.ts` holds
+  it to), each until a second, different plugin uses it. Manifest parts: `consent`, `contractAfter`, `dataMigrations`,
+  `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `payments` and `oauth`. Exports,
+  with their first user: `previewLinkFor`; `emit` with `ShadeEvent`, `EventSubject`, `EventPrincipal`,
+  `PluginEventDeclaration`, `PluginEventListener`, `PluginSubscription`, `PluginEventHandlers`, `EventPayloads` and
+  `EventPayload`, while the event bus is built; `conditionsOf` and `EntriesCondition` (decision 0010 point 8), until a
+  plugin filters by it; `verifyByFetchingBack` with `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and
+  `FetchBackVerdict` (core's Mollie webhook and the `webhook-probe` fixture); `oauthFetch`, `oauthAccessToken`,
+  `oauthAccounts`, `PluginOAuthProvider` and `OAuthAccount` (the `oauth-probe` fixture); `listPublishedSummaries` and
+  `PublishedSummary`; the money type (`Money`, `Rounding`, `AllocateOptions`, `money`, `isMoney`, `currencyDigits`,
+  `addMoney`, `subtractMoney`, `negateMoney`, `sumMoney`, `multiplyMoney`, `compareMoney`, `isZeroMoney`, `scaleMoney`,
+  `allocateMoney`, `rateTenths`, `vatInGross`, `netOfGross`, `vatOnNet`, `formatMoney`, `parseMoney`; commerce);
+  `findVisitorSocket` (for the editor's `listenSocket` and `sendSocket`; appointments' Free times); `notifyChoices`,
+  `chooseNotificationMethods` and `NotificationMethodChoice` (appointments' reminders); bulk mail
+  (`requestBulkSubscription`, `confirmBulkSubscription`, `unsubscribeBulk`, `sendBulkEmail`, `importBulkSubscribers`
+  and their input and result types; the `newsletter-probe` fixture); `hasPublicAddress` and a route's `personal: true`
+  (session routes only; the forms plugin's address check and CSV export); the build hooks (`callBuildHook`,
+  `listBuildHooks`, `reportBuildHooks`, `BuildHookDelivery`, `BuildHookStatus`, `BuildReportStatus`,
+  `ReportBuildHookInput`, `BuildHookBurst`, `BuildHookResult`; the website plugin); `svgToPng`; `definePluginCalls`
+  and `callPlugin` (until a second pair); the keys `profile` (commerce) and a role's `default` (appointments) inside the
+  part `accounts`, which the notice doesn't name (it names whole parts) but the changelog lists; each admin pattern.
+  Stable since 18 November 2026, the forms plugin the second user: `emailTemplates`, `composePluginEmail`,
+  `PluginEmailTemplate`, `SpamCheckFields`, `isSpam` and `SPAM_CHECK_RATE_LIMIT`. The changelog lists them under
+  "Experimental".
+- **The SDK's release** (decision 0012 points 6 to 9): `pnpm release:packages` takes the newest version with a `date`
+  in the contract's `releases`, reads `contract.json` from its tag (`v<version>`, `git show`) and runs
+  `releasedContractProblems`; the same run compares the API's snapshot. `compat.test.ts` and the release script check
+  that the SDK, core and `@shadestack/svg` carry SHADE's version. Staging rewrites each relative import of another
+  published package's file into that package, by its `exports`, else `@shadestack/core/internal/<path>`
+  (`INTERNAL_EXPORT`), and copies in the test database's scripts. The SDK's tarball holds its own files; a plugin with a
+  site part installs `@shadestack/astro` itself. `sdk.test.ts` reads every entry point with TypeScript (about five
+  seconds). A plugin made against npm and then put in the SHADE workspace needs an `overrides` entry,
+  `'@shadestack/plugin-sdk': 'workspace:*'`, which the workspace sets when such a plugin joins (not set today). The
+  website plugin's own line is released by its `pnpm release` (`scripts/release.ts`, the `Release` workflow); the
+  adapters' by shade-frontend's `pnpm release:packages --publish --adapter <name>` (`next`, `nuxt`, `sveltekit`), each
+  with `packages/<adapter>/CHANGELOG.md` and `versioning: 'own'`, and its framework matrix is `pnpm test:frameworks`
+  (`scripts/framework-matrix.mjs`, with the browser tests `render-frameworks.spec.ts`, `render-deferred.spec.ts` and
+  `render-preview.spec.ts`, the lines `current`, `next`, each older major and an exact version).
+- **Contributions** (decision 0012 points 21, 26 and 27): `shade/kernel/plugins/contributions.ts`
+  (`MAX_CONTRIBUTION_BYTES` 256 KB, `contributionShapeProblems`, `contributionsAmong`), the manifest's `contributes`
+  (`{ <plugin>: { <key>: data } }`) and `accepts` (`{ <key>: schema }`); a receiver reads with
+  `pluginContributions(name, key)` and learns what was left out with `contributionIssues` (`kernel/plugins/loader.ts`).
+  A starter's pick is `{ source, parameter, prop, label }`: the website editor puts the chosen item as the starter's
+  source property default `{ source, parameters: { [parameter]: id } }` and names it `<starter>-<item title slug>`; the
+  forms plugin's Form starter (data source `forms.forms`) is the first. Commerce, appointments and analytics write
+  their starters with `@shadestack/plugin-website/sdk` as an optional peer (`server/starters.ts`). Commerce's order
+  panels (`accepts: { orderPanels }`) are the example of a receiver of panels.
+- **Calls** (decision 0012 point 25): the manifest part `provides` (`definePluginCalls(contract, handlers)`,
+  `providesShapeProblems`, `shade/kernel/plugins/calls.ts`) and `callPlugin(ctx, plugin, contract, name, input)`
+  (`kernel/plugins/loader.ts`), both sides checking input and answer; the handler runs with the caller's context made
+  the offering plugin's (`forPlugin`). The payments plugin publishes its contract from
+  `@shadestack/plugin-payments/shared`. Headless helpers (point 29) are `@shadestack/<plugin>-client` in each plugin's
+  repository; the website editor's starters keep the same state in the browser (`shade.kept.*`).
 - **OAuth2 client** (decision 0002 point 9.9, batch C2; experimental): `server/oauth.ts`: `startOAuth` and
   `finishOAuth` (an admin connects an account: the authorization code flow with PKCE, the state bound to the session,
   the one redirect address `oauthRedirectUri`, refusals audited `protection.oauth-refused` once per plugin a minute),
@@ -298,7 +417,20 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   the client secret a secret setting, no parameter SHADE sets itself; trusted plugins only. Tables (`server/oauth.sql.ts`):
   `plugin_oauth_grants` (tokens sealed) and `plugin_oauth_states` (connections started, ten minutes). API
   (`apps/api/src/http/controllers/plugin-oauth.ts`, `/api/plugins/oauth`, session only): `POST
-  /:plugin/:provider/start`, `GET /callback`, `GET /:plugin`, `DELETE /:plugin/:provider/:account`. Tested in
+  /:plugin/:provider/start`, `GET /callback`, `GET /:plugin`, `DELETE /:plugin/:provider/:account`. How the flow
+  holds (decision 0002 point 9.9): PKCE is `S256` only and the verifier is sealed and never leaves the server; the
+  `state` is kept as a keyed hash, bound to the admin's session and team member, taken once and good for ten minutes;
+  the redirect address is `<SHADE_ADMIN_URL or SHADE_API_URL>/api/plugins/oauth/callback`, made from the
+  configuration, never the request, the same in the authorization request and the code exchange, and the callback
+  leads back only to a path on the admin; every refused callback is one 403 that never says why. SHADE calls the
+  token and revocation endpoints itself, through the kernel's outbound gate, to exactly their origin with no
+  redirect; `oauthFetch` is `pluginFetch` with the bearer token and never follows a redirect to another origin. The
+  new tokens are written only while the row's claim is still this refresh's, so a provider that rotates refresh
+  tokens never sees one twice, even when the lease is lost mid-call; a provider that does not answer is audited once a
+  minute and the call is UNAVAILABLE. Tokens are revoked at the provider (RFC 7009) once an uninstall has committed or
+  an admin disconnects the account, and are never in a backup, an export or an answer, so a plugin needs no
+  `onUninstall` or `onSecretsRotated` for them. Experimental until a second, different plugin uses it; one manual
+  check against Google (read-only) is still to be made before it is called done. Tested in
   `shade/test/kernel/protection/oauth.test.ts`, `shade/test/features/plugin-manager/server/oauth.test.ts` and, end to
   end with the `oauth-probe` fixture and a mock authorization server (`apps/api/test/testing/oauth-server.ts`),
   `apps/api/test/http/controllers/plugin-oauth.test.ts`. No admin screen yet: the first plugin that connects accounts
@@ -740,6 +872,26 @@ Facts the guide used to give, kept here for developers.
 - `requires` (decision 0012) is supported and tested with fixture plugins; no official plugin uses it yet. Secret
   settings are named in the manifest's `settings.secrets`; the website plugin keeps its build hook address there.
 
+## Plugin routes' cache headers and cross-origin answers (decision 0013 points 11 and 18)
+- A public route may say `crossOrigin: true` (`PluginRoute`, `shade/kernel/plugins/define.ts`): its answer gets
+  `Cross-Origin-Resource-Policy: cross-origin` (`apps/api/src/bootstrap/app.ts`), so a script such as analytics' can be
+  loaded from other sites (capability `http`).
+- A public `GET` route may declare `cache: { maxAgeSeconds, staleWhileRevalidateSeconds? }`, whole seconds up to a day
+  (`PluginRoute.cache`, and a sandbox package's route). The loader and the sandbox package's schema refuse it on any
+  other route; it is part of the route's `http` line (decision 0011).
+- `apps/api/src/http/plugin-answers.ts`, from the app's security middleware, sets `Cache-Control` on every plugin
+  route's answer once it is final: `public, max-age=…, stale-while-revalidate=…` only on a 200 answer to a `GET` of such
+  a route that sets no cookie; `no-store` on everything else (user, session and token routes, errors and refusals,
+  other statuses, answers that set a cookie). There is no `private` cache.
+- The plugin's own `Cache-Control`, `Expires`, `Pragma`, `Surrogate-Control`, `X-Accel-Expires`, the CDNs' cache headers
+  and tags are dropped, and its `Content-Security-Policy` and `X-Content-Type-Options` replaced: an SVG answer
+  (`image/svg+xml`) gets `SVG_ANSWER_CSP` (`default-src 'none'; style-src 'unsafe-inline'; img-src data:;
+  frame-ancestors 'none'; sandbox`), every other answer `API_ANSWER_CSP`, all with `nosniff`. An untrusted plugin may
+  answer `image/svg+xml` beside JSON and plain text (never HTML).
+- Tests: `apps/api/test/http/plugin-answers.test.ts`, `apps/api/test/http/controllers/plugins.user-routes.test.ts`,
+  `shade/test/kernel/plugins/loader.test.ts`, `shade/test/features/plugin-manager/shared/untrusted.test.ts`; e2e
+  `plugins-untrusted.spec.ts`.
+
 ## Calls out: the limit per plugin and host (decision 0011 point 13, batch C5)
 - `kernel/outbound-limit.ts` counts every call a plugin makes through `guardedFetch` (`pluginFetch`, the sandbox's `/egress`) per plugin and host, 120 a minute, on the instance's counters; over it the call is refused at once (`OutboundFailure` reason `throttled` with `retryAt`; a 429 with `Retry-After` for an untrusted plugin), before the breaker and never counted in `plugin_refusals`.
 - `outbound-limits.ts`: `outboundLimitOf` (the lowest of the default, the plugin's `network.callsPerMinute` and an admin's row in `plugin_outbound_limits`), `listOutboundCalls` (`plugins.read`) and `setOutboundLimit` (`plugins.manage`, audited `plugins.outbound-limit`, never above the default). The Plugins page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `pluginManager.outbound`; `GET`/`PUT /api/plugins/outbound`).
@@ -752,3 +904,102 @@ Facts the guide used to give, kept here for developers.
 - Admin: the dashboard leads an admin to `/setup` (`admin/pages/setup.vue`) while the step is to come. Purposes preselect packages (`preselectedPlugins`), the admin may change them, and each chosen package goes in `installOrder` (after the chosen ones it requires) through the upload's own routes and `PluginInstallModal`; one no trusted key signed goes to approval while approvals are on. Closing the install screen leaves that package out; the results list says what happened to each. Texts under `pluginManager.setup`.
 - The workspace builds a catalogue from the official plugins' signed packages with its `scripts/plugin-catalogue.mjs`.
 - Tests: `test/features/plugin-manager/server/catalogue.test.ts`, `test/features/plugin-manager/shared/catalogue.test.ts`; e2e `plugin-setup.spec.ts`.
+
+## Details from decision 0011
+What decision 0011 (trusted and untrusted plugins) said about the code before it was brought into the short shape, on
+27 November 2026, and this README did not yet say.
+
+- **Server package** (format 2): `<name>-<version>.shade-plugin.json`, made by `shade-plugin build`: its server code as one
+  bundled ES module (`plugin.mjs`), its SQL migrations, its collections' generated tables, its admin screens compiled to
+  ES modules with a scoped stylesheet, its site and shared sources, its texts in both languages (`labels.nl.json`,
+  `errors.nl.json`, its admin texts, the name of its email source) and its declaration, all covered by the signature.
+  The reasons a package is left out at start: `invalid`, `signature`, `approval` (an approval that no longer holds),
+  `shade`, `modules`, `capabilities`, `requires`.
+- **Reserved names**: `RESERVED_NAMES` in `shade/kernel/plugins/loader.ts`: core's action namespaces, parts, built-in
+  collections and URL prefixes, among them the areas under `/api/plugins` (`catalog`, `packages`, `uploads`,
+  `capabilities`, `trust`, `approvals`, `processes`, `health`, `setup`). `analytics` left it when analytics became a plugin.
+- **Core's fixture plugins** (`shade/test/testing/fixtures/plugins`): `content-probe`, `dev-probe`, `entry-probe`,
+  `lead-probe`, `loader-test`, `package-probe`, `process-probe`, `slot-probe`, `task-probe`, `test-consent`,
+  `user-probe`. `scripts/plugin-names.mjs` is an ESLint rule for code and a check of every other file, with the official
+  plugins' names and those in the workspace's `plugins/` folder; `website` is flagged only as the plugin names itself
+  (`website-…`, `website_…`, `website.…`, `plugins/website`). A plugin's browser tests: `SHADE_E2E_PLUGINS` names the
+  plugins to install, `@shadestack/e2e/plugin-config` gives its Playwright config, and `checkPluginTexts` (the SDK's
+  testing entry) checks its texts. The official plugins' repositories: `shadehq-dev/shade-plugin-website`,
+  `shade-plugin-commerce`, `shade-plugin-appointments`, `shade-plugin-analytics`, …
+- **Trusted keys and signing**: `SHADE_TRUSTED_PLUGIN_KEYS` holds `name=<Ed25519 public key>` entries, separated by
+  commas or lines. A package carries `signature: { key, value }`, an Ed25519 signature of the file without its
+  `signature` as canonical JSON (keys sorted), checked with Node's own crypto. Tools: `plugin-keys` and
+  `sign-plugin <file> <private key>` in the API's console, and `shade-plugin sign` (key from
+  `SHADE_PLUGIN_SIGNING_KEY`). `GET /api/plugins/trust` (`plugins.read`) gives the keys by name and fingerprint (the
+  first 8 characters of each key's SHA-256).
+- **Approvals** (`server/approvals.ts`): `SHADE_PLUGIN_APPROVAL` is read only by `apps/api/src/config.ts`. A package
+  waits in `plugin_package_pending` (one version per name); the ticket from signing in again is 32 random bytes, kept
+  in the cache only as their SHA-256; the checks shown are `shade-plugin build`'s, `importedModules`, the declaration and
+  the `bundled` packages against the shipped advisory list (`advisories.ts`, brought up to date by hand before each
+  release until a release step does it). An approval is a row of `plugin_approvals` (hash, approver, time, checks), and
+  the package is installed with `plugin_packages.approval_id` and no signature.
+- **Sandbox package** (format 1): `<name>.shade-plugin.json` with `name`, `version`, `description`, `author`, its
+  declaration, `settings` with `secrets`, `routes` (`{ method, path, auth: 'public' | 'session', rateLimit }`),
+  `formatVersion: 2`, `on`, `schedules`, `adminPages`, `contributes` and `code` (one ES module in the Workers format,
+  `export default { fetch(request, env) }`). Its public routes are under `/api/v1/account/<name>/…` (the record said
+  `/api/v1/user/<name>/…`), its session routes under `/api/plugins/<name>/…` with the team member's id and role.
+  Calls into it time out after 10 seconds; a bridge call is at most 1 MB.
+- **The bridge's realtime and notify calls**: `realtime.send { topic }` (`shade.realtime.send(topic)` in the `shade`
+  module; a route says `realtime: 'order:{id}'`), `notify.admins { subject, text, at?, key? }`, one notification per
+  active admin (at most 50) under `<key>:<admin id>`, and `notify.cancel { key }` (`cancelNotificationsUnder`), with
+  `shade.notify.toAdmins(subject, text, { at, key })` and `shade.notify.cancel(key)`. Each counts against the bridge's
+  rate limit per plugin (`sandbox.calls`). A failed schedule run is in the error log with source `job`, the plugin and
+  the schedule as its scope; a sandbox process that stops by itself, with source `sandbox`.
+- **Lifecycle**: switching is serialised by the Postgres advisory lock `shade:plugins`. Settings are in
+  `plugins.settings`, secrets in `plugins.secrets`, sealed with AES-256-GCM under a key derived from `APP_SECRET`
+  through HKDF (`shade/kernel/vault.ts`, `ctx.vault`); a secret left out of a save is kept, `null` clears it. The hooks
+  are `onEnable`, `onDisable` and `onUninstall` (after the backup, before the data goes; throwing stops the uninstall).
+  What core keeps for a plugin is registered with `registerPluginOwnedData` (`shade/kernel/plugins/owned-data.ts`): its
+  kv, private files, holds and time rules, planned notifications, unfinished queued jobs and who has its account roles;
+  its webhook deliveries are kept, purged by their retention.
+- **Optional capabilities**: switched with `plugin_capabilities`, audited `plugins.capability`; what one gives while it
+  is off is refused by `requireCapability` (trusted plugins' providers) and `needCapability` (the bridge).
+- **The plugin actor**: `{ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:<name>', plugin: name }` from
+  `pluginActor(name)` (`shade/kernel/actor.ts`); `ROLE_PERMISSIONS.plugin` is empty and `setPluginGrants` gives it its
+  `uses`. Public and account routes get it from the dispatcher (`apps/api/src/http/controllers/plugins.ts`). Which
+  plugin a context is for is a module-level `WeakMap` that `forPlugin` and `asPlugin` (`shade/kernel/context.ts`) fill
+  and `pluginOfContext` reads along the prototypes. Core reads settings with `readPluginSettings`, which is not in the
+  SDK. The never-grantable classes are under `CEILINGS.plugin` (a program's under `CEILINGS.program`).
+- **Consent words of `uses`** (`pluginUseText`, pinned by `packages.uses-words.test.ts`), under "Acts on its own, in
+  its background work, its data sources and its routes for users and for anyone, and may then …": for example
+  `media.update` "Change media in the library: replace and crop its files, and edit alt text, focal point and name",
+  `media.upload` "Upload images, PDF files and fonts to the media library", `rebuild.request` "Ask for a new build of
+  the site and the other frontends after a change of its own", and a shared collection's verb names its owner ("Read
+  Shelf items, drafts included (shared by the shelf plugin)").
+- **The capabilities' parameters and earlier names**, as the record listed them (what an untrusted plugin may have
+  of each is in the record's point 11).
+
+  | Capability | What it lets the plugin do | Allowed for | Parameters | Was |
+  | --- | --- | --- | --- | --- |
+  | `http` | routes anyone can call; routes for users too, with `users` | both (untrusted: public and session routes only) | each route, its auth and its rate limit, and a public `GET` route's cache (`cache: { maxAgeSeconds, staleWhileRevalidateSeconds? }`, in its line: `GET /card.svg (public, cached 300 s, stale 60 s)`) | `publicRoutes` |
+  | `schedule` | timed work, by interval or cron expression ([0013](../../../docs/decisions/0013-capabilities-shade-gives-plugins.md) points 10 and 13) | trusted (untrusted: to be built, decision 0011 point 20) | each schedule; its interval, or a cron expression with its time zone (the site's when none is given) | `jobs` |
+  | `kv` | its own key-value storage with atomic counters, in Postgres; keys for one user, found, exported and erased with their account ([0013](../../../docs/decisions/0013-capabilities-shade-gives-plugins.md) point 14) | both (untrusted: nothing about a person) | `maxKeys` (default 10 000, at most 100 000), `maxValueBytes` (default 256 KB, at most 1 MB), and what it keeps (`data`) | untrusted plugins' kv, the bridge's `kv.*` (was `storage.*`) |
+  | `cache` | its own cache of values it can rebuild, in Redis, cleared when the content they depend on changes ([0007](../../../docs/decisions/0007-postgres-and-redis.md) point 3) | trusted (untrusted keep kv with `ttlMs`) | `maxKeys` (default 1000, at most 10 000), `maxValueBytes` (default 64 KB, at most 1 MB) | — |
+  | `queue` | a job queue with retries and dead letters, for its `jobs` ([0007](../../../docs/decisions/0007-postgres-and-redis.md) point 8) | trusted | each queue's `retries`, `backoffMs`, `concurrency` and `timeoutMs`; `data` | — |
+  | `process` | long-running work on the worker container role, each in a worker thread (manifest part `processes`, [0013](../../../docs/decisions/0013-capabilities-shade-gives-plugins.md) point 12); the worker runs what the signed declaration says | trusted | each process's mode (`singleton` or `per-instance`), `memoryMb` (default 64) and `maxRestarts` (default 10) | `services` (supervised services) |
+  | `network` | call these hosts over https (decision 0011 point 13); with `streams`, keep long-lived connections out of a process: WebSockets (`wss://`) and https streams ([0014](../../../docs/decisions/0014-one-event-bus-and-realtime.md) point 13; was the `connections` capability, [0002](../../../docs/decisions/0002-what-belongs-in-core.md) point 9.5) | both; `streams` trusted only | the host names (`*.example.com` for trusted plugins only); `fromSettings`, settings whose address it may call (trusted only); `streams`, the hosts with their protocol (`wss://feed.example.com`, `https://*.example.com`), each a `stream …` line, worded apart on the consent | `network:request` and `network.hosts` (untrusted) |
+  | `files` | private file storage, in Postgres ([0013](../../../docs/decisions/0013-capabilities-shade-gives-plugins.md) point 17) | trusted (decision 0011 point 21.3) | `maxBytes`, `data` (what it keeps, its retention) | — |
+  | `webhooks` | outgoing signed webhooks with a delivery log ([0013](../../../docs/decisions/0013-capabilities-shade-gives-plugins.md) point 16) | trusted (decision 0011 point 21.4) | the events it sends | — |
+  | `events` | hear other plugins' events, through `on` ([0014](../../../docs/decisions/0014-one-event-bus-and-realtime.md) point 12) | trusted | the events it hears (`hears commerce.order.paid`) | — |
+  | `realtime` (was `live`, [0002](../../../docs/decisions/0002-what-belongs-in-core.md) point 9.1) | two channels, worded apart on the consent since they are trusted differently: updates to browsers (server-sent events, [0014](../../../docs/decisions/0014-one-event-bus-and-realtime.md) point 11) and a trusted plugin's two-way connections with visitors (the manifest part `realtime: { sockets }`, [0014](../../../docs/decisions/0014-one-event-bus-and-realtime.md) point 15) | both (untrusted: updates of its public `GET` routes, no sockets; decision 0011 point 21.1) | the routes with `realtime` (`GET /order-status`), each socket (`socket /rooms/:room (user)`) | — |
+  | `notify` | notifications, at once or at a set time ([0013](../../../docs/decisions/0013-capabilities-shade-gives-plugins.md) point 20) | both (untrusted: to the instance's admins only; decision 0011 point 21.2) | channels (`email`) | — |
+  | `email` | send email through the email provider; addresses that bounced or complained are held back ([0013](../../../docs/decisions/0013-capabilities-shade-gives-plugins.md) points 4 and 22) | both (untrusted: to the instance's admins only) | — | `email:send` (untrusted); the manifest's `services: ['email']` |
+  | `programs` (was `services`) | call the client's programs through the host with `callProgram`, by name ([0006](../../../docs/decisions/0006-programs-and-shade-desk.md) point 2) | trusted | the names (`{ names: ['price-model'] }`), each a line | — |
+  | `users` | user roles and their abilities ([0014](../../../docs/decisions/0014-one-event-bus-and-realtime.md)), routes for users knowing who they are, tables referring to user accounts, a profile table, roles plugins requiring it may check | trusted | roles, scopes, abilities (`can`), `canGive`, each user route with the ability it needs, the tables, the profile table, the shared roles | `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`; `services: ['visitor-accounts']` |
+  | `content` | read published content and plugins' read models; for a trusted plugin also serve read models under `/api/v1/content/<plugin>` and keys of the site data | both (untrusted: reading only) | paths, keys | `content:read` (untrusted), `readRoutes` |
+  | `rebuild` | take part in every rebuild of the frontends | trusted | — | `rebuilds` |
+
+  The declaration's other entries:
+
+  | Entry | What it lets the plugin do | Allowed for | Parameters | Was |
+  | --- | --- | --- | --- | --- |
+  | `adminPages` | admin pages described with fields, admins only | untrusted | the pages | listed from the sandbox package |
+  | `personalData` | personal data sources | trusted | the sources, retention | `personalData` |
+  | `allowedSources` | outside addresses its site parts and admin screens load from (manifest part `allowedSources`) | trusted | `<site\|admin> <kind> <source>` | `outsideSources` |
+  | `sharedCollections` | collections plugins requiring it may be granted | trusted | the collections | `sharedCollections` |
+  | `adminPlaces` | where it shows in the admin, for information | trusted | widgets, panels, settings sections | `adminPlaces` |

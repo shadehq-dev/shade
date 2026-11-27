@@ -70,6 +70,11 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 
 Facts the guide used to give, kept here for developers.
 
+- A collection source's settings: an order (newest, oldest, then each sortable public field A–Z or Z–A), a number of
+  items (1–100, default 12), and a filter `filter<Field>` for each public choice, yes/no, date and single relation
+  field, top level or one group deep (`seo.noindex`). Choices and yes/no offer "any" (`*`, the default) first; dates
+  offer upcoming or past, compared with the moment of resolving (on a static site, the build); a relation filter is an
+  entry picker, empty for all.
 - Source names: collection sources are `collection:<slug>`; plugin sources `<plugin>.<name>` and must start with the
   plugin's name (checked when plugins load); registering a name twice, or a plugin name starting with `collection:`,
   throws. Settings validated against the source's settings form (unknown sort, limit over 100, filter value not on
