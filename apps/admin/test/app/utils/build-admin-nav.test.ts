@@ -1,24 +1,27 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { describe, expect, it } from 'vitest'
-import type { AdminNavEntry } from '../../../app/utils/admin-nav.ts'
+import type { AdminNavEntry, NavSection, SettingsGroup } from '../../../app/utils/admin-nav.ts'
 import { buildAdminNav, inSettingsArea, type AdminNavInput } from '../../../app/utils/build-admin-nav.ts'
 
-const entry = (to: string, area: AdminNavEntry['area'], group: AdminNavEntry['group'], extra: Partial<AdminNavEntry> = {}): AdminNavEntry => ({
-  area, group, order: 10, label: `nav${to.replace(/\//g, '.')}`, icon: 'i-lucide-dot', to, ...extra
-})
+type Extra = Partial<Pick<AdminNavEntry, 'order' | 'requires' | 'orManagesTeam' | 'badge' | 'inSidebar' | 'feature'>>
+const place = (to: string, extra: Extra) => ({ order: 10, label: `nav${to.replace(/\//g, '.')}`, icon: 'i-lucide-dot', to, ...extra })
+const workEntry = (to: string, section: NavSection | 'foot', extra: Extra = {}): AdminNavEntry => ({ section, ...place(to, extra) })
+const settingsEntry = (to: string, settings: SettingsGroup, extra: Extra = {}): AdminNavEntry => ({ settings, ...place(to, extra) })
 
 /** Whether `action` is one of `refused`: a team member who may do everything else. */
 const allBut = (...refused: string[]) => (action: string) => !refused.includes(action)
 
 const core: AdminNavEntry[] = [
-  entry('/ai-changes', 'work', 'inbox', { requires: 'ai.review', badge: '/api/ai-changes/count' }),
-  entry('/trash', 'work', 'content', { order: 20 }),
-  entry('/media', 'work', 'content', { order: 10, requires: 'media.read', feature: 'media' }),
-  entry('/changes', 'work', 'inbox', { inSidebar: false }),
-  entry('/settings', 'settings', 'site', { requires: 'settings.read' }),
-  entry('/team', 'settings', 'team', { requires: 'team.read', orManagesTeam: true }),
-  entry('/plugins', 'settings', 'plugins', { requires: 'plugins.manage' }),
-  entry('/audit', 'settings', 'records', { requires: 'audit.read' })
+  workEntry('/ai-changes', 'inbox', { requires: 'ai.review', badge: '/api/ai-changes/count' }),
+  workEntry('/trash', 'foot'),
+  workEntry('/media', 'content', { order: 10, requires: 'media.read', feature: 'media' }),
+  workEntry('/changes', 'inbox', { inSidebar: false }),
+  workEntry('/organisations', 'customers', { order: 20, requires: 'accounts.organisations.read' }),
+  workEntry('/contacts', 'customers', { requires: 'private.read' }),
+  settingsEntry('/settings', 'site', { requires: 'settings.read' }),
+  settingsEntry('/team', 'team', { requires: 'team.read', orManagesTeam: true }),
+  settingsEntry('/plugins', 'plugins', { requires: 'plugins.manage' }),
+  settingsEntry('/audit', 'records', { requires: 'audit.read' })
 ]
 
 function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
@@ -55,19 +58,37 @@ function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
 const labels = (items: NavigationMenuItem[]) => items.map(item => item.children ? [item.label, item.children.map(child => child.label)] : item.label)
 
 describe('the admin’s navigation', () => {
-  it('builds the work sidebar: the dashboard, the inbox, the content, then each plugin’s pages', () => {
+  it('builds the work sidebar: Home, each section that holds something, in order, then each plugin’s pages', () => {
     expect(labels(buildAdminNav(input()).work)).toEqual([
-      '«app.nav.dashboard»',
-      '«app.nav.inbox»',
+      '«app.nav.home»',
+      '«app.nav.sections.inbox»',
       '«nav.ai-changes»',
-      '«app.nav.content»',
+      '«app.nav.sections.content»',
       // A plugin group with a collection group’s name joins it, after its collections.
       ['Website', ['Pages', 'Posts', 'Redirects']],
       '«nav.media»',
-      '«nav.trash»',
+      '«app.nav.sections.customers»',
+      '«nav.contacts»',
+      '«nav.organisations»',
       // A plugin without a group of its own: under its title; a group of one entry is that entry.
       '«greeter.inbox»'
     ])
+  })
+
+  it('pins the Trash and the Settings link to the foot, out of the sections', () => {
+    const nav = buildAdminNav(input())
+    expect(nav.foot.map(item => [item.label, item.to])).toEqual([['«nav.trash»', '/trash'], ['«app.nav.settingsArea»', '/settings']])
+    expect(nav.work.some(item => item.to === '/trash')).toBe(false)
+    // Nothing in the settings area to open: no Settings link.
+    expect(buildAdminNav(input({ can: () => false })).foot.map(item => item.to)).toEqual(['/trash'])
+  })
+
+  it('leaves out a section with nothing this team member may open', () => {
+    const work = labels(buildAdminNav(input({ can: allBut('private.read', 'accounts.organisations.read') })).work)
+    expect(work).not.toContain('«app.nav.sections.customers»')
+    expect(work).toContain('«app.nav.sections.content»')
+    // The vocabulary’s other sections hold nothing yet here.
+    expect(work.filter(item => typeof item === 'string' && item.startsWith('«app.nav.sections.'))).toEqual(['«app.nav.sections.inbox»', '«app.nav.sections.content»'])
   })
 
   it('counts what waits next to its entry', () => {
@@ -77,7 +98,7 @@ describe('the admin’s navigation', () => {
 
   it('leaves out what the team member may not do, a collection group with nothing to read and empty headings', () => {
     const work = buildAdminNav(input({ can: allBut('ai.review', 'collections.hidden.read', 'media.read') })).work
-    expect(labels(work)).not.toContain('«app.nav.inbox»')
+    expect(labels(work)).not.toContain('«app.nav.sections.inbox»')
     expect(work.some(item => item.to === '/media')).toBe(false)
     expect(work.some(item => item.label === 'Secret')).toBe(false)
   })
@@ -117,7 +138,7 @@ describe('the admin’s navigation', () => {
   it('searches every screen of both places, the screens reached another way and the site’s settings cards', () => {
     const search = buildAdminNav(input()).search
     const work = search.find(group => group.id === 'work')!.items!.map(item => item.to)
-    expect(work).toEqual(expect.arrayContaining(['/', '/ai-changes', '/collections/pages', '/plugins/site-tools/redirects', '/changes']))
+    expect(work).toEqual(expect.arrayContaining(['/', '/ai-changes', '/collections/pages', '/plugins/site-tools/redirects', '/changes', '/contacts', '/trash']))
     const site = search.find(group => group.id === 'settings-site')!.items!.map(item => item.to)
     expect(site).toEqual(expect.arrayContaining(['/settings', '/settings#retention', '/settings#security-alerts']))
     const reader = buildAdminNav(input({ can: allBut('settings.read') })).search
@@ -131,8 +152,8 @@ describe('the admin’s navigation', () => {
         closed++
       }
     }))
-    for (const item of [nav.work[0]!, nav.settingsMenu[0]!, nav.settingsGroups[0]!.links[0]!]) (item.onSelect as () => void)()
-    expect(closed).toBe(3)
+    for (const item of [nav.work[0]!, nav.foot[0]!, nav.foot[1]!, nav.settingsMenu[0]!, nav.settingsGroups[0]!.links[0]!]) (item.onSelect as () => void)()
+    expect(closed).toBe(5)
   })
 })
 
@@ -150,5 +171,6 @@ describe('the settings area', () => {
     expect(inSettingsArea('/plugins', groups)).toBe(true)
     expect(inSettingsArea('/plugins/greeter/inbox', groups)).toBe(false)
     expect(inSettingsArea('/collections/pages', groups)).toBe(false)
+    expect(inSettingsArea('/contacts', groups)).toBe(false)
   })
 })

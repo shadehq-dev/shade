@@ -123,7 +123,7 @@
       "system": "Systeem"
     },
     "nav": {
-      "dashboard": "Dashboard",
+      "home": "Home",
       "media": "Media",
       "team": "Team",
       "roles": "Rollen",
@@ -147,13 +147,20 @@
       "locations": "Locaties",
       "vatRates": "Btw-tarieven",
       "general": "Algemeen",
-      "inbox": "Inbox",
       "settingsArea": "Instellingen",
       "backToWork": "Terug naar het werk",
+      "sections": {
+        "inbox": "Inbox",
+        "content": "Inhoud",
+        "customers": "Klanten",
+        "sales": "Verkoop",
+        "bookings": "Boekingen",
+        "website": "Website",
+        "insights": "Inzichten"
+      },
       "groups": {
         "site": "Site",
         "team": "Team",
-        "accounts": "Accounts en contacten",
         "connections": "Koppelingen",
         "plugins": "Plug-ins",
         "records": "Registers"
