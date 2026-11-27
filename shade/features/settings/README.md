@@ -9,7 +9,7 @@ code it describes.
 
 - **The row**: `server/settings.sql.ts` (`settings`, one row, `id` 1, its `values` a `Record<string, unknown>`; no row
   reads as `DEFAULT_SETTINGS`) and
-  `shared/settings.ts` (`SiteSettings`: the site's name, Site URL, time zone, SEO defaults, languages and what differs per
+  `shared/settings.ts` (`SiteSettings`: the site's name, Site URL, time zone (`timeZone`, decision 0017 point 5), SEO defaults, languages and what differs per
   language; `PublishedSettings`, without the SEO defaults and translations; `UpdateSiteSettingsInput`; `settingsIn`).
 - **The plugins' cache** (`../cache/README.md`): a change clears its `site` tag after it committed.
 - **Services**: `server/settings.ts`. `getSettings` (`settings.read`), `getPublicSettings` (the name, URL and languages
