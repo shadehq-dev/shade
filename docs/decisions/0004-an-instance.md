@@ -208,7 +208,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
     - **14.6 Migrations do not switch it**: the start-up gate covers them (point 13.1); a release that converts data in
       place says so and the operator switches it on first.
     - **14.7 Across containers.** `admin` and `public` gate requests and let those in flight finish. The worker keeps
-      its heartbeat and health, so its error does not fire, and pauses the rest (16.8).
+      its heartbeat and health, so its error does not fire, and pauses the rest (14.8).
     - **14.8 Background work.** The queue claims nothing and jobs wait; schedules skip their due times (plugins' runs
       are lost, so a plugin that must not miss one checks what it missed; core's backup catches up); processes stop and
       start again after. Thread tasks run only in requests, which are refused.
@@ -218,7 +218,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
     other and sell plans. Before this, nothing limited what an instance stores or sends in total.
     - **15.1 Limits are the operator's, in the environment**, a whole number or empty for none, never stored: storage,
       database size, entries, active team members (tokens do not count), users, emails per day (in the site's time
-      zone), queued jobs, and API requests per month (counted only, 17.5). No screen, setting or token raises one.
+      zone), queued jobs, and API requests per month (counted only, 15.5). No screen, setting or token raises one.
     - **15.2 They are not licence keys.** Nothing is signed, calls home or names a plan or seller; whoever runs the
       server changes them, and a client who leaves ([0001](0001-what-shade-is.md) point 7) runs without any.
     - **15.3 Kv keeps its quotas.** Plugins' kv quotas and private files' size stay per plugin
@@ -252,13 +252,13 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
     - **16.2 Three shapes.** **Separate instances** (per brand, country or site), each standing alone, are supported
       today; content moves by export and import ([0007](0007-postgres-and-redis.md) point 11) or a sync over the content
       API with a read token. **One workload apart** (a plugin's events on an instance of its own Postgres), the way to
-      scale out, needs only links (18.3): a screen, sealed link tokens and webhook subscriptions across a link. **Split
-      by function** (a shop, a site and appointments used as one system) is allowed only once 18.4 to 18.6 are built
+      scale out, needs only links (16.3): a screen, sealed link tokens and webhook subscriptions across a link. **Split
+      by function** (a shop, a site and appointments used as one system) is allowed only once 16.4 to 16.6 are built
       (references and their check, shared users per link, privacy across links), and only through links, with events
-      that tolerate being sent twice; 18.7 says how. Several instances stay one client's; one never holds several.
+      that tolerate being sent twice; 16.7 says how. Several instances stay one client's; one never holds several.
     - **16.3 Linked instances.** A new, small concept, the base of the last two shapes. An admin on each side adds the
       other on a **Linked instances** screen with its address and a token that side made: two tokens, one each way, each
-      with only the link's actions (a content read, a webhook subscription, the privacy calls of 18.6), sealed with the
+      with only the link's actions (a content read, a webhook subscription, the privacy calls of 16.6), sealed with the
       vault. Each side lists its links, their last use and what each may do; adding, changing and removing one is
       audited, emailed to every admin and needs signing in again ([0010](0010-permissions.md)), so a link is as strong
       as a plugin approval. Events cross as SHADE's signed webhooks, reads as API calls with the link's token; nothing
@@ -272,27 +272,27 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
     - **16.5 Signing in across instances, per link and only when chosen.** Users: off by default; a client who wants one
       customer account across two instances turns it on for that link, and one instance becomes the OpenID Connect
       provider the other trusts for users only; separate accounts per brand leave it off. Roles stay per instance: the
-      provider only says who someone is. The team stays per instance (18.8); a client's own identity provider (Microsoft
+      provider only says who someone is. The team stays per instance (16.8); a client's own identity provider (Microsoft
       Entra ID, Google Workspace) may later sign the team in on every instance through a generic OpenID Connect sign-in,
       a record of its own. SHADE instances never act as the team's provider for each other.
     - **16.6 Privacy across instances.** A find, export or erase ([0017](0017-privacy-and-the-european-market.md)) on an
       instance with links offers to run on every linked instance; each runs it itself with its own checks, the instance
       that started it shows one report, and one that cannot be reached is named and keeps the request open.
     - **16.7 Split by function, if it is ever used**: the frontend reads each instance's content API, and customers sign
-      in at the provider instance (18.5). Entries point at each other with 18.4's references. Work that touches two
+      in at the provider instance (16.5). Entries point at each other with 16.4's references. Work that touches two
       instances is an event, never a shared transaction: each receiver handles the same event twice without harm (it
       keeps the ids it applied) and applies late events in order of their time. Each instance is backed up and restored
       alone, then asks its links to resend the events since the backup, so each keeps what it sent as long as backups
       are kept ([0007](0007-postgres-and-redis.md) point 9), which the queue ([0007](0007-postgres-and-redis.md) point
       8) does not do today: built with this shape. Each team signs in to its own instance; a person in two teams has two
-      team accounts (18.5).
+      team accounts (16.5).
     - **16.8 Why the team does not share a sign-in between instances**: one stolen password, session or second factor
       would open every instance; the provider instance must never fall, or nobody signs in anywhere (or an attacker
       everywhere), and each instance would keep an emergency admin as a second way in; every instance must check a
       token's issuer and audience; the provider may say who someone is, never what they may do, so roles and `can()`
       stay local; signing in again (plugin approval, backup downloads, exports; [0010](0010-permissions.md)) would have
       to ask the provider for a fresh second factor; and a client who leaves must take or replace the provider. The one
-      gain, one place to switch off a leaving team member, comes from the client's own identity provider (18.5).
+      gain, one place to switch off a leaving team member, comes from the client's own identity provider (16.5).
 
 ## Rejected alternatives
 - **Many clients sharing one server's database or process**: ownership, handover, backups and deletion per client need
@@ -348,7 +348,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
 - **Refusing visitors' submissions and orders when the database is full** (point 15): losing an order is worse.
 - **Measuring disk per volume in SHADE** (point 15): the host knows its disks; SHADE would guess.
 - **Instances reading each other's databases** (point 16): it ties both to one schema and skips every permission check.
-- **Declining the split by function outright** (point 16): kept behind 18.4 to 18.6, so a client who outgrows one
+- **Declining the split by function outright** (point 16): kept behind 16.4 to 16.6, so a client who outgrows one
   database has a path that does not start with a rewrite.
 - **One sign-in for the team across instances, with an instance as provider** (point 16.8).
 - **Shared customer accounts always on, or never** (point 16): one brand wants a single account, another its customers
