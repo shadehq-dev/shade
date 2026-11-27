@@ -36,16 +36,17 @@ like a plugin's health and alert (point 20).
    (no database code or secrets in the browser); a feature uses another only through its front door (point 6); core
    never imports a plugin, and plugins use core only through the plugin SDK
    ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). Every package is linted.
-5. **Layers.** Core's parts sit in seven layers, lowest first: **kernel** (the service context, errors, permissions,
-   the database, the plugin loader, the vault, the background-work runners and the ports as interfaces only;
+5. **Layers.** Core's parts sit in seven layers, lowest first: **kernel** (the service context, errors, permissions, the
+   database, the plugin loader, the vault, the background-work runners and the ports as interfaces only;
    [0007](0007-postgres-and-redis.md), [0013](0013-capabilities-shade-gives-plugins.md) points 12 and 21),
    **foundation** (people, records and providers, each behind its capability), **business** (its parts are in
    `shade/business/`; [0002](0002-what-belongs-in-core.md) points 15 to 23: the facts several product plugins must agree
-   on), **content**, **content-delivery**, **management** (the plugin manager, AI, the dashboard, programs, backups,
-   the instance export) and **entry** (the packages' assembly). A part may use any part in a lower layer and the parts
-   of its own layer it lists; the kernel uses nothing. The layers say where code lives; [0002](0002-what-belongs-in-core.md)
-   point 1's four kinds say why it belongs in core, and the two cut across each other. One map lists every part, its
-   layer, what it may use and what it is for; changing it is a change in review, with its reason in the pull request.
+   on), **content**, **content-delivery**, **management** (the plugin manager, AI, the dashboard, programs, backups, the
+   instance export) and **entry** (the packages' assembly). A part may use any part in a lower layer and the parts of
+   its own layer it lists; the kernel uses nothing. The layers say where code lives;
+   [0002](0002-what-belongs-in-core.md) point 1's four kinds say why it belongs in core, and the two cut across each
+   other. One map lists every part, its layer, what it may use and what it is for; changing it is a change in review,
+   with its reason in the pull request.
 6. **Front doors.** A part is entered through its index files; its other files are internal. A front door exports only
    the part's referenceable tables (point 20.2). The kernel's modules are all front doors, and the entry layer may
    reach anywhere, since assembling the packages is its job. No runtime cycles apart from those the map lists as
@@ -65,7 +66,8 @@ like a plugin's health and alert (point 20).
 9. **The baseline ratchet** lists what still breaks the rules, and has been empty since 11 November 2026. A new
    violation fails the test; a fixed one still listed fails too, until the baseline command takes it out. That command
    only removes entries; rewriting the layer and cycle sections is for changes to the rules, in review. The door and
-   table sections may never list a line again (points 20.1 and 20.2).
+   table sections may never list a line again, not even when it is rewritten (points 20.1 and 20.2): the test fails
+   when they do, and the command refuses to run while the code has such a finding.
 10. **The API is its own Hono app, `apps/api`, laid out like Laravel**: one routes file per route group, thin
     controllers, middleware, bootstrap, console commands, the drivers that need an outside client or a worker thread,
     the sandbox, and one config module. The layout is a familiar one for a developer who takes over (Laravel, Directus;
@@ -74,7 +76,8 @@ like a plugin's health and alert (point 20).
     already has its own configuration, storage drivers and schedules, which is what Nitro would add.
 11. **Middleware belongs to route groups**: a route is protected by the group it is in, never by an exception list.
     Public routes get rate limits, idempotency keys and webhook signature checks as middleware.
-12. **One module reads the environment** (`config.ts`); console commands read through it. The addresses are
+12. **One module reads the environment** (`config.ts`); console commands read through it. The system's own variables
+    the sandbox passes to workerd (PATH and the like) are not configuration. The addresses are
     `SHADE_API_URL` (where the API answers) and `SHADE_ADMIN_URL` (where the team opens the admin and where the team's
     emails link; it defaults to the API's, so one address is enough), both without a path. A frontend's own
     `SHADE_API_URL` names the same thing as that frontend reaches it; `SHADE_USER_URL` and `USER_API_URL` stay the
@@ -82,34 +85,38 @@ like a plugin's health and alert (point 20).
     ([0016](0016-frontends-and-the-rendering-core.md)). The team's side and the accounts' side are kept apart: they
     never import each other, ids carry their side, and lint checks the words; "member" is never used bare.
 13. **The admin is a static single-page app**, served by the API with the admin's security headers on one address by
-    default. Better Auth and passkeys need the admin and the team's API on one origin (an httpOnly, SameSite=Lax
-    session cookie; passkeys bound to the admin's host). So the admin runs on the API's address or on a subdomain of the
-    same domain, routed to the same containers, which serve the admin and the team's API there with no CORS; an admin
-    screen opened at the API's address is led there. Hosting its static files apart from the API (a CDN) is not built:
-    it would need CORS with credentials and the API's address in the admin's build. In development the admin's dev
-    server forwards to the API, and one command starts both. The name `apps/admin` stays; "Studio" may be UI wording.
+    default. Better Auth and passkeys need the admin and the team's API on one origin (an httpOnly, SameSite=Lax session
+    cookie; passkeys bound to the admin's host). So the admin runs on the API's address or on a subdomain of the same
+    domain, routed to the same containers, which serve the admin, sign-in and the team's API there; the team's changes
+    are taken only from that origin (no CORS), and an admin screen opened at the API's address is led there. Hosting its
+    static files apart from the API (a CDN) is not built: it would need CORS with credentials and the API's address in
+    the admin's build. In development the admin's dev server forwards to the API, and one command starts both. The name
+    `apps/admin` stays; "Studio" may be UI wording.
 14. **MCP is a route group of the API** with its own token, actor and rate limit. Its safety comes from core's
     permission checks (deny by default, drafts only, the `ai` role's limits; [0010](0010-permissions.md)), not from a
     process boundary. If AI traffic ever needs isolating, it becomes a container role of the same image.
-15. **The API is versioned**: the content API at `/api/v1/content` (with full-text search,
-    [0008](0008-content.md) point 12.5) and the user API at `/api/v1/user` (SHADE's own sign-in routes there are in
-    the document, [0009](0009-signing-in.md) point 3). These paths are a promise: a breaking change comes as `/api/v2`,
-    beside v1. The old unversioned paths answer 404, without aliases. The admin API is no contract; it changes with the
-    admin. The content API was renamed from "public" because that word also named the container role that serves
-    visitors. The promise is checked, not left to review: a snapshot of what v1's clients rely on, taken from the
-    OpenAPI document, fails the normal suite on a breaking change (saying it comes as `/api/v2`) and on an additive one
-    until the snapshot is written again, so every change shows in review. Before the first release, as with the SDK's
-    names ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 6), a breaking change may go into the snapshot
-    deliberately with a release note; from the first release it may not, and the release stops on any breaking change.
-    Plugins' routes and the admin API are not in the snapshot.
+15. **The API is versioned**: the content API at `/api/v1/content` (with full-text search, [0008](0008-content.md) point
+    12.5) and the user API at `/api/v1/user` (SHADE's own sign-in routes there are in the document,
+    [0009](0009-signing-in.md) point 3). These paths are a promise: a breaking change comes as `/api/v2`, beside v1. The
+    old unversioned paths answer 404, without aliases. The admin API is no contract; it changes with the admin. The SDK,
+    the site, the frontend packages, the plugins' site parts and the payment webhook all use v1. The content API was
+    renamed from "public" because that word also named the container role that serves visitors. The promise is checked,
+    not left to review: a snapshot of what v1's clients rely on, taken from the OpenAPI document, fails the normal suite
+    on a breaking change (saying it comes as `/api/v2`) and on an additive one until the snapshot is written again, so
+    every change shows in review; a change no rule names is recorded as additive, never passed unseen. Before the first
+    release, as with the SDK's names ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 6), a breaking change
+    may go into the snapshot deliberately with a release note; from the first release it may not, and the release stops
+    on any breaking change. Plugins' routes and the admin API are not in the snapshot.
 16. **The OpenAPI 3.1 document** is served by every container role, without a token, built from the routes themselves:
     each described route carries the Zod schemas its controller parses with, so a route cannot drift from its
-    description, with no dependency. The public and user routes of enabled trusted plugins are in it; untrusted
-    plugins' routes stay out. Responses are described in words until their types become Zod schemas. With a token the
-    content API takes, the document also gives the answers of the collection reads that token may read; without one it
-    shows no instance's content model. A frontend's types are written from it by a command of the client package, not
-    in the container, since a frontend's developer seldom has a shell on the instance. The contract snapshot (point 15)
-    holds core's collections only, and core has none built in, so it does not change.
+    description, with no dependency. The public and user routes of enabled trusted plugins are in it; untrusted plugins'
+    routes stay out. Responses are described in words until their types become Zod schemas. With a token the content API
+    takes (on the `public` container role a read token only), the document also gives the answers of the collection
+    reads that token may read, answered privately and never cached; an invalid token is refused (401). Without one it
+    shows no instance's content model: a collection's field names go only to a token that may read them. A frontend's
+    types are written from it by a command of the client package, not in the container, since a frontend's developer
+    seldom has a shell on the instance. The contract snapshot (point 15) holds core's collections only, and core has
+    none built in, so it does not change.
 17. **The architecture rules** (`AGENTS.md`), unchanged: thin routes; every service takes a `ServiceContext` and checks
     permission first; input validated with Zod; writes in one transaction with an audit entry; errors as `ShadeError`
     codes; deny by default.
@@ -117,8 +124,10 @@ like a plugin's health and alert (point 20).
     `content/1.start/3.glossary.md`) reached the code in small pull requests, each leaving typecheck and tests green and
     each with its docs PR. Until 0.1.0 a rename is made in place, stored names included, as a plain generated migration
     with no alias and no test on data ([0004](0004-an-instance.md) point 6); SDK names change directly with a release
-    note ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). What applied migrations' tags and earlier audit
-    entries' summaries say keeps its old name, and test names change with the code they test. Every earlier name and
+    note ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). The history is squashed into one baseline (17
+    November 2026, and again just before 0.1.0). What applied migrations' tags and earlier audit entries' summaries say
+    keeps its old name, and test names change with the code they test. A plugin package built before the capabilities
+    declaration is refused ([0011](0011-trusted-and-untrusted-plugins.md)). Every earlier name and
     the pull request that changed it: `shade/ARCHITECTURE.md`, "Earlier names".
 19. **Error messages by key.** A refusal carries a key the admin translates, beside the English sentence.
     - 19.1. **A `ShadeError` may carry a key and parameters**, and so may each validation issue; the API sends them
@@ -127,9 +136,10 @@ like a plugin's health and alert (point 20).
     - 19.2. **The admin translates by key** when it has the text, from the feature's or the plugin's texts, and falls
       back to the sentence otherwise. Two stored outcomes with a value keep their patterns: they are stored sentences,
       not errors thrown.
-    - 19.3. **Plugins** may use keys under their own name, from their admin texts, and a check refuses a key that is
-      not theirs. A plugin's sentence-keyed translations keep working until 1.0 and are then deprecated
-      ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md): the SDK's names change only with a deprecation).
+    - 19.3. **Plugins** may use keys under their own name, from their admin texts, and a check refuses a key that is not
+      theirs or not in their texts. A plugin's sentence-keyed translations keep working until 1.0 and are then
+      deprecated ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md): the SDK's names change only with a
+      deprecation).
     - 19.4. **Core's messages are all keyed.** Every fixed sentence of core, the API and the packages the website plugin
       passes on has a key, the developers' messages too; the sandbox bridge's answers to a plugin's code stay
       sentences. A test refuses a fixed sentence without its key and checks that every key a service uses is in English
@@ -139,47 +149,51 @@ like a plugin's health and alert (point 20).
     - 20.1. **The front-door baseline is zero and stays there.** The parts that lacked a door got one, and no change
       adds a door line, even when the baseline is rewritten, without a change to this record.
     - 20.2. **Each feature owns its tables.** Only its own services read, write or join them; another part asks through
-      the owner's services, which take a database and no actor (every caller checked first) and are not exported to
-      plugins. The team owns its two tables although the kernel declares them, so every part keeps its foreign keys
-      without using the team. Two things stay allowed: **a foreign key** to a table's primary key, when the owner lists
-      that table as referenceable, so the database keeps the reference whole; and **one gatherer** of every table for
-      the plugin SDK, the apps and the tests, never for core's parts. An import of another part's table outside a table
-      file is a finding however it is reached, and the baseline's table section may list nothing. A list that showed
-      names reads its own rows, asks for the names once and merges them in memory; where that shows in a measured hot
-      path, the owner offers a service that returns the joined shape. Where a lower part needs a higher
-      one's answer (errors needs the team's people), it defines the question and the higher part registers the answer.
+      the owner's services, which take a database and no actor (every caller checked first) and are not among the
+      services core exports to the apps. The team owns its two tables although the kernel declares them, so every part
+      keeps its foreign keys without using the team. Two things stay allowed: **a foreign key** to a table's primary
+      key, when the owner lists that table as referenceable, so the database keeps the reference whole; and **one
+      gatherer** of every table for the plugin SDK, the apps and the tests, never for core's parts. An import of another
+      part's table outside a table file is a finding however it is reached, and the baseline's table section may list
+      nothing. A list that showed names reads its own rows, asks for the names once and merges them in memory; where
+      that shows in a measured hot path, the owner offers a service that returns the joined shape. Alert rules pass
+      filters, not SQL. Where a lower part needs a higher one's answer (errors needs the team's people), it defines the
+      question and the higher part registers the answer.
     - 20.3. **Events where the caller needs no answer.** A part that only tells others something happened emits an
       event (written in its transaction and heard by subscribers, [0014](0014-one-event-bus-and-realtime.md)) instead
       of calling into them. A call stays a call where the caller needs the answer in its transaction (a publish check, a
       permission, a "who uses this?" question). This is how parts already talk; it needed no step of its own.
     - 20.4. **A feature manifest.** Each part below the entry layer, apart from the kernel, declares itself in
       `feature.ts`, pure data: the parts whose front doors it imports, the tables it owns, which of them a foreign key
-      may point at, and whether it can be switched off (point 20.5). The kernel has none: it is the base every part plugs
-      into. The check reads the manifests' literals, never imports them, has no baseline, and fails on any mismatch with
-      the code, a foreign key to a table its owner keeps private, or a feature missing from the switch's list. What a
-      feature provides is not listed: its front doors, events, screens, schedules and queues already say it, and a
-      hand-kept copy would be noise the test cannot check cheaply.
+      may point at, and whether it can be switched off (point 20.5). The kernel has none: it is the base every part
+      plugs into. The check reads the manifests' literals, never imports them, has no baseline, and fails on any
+      mismatch with the code, a foreign key to a table its owner keeps private, or a feature missing from the switch's
+      list. What a feature provides is not listed: its front doors, events, screens, schedules and queues already say
+      it, and a hand-kept copy would be noise the test cannot check cheaply.
     - 20.5. **A switch per feature.** An optional feature can be off for an instance: payments, data, webhooks, live,
       notify, files and search ([0008](0008-content.md) point 12). Never the kernel, team, audit, settings, errors,
       privacy, retention, entries or content delivery. Off is a setting, not a build option; its tables and rows stay.
-      Only admins switch, never a custom role, a plugin, an automation token or MCP; a switch is audited and announced,
-      and every container follows it as it follows the plugin switch ([0007](0007-postgres-and-redis.md)). Off, the
-      feature's routes answer not found, the admin hides its screens, its schedules skip, its queued jobs and durable
-      deliveries wait (kept, to run when it is on again), and a plugin's call through a capability that names it is
-      refused, so a plugin that needs it fails safely and its health shows the errors; retention's purge keeps running
-      for its data. The Settings card asks before switching off, saying what stops and that the data stays. (to be
-      built) A rebuild request when a feature the site uses is switched off.
+      Only admins switch, never a custom role, a plugin, an automation token or MCP; switching one that is not optional
+      is refused and a stored row for it ignored. One switch runs at a time, does nothing when the state already is the
+      asked one, is audited and announced, and every container follows it as it follows the plugin switch
+      ([0007](0007-postgres-and-redis.md)). Off, the feature's routes answer not found, the admin hides its screens, its
+      schedules skip, its immediate subscribers skip, its queued jobs and durable deliveries wait (kept, to run when it
+      is on again; jobs already running finish), and a plugin's call through a capability that names it is refused, so a
+      plugin that needs it fails safely and its health shows the errors; retention's purge keeps running for its data.
+      The Settings card asks before switching off, saying what stops and that the data stays. (to be built) A rebuild
+      request when a feature the site uses is switched off.
     - 20.6. **A fault boundary per feature.** The worker's health round measures every feature every 5 minutes as a
-      plugin is measured, with the same thresholds ([0013](0013-capabilities-shade-gives-plugins.md) point 19): a
-      failed last run of its schedules, a queued job of its queues that gave up in the last 7 days, and 10 or more
-      errors in this hour and the hour before. Not counted yet: errors of a feature's routes (a visitor can make a route
-      fail) and browsers' reports. Evidence from before an admin's last resume is not held against the feature. An
-      optional feature that crosses a threshold is paused, as the system only, audited, announced and alerted
-      ([0018](0018-errors-alerts-and-security-testing.md) point 7). Paused, every gate of point 20.5 stops, but routes
-      and plugin calls answer unavailable (503) and the admin keeps the screens; it stays paused until an admin resumes
-      it, so nothing flaps. A required feature is never paused: it is listed with its problems, and 10 minutes of
-      problems raise the alert once per stretch. (to be built) Counting the errors of a feature's routes, and a
-      threshold per feature.
+      plugin is measured, with the same thresholds ([0013](0013-capabilities-shade-gives-plugins.md) point 19): a failed
+      last run of its schedules, a queued job of its queues that gave up in the last 7 days, and 10 or more errors in
+      this hour and the hour before. Not counted yet: errors of a feature's routes (a visitor can make a route fail) and
+      browsers' reports; a durable subscriber's delivery that gave up counts as a job that gave up. Evidence from before
+      an admin's last resume is not held against the feature. An optional feature that crosses a threshold is paused, as
+      the system only, audited, announced and alerted ([0018](0018-errors-alerts-and-security-testing.md) point 7).
+      Paused, every gate of point 20.5 stops, but routes and plugin calls answer unavailable (503) and the admin keeps
+      the screens; it stays paused until an admin resumes it, the round skips features that are not on, so nothing
+      flaps, and switching a feature off clears its pause. A required feature is never paused: it is listed with its
+      problems, and 10 minutes of problems raise the alert once per stretch. (to be built) Counting the errors of a
+      feature's routes, and a threshold per feature.
     - 20.7. **In two phases**, as built: points 20.1 and 20.2 first (the doors, then the table check with its baseline,
       then the service calls that emptied it), then the manifest, with the switch and the fault boundary on top of it.
 
