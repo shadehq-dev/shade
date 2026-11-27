@@ -275,7 +275,10 @@ tree's `visitorRoutes` (user routes) keep the word.
     - **rules**, one context each: the base or one condition (a breakpoint, a container query, a visitor's setting, a
       feature test, or in a client island its state being one of its options, `island: { state, is }`, written
       `:where([data-shade-state~="<state>:<is>"])` before the selector, so specificity stays the same); no state or `hover`, `focus`, `focus-visible`,
-      `active`, `disabled`; the element or `::before`, `::after`, `::placeholder`, `::marker`. **The only selectors**;
+      `active`, `checked`, `disabled`, and (experimental) `selected`, `expanded` and `current`, which hold while the
+      element's `aria-selected` or `aria-expanded` is `true` or its `aria-current` is set (a widget's tab, an open
+      menu's button, the link to the page shown); the element or `::before`, `::after`, `::placeholder`, `::marker`.
+      **The only selectors**. A widget's inner elements take classes only through the parts it names (0016 point 8);
     - **variables**: colour, size, font, radius, shadow and number, in collections with modes (`light`, `dark`; the first
       the default), each the custom property `--<name>`, referring to another of a type it takes, never in a loop;
     - **breakpoints** desktop-first (`max-width`, widest first) or mobile-first (`min-width`, narrowest first); a new
@@ -371,8 +374,9 @@ tree's `visitorRoutes` (user routes) keep the word.
       as if they held; a site's CSS never holds one. A canvas can't show forced colours' system colours; the panel says so.
 21. **The cascade is the order** (`cascade.ts`). Every selector has one specificity (one class or attribute; a state in
     `:where()`; a pseudo-element), so order alone decides:
-    1. states outermost: none, then hover, focus, focus-visible, active, disabled (a hover colour set at the base still
-       shows on a phone whose own colour is set without a state);
+    1. states outermost: none, then hover, focus, focus-visible, active, checked, selected, expanded, current, disabled
+       (a hover colour set at the base still shows on a phone whose own colour is set without a state; a selected tab
+       keeps its look under the pointer);
     2. conditions: the base, the breakpoints in cascade order, the container queries, then the visitors' settings
        (forced colours, then reduced motion) and the feature tests at one rank (of two that hold, the later wins), then an
        island's states;
