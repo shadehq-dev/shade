@@ -104,8 +104,9 @@ own addresses but not the pages that show it, and a plugin route could be cached
      published with the others. Sites link `@shadestack/render/render.css` once, beside the compiled styles.
 4. **What other systems and frontends get** (old 0041):
    - **data tokens** with grants per collection, `read` or `write`, for `/api/v1/data/collections/<slug>/…`, acting as
-     the team member they belong to with only what the grants allow, on collections only, with the same services,
-     checks and audit (`via: api`). Tokens are [0010](0010-permissions.md)'s;
+     the team member they belong to with only what the grants allow (`read` gives `collections.<slug>.read`, `write`
+     also create, update, delete and publish), and nothing else (no pages, media, users or settings), with the same
+     services, checks and audit (`via: api`). Tokens are [0010](0010-permissions.md)'s;
    - **content as data**: pages as node trees with their library components, and the theme as CSS variables, under
      `/api/v1/content/…`; components are data, so renderers need no code per component;
    - **more than one frontend**: admins add frontends (a name, an origin, optionally a build hook, each call kept in
@@ -116,15 +117,18 @@ own addresses but not the pages that show it, and a plugin route could be cached
      resolved address public, the connection pinned to it (no second lookup), 10 seconds and 5 MB at most; a refusal
      is one sentence in English and Dutch. The site runner's plain-http `/rebuild` is the website plugin's hook with
      its own exception, never a frontend's. An http hook stored before
-     still loads, fails its rebuild and must be changed or cleared to save again.
+     still loads, fails its rebuild, shows the refusal when its form is opened, and must be changed or cleared to save
+     again.
    - **A redirect is never followed**: the failed build names only the scheme and host of its `Location` (its path or
-     query often holds a secret) and asks for the address to be updated, in the build hooks' log, the error log and
-     the admin.
+     query often holds a secret; a relative one resolved against the hook's own address, none or an unreadable one
+     only "a redirect") and asks for the address to be updated, in the build hooks' log, the error log and the admin.
 5. **One place for the site's address: the Site URL setting** (old 0049 as amended by old 0059; it stays in core for
-   emails, CORS and accounts). Admins with Settings access change it; every container role picks a change up at once
-   or within 60 seconds ([0007](0007-postgres-and-redis.md) point 3), as it does the frontends' origins; Astro's `site`
-   follows with the next build, and a build fails when SHADE can't be reached. `SITE_URL` is not read; users' links and
-   cookie belong to `SHADE_USER_URL`, with a start-up warning when that host is not the site's. The API's own addresses
+   emails, CORS and accounts). Team members with Settings access see and change it; everything else only reads it.
+   Every container role picks a change up without a restart, at once or within 60 seconds
+   ([0007](0007-postgres-and-redis.md) point 3), as it does the frontends' origins; Astro's `site` follows with the next
+   build unless the site sets `site` itself, and a build fails when SHADE can't be reached. `SITE_URL` is not read;
+   users' email links and the sign-in cookie belong to `SHADE_USER_URL` (else `SHADE_API_URL`), and the container roles
+   that serve visitors warn at start-up when that host is not the site's. The API's own addresses
    are `SHADE_API_URL` and `SHADE_ADMIN_URL` (one address by default; an admin subdomain is routed to the same
    containers, [0003](0003-the-code-and-the-api.md) point 13). A frontend's variables keep their names, each a
    different address: renaming them would break every frontend's settings for no gain. An instance with SHADE's site
@@ -365,13 +369,15 @@ own addresses but not the pages that show it, and a plugin route could be cached
       ([0017](0017-privacy-and-the-european-market.md)) needs it.
     - 11.4. **Headers.** The content API is build traffic behind a token: `private, no-store`, never cached or purged.
       Read models stay `no-store`; cacheable plugin routes keep their lifetimes plus the tag, the plugin's own tag
-      headers dropped; site pages keep `max-age=0, must-revalidate`, with a purge target `CDN-Cache-Control: public,
-      max-age=86400` (Caddy builds only); immutable files are unchanged. Instances without a CDN see no change.
+      headers dropped as its other cache headers are; site pages keep `max-age=0, must-revalidate`, with a purge target
+      `CDN-Cache-Control: public, max-age=86400` (Caddy builds only; other hosts set their own caching); `/_astro/*`,
+      `/media/*` and uploads stay immutable for a year, since their names change with their contents. Instances without
+      a CDN see no change.
     - 11.5. **Drivers in core, as email and payments have**: Cloudflare (by zone), Fastly (by service), Netlify (by site)
       and a signed **purge webhook** for an operator's proxy or script. Each CDN driver calls its own fixed API host. A
-      trusted plugin may add a driver later through the same registry.
-    - 11.6. **The token lives with the target**, sealed with the vault, set only by `settings.update`, masked, never
-      returned, in a plugin's context or a log line, changes audited. The settings ask for the narrowest token the CDN
+      trusted plugin may add a driver later through the same registry, not in the first step.
+    - 11.6. **The token lives with the target**, sealed with the vault, set only by `settings.update`, shown masked,
+      never returned, never in a plugin's context or a log line, changes audited as `settings.update`. The settings ask for the narrowest token the CDN
       has.
     - 11.7. **Sent on the queue**: one `content-delivery.purge` job per target ([0007](0007-postgres-and-redis.md) point
       8), retried after 1, 2 and 4 minutes, through the outbound rules (https, public addresses, no redirects), at most
@@ -435,16 +441,19 @@ own addresses but not the pages that show it, and a plugin route could be cached
 
 ## Rejected alternatives
 - **A second framework for dynamic sites** (old 0014): every part, each plugin's too, written and kept twice.
-- **The frameworks' own image components**: they would re-encode media SHADE already resizes, need an allow-list per
-  site and render markup the conformance suite can't hold.
+- **The frameworks' own image components** (`next/image`, `astro:assets`, `@nuxt/image`): they would fetch and
+  re-encode media SHADE already resizes, need a remote image allow-list per site and render different markup in each
+  framework, which the conformance suite can't hold.
 - **Compiling client islands at request time** (old 0061's first plan): it needs `eval` or `new Function`;
   `compileTemplate` stays for writing a tree out as code.
 - **Four widget implementations**: four places to get ARIA wrong. One set of custom elements, checked once.
 - **Signing a deferred payload instead of sealing it** (point 8): both branches of a visitor condition stay readable.
   **Keeping it on the server by an id**: a static build has no store.
 - **A highlighter in the browser** (point 8): a tokenizer for every visitor; the server highlights once.
-- **The own-site switch** (old 0042 section 1): what it really switched off depended on whether a site answers.
-- **The site's address in three places** (old 0049): they had to agree and nothing made them.
+- **The own-site switch** (old 0042 section 1): theme, layout and redirects serve every frontend; what it really
+  switched off (preview and the site's builds) depends on whether a site answers.
+- **The site's address in three places** (`SITE_URL` on the API, the setting, `SITE_URL` on the build; old 0049): they
+  had to agree and nothing made them, so forms or sign-in failed only on the live site.
 - **Renaming the frontends' address variables**: it would break every frontend's settings. The API's own `PUBLIC_URL`
   was renamed all the same, since nothing was live.
 - **Build hooks over plain http, or following a redirect** (point 4): either can point inside the server's network.
@@ -452,7 +461,9 @@ own addresses but not the pages that show it, and a plugin route could be cached
 - **Purging paths from the paths registry** (point 11): it misses list pages, menus and footers, silently.
 - **Purging on publish, before the build** (point 11): the CDN fetches the old page again.
 - **A plugin per CDN** (point 11): a core step would need a plugin, and its token would sit in a plugin's settings.
-- **Short lifetimes instead of purging** (point 11): they don't remove an erased page or a deleted image.
+  Drivers in core follow email and payments: they are small, and their tokens need the vault.
+- **Short lifetimes instead of purging** (point 11): they hold only while the CDN keeps them, and don't remove an
+  erased page or a deleted image.
 - **Caching the content API at the edge** (point 11): it needs a token; a cached answer could reach anyone.
 - **The CDN token in the server's environment** (point 11): each client brings their own CDN account.
 
