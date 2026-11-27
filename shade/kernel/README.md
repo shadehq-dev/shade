@@ -45,9 +45,9 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   action with its classes, so a new core action fails to compile until they are decided; the actions of class `admin`
   are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14). A
   collection's classes come from its verb (publish and delete are `never-ai`; for a collection whose definition says
-  `aiDeletes`, `decide` lifts it from delete over the AI member's MCP token only, decision 0010 point 4) and its
-  definition's `classes`; a
-  plugin's from `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load without them. `CEILINGS`
+  `aiDeletes`, `decide` lifts it from delete over the AI member's MCP token, and entries' check asks that the call run
+  in the owning plugin's MCP tool, decision 0010 point 4) and its definition's `classes`; a plugin's from
+  `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load without them. `CEILINGS`
   (`kernel/permissions.ts`) is the table of what each holder may never hold; a token is checked as itself and as its
   member's role.
 - **Steps (point 4).** `CORE_STEPS` (`kernel/actions.ts`, `isStep`): `team.sign-in` (never the AI),

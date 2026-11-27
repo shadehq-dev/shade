@@ -1,3 +1,4 @@
+import { forPlugin } from '../../../../kernel/context.ts'
 import { isPluginOn } from '../../../../kernel/plugins/switch.ts'
 import { namespaceProblem } from '../../../../kernel/plugins/names.ts'
 import { registerManifestPart } from '../../../../kernel/plugins/manifest-parts.ts'
@@ -77,7 +78,10 @@ registerManifestPart({
   reset: () => pluginTools.clear(),
   register: (plugin) => {
     for (const tool of plugin.mcp?.tools ?? []) {
-      if (tool.exposure === 'safe-for-ai') pluginTools.set(tool.spec.name, { plugin: plugin.name, spec: tool.spec })
+      // Its handler runs in the context core makes for its plugin (`forPlugin`), never one the plugin can claim: what it
+      // reaches is its plugin's, which an `aiDeletes` collection's delete asks of it (decision 0010 point 4).
+      const { handler } = tool.spec
+      if (tool.exposure === 'safe-for-ai') pluginTools.set(tool.spec.name, { plugin: plugin.name, spec: { ...tool.spec, handler: (ctx, input) => handler(forPlugin(ctx, plugin.name), input) } })
     }
   }
 })

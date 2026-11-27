@@ -2,8 +2,9 @@ import { and, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import type { Action } from '../../../kernel/actions.ts'
-import type { ServiceContext } from '../../../kernel/context.ts'
-import { notFound } from '../../../kernel/errors.ts'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { forbidden, notFound } from '../../../kernel/errors.ts'
+import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { checkedLocale } from '../../settings/server/index.ts'
@@ -19,8 +20,16 @@ import { entryTrash } from './trash.sql.ts'
 
 export type Verb = 'read' | 'create' | 'update' | 'publish' | 'delete'
 export type Key = string | number
-export const can = (ctx: ServiceContext, model: Model, verb: Verb) =>
+export const can = (ctx: ServiceContext, model: Model, verb: Verb) => {
   assertCan(ctx.actor, `collections.${model.slug}.${verb}` as Action)
+  // The AI deletes only an `aiDeletes` collection's entries, over its MCP token (`decide`), and only through the tool of
+  // the plugin that owns the collection: the context core made for that plugin (`pluginOfContext`, never `ctx.plugin`),
+  // so another plugin's tool, or core's, can't go around the owner's checks (decision 0010 point 4).
+  if (verb === 'delete' && ctx.actor?.role === 'ai') {
+    const owner = installedPlugins().find(plugin => plugin.collections?.some(collection => collection.slug === model.slug))?.name ?? null
+    if (!owner || pluginOfContext(ctx) !== owner) throw forbidden({ key: 'entries.errors.aiOwnTool' }, 'Only the tool of the plugin that owns this collection deletes its entries for the AI')
+  }
+}
 export const SINGLETON_ID = 1
 
 /** The main-table key for a route id: `"1"` for singletons, a uuid otherwise. NOT_FOUND for anything else. */

@@ -54,7 +54,10 @@
       "onlyOwn": "Your role may change only the {items} you created",
       "onlyGroup": "Your role may change only the {items} of your groups, and your own",
       "singletonGroups": "{item} is a single entry: it belongs to no group",
-      "uniqueTaken": "Another {item} already uses this {field}"
+      "uniqueTaken": "Another {item} already uses this {field}",
+      "aiOwnTool": "Only the tool of the plugin that owns this collection deletes its entries for the AI",
+      "aiRestore": "Only a person restores an entry from the trash",
+      "aiPurge": "Only a person deletes an entry forever"
     },
     "values": {
       "yes": "Yes",

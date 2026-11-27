@@ -144,7 +144,9 @@ async function purgeIn(tx: DbOrTx, model: Model, key: Key): Promise<string> {
  * the trash (decision 0010 point 4): restoring it or deleting it forever stays a person's, whatever its grants say.
  */
 function refuseAi(ctx: ServiceContext, what: 'restore' | 'purge'): void {
-  if (ctx.actor?.role === 'ai') throw forbidden(`Only a person ${what === 'restore' ? 'restores an entry from the trash' : 'deletes an entry forever'}`)
+  if (ctx.actor?.role === 'ai') throw forbidden(what === 'restore'
+    ? { key: 'entries.errors.aiRestore' }
+    : { key: 'entries.errors.aiPurge' }, what === 'restore' ? 'Only a person restores an entry from the trash' : 'Only a person deletes an entry forever')
 }
 
 /** Deletes an entry in the trash forever. Permission: delete. NOT_FOUND, CONFLICT as `purgeIn`. Audit `collections.<slug>.purge`. */
