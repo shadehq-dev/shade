@@ -2,7 +2,7 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 import { describe, expect, it } from 'vitest'
 import type { NavSection } from '@shadestack/core/collections'
 import type { AdminNavEntry, SettingsGroup } from '../../../app/utils/admin-nav.ts'
-import { buildAdminNav, INBOX_SCREEN, inSettingsArea, placeOf, SETTINGS_HOME, siteLink, topBarOf, type AdminNavInput, type InboxSource } from '../../../app/utils/build-admin-nav.ts'
+import { bottomTabOf, buildAdminNav, INBOX_SCREEN, inSettingsArea, placeOf, SETTINGS_HOME, siteLink, topBarOf, type AdminNavInput, type InboxSource } from '../../../app/utils/build-admin-nav.ts'
 
 type Extra = Partial<Pick<AdminNavEntry, 'order' | 'requires' | 'orManagesTeam' | 'badge' | 'inSidebar' | 'feature' | 'keywords'>>
 const place = (to: string, extra: Extra) => ({ order: 10, label: `nav${to.replace(/\//g, '.')}`, icon: 'i-lucide-dot', to, ...extra })
@@ -350,5 +350,26 @@ describe('the admin’s search', () => {
     ])
     expect(create(allBut('collections.posts.create', 'team.manage'), ['media'])?.map(item => item.to)).toEqual(['/collections/pages/new'])
     expect(create(allBut('collections.pages.create', 'collections.posts.create', 'team.manage', 'media.upload'))).toBeUndefined()
+  })
+})
+
+describe('the phone’s bottom bar', () => {
+  const nav = buildAdminNav(input())
+
+  it('opens what the Content section holds, its collection groups with their own', () => {
+    expect(labels(nav.content)).toEqual([['Website', ['Pages', 'Posts', 'Redirects']], '«nav.media»', '«nav.ai-changes»'])
+    expect(buildAdminNav(input({ can: () => false })).content).toEqual([])
+  })
+
+  it('marks the tab of the place a screen is in: Home, the Inbox or Content under any of its screens', () => {
+    expect(bottomTabOf('/', nav)).toBe('home')
+    expect(bottomTabOf('/inbox', nav)).toBe('inbox')
+    expect(bottomTabOf('/collections/pages', nav)).toBe('content')
+    expect(bottomTabOf('/collections/pages/p1', nav)).toBe('content')
+    expect(bottomTabOf('/plugins/site-tools/redirects', nav)).toBe('content')
+    expect(bottomTabOf('/media', nav)).toBe('content')
+    // Elsewhere, no tab: the menu holds it.
+    expect(bottomTabOf('/contacts', nav)).toBeUndefined()
+    expect(bottomTabOf('/mediathing', nav)).toBeUndefined()
   })
 })

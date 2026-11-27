@@ -487,6 +487,11 @@
       "close": "Een venster of de zoekbalk sluiten",
       "then": "dan"
     },
+    "bottomBar": {
+      "label": "Hoofdmenu",
+      "search": "Zoeken",
+      "inboxCount": "Inbox, wat wacht: {count}"
+    },
     "topBar": {
       "breadcrumbs": "Waar je bent",
       "back": "Terug naar {screen}",

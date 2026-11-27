@@ -148,6 +148,47 @@ test('on a phone the menu opens from the left with the place it is in, and the a
   await expect(page.getByRole('dialog').getByTestId('settings-nav').getByRole('link', { name: 'Back to work' })).toBeVisible()
 })
 
+test('on a phone the bottom bar leads home, to the Inbox and Content, opens search and the menu, each tab big enough to tap', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  const bar = page.getByRole('navigation', { name: 'Main' })
+  await expect(bar.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  // Each tab, and each button of the top bar, is at least 44 by 44 pixels.
+  for (const target of [...await bar.getByRole('link').all(), ...await bar.getByRole('button').all(), ...await page.getByTestId('top-bar').getByRole('button').all()]) {
+    const box = (await target.boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+  }
+  // The bar covers nothing for good: scrolled to its end, the screen's last part is above it.
+  const body = page.locator('main [data-slot="body"]').first()
+  await body.evaluate(element => element.scrollTo(0, element.scrollHeight))
+  const last = (await body.locator(':scope > *').last().boundingBox())!
+  expect(last.y + last.height).toBeLessThanOrEqual((await bar.boundingBox())!.y + 1)
+
+  await bar.getByRole('link', { name: /^Inbox/ }).click()
+  await expect(page).toHaveURL(/\/inbox$/)
+  await expect(bar.getByRole('link', { name: /^Inbox/ })).toHaveAttribute('aria-current', 'page')
+
+  await bar.getByRole('button', { name: 'Content' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Content' })
+  await sheet.getByRole('link', { name: 'Media' }).click()
+  await expect(page).toHaveURL(/\/media$/)
+  await expect(sheet).toBeHidden()
+  await expect(bar.getByRole('button', { name: 'Content' })).toHaveAttribute('aria-current', 'page')
+
+  await bar.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByRole('dialog').locator('input').first()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await bar.getByRole('button', { name: 'Menu' }).click()
+  await expect(page.getByRole('dialog', { name: 'Menu' }).getByTestId('work-nav')).toBeVisible()
+})
+
+test('the bottom bar is for phones only', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  await expect(page.getByTestId('bottom-bar')).toBeHidden()
+})
+
 test('a group closed by hand stays closed after a reload, kept as a list', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')

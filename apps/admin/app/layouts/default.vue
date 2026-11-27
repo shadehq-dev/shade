@@ -77,11 +77,15 @@ const footLinks = computed(() => nav.value.foot)
 const siteUrl = useSiteLink()
 /** What is typed in search, and what the search sources found for it (usePaletteSearch), before the screens. */
 const searchTerm = ref('')
+/** Whether search is open: Ctrl+K, the search buttons, or the phone's bottom bar. */
+const searchOpen = ref(false)
 const found = usePaletteSearch(searchTerm)
 const groups = computed(() => [...found.groups.value, ...nav.value.search])
 /** Search finds screens by their name, the line beside it, and their keywords, which are not shown. */
 const searchFuse = { fuseOptions: { keys: ['label', 'suffix', 'keywords'] } }
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
+/** On a phone the menu's rows are at least 44 pixels high, an easy target for a thumb. */
+const PHONE_ROWS = { link: 'max-sm:min-h-11' }
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
 
 // Keyboard shortcuts: `g` then a letter jumps to a screen (the dashboard, and the entries that name one); `?` lists them
@@ -208,7 +212,7 @@ const openGroups = computed<string[]>({
       </template>
 
       <template #default="{ collapsed }">
-        <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
+        <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default max-sm:min-h-11" />
 
         <nav v-if="inSettings" :aria-label="t('app.nav.settingsArea')" data-testid="settings-nav">
           <UNavigationMenu
@@ -216,6 +220,7 @@ const openGroups = computed<string[]>({
             :items="settingsLinks"
             orientation="vertical"
             tooltip
+            :ui="PHONE_ROWS"
           />
         </nav>
         <template v-else>
@@ -226,6 +231,7 @@ const openGroups = computed<string[]>({
             orientation="vertical"
             tooltip
             popover
+            :ui="PHONE_ROWS"
             data-testid="work-nav"
           />
         </template>
@@ -240,6 +246,7 @@ const openGroups = computed<string[]>({
             :items="footLinks"
             orientation="vertical"
             tooltip
+            :ui="PHONE_ROWS"
             data-testid="sidebar-foot"
           />
           <UButton
@@ -253,7 +260,7 @@ const openGroups = computed<string[]>({
             color="neutral"
             variant="ghost"
             block
-            class="justify-start sm:hidden"
+            class="min-h-11 justify-start sm:hidden"
             data-testid="sidebar-view-site"
           />
           <TeamMemberMenu :collapsed="collapsed" />
@@ -262,6 +269,7 @@ const openGroups = computed<string[]>({
     </UDashboardSidebar>
 
     <UDashboardSearch
+      v-model:open="searchOpen"
       v-model:search-term="searchTerm"
       :groups="groups"
       :fuse="searchFuse"
@@ -278,17 +286,20 @@ const openGroups = computed<string[]>({
     <!-- A usage limit at 80% or 100% (decision 0004 point 15): said to those who may read the settings. -->
     <LimitsBanner />
 
-    <!-- The screen's content: the page's main landmark, where the skip link goes. -->
+    <!-- The screen's content: the page's main landmark, where the skip link goes. On a phone each panel's body ends with
+         room to scroll its last line above the bottom bar. -->
     <main
       id="main"
       ref="main"
       tabindex="-1"
-      class="flex min-w-0 flex-1 focus:outline-none"
+      class="flex min-w-0 flex-1 focus:outline-none max-sm:[&_[data-slot=body]]:pb-[calc(4.5rem+env(safe-area-inset-bottom))]"
     >
       <!-- A plugin's page is the plugin's own markup (decision 0012): its package's stylesheet applies there only. -->
       <PluginScope :plugin="pagePlugin">
         <slot />
       </PluginScope>
     </main>
+    <!-- On a phone: Home, the Inbox, Content, Search and the menu, under the thumb. -->
+    <AdminBottomBar @search="searchOpen = true" @menu="open = true" />
   </UDashboardGroup>
 </template>

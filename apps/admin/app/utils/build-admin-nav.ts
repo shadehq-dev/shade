@@ -76,6 +76,8 @@ export const ADMIN_NAV: InjectionKey<ComputedRef<AdminNav>> = Symbol('admin-nav'
 export interface AdminNav {
   /** The main sidebar: Home, each section that holds something under its name, then each plugin's work pages. */
   work: NavigationMenuItem[]
+  /** What the Content section holds (its collection groups, then its screens): the phone's Content tab. */
+  content: NavigationMenuItem[]
   /** Pinned under the main sidebar, never scrolled away: the Trash, then the Settings link when there is a settings page. */
   foot: NavigationMenuItem[]
   /** The settings area's groups, empty ones left out. */
@@ -224,9 +226,10 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const inboxRow: NavigationMenuItem[] = inbox.length
     ? [{ label: t('app.nav.sections.inbox'), icon: 'i-lucide-inbox', to: INBOX_SCREEN, ...(total ? { badge: String(total) } : {}), onSelect: input.onSelect }]
     : []
+  const content = linksIn('content')
   const sections = NAV_SECTIONS.flatMap((section) => {
     if (section === 'inbox') return inboxRow
-    const links = linksIn(section)
+    const links = section === 'content' ? content : linksIn(section)
     return links.length ? [label(t(`app.nav.sections.${section}`)), ...links] : []
   })
   const waiting: WaitingItem[] = inbox
@@ -311,7 +314,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     { id: 'create', label: t('app.search.create'), items: create }
   ].filter(group => group.items.length > 0)
 
-  return { work, foot, settingsGroups, settingsMenu, settingsHome, search, core, inbox, waiting }
+  return { work, content, foot, settingsGroups, settingsMenu, settingsHome, search, core, inbox, waiting }
 }
 
 /** Whether a path is in the settings area: its home, one of its entries' screens or under one, a plugin's settings or page. */
@@ -349,6 +352,18 @@ export function placeOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu
   walk(nav.work, undefined)
   walk(nav.settingsMenu, undefined)
   return found
+}
+
+/** A tab of the phone's bottom bar that stands for a place: Search and Menu open something instead. */
+export type BottomTab = 'home' | 'inbox' | 'content'
+
+/** The bottom bar's tab for a path: Home, the Inbox, or Content on any of its screens or under one; else none. */
+export function bottomTabOf(path: string, nav: Pick<AdminNav, 'content'>): BottomTab | undefined {
+  if (path === '/') return 'home'
+  if (path === INBOX_SCREEN || path.startsWith(`${INBOX_SCREEN}/`)) return 'inbox'
+  const links = nav.content.flatMap(item => item.children?.length ? item.children : [item])
+  const under = (to: unknown) => typeof to === 'string' && (path === to || path.startsWith(`${to.replace(/\/singleton$/, '')}/`))
+  return links.some(link => under(link.to)) ? 'content' : undefined
 }
 
 /** A screen to go back to, by its label and address. */

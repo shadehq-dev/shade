@@ -35,10 +35,12 @@ const hasInbox = computed(() => !!nav?.value.inbox.length)
 const waitingCount = computed(() => waiting.value.reduce((sum, item) => sum + item.count, 0))
 
 const siteUrl = useSiteLink()
+const PHONE_TARGETS = 'max-sm:[&_:is(button,a)]:min-h-11 max-sm:[&_:is(button,a)]:min-w-11 max-sm:[&_:is(button,a)]:justify-center'
 </script>
 
 <template>
-  <UDashboardNavbar :title="title">
+  <!-- On a phone every button here is at least 44 by 44 pixels, the screen's own actions too. -->
+  <UDashboardNavbar :title="title" :ui="{ left: PHONE_TARGETS, right: PHONE_TARGETS }" data-testid="top-bar">
     <template #leading>
       <UDashboardSidebarCollapse />
       <UButton
