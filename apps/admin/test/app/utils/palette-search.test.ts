@@ -28,7 +28,7 @@ describe('the admin’s search sources', () => {
   it('keep only a source’s items that open its own pages, at most five; a contact opens its screen', async () => {
     const items = Array.from({ length: 7 }, (_, index) => ({ id: `o${index}`, title: `Order ${index}`, to: `/plugins/ledger/orders?order=o${index}` }))
     const found = await readSearchSource(ledger, 'or', answering({ items: [{ id: 'x', title: 'Elsewhere', to: '/plugins/greeter/inbox' }, ...items] }))
-    expect(found).toHaveLength(4)
+    expect(found).toHaveLength(5)
     expect(found).not.toContainEqual(expect.objectContaining({ id: 'x' }))
 
     const contacts = searchSourcesOf([], null, [], all).find(source => source.key === 'core:contacts')!
@@ -45,7 +45,7 @@ describe('the admin’s search sources', () => {
     const slow: SearchFetch = (_url, _query, signal) => new Promise((_resolve, reject) => {
       signal.addEventListener('abort', () => reject(new Error('aborted')))
     })
-    expect(await readSearchSource(ledger, 'or', slow, 10)).toBe('late')
+    expect(await readSearchSource(ledger, 'or', slow, undefined, 10)).toBe('late')
     expect(await readSearchSource(ledger, 'or', () => Promise.reject(new Error('500')))).toBe('failed')
   })
 })
@@ -92,6 +92,31 @@ describe('reading the search sources', () => {
     await late
     expect(reader.results.value).toEqual({})
     expect(reader.pending.value).toBe(0)
+  })
+
+  it('calls a source stopped, not late, when a newer search aborts it first', async () => {
+    const stop = new AbortController()
+    const slow: SearchFetch = (_url, _query, signal) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('aborted')))
+    })
+    const answer = readSearchSource(ledger, 'or', slow, stop.signal, 1_000)
+    stop.abort()
+    expect(await answer).toBe('stopped')
+  })
+
+  it('aborts an earlier search’s requests when a newer one starts or the term changes', async () => {
+    const signals: AbortSignal[] = []
+    const reader = searchReader((_source, _q, stop) => {
+      signals.push(stop)
+      return new Promise(() => {})
+    })
+    void reader.search([ledger], 'old')
+    expect(signals[0]!.aborted).toBe(false)
+    void reader.search([ledger], 'new')
+    expect(signals[0]!.aborted).toBe(true)
+    expect(signals[1]!.aborted).toBe(false)
+    reader.clear()
+    expect(signals[1]!.aborted).toBe(true)
   })
 
   it('drops an older search that answers after a newer one', async () => {

@@ -16,7 +16,7 @@ export function usePaletteSearch(term: Ref<string>) {
   const can = useCan()
   const { t, te } = useI18n()
   const sources = computed(() => searchSourcesOf(pluginSources.value, pluginSwitch.enabled.value, pluginSwitch.offFeatures.value, action => can(action as Action)))
-  const { results, pending, search, clear } = searchReader((source, q) => readSearchSource(source, q, (url, query, signal) => $fetch<unknown>(url, { query, signal })))
+  const { results, pending, search, clear } = searchReader((source, q, stop) => readSearchSource(source, q, (url, query, signal) => $fetch<unknown>(url, { query, signal }), stop))
   watch(term, clear)
   watchDebounced(term, value => void search(sources.value, value), { debounce: SEARCH_DEBOUNCE_MS })
   const groups = computed(() => searchResultGroups(sources.value, results.value, {

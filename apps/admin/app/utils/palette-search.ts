@@ -74,12 +74,16 @@ interface ContactList {
   items?: { id: string, email: string }[]
 }
 
+/** What asking one source came to: its items, or why there are none to show. */
+export type SearchSourceAnswer = PluginSearchItem[] | 'late' | 'failed' | 'stopped'
+
 /**
  * What one source finds for `q`, at most `SEARCH_SOURCE_LIMIT`: `late` when it answers after `timeout` (left out),
- * `failed` when it answers with an error.
+ * `stopped` when `stop` aborts first (a newer search took its place), `failed` when it answers with an error.
  */
-export async function readSearchSource(source: SearchSource, q: string, fetch: SearchFetch, timeout = SEARCH_SOURCE_TIMEOUT_MS): Promise<PluginSearchItem[] | 'late' | 'failed'> {
-  const signal = AbortSignal.timeout(timeout)
+export async function readSearchSource(source: SearchSource, q: string, fetch: SearchFetch, stop?: AbortSignal, timeout = SEARCH_SOURCE_TIMEOUT_MS): Promise<SearchSourceAnswer> {
+  const late = AbortSignal.timeout(timeout)
+  const signal = stop ? AbortSignal.any([stop, late]) : late
   try {
     if (source.contacts) {
       const list = await fetch(source.url, { search: q, perPage: SEARCH_SOURCE_LIMIT }, signal) as ContactList | null
@@ -87,7 +91,8 @@ export async function readSearchSource(source: SearchSource, q: string, fetch: S
     }
     return searchItemsOf(await fetch(source.url, { q }, signal), source.plugin)
   } catch {
-    return signal.aborted ? 'late' : 'failed'
+    if (stop?.aborted) return 'stopped'
+    return late.aborted ? 'late' : 'failed'
   }
 }
 
@@ -96,33 +101,32 @@ export type SearchRead = Record<string, PluginSearchItem[] | 'failed'>
 
 /**
  * Reads every source for what is typed: each source's result is shown as soon as it answers, never waiting for a slow
- * one, and an older search that answers after a newer one is dropped. Less than `SEARCH_MIN_LENGTH` characters asks
- * nothing. `pending` counts the sources still asked.
+ * one. Each search has its own signal (`read`'s `stop`), aborted when the term changes or a newer search starts, so an
+ * older search's requests stop and nothing of it is shown. Less than `SEARCH_MIN_LENGTH` characters asks nothing.
+ * `pending` counts the sources still asked.
  */
-export function searchReader(read: (source: SearchSource, q: string) => Promise<PluginSearchItem[] | 'late' | 'failed'>) {
+export function searchReader(read: (source: SearchSource, q: string, stop: AbortSignal) => Promise<SearchSourceAnswer>) {
   const results = shallowRef<SearchRead>({})
   const pending = shallowRef(0)
-  let current = 0
-  /** What was found for an earlier term goes at once, before the new one is asked (the palette shows it unfiltered). */
+  let run = new AbortController()
+  /** What was found for an earlier term goes at once, and its requests stop, before the new one is asked (the palette shows it unfiltered). */
   function clear(): void {
-    current += 1
+    run.abort()
+    run = new AbortController()
     results.value = {}
     pending.value = 0
   }
   async function search(sources: readonly SearchSource[], term: string): Promise<void> {
-    const run = ++current
+    clear()
+    const { signal } = run
     const q = term.trim()
-    results.value = {}
-    if (q.length < SEARCH_MIN_LENGTH) {
-      pending.value = 0
-      return
-    }
+    if (q.length < SEARCH_MIN_LENGTH) return
     pending.value = sources.length
     await Promise.all(sources.map(async (source) => {
-      const found = await read(source, q)
-      if (run !== current) return
+      const found = await read(source, q, signal)
+      if (signal.aborted) return
       pending.value -= 1
-      if (found !== 'late') results.value = { ...results.value, [source.key]: found }
+      if (found !== 'late' && found !== 'stopped') results.value = { ...results.value, [source.key]: found }
     }))
   }
   return { results, pending, search, clear }

@@ -420,16 +420,22 @@ const SearchItem = z.object({
 })
 const InboxItem = SearchItem.extend({ at: z.iso.datetime({ offset: true }) })
 
-/** The items of a source's answer of the right shape whose `to` opens a page of its own (`opens`), at most `max`. */
+/**
+ * The first `max` items of a source's answer that have the right shape and a `to` that opens a page of its own
+ * (`opens`): one left out makes room for the next, and reading stops once `max` are kept.
+ */
 function itemsOf<T extends { detail?: string | undefined, to: string }>(body: unknown, schema: z.ZodType<T>, opens: (to: string) => boolean, max: number) {
   const items = (body as { items?: unknown } | null)?.items
   if (!Array.isArray(items)) return []
-  return items.slice(0, max).flatMap((item) => {
+  const kept: (Omit<T, 'detail'> & { detail?: string })[] = []
+  for (const item of items) {
+    if (kept.length === max) break
     const parsed = schema.safeParse(item)
-    if (!parsed.success || !opens(parsed.data.to)) return []
+    if (!parsed.success || !opens(parsed.data.to)) continue
     const { detail, ...rest } = parsed.data
-    return [{ ...rest, ...(detail ? { detail } : {}) }]
-  })
+    kept.push({ ...rest, ...(detail ? { detail } : {}) })
+  }
+  return kept
 }
 
 /** An admin route of core's own: one path from the admin's root, without `//`, `\`, `%` or `..`. */

@@ -255,6 +255,9 @@ describe('the admin slot (decision 0012)', () => {
     expect(searchItemsOf({ items: [{ ...item, detail: undefined }] }, 'slot-test')).toEqual([{ id: 'a', title: 'Ada', to: item.to }])
     expect(searchItemsOf({ items: [{ ...item, to: '/accounts' }, { ...item, title: '' }, { id: 'b' }] }, 'slot-test')).toEqual([])
     expect(searchItemsOf({ items: Array.from({ length: 9 }, (_, index) => ({ ...item, id: String(index) })) }, 'slot-test')).toHaveLength(5)
+    // One left out makes room for the next: five kept after three that may not show.
+    const kept = searchItemsOf({ items: [{ ...item, to: '/accounts' }, { id: 'x' }, { ...item, title: '' }, ...Array.from({ length: 7 }, (_, index) => ({ ...item, id: String(index) }))] }, 'slot-test')
+    expect(kept.map(found => found.id)).toEqual(['0', '1', '2', '3', '4'])
     expect(searchItemsOf({ items: [{ ...item, to: '/collections/pages/1' }, { ...item, to: '//evil.example' }] }, null)).toEqual([{ ...item, to: '/collections/pages/1' }])
   })
 

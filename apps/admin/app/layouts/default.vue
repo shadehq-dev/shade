@@ -79,8 +79,8 @@ const siteUrl = useSiteLink()
 const searchTerm = ref('')
 const found = usePaletteSearch(searchTerm)
 const groups = computed(() => [...found.groups.value, ...nav.value.search])
-/** Search finds screens by their keywords too, not shown. */
-const searchFuse = { fuseOptions: { keys: ['keywords'] } }
+/** Search finds screens by their name, the line beside it, and their keywords, which are not shown. */
+const searchFuse = { fuseOptions: { keys: ['label', 'suffix', 'keywords'] } }
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
 
