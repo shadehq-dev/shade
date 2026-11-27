@@ -119,7 +119,8 @@
       "dark": "Donker",
       "language": "Taal",
       "about": "Over SHADE",
-      "logout": "Uitloggen"
+      "logout": "Uitloggen",
+      "system": "Systeem"
     },
     "nav": {
       "dashboard": "Dashboard",
@@ -157,7 +158,8 @@
         "plugins": "Plug-ins",
         "records": "Registers"
       },
-      "trash": "Prullenbak"
+      "trash": "Prullenbak",
+      "menu": "Menu"
     },
     "dashboard": {
       "title": "Dashboard",
