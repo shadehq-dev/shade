@@ -44,7 +44,7 @@
       "aiCannotRevert": "AI-accounts kunnen AI-wijzigingen niet terugdraaien",
       "createdByAi": "Dit is door de AI gemaakt: verwijder het om het ongedaan te maken",
       "notLatest": "Na de AI is dit nog bewerkt: zet in plaats daarvan een eerdere versie terug vanuit de geschiedenis",
-      "mcpOnly": "MCP-tools kunnen alleen via MCP worden aangeroepen",
+      "mcpTokenRequired": "MCP-tools vragen om het MCP-token van een AI-account",
       "mcpAiOnly": "MCP-tools zijn alleen voor AI-accounts",
       "collectionNotForAi": "Deze collectie is niet beschikbaar voor AI"
     }

@@ -1,8 +1,9 @@
+import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import type { Action } from '../../../../kernel/actions.ts'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { forbidden, isShadeError, parseInput, refusedAction, refusedReason, type ShadeError } from '../../../../kernel/errors.ts'
+import { forbidden, isShadeError, parseInput, refusedAction, refusedReason, unauthorized, type ShadeError } from '../../../../kernel/errors.ts'
 import { assertCan } from '../../../../kernel/permissions.ts'
 import { recordError, recordPermissionRefusal } from '../../../errors/server/index.ts'
 import type { McpToolSpec } from './spec.ts'
@@ -60,7 +61,35 @@ function errorText(error: ShadeError): string {
 }
 
 /**
- * Runs one tool call with every check; never throws, so a failing tool cannot break the transport. Like the API's
+ * Refuses everyone but an AI team member calling with its MCP token: an AI context without one gets nothing. An `mcp`
+ * token is resolved on /api/mcp only (`TOKEN_PRESETS`), so it also means the call came over MCP.
+ */
+function assertMcpToken(actor: Actor | null): asserts actor is Actor {
+  if (actor?.token?.kind === 'mcp' && actor.role === 'ai') return
+  if (!actor?.token) throw unauthorized({ key: 'ai.errors.mcpTokenRequired' }, 'MCP tools need an AI team member\'s MCP token')
+  throw forbidden({ key: 'ai.errors.mcpAiOnly' }, 'MCP tools are only available to AI team members')
+}
+
+/**
+ * One MCP tool call, with every check (decision 0010 point 15): the caller's MCP token first, then the input parsed
+ * again with the spec's schema (the SDK's parsing is a convenience, the spec's schema is the contract), the action
+ * allowed over MCP and `assertCan`, then the handler. Throws what it refuses; `callTool` turns that into a result.
+ */
+export async function runMcpTool(ctx: ServiceContext, spec: McpToolSpec, args: unknown): Promise<unknown> {
+  assertMcpToken(ctx.actor)
+  const input = parseInput(spec.input, args ?? {})
+  const action: Action = typeof spec.action === 'function' ? spec.action(input) : spec.action
+  if (isForbidden(action) || (typeof spec.action === 'function' && !isAllowedComputed(action))) {
+    // Reaching this means a tool definition is wrong, not that the model misbehaved.
+    log.error(`tool "${spec.name}" computed forbidden action "${action}"`)
+    throw forbidden(`"${action}" is never allowed over MCP`)
+  }
+  assertCan(ctx.actor, action)
+  return spec.handler(ctx, input)
+}
+
+/**
+ * Runs one tool call with every check (`runMcpTool`); never throws, so a failing tool cannot break the transport. Like the API's
  * `onError` (decision 0018), neither waited for: a permission refusal is counted for the ai user (the surge alert),
  * anything that is not a ShadeError is recorded in the error log (`source: 'api'`, `scope: 'mcp:<tool>'`).
  */
@@ -68,22 +97,9 @@ async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, ar
   let ctx: ServiceContext | undefined
   try {
     ctx = await contextFactory()
-    // Parsed again here: the SDK's parsing is a convenience, the spec's schema is the contract.
-    const input = parseInput(spec.input, args ?? {})
-    const action: Action = typeof spec.action === 'function' ? spec.action(input) : spec.action
-
-    // Defence in depth: the HTTP route already checks the token and role, but this server must stay safe
-    // whoever calls it.
-    if (ctx.via !== 'mcp') throw forbidden({ key: 'ai.errors.mcpOnly' }, 'MCP tools can only be called over MCP')
-    if (ctx.actor?.role !== 'ai') throw forbidden({ key: 'ai.errors.mcpAiOnly' }, 'MCP tools are only available to AI team members')
-    if (isForbidden(action) || (typeof spec.action === 'function' && !isAllowedComputed(action))) {
-      // Reaching this means a tool definition is wrong, not that the model misbehaved.
-      log.error(`tool "${spec.name}" computed forbidden action "${action}"`)
-      throw forbidden(`"${action}" is never allowed over MCP`)
-    }
-    assertCan(ctx.actor, action)
-
-    const result = await spec.handler(ctx, input)
+    // Defence in depth: the HTTP route already checks the token and role, but this server must stay safe whoever
+    // calls it.
+    const result = await runMcpTool(ctx, spec, args)
     return { content: [{ type: 'text', text: JSON.stringify(result ?? null) }] }
   } catch (error) {
     if (isShadeError(error)) {
@@ -102,9 +118,9 @@ async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, ar
  * Creates an MCP server exposing exactly `options.tools` (default `MCP_TOOLS`) — nothing else
  * (no resources, no prompts).
  *
- * Per call: build the context, re-parse the input with the spec's schema, compute the action, refuse unless
- * `ctx.via === 'mcp'`, the actor is an ai user and the action is allowed over MCP, then `assertCan` and run the
- * handler. ShadeErrors become `isError` results the model can read and correct; anything else is a generic
+ * Per call: build the context, refuse unless the actor is an AI team member with its MCP token, re-parse the input with
+ * the spec's schema, compute the action, refuse unless it is allowed over MCP, then `assertCan` and run the handler
+ * (`runMcpTool`). ShadeErrors become `isError` results the model can read and correct; anything else is a generic
  * "Internal error". Rate limiting and the request size limit belong to the HTTP route; the arguments' element count
  * is limited here (`MCP_MAX_TOOL_INPUT_ELEMENTS`).
  */

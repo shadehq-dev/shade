@@ -166,7 +166,7 @@ describe('MCP tools (runtime)', () => {
     rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
-  const mcp = () => context({ id: ai.id, role: 'ai', name: ai.name }, 'mcp')
+  const mcp = () => context({ id: ai.id, role: 'ai', name: ai.name, token: { kind: 'mcp', actions: [] } }, 'mcp')
 
   /** Calls a handler the way the server does: input parsed with the tool's schema first. */
   const call = <I extends z.ZodObject>(tool: McpToolSpec<I>, input: z.input<I>, ctx = mcp()) =>
@@ -375,11 +375,19 @@ describe('MCP tools (runtime)', () => {
       expect(await test.db.select().from(tables.errorLog)).toEqual([])
     })
 
-    it('refuses every tool for non-ai actors, even admins, and outside MCP', async () => {
-      contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'mcp')
+    it('refuses every tool to anyone but an AI team member with its MCP token: an AI context without one gets nothing', async () => {
+      contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI', token: { kind: 'mcp', actions: [] } }, 'mcp')
       expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only available to AI team members/)
-      contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name }, 'api')
-      expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only be called over MCP/)
+      contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'mcp')
+      expect((await callTool('list_collections')).content[0]!.text).toMatch(/^UNAUTHORIZED: .*MCP token/)
+      // The AI team member signed in some other way, or its context made by hand: no token, nothing.
+      for (const via of ['mcp', 'admin', 'api'] as const) {
+        contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name }, via)
+        expect((await callTool('list_collections')).content[0]!.text, via).toMatch(/^UNAUTHORIZED: .*MCP token/)
+      }
+      // Another kind of token of the AI team member: refused too.
+      contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name, token: { kind: 'data', actions: [] } }, 'mcp')
+      expect((await callTool('list_collections')).content[0]!.text).toMatch(/^FORBIDDEN: .*only available to AI team members/)
     })
 
     it('returns FORBIDDEN when the ai role lacks the action, and validation issues as text', async () => {

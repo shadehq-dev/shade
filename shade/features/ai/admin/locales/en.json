@@ -44,7 +44,7 @@
       "aiCannotRevert": "AI team members cannot revert AI changes",
       "createdByAi": "This was created by the AI: delete it to undo it",
       "notLatest": "This change was edited after the AI made it: restore an earlier version from its history instead",
-      "mcpOnly": "MCP tools can only be called over MCP",
+      "mcpTokenRequired": "MCP tools need an AI team member's MCP token",
       "mcpAiOnly": "MCP tools are only available to AI team members",
       "collectionNotForAi": "This collection is not available to AI"
     }

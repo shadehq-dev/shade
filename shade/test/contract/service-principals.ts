@@ -16,9 +16,10 @@ import type { CoreStep } from '../../kernel/actions.ts'
  * - `account`: an account, passed beside the context: abilities, never actions (decision 0010 point 27).
  * - `console`: the console only (`via: 'cli'`).
  * - `system`: core's own work only.
+ * - `mcp-token`: an AI team member calling with its MCP token, nothing else (an AI context without one gets nothing).
  */
 
-export type PrincipalRule = { step: CoreStep } | 'signed-in' | 'in-person' | 'team-member' | 'no-token' | 'own-plugin' | 'account' | 'console' | 'system'
+export type PrincipalRule = { step: CoreStep } | 'signed-in' | 'in-person' | 'team-member' | 'no-token' | 'own-plugin' | 'account' | 'console' | 'system' | 'mcp-token'
 
 export interface BeyondDecide {
   rules: readonly PrincipalRule[]
@@ -84,6 +85,7 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   resetDashboardLayout: DASHBOARD,
   revertAiChange: beyond('undoing an AI change is a person\'s decision (decision 0010 point 15)', { step: 'ai.changes.revert' }),
   revokePluginApproval: APPROVAL,
+  runMcpTool: beyond('MCP tools are for an AI team member, through its MCP token only (decision 0010 point 15)', 'mcp-token'),
   saveDashboardLayout: DASHBOARD,
   setOwnLocale: IN_PERSON,
   startContentExport: CONSOLE,

@@ -13,8 +13,9 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   - `tools.ts`: the core tools, `MCP_TOOLS`, `MCP_ALLOWED_ACTIONS` (derived), `MCP_COLLECTION_VERBS`,
     `isMcpForbidden`; `editDraft` is the shared load-edit-save for page tools.
   - `collection-tools.ts`: the generic collection tools and `aiCollection` (the `ai` option check).
-  - `server.ts`: `createMcpServer` (refuses forbidden actions and duplicate names at creation; per-call checks;
-    `readOnlyHint` from `readOnly`, `destructiveHint` from `destructive`); `http.ts`: `handleMcpHttpRequest`.
+  - `server.ts`: `createMcpServer` (refuses forbidden actions and duplicate names at creation; `readOnlyHint` from
+    `readOnly`, `destructiveHint` from `destructive`), and `runMcpTool`, one tool call with every check, which the
+    server runs for each call; `http.ts`: `handleMcpHttpRequest`.
 - `shade/features/ai/server/ai-changes.ts`: `listAiChanges` (versions of every collection the reader may read that
   an AI account wrote, as entries recorded when saving them (`writtenByAi`, table `entry_ai_versions`); `pendingOnly`,
   `collection`, `entryId`, `previousVersionId`) and `revertAiChange` (restores the version before, through the collection service, based on the
@@ -69,6 +70,9 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
 - `tools.test.ts` also: an entry's text and an image's alt text read and written in English.
 - `apps/api/test/http/middleware/auth.test.ts`: an mcp token of a user who is not an AI user, and a read token,
   are refused at `/api/mcp` (401).
+- `tools.test.ts`: every tool refused to an AI context without its MCP token (over MCP or not), to another kind of the
+  AI member's token, and to an admin; `shade/test/contract/service-access.test.ts` holds `runMcpTool` to its named
+  rule, `mcp-token` (`service-principals.ts`), against every principal and token kind.
 
 What reviews and releases do for people's changes is the editorial plugin's (`shade-plugin-editorial`); see
 [Publishing and preview](../content-delivery/README.md).
@@ -93,8 +97,10 @@ Facts the guide used to give, kept here for developers.
   the collection's own update action (`collections.<slug>.update`).
 - The MCP endpoint `/api/mcp` (GET and POST) uses Streamable HTTP in stateless mode: a fresh server per request, no
   session kept. It needs `Authorization: Bearer shd_…` with a token of kind `mcp` of an active `ai` user, otherwise
-  401; the route checks the role again (403). Each tool call is checked again in the server (context `via: mcp`, actor
-  an `ai` user, the action allowed over MCP and granted) and its input re-parsed with the tool's schema. ShadeErrors
+  401; the route checks the role again (403). Each tool call is checked again in the server (`runMcpTool`): an `ai`
+  user with its MCP token, or nothing (an AI context without a token is UNAUTHORIZED, an MCP token of anyone else
+  FORBIDDEN; an `mcp` token resolves on `/api/mcp` only, so it also means the call came over MCP), then the input
+  re-parsed with the tool's schema and the action allowed over MCP and granted. ShadeErrors
   come back as `CODE: message` plus each validation issue; anything else is "Internal error" (no stack traces). The
   rate limit (120 a minute per token) is counted after the token check, per request, and a request carries one
   message (a JSON-RPC batch of several is VALIDATION); the usual JSON body size limit applies. Page
