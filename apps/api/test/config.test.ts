@@ -215,7 +215,7 @@ describe('an empty value is unset, so a variable\'s default applies', () => {
 
   // A Coolify deployment sets every `${NAME:-default}` of the compose file to '' until someone fills it in.
   it('gives a variable with a default its default when it is empty', () => {
-    const config = loadConfig({ ...SET, PORT: '', HOST: '', KEEP_ALIVE_TIMEOUT_MS: '', SHADE_API_ROLE: '', REDIS_PREFIX: '', SHADE_BACKUP_CRON: '', SHADE_BACKUP_PG_DUMP: '', OTEL_SERVICE_NAME: '', QUEUE_RETRY_WAIT_MS: '' })
+    const config = loadConfig({ ...SET, PORT: '', HOST: '', KEEP_ALIVE_TIMEOUT_MS: '', SHADE_API_ROLE: '', REDIS_PREFIX: '', SHADE_BACKUP_CRON: '', SHADE_BACKUP_PG_DUMP: '', OTEL_SERVICE_NAME: '', QUEUE_RETRY_WAIT_MS: '', SHADE_BACKUP_BEFORE_MIGRATE: '' })
     expect(config.PORT).toBe(4000)
     expect(config.HOST).toBe('0.0.0.0')
     expect(config.KEEP_ALIVE_TIMEOUT_MS).toBe(125_000)
@@ -225,6 +225,8 @@ describe('an empty value is unset, so a variable\'s default applies', () => {
     expect(config.SHADE_BACKUP_PG_DUMP).toBe('pg_dump')
     expect(config.OTEL_SERVICE_NAME).toBe('shade')
     expect(config.QUEUE_RETRY_WAIT_MS).toBeUndefined()
+    // A switch takes its default too, not off: an empty SHADE_BACKUP_BEFORE_MIGRATE still backs up before migrating.
+    expect(config.SHADE_BACKUP_BEFORE_MIGRATE).toBe(true)
   })
 
   it('still refuses a required variable that is empty', () => {

@@ -7,7 +7,7 @@ import * as z from 'zod'
 import { servedFolderProblem } from './env-file.ts'
 import { securityContacts } from './http/security-txt.ts'
 
-const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
+const bool = z.enum(['true', 'false', '1', '0']).transform(value => value === 'true' || value === '1')
 /** A usage limit (decision 0004 point 15): a whole number from 1, or empty for none. Said to the operator at start, in English. */
 const LIMIT_INVALID = 'A limit is a whole number from 1, or empty for none'
 const limit = z.string().default('').transform((value, context) => {
