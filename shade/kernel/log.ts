@@ -143,13 +143,13 @@ function readable(line: Record<string, unknown>): string {
   return tail ? `${head} ${tail}` : head
 }
 
-function write(level: LogLevel, message: string, fields: LogFields | undefined, plugin: string | undefined): void {
+function write(level: LogLevel, message: string, fields: LogFields | undefined, plugin: string | undefined, options: { export?: boolean } = {}): void {
   if (LEVELS[level] < LEVELS[settings.level]) return
   try {
     const line = record(level, message, fields, plugin)
     settings.write(settings.format === 'text' ? readable(line) : JSON.stringify(line), level === 'warn' || level === 'error' ? 'stderr' : 'stdout')
     // Also over OTLP when an exporter is set; the record gets the active span's ids there (decision 0018 point 11.3).
-    if (isTracing()) {
+    if (isTracing() && options.export !== false) {
       const { time: _time, level: _level, msg, role: _role, version: _version, traceId: _traceId, spanId: _spanId, ...attributes } = line
       exportLog(level, String(msg), attributes)
     }
@@ -170,3 +170,11 @@ export function loggerFor(plugin?: string): Logger {
 
 /** SHADE's own logger: core's and the API's lines, with no plugin. */
 export const log: Logger = loggerFor()
+
+/**
+ * A line for the container's own log only, never exported over OTLP: what proves its reader runs the server (the
+ * owner's setup code, decision 0009 point 2). Written at `warn`, so a level set higher than `info` still shows it.
+ */
+export function logHereOnly(message: string): void {
+  write('warn', message, undefined, undefined, { export: false })
+}

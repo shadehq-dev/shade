@@ -113,6 +113,18 @@ export const CreateTeamMemberInput = z.object({
 })
 export type CreateTeamMemberInput = z.infer<typeof CreateTeamMemberInput>
 
+/**
+ * The owner's account on a fresh instance's first visit: the one-time code from the startup log, then the first
+ * admin's name, address and password. Spaces and dashes in the code are left out, and it is read in capitals.
+ */
+export const OwnerSetupInput = z.object({
+  code: z.string().max(64).transform(value => value.replace(/[\s-]/g, '').toUpperCase()).pipe(z.string().min(1)),
+  email: Email,
+  name: TeamMemberName,
+  password: Password
+})
+export type OwnerSetupInput = z.input<typeof OwnerSetupInput>
+
 export const UpdateTeamMemberInput = z.object({
   email: Email.optional(),
   name: TeamMemberName.optional(),

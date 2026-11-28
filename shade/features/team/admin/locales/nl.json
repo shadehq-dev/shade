@@ -398,7 +398,9 @@
       "signInThroughProvider": "Meld je aan met het account van je organisatie",
       "inviteThroughProvider": "Redacteuren melden zich aan met het account van hun organisatie: voeg ze toe zonder uitnodiging",
       "providerNotFound": "Deze manier van aanmelden is niet ingesteld",
-      "idTokenRefused": "Aanmelden met een ID-token is niet toegestaan"
+      "idTokenRefused": "Aanmelden met een ID-token is niet toegestaan",
+      "ownerCodeWrong": "De code klopt niet of is verlopen. Na een herstart van de server staat er een nieuwe in het log.",
+      "ownerNeedsCache": "Voor het account van de eigenaar is Redis nodig, en dat is nu niet bereikbaar. Probeer het zo opnieuw."
     },
     "groups": {
       "tab": "Groepen",
@@ -457,6 +459,16 @@
       "editors": "Redacteuren",
       "required": "Alleen via een provider aanmelden; beheerders kunnen nog een wachtwoord gebruiken",
       "optional": "Kiezen tussen een provider en een wachtwoord"
+    },
+    "owner": {
+      "title": "Account van de eigenaar aanmaken",
+      "intro": "Er heeft hier nog niemand een account. De eigenaar is de eerste beheerder en nodigt daarna de rest van het team uit.",
+      "code": "Installatiecode",
+      "codeHelp": "Staat in het opstartlog van de server. Hij werkt één keer, een uur lang; na een herstart van de server staat er een nieuwe.",
+      "password": "Wachtwoord",
+      "submit": "Account van de eigenaar aanmaken",
+      "secureTitle": "Je account is klaar. Voeg nu een tweede factor toe.",
+      "secureText": "Zet hieronder tweestapsverificatie aan of voeg een passkey toe. Plugins goedkeuren, back-ups downloaden en gegevens exporteren vragen erom, en hij beschermt je account als het wachtwoord uitlekt."
     }
   }
 }

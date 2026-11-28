@@ -3,7 +3,7 @@ import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What counts toward the team members limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { programActor } from '../../../kernel/actor.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember, type TeamOidcSettings } from '../shared/auth.ts'
 import type { Paginated } from '../../../kernel/common.ts'
@@ -32,6 +32,7 @@ import { endPasskeyAddition, PASSKEY_ADDITION_MS } from './passkey-addition.ts'
 import type { TeamOidcOptions } from './auth-common.ts'
 import { teamRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertGives, assertManages, scopeMeta, teamScopeOf } from './scope.ts'
+import { TEAM_CREATION_LOCK } from './owner-setup.ts'
 
 /** API tokens record `last_used_at` at most this often. */
 const TOKEN_TOUCH_INTERVAL_MS = 60_000
@@ -581,6 +582,9 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   let teamMember: TeamMember
   try {
     teamMember = await ctx.db.transaction(async (tx) => {
+      // The owner's first visit checks under this lock that nobody exists (owner-setup.ts): take it here too, so a
+      // `create-admin` at that moment waits for it, or it for this one, and never makes a second first admin.
+      await advisoryLock(tx, TEAM_CREATION_LOCK)
       if (customRole) await checkCustomRole(tx, role, customRole)
       // The instance's limits (decision 0004 point 15): one more active team member, and the database.
       await assertRoom(tx, 'team-members')

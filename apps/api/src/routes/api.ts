@@ -80,6 +80,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Signing in and the editor's own account.
   personal.post('/auth/login', auth.login)
     .post('/auth/two-factor', auth.twoFactor)
+    // The owner's account, only while no team member exists and only on the admin's own address.
+    .get('/auth/owner-setup', auth.ownerSetup)
+    .post('/auth/owner-setup', auth.createOwnerAccount)
     .post('/auth/forgot-password', auth.forgotPassword)
     .post('/auth/reset-password', auth.resetPassword)
     .post('/auth/confirm-email', auth.confirmEmail)

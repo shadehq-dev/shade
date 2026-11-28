@@ -4,11 +4,14 @@ import {
   changePassword,
   confirmEmailChange,
   confirmTwoFactor,
+  createOwner,
   disableTwoFactor,
   getCurrentTeamMember,
   handleTeamAuth,
   log,
+  notFound,
   oidcSignInFailed,
+  ownerSetupOpen,
   PUBLIC_AUTH_PATHS,
   setOwnLocale,
   requestEmailChange,
@@ -22,7 +25,7 @@ import {
   verifyTwoFactor
 } from '@shadestack/core/services'
 import { LIMITS } from '../limits.ts'
-import { ChangePasswordInput, ConfirmEmailChangeInput, ForgotPasswordInput, LoginInput, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TwoFactorCodeInput, UpdateOwnProfileInput } from '@shadestack/core/schema'
+import { ChangePasswordInput, ConfirmEmailChangeInput, ForgotPasswordInput, LoginInput, OwnerSetupInput, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TwoFactorCodeInput, UpdateOwnProfileInput } from '@shadestack/core/schema'
 import type { Next } from 'hono'
 import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
@@ -69,6 +72,38 @@ export async function twoFactor(c: Ctx) {
   const input = await body(c, TwoFactorCodeInput)
   await signInLimit(c, 'auth.two-factor')
   const result = await verifyTwoFactor(c.var.ctx, await c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
+  forwardAuthHeaders(c, result.headers)
+  return c.json(result.value)
+}
+
+/**
+ * The owner's account on a fresh instance (decision 0009 point 2): answered only on the admin's own address (never the
+ * API's when the admin has one of its own, and never on the public container role, which has no team routes), and
+ * only while no team member exists. Otherwise NOT_FOUND, as if the route did not exist.
+ */
+async function assertOwnerSetupHere(c: Ctx): Promise<void> {
+  const admin = new URL(c.var.runtime.config.adminUrl).host
+  if (new URL(c.req.url).host !== admin || !await ownerSetupOpen(c.var.ctx.db)) throw notFound({ key: 'common.errors.notFound' }, 'Not found')
+}
+
+/** Whether the admin shows "Create the owner account" instead of signing in: `{ open: true }`, or NOT_FOUND. */
+export async function ownerSetup(c: Ctx) {
+  await assertOwnerSetupHere(c)
+  return c.json({ open: true })
+}
+
+/**
+ * Makes the owner with the code from the startup log, then signs them in (they set up two-factor or a passkey next).
+ * Limited per IP like signing in; a wrong code is audited as a failed sign-in.
+ */
+export async function createOwnerAccount(c: Ctx) {
+  // Gone first: once the owner exists, nothing about this route answers but 404.
+  await assertOwnerSetupHere(c)
+  const input = await body(c, OwnerSetupInput)
+  await signInLimit(c, 'auth.owner-setup')
+  const { ip } = requestMeta(c)
+  await createOwner(c.var.ctx, input, { ip })
+  const result = await signIn(c.var.ctx, await c.var.runtime.auth, { email: input.email, password: input.password }, c.req.raw.headers, { ip })
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
 }

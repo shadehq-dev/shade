@@ -8,7 +8,7 @@
 export { type Action, type ActionRegistry } from '../kernel/actions.ts'
 export { AuditQuery } from '../features/audit/shared/audit.ts'
 // The team: sign-in, members, roles, groups.
-export { ChangePasswordInput, ConfirmEmailChangeInput, CreateApiTokenInput, CreateTeamMemberInput, CurrentTeamMember, ForgotPasswordInput, LoginInput, Password, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TeamListQuery, TwoFactorCodeInput, UpdateOwnProfileInput, UpdateTeamMemberInput } from '../features/team/shared/auth.ts'
+export { ChangePasswordInput, ConfirmEmailChangeInput, CreateApiTokenInput, CreateTeamMemberInput, CurrentTeamMember, ForgotPasswordInput, LoginInput, OwnerSetupInput, Password, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TeamListQuery, TwoFactorCodeInput, UpdateOwnProfileInput, UpdateTeamMemberInput } from '../features/team/shared/auth.ts'
 export { CreateCustomRoleInput, UpdateCustomRoleInput } from '../features/team/shared/roles.ts'
 export { CreateTeamGroupInput, UpdateTeamGroupInput } from '../features/team/shared/groups.ts'
 export { ConfirmTakeDataInput, TakeDataInput, type TakeDataFactors, type TakeDataResult } from '../features/team/shared/take-data.ts'

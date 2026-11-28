@@ -398,7 +398,9 @@
       "signInThroughProvider": "Sign in through your organisation's account",
       "inviteThroughProvider": "Editors sign in through your organisation's account: add them without an invitation",
       "providerNotFound": "This sign-in option is not set up",
-      "idTokenRefused": "Signing in with an ID token is not allowed"
+      "idTokenRefused": "Signing in with an ID token is not allowed",
+      "ownerCodeWrong": "The code is wrong or has expired. Restarting the server prints a new one.",
+      "ownerNeedsCache": "Creating the owner account needs Redis, which is not reachable just now. Try again in a moment."
     },
     "groups": {
       "tab": "Groups",
@@ -457,6 +459,16 @@
       "editors": "Editors",
       "required": "Sign in only through a provider; admins can still use a password",
       "optional": "Choose a provider or a password"
+    },
+    "owner": {
+      "title": "Create the owner account",
+      "intro": "Nobody has an account here yet. The owner is the first admin, and can invite the rest of the team afterwards.",
+      "code": "Setup code",
+      "codeHelp": "Printed in the server’s startup log. It works once, for an hour; restarting the server prints a new one.",
+      "password": "Password",
+      "submit": "Create the owner account",
+      "secureTitle": "Your account is ready. Now add a second factor.",
+      "secureText": "Turn on two-factor or add a passkey below. Approving plugins, downloading backups and exporting data ask for one, and it keeps your account safe if the password leaks."
     }
   }
 }
