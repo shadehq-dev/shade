@@ -115,10 +115,11 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   exists, every admin container prints a one-time code in its own log at start (`issueOwnerSetupCode`, called by
   `printOwnerSetupCode` in `apps/api/src/bootstrap/start.ts`; written with the kernel's `logHereOnly`, never exported over
   OTLP). Redis keeps its SHA-256 for `OWNER_CODE_MS` (an hour); `createOwner` looks at it before hashing the password,
-  then takes `team:owner-setup`'s advisory lock, checks no team member exists, takes the code (GETDEL) and makes the
+  then takes the advisory lock `TEAM_CREATION_LOCK` (which `createTeamMember` takes too), checks no team member exists, takes the code (GETDEL) and makes the
   admin with the password, audited as `team.manage` with `ownerSetup: true`. A wrong, used or expired code is audited as
   `team.login-failed` (method `owner-code`). The routes `GET` and `POST /api/auth/owner-setup` (`createOwnerAccount` in
-  `apps/api/src/http/controllers/auth.ts`) answer only on the admin's own host and only while `ownerSetupOpen`, else 404;
+  `apps/api/src/http/controllers/auth.ts`) answer only to requests addressed to the admin's own host (the client's `Host`: a filter, the code is the guard) and
+  only while `ownerSetupOpen`, else 404; without the cache `createOwner` refuses with UNAVAILABLE;
   the POST is limited per IP as signing in is (`auth.owner-setup`) and signs the owner in. The admin's page is
   `admin/pages/create-owner.vue`: the sign-in page leads there while the route is open, and it leads to My profile with
   a note to set up two-factor or a passkey (`?secure=owner`).

@@ -399,7 +399,8 @@
       "inviteThroughProvider": "Redacteuren melden zich aan met het account van hun organisatie: voeg ze toe zonder uitnodiging",
       "providerNotFound": "Deze manier van aanmelden is niet ingesteld",
       "idTokenRefused": "Aanmelden met een ID-token is niet toegestaan",
-      "ownerCodeWrong": "De code klopt niet of is verlopen. Na een herstart van de server staat er een nieuwe in het log."
+      "ownerCodeWrong": "De code klopt niet of is verlopen. Na een herstart van de server staat er een nieuwe in het log.",
+      "ownerNeedsCache": "Voor het account van de eigenaar is Redis nodig, en dat is nu niet bereikbaar. Probeer het zo opnieuw."
     },
     "groups": {
       "tab": "Groepen",

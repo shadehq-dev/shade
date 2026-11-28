@@ -66,6 +66,16 @@ describe('the owner\'s account through the API', () => {
     expect((await test.db.$client`select count(*)::int as n from team_members`)[0]!.n).toBe(0)
   })
 
+  it('takes a spoofed Host past the address filter, where the code is still the guard', async () => {
+    await issue()
+    // The host check reads what the client sent: naming the admin's host from anywhere gets past it.
+    const spoofed = { origin: ADMIN, host: new URL(ADMIN).host }
+    expect((await app().request(`${ADMIN}/api/auth/owner-setup`, { headers: { host: new URL(ADMIN).host } })).status).toBe(200)
+    expect((await postJson(app(), `${ADMIN}/api/auth/owner-setup`, owner('AAAA-BBBB-CCCC'), spoofed)).status).toBe(401)
+    expect((await postJson(app(), `${ADMIN}/api/auth/owner-setup`, { ...owner('AAAA-BBBB-CCCC'), code: '' }, spoofed)).status).toBe(422)
+    expect((await test.db.$client`select count(*)::int as n from team_members`)[0]!.n).toBe(0)
+  })
+
   it('prints the code once in the startup log, never over OTLP, in an answer or in another log line', async () => {
     const otel = inMemoryOtel()
     const captured = captureLog()

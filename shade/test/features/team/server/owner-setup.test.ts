@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
+import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { teamMembers } from '../../../../kernel/identity/identity.sql.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -12,7 +13,7 @@ import { createVault } from '../../../../kernel/vault.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
-import { createOwner, issueOwnerSetupCode, OWNER_CODE_MS, ownerSetupOpen } from '../../../../features/team/server/owner-setup.ts'
+import { createOwner, issueOwnerSetupCode, OWNER_CODE_MS, ownerSetupOpen, TEAM_CREATION_LOCK } from '../../../../features/team/server/owner-setup.ts'
 import { createTeamMember, signIn } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 
@@ -99,6 +100,38 @@ describe('the owner\'s account on the first visit', () => {
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
     expect(results.find(result => result.status === 'rejected')).toMatchObject({ reason: expect.objectContaining({ code: 'NOT_FOUND' }) })
     expect(await admins()).toBe(1)
+  })
+
+  it('makes create-admin wait while the owner is being made, so it never adds a second first admin unseen', async () => {
+    const system = { ...context(), actor: { id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'CLI' } }
+    let settled = false
+    let creating: Promise<unknown> = Promise.resolve()
+    // Holding the lock as the owner's transaction does: the console's team member waits for it.
+    await test.db.transaction(async (tx) => {
+      await advisoryLock(tx, TEAM_CREATION_LOCK)
+      creating = createTeamMember(system, { email: 'ann@example.org', name: 'Ann', role: 'admin', password: PASSWORD }).finally(() => {
+        settled = true
+      })
+      await new Promise(resolve => setTimeout(resolve, 300))
+      expect(settled).toBe(false)
+    })
+    await creating
+    // Made after the lock was let go, so the owner's step sees it and is gone.
+    await expect(createOwner(context(), owner(await issue().then(code => code ?? 'AAAA-BBBB-CCCC')))).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(await admins()).toBe(1)
+  })
+
+  it('leaves an earlier code to its hour when a restart prints a new one: each admin container prints its own', async () => {
+    const earlier = await issue()
+    await issue()
+    await clock.advance(OWNER_CODE_MS / 2)
+    await expect(createOwner(context(), owner(earlier))).resolves.toMatchObject({ email: 'owner@example.org' })
+  })
+
+  it('refuses with UNAVAILABLE, not a crash, when the cache is not there', async () => {
+    const code = await issue()
+    await expect(createOwner({ ...context(), cache: undefined }, owner(code))).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'team.errors.ownerNeedsCache' })
+    expect(await admins()).toBe(0)
   })
 
   it('keeps the code nowhere but its hash in the cache: not in any table, not as a cache key', async () => {

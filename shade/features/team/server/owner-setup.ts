@@ -2,7 +2,7 @@ import { createHash, randomInt } from 'node:crypto'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
-import { notFound, parseInput, unauthorized } from '../../../kernel/errors.ts'
+import { notFound, parseInput, serviceUnavailable, unauthorized } from '../../../kernel/errors.ts'
 import { hashPassword } from '../../../kernel/passwords.ts'
 import type { Cache } from '../../../kernel/ports.ts'
 import { isUniqueViolation } from '../../../kernel/service-helpers.ts'
@@ -19,13 +19,22 @@ import { storePasswordHash } from './auth-store.ts'
  * Creating the owner locks, then checks under the lock that no team member exists, so two submits never make two.
  */
 
-/** How long a printed code works. A restart prints a new one. */
+/**
+ * How long a printed code works. A restart prints a new one and leaves the earlier ones to their hour: with several
+ * admin containers each printing its own, cancelling on start would cancel a sibling's code.
+ */
 export const OWNER_CODE_MS = 60 * 60_000
 
 /** Crockford's base32: no I, L, O or U, so a code read off a log is typed without guessing. */
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 /** Twelve characters: 60 bits, against a guesser held to ten tries a quarter hour. */
 const CODE_LENGTH = 12
+
+/**
+ * The lock every way of making a team member takes (`createTeamMember` too, so `create-admin` and the admin's Team
+ * screen), so the owner's check that no team member exists never misses one being made at that moment.
+ */
+export const TEAM_CREATION_LOCK = 'team:owner-setup'
 
 const keyOf = (code: string) => `owner-setup:${createHash('sha256').update(code).digest('hex')}`
 
@@ -58,7 +67,7 @@ export async function issueOwnerSetupCode(ports: { db: DbOrTx, cache: Cache }): 
  */
 export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, request: { ip?: string | null } = {}): Promise<{ id: string, email: string }> {
   const { code, email, name, password } = parseInput(OwnerSetupInput, input)
-  if (!ctx.cache) throw new Error('Creating the owner needs the cache, where the startup code is kept')
+  if (!ctx.cache) throw serviceUnavailable({ key: 'team.errors.ownerNeedsCache' }, 'Creating the owner needs the cache (Redis), where the startup code is kept')
   const cache = ctx.cache
   if (!await ownerSetupOpen(ctx.db)) throw gone()
   // Looked at first, so a guess costs no password hash; taken for good under the lock below.
@@ -72,7 +81,7 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
   let owner: { id: string, email: string }
   try {
     owner = await ctx.db.transaction(async (tx) => {
-      await advisoryLock(tx, 'team:owner-setup')
+      await advisoryLock(tx, TEAM_CREATION_LOCK)
       if (!await ownerSetupOpen(tx)) throw gone()
       if (!await cache.take<boolean>(keyOf(code))) {
         refused = true
