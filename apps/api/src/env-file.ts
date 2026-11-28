@@ -73,7 +73,7 @@ export function readEnvFiles(env: NodeJS.ProcessEnv = process.env, options: Read
   if (dir) {
     const generate = options.generate ?? true
     try {
-      rememberSecretSources(resolveSecrets(env, secret => generate ? readOrCreateSecretFile(dir, secret) : readSecretFile(dir, secret.name)))
+      rememberSecretSources(resolveSecrets(env, secret => generate ? readOrCreateSecretFile(dir, secret) : readSecretFile(dir, secret)))
     } catch (error) {
       return (error as Error).message
     }

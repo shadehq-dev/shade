@@ -294,15 +294,23 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
       to ask the provider for a fresh second factor; and a client who leaves must take or replace the provider. The one
       gain, one place to switch off a leaving team member, comes from the client's own identity provider (16.5).
 17. **Secrets generated on the first start.** Setting an instance up asks for no secret: on its first start SHADE
-    generates each one that is not set (an empty value is unset) and keeps it in the instance's own volume, one file per
-    secret, readable by the instance's containers only. They are `APP_SECRET`, the backup key and the passwords between
-    SHADE's own containers (its Postgres, the rehearsal's Postgres, Redis). A value set in the environment always wins,
-    so an operator who keeps secrets elsewhere goes on doing so. Every container reads the same files: a secret is
-    created whole or not at all and only once, so containers starting together never hold different ones. The doctor
-    and `env --check` say which secrets were generated and which set, never a value. The volume's copy goes when the
-    server goes, so the owner is asked once to keep a copy of the backup key apart from the server (the admin flags a
-    generated one; asking in onboarding is later work); `APP_SECRET` needs no such copy for a restore, as backups never
-    hold it ([0007](0007-postgres-and-redis.md) point 9). How it is built: `deploy/README.md` and `apps/api/README.md`.
+    generates each one that is not set (an empty value is unset) and keeps it in the instance's own volumes, one file
+    per secret. They are `APP_SECRET`, the backup key and the passwords between SHADE's own containers (its Postgres,
+    the rehearsal's Postgres, Redis). Each container holds only the ones it reads: one volume for every API container
+    (`APP_SECRET` and the passwords of SHADE's database role and Redis), one for the admin and the worker (the backup key
+    and the rehearsal's password), and one for Postgres alone (its superuser's password), so the public container never
+    holds the backup key or a database superuser's password. A value set in the environment always wins, so an operator
+    who keeps secrets elsewhere goes on doing so; removing it later brings back the generated one, which the data sealed
+    or encrypted meanwhile does not open. Every container reads the same files: a secret is created whole or not at all
+    and only once, so containers starting together never hold different ones. The doctor and `env --check` say which
+    secrets were generated and which set, never a value. The volumes go when the server goes, and a backup restored on a
+    new instance opens neither its files without the backup key nor its sealed values (providers' keys, two-factor
+    secrets: [0007](0007-postgres-and-redis.md) point 12) without the `APP_SECRET` they were sealed with. So the owner
+    keeps a copy of both apart from the server and confirms it once: an admin signed in themselves (never a token, a
+    plugin or MCP) confirms it through the admin API (`POST /api/backups/kept-copy`), audited. The confirmation is tied to a
+    hash of the two values, never the values, so it stops counting once either changes. Until then it is not confirmed,
+    and the doctor's `kept-copy` check and the System status say so; the screen that asks is part of onboarding, later
+    work. How it is built: `deploy/README.md` and `apps/api/README.md`.
 
 ## Rejected alternatives
 - **Many clients sharing one server's database or process**: ownership, handover, backups and deletion per client need
@@ -415,8 +423,9 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 | A lowered limit deletes data (point 15) | Nothing is ever deleted; only new things are refused | `shade/test/features/limits/server/limits.test.ts`: "counts team members exactly: a new or reactivated one past the limit is refused, nothing is removed"; `shade/test/features/accounts/server/users.test.ts`: "refuses a sign-up past the users limit with its key, and keeps every account (point 15)" |
 | Containers starting at once generating different secrets (point 17) | A secret's file is written aside and linked in under its name, which only one link can take; the others read it | `apps/api/test/instance-secrets.test.ts`: "are the same for containers that start at once" |
 | A generated secret read by someone other than the instance (point 17) | The folder is the image user's, mode 750; each file 400, Redis's password 440 for the group Redis joins; the API's containers mount it read-only; no value is printed | `apps/api/test/instance-secrets.test.ts`: "are readable by their owner only, and Redis's password by the group Redis shares"; `test/scripts/deploy-template.test.ts`: "generates the secrets on the first start, before anything else, and asks the operator for none" |
+| A broken-into public container reaching the backups or the database as its superuser (point 17) | Three volumes by reader: the superuser's password in Postgres's alone, the backup key in the admin's and the worker's; the public role loads neither | `apps/api/test/instance-secrets.test.ts`: "keep the database's superuser password out of every API container, and the backup key out of the public one"; `test/scripts/deploy-template.test.ts`: "mounts each secrets volume only where it is read" |
 | A generated value replacing one the operator set (point 17) | A set value always wins; nothing is generated for it | `apps/api/test/instance-secrets.test.ts`: "take what is set instead, an empty value counting as unset, and write nothing for it" |
-| Backups lost with the server that held their key (point 17) | The owner is asked to keep a copy of a generated backup key; the doctor says so | `shade/test/features/status/server/status.test.ts`: "gives the last backup, and whether no good one is younger than 26 hours"; `apps/api/test/console/doctor.test.ts`: "names which secrets were generated and which set, and asks for a copy of a generated backup key" |
+| Backups lost with the server that held their key or `APP_SECRET` (point 17) | The owner confirms a kept copy of both, admins in person, audited, tied to their hash; not confirmed until then, and the doctor and the status say so | `shade/test/features/backups/server/kept-secrets.test.ts`: "is not confirmed until the owner confirms it, is audited, and stops counting once the secrets change", "is confirmed by an admin signed in themselves only"; `apps/api/test/console/doctor.test.ts`: "warns until the owner confirmed a kept copy of APP_SECRET and the backup key, as they are now" |
 | Limits used to lock a client in (point 15) | No keys, no call home; empty means none; the client leaves with an instance without limits | No test: the code holds no plan |
 | A link added to an instance of another client, or of an attacker (point 16) | Adding a link needs an admin on both sides, signing in again, and a token made by the other side; audited and emailed to every admin | To be built |
 | A link's token used for more than the link needs (point 16) | Each side's token holds only the link's actions; sealed with the vault; listed with its last use | To be built |

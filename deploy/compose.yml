@@ -11,13 +11,16 @@
 # committed) when you want them.
 #
 # The secrets are generated on the first start (decision 0004 point 17): `secrets` runs once before anything else and
-# writes APP_SECRET, SHADE_BACKUP_KEY and the passwords of Postgres, the rehearsal's Postgres and Redis into the
-# `secrets` volume, one file each, read by this file's containers only; every later start reads the same files. A
-# variable you set (APP_SECRET, SHADE_BACKUP_KEY, POSTGRES_PASSWORD, SHADE_DB_PASSWORD, REHEARSAL_POSTGRES_PASSWORD,
-# REDIS_PASSWORD) wins over its file. A password you set goes into a connection address as it is, so it must be
-# URL-safe: letters and digits only (`openssl rand -hex 32`). Keep a copy of SHADE_BACKUP_KEY apart from the server: a
-# lost server takes the volume with it, and no backup opens without the key (`node console/doctor.mjs` in the admin
-# container says which secrets were generated).
+# writes APP_SECRET, SHADE_BACKUP_KEY and the passwords of Postgres, the rehearsal's Postgres and Redis, one file each,
+# into three volumes by who reads them: `secrets` (APP_SECRET and the passwords of SHADE's database role and Redis: every
+# API container), `secrets-backup` (the backup key and the rehearsal's password: the admin and the worker) and
+# `secrets-database` (Postgres's superuser password: Postgres only). Every later start reads the same files. A variable
+# you set (APP_SECRET, SHADE_BACKUP_KEY, POSTGRES_PASSWORD, SHADE_DB_PASSWORD, REHEARSAL_POSTGRES_PASSWORD,
+# REDIS_PASSWORD) wins over its file; removing it later brings back the generated one. A password you set goes into a
+# connection address as it is, so it must be URL-safe: letters and digits only (`openssl rand -hex 32`). Keep a copy of
+# APP_SECRET and SHADE_BACKUP_KEY apart from the server: a lost server takes the volumes with it, no backup opens without
+# the key, and its sealed values not without APP_SECRET (`node console/doctor.mjs` in the admin container says which
+# secrets were generated, and whether the owner confirmed a copy).
 #
 # What every instance keeps, held by scripts/deploy-template.test.ts and started exactly like this before a release
 # (scripts/deploy-smoke.mjs):
@@ -71,11 +74,11 @@ x-api: &api
       condition: service_healthy
 
 services:
-  # Generates the instance's secrets that are neither set nor in the `secrets` volume yet, then exits
-  # (console/generate-secrets.mjs; it prints names, never a value). The volume takes the image's empty /app/secrets on
-  # first use: owned by the image's `node` user and group (uid and gid 1000), mode 750. Each file is readable by that
-  # user only, Redis's password by the group too, which Redis joins below; Postgres reads its passwords as root, before
-  # its entrypoint drops to its own user. The API containers mount the volume read-only.
+  # Generates the instance's secrets that are neither set nor in their volumes yet, then exits
+  # (console/generate-secrets.mjs; it prints names, never a value). Each volume takes the image's empty folder under
+  # /app/secrets on first use: owned by the image's `node` user and group (uid and gid 1000), mode 750. Each file is
+  # readable by that user only, Redis's password by the group too, which Redis joins below; Postgres reads its passwords
+  # as root, before its entrypoint drops to its own user. Every other container mounts only the volumes it needs, read-only.
   secrets:
     image: ${SHADE_IMAGE:-shade:local}
     build:
@@ -101,7 +104,9 @@ services:
       REHEARSAL_POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     volumes:
-      - secrets:/app/secrets
+      - secrets:/app/secrets/app
+      - secrets-backup:/app/secrets/backup
+      - secrets-database:/app/secrets/database
 
   # The instance's database. The image's bootstrap user (`postgres`) is a superuser and is used only for the init script
   # below, which runs when the volume is first filled and creates the role SHADE connects as (`shade`: login, no
@@ -113,7 +118,7 @@ services:
   postgres:
     image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped
-    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/SHADE_DB_PASSWORD)}" && exec docker-entrypoint.sh postgres']
+    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/database/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/app/SHADE_DB_PASSWORD)}" && exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
@@ -121,7 +126,8 @@ services:
       SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
     volumes:
       - postgres:/var/lib/postgresql
-      - secrets:/run/shade-secrets:ro
+      - secrets:/run/shade-secrets/app:ro
+      - secrets-database:/run/shade-secrets/database:ro
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -149,14 +155,14 @@ services:
   postgres-rehearsal:
     image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped
-    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/REHEARSAL_POSTGRES_PASSWORD)}" && exec docker-entrypoint.sh postgres']
+    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/backup/REHEARSAL_POSTGRES_PASSWORD)}" && exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_USER: rehearsal
       POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-}
       POSTGRES_DB: rehearsal
     volumes:
       - rehearsal:/var/lib/postgresql
-      - secrets:/run/shade-secrets:ro
+      - secrets-backup:/run/shade-secrets/backup:ro
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -178,14 +184,14 @@ services:
     # (the health check) reads it the same way.
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-    command: ['sh', '-c', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/REDIS_PASSWORD)}" && exec valkey-server --requirepass "$$VALKEYCLI_AUTH" --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --save ""']
+    command: ['sh', '-c', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/app/REDIS_PASSWORD)}" && exec valkey-server --requirepass "$$VALKEYCLI_AUTH" --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --save ""']
     # Started as the image's own valkey user, so it needs no capability at all; nothing is written but its tmpfs. It
     # joins the group of SHADE's image (gid 1000) only to read its password's file.
     user: valkey
     group_add:
       - '1000'
     volumes:
-      - secrets:/run/shade-secrets:ro
+      - secrets:/run/shade-secrets/app:ro
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -200,7 +206,7 @@ services:
     cpus: 0.5
     pids_limit: 64
     healthcheck:
-      test: ['CMD-SHELL', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/REDIS_PASSWORD)}" valkey-cli ping | grep -q PONG']
+      test: ['CMD-SHELL', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/app/REDIS_PASSWORD)}" valkey-cli ping | grep -q PONG']
       interval: 5s
       timeout: 5s
       retries: 20
@@ -251,7 +257,8 @@ services:
       SHADE_BACKUP_BEFORE_MIGRATE: ${SHADE_BACKUP_BEFORE_MIGRATE:-true}
     volumes:
       - data:/app/data
-      - secrets:/app/secrets:ro
+      - secrets:/app/secrets/app:ro
+      - secrets-backup:/app/secrets/backup:ro
 
   public:
     <<: *api
@@ -291,7 +298,7 @@ services:
       - /tmp:size=64m,mode=1777
       - /app/data:size=128m,uid=1000,gid=1000,mode=0755
     volumes:
-      - secrets:/app/secrets:ro
+      - secrets:/app/secrets/app:ro
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -353,12 +360,13 @@ services:
       SHADE_BACKUP_KEEP_MONTHLY: ${SHADE_BACKUP_KEEP_MONTHLY:-6}
       # The weekly restore rehearsal (decision 0007 point 9.7) restores the latest backup here and empties it again.
       # Its password is the rehearsal Postgres's, set or generated.
-      SHADE_BACKUP_REHEARSAL_DATABASE_URL: postgres://rehearsal@postgres-rehearsal:5432/rehearsal
+      SHADE_BACKUP_REHEARSAL_DATABASE_URL: ${SHADE_BACKUP_REHEARSAL_DATABASE_URL:-postgres://rehearsal@postgres-rehearsal:5432/rehearsal}
       REHEARSAL_POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-}
     # The admin's data volume: the media its schedules clean up (left-behind files, retention).
     volumes:
       - data:/app/data
-      - secrets:/app/secrets:ro
+      - secrets:/app/secrets/app:ro
+      - secrets-backup:/app/secrets/backup:ro
     tmpfs:
       - /tmp:size=64m,mode=1777
       - /app/packages:size=128m,uid=1000,gid=1000,mode=0755
@@ -389,5 +397,8 @@ volumes:
   postgres:
   data:
   rehearsal:
-  # The instance's generated secrets (see `secrets`): back up the server, not only the database, or keep copies apart.
+  # The instance's generated secrets (see `secrets`), by who reads them: back up the server, not only the database, or
+  # keep copies apart.
   secrets:
+  secrets-backup:
+  secrets-database:

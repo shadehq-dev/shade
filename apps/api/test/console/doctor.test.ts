@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createVault } from '@shadestack/core/services'
-import { backupKeyCheck, envCheck, lastUpgradeCheck, migrationsCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
+import { backupKeyCheck, envCheck, keptCopyCheck, lastUpgradeCheck, migrationsCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
 
 /* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0007 point 13). */
 
@@ -27,8 +27,19 @@ describe('the secrets check (decision 0004 point 17)', () => {
     expect(result.status).toBe('ok')
     expect(result.message).toContain('Generated on the first start, kept in SHADE_SECRETS_DIR: SHADE_BACKUP_KEY, REDIS_PASSWORD.')
     expect(result.message).toContain('Set in the environment: APP_SECRET.')
-    expect(result.message).toContain('Keep a copy of SHADE_BACKUP_KEY apart from this server')
+    expect(result.message).toContain('Keep a copy of APP_SECRET and SHADE_BACKUP_KEY apart from this server')
     expect(secretsCheck(DIR, [{ name: 'SHADE_BACKUP_KEY', origin: 'set' }]).message).not.toContain('Keep a copy')
+    expect(secretsCheck(DIR, [{ name: 'APP_SECRET', origin: 'generated' }]).message).toContain('Keep a copy of APP_SECRET')
+  })
+
+  it('warns until the owner confirmed a kept copy of APP_SECRET and the backup key, as they are now', () => {
+    const upgrade = { pendingCore: [], lastUpgrade: null }
+    expect(keptCopyCheck({ ...upgrade, keptCopy: { known: true, confirmed: false, confirmedAt: null } })).toMatchObject({ name: 'kept-copy', status: 'warning', message: expect.stringMatching(/^Not confirmed: .*POST \/api\/backups\/kept-copy/) })
+    expect(keptCopyCheck(upgrade)).toMatchObject({ status: 'warning' })
+    expect(keptCopyCheck({ ...upgrade, keptCopy: { known: true, confirmed: true, confirmedAt: '2026-11-21T10:00:00.000Z' } })).toMatchObject({ status: 'ok' })
+    // The public container holds no backup key: it cannot tell, and says where to look.
+    expect(keptCopyCheck({ ...upgrade, keptCopy: { known: false, confirmed: false, confirmedAt: null } })).toMatchObject({ status: 'ok', message: expect.stringContaining('run the doctor in the admin container') })
+    expect(keptCopyCheck(new Error('no database'))).toMatchObject({ status: 'warning', message: expect.stringContaining('no database') })
   })
 
   it('warns for a secret not generated yet', () => {
@@ -212,7 +223,7 @@ describe('the doctor command', () => {
       env: { ...ENV, SHADE_BACKUP_URL: 's3://bucket', SHADE_BACKUP_KEY: BACKUP_KEY, SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'key' },
       pingRedis: async () => {},
       sampleSealed: async () => sealWith(SECRET, 2),
-      databaseState: async () => ({ pendingCore: [], lastUpgrade: { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-1' } }),
+      databaseState: async () => ({ pendingCore: [], lastUpgrade: { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-1' }, keptCopy: { known: true, confirmed: true, confirmedAt: '2026-11-21T10:00:00.000Z' } }),
       out: line => void out.push(line),
       ...overrides
     }
@@ -231,6 +242,7 @@ describe('the doctor command', () => {
       'ok       backup-key: SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.',
       'ok       migrations: Core\'s migrations are applied.',
       'ok       last-upgrade: SHADE 0.1.0, recorded 2026-11-20T09:30:00.000Z by admin@web-1.',
+      'ok       kept-copy: The owner confirmed on 2026-11-21T10:00:00.000Z that a copy of APP_SECRET and SHADE_BACKUP_KEY is kept apart from this server.',
       'Every check passed.'
     ])
   })
@@ -256,7 +268,7 @@ describe('the doctor command', () => {
     expect(run.out).toHaveLength(1)
     const report = JSON.parse(run.out[0]!)
     expect(report.ok).toBe(true)
-    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'migrations ok', 'last-upgrade ok'])
+    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'migrations ok', 'last-upgrade ok', 'kept-copy ok'])
     expect(Object.keys(report.checks[0])).toEqual(['name', 'status', 'message'])
   })
 

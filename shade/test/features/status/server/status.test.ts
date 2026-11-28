@@ -84,9 +84,11 @@ describe('system status (decision 0018 point 11.8)', () => {
   })
 
   it('gives the last backup, and whether no good one is younger than 26 hours', async () => {
-    expect((await getSystemStatus(context(), { here: false, backups: false }, now)).backups).toEqual({ enabled: false, keyGenerated: false, last: null, lastGoodAt: null, stale: false })
-    // A key generated on the first start is flagged, so the admin asks the owner to keep a copy, backups on or not.
-    expect((await getSystemStatus(context(), { here: false, backups: false, backupKeyGenerated: true }, now)).backups.keyGenerated).toBe(true)
+    const unknown = { generated: [], known: false, confirmed: false, confirmedAt: null }
+    expect((await getSystemStatus(context(), { here: false, backups: false }, now)).backups).toEqual({ enabled: false, keptCopy: unknown, last: null, lastGoodAt: null, stale: false })
+    // Generated secrets are named, and their copy stays not confirmed until the owner confirms it, backups on or not.
+    const keptSecrets = { generated: ['APP_SECRET', 'SHADE_BACKUP_KEY'], fingerprint: 'f'.repeat(64) }
+    expect((await getSystemStatus(context(), { here: false, backups: false, keptSecrets }, now)).backups.keptCopy).toEqual({ generated: keptSecrets.generated, known: true, confirmed: false, confirmedAt: null })
     expect((await getSystemStatus(context(), { here: false, backups: true }, now)).backups).toMatchObject({ enabled: true, last: null, stale: true })
     await test.db.insert(tables.backupRuns).values([
       { kind: 'backup', outcome: 'ok', backupId: 'backup-a', bytes: 2048, startedAt: ago(30 * HOUR), finishedAt: ago(30 * HOUR) },

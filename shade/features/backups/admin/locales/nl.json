@@ -46,6 +46,8 @@
     "saved": "Back-upinstellingen opgeslagen",
     "saveFailed": "De back-upinstellingen konden niet worden opgeslagen",
     "errors": {
+      "keptCopyInPerson": "Bevestig de kopie terwijl je zelf bent ingelogd, niet met een token.",
+      "keptCopyUnknown": "Deze container heeft geen back-upsleutel: bevestig de kopie in de admin.",
       "cron": "Geen cron-uitdrukking: vijf velden, zoals 0 3 * * *",
       "busy": "Er loopt al een back-up of er is er een aangevraagd. Wacht tot die klaar is.",
       "notSetUp": "Ingebouwde back-ups staan uit: er is geen SHADE_BACKUP_URL.",

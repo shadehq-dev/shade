@@ -14,7 +14,7 @@
 # release (scripts/deploy-smoke.mjs --small): no published ports (the proxy gives `shade` the admin's domain, and
 # `/api/v1/account` is on it too), a read-only filesystem but for the data volume and /tmp, every capability dropped,
 # limits on every container, Redis with a password, `noeviction` and no persistence, and the image's health check,
-# and the secrets generated on the first start into the `secrets` volume. Read compose.yml's notes on the secrets and
+# and the secrets generated on the first start into the `secrets`, `secrets-backup` and `secrets-database` volumes. Read compose.yml's notes on the secrets and
 # on Postgres's init script.
 
 services:
@@ -44,13 +44,15 @@ services:
       REHEARSAL_POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     volumes:
-      - secrets:/app/secrets
+      - secrets:/app/secrets/app
+      - secrets-backup:/app/secrets/backup
+      - secrets-database:/app/secrets/database
 
   # The instance's database, as in compose.yml.
   postgres:
     image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped
-    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/SHADE_DB_PASSWORD)}" && exec docker-entrypoint.sh postgres']
+    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/database/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/app/SHADE_DB_PASSWORD)}" && exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
@@ -58,7 +60,8 @@ services:
       SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
     volumes:
       - postgres:/var/lib/postgresql
-      - secrets:/run/shade-secrets:ro
+      - secrets:/run/shade-secrets/app:ro
+      - secrets-database:/run/shade-secrets/database:ro
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -87,14 +90,14 @@ services:
     # (the health check) reads it the same way.
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-    command: ['sh', '-c', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/REDIS_PASSWORD)}" && exec valkey-server --requirepass "$$VALKEYCLI_AUTH" --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --save ""']
+    command: ['sh', '-c', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/app/REDIS_PASSWORD)}" && exec valkey-server --requirepass "$$VALKEYCLI_AUTH" --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --save ""']
     # Started as the image's own valkey user, so it needs no capability at all; nothing is written but its tmpfs. It
     # joins the group of SHADE's image (gid 1000) only to read its password's file.
     user: valkey
     group_add:
       - '1000'
     volumes:
-      - secrets:/run/shade-secrets:ro
+      - secrets:/run/shade-secrets/app:ro
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -109,7 +112,7 @@ services:
     cpus: 0.5
     pids_limit: 64
     healthcheck:
-      test: ['CMD-SHELL', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/REDIS_PASSWORD)}" valkey-cli ping | grep -q PONG']
+      test: ['CMD-SHELL', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/app/REDIS_PASSWORD)}" valkey-cli ping | grep -q PONG']
       interval: 5s
       timeout: 5s
       retries: 20
@@ -183,7 +186,8 @@ services:
       SHADE_BACKUP_KEEP_MONTHLY: ${SHADE_BACKUP_KEEP_MONTHLY:-6}
     volumes:
       - data:/app/data
-      - secrets:/app/secrets:ro
+      - secrets:/app/secrets/app:ro
+      - secrets-backup:/app/secrets/backup:ro
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -207,3 +211,5 @@ volumes:
   postgres:
   data:
   secrets:
+  secrets-backup:
+  secrets-database:

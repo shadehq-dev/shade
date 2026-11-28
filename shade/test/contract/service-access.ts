@@ -75,6 +75,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   runBackup: checks({}),
   runRehearsal: checks({}),
   updateBackupSettings: checks({}, { enabled: true, rehearsalEnabled: false, defaults: { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } } }),
+  confirmKeptSecretsCopy: checks('f'.repeat(64)),
   requestBackupNow: checks({ enabled: true }),
   assertPluginAdmin: checks(),
   cataloguePackageFile: checks({ catalogue: null, approvalsOn: false }, 'pages'),
@@ -364,6 +365,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
 
   // No actor, on purpose.
   addressTitles: open('the titles of published addresses only, which the site shows anyway'),
+  readKeptSecretsCopy: internal('takes a database, not a context: whether the owner confirmed a kept copy of the secrets a hash names, for the status and the doctor, which check first (decision 0004 point 17)'),
   adminFrameOrigins: open(CORE_WORK),
   // Queues purges of the caches in front (decision 0016 point 11): the rebuild trigger's step as the system, and a
   // frontend's after reportFrontendBuild checked `build.report`. Shows nothing, changes only what waits to be purged.

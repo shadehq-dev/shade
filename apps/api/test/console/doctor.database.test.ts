@@ -14,12 +14,13 @@ describe('the doctor\'s database state, on the database', () => {
   afterEach(() => test.drop())
 
   it('finds nothing pending on a migrated database, and the newest upgrade row', async () => {
-    expect(await readDatabaseState(test.db, CORE_MIGRATIONS)).toEqual({ pendingCore: [], lastUpgrade: null })
+    expect(await readDatabaseState(test.db, CORE_MIGRATIONS)).toEqual({ pendingCore: [], lastUpgrade: null, keptCopy: { known: false, confirmed: false, confirmedAt: null } })
     await test.db.execute(sql`insert into upgrade_history (shade_from, shade_to, ran_by, ran_at) values
       (null, '0.0.9', 'admin@web-1', '2026-11-01T08:00:00Z'), ('0.0.9', '0.1.0', 'admin@web-2', '2026-11-20T09:30:00Z')`)
     expect(await readDatabaseState(test.db, CORE_MIGRATIONS)).toEqual({
       pendingCore: [],
-      lastUpgrade: { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-2' }
+      lastUpgrade: { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-2' },
+      keptCopy: { known: false, confirmed: false, confirmedAt: null }
     })
   })
 

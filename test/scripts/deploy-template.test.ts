@@ -82,7 +82,7 @@ describe('the deployment template (decision 0018)', () => {
     // The schedules' runs get 30 seconds to end (the scheduler's stop), inside the container's stop grace.
     expect(worker.stop_grace_period).toBe('40s')
     // The media its schedules clean up are the admin's; its server packages are its own, in memory.
-    expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data', 'secrets:/app/secrets'])
+    expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data', 'secrets:/app/secrets/app', 'secrets-backup:/app/secrets/backup'])
     expect(worker.environment?.PLUGIN_PACKAGES_DIR).toBe('/app/packages/plugin-packages')
   })
 
@@ -95,7 +95,7 @@ describe('the deployment template (decision 0018)', () => {
     expect(services['postgres-rehearsal']!.image).toBe(services.postgres!.image)
     // Postgres 18's image keeps its data in /var/lib/postgresql/18/docker: a volume at the old .../data would leave the
     // data outside it, lost with the container.
-    expect(services.postgres!.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['postgres:/var/lib/postgresql', 'secrets:/run/shade-secrets'])
+    expect(services.postgres!.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['postgres:/var/lib/postgresql', 'secrets:/run/shade-secrets/app', 'secrets-database:/run/shade-secrets/database'])
     // Valkey, the BSD-licensed server of the Redis protocol (decision 0007).
     expect(services.redis!.image).toMatch(/^valkey\/valkey:[0-9.]+-alpine@sha256:[0-9a-f]{64}$/)
   })
@@ -104,9 +104,9 @@ describe('the deployment template (decision 0018)', () => {
     const redis = services.redis!
     const command = [redis.command ?? []].flat().join(' ')
     // The password is REDIS_PASSWORD when set, its generated file when not; never written in the file.
-    expect(command).toContain('VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/REDIS_PASSWORD)}"')
+    expect(command).toContain('VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/app/REDIS_PASSWORD)}"')
     expect(command).toContain('--requirepass "$$VALKEYCLI_AUTH"')
-    expect(String(redis.healthcheck?.test)).toContain('cat /run/shade-secrets/REDIS_PASSWORD')
+    expect(String(redis.healthcheck?.test)).toContain('cat /run/shade-secrets/app/REDIS_PASSWORD')
     // An evicted lease would let a schedule run twice: a full Redis fails writes loudly instead.
     expect(command).toMatch(/--maxmemory \d+mb/)
     expect(command).toContain('--maxmemory-policy noeviction')
@@ -166,15 +166,16 @@ describe('the deployment template (decision 0018)', () => {
     expect(secrets.image).toBe(services.admin!.image)
     expect([secrets.command ?? []].flat()).toEqual(['node', 'console/generate-secrets.mjs'])
     expect(secrets.environment?.SHADE_SECRETS_DIR).toBe('/app/secrets')
-    expect(secrets.volumes?.map(volume => `${volume.source}:${volume.target}:${volume.read_only ?? false}`)).toEqual(['secrets:/app/secrets:false'])
+    expect(secrets.volumes?.map(volume => `${volume.source}:${volume.target}:${volume.read_only ?? false}`)).toEqual(['secrets:/app/secrets/app:false', 'secrets-backup:/app/secrets/backup:false', 'secrets-database:/app/secrets/database:false'])
     expect(secrets.cap_drop).toEqual(['ALL'])
     expect(secrets.read_only).toBe(true)
     // Every other container waits for it, and reads the same volume, read-only.
     for (const [name, service] of Object.entries(services)) {
       if (name === 'secrets') continue
       expect(service.depends_on?.secrets?.condition, name).toBe('service_completed_successfully')
-      const mount = service.volumes?.find(volume => volume.source === 'secrets')
-      expect(mount?.read_only, name).toBe(true)
+      const mounts = service.volumes?.filter(volume => volume.source?.startsWith('secrets')) ?? []
+      expect(mounts.length, name).toBeGreaterThan(0)
+      for (const mount of mounts) expect(mount.read_only, `${name} ${mount.source}`).toBe(true)
     }
     // No `:?` left: Compose reads the file with SHADE_API_URL alone, and an address without a password takes the generated one.
     expect(compose).not.toMatch(/(APP_SECRET|PASSWORD):\?/)
@@ -182,6 +183,14 @@ describe('the deployment template (decision 0018)', () => {
       expect(services[role]!.environment?.SHADE_SECRETS_DIR, role).toBe('/app/secrets')
       expect(services[role]!.environment?.APP_SECRET, role).toBe('')
     }
+  })
+
+  it('mounts each secrets volume only where it is read: the superuser\'s password in Postgres alone, the backup key never in public', () => {
+    const mounting = (volume: string) => Object.entries(services).filter(([, service]) => service.volumes?.some(each => each.source === volume)).map(([name]) => name).sort()
+    expect(mounting('secrets-database')).toEqual(['postgres', 'secrets'])
+    expect(mounting('secrets-backup')).toEqual(['admin', 'postgres-rehearsal', 'secrets', 'worker'])
+    expect(mounting('secrets')).toEqual(['admin', 'postgres', 'public', 'redis', 'secrets', 'worker'])
+    expect(services.public!.environment?.SHADE_BACKUP_KEY).toBeUndefined()
   })
 
   it('passes a secret set in the environment to every container that uses it, where it wins over the generated one', () => {
@@ -199,9 +208,9 @@ describe('the deployment template (decision 0018)', () => {
     expect(rehearsal.image).toBe(services.postgres!.image)
     expect(rehearsal.ports ?? []).toEqual([])
     // Its own volume, user, database and (by default) the instance's password: nothing is shared with the database of record.
-    expect(rehearsal.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['rehearsal:/var/lib/postgresql', 'secrets:/run/shade-secrets'])
+    expect(rehearsal.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['rehearsal:/var/lib/postgresql', 'secrets-backup:/run/shade-secrets/backup'])
     expect(rehearsal.environment).toMatchObject({ POSTGRES_USER: 'rehearsal', POSTGRES_DB: 'rehearsal' })
-    expect([rehearsal.entrypoint ?? []].flat().join(' ')).toContain('cat /run/shade-secrets/REHEARSAL_POSTGRES_PASSWORD')
+    expect([rehearsal.entrypoint ?? []].flat().join(' ')).toContain('cat /run/shade-secrets/backup/REHEARSAL_POSTGRES_PASSWORD')
     // The worker's rehearsal points at it, and never at the instance's own database.
     const worker = services.worker!.environment!
     expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBe('postgres://rehearsal@postgres-rehearsal:5432/rehearsal')
@@ -217,7 +226,7 @@ describe('the deployment template (decision 0018)', () => {
     expect(postgres.environment).toMatchObject({ POSTGRES_USER: 'postgres', POSTGRES_DB: 'postgres' })
     for (const role of API) expect(services[role]!.environment?.DATABASE_URL, role).toBe('postgres://shade@postgres:5432/shade')
     // Its passwords are read as root, before the image's entrypoint drops to its own user.
-    expect([postgres.entrypoint ?? []].flat().join(' ')).toMatch(/cat \/run\/shade-secrets\/POSTGRES_PASSWORD.*cat \/run\/shade-secrets\/SHADE_DB_PASSWORD.*exec docker-entrypoint\.sh postgres/)
+    expect([postgres.entrypoint ?? []].flat().join(' ')).toMatch(/cat \/run\/shade-secrets\/database\/POSTGRES_PASSWORD.*cat \/run\/shade-secrets\/app\/SHADE_DB_PASSWORD.*exec docker-entrypoint\.sh postgres/)
     expect(postgres.configs).toEqual([{ source: 'postgres-init', target: '/docker-entrypoint-initdb.d/10-shade-role.sh' }])
     const script = compose.slice(compose.indexOf('\n  postgres-init:'), compose.indexOf('\nvolumes:\n  postgres:'))
     // The role may log in and is none of the rest; it owns its database, so pg_dump and pg_restore work as it.
@@ -257,7 +266,7 @@ describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', 
     expect([...roles].filter(key => !(key in (shade.environment ?? {})))).toEqual([])
     expect(shade.read_only).toBe(true)
     expect(shade.tmpfs?.map(mount => mount.split(':')[0])).toEqual(['/tmp'])
-    expect(shade.volumes?.map(volume => `${volume.type}:${volume.source}:${volume.target}`)).toEqual(['volume:data:/app/data', 'volume:secrets:/app/secrets'])
+    expect(shade.volumes?.map(volume => `${volume.type}:${volume.source}:${volume.target}`)).toEqual(['volume:data:/app/data', 'volume:secrets:/app/secrets/app', 'volume:secrets-backup:/app/secrets/backup'])
     expect(shade.cap_drop).toEqual(['ALL'])
     expect(shade.cap_add ?? []).toEqual([])
     expect(shade.security_opt).toContain('no-new-privileges:true')

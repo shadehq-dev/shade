@@ -1,6 +1,6 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { readBackupStatus } from '../../backups/server/index.ts'
+import { readBackupStatus, readKeptSecretsCopy } from '../../backups/server/index.ts'
 import { BACKUP_STALE_HOURS } from '../../backups/shared/index.ts'
 import { emailsToday } from '../../email/server/index.ts'
 import { lastWorkerHeartbeat, WORKER_MISSING_AFTER_MS } from '../../errors/server/index.ts'
@@ -21,8 +21,11 @@ export interface SystemStatusOptions {
   here: boolean
   /** Whether the instance has a backup target (`SHADE_BACKUP_URL`). */
   backups: boolean
-  /** Whether SHADE generated the backup key on the first start (decision 0004 point 17), so the owner keeps a copy of it. */
-  backupKeyGenerated?: boolean
+  /**
+   * The secrets the owner keeps a copy of (decision 0004 point 17): which of APP_SECRET and SHADE_BACKUP_KEY SHADE
+   * generated on the first start, and the hash of both that a confirmation is tied to (null: unknown in this container).
+   */
+  keptSecrets?: { generated: readonly string[], fingerprint: string | null }
 }
 
 /** How the instance is doing now. Permission: `errors.read` (admins), as the worker's details and the backups' status. */
@@ -30,13 +33,14 @@ export async function getSystemStatus(ctx: ServiceContext, options: SystemStatus
   assertCan(ctx.actor, 'errors.read')
   if (!ctx.cache) throw new Error('getSystemStatus needs the cache port on the context')
   const failedSince = new Date(now.getTime() - FAILED_WINDOW_MS)
-  const [heartbeat, backlog, failed, usage, backups, emails] = await Promise.all([
+  const [heartbeat, backlog, failed, usage, backups, emails, copy] = await Promise.all([
     lastWorkerHeartbeat(ctx.cache),
     queueBacklog(ctx.db, now),
     failedJobsByQueue(ctx.db, failedSince),
     usageForMetrics(ctx.db, now),
     readBackupStatus(ctx.db, options.backups),
-    emailsToday(ctx.db, now)
+    emailsToday(ctx.db, now),
+    readKeptSecretsCopy(ctx.db, options.keptSecrets?.fingerprint ?? null)
   ])
 
   const queues = new Map<string, QueueStatus>()
@@ -63,7 +67,7 @@ export async function getSystemStatus(ctx: ServiceContext, options: SystemStatus
     storage: limit('storage'),
     backups: {
       enabled: backups.enabled,
-      keyGenerated: options.backupKeyGenerated ?? false,
+      keptCopy: { generated: [...options.keptSecrets?.generated ?? []], ...copy },
       last: backups.lastBackup,
       lastGoodAt: backups.lastGoodBackupAt,
       stale: backups.enabled && (lastGood === null || now.getTime() - lastGood > BACKUP_STALE_HOURS * 3_600_000)

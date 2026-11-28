@@ -1,5 +1,5 @@
 import { getSystemStatus } from '@shadestack/core/services'
-import { generatedSecretNames } from '../../instance-secrets.ts'
+import { generatedSecretNames, KEPT_SECRETS, keptSecretsFingerprint } from '../../instance-secrets.ts'
 import type { Ctx } from '../env.ts'
 
 /**
@@ -8,6 +8,7 @@ import type { Ctx } from '../env.ts'
  */
 export const show = async (c: Ctx) => {
   const { config } = c.var.runtime
-  const backupKeyGenerated = generatedSecretNames().includes('SHADE_BACKUP_KEY')
-  return c.json(await getSystemStatus(c.var.ctx, { here: config.runsBackground, backups: config.backups !== null, backupKeyGenerated }))
+  const generated = generatedSecretNames().filter(name => (KEPT_SECRETS as readonly string[]).includes(name))
+  const fingerprint = keptSecretsFingerprint({ APP_SECRET: config.APP_SECRET, SHADE_BACKUP_KEY: config.SHADE_BACKUP_KEY })
+  return c.json(await getSystemStatus(c.var.ctx, { here: config.runsBackground, backups: config.backups !== null, keptSecrets: { generated, fingerprint } }))
 }

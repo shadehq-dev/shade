@@ -46,6 +46,8 @@
     "saved": "Backup settings saved",
     "saveFailed": "Could not save the backup settings",
     "errors": {
+      "keptCopyInPerson": "Confirm the copy signed in yourself, not with a token.",
+      "keptCopyUnknown": "This container holds no backup key: confirm the copy on the admin.",
       "cron": "Not a cron expression: five fields, such as 0 3 * * *",
       "busy": "A backup is running or already asked for. Wait for it to end.",
       "notSetUp": "Built-in backups are off: there is no SHADE_BACKUP_URL.",

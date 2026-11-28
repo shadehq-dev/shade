@@ -1,4 +1,4 @@
-import type { BackupRunView } from '../../backups/shared/index.ts'
+import type { BackupRunView, KeptSecretsCopy } from '../../backups/shared/index.ts'
 
 /** One queue on the System status page: the jobs waiting now, the oldest one's due time, and the jobs that gave up since `failedSince`. */
 export interface QueueStatus {
@@ -27,10 +27,11 @@ export interface SystemStatus {
   storage: { bytes: number, maxBytes: number | null }
   /**
    * The last backup, the last good one and whether no good one is younger than 26 hours. `enabled` false: no backup
-   * target. `keyGenerated`: SHADE generated the backup key on the first start, kept only on the server; the admin asks
-   * the owner to keep a copy of it.
+   * target. `keptCopy`: which of APP_SECRET and the backup key SHADE generated on the first start (kept only on the
+   * server), and whether the owner confirmed a copy of both is kept apart from it (`confirmKeptSecretsCopy`); not
+   * confirmed until someone does.
    */
-  backups: { enabled: boolean, keyGenerated: boolean, last: BackupRunView | null, lastGoodAt: string | null, stale: boolean }
+  backups: { enabled: boolean, keptCopy: KeptSecretsCopy & { generated: string[] }, last: BackupRunView | null, lastGoodAt: string | null, stale: boolean }
   /** The emails sent (bounced and complained ones too) and bounced since midnight in the site's time zone. */
   emails: { since: string, sent: number, bounced: number }
 }

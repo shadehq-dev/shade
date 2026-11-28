@@ -121,3 +121,14 @@ export interface DownloadableBackup {
   /** The size of the download: the `.tar` of the manifest, the parts and the README. */
   bytes: number
 }
+
+/**
+ * Whether the owner confirmed that a copy of APP_SECRET and the backup key is kept apart from the server (decision 0004
+ * point 17), for the values the instance runs with now. `known` false: the container asked holds no backup key, so it
+ * cannot tell.
+ */
+export interface KeptSecretsCopy {
+  known: boolean
+  confirmed: boolean
+  confirmedAt: string | null
+}

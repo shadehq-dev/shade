@@ -20,12 +20,12 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { ne } from 'drizzle-orm'
 import { createDb, type Database } from '@shadestack/core/db'
-import { createVault, openSealed, parseBackupKey } from '@shadestack/core/services'
+import { createVault, openSealed, parseBackupKey, readKeptSecretsCopy } from '@shadestack/core/services'
 import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/tables'
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
 import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
-import { secretSources, type SecretSource } from '../instance-secrets.ts'
+import { keptSecretsFingerprint, secretSources, type SecretSource } from '../instance-secrets.ts'
 import { hideSecrets, secretsOf, urlsWithPasswords } from './secrets.ts'
 import { checkDatabase, checkRedis } from '../bootstrap/start.ts'
 import { createRedisPorts } from '../redis/driver.ts'
@@ -63,10 +63,14 @@ export interface DoctorDeps {
   out: (line: string) => void
 }
 
-/** What the database says of its upgrades: core's migrations it lacks (by tag) and its newest `upgrade_history` row. */
+/**
+ * What the database says of its upgrades: core's migrations it lacks (by tag) and its newest `upgrade_history` row; and
+ * whether the owner confirmed a kept copy of the secrets this container runs with (decision 0004 point 17).
+ */
 export interface DatabaseState {
   pendingCore: string[]
   lastUpgrade: { shadeTo: string, ranAt: Date, ranBy: string } | null
+  keptCopy?: { known: boolean, confirmed: boolean, confirmedAt: string | null }
 }
 
 const check = (name: string, status: DoctorStatus, message: string): DoctorCheck => ({ name, status, message })
@@ -91,10 +95,23 @@ export function secretsCheck(env: NodeJS.ProcessEnv, sources: readonly SecretSou
   const parts = [
     generated.length ? `Generated on the first start, kept in SHADE_SECRETS_DIR: ${generated.join(', ')}.` : '',
     set.length ? `Set in the environment: ${set.join(', ')}.` : '',
-    generated.includes('SHADE_BACKUP_KEY') ? 'Keep a copy of SHADE_BACKUP_KEY apart from this server: a lost server takes the folder\'s copy with it, and no backup opens without it.' : ''
+    generated.some(name => name === 'APP_SECRET' || name === 'SHADE_BACKUP_KEY') ? 'Keep a copy of APP_SECRET and SHADE_BACKUP_KEY apart from this server: a lost server takes the folder\'s copies with it, and a backup restored elsewhere opens neither its files without the key nor its sealed values without APP_SECRET (the kept-copy check says whether the owner confirmed one).' : ''
   ].filter(Boolean)
   if (missing.length) return check('secrets', 'warning', [`Not generated yet: ${missing.join(', ')}. The first start generates them (deploy/compose.yml runs generate-secrets before the database).`, ...parts].join(' '))
   return check('secrets', 'ok', parts.join(' '))
+}
+
+/**
+ * Whether the owner confirmed that a copy of APP_SECRET and SHADE_BACKUP_KEY, as this container has them, is kept apart
+ * from the server (`POST /api/backups/kept-copy`, an admin signed in themselves). A warning until someone does, and
+ * again once either secret changes.
+ */
+export function keptCopyCheck(state: DatabaseState | Error): DoctorCheck {
+  if (state instanceof Error) return check('kept-copy', 'warning', `Cannot tell whether the owner confirmed a copy of APP_SECRET and SHADE_BACKUP_KEY: ${state.message}`)
+  const copy = state.keptCopy
+  if (copy && !copy.known) return check('kept-copy', 'ok', 'Not checked in this container, which holds no backup key: run the doctor in the admin container.')
+  if (copy?.confirmed) return check('kept-copy', 'ok', `The owner confirmed on ${copy.confirmedAt} that a copy of APP_SECRET and SHADE_BACKUP_KEY is kept apart from this server.`)
+  return check('kept-copy', 'warning', 'Not confirmed: nobody has confirmed that a copy of APP_SECRET and SHADE_BACKUP_KEY, as they are now, is kept apart from this server. Without them a backup restored elsewhere opens neither its files nor its sealed values. An admin confirms it, signed in themselves (POST /api/backups/kept-copy).')
 }
 
 /** A password a URL holds as it is: unreserved characters and sub-delimiters, or percent-encoded (valid UTF-8). */
@@ -247,17 +264,17 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
 /** The migrations and last-upgrade checks, from one read of the database's state (null: DATABASE_URL is not set). */
 async function databaseChecks(read: (() => Promise<DatabaseState>) | null): Promise<DoctorCheck[]> {
   const state = read ? await read().catch((error: unknown) => error instanceof Error ? error : new Error(String(error))) : new Error('Not tried: DATABASE_URL is not set (see the env check).')
-  return [migrationsCheck(state), lastUpgradeCheck(state)]
+  return [migrationsCheck(state), lastUpgradeCheck(state), keptCopyCheck(state)]
 }
 
 /**
  * Core's migrations the database lacks, as `status` reads them (`pendingMigrations`, from the image's own migrations
- * folder), and its newest upgrade_history row. Selects only.
+ * folder), its newest upgrade_history row, and the owner's confirmed copy of the secrets `fingerprint` hashes. Selects only.
  */
-export async function readDatabaseState(db: Database, migrationsDir: string): Promise<DatabaseState> {
+export async function readDatabaseState(db: Database, migrationsDir: string, fingerprint: string | null = null): Promise<DatabaseState> {
   try {
-    const [{ core }, [last]] = await Promise.all([pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 })])
-    return { pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null }
+    const [{ core }, [last], keptCopy] = await Promise.all([pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 }), readKeptSecretsCopy(db, fingerprint)])
+    return { pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null, keptCopy }
   } catch (error) {
     // The driver's reason, not drizzle's query text.
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error
@@ -317,7 +334,7 @@ async function main(argv: string[]): Promise<number> {
       const db = createDb(url, { max: 1 })
       try {
         await checkDatabase(db, url)
-        return await readDatabaseState(db, readReleasePaths(process.env).migrationsDir)
+        return await readDatabaseState(db, readReleasePaths(process.env).migrationsDir, keptSecretsFingerprint(process.env))
       } finally {
         await db.$client.end()
       }

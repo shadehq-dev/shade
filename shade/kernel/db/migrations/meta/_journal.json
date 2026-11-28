@@ -260,6 +260,13 @@
       "when": 1795528173076,
       "tag": "0036_plugin_manager_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795887239088,
+      "tag": "0037_backup_secrets_copy",
+      "breakpoints": true
     }
   ]
 }

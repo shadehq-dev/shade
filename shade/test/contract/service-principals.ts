@@ -46,6 +46,7 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   backgroundWorkStatus: SIGNED_IN,
   changeOrganisationRole: ACCOUNT,
   changePassword: IN_PERSON,
+  confirmKeptSecretsCopy: beyond('the owner\'s own word that a copy of the kept secrets exists, never a token\'s (decision 0004 point 17)', 'in-person'),
   confirmTwoFactor: IN_PERSON,
   createEntryPreview: beyond('a preview link is a person\'s, signed in, with an id of their own', { step: 'content.preview.make' }, 'team-member'),
   createMyOrganisation: ACCOUNT,

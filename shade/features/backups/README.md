@@ -67,6 +67,7 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   Taken when the image carries migrations the database lacks and the database holds some, or when only plugins'
   migrations are pending and one of those plugins already has some applied. If it fails, start-up throws with the
   reason and the migrations don't run, unless `SHADE_BACKUP_BEFORE_MIGRATE=false` (true by default where backups are set up).
+- Kept copy: `server/kept-secrets.ts`: `confirmKeptSecretsCopy` (`settings.update`, signed in in person, never a token; audited on the target `kept-secrets`) stores the owner's confirmation that a copy of `APP_SECRET` and the backup key is kept apart from the server (decision 0004 point 17), as a hash of both the API gives, in the one-row table `backup_secrets_copy` (`server/secrets-copy.sql.ts`); `readKeptSecretsCopy` tells the status and the doctor whether it holds for the values now.
 - Settings: `server/settings.ts`: `getBackupOverview` (`errors.read`), `updateBackupSettings` (`settings.update`, audited on the target `backups`; the cron checked by `parseCron`), stored in its own one-row table `backup_settings` (`server/backup-settings.sql.ts`), saved under the `backup-settings` lock.
   API: `GET`/`PATCH /api/backups` (`apps/api/src/http/controllers/backups.ts`). Admin: `admin/components/BackupSettings.vue`, the card on Settings.
   Until migration 0063 the settings were the `provider_settings` row `backups`.
@@ -109,6 +110,7 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   alert with an old good backup, a run cut off, retention after a good backup only, unfinished folders.
 - `shade/test/features/backups/server/rehearsal.test.ts` (Postgres; the dump is every table's rows as JSON and the sink rebuilds a scratch database from it with the real migrations, `shade/test/testing/backups.ts`):
   listing, checking a changed, cut or missing part, restoring into sinks, what `verifyRestored` finds, the rehearsal passing, failing and refusing, emptying what a rehearsal cut off midway left, the alert for a failed rehearsal, `erasuresSince`.
+- `shade/test/features/backups/server/kept-secrets.test.ts`: not confirmed until confirmed, audited once, no longer for other values; only an admin in person.
 - `shade/test/features/backups/server/settings.test.ts`: when a backup is due, the settings saved, audited and refused, the runs listed, `backups.run` and `backups.rehearse` over a clock.
 - `shade/test/kernel/tar.test.ts`, `shade/test/features/backups/server/download.test.ts` (the kind `backup`: who may, the ticket for one backup, the stream checked; the shared steps in `shade/test/features/team/server/take-data.test.ts`), `apps/api/test/http/controllers/take-data.test.ts` (the routes, the form post and its headers), `e2e/tests/take-data.spec.ts` (the card and the dialog).
 - `apps/api/test/console/restore.test.ts` (the command end to end: list, check, refusals, `--replace` with the name typed back, the erasures listed, exit code 2, `--from` a downloaded file), `apps/api/test/config.backups.test.ts`,
