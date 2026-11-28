@@ -293,6 +293,16 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
       stay local; signing in again (plugin approval, backup downloads, exports; [0010](0010-permissions.md)) would have
       to ask the provider for a fresh second factor; and a client who leaves must take or replace the provider. The one
       gain, one place to switch off a leaving team member, comes from the client's own identity provider (16.5).
+17. **Secrets generated on the first start.** Setting an instance up asks for no secret: on its first start SHADE
+    generates each one that is not set (an empty value is unset) and keeps it in the instance's own volume, one file per
+    secret, readable by the instance's containers only. They are `APP_SECRET`, the backup key and the passwords between
+    SHADE's own containers (its Postgres, the rehearsal's Postgres, Redis). A value set in the environment always wins,
+    so an operator who keeps secrets elsewhere goes on doing so. Every container reads the same files: a secret is
+    created whole or not at all and only once, so containers starting together never hold different ones. The doctor
+    and `env --check` say which secrets were generated and which set, never a value. The volume's copy goes when the
+    server goes, so the owner is asked once to keep a copy of the backup key apart from the server (the admin flags a
+    generated one; asking in onboarding is later work); `APP_SECRET` needs no such copy for a restore, as backups never
+    hold it ([0007](0007-postgres-and-redis.md) point 9). How it is built: `deploy/README.md` and `apps/api/README.md`.
 
 ## Rejected alternatives
 - **Many clients sharing one server's database or process**: ownership, handover, backups and deletion per client need
@@ -403,6 +413,10 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 | A plugin's kv fills the database (point 15) | Kv quotas per plugin; the database size limit | `shade/test/features/kv/server/kv.test.ts`: "keeps to its quota" |
 | A full database loses a visitor's order (point 15) | Visitors' writes go on at the database limit; only the team's are refused | `shade/test/features/limits/server/limits.test.ts`: "holds the database limit against the team only, never a visitor, a plugin or the system" |
 | A lowered limit deletes data (point 15) | Nothing is ever deleted; only new things are refused | `shade/test/features/limits/server/limits.test.ts`: "counts team members exactly: a new or reactivated one past the limit is refused, nothing is removed"; `shade/test/features/accounts/server/users.test.ts`: "refuses a sign-up past the users limit with its key, and keeps every account (point 15)" |
+| Containers starting at once generating different secrets (point 17) | A secret's file is written aside and linked in under its name, which only one link can take; the others read it | `apps/api/test/instance-secrets.test.ts`: "are the same for containers that start at once" |
+| A generated secret read by someone other than the instance (point 17) | The folder is the image user's, mode 750; each file 400, Redis's password 440 for the group Redis joins; the API's containers mount it read-only; no value is printed | `apps/api/test/instance-secrets.test.ts`: "are readable by their owner only, and Redis's password by the group Redis shares"; `test/scripts/deploy-template.test.ts`: "generates the secrets on the first start, before anything else, and asks the operator for none" |
+| A generated value replacing one the operator set (point 17) | A set value always wins; nothing is generated for it | `apps/api/test/instance-secrets.test.ts`: "take what is set instead, an empty value counting as unset, and write nothing for it" |
+| Backups lost with the server that held their key (point 17) | The owner is asked to keep a copy of a generated backup key; the doctor says so | `shade/test/features/status/server/status.test.ts`: "gives the last backup, and whether no good one is younger than 26 hours"; `apps/api/test/console/doctor.test.ts`: "names which secrets were generated and which set, and asks for a copy of a generated backup key" |
 | Limits used to lock a client in (point 15) | No keys, no call home; empty means none; the client leaves with an instance without limits | No test: the code holds no plan |
 | A link added to an instance of another client, or of an attacker (point 16) | Adding a link needs an admin on both sides, signing in again, and a token made by the other side; audited and emailed to every admin | To be built |
 | A link's token used for more than the link needs (point 16) | Each side's token holds only the link's actions; sealed with the vault; listed with its last use | To be built |

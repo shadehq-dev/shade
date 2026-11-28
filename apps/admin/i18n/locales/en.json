@@ -523,7 +523,6 @@
       "hostUrlAndToken": "SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN go together: set both to run programs, or neither",
       "backupUrl": "SHADE_BACKUP_URL is s3://BUCKET or s3://BUCKET/PREFIX",
       "backupKey": "SHADE_BACKUP_KEY is required with SHADE_BACKUP_URL: 32 random bytes in base64 (openssl rand -base64 32)",
-      "backupKeyUnused": "SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL: set the target to take backups, or leave the key out",
       "appSecretPrevious": "Each secret in APP_SECRET_PREVIOUS must be at least 32 characters",
       "appSecretPreviousCurrent": "APP_SECRET_PREVIOUS holds APP_SECRET itself: list only the secrets before it",
       "providerUrls": "SHADE_PROVIDER_URLS is plugin.provider=address pairs separated by commas, each an http or https address without a user or password, such as shop.mollie=http://localhost:4343/v2",

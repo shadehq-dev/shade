@@ -21,6 +21,8 @@ export interface SystemStatusOptions {
   here: boolean
   /** Whether the instance has a backup target (`SHADE_BACKUP_URL`). */
   backups: boolean
+  /** Whether SHADE generated the backup key on the first start (decision 0004 point 17), so the owner keeps a copy of it. */
+  backupKeyGenerated?: boolean
 }
 
 /** How the instance is doing now. Permission: `errors.read` (admins), as the worker's details and the backups' status. */
@@ -61,6 +63,7 @@ export async function getSystemStatus(ctx: ServiceContext, options: SystemStatus
     storage: limit('storage'),
     backups: {
       enabled: backups.enabled,
+      keyGenerated: options.backupKeyGenerated ?? false,
       last: backups.lastBackup,
       lastGoodAt: backups.lastGoodBackupAt,
       stale: backups.enabled && (lastGood === null || now.getTime() - lastGood > BACKUP_STALE_HOURS * 3_600_000)

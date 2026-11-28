@@ -25,8 +25,12 @@ export interface SystemStatus {
   database: { bytes: number, maxBytes: number | null }
   /** The media and private files SHADE stores (originals and variants), and the operator's limit; SHADE never measures the host's disks. */
   storage: { bytes: number, maxBytes: number | null }
-  /** The last backup, the last good one and whether no good one is younger than 26 hours. `enabled` false: no backup target. */
-  backups: { enabled: boolean, last: BackupRunView | null, lastGoodAt: string | null, stale: boolean }
+  /**
+   * The last backup, the last good one and whether no good one is younger than 26 hours. `enabled` false: no backup
+   * target. `keyGenerated`: SHADE generated the backup key on the first start, kept only on the server; the admin asks
+   * the owner to keep a copy of it.
+   */
+  backups: { enabled: boolean, keyGenerated: boolean, last: BackupRunView | null, lastGoodAt: string | null, stale: boolean }
   /** The emails sent (bounced and complained ones too) and bounced since midnight in the site's time zone. */
   emails: { since: string, sent: number, bounced: number }
 }

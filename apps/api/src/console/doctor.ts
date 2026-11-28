@@ -1,6 +1,6 @@
 /**
- * Checks what an instance needs to run and prints one report (decision 0007 point 13): the environment, the passwords
- * in its connection URLs, Redis, the stored sealed values against APP_SECRET and APP_SECRET_PREVIOUS, the backup key,
+ * Checks what an instance needs to run and prints one report (decision 0007 point 13): the environment, which of its
+ * secrets were generated and which set (decision 0004 point 17), the passwords in its connection URLs, Redis, the stored sealed values against APP_SECRET and APP_SECRET_PREVIOUS, the backup key,
  * core's migrations the database lacks and the last upgrade it recorded. It reads only: nothing is written, sealed
  * again, migrated or stored.
  *
@@ -25,6 +25,7 @@ import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/ta
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
 import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
+import { secretSources, type SecretSource } from '../instance-secrets.ts'
 import { hideSecrets, secretsOf, urlsWithPasswords } from './secrets.ts'
 import { checkDatabase, checkRedis } from '../bootstrap/start.ts'
 import { createRedisPorts } from '../redis/driver.ts'
@@ -55,6 +56,8 @@ export interface DoctorDeps {
   sampleSealed: (url: string) => Promise<string[]>
   /** Core's pending migrations and the last upgrade, from the database at `url`; throws with why, never with the password. */
   databaseState: (url: string) => Promise<DatabaseState>
+  /** Where the instance's secrets came from (`readEnvFiles`, which the doctor runs without generating any); none without SHADE_SECRETS_DIR. */
+  secretSources?: readonly SecretSource[]
   /** What the proxy's checks reach it with (`--proxy`). */
   proxyProbes?: ProxyProbes
   out: (line: string) => void
@@ -73,6 +76,25 @@ export function envCheck(env: NodeJS.ProcessEnv): DoctorCheck {
   const read = readConfig(env)
   if ('problems' in read) return check('env', 'failed', `The API refuses to start with this environment: ${read.problems.join('; ')}`)
   return check('env', 'ok', 'The environment is valid: the API starts with it.')
+}
+
+/**
+ * Which of the instance's secrets SHADE generated into SHADE_SECRETS_DIR and which the environment sets, by name; a
+ * warning for one not generated yet, and the reminder to keep a copy of a generated backup key.
+ */
+export function secretsCheck(env: NodeJS.ProcessEnv, sources: readonly SecretSource[]): DoctorCheck {
+  if (!env.SHADE_SECRETS_DIR) return check('secrets', 'ok', 'SHADE_SECRETS_DIR is not set: every secret comes from the environment, and none is generated.')
+  const named = (origin: SecretSource['origin']) => sources.filter(source => source.origin === origin).map(source => source.name)
+  const generated = named('generated')
+  const set = named('set')
+  const missing = named('missing')
+  const parts = [
+    generated.length ? `Generated on the first start, kept in SHADE_SECRETS_DIR: ${generated.join(', ')}.` : '',
+    set.length ? `Set in the environment: ${set.join(', ')}.` : '',
+    generated.includes('SHADE_BACKUP_KEY') ? 'Keep a copy of SHADE_BACKUP_KEY apart from this server: a lost server takes the folder\'s copy with it, and no backup opens without it.' : ''
+  ].filter(Boolean)
+  if (missing.length) return check('secrets', 'warning', [`Not generated yet: ${missing.join(', ')}. The first start generates them (deploy/compose.yml runs generate-secrets before the database).`, ...parts].join(' '))
+  return check('secrets', 'ok', parts.join(' '))
 }
 
 /** A password a URL holds as it is: unreserved characters and sub-delimiters, or percent-encoded (valid UTF-8). */
@@ -197,6 +219,7 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
   const databaseUrl = env.DATABASE_URL ?? ''
   const checks = [
     envCheck(env),
+    secretsCheck(env, deps.secretSources ?? []),
     urlPasswordsCheck(env),
     await redisCheck(env, deps.pingRedis),
     await sealedValuesCheck(env, () => databaseUrl ? deps.sampleSealed(databaseUrl) : Promise.reject(new Error('Not tried: DATABASE_URL is not set (see the env check).'))),
@@ -268,9 +291,11 @@ export async function sampleSealedValues(db: Database): Promise<string[]> {
 }
 
 async function main(argv: string[]): Promise<number> {
-  loadEnvFiles()
+  // It reads only: a secret not generated yet is reported, not made.
+  loadEnvFiles(process.env, { generate: false })
   return runDoctor(argv, {
     env: process.env,
+    secretSources: secretSources(),
     pingRedis: async (url) => {
       const redis = createRedisPorts(url, { name: 'shade-doctor', onError: () => {} })
       try {

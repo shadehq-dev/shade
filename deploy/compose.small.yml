@@ -13,29 +13,66 @@
 # Everything else is as in compose.yml, held by scripts/deploy-template.test.ts and started exactly like this before a
 # release (scripts/deploy-smoke.mjs --small): no published ports (the proxy gives `shade` the admin's domain, and
 # `/api/v1/account` is on it too), a read-only filesystem but for the data volume and /tmp, every capability dropped,
-# limits on every container, Redis with a password, `noeviction` and no persistence, and the image's health check.
-# Read compose.yml's notes on the passwords (letters and digits only) and on Postgres's init script.
+# limits on every container, Redis with a password, `noeviction` and no persistence, and the image's health check,
+# and the secrets generated on the first start into the `secrets` volume. Read compose.yml's notes on the secrets and
+# on Postgres's init script.
 
 services:
+  # The instance's secrets, generated on the first start, as in compose.yml.
+  secrets:
+    image: ${SHADE_IMAGE:-shade:local}
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    command: ['node', 'console/generate-secrets.mjs']
+    # It runs once per start and exits; the others wait for it to have succeeded.
+    restart: 'no'
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    environment:
+      SHADE_SECRETS_DIR: /app/secrets
+      APP_SECRET: ${APP_SECRET:-}
+      SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
+      REHEARSAL_POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    volumes:
+      - secrets:/app/secrets
+
   # The instance's database, as in compose.yml.
   postgres:
     image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped
+    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/SHADE_DB_PASSWORD)}" && exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (openssl rand -hex 32)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: postgres
-      SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}
+      SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
     volumes:
       - postgres:/var/lib/postgresql
+      - secrets:/run/shade-secrets:ro
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
     configs:
       - source: postgres-init
         target: /docker-entrypoint-initdb.d/10-shade-role.sh
+    # Postgres's own entrypoint changes users at start, so it keeps its capabilities; it gets no new ones.
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
     cpus: 1
     pids_limit: 256
+    # Over TCP: while the image fills a new volume it runs a temporary server on its socket only, and that must not
+    # count as ready before the init script has made the role.
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U shade -d shade']
       interval: 5s
@@ -46,10 +83,21 @@ services:
   redis:
     image: valkey/valkey:9.1-alpine@sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
     restart: unless-stopped
+    # The password is REDIS_PASSWORD when set and its generated file when not, never written in this file; valkey-cli
+    # (the health check) reads it the same way.
     environment:
-      VALKEYCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD (openssl rand -hex 32)}
-    command: ['sh', '-c', 'exec valkey-server --requirepass "$$VALKEYCLI_AUTH" --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --save ""']
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command: ['sh', '-c', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/REDIS_PASSWORD)}" && exec valkey-server --requirepass "$$VALKEYCLI_AUTH" --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --save ""']
+    # Started as the image's own valkey user, so it needs no capability at all; nothing is written but its tmpfs. It
+    # joins the group of SHADE's image (gid 1000) only to read its password's file.
     user: valkey
+    group_add:
+      - '1000'
+    volumes:
+      - secrets:/run/shade-secrets:ro
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
     read_only: true
     tmpfs:
       - /data:size=16m,uid=999,gid=1000,mode=0700
@@ -61,7 +109,7 @@ services:
     cpus: 0.5
     pids_limit: 64
     healthcheck:
-      test: ['CMD', 'valkey-cli', 'ping']
+      test: ['CMD-SHELL', 'VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/REDIS_PASSWORD)}" valkey-cli ping | grep -q PONG']
       interval: 5s
       timeout: 5s
       retries: 20
@@ -88,9 +136,13 @@ services:
     stop_grace_period: 40s
     environment:
       SHADE_API_ROLE: all
-      DATABASE_URL: postgres://shade:${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/shade
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
-      APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
+      # The instance's secrets (see the top of compose.yml): an address without a password takes its generated one.
+      SHADE_SECRETS_DIR: /app/secrets
+      DATABASE_URL: postgres://shade@postgres:5432/shade
+      SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
+      REDIS_URL: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
       SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
       SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-}
@@ -131,7 +183,10 @@ services:
       SHADE_BACKUP_KEEP_MONTHLY: ${SHADE_BACKUP_KEEP_MONTHLY:-6}
     volumes:
       - data:/app/data
+      - secrets:/app/secrets:ro
     depends_on:
+      secrets:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -151,3 +206,4 @@ configs:
 volumes:
   postgres:
   data:
+  secrets:

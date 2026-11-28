@@ -1,6 +1,7 @@
 // The release smoke test of decision 0018: starts a built image with exactly the deployment template's
-// settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits) and checks
-// that SHADE works inside them: the admin and public container roles healthy and reaching Redis, security.txt, an
+// settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits), with no
+// secret set, so the first start generates them (decision 0004 point 17), and checks that SHADE works inside them: the
+// secrets' files and their modes, the doctor naming them generated, the admin and public container roles healthy and reaching Redis, security.txt, an
 // idle connection kept open longer than a proxy keeps one, the admin's page, signing in, and an upload, which writes
 // to the data volume and through sharp, and the About screen's NOTICE and third-party licences from the image; the
 // content API on the public role, to a read token only, without the data API and MCP (decision 0004 point 3); then,
@@ -39,9 +40,6 @@ let stack = { project, file: `${root}deploy/compose.yml` }
 const env = {
   ...process.env,
   SHADE_IMAGE: image,
-  POSTGRES_PASSWORD: randomBytes(24).toString('hex'),
-  REDIS_PASSWORD: randomBytes(24).toString('hex'),
-  APP_SECRET: randomBytes(48).toString('base64'),
   SHADE_API_URL
 }
 
@@ -98,6 +96,28 @@ function backgroundWork(password, service = 'admin') {
   `, `${password}\n`)
 }
 
+/**
+ * The first start generated the instance's secrets (decision 0004 point 17): one file each in the read-only secrets
+ * volume, readable by SHADE's user only (Redis's password by its group too), and the doctor names them generated.
+ * Only names and modes are read, never a value.
+ */
+function secretsGenerated(service) {
+  const files = compose(['exec', '-T', service, 'sh', '-c', 'stat -c "%a %n" /app/secrets/*']).stdout.trim().split('\n').sort()
+  const expected = ['400 /app/secrets/APP_SECRET', '400 /app/secrets/POSTGRES_PASSWORD', '400 /app/secrets/REHEARSAL_POSTGRES_PASSWORD', '400 /app/secrets/SHADE_BACKUP_KEY', '400 /app/secrets/SHADE_DB_PASSWORD', '440 /app/secrets/REDIS_PASSWORD'].sort()
+  check(`${service}: the secrets generated on the first start, each readable by its owner only`, JSON.stringify(files) === JSON.stringify(expected), files.join(', '))
+  const write = compose(['exec', '-T', service, 'sh', '-c', 'touch /app/secrets/smoke 2>&1; echo $?'])
+  check(`${service}: the secrets volume is read-only`, write.stdout.trim().split('\n').at(-1) !== '0', write.stdout)
+  const doctor = compose(['exec', '-T', service, 'node', 'console/doctor.mjs', '--json'])
+  let report = null
+  try {
+    report = JSON.parse(doctor.stdout)
+  } catch {
+    // Not JSON: the check below fails and prints what came back.
+  }
+  const secrets = report?.checks?.find(each => each.name === 'secrets')
+  check(`${service}: the doctor names the secrets generated`, secrets?.status === 'ok' && /Generated on the first start/.test(secrets.message), JSON.stringify(secrets))
+}
+
 /** Whether a service's log says its process supervisor started (`apps/api/src/bootstrap/processes.ts`; JSON lines). */
 const supervisorStarted = service => /: running \d+ process(es)?\b/.test(compose(['logs', '--no-color', service]).stdout)
 
@@ -123,10 +143,11 @@ try {
   const redis = inspect('redis')
   check('redis: no published port', !Object.values(redis.HostConfig.PortBindings ?? {}).some(bindings => bindings?.length))
   check('redis: read-only filesystem, every capability dropped', redis.HostConfig.ReadonlyRootfs === true && JSON.stringify(redis.HostConfig.CapDrop) === '["ALL"]')
-  const policy = compose(['exec', '-T', 'redis', 'valkey-cli', 'config', 'get', 'maxmemory-policy']).stdout.trim().split('\n').at(-1)
+  const policy = compose(['exec', '-T', 'redis', 'sh', '-c', 'VALKEYCLI_AUTH="$(cat /run/shade-secrets/REDIS_PASSWORD)" valkey-cli config get maxmemory-policy']).stdout.trim().split('\n').at(-1)
   check('redis: refuses writes when full instead of evicting (noeviction)', policy === 'noeviction', policy)
   const open = compose(['exec', '-T', 'redis', 'sh', '-c', 'VALKEYCLI_AUTH= valkey-cli ping 2>&1']).stdout.trim()
   check('redis: asks for its password', /NOAUTH/.test(open), open)
+  secretsGenerated('admin')
 
   const health = inside('public', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
   check('public: answers its health check as the public role', health.status === 200 && health.body.role === 'public', JSON.stringify(health))
@@ -276,6 +297,7 @@ try {
   check('small: the profile starts, and every container is healthy', up.status === 0)
   if (up.status !== 0) throw new Error('the small profile did not start')
   hardened('shade')
+  secretsGenerated('shade')
   const health = inside('shade', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
   check('small: answers its health check as the all container role, reaching Redis and Postgres', health.status === 200 && health.body.role === 'all' && health.body.checks.redis === 'up' && health.body.checks.database === 'up', JSON.stringify(health))
   const password = randomBytes(18).toString('base64')

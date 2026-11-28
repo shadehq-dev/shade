@@ -44,8 +44,8 @@ describe('the settings of backups (decision 0007 point 9)', () => {
     expect(loadConfig({ ...BASE, SHADE_BACKUP_REHEARSAL_DATABASE_URL: scratch }).backups).toBeNull()
   })
 
-  it('refuse a key without a target: it would never be used', () => {
-    expect(refusal({ ...BASE, SHADE_BACKUP_KEY: key })[0]).toContain('SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL')
+  it('take a key without a target, as the first start generates one before any target is set: no backups yet', () => {
+    expect(loadConfig({ ...BASE, SHADE_BACKUP_KEY: key }).backups).toBeNull()
   })
 
   it('refuse an endpoint that ends in the bucket, as R2 shows its S3 address: the bucket would be named twice', () => {
@@ -65,8 +65,7 @@ describe('the backup key for the restore command (decision 0007 point 10.7)', ()
     expect(readBackupKey({ ...BASE, SHADE_BACKUP_KEY: ` ${key}\n` })).toBe(key)
     expect(readBackupKey(BASE)).toBeNull()
     expect(readBackupKey({ ...BASE, SHADE_BACKUP_KEY: '' })).toBeNull()
-    // The API refuses a key without SHADE_BACKUP_URL; the restore command's config leaves it to readBackupKey.
-    expect(refusal({ ...BASE, SHADE_BACKUP_KEY: key })[0]).toContain('SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL')
+    // Without SHADE_BACKUP_URL the restore command's config leaves the key to readBackupKey.
     expect(loadRestoreConfig({ ...BASE, SHADE_BACKUP_KEY: key }).backups).toBeNull()
     // With a bucket it is the API's config, key and all.
     expect(loadRestoreConfig(BACKUPS).backups!.key).toEqual(Buffer.from(key, 'base64'))

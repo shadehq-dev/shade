@@ -62,7 +62,8 @@ const Env = z.object({
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required').describe('The Postgres database: postgres://<user>:<password>@<host>:5432/<database>, the password percent-encoded where it has characters a URL cannot hold.'),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10).describe('How many connections to Postgres this process keeps open at most.'),
-  APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters').describe('Signs sessions and preview tokens. Long, random, stable.'),
+  APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters').describe('Signs sessions and preview tokens. Long, random, stable. Generated on the first start with SHADE_SECRETS_DIR when not set.'),
+  SHADE_SECRETS_DIR: z.string().default('').describe('A folder only the instance\'s containers can read (deploy/compose.yml: the `secrets` volume) where SHADE keeps the secrets it generates on the first start: APP_SECRET, SHADE_BACKUP_KEY, and the passwords of its own Postgres and Redis (SHADE_DB_PASSWORD, REDIS_PASSWORD, REHEARSAL_POSTGRES_PASSWORD, POSTGRES_PASSWORD), one file each, named as the variable. A value set in the environment always wins; a connection address without a password takes its generated one. Empty: nothing is generated, and APP_SECRET is required.'),
   APP_SECRET_PREVIOUS: z.string().default('').transform((value, context) => {
     const secrets = value.split(',').map(secret => secret.trim()).filter(Boolean)
     // The secrets are never repeated.
@@ -175,7 +176,7 @@ const Env = z.object({
    * SHADE_BACKUP_KEY (not APP_SECRET) and sends it to the bucket: the database, and the local media volume.
    */
   SHADE_BACKUP_URL: z.string().default('').describe('Where backups go: `s3://<bucket>` or `s3://<bucket>/<prefix>`. Empty: no built-in backups.'),
-  SHADE_BACKUP_KEY: z.string().default('').describe('The key backups are encrypted with: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it with APP_SECRET, never in the bucket.'),
+  SHADE_BACKUP_KEY: z.string().default('').describe('The key backups are encrypted with: 32 random bytes in base64 (`openssl rand -base64 32`). Generated on the first start with SHADE_SECRETS_DIR when not set, before any backup target is. Keep a copy apart from the server, never in the bucket: without it no backup can be restored.'),
   SHADE_BACKUP_S3_REGION: z.string().default('auto').describe('The backup bucket\'s region, as STORAGE_S3_REGION.'),
   SHADE_BACKUP_S3_ENDPOINT: z.string().default('').describe('The bucket\'s address for a service other than AWS (Scaleway, Hetzner, R2, RustFS).'),
   SHADE_BACKUP_S3_ACCESS_KEY_ID: z.string().default('').describe('The backup bucket\'s access key id. Required with SHADE_BACKUP_URL.'),
@@ -244,8 +245,6 @@ const Env = z.object({
       const problem = rehearsalDatabaseProblem(value.SHADE_BACKUP_REHEARSAL_DATABASE_URL, value.DATABASE_URL)
       if (problem) context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_REHEARSAL_DATABASE_URL'], message: problem })
     }
-  } else if (value.SHADE_BACKUP_KEY) {
-    context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_KEY'], message: 'SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL: set the target to take backups, or leave the key out', params: { key: 'api.errors.backupKeyUnused' } })
   }
   if (value.SHADE_METRICS_PORT) {
     const port = Number(value.SHADE_METRICS_PORT)

@@ -8,6 +8,20 @@ template: Postgres, Redis and the `admin`, `public` and `worker` container roles
 profile: one `all` container beside Postgres and Redis, with no scratch database for the restore rehearsal. Both files
 explain their settings in their opening comments; the API's side is in [`apps/api/README.md`](../apps/api/README.md).
 
+## Secrets generated on the first start (decision 0004 point 17)
+
+- `secrets`, a one-shot container of the same image (`node console/generate-secrets.mjs`), runs before every other
+  container and writes what is neither set nor there yet into the `secrets` volume: `APP_SECRET`, `SHADE_BACKUP_KEY`,
+  `POSTGRES_PASSWORD`, `SHADE_DB_PASSWORD`, `REHEARSAL_POSTGRES_PASSWORD` and `REDIS_PASSWORD`, one file each, named as
+  the variable (`apps/api/src/instance-secrets.ts`). It prints names, never values. A variable set in the environment
+  wins over its file.
+- The volume takes the image's `/app/secrets` (owner `node`, uid and gid 1000, mode 750); the files are 400, Redis's
+  password 440. Postgres and the rehearsal's Postgres read theirs as root in their `entrypoint`, before the image's own
+  drops to its user; Redis joins group 1000 (`group_add`) to read its own. The API containers mount the volume
+  read-only with `SHADE_SECRETS_DIR=/app/secrets`, and their connection addresses carry no password: the API adds the
+  generated one.
+- The server profile (`deploy/server/`, `shade install`) keeps writing its own secret files on the host instead.
+
 ## Limits and start-up (decision 0004 points 3, 13.4 and 15.10)
 
 - Postgres and every API container role: `mem_limit: 512m`, `cpus: 1`, `pids_limit: 256` (the shared `x-api` block).

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createVault } from '@shadestack/core/services'
-import { backupKeyCheck, envCheck, lastUpgradeCheck, migrationsCheck, redisCheck, runDoctor, sealedValuesCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
+import { backupKeyCheck, envCheck, lastUpgradeCheck, migrationsCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
 
 /* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0007 point 13). */
 
@@ -14,6 +14,27 @@ const ENV = {
 }
 const PURPOSE = 'shade:plugin-settings'
 const sealWith = (secret: string, count: number) => Array.from({ length: count }, (_, i) => createVault(secret, PURPOSE).seal(`value ${i}`))
+
+describe('the secrets check (decision 0004 point 17)', () => {
+  const DIR = { ...ENV, SHADE_SECRETS_DIR: '/app/secrets' }
+
+  it('says nothing is generated without SHADE_SECRETS_DIR', () => {
+    expect(secretsCheck(ENV, [])).toMatchObject({ status: 'ok', message: expect.stringContaining('SHADE_SECRETS_DIR is not set') })
+  })
+
+  it('names which secrets were generated and which set, and asks for a copy of a generated backup key', () => {
+    const result = secretsCheck(DIR, [{ name: 'APP_SECRET', origin: 'set' }, { name: 'SHADE_BACKUP_KEY', origin: 'generated' }, { name: 'REDIS_PASSWORD', origin: 'generated' }])
+    expect(result.status).toBe('ok')
+    expect(result.message).toContain('Generated on the first start, kept in SHADE_SECRETS_DIR: SHADE_BACKUP_KEY, REDIS_PASSWORD.')
+    expect(result.message).toContain('Set in the environment: APP_SECRET.')
+    expect(result.message).toContain('Keep a copy of SHADE_BACKUP_KEY apart from this server')
+    expect(secretsCheck(DIR, [{ name: 'SHADE_BACKUP_KEY', origin: 'set' }]).message).not.toContain('Keep a copy')
+  })
+
+  it('warns for a secret not generated yet', () => {
+    expect(secretsCheck(DIR, [{ name: 'APP_SECRET', origin: 'missing' }])).toMatchObject({ status: 'warning', message: expect.stringContaining('Not generated yet: APP_SECRET.') })
+  })
+})
 
 describe('the env check', () => {
   it('passes the environment the API starts with', () => {
@@ -203,6 +224,7 @@ describe('the doctor command', () => {
     expect(await runDoctor([], run.real)).toBe(0)
     expect(run.out).toEqual([
       'ok       env: The environment is valid: the API starts with it.',
+      'ok       secrets: SHADE_SECRETS_DIR is not set: every secret comes from the environment, and none is generated.',
       'ok       url-passwords: The passwords in DATABASE_URL, REDIS_URL are URL-safe.',
       'ok       redis: Redis answered.',
       'ok       sealed-values: APP_SECRET opened 2 of 2 sealed values tried.',
@@ -234,7 +256,7 @@ describe('the doctor command', () => {
     expect(run.out).toHaveLength(1)
     const report = JSON.parse(run.out[0]!)
     expect(report.ok).toBe(true)
-    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'migrations ok', 'last-upgrade ok'])
+    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'migrations ok', 'last-upgrade ok'])
     expect(Object.keys(report.checks[0])).toEqual(['name', 'status', 'message'])
   })
 
