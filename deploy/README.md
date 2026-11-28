@@ -8,6 +8,26 @@ template: Postgres, Redis and the `admin`, `public` and `worker` container roles
 profile: one `all` container beside Postgres and Redis, with no scratch database for the restore rehearsal. Both files
 explain their settings in their opening comments; the API's side is in [`apps/api/README.md`](../apps/api/README.md).
 
+## Secrets generated on the first start (decision 0004 point 17)
+
+- `secrets`, a one-shot container of the same image (`node console/generate-secrets.mjs`), runs before every other
+  container and writes what is neither set nor there yet, one file each, named as the variable, into three volumes by
+  who reads them (`apps/api/src/instance-secrets.ts`): `secrets` (`APP_SECRET`, `SHADE_DB_PASSWORD`, `REDIS_PASSWORD`:
+  every API container, Postgres and Redis), `secrets-backup` (`SHADE_BACKUP_KEY`, `REHEARSAL_POSTGRES_PASSWORD`: the
+  admin, the worker and the rehearsal's Postgres) and `secrets-database` (`POSTGRES_PASSWORD`: Postgres only). It prints
+  names, never values, removes what a stopped run left aside, and warns when it generates a database's password, which
+  a database that already holds data would refuse. A variable set in the environment wins over its file.
+- Each volume takes its folder of the image's `/app/secrets` (`app`, `backup`, `database`; owner `node`, uid and gid
+  1000, mode 750); the files are 400, Redis's password 440, each synced to disk before and after it is linked in.
+  Postgres and the rehearsal's Postgres read theirs as root in their `entrypoint`, before the image's own drops to its
+  user; Redis joins group 1000 (`group_add`) to read its own. The API containers mount their volumes read-only with
+  `SHADE_SECRETS_DIR=/app/secrets` and load only what their role reads (`SHADE_API_ROLE`: the backup key in `admin`,
+  `worker` and `all`); their connection addresses carry no password: the API adds the generated one.
+  `SHADE_BACKUP_REHEARSAL_DATABASE_URL` keeps the template's address unless set.
+- The owner confirms a kept copy of `APP_SECRET` and `SHADE_BACKUP_KEY` (`POST /api/backups/kept-copy`, admins in person,
+  audited; `shade/features/backups/server/kept-secrets.ts`). The doctor's `kept-copy` check warns until then.
+- The server profile (`deploy/server/`, `shade install`) keeps writing its own secret files on the host instead.
+
 ## Limits and start-up (decision 0004 points 3, 13.4 and 15.10)
 
 - Postgres and every API container role: `mem_limit: 512m`, `cpus: 1`, `pids_limit: 256` (the shared `x-api` block).

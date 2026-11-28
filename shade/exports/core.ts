@@ -443,6 +443,8 @@ export { buildReleaseFile, listUpgradeHistory, planUpdate, previewUpdate, readRe
 export {
   backupSchedules,
   checkBackup,
+  confirmKeptSecretsCopy,
+  readKeptSecretsCopy,
   requestBackupNow,
   emptyDatabase,
   erasuresSince,

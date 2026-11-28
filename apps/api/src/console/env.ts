@@ -13,7 +13,9 @@
  * `--check <file>`: the file's `NAME=value` lines, on their own (not the process's environment, nor the development
  * `.env`), go through the same parse the API starts with. One line per problem, or with `--json` `{ ok, problems:
  * [{ name, message }] }`; `name` is null for a problem of the whole file. Any secret value in a message is replaced by
- * `***`.
+ * `***`. With SHADE_SECRETS_DIR in the file, the instance's secrets it does not set are taken as generated on the first
+ * start (decision 0004 point 17), and the report says which were set and which will be generated (`secrets: [{ name,
+ * origin }]` in JSON, `origin` `set` or `generated`).
  *
  * Exit code: 0 listed, or the file is valid; 1 the file has problems, cannot be read, or the usage was wrong.
  */
@@ -21,6 +23,7 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
 import { envVariables, readConfig } from '../config.ts'
+import { newSecret, resolveSecrets, type SecretSource } from '../instance-secrets.ts'
 import { hideSecrets, secretsOf } from './secrets.ts'
 
 const USAGE = 'usage: env [--json] | env --check <file> [--json]'
@@ -40,6 +43,14 @@ export function envProblems(env: NodeJS.ProcessEnv): EnvProblem[] {
     const named = /^([A-Z][A-Z0-9_]*): ([\s\S]*)$/.exec(problem)
     return named ? { name: named[1]!, message: hideSecrets(named[2]!, secrets) } : { name: null, message: hideSecrets(problem, secrets) }
   })
+}
+
+/**
+ * With SHADE_SECRETS_DIR, the secrets `env` does not set, filled with stand-ins as the first start would generate them
+ * (never printed), and where each comes from; none without it.
+ */
+export function fileSecrets(env: NodeJS.ProcessEnv): SecretSource[] {
+  return env.SHADE_SECRETS_DIR ? resolveSecrets(env, newSecret) : []
 }
 
 export interface EnvDeps {
@@ -78,10 +89,17 @@ export function runEnv(argv: string[], deps: EnvDeps): number {
     deps.err(`${values.check} is not a file of NAME=value lines`)
     return 1
   }
+  const secrets = fileSecrets(env)
   const problems = envProblems(env)
-  if (values.json) deps.out(JSON.stringify({ ok: !problems.length, problems }))
-  else if (!problems.length) deps.out('The API starts with this file.')
-  else for (const { name, message } of problems) deps.out(name ? `${name}: ${message}` : message)
+  if (values.json) {
+    deps.out(JSON.stringify({ ok: !problems.length, problems, secrets }))
+  } else {
+    if (!problems.length) deps.out('The API starts with this file.')
+    else for (const { name, message } of problems) deps.out(name ? `${name}: ${message}` : message)
+    const named = (origin: SecretSource['origin']) => secrets.filter(source => source.origin === origin).map(source => source.name)
+    if (named('generated').length) deps.out(`Not set here, so generated on the first start in SHADE_SECRETS_DIR: ${named('generated').join(', ')}.`)
+    if (named('set').length) deps.out(`Set in this file: ${named('set').join(', ')}.`)
+  }
   return problems.length ? 1 : 0
 }
 

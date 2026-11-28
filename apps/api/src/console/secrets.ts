@@ -3,6 +3,7 @@
  * problems and `queue`'s errors pass through `hideSecrets` before they are printed.
  */
 import { ENV_NAMES, SECRET_ENV_NAME } from '../config.ts'
+import { INSTANCE_SECRETS } from '../instance-secrets.ts'
 
 /**
  * The password in a connection URL, as written, or null without one: what lies between the first `:` after `://` and
@@ -28,11 +29,11 @@ export function urlsWithPasswords(env: NodeJS.ProcessEnv): [string, string][] {
 }
 
 /**
- * The values no message may show: every variable the API reads whose name says it is a secret, and the passwords in
- * the connection URLs, as written and decoded.
+ * The values no message may show: every variable the API reads whose name says it is a secret, the instance's
+ * generated secrets, and the passwords in the connection URLs, as written and decoded.
  */
 export function secretsOf(env: NodeJS.ProcessEnv): string[] {
-  const named = ENV_NAMES.filter(name => SECRET_ENV_NAME.test(name))
+  const named = [...ENV_NAMES.filter(name => SECRET_ENV_NAME.test(name)), ...INSTANCE_SECRETS.map(secret => secret.name)]
     .flatMap(name => (env[name] ?? '').split(',').map(part => part.trim()))
   const passwords = urlsWithPasswords(env).flatMap(([, password]) => {
     try {

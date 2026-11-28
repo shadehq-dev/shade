@@ -44,6 +44,16 @@ webhook signature checks as middleware (`http/middleware/`).
 - `config.ts` is the only place that reads the environment. `create-admin` reads `DATABASE_URL` through it
   (`readDatabaseUrl`). The sandbox passes the system's own variables (PATH and the like) to workerd; that is not
   configuration.
+- Before `config.ts` parses it, `env-file.ts` fills what is unset (an empty value is unset) from `SHADE_ENV_FILE`, the
+  repository's `.env` in development, and the instance's secrets in `SHADE_SECRETS_DIR` (decision 0004 point 17):
+  `instance-secrets.ts` reads each secret its container role loads (`SHADE_API_ROLE`: the backup key only in `admin`,
+  `worker` and `all`) from its folder (`app`, `backup`, `database`), or generates it there when there is none (written
+  aside, synced and linked in, so containers starting at once read the same one), and gives `DATABASE_URL`, `REDIS_URL`
+  and `SHADE_BACKUP_REHEARSAL_DATABASE_URL` their generated password when they hold none. The doctor only reads them,
+  and says which were generated and which set; `env --check` says the same of a file. The owner confirms a kept copy of
+  `APP_SECRET` and `SHADE_BACKUP_KEY` with `POST /api/backups/kept-copy` (admins in person, audited, tied to a hash of
+  both: `keptSecretsFingerprint`); the System status (`backups.keptCopy`) and the doctor's `kept-copy` check say whether
+  it is confirmed. `generate-secrets` makes them all before Postgres and Redis start (`deploy/README.md`).
 - `SHADE_API_URL`: where the API answers (payment webhooks, the content API, files, `security.txt`).
 - `SHADE_ADMIN_URL`: where the team opens the admin, and where the links in the team's emails go (resetting a
   password, confirming an address: they open admin screens); defaults to `SHADE_API_URL`. Both without a path. On the
@@ -195,3 +205,6 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 - `apps/api/test/bootstrap/listen.test.ts` (keep-alive), `readiness.test.ts`, `apps/api/test/routes/web.test.ts`,
   `migrations.test.ts`, `start.test.ts`, `shutdown.test.ts` and `restart.test.ts`.
 - `test/scripts/deploy-template.test.ts` and `pnpm deploy:smoke` (see `deploy/README.md`).
+- `apps/api/test/instance-secrets.test.ts` (generated once and reused, a set value wins, containers starting at once,
+  leftovers, the files' modes, what each container role loads, the kept copy's hash),
+  `apps/api/test/console/generate-secrets.test.ts`, and the doctor's and `env`'s tests.

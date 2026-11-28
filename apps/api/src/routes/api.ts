@@ -493,6 +493,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/backups/run', backups.run)
   // The backups an admin may download (decision 0007 point 10): admins; session only, never a token.
   personal.get('/backups/downloads', backups.downloads)
+  // The owner's confirmation that a copy of APP_SECRET and the backup key is kept apart from the server (decision 0004
+  // point 17): admins; session only, never a token; audited.
+  personal.post('/backups/kept-copy', backups.confirmKeptCopy)
   // Settings, Updates (decision 0004 point 6): the update history, the update notice (batch UP3) and the preview from a
   // release file. Admins; session only.
   personal.get('/upgrades', upgrades.history)

@@ -1,7 +1,8 @@
-import { getBackupOverview, listDownloadableBackups, requestBackupNow, updateBackupSettings, type BackupEnvironment } from '@shadestack/core/services'
+import { confirmKeptSecretsCopy, getBackupOverview, listDownloadableBackups, requestBackupNow, updateBackupSettings, type BackupEnvironment } from '@shadestack/core/services'
 import { UpdateBackupSettingsInput } from '@shadestack/core/schema'
 import { restoreSourceFor } from '../../bootstrap/backups.ts'
 import type { Config } from '../../config.ts'
+import { keptSecretsFingerprint } from '../../instance-secrets.ts'
 import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
 
@@ -23,3 +24,12 @@ export const run = async (c: Ctx) => {
 
 /** The good backups still in the bucket, which an admin may download (decision 0007 point 10; the download is `data.ts`'s). Without a backup target, 404. */
 export const downloads = async (c: Ctx) => c.json(await listDownloadableBackups(c.var.ctx, restoreSourceFor(c.var.runtime.config)))
+
+/**
+ * The owner confirms that a copy of APP_SECRET and the backup key is kept apart from the server (decision 0004 point
+ * 17): for the values this container runs with, which only a hash of reaches core. Admins, signed in themselves.
+ */
+export const confirmKeptCopy = async (c: Ctx) => {
+  const { config } = c.var.runtime
+  return c.json(await confirmKeptSecretsCopy(c.var.ctx, keptSecretsFingerprint({ APP_SECRET: config.APP_SECRET, SHADE_BACKUP_KEY: config.SHADE_BACKUP_KEY })))
+}

@@ -16,7 +16,7 @@ interface Service {
   ports?: unknown[]
   read_only?: boolean
   tmpfs?: string[]
-  volumes?: { type: string, source?: string, target: string }[]
+  volumes?: { type: string, source?: string, target: string, read_only?: boolean }[]
   cap_drop?: string[]
   cap_add?: string[]
   security_opt?: string[]
@@ -30,13 +30,15 @@ interface Service {
   configs?: { source: string, target: string }[]
   user?: string
   command?: string[] | string
+  entrypoint?: string[] | string
   depends_on?: Record<string, { condition: string }>
   stop_grace_period?: string
   healthcheck?: { test: string[] }
 }
 
-function template(file = 'compose.yml'): Record<string, Service> {
-  const env = { ...process.env, POSTGRES_PASSWORD: 'password', REDIS_PASSWORD: 'redispassword', APP_SECRET: 'x'.repeat(48), SHADE_API_URL: 'https://admin.example.test' }
+/** The template as Compose reads it with only SHADE_API_URL set, as on a first start, or with `set` too. */
+function template(file = 'compose.yml', set: Record<string, string> = {}): Record<string, Service> {
+  const env = { ...process.env, SHADE_API_URL: 'https://admin.example.test', ...set }
   const result = spawnSync('docker', ['compose', '-p', 'shade-template-test', '-f', `${root}deploy/${file}`, 'config', '--format', 'json'], { env, encoding: 'utf8' })
   if (result.error || result.status !== 0) throw new Error(`docker compose could not read deploy/${file}: ${result.error?.message ?? result.stderr}`)
   return (JSON.parse(result.stdout) as { services: Record<string, Service> }).services
@@ -48,7 +50,7 @@ const API = ['admin', 'public', 'worker'] as const
 
 describe('the deployment template (decision 0018)', () => {
   it('runs Postgres, Redis and the three container roles as separate containers', () => {
-    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'worker'])
+    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'secrets', 'worker'])
     for (const role of API) expect(services[role]!.environment?.SHADE_API_ROLE).toBe(role)
     // Only the admin role migrates; the public and worker roles start after it.
     expect(services.admin!.environment?.MIGRATE_ON_START).toBe('true')
@@ -80,7 +82,7 @@ describe('the deployment template (decision 0018)', () => {
     // The schedules' runs get 30 seconds to end (the scheduler's stop), inside the container's stop grace.
     expect(worker.stop_grace_period).toBe('40s')
     // The media its schedules clean up are the admin's; its server packages are its own, in memory.
-    expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data'])
+    expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data', 'secrets:/app/secrets/app', 'secrets-backup:/app/secrets/backup'])
     expect(worker.environment?.PLUGIN_PACKAGES_DIR).toBe('/app/packages/plugin-packages')
   })
 
@@ -93,7 +95,7 @@ describe('the deployment template (decision 0018)', () => {
     expect(services['postgres-rehearsal']!.image).toBe(services.postgres!.image)
     // Postgres 18's image keeps its data in /var/lib/postgresql/18/docker: a volume at the old .../data would leave the
     // data outside it, lost with the container.
-    expect(services.postgres!.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['postgres:/var/lib/postgresql'])
+    expect(services.postgres!.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['postgres:/var/lib/postgresql', 'secrets:/run/shade-secrets/app', 'secrets-database:/run/shade-secrets/database'])
     // Valkey, the BSD-licensed server of the Redis protocol (decision 0007).
     expect(services.redis!.image).toMatch(/^valkey\/valkey:[0-9.]+-alpine@sha256:[0-9a-f]{64}$/)
   })
@@ -101,9 +103,10 @@ describe('the deployment template (decision 0018)', () => {
   it('runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0007)', () => {
     const redis = services.redis!
     const command = [redis.command ?? []].flat().join(' ')
-    // The password comes from the environment, not the command line, and is required.
-    expect(redis.environment?.VALKEYCLI_AUTH).toBe('redispassword')
+    // The password is REDIS_PASSWORD when set, its generated file when not; never written in the file.
+    expect(command).toContain('VALKEYCLI_AUTH="$${REDIS_PASSWORD:-$$(cat /run/shade-secrets/app/REDIS_PASSWORD)}"')
     expect(command).toContain('--requirepass "$$VALKEYCLI_AUTH"')
+    expect(String(redis.healthcheck?.test)).toContain('cat /run/shade-secrets/app/REDIS_PASSWORD')
     // An evicted lease would let a schedule run twice: a full Redis fails writes loudly instead.
     expect(command).toMatch(/--maxmemory \d+mb/)
     expect(command).toContain('--maxmemory-policy noeviction')
@@ -117,7 +120,7 @@ describe('the deployment template (decision 0018)', () => {
   })
 
   it.each(API)('gives the %s role the instance\'s Redis, and starts it once Redis is healthy', (name) => {
-    expect(services[name]!.environment?.REDIS_URL).toBe('redis://:redispassword@redis:6379')
+    expect(services[name]!.environment?.REDIS_URL).toBe('redis://redis:6379')
     expect(services[name]!.depends_on?.redis?.condition).toBe('service_healthy')
   })
 
@@ -125,7 +128,7 @@ describe('the deployment template (decision 0018)', () => {
     const service = services[name]!
     expect(service.read_only).toBe(true)
     expect(service.tmpfs?.map(mount => mount.split(':')[0])).toContain('/tmp')
-    const writable = [...(service.volumes ?? []).map(volume => volume.target), ...(service.tmpfs ?? []).map(mount => mount.split(':')[0])]
+    const writable = [...(service.volumes ?? []).filter(volume => !volume.read_only).map(volume => volume.target), ...(service.tmpfs ?? []).map(mount => mount.split(':')[0])]
     // The worker's server packages are on a tmpfs of their own (`/app/packages`).
     expect(writable.filter(path => path !== '/tmp' && path !== '/app/data' && !(name === 'worker' && path === '/app/packages'))).toEqual([])
     // The admin's data is a named volume (media, plugin packages); never a folder of the host.
@@ -144,7 +147,8 @@ describe('the deployment template (decision 0018)', () => {
       expect(Number(service.mem_limit), name).toBeGreaterThan(0)
       expect(Number(service.cpus), name).toBeGreaterThan(0)
       expect(service.pids_limit, name).toBeGreaterThan(0)
-      expect(service.restart, name).toBe('unless-stopped')
+      // `secrets` runs once per start and exits.
+      expect(service.restart, name).toBe(name === 'secrets' ? 'no' : 'unless-stopped')
       expect(service.security_opt, name).toContain('no-new-privileges:true')
     }
   })
@@ -157,13 +161,46 @@ describe('the deployment template (decision 0018)', () => {
     }
   })
 
-  it('asks for a database password the database address can hold', () => {
-    // The password goes into DATABASE_URL as it is: a '/', '+' or '=' (base64) breaks the address, and the API does not start.
-    const hint = /POSTGRES_PASSWORD:\?Set POSTGRES_PASSWORD \(([^)]*)\)/.exec(readFileSync(`${root}deploy/compose.yml`, 'utf8'))?.[1]
-    expect(hint).toMatch(/^openssl rand -hex \d+$/)
-    expect(services.admin!.environment?.DATABASE_URL).toBe('postgres://shade:password@postgres:5432/shade')
-    const password = 'a1'.repeat(32)
-    expect(new URL(`postgres://shade:${password}@postgres:5432/shade`).password).toBe(password)
+  it('generates the secrets on the first start, before anything else, and asks the operator for none (decision 0004 point 17)', () => {
+    const secrets = services.secrets!
+    expect(secrets.image).toBe(services.admin!.image)
+    expect([secrets.command ?? []].flat()).toEqual(['node', 'console/generate-secrets.mjs'])
+    expect(secrets.environment?.SHADE_SECRETS_DIR).toBe('/app/secrets')
+    expect(secrets.volumes?.map(volume => `${volume.source}:${volume.target}:${volume.read_only ?? false}`)).toEqual(['secrets:/app/secrets/app:false', 'secrets-backup:/app/secrets/backup:false', 'secrets-database:/app/secrets/database:false'])
+    expect(secrets.cap_drop).toEqual(['ALL'])
+    expect(secrets.read_only).toBe(true)
+    // Every other container waits for it, and reads the same volume, read-only.
+    for (const [name, service] of Object.entries(services)) {
+      if (name === 'secrets') continue
+      expect(service.depends_on?.secrets?.condition, name).toBe('service_completed_successfully')
+      const mounts = service.volumes?.filter(volume => volume.source?.startsWith('secrets')) ?? []
+      expect(mounts.length, name).toBeGreaterThan(0)
+      for (const mount of mounts) expect(mount.read_only, `${name} ${mount.source}`).toBe(true)
+    }
+    // No `:?` left: Compose reads the file with SHADE_API_URL alone, and an address without a password takes the generated one.
+    expect(compose).not.toMatch(/(APP_SECRET|PASSWORD):\?/)
+    for (const role of API) {
+      expect(services[role]!.environment?.SHADE_SECRETS_DIR, role).toBe('/app/secrets')
+      expect(services[role]!.environment?.APP_SECRET, role).toBe('')
+    }
+  })
+
+  it('mounts each secrets volume only where it is read: the superuser\'s password in Postgres alone, the backup key never in public', () => {
+    const mounting = (volume: string) => Object.entries(services).filter(([, service]) => service.volumes?.some(each => each.source === volume)).map(([name]) => name).sort()
+    expect(mounting('secrets-database')).toEqual(['postgres', 'secrets'])
+    expect(mounting('secrets-backup')).toEqual(['admin', 'postgres-rehearsal', 'secrets', 'worker'])
+    expect(mounting('secrets')).toEqual(['admin', 'postgres', 'public', 'redis', 'secrets', 'worker'])
+    expect(services.public!.environment?.SHADE_BACKUP_KEY).toBeUndefined()
+  })
+
+  it('passes a secret set in the environment to every container that uses it, where it wins over the generated one', () => {
+    const set = template('compose.yml', { APP_SECRET: 'x'.repeat(48), SHADE_DB_PASSWORD: 'dbpassword', REDIS_PASSWORD: 'redispassword', POSTGRES_PASSWORD: 'superpassword' })
+    for (const name of ['secrets', ...API]) expect(set[name]!.environment?.APP_SECRET, name).toBe('x'.repeat(48))
+    for (const name of ['secrets', 'postgres', ...API]) expect(set[name]!.environment?.SHADE_DB_PASSWORD, name).toBe('dbpassword')
+    for (const name of ['secrets', 'redis', ...API]) expect(set[name]!.environment?.REDIS_PASSWORD, name).toBe('redispassword')
+    expect(set.postgres!.environment?.POSTGRES_PASSWORD).toBe('superpassword')
+    // The bootstrap superuser's password reaches only the database's container and the one that generates.
+    for (const role of API) expect(set[role]!.environment?.POSTGRES_PASSWORD, role).toBeUndefined()
   })
 
   it('ships a second Postgres for the weekly restore rehearsal, apart from the instance\'s database (decision 0007 point 9.7)', () => {
@@ -171,11 +208,12 @@ describe('the deployment template (decision 0018)', () => {
     expect(rehearsal.image).toBe(services.postgres!.image)
     expect(rehearsal.ports ?? []).toEqual([])
     // Its own volume, user, database and (by default) the instance's password: nothing is shared with the database of record.
-    expect(rehearsal.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['rehearsal:/var/lib/postgresql'])
-    expect(rehearsal.environment).toMatchObject({ POSTGRES_USER: 'rehearsal', POSTGRES_DB: 'rehearsal', POSTGRES_PASSWORD: 'password' })
+    expect(rehearsal.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['rehearsal:/var/lib/postgresql', 'secrets-backup:/run/shade-secrets/backup'])
+    expect(rehearsal.environment).toMatchObject({ POSTGRES_USER: 'rehearsal', POSTGRES_DB: 'rehearsal' })
+    expect([rehearsal.entrypoint ?? []].flat().join(' ')).toContain('cat /run/shade-secrets/backup/REHEARSAL_POSTGRES_PASSWORD')
     // The worker's rehearsal points at it, and never at the instance's own database.
     const worker = services.worker!.environment!
-    expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBe('postgres://rehearsal:password@postgres-rehearsal:5432/rehearsal')
+    expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBe('postgres://rehearsal@postgres-rehearsal:5432/rehearsal')
     expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).not.toBe(worker.DATABASE_URL)
     // The admin migrates, so it takes the backup before a new image's migrations; the public role needs no backup settings.
     expect(services.admin!.environment?.SHADE_BACKUP_BEFORE_MIGRATE).toBe('true')
@@ -186,7 +224,9 @@ describe('the deployment template (decision 0018)', () => {
     const postgres = services.postgres!
     // The image's bootstrap user is a superuser: only the init script and the health check meet it, never SHADE.
     expect(postgres.environment).toMatchObject({ POSTGRES_USER: 'postgres', POSTGRES_DB: 'postgres' })
-    for (const role of API) expect(services[role]!.environment?.DATABASE_URL, role).toBe('postgres://shade:password@postgres:5432/shade')
+    for (const role of API) expect(services[role]!.environment?.DATABASE_URL, role).toBe('postgres://shade@postgres:5432/shade')
+    // Its passwords are read as root, before the image's entrypoint drops to its own user.
+    expect([postgres.entrypoint ?? []].flat().join(' ')).toMatch(/cat \/run\/shade-secrets\/database\/POSTGRES_PASSWORD.*cat \/run\/shade-secrets\/app\/SHADE_DB_PASSWORD.*exec docker-entrypoint\.sh postgres/)
     expect(postgres.configs).toEqual([{ source: 'postgres-init', target: '/docker-entrypoint-initdb.d/10-shade-role.sh' }])
     const script = compose.slice(compose.indexOf('\n  postgres-init:'), compose.indexOf('\nvolumes:\n  postgres:'))
     // The role may log in and is none of the rest; it owns its database, so pg_dump and pg_restore work as it.
@@ -198,11 +238,6 @@ describe('the deployment template (decision 0018)', () => {
     // Ready only when the real server answers: not the temporary one the image runs while it makes the role.
     expect(String(services.postgres!.healthcheck?.test)).toContain('-h 127.0.0.1')
   })
-
-  it('asks for a Redis password its address can hold', () => {
-    const hint = /REDIS_PASSWORD:\?Set REDIS_PASSWORD \(([^)]*)\)/.exec(readFileSync(`${root}deploy/compose.yml`, 'utf8'))?.[1]
-    expect(hint).toMatch(/^openssl rand -hex \d+$/)
-  })
 })
 
 describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', () => {
@@ -210,7 +245,7 @@ describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', 
   const shade = small.shade!
 
   it('runs Postgres, Redis and one `all` container, with no scratch database for the restore rehearsal', () => {
-    expect(Object.keys(small).sort()).toEqual(['postgres', 'redis', 'shade'])
+    expect(Object.keys(small).sort()).toEqual(['postgres', 'redis', 'secrets', 'shade'])
     expect(shade.environment?.SHADE_API_ROLE).toBe('all')
     // It migrates, as the admin does, and takes the backups and runs the schedules, as the worker does.
     expect(shade.environment?.MIGRATE_ON_START).toBe('true')
@@ -226,20 +261,20 @@ describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', 
     expect(shade.image).toBe(admin.image)
     for (const key of ['DATABASE_URL', 'REDIS_URL', 'APP_SECRET', 'SHADE_API_URL', 'STORAGE_DRIVER'] as const) expect(shade.environment?.[key], key).toBe(admin.environment?.[key])
     // Every setting the template's roles take, but the role, the worker's own packages folder and the rehearsal's scratch database.
-    const own = new Set(['SHADE_API_ROLE', 'MIGRATE_ON_START', 'PLUGIN_PACKAGES_DIR', 'SHADE_BACKUP_REHEARSAL_DATABASE_URL'])
+    const own = new Set(['SHADE_API_ROLE', 'MIGRATE_ON_START', 'PLUGIN_PACKAGES_DIR', 'SHADE_BACKUP_REHEARSAL_DATABASE_URL', 'REHEARSAL_POSTGRES_PASSWORD'])
     const roles = new Set(['admin', 'public', 'worker'].flatMap(role => Object.keys(services[role]!.environment ?? {})).filter(key => !own.has(key)))
     expect([...roles].filter(key => !(key in (shade.environment ?? {})))).toEqual([])
     expect(shade.read_only).toBe(true)
     expect(shade.tmpfs?.map(mount => mount.split(':')[0])).toEqual(['/tmp'])
-    expect(shade.volumes?.map(volume => `${volume.type}:${volume.source}:${volume.target}`)).toEqual(['volume:data:/app/data'])
+    expect(shade.volumes?.map(volume => `${volume.type}:${volume.source}:${volume.target}`)).toEqual(['volume:data:/app/data', 'volume:secrets:/app/secrets/app', 'volume:secrets-backup:/app/secrets/backup'])
     expect(shade.cap_drop).toEqual(['ALL'])
     expect(shade.cap_add ?? []).toEqual([])
     expect(shade.security_opt).toContain('no-new-privileges:true')
     expect(shade.stop_grace_period).toBe(admin.stop_grace_period)
   })
 
-  it('keeps Postgres and Redis exactly as the template has them', () => {
-    for (const name of ['postgres', 'redis']) expect(small[name], name).toEqual(services[name])
+  it('keeps Postgres, Redis and the secrets\' generation exactly as the template has them', () => {
+    for (const name of ['postgres', 'redis', 'secrets']) expect(small[name], name).toEqual(services[name])
     const script = (text: string) => text.slice(text.indexOf('\n  postgres-init:'), text.indexOf('\nvolumes:\n  postgres:'))
     expect(script(readFileSync(`${root}deploy/compose.small.yml`, 'utf8'))).toBe(script(compose))
   })
@@ -250,7 +285,7 @@ describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', 
       expect(Number(service.mem_limit), name).toBeGreaterThan(0)
       expect(Number(service.cpus), name).toBeGreaterThan(0)
       expect(service.pids_limit, name).toBeGreaterThan(0)
-      expect(service.restart, name).toBe('unless-stopped')
+      expect(service.restart, name).toBe(name === 'secrets' ? 'no' : 'unless-stopped')
       expect(service.privileged ?? false, name).toBe(false)
       expect(service.network_mode ?? 'default', name).not.toBe('host')
     }
@@ -285,7 +320,8 @@ describe.each([
 
   it('runs the template\'s containers with their images, limits and hardening, and Traefik', () => {
     expect(Object.keys(server).sort()).toEqual(names)
-    for (const [name, service] of Object.entries(coolify())) {
+    // The server keeps its secrets in files `shade install` writes, so it has no `secrets` container.
+    for (const [name, service] of Object.entries(coolify()).filter(([name]) => name !== 'secrets')) {
       const own = server[name]!
       if (!service.environment?.SHADE_API_ROLE) expect(own.image, name).toBe(service.image)
       for (const key of ['read_only', 'cap_drop', 'mem_limit', 'cpus', 'pids_limit', 'restart', 'stop_grace_period', 'user', 'tmpfs', 'security_opt'] as const) expect(own[key], `${name} ${key}`).toEqual(service[key])

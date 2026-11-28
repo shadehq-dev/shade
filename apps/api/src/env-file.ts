@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
+import { readOrCreateSecretFile, readSecretFile, rememberSecretSources, resolveSecrets } from './instance-secrets.ts'
 
 /*
  * Where the API's variables come from, before config.ts parses them (the first wins):
@@ -10,7 +11,8 @@ import { parseEnv } from 'node:util'
  * 2. SHADE_ENV_FILE: a file of `NAME=value` lines outside the app, for self-hosting (shade-docs:
  *    content/1.getting-started/3.self-hosting.md). Read in production too, and checked first: it must exist, and on
  *    Linux and macOS no one but its owner and group may read it, and no one but its owner change it;
- * 3. in development only, the repository's `.env`.
+ * 3. in development only, the repository's `.env`;
+ * 4. SHADE_SECRETS_DIR: the instance's secrets, generated there on its first start (instance-secrets.ts).
  * config.ts then refuses an env file inside a folder SHADE serves (`servedFolderProblem`).
  */
 
@@ -38,16 +40,22 @@ export function servedFolderProblem(file: string, folders: readonly string[]): s
   return null
 }
 
-/** Sets the variables of `text` that `env` does not have yet. */
+/** Sets the variables of `text` that `env` does not have yet: an empty value is unset (a container host blanks them). */
 function fill(env: NodeJS.ProcessEnv, text: string): void {
-  for (const [name, value] of Object.entries(parseEnv(text))) env[name] ??= value
+  for (const [name, value] of Object.entries(parseEnv(text))) env[name] ||= value
+}
+
+export interface ReadEnvOptions {
+  /** Generates the secrets SHADE_SECRETS_DIR lacks (the default); false only reads them, as the doctor does. */
+  generate?: boolean
 }
 
 /**
- * Fills `env` from SHADE_ENV_FILE (always) and, in development, the repository's `.env`, without overriding what is
- * set. Returns the problem that stops the start, or null; `loadEnvFiles` prints it and exits.
+ * Fills `env` from SHADE_ENV_FILE (always), in development the repository's `.env`, and the instance's secrets in
+ * SHADE_SECRETS_DIR, without overriding what is set. Returns the problem that stops the start, or null; `loadEnvFiles`
+ * prints it and exits.
  */
-export function readEnvFiles(env: NodeJS.ProcessEnv = process.env): string | null {
+export function readEnvFiles(env: NodeJS.ProcessEnv = process.env, options: ReadEnvOptions = {}): string | null {
   const file = env.SHADE_ENV_FILE
   if (file) {
     const stat = existsSync(file) ? statSync(file) : null
@@ -61,12 +69,21 @@ export function readEnvFiles(env: NodeJS.ProcessEnv = process.env): string | nul
     const dev = fileURLToPath(new URL('../../../.env', import.meta.url))
     if (existsSync(dev)) fill(env, readFileSync(dev, 'utf8'))
   }
+  const dir = env.SHADE_SECRETS_DIR
+  if (dir) {
+    const generate = options.generate ?? true
+    try {
+      rememberSecretSources(resolveSecrets(env, secret => generate ? readOrCreateSecretFile(dir, secret) : readSecretFile(dir, secret)))
+    } catch (error) {
+      return (error as Error).message
+    }
+  }
   return null
 }
 
 /** `readEnvFiles`, for the server and the console commands: a problem is printed and the process exits. */
-export function loadEnvFiles(env: NodeJS.ProcessEnv = process.env): void {
-  const problem = readEnvFiles(env)
+export function loadEnvFiles(env: NodeJS.ProcessEnv = process.env, options: ReadEnvOptions = {}): void {
+  const problem = readEnvFiles(env, options)
   if (!problem) return
   console.error(`[config] ${problem}`)
   process.exit(1)

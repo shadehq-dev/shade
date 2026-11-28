@@ -277,6 +277,7 @@ POST /api/auth/logout                                              200       200
 POST /api/auth/oidc/:provider                                      404       404  404    404    401  401   401  401       401         401 401       401        404
 POST /api/auth/reset-password                                      422       422  422    422    401  401   401  401       401         401 401       401        422
 POST /api/auth/two-factor                                          401       401  401    401    401  401   401  401       401         401 401       401        401
+POST /api/backups/kept-copy                                        401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/backups/run                                              401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/channels                                                 401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/channels/:id/deliveries/:delivery/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404

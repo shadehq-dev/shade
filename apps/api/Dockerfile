@@ -92,7 +92,12 @@ COPY --from=build /repo/shade/locales ./locales
 COPY --from=build /repo/deploy/server ./deploy
 
 # Uploaded media (local storage driver). Mount a persistent volume here.
-RUN mkdir -p /app/data/uploads && chown -R node:node /app/data
+# The instance's generated secrets (SHADE_SECRETS_DIR), one folder per volume of deploy/compose.yml (`app`, `backup`,
+# `database`), each of which takes its folder's owner and mode on first use: SHADE's user writes them, its group (which
+# Redis joins) may enter, nobody else.
+RUN mkdir -p /app/data/uploads /app/secrets/app /app/secrets/backup /app/secrets/database \
+ && chown -R node:node /app/data /app/secrets \
+ && chmod 750 /app/secrets /app/secrets/app /app/secrets/backup /app/secrets/database
 VOLUME ["/app/data"]
 
 # By name, as the smoke test checks (scripts/deploy-smoke.mjs); node is uid 1000 in the Node images, the uid the

@@ -105,6 +105,10 @@ one could not be replaced.
       `APP_SECRET` and the environment are never in it.
    3. **Encrypted before it leaves**: AES-256-GCM in authenticated frames under a key per part, so a changed, moved,
       repeated or missing frame fails. The backup key is its own, not `APP_SECRET`, so one leaked secret opens only one.
+      When not set, it is generated on the instance's first start and kept in its volume ([0004](0004-an-instance.md)
+      point 17); a key without a backup target is then normal, not an error. The owner keeps a copy apart from the
+      server, with `APP_SECRET` (point 12): no backup opens without the key, and its sealed values not without
+      `APP_SECRET`.
    4. **Retention**: after a good backup, the newest of each of the last 7 days, 4 weeks and 6 months stay; unfinished
       folders a day old go. A failed run deletes nothing. The bucket's object lock is advised.
    5. **One before every migration**, on the admin container when the image carries migrations the database lacks (core's
