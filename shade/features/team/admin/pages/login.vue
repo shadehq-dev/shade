@@ -23,6 +23,8 @@ const passkeys = usePasskeys()
 const { data: oidc } = await useFetch<{ providers: Array<'microsoft' | 'google' | 'keycloak'>, required: boolean }>('/api/auth/providers', {
   default: () => ({ providers: [], required: false })
 })
+// A fresh instance has no one to sign in yet: the owner's account comes first (decision 0009 point 2).
+if (await $fetch('/api/auth/owner-setup').then(() => true, () => false)) await navigateTo('/create-owner', { replace: true })
 // The provider sent the browser back here with an error: one message, whatever the reason.
 if (useRoute().query.error) errorMessage.value = t('team.login.providerFailed')
 

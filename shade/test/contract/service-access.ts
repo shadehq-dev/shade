@@ -365,6 +365,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
 
   // No actor, on purpose.
   addressTitles: open('the titles of published addresses only, which the site shows anyway'),
+  issueOwnerSetupCode: internal('takes a database and the cache, not a context: start-up prints the code while no team member exists (decision 0009 point 2)'),
+  ownerSetupOpen: internal('takes a database, not a context: whether any team member exists, read by the route for the owner\'s account before it answers (decision 0009 point 2)'),
   readKeptSecretsCopy: internal('takes a database, not a context: whether the owner confirmed a kept copy of the secrets a hash names, for the status and the doctor, which check first (decision 0004 point 17)'),
   adminFrameOrigins: open(CORE_WORK),
   // Queues purges of the caches in front (decision 0016 point 11): the rebuild trigger's step as the system, and a
@@ -445,6 +447,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   sendRealtimeUpdate: open(`${PLUGIN_CONTEXT}; it checks the realtime capability of the plugin first, and says only "ask again" to pages that may already read the route (decision 0014 point 11)`),
   sendRealtimeMessage: open(`${PLUGIN_CONTEXT}; it checks the realtime capability of the plugin first, and sends only to the topics of the plugin's own sockets (decision 0014 point 15.4)`),
   signIn: open('signing in: anonymous by definition'),
+  createOwner: open('the owner\'s account on a fresh instance: anonymous by definition, open only while no team member exists, guarded by the one-time code from the startup log (decision 0009 point 2)'),
   startOidcSignIn: open('signing in through an identity provider: anonymous by definition (decision 0009 point 10)'),
   oidcSignInFailed: open('audits a sign-in the provider or SHADE refused: anonymous by definition, records, never shows'),
   signOut: open('ends the session its cookie names, whoever holds it'),

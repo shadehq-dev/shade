@@ -311,6 +311,11 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
     hash of the two values, never the values, so it stops counting once either changes. Until then it is not confirmed,
     and the doctor's `kept-copy` check and the System status say so; the screen that asks is part of onboarding, later
     work. How it is built: `deploy/README.md` and `apps/api/README.md`.
+18. **The owner's account on the first visit.** Setting an instance up asks for no console step either: once it has
+    started, the owner opens the admin's address and creates the first admin there, with the one-time code the admin
+    container printed in its log. The guard and its limits are [0009](0009-signing-in.md) point 2's. `create-admin`
+    stays for scripts, Desk and an instance behind a proxy that hides the admin's address; the guides lead with the
+    first visit. With point 17, an instance is set up by starting it and opening the admin.
 
 ## Rejected alternatives
 - **Many clients sharing one server's database or process**: ownership, handover, backups and deletion per client need
@@ -426,6 +431,7 @@ shade-programs' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 | A broken-into public container reaching the backups or the database as its superuser (point 17) | Three volumes by reader: the superuser's password in Postgres's alone, the backup key in the admin's and the worker's; the public role loads neither | `apps/api/test/instance-secrets.test.ts`: "keep the database's superuser password out of every API container, and the backup key out of the public one"; `test/scripts/deploy-template.test.ts`: "mounts each secrets volume only where it is read" |
 | A generated value replacing one the operator set (point 17) | A set value always wins; nothing is generated for it | `apps/api/test/instance-secrets.test.ts`: "take what is set instead, an empty value counting as unset, and write nothing for it" |
 | Backups lost with the server that held their key or `APP_SECRET` (point 17) | The owner confirms a kept copy of both, admins in person, audited, tied to their hash; not confirmed until then, and the doctor and the status say so | `shade/test/features/backups/server/kept-secrets.test.ts`: "is not confirmed until the owner confirms it, is audited, and stops counting once the secrets change", "is confirmed by an admin signed in themselves only"; `apps/api/test/console/doctor.test.ts`: "warns until the owner confirmed a kept copy of APP_SECRET and the backup key, as they are now" |
+| A fresh instance taken over before its owner signs up (point 18) | The first visit needs the code from the admin container's log; the rest is [0009](0009-signing-in.md) point 2's | `apps/api/test/http/controllers/auth.owner-setup.test.ts` and `shade/test/features/team/server/owner-setup.test.ts` (as 0009's threat model lists) |
 | Limits used to lock a client in (point 15) | No keys, no call home; empty means none; the client leaves with an instance without limits | No test: the code holds no plan |
 | A link added to an instance of another client, or of an attacker (point 16) | Adding a link needs an admin on both sides, signing in again, and a token made by the other side; audited and emailed to every admin | To be built |
 | A link's token used for more than the link needs (point 16) | Each side's token holds only the link's actions; sealed with the vault; listed with its last use | To be built |

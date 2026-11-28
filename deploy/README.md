@@ -28,6 +28,16 @@ explain their settings in their opening comments; the API's side is in [`apps/ap
   audited; `shade/features/backups/server/kept-secrets.ts`). The doctor's `kept-copy` check warns until then.
 - The server profile (`deploy/server/`, `shade install`) keeps writing its own secret files on the host instead.
 
+## The owner's account on the first visit (decision 0004 point 18)
+
+- With no team member yet, the `admin` (or `all`) container prints one line at start: the admin's address with
+  `/create-owner`, and a one-time code that works once, for an hour (`printOwnerSetupCode`,
+  `apps/api/src/bootstrap/start.ts`). Opening that address and entering the code creates the owner; a restart prints a
+  new code. The guard is decision 0009 point 2's (`shade/features/team/README.md`).
+- The page answers only on `SHADE_ADMIN_URL`'s host (else `SHADE_API_URL`'s), so the proxy in front must pass the
+  `Host` header through; Coolify's and the server profile's do. Otherwise, or for a script, `create-admin` still makes the
+  first admin.
+
 ## Limits and start-up (decision 0004 points 3, 13.4 and 15.10)
 
 - Postgres and every API container role: `mem_limit: 512m`, `cpus: 1`, `pids_limit: 256` (the shared `x-api` block).

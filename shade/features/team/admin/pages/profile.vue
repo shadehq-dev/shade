@@ -8,6 +8,8 @@ useSeoMeta({ title: () => t('team.account.title') })
 
 const session = useSession()
 const { teamMember } = session
+/** Just made on the first visit (create-owner.vue): led to set up a second factor before anything else. */
+const newOwner = useRoute().query.secure === 'owner'
 
 /** Own name (decision 17): saved at once. */
 const profile = reactive<Partial<UpdateOwnProfileInput>>({ name: teamMember.value?.name })
@@ -178,6 +180,15 @@ const { busy: saving, run: onChangePassword } = useApiAction(async (event: FormS
           </UForm>
         </UPageCard>
 
+        <UAlert
+          v-if="newOwner"
+          role="status"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-shield-check"
+          :title="t('team.owner.secureTitle')"
+          :description="t('team.owner.secureText')"
+        />
         <AccountSecurity />
       </AdminPage>
     </template>

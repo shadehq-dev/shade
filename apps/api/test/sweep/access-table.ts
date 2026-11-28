@@ -72,6 +72,7 @@ GET /api/audit                                                     401       401
 GET /api/audit/actions                                             401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/auth/*                                                    404       404  404    404    401  401   401  401       401         401 401       401        404
 GET /api/auth/me                                                   401       401  200    200    401  401   401  401       401         401 401       401        200
+GET /api/auth/owner-setup                                          404       404  404    404    401  401   401  401       401         401 401       401        404
 GET /api/auth/providers                                            200       200  200    200    401  401   401  401       401         401 401       401        200
 GET /api/backups                                                   401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/backups/downloads                                         401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -273,6 +274,7 @@ POST /api/auth/*                                                   404       404
 POST /api/auth/confirm-email                                       422       422  422    422    401  401   401  401       401         401 401       401        422
 POST /api/auth/forgot-password                                     200       200  200    200    401  401   401  401       401         401 401       401        200
 POST /api/auth/login                                               200       200  200    200    401  401   401  401       401         401 401       401        200
+POST /api/auth/owner-setup                                         404       404  404    404    401  401   401  401       401         401 401       401        404
 POST /api/auth/logout                                              200       200  200    200    401  401   401  401       401         401 401       401        200
 POST /api/auth/oidc/:provider                                      404       404  404    404    401  401   401  401       401         401 401       401        404
 POST /api/auth/reset-password                                      422       422  422    422    401  401   401  401       401         401 401       401        422

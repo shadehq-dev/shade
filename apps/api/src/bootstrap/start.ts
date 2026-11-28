@@ -5,7 +5,7 @@ import { accountUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
 import { waitForMigrations, waitForStagedPackages } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
-import { log, SHADE_VERSION, switchInStagedPackages, useBreakers, useOutboundCounters } from '@shadestack/core/services'
+import { issueOwnerSetupCode, log, logHereOnly, SHADE_VERSION, switchInStagedPackages, useBreakers, useOutboundCounters } from '@shadestack/core/services'
 
 /**
  * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
@@ -58,10 +58,22 @@ export async function start(runtime: Runtime): Promise<void> {
   // (decision 0007 point 3), with a re-read every 60 seconds in case a message is lost.
   log.info('following changes from other containers')
   await runtime.follow()
+  if (config.serveAdmin) await printOwnerSetupCode(runtime)
   if (config.servePublic) {
     const warning = accountUrlWarning(config.accountUrl, await runtime.siteOrigin(), config.accountCookieDomain)
     if (warning) log.warn(warning)
   }
+}
+
+/**
+ * On a fresh instance (no team member yet), the one-time code that opens "Create the owner account" on the admin's
+ * address (decision 0009 point 2). It goes to this container's log and nowhere else: not over OTLP, not to the
+ * database or the error log; Redis keeps only its hash, for an hour.
+ */
+export async function printOwnerSetupCode(runtime: Pick<Runtime, 'db' | 'redis' | 'config'>): Promise<void> {
+  const code = await issueOwnerSetupCode({ db: runtime.db, cache: runtime.redis.ports.cache })
+  if (!code) return
+  logHereOnly(`No team member yet. Open ${runtime.config.adminUrl}/create-owner and enter this code to create the owner account: ${code} (it works once, for an hour; a restart prints a new one)`)
 }
 
 /**

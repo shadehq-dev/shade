@@ -37,6 +37,25 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
    - Sign-up is off; admins create team members and invite them with a link that works for a week. Inactive and AI
      accounts get no session, refused like a wrong password. Invitation and password links stop working once their
      address no longer belongs to the member, or an admin sets the member's password.
+   - **The owner's account on the first visit** is the one opening in that: while an instance has no team member at
+     all, its admin's own address shows "Create the owner account" instead of signing in, and the first admin is made
+     there with a name, an address and a password. An open registration is a security choice, so it is guarded:
+     - Only while no team member exists, only on the admin's own address (never the API's when the admin has one of
+       its own) and only on the `admin` and `all` container roles; the public role has no such route. Once anyone
+       exists, made here or by `create-admin`, the page leads to sign-in and its route answers 404.
+     - A one-time code proves the visitor runs the server: each admin container that starts with no team member prints
+       one in its own log, and nowhere else (not over OTLP, not in the database, the audit or the error log). Redis
+       keeps only its hash, for an hour, and it is taken when used; a restart prints a new one. Someone who can read
+       the server's logs already holds the instance, so the code adds no new way in.
+     - Attempts are limited per IP as signing in is, and a wrong, used or expired code is audited as a failed sign-in
+       (method `owner-code`), which the failed sign-ins' alert counts. The code is looked at before the password is
+       hashed, so guesses cost the server little.
+     - Making the owner takes a lock, then checks under it that no team member exists: two submits at once, with one
+       code or two, make one owner. The owner is signed in and led to set up two-factor or a passkey, which signing in
+       again for approvals, backups and exports needs.
+     - Its limits: whoever reads the log first, and reaches the admin's address within the hour, becomes the owner, so
+       an instance is set up soon after it starts or restarted for a fresh code; a proxy that rewrites the `Host` header
+       hides the admin's address and leaves `create-admin` as the way in. `create-admin` stays for scripts and Desk.
    - The API's own routes call the team part's sign-in functions, add audit entries and forward the session cookie,
      signed with `APP_SECRET`. Only Better Auth's passkey endpoints are served, because the WebAuthn ceremonies run in
      the browser. The team signs in remembered.
@@ -373,6 +392,10 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
+| Someone else reaching a fresh instance first and making themselves its owner | The owner's page needs the one-time code from the admin container's log; open only while no team member exists, on the admin's address (point 2) | `shade/test/features/team/server/owner-setup.test.ts`: "refuses a wrong code and an expired one, each audited as a failed sign-in without the code"; `apps/api/test/http/controllers/auth.owner-setup.test.ts`: "answers 404 at the API's address, on the public container role, and refuses another site's form" |
+| The owner's page used again once the instance has a team (point 2) | 404 once any team member exists, before the input is read | `owner-setup.test.ts`: "is refused once a team member exists, with a code that is still good, and prints no code then"; `auth.owner-setup.test.ts`: "is open on the admin's address until the owner is made, who is then signed in; afterwards the route is gone" |
+| Two submits at once making two owners (point 2) | A lock, then the check that no team member exists, under it, in one transaction | `owner-setup.test.ts`: "makes one owner when two submit at once, each with a good code" |
+| The owner's code guessed, or read where it was never meant to be (point 2) | Sixty random bits, limited per IP like signing in; printed only in the container's own log; kept only as a hash in Redis, for an hour, taken once | `auth.owner-setup.test.ts`: "refuses a wrong code with 401, and is limited per address like signing in", "prints the code once in the startup log, never over OTLP, in an answer or in another log line"; `owner-setup.test.ts`: "keeps the code nowhere but its hash in the cache: not in any table, not as a cache key" |
 | Calling an account route without a session, with a forged cookie, or an unconfirmed address | 401 | `apps/api/test/http/controllers/plugins.account-routes.test.ts`: "answers 401 …" |
 | Signing up with someone else's address to read their rows | Only a confirmed address counts; confirming needs the token and the password (point 8) | `plugins.account-routes.test.ts`: "answers 401 …"; `apps/api/test/flows/account-confirm.test.ts`: "gives a stranger who signed up with someone else's address nothing, even when the link is opened" |
 | Another site posting with the account's cookie (CSRF) | `Origin` must be the site's on every change, before the session is read | `plugins.account-routes.test.ts`: "refuses a change from another site …"; e2e `e2e/tests/account-routes.spec.ts` |

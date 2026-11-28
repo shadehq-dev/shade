@@ -111,7 +111,19 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
     deletes only members whose role is in it, and invites them (`sendInvitation`). Audited with `plugin` in the meta;
   - admin: `useRoleName` ("Shop: Shop manager"), the locked required actions in `ActionPicker.vue`, the Team screen
     for a managing editor (`useManagesTeam`, the nav entry's and page's `orManagesTeam`).
-- **First admin**: `apps/api/src/console/create-admin.ts`. Run `pnpm create-admin` in the repository root or `apps/api`
+- **The owner's account on the first visit** (decision 0009 point 2): `server/owner-setup.ts`. While no team member
+  exists, every admin container prints a one-time code in its own log at start (`issueOwnerSetupCode`, called by
+  `printOwnerSetupCode` in `apps/api/src/bootstrap/start.ts`; written with the kernel's `logHereOnly`, never exported over
+  OTLP). Redis keeps its SHA-256 for `OWNER_CODE_MS` (an hour); `createOwner` looks at it before hashing the password,
+  then takes `team:owner-setup`'s advisory lock, checks no team member exists, takes the code (GETDEL) and makes the
+  admin with the password, audited as `team.manage` with `ownerSetup: true`. A wrong, used or expired code is audited as
+  `team.login-failed` (method `owner-code`). The routes `GET` and `POST /api/auth/owner-setup` (`createOwnerAccount` in
+  `apps/api/src/http/controllers/auth.ts`) answer only on the admin's own host and only while `ownerSetupOpen`, else 404;
+  the POST is limited per IP as signing in is (`auth.owner-setup`) and signs the owner in. The admin's page is
+  `admin/pages/create-owner.vue`: the sign-in page leads there while the route is open, and it leads to My profile with
+  a note to set up two-factor or a passkey (`?secure=owner`).
+- **First admin from the console**: `apps/api/src/console/create-admin.ts`, for scripts, Desk, and an instance whose
+  proxy hides the admin's address. Run `pnpm create-admin` in the repository root or `apps/api`
   (loads `../../.env`), or `node console/create-admin.mjs` in the production container. It first names the database
   it writes to (host, port and name, no credentials), then asks on the terminal for whatever `--email` and `--name`
   leave out, checking each answer with the API's rules (`CreateTeamMemberInput`, `Password`) and asking again until it
@@ -200,6 +212,10 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   grants admin automatically, others only when listed, denies unregistered actions and refuses names outside the
   plugin's namespace or duplicates.
 - Plugin switch: each plugin's `test/server/turn-off.test.ts` (in its own repository) and `shade/test/features/plugin-manager/server/plugins.test.ts`.
+- `shade/test/features/team/server/owner-setup.test.ts` (Postgres): the owner made with a good code, refused once a team
+  member exists, a wrong or expired code refused and audited, two submits at once making one owner, and the code kept in
+  no table. `apps/api/test/http/controllers/auth.owner-setup.test.ts`: the routes on the admin's address only, never at the
+  API's or on the public role, the rate limit, and the code printed once, in the startup log only.
 - `apps/api/test/console/create-admin.test.ts`: argument parsing (what may be asked for), the answers' rules, the
   database's description and reading the piped password.
 - `apps/api/test/console/create-member.test.ts` and `create-token.test.ts`: argument parsing, and against a test database

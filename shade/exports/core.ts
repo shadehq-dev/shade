@@ -25,7 +25,7 @@ export {
 } from '../kernel/context.ts'
 // The structured logger and the request id of what is running (decision 0018 point 11).
 export { configureCoreLocales } from '../kernel/messages.ts'
-export { configureLog, log, loggerFor } from '../kernel/log.ts'
+export { configureLog, log, loggerFor, logHereOnly } from '../kernel/log.ts'
 export { DURATION_BUCKETS, metrics, MetricsRegistry } from '../kernel/metrics.ts'
 export { SHADE_VERSION } from '../kernel/version.ts'
 export {
@@ -291,6 +291,8 @@ export {
   updateTeamMember,
   verifyTwoFactor
 } from '../features/team/server/team.ts'
+// The owner's account on a fresh instance's first visit (decision 0009 point 2).
+export { createOwner, issueOwnerSetupCode, ownerSetupOpen } from '../features/team/server/owner-setup.ts'
 export { createTokenRequestLog, listTokenRequests, type TokenRequestLog } from '../features/team/server/token-requests.ts'
 export {
   createCustomRole,
