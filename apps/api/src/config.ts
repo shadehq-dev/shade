@@ -300,6 +300,18 @@ function endpointEndsInBucket(endpoint: string, bucket: string): boolean {
 
 export type Env = z.infer<typeof Env>
 
+/** The variables with a default (or none needed): the ones an empty value leaves unset. */
+const HAS_DEFAULT: ReadonlySet<string> = new Set(Object.entries(Env.shape).filter(([, schema]) => schema.safeParse(undefined).success).map(([name]) => name))
+
+/**
+ * `env` with every empty value of a variable that has a default left out, so its default applies: an empty value is
+ * unset. A deployment tool can blank every `${NAME:-default}` of a compose file (Coolify does), and the API should
+ * start on the defaults then. A required variable that is empty is still refused.
+ */
+export function unsetEmpty(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([name, value]) => !(value === '' && HAS_DEFAULT.has(name))))
+}
+
 /** The names of every variable the API reads. */
 export const ENV_NAMES: readonly string[] = Object.keys(Env.shape)
 
@@ -522,9 +534,10 @@ export function accountUrlWarning(accountUrl: string, siteOrigin: string, cookie
 
 /** Where this image's release file comes from (`update-preview`, decision 0004 point 6): core's migrations and the operator steps. */
 export function readReleasePaths(env: NodeJS.ProcessEnv = process.env): { migrationsDir: string, operatorStepsFile: string } {
+  const values = unsetEmpty(env)
   return {
-    migrationsDir: resolve(Env.shape.MIGRATIONS_DIR.parse(env.MIGRATIONS_DIR)),
-    operatorStepsFile: resolve(Env.shape.OPERATOR_STEPS_FILE.parse(env.OPERATOR_STEPS_FILE))
+    migrationsDir: resolve(Env.shape.MIGRATIONS_DIR.parse(values.MIGRATIONS_DIR)),
+    operatorStepsFile: resolve(Env.shape.OPERATOR_STEPS_FILE.parse(values.OPERATOR_STEPS_FILE))
   }
 }
 
@@ -545,7 +558,7 @@ export function readAppSecret(env: NodeJS.ProcessEnv = process.env): string | nu
 
 /** APP_SECRET_PREVIOUS alone, checked as the API checks it, for `doctor`: the secrets, or null when one is too short. */
 export function readAppSecretPrevious(env: NodeJS.ProcessEnv = process.env): string[] | null {
-  const parsed = Env.shape.APP_SECRET_PREVIOUS.safeParse(env.APP_SECRET_PREVIOUS)
+  const parsed = Env.shape.APP_SECRET_PREVIOUS.safeParse(unsetEmpty(env).APP_SECRET_PREVIOUS)
   return parsed.success ? parsed.data : null
 }
 
@@ -561,7 +574,7 @@ export function readRedisUrl(env: NodeJS.ProcessEnv = process.env): string | nul
  * (`parseBackupKey`), as the API's own check does.
  */
 export function readBackupKey(env: NodeJS.ProcessEnv = process.env): string | null {
-  return Env.shape.SHADE_BACKUP_KEY.parse(env.SHADE_BACKUP_KEY).trim() || null
+  return Env.shape.SHADE_BACKUP_KEY.parse(unsetEmpty(env).SHADE_BACKUP_KEY).trim() || null
 }
 
 /**
@@ -702,7 +715,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
 /** The environment parsed as `loadConfig` does, or every problem it would refuse to start for (`doctor`), never exiting. */
 export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Config } | { problems: string[] } {
-  const parsed = Env.safeParse(env)
+  const parsed = Env.safeParse(unsetEmpty(env))
   if (!parsed.success) return { problems: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`) }
   const value = parsed.data
   const devPlugins = devPluginFolders(value.SHADE_DEV_PLUGINS, fileURLToPath(new URL('../../../', import.meta.url)))
