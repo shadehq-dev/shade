@@ -50,7 +50,7 @@ describe('env', () => {
   })
 
   it('names each variable a file gets wrong, and never repeats a secret', () => {
-    const file = `${VALID}SHADE_BACKUP_URL=s3://backups\nSHADE_BACKUP_KEY=not-a-key-but-secret-looking\nSHADE_BACKUP_KEEP_DAILY=\n`
+    const file = `${VALID}SHADE_BACKUP_URL=s3://backups\nSHADE_BACKUP_KEY=not-a-key-but-secret-looking\nSHADE_BACKUP_KEEP_DAILY=0\n`
     const { code, out } = run(['--check', 'site.env', '--json'], { 'site.env': file })
     expect(code).toBe(1)
     const { ok, problems } = JSON.parse(out[0]!) as { ok: boolean, problems: { name: string | null, message: string }[] }

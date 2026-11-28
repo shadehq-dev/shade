@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadConfig, REDIS_URL_MISSING, redisUrlProblem } from '../src/config.ts'
+import { loadConfig, readReleasePaths, REDIS_URL_MISSING, redisUrlProblem } from '../src/config.ts'
 import { refusal } from './testing/config.ts'
 
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32) }
@@ -207,5 +207,44 @@ describe('media in a bucket (STORAGE_DRIVER s3)', () => {
     const message = '[config] STORAGE_S3_ENDPOINT: STORAGE_S3_ENDPOINT ends in the bucket that STORAGE_S3_BUCKET names: remove /voorbeeld-media from the endpoint'
     expect(refusal({ ...S3, STORAGE_S3_ENDPOINT: 'https://0123abcd.r2.cloudflarestorage.com/voorbeeld-media' })).toEqual([message])
     expect(loadConfig({ ...S3, STORAGE_S3_ENDPOINT: 'https://0123abcd.r2.cloudflarestorage.com' }).STORAGE_S3_ENDPOINT).toBe('https://0123abcd.r2.cloudflarestorage.com')
+  })
+})
+
+describe('an empty value is unset, so a variable\'s default applies', () => {
+  const SET = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
+
+  // A Coolify deployment sets every `${NAME:-default}` of the compose file to '' until someone fills it in.
+  it('gives a variable with a default its default when it is empty', () => {
+    const config = loadConfig({ ...SET, PORT: '', HOST: '', KEEP_ALIVE_TIMEOUT_MS: '', SHADE_API_ROLE: '', REDIS_PREFIX: '', SHADE_BACKUP_CRON: '', SHADE_BACKUP_PG_DUMP: '', OTEL_SERVICE_NAME: '', QUEUE_RETRY_WAIT_MS: '', SHADE_BACKUP_BEFORE_MIGRATE: '' })
+    expect(config.PORT).toBe(4000)
+    expect(config.HOST).toBe('0.0.0.0')
+    expect(config.KEEP_ALIVE_TIMEOUT_MS).toBe(125_000)
+    expect(config.SHADE_API_ROLE).toBe('all')
+    expect(config.REDIS_PREFIX).toBe('shade:')
+    expect(config.SHADE_BACKUP_CRON).toBe('0 3 * * *')
+    expect(config.SHADE_BACKUP_PG_DUMP).toBe('pg_dump')
+    expect(config.OTEL_SERVICE_NAME).toBe('shade')
+    expect(config.QUEUE_RETRY_WAIT_MS).toBeUndefined()
+    // A switch takes its default too, not off: an empty SHADE_BACKUP_BEFORE_MIGRATE still backs up before migrating.
+    expect(config.SHADE_BACKUP_BEFORE_MIGRATE).toBe(true)
+  })
+
+  it('still refuses a required variable that is empty', () => {
+    expect(refusal({ ...SET, DATABASE_URL: '' })).toEqual(['[config] DATABASE_URL: DATABASE_URL is required'])
+    expect(refusal({ ...SET, APP_SECRET: '' })[0]).toContain('[config] APP_SECRET:')
+    expect(refusal({ ...SET, REDIS_URL: '' })).toEqual([`[config] REDIS_URL: ${REDIS_URL_MISSING}`])
+  })
+
+  it('keeps a value that is set', () => {
+    const config = loadConfig({ ...SET, PORT: '8080', HOST: '127.0.0.1', SHADE_API_ROLE: 'admin', REDIS_PREFIX: 'test:' })
+    expect(config.PORT).toBe(8080)
+    expect(config.HOST).toBe('127.0.0.1')
+    expect(config.SHADE_API_ROLE).toBe('admin')
+    expect(config.REDIS_PREFIX).toBe('test:')
+  })
+
+  it('gives the console\'s own readers the default too', () => {
+    const paths = readReleasePaths({ MIGRATIONS_DIR: '', OPERATOR_STEPS_FILE: '' })
+    expect(paths).toEqual(readReleasePaths({}))
   })
 })
