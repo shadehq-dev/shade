@@ -195,6 +195,8 @@ export interface ConnectionOptions extends ConnectionHandlers {
   headers?: Record<string, string>
   /** A WebSocket's subprotocols. */
   protocols?: string[]
+  /** `false`: one connection and no more; it ends when it drops or an attempt fails, as a standard socket does (`pluginSocket`). Default: opened again with backoff. */
+  reconnect?: boolean
 }
 
 /** One long-lived connection a process opened (decision 0014 point 13). */
@@ -203,8 +205,8 @@ export interface Connection {
   readonly state: ConnectionState
   /** Sends a WebSocket message (at most 1 MB). False when the connection is not open, so nothing was sent; a stream has no `send`. */
   send(data: string | Uint8Array): boolean
-  /** Closes it for good: no reconnect. Resolves once it ended. */
-  close(): Promise<void>
+  /** Closes it for good: no reconnect. A WebSocket's close frame carries `code` (1000, or 3000 to 4999; default 1000). Resolves once it ended. */
+  close(code?: number): Promise<void>
 }
 
 /**

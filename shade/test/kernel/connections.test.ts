@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../testing/fixtures/outbound-tls.ts'
 import { ConnectionManager, freeConnectionSlot, parseConnectionTarget, sharedConnectionLimiter, type ConnectionManagerOptions, type WebSocketHandlers, type WebSocketPeer } from '../../kernel/connections.ts'
-import { OutboundRefusal, type OutboundVerdict } from '../../kernel/outbound.ts'
+import { OutboundFailure, OutboundRefusal, type OutboundVerdict } from '../../kernel/outbound.ts'
 import type { ConnectionOptions } from '../../kernel/ports.ts'
 
 /*
@@ -226,6 +226,106 @@ describe('long-lived connections: rules and streams (decision 0014 point 13)', (
       EventTarget.prototype.addEventListener = addEventListener
       EventTarget.prototype.removeEventListener = removeEventListener
     }
+  })
+})
+
+describe('a WebSocket kept for a standard socket: attempts counted, no reconnect, a close code (decision 0014 point 13)', () => {
+  const peerOf = (on: WebSocketHandlers, closes: number[] = []): WebSocketPeer => ({
+    send: () => {},
+    ping: () => {},
+    close: (code) => {
+      closes.push(code)
+      on.closed({ code })
+    },
+    terminate: () => on.closed({}),
+    pause: () => {},
+    resume: () => {},
+    queued: 0
+  })
+  const make = (options: Partial<ConnectionManagerOptions> = {}) =>
+    new ConnectionManager({ authorize: allowAll, resolve: async () => [PUBLIC], timings: FAST, ...options })
+
+  it('counts every attempt, the first and each reconnect, and lets the counter refuse one', async () => {
+    const counted: string[] = []
+    let dropping: WebSocketHandlers | undefined
+    const manager = make({
+      onAttempt: async (url) => {
+        counted.push(url.host)
+        if (counted.length === 2) throw new OutboundFailure('throttled', 'wss://feed.example.test')
+      },
+      webSocket: async (_request, on) => {
+        dropping = on
+        return peerOf(on)
+      }
+    })
+    const failed: string[] = []
+    await manager.open('wss://feed.example.test/', { message: () => {}, failed: info => void failed.push(info.error) })
+    await until(() => dropping !== undefined)
+    dropping!.closed({})
+    await until(() => failed.length === 1)
+    expect(counted.slice(0, 2)).toEqual(['feed.example.test', 'feed.example.test'])
+    expect(failed[0]).toContain('too many calls')
+    await manager.closeAll()
+  })
+
+  it('refuses the first attempt at once when the plugin is over its limit, and opens nothing', async () => {
+    let connected = 0
+    const manager = make({
+      onAttempt: async () => {
+        throw new OutboundFailure('throttled', 'wss://feed.example.test')
+      },
+      webSocket: async (_request, on) => {
+        connected++
+        return peerOf(on)
+      }
+    })
+    await expect(manager.open('wss://feed.example.test/', { message: () => {} })).rejects.toMatchObject({ reason: 'throttled' })
+    expect(connected).toBe(0)
+    expect(manager.statuses()).toEqual([])
+  })
+
+  it('does not count an attempt the rules refused', async () => {
+    let counted = 0
+    const manager = make({ authorize: async () => ({ allow: false, reason: 'host' }), onAttempt: async () => void counted++ })
+    await expect(manager.open('wss://evil.example.test/', { message: () => {} })).rejects.toBeInstanceOf(OutboundRefusal)
+    expect(counted).toBe(0)
+  })
+
+  it('with reconnect off ends for good when the server closes it, and when the attempt fails', async () => {
+    const closed: { willReconnect: boolean }[] = []
+    let on: WebSocketHandlers | undefined
+    let attempts = 0
+    const manager = make({ webSocket: async (_request, handlers) => (on = handlers, attempts++, peerOf(handlers)) })
+    const connection = await manager.open('wss://feed.example.test/', { reconnect: false, message: () => {}, closed: info => void closed.push(info) })
+    await until(() => on !== undefined)
+    on!.closed({ code: 1001 })
+    await until(() => closed.length === 1)
+    expect(closed[0]!.willReconnect).toBe(false)
+    expect(connection.state).toBe('closed')
+    expect(attempts).toBe(1)
+
+    const failed: { willReconnect: boolean }[] = []
+    const unreachable = async (): Promise<never> => {
+      throw new OutboundFailure('connection', 'wss://feed.example.test')
+    }
+    const broken = make({ webSocket: unreachable })
+    const second = await broken.open('wss://feed.example.test/', { reconnect: false, message: () => {}, failed: info => void failed.push(info) })
+    await until(() => failed.length === 1)
+    expect(failed[0]!.willReconnect).toBe(false)
+    expect(second.state).toBe('failed')
+  })
+
+  it('closes with the code the plugin gives, 1000 when it gives none', async () => {
+    const closes: number[] = []
+    const manager = make({ webSocket: async (_request, on) => peerOf(on, closes) })
+    const opened: number[] = []
+    const first = await manager.open('wss://feed.example.test/', { open: () => void opened.push(1), message: () => {} })
+    await until(() => opened.length === 1)
+    await first.close(4000)
+    const second = await manager.open('wss://feed.example.test/', { open: () => void opened.push(2), message: () => {} })
+    await until(() => opened.length === 2)
+    await second.close()
+    expect(closes).toEqual([4000, 1000])
   })
 })
 

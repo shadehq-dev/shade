@@ -1,6 +1,7 @@
 import { ConnectionLimitError, ConnectionManager, type ConnectionLimiter, type ConnectionTimings, type WebSocketConnector } from '../../../kernel/connections.ts'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden, refusedPlugin } from '../../../kernel/errors.ts'
+import { countOutboundCall } from '../../../kernel/outbound-limit.ts'
 import { OutboundRefusal, hostOf, type OutboundVerdict } from '../../../kernel/outbound.ts'
 import type { Connection, ConnectionOptions, ConnectionStatus, Connections } from '../../../kernel/ports.ts'
 import { connectionRefusal } from '../../../kernel/plugins/capabilities/index.ts'
@@ -8,6 +9,7 @@ import { span } from '../../../kernel/trace.ts'
 import { recordPermissionRefusal } from '../../errors/server/index.ts'
 import { activeCapabilityParams } from './capabilities.ts'
 import { isDeclaredHost, networkSeams } from './network.ts'
+import { outboundLimitOf } from './outbound-limits.ts'
 
 /*
  * `ctx.connections` (decision 0014 point 13): the long-lived connections of a trusted plugin's process, `wss://` WebSockets and
@@ -64,6 +66,8 @@ export function pluginConnections(ctx: ServiceContext, options: PluginConnection
   const manager = new ConnectionManager({
     ...networkSeams(),
     authorize,
+    // Each attempt, the first and every reconnect, counts against the plugin's limit for the host (decision 0011 point 13).
+    onAttempt: async url => countOutboundCall(`plugin:${plugin}`, url, await outboundLimitOf(ctx.db, plugin)),
     ...(options.limiter ? { limiter: options.limiter } : {}),
     ...(options.onChange ? { onChange: options.onChange } : {}),
     ...(options.timings ? { timings: options.timings } : {}),

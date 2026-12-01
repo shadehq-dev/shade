@@ -396,6 +396,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   withProcessConnections: open(`${PLUGIN_CONTEXT}; sets ctx.connections on a process's own context only, where each open checks the streams of the plugin's network capability (decision 0014 point 13)`),
   callBuildHook: open(`${PLUGIN_CONTEXT}; refuses any other context, then calls through pluginFetch's checks and keeps the call in that plugin's own build-hook log (decision 0016)`),
   listBuildHooks: open(`${PLUGIN_CONTEXT}; lists only that plugin's own build-hook calls, after the plugin's own permission check (decision 0016)`),
+  pluginSocket: open(`${PLUGIN_CONTEXT}; refuses a context with no connections (only a process's has them), then the plugin's network streams, every address and its limit apply (decision 0014 point 13.6)`),
   pluginFetch: open(`${PLUGIN_CONTEXT}; refuses any other context, then checks the plugin's network capability and every address (decision 0011 point 13)`),
   providerUrl: open(`${PLUGIN_CONTEXT}; it answers only the address the operator's environment gave the calling plugin's own provider (decision 0013 point 3)`),
   oauthAccessToken: open(`${PLUGIN_CONTEXT}; reaches only that plugin's own connected accounts (decision 0002 point 9.9)`),

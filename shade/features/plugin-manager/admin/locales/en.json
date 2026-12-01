@@ -488,6 +488,7 @@
       "notSandboxPackage": "This is not a valid SHADE sandbox package",
       "typeNameToConfirm": "Type the plugin's name to confirm",
       "untrustedNotAllowed": "Untrusted plugins are not allowed on this setup",
+      "socketNeedsConnections": "pluginSocket opens a socket for a plugin's process: only a process's context has connections",
       "fetchNeedsContext": "pluginFetch calls out for a plugin: give it the context SHADE gave the plugin",
       "oauthNoAddress": "Connecting an account needs SHADE_API_URL (or SHADE_ADMIN_URL)",
       "oauthNoProvider": "The plugin connects to no such provider",

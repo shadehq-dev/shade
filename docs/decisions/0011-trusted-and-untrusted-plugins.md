@@ -192,7 +192,7 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
     `pluginFetch` calls only the `network` hosts over https on the default port, or a declared setting's current origin,
     with 10 seconds and 5 MB, refusals counted; a plugin calls its build hook through it. Both refuse any address inside the server's network, on every redirect,
     pinned per connection (each checked address in turn, so a host listing IPv6 first works without IPv6). **Every call
-    out also counts against 120 a minute per plugin and host**, in a fixed window on shared Redis counters, refused at
+    out, and every attempt to open a connection (0014 point 13.6), also counts against 120 a minute per plugin and host**, in a fixed window on shared Redis counters, refused at
     once over it with when to try again, never queued, before the breaker ([0018](0018-errors-alerts-and-security-testing.md) point 13) and no capability refusal.
     A plugin may declare fewer and an admin set fewer; the lowest holds and none raises it. Without Redis each container
     counts its own. Core's own callers keep their breakers, not this limit. The Plugins page shows each plugin's calls in
