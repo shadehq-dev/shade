@@ -8,18 +8,18 @@ test.describe('admin language', () => {
     const page = await context.newPage()
 
     await page.goto('/media')
-    await expect(page.getByRole('link', { name: 'Posts' }).first()).toBeVisible()
+    await expect(page.getByTestId('work-nav').getByRole('link', { name: 'AI-wijzigingen' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl')
 
     await page.getByRole('button', { name: 'Test Admin' }).click()
     await page.getByRole('menuitem', { name: 'Taal' }).click()
     await page.getByRole('menuitemcheckbox', { name: 'English' }).click()
-    await expect(page.getByRole('link', { name: 'Posts' }).first()).toBeVisible()
+    await expect(page.getByTestId('work-nav').getByRole('link', { name: 'AI changes' })).toBeVisible()
     // Saved on the account too, so emails to this editor are in English (decision 0017).
     await expect.poll(async () => (await (await page.request.get('/api/auth/me')).json()).locale).toBe('en')
 
     await page.reload()
-    await expect(page.getByRole('link', { name: 'Posts' }).first()).toBeVisible()
+    await expect(page.getByTestId('work-nav').getByRole('link', { name: 'AI changes' })).toBeVisible()
     await context.close()
   })
 
