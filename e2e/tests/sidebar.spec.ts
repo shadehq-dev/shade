@@ -230,8 +230,9 @@ test('the bottom bar is for phones only', async ({ page }) => {
   await expect(page.getByTestId('bottom-bar')).toBeHidden()
 })
 
-// A group (a collection's entries, a plugin's pages) is one row with a chevron; choosing it replaces the list with the
-// group's own view: Back with its name, then its links. The search and the foot stay where they are.
+// Content, Customers and a group (a collection's entries, a plugin's pages) are each one row with a chevron; choosing it
+// replaces the list with its own view: Back with its name, then its links, and a group inside Content opens a view of
+// its own in turn. The search and the foot stay where they are.
 test('Content and Customers open as views with the mouse and Back returns to the list', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
@@ -350,7 +351,11 @@ test('search still lists every page, whichever view the sidebar is in', async ({
   await page.goto('/')
   await page.locator('#dashboard-sidebar-default').getByRole('button', { name: /Search/ }).click()
   const search = page.getByRole('dialog')
-  for (const name of ['AI changes', 'Contacts', 'Media']) await expect(search.getByRole('option', { name, exact: true })).toBeVisible()
+  // An empty query lists only the first of each group, so each name is typed.
+  for (const name of ['AI changes', 'Contacts', 'Organisations', 'Media']) {
+    await search.locator('input').first().fill(name)
+    await expect(search.getByRole('option', { name, exact: true })).toBeVisible()
+  }
 })
 
 test('the views of Content and of a group in it have no accessibility violations', async ({ page }) => {
@@ -586,19 +591,32 @@ test('in the rail a group\'s popover is level with its icon\'s top, or its botto
   await page.keyboard.press('Escape')
   await expect(popover).toBeHidden()
 
-  // Short, so the icon sits at the end of the list just above the foot: from its top the popover would run past the
-  // sidebar's bottom, so it has to end within the sidebar, its bottom level with the icon's bottom.
+  // Customers' icon, a little below: with a screen a little too short for its list from the icon's top, it opens upwards, its
+  // bottom level with the icon's bottom, and its top still on the screen.
+  const customers = page.getByTestId('work-nav').getByRole('button', { name: 'Customers', exact: true })
+  await customers.click()
+  const height = (await box(popover)).height
+  const top = (await box(customers)).y
+  await page.keyboard.press('Escape')
+  await expect(popover).toBeHidden()
+  await page.setViewportSize({ width: 1280, height: Math.floor(top + height) - 20 })
+  await customers.click()
+  await expect(popover).toBeVisible()
+  await expect.poll(async () => {
+    const [list, row] = [await box(popover), await box(customers)]
+    return list.y >= 0 && list.y < row.y && Math.abs(list.y + list.height - (row.y + row.height)) <= 4
+  }).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(popover).toBeHidden()
+
+  // Short enough that neither way holds Content's list: it stays inside the screen, shifted, and scrolls when it must.
   await page.setViewportSize({ width: 1280, height: 400 })
-  await icon.scrollIntoViewIfNeeded()
   await icon.click()
   await expect(popover).toBeVisible()
-  const sidebar = page.locator('#dashboard-sidebar-default')
   await expect.poll(async () => {
-    const [list, row, edge] = [await box(popover), await box(icon), await box(sidebar)]
-    return list.y + list.height <= edge.y + edge.height + 1
-      && (Math.abs(list.y - row.y) <= 4 || Math.abs(list.y + list.height - (row.y + row.height)) <= 4)
+    const list = await box(popover)
+    return list.y >= 0 && list.y + list.height <= 400 + 1
   }).toBe(true)
-  expect((await box(popover)).y).toBeLessThan((await box(icon)).y)
 })
 
 // In the rail Escape belongs to the rail: it dismisses a tooltip and leaves the group's view for when the sidebar expands.

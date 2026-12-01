@@ -248,7 +248,7 @@ function escapeView(event: KeyboardEvent) {
 }
 
 /** In the rail a group is one icon: its links open in a popover beside the icon, and the one holding the current screen shows the pill. */
-const railAlign = ref<Record<string, 'start' | 'end'>>({})
+const railAlign = ref<Record<string, 'start' | 'end' | 'shift'>>({})
 /**
  * A group's popover is as high as its links, which is known once it is open: if it would run past the bottom of the
  * sidebar from the icon's top, it goes up, its bottom level with the icon's bottom. The last answer is kept as the
@@ -264,22 +264,23 @@ async function placeRailPopover(value: string, opened: boolean) {
   const popover = controls ? document.getElementById(controls)?.closest('[data-reka-popper-content-wrapper]') : null
   const sidebar = document.getElementById('dashboard-sidebar-default')
   if (!row || !popover || !sidebar) return
-  railAlign.value = { ...railAlign.value, [value]: row.getBoundingClientRect().top + popover.getBoundingClientRect().height > sidebar.getBoundingClientRect().bottom ? 'end' : 'start' }
+  const [icon, box, edge] = [row.getBoundingClientRect(), popover.getBoundingClientRect(), sidebar.getBoundingClientRect()]
+  // From the icon's top if it fits, else upwards from its bottom if that keeps the top on the screen, else from the top and shifted into view.
+  const align = icon.top + box.height <= edge.bottom ? 'start' : icon.bottom - box.height >= edge.top ? 'end' : 'shift'
+  railAlign.value = { ...railAlign.value, [value]: align }
 }
-/** A rail popover's rows: the group's links, and the name of a group inside it (no address) ahead of that group's own links. */
-const popoverRows = (item: NavigationMenuItem) => (item.children ?? []).flatMap(child => child.children?.length
-  ? [{ label: child.label, to: undefined, icon: undefined }, ...child.children]
-  : [child])
 const railLinks = computed(() => workLinks.value.map((item) => {
   const value = groupValue(item)
   if (!value) return item
   // The top level with the icon's top (Reka would shift it along the edge instead), or the bottom level with the icon's bottom.
   const popover = {
     'mode': 'click',
-    'content': { side: 'right', align: railAlign.value[value] ?? 'start', alignOffset: 0, avoidCollisions: false },
+    'content': { side: 'right', align: railAlign.value[value] === 'end' ? 'end' : 'start', alignOffset: 0, ...(railAlign.value[value] === 'shift' ? { avoidCollisions: true, collisionPadding: 8 } : { avoidCollisions: false }) },
     'onUpdate:open': (opened: boolean) => void placeRailPopover(value, opened)
   } as const
-  return { ...item, 'data-group': value, ...(chain.value.includes(value) ? currentRow : {}), popover }
+  // A section's popover is its own list (a group inside it is a sub-heading); it scrolls when it is taller than the screen.
+  const ui = { ...(chain.value.includes(value) ? currentRow.ui : {}), content: 'max-h-[calc(100dvh-1rem)] overflow-y-auto' }
+  return { ...item, 'data-group': value, ...(value.startsWith('section:') ? { slot: 'section' } : {}), ...(chain.value.includes(value) ? { 'active': true, 'aria-current': 'true' } : {}), ui, popover }
 }))
 </script>
 
@@ -388,33 +389,30 @@ const railLinks = computed(() => workLinks.value.map((item) => {
             :ui="SIDEBAR_ROWS"
             data-testid="work-nav"
           >
-            <!-- A group's popover in the rail: its links; a group inside it (a section's collection group) is a sub-heading over its own links. -->
-            <template #item-content="{ item, ui }">
+            <!-- A section's popover in the rail: its links, and a group inside it as a sub-heading over its own list. -->
+            <template #section-content="{ item, ui, close }">
               <ul data-slot="childList" :class="ui.childList()">
                 <li data-slot="childLabel" :class="ui.childLabel()">
                   {{ item.label }}
                 </li>
-                <template v-for="(row, index) in popoverRows(item)" :key="index">
-                  <li
-                    v-if="!row.to"
-                    role="presentation"
-                    data-slot="childLabel"
-                    :class="ui.childLabel()"
-                  >
-                    {{ row.label }}
+                <template v-for="(child, index) in item.children" :key="index">
+                  <li v-if="child.children?.length" data-slot="childItem" :class="ui.childItem()">
+                    <p :id="`rail-group-${index}`" data-slot="childLabel" :class="ui.childLabel()">
+                      {{ child.label }}
+                    </p>
+                    <ul :aria-labelledby="`rail-group-${index}`" :class="ui.childList()">
+                      <li
+                        v-for="(link, linkIndex) in child.children"
+                        :key="linkIndex"
+                        data-slot="childItem"
+                        :class="ui.childItem()"
+                      >
+                        <SidebarPopoverLink :item="link" :ui="ui" :close="close" />
+                      </li>
+                    </ul>
                   </li>
                   <li v-else data-slot="childItem" :class="ui.childItem()">
-                    <ULink v-slot="{ active: childActive, ...childSlotProps }" v-bind="{ to: row.to }" custom>
-                      <ULinkBase v-bind="childSlotProps" data-slot="childLink" :class="ui.childLink({ active: childActive })">
-                        <UIcon
-                          v-if="row.icon"
-                          :name="row.icon"
-                          data-slot="childLinkIcon"
-                          :class="ui.childLinkIcon({ active: childActive })"
-                        />
-                        <span data-slot="childLinkLabel" :class="ui.childLinkLabel({ active: childActive })">{{ row.label }}</span>
-                      </ULinkBase>
-                    </ULink>
+                    <SidebarPopoverLink :item="child" :ui="ui" :close="close" />
                   </li>
                 </template>
               </ul>

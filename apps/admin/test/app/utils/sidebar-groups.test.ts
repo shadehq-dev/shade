@@ -30,5 +30,7 @@ describe('the sidebar’s groups (dashboard polish, 2026-11-14)', () => {
     expect(currentChain(items, '/media')).toEqual(['section:content'])
     expect(currentChain(items, '/contacts')).toEqual(['section:customers'])
     expect(currentChain(items, '/home')).toEqual([])
+    // A longer address is not under it: /media-extra is not /media.
+    expect(currentChain(items, '/media-extra')).toEqual([])
   })
 })

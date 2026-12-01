@@ -28,7 +28,7 @@ export function currentChain(items: readonly NavigationMenuItem[], path: string)
     if (!item.value || !item.children?.length) continue
     const inner = currentChain(item.children, path)
     if (inner.length) return [String(item.value), ...inner]
-    if (item.children.some(child => child.to && path.startsWith(String(child.to)))) return [String(item.value)]
+    if (item.children.some(child => child.to && (path === String(child.to) || path.startsWith(`${String(child.to)}/`)))) return [String(item.value)]
   }
   return []
 }
