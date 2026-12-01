@@ -168,7 +168,9 @@
         "records": "Registers en veiligheid"
       },
       "trash": "Prullenbak",
-      "menu": "Menu"
+      "menu": "Menu",
+      "collapseSidebar": "Zijbalk inklappen",
+      "expandSidebar": "Zijbalk uitklappen"
     },
     "dashboard": {
       "title": "Dashboard",

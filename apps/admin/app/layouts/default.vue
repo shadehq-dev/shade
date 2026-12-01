@@ -83,6 +83,9 @@ const found = usePaletteSearch(searchTerm)
 const groups = computed(() => [...found.groups.value, ...nav.value.search])
 /** Search finds screens by their name, the line beside it, and their keywords, which are not shown. */
 const searchFuse = { fuseOptions: { keys: ['label', 'suffix', 'keywords'] } }
+/** The rail the sidebar collapses to: 76 px, in rem as the dashboard group's unit. */
+const RAIL_WIDTH = 4.75
+const collapseLabel = (collapsed: boolean) => t(collapsed ? 'app.nav.expandSidebar' : 'app.nav.collapseSidebar')
 /** On a phone the menu's rows are at least 44 pixels high, an easy target for a thumb. */
 const PHONE_ROWS = { link: 'max-sm:min-h-11' }
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
@@ -167,7 +170,9 @@ const openGroups = computed<string[]>({
 </script>
 
 <template>
-  <UDashboardGroup unit="rem">
+  <!-- The window is the ground; the screen's content (the `main` below) is one sheet on it. On a phone there is no ground:
+       the sheet fills the screen. -->
+  <UDashboardGroup unit="rem" class="bg-default lg:bg-(--shade-ground)">
     <!-- First on every screen: the keyboard past the sidebar, to the content (WCAG 2.4.1). Shown when it has focus. -->
     <a
       href="#main"
@@ -189,8 +194,8 @@ const openGroups = computed<string[]>({
       collapsible
       resizable
       :menu="{ title: t('app.nav.menu') }"
-      class="bg-elevated/25"
-      :ui="{ footer: 'lg:border-t lg:border-default' }"
+      :collapsed-size="RAIL_WIDTH"
+      :ui="{ root: 'border-e-0' }"
     >
       <template #header="{ collapsed }">
         <div class="flex items-center px-2.5 py-2">
@@ -212,7 +217,7 @@ const openGroups = computed<string[]>({
       </template>
 
       <template #default="{ collapsed }">
-        <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default max-sm:min-h-11" />
+        <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default max-sm:min-h-11" :class="collapsed && 'w-full justify-center'" />
 
         <nav v-if="inSettings" :aria-label="t('app.nav.settingsArea')" data-testid="settings-nav">
           <UNavigationMenu
@@ -240,6 +245,16 @@ const openGroups = computed<string[]>({
       <!-- Pinned, never scrolled away with the sections above: the Trash, Settings and the account. -->
       <template #footer="{ collapsed }">
         <div class="flex w-full flex-col gap-1">
+          <!-- The sidebar becomes a rail of icons (remembered per browser by the dashboard group); on a phone the menu has no rail. -->
+          <UTooltip :text="collapseLabel(collapsed)" :disabled="!collapsed">
+            <UDashboardSidebarCollapse
+              :label="collapsed ? undefined : collapseLabel(collapsed)"
+              :aria-label="collapseLabel(collapsed)"
+              block
+              :class="collapsed ? '' : 'justify-start'"
+              data-testid="sidebar-collapse"
+            />
+          </UTooltip>
           <UNavigationMenu
             v-if="footLinks.length"
             :collapsed="collapsed"
@@ -292,7 +307,7 @@ const openGroups = computed<string[]>({
       id="main"
       ref="main"
       tabindex="-1"
-      class="flex min-w-0 flex-1 focus:outline-none max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]"
+      class="flex min-w-0 flex-1 overflow-hidden bg-default focus:outline-none max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))] lg:my-2.5 lg:me-2.5 lg:rounded-[18px] lg:border lg:border-default lg:shadow-[0_1px_3px_rgb(0_0_0/0.06)]"
     >
       <!-- A plugin's page is the plugin's own markup (decision 0012): its package's stylesheet applies there only. -->
       <PluginScope :plugin="pagePlugin">

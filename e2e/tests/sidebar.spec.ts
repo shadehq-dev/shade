@@ -249,7 +249,7 @@ test('the appearance follows the system until someone picks one, and can go back
   const html = page.locator('html')
   await expect(html).toHaveClass(/dark/)
   const appearance = async () => {
-    await page.locator('#dashboard-sidebar-default [data-slot="footer"]').getByRole('button').click()
+    await page.locator('#dashboard-sidebar-default [data-slot="footer"]').getByRole('button', { name: 'Test Admin' }).click()
     await page.getByRole('menuitem', { name: 'Appearance' }).click()
   }
   await appearance()
@@ -319,4 +319,29 @@ test('an item\'s top bar links back to its list, as one back link on a phone', a
   await expect(crumbs).toBeHidden()
   await page.getByTestId('top-bar-back').click()
   await expect(page).toHaveURL(/\/collections\/entry-probe-posts$/)
+})
+
+// The sidebar collapses to a rail of icons with its own button in the foot; the choice is kept per browser, and a
+// row's name shows as a tooltip on hover and on keyboard focus.
+test('the sidebar collapses to a rail, remembers it and names the rows in tooltips', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  const sidebar = page.locator('#dashboard-sidebar-default')
+  const work = page.getByTestId('work-nav')
+  await expect(work.getByText('Home', { exact: true })).toBeVisible()
+
+  await page.getByTestId('sidebar-collapse').click()
+  await expect(page.getByTestId('sidebar-collapse')).toHaveAccessibleName('Expand sidebar')
+  await expect(work.getByRole('link', { name: 'Home' })).toBeVisible()
+  expect((await work.getByRole('link', { name: 'Home' }).boundingBox())?.width).toBeLessThan(60)
+  expect((await sidebar.boundingBox())?.width).toBeLessThan(90)
+
+  await work.getByRole('link', { name: 'Home' }).focus()
+  await expect(page.getByRole('tooltip', { name: 'Home' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByTestId('sidebar-collapse')).toHaveAccessibleName('Expand sidebar')
+  await page.getByTestId('sidebar-collapse').click()
+  await expect(page.getByTestId('sidebar-collapse')).toHaveAccessibleName('Collapse sidebar')
+  await expect(work.getByText('Home', { exact: true })).toBeVisible()
 })
