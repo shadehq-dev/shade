@@ -57,6 +57,17 @@ describe('createShadeClient', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('asks for media in requests of at most 100 ids, the most the API takes, and joins the answers in order', async () => {
+    const fetch = vi.fn(async (url: URL | string) => {
+      const ids = String(new URL(String(url)).searchParams.get('ids')).split(',')
+      return new Response(JSON.stringify(ids.map(id => ({ id }))), { status: 200 })
+    })
+    const ids = Array.from({ length: 250 }, (_, index) => `id-${index}`)
+    const media = await createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch: fetch as unknown as typeof globalThis.fetch }).media(ids)
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(media.map(item => item.id)).toEqual(ids)
+  })
+
   it('builds collection queries with JSON where and follows pagination in all()', async () => {
     const pages = [
       { items: [{ id: 'a' }, { id: 'b' }], total: 3, page: 1, perPage: 2 },

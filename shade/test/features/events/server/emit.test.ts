@@ -24,6 +24,7 @@ defineEvent({
   full: async (_ctx, event) => ({ ...event.data as object, read: true }),
   external: z.object({ size: z.number() })
 })
+defineEvent({ name: 'probe.thing.trimmed', source: 'probe', description: 'A thing with a schema that strips unknown keys', data: z.object({ size: z.number() }) })
 defineEvent({ name: 'probe.thing.kept', source: 'probe', description: 'A thing was kept' })
 
 const shop = definePlugin({
@@ -75,6 +76,12 @@ describe('emitting an event (decision 0014)', () => {
       throw new Error('The thing could not be kept')
     })).rejects.toThrow('The thing could not be kept')
     expect(await stored()).toEqual([])
+  })
+
+  it('stores and sends the data as its schema parsed it: keys the schema strips never reach a subscriber', async () => {
+    const event = await inTransaction(ctx(), tx => emitEvent(tx, 'probe.thing.trimmed', thing, { size: 1, secret: 'token' }))
+    expect(event.data).toEqual({ size: 1 })
+    expect((await stored())[0]).toMatchObject({ data: { size: 1 } })
   })
 
   it('is refused outside a transaction, undeclared, with data that doesn\'t fit, and over 64 KB', async () => {

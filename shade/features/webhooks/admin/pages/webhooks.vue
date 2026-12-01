@@ -44,6 +44,8 @@ const formOpen = ref(false)
 /** The address being changed, or null for a new one. */
 const editing = ref<WebhookEndpoint | null>(null)
 const state = reactive({ url: '', events: [] as string[], description: '', enabled: true, sendDrafts: false })
+/** The events this address has that no plugin that is on sends now: shown, so they can be taken off. */
+const staleEvents = computed(() => state.events.filter(key => !events.value.some(event => event.key === key)))
 /** The events the form offers: drafts only while the address takes them. */
 const offered = computed(() => events.value.filter(event => !event.drafts || state.sendDrafts))
 // Drafts no longer taken: their events go from the choice too.
@@ -264,6 +266,15 @@ const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
                 :description="event.personal ? `${event.description} ${t('webhooks.personal')}` : event.description"
                 :data-testid="`webhooks-event-${event.key}`"
                 @update:model-value="toggleEvent(event.key, $event === true)"
+              />
+              <UCheckbox
+                v-for="key in staleEvents"
+                :key="key"
+                :model-value="true"
+                :label="key"
+                :description="t('webhooks.staleEvent')"
+                :data-testid="`webhooks-event-${key}`"
+                @update:model-value="toggleEvent(key, $event === true)"
               />
             </fieldset>
             <div v-if="events.some(event => event.drafts)" class="flex flex-col gap-2">

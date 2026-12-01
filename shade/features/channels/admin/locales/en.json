@@ -11,6 +11,7 @@
     "saved": "Channel saved",
     "saveFailed": "The channel could not be saved",
     "empty": "No channels yet.",
+    "staleKind": "Sent by a plugin that is off now. Clear it to stop sending these.",
     "noKinds": "None of the plugins that are on send messages to channels.",
     "noneYet": "Nothing sent yet",
     "off": "Off",

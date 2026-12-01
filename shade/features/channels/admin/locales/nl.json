@@ -11,6 +11,7 @@
     "saved": "Kanaal opgeslagen",
     "saveFailed": "Het kanaal kon niet worden opgeslagen",
     "empty": "Nog geen kanalen.",
+    "staleKind": "Komt van een plugin die nu uit staat. Haal het weg om dit niet meer te sturen.",
     "noKinds": "Geen van de plugins die aan staan stuurt berichten naar kanalen.",
     "noneYet": "Nog niets verstuurd",
     "off": "Uit",

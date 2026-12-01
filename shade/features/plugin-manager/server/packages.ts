@@ -27,6 +27,7 @@ import { packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, ty
 import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshPluginSwitch } from './plugins.ts'
+import { turnOffPlugin } from './turn-off.ts'
 import { signatureOf, type TrustedPluginKey } from './signatures.ts'
 import { pluginApprovals } from './approvals.sql.ts'
 import { instanceRestarts, pluginPackages, pluginPreviousPackages, pluginStagedPackages } from './packages.sql.ts'
@@ -535,13 +536,18 @@ export async function keepReplaced(tx: DbOrTx, name: string, version: string): P
 }
 
 /**
- * Removes a server package: it is switched off now and stops running after the next restart. Its tables, data
+ * Removes a server package: a plugin that is on first goes through the guided switch-off (`turnOffPlugin`: guards,
+ * `onDisable`, the event, the admins' email), and it stops running after the next restart. Its tables, data
  * and settings stay, like a plugin that is switched off; installed again, it starts off. Its team roles go now, and
  * their members are deactivated (plugin roles). Permission: `plugins.manage`. NOT_FOUND. CONFLICT while a plugin that is
  * on requires it (decision 0012). Audit `plugins.remove`, with how many roles went and members were deactivated.
  */
 export async function removePluginPackage(ctx: ServiceContext, name: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
+  // A plugin that is on goes through the guided switch-off first (its guards, `onDisable`, the event the other plugins hear, the
+  // admins' email); a plugin this process has not loaded (installed since the start) has no code here to ask.
+  const [switched] = await ctx.db.select({ enabled: pluginsTable.enabled }).from(pluginsTable).where(eq(pluginsTable.name, name))
+  if (switched?.enabled && installedPlugins().some(plugin => plugin.name === name)) await turnOffPlugin(ctx, name, {})
   await ctx.db.transaction(async (tx) => {
     // Not while an install is in flight (its lock first, as an install takes it): the install read what was agreed to
     // for the version this removes, and would ask consent only for what is new against it.

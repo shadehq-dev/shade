@@ -137,7 +137,8 @@
         "unreachable": "De cache was niet bereikbaar.",
         "timeout": "De cache antwoordde niet binnen 10 seconden.",
         "paused": "SHADE heeft het na herhaalde fouten even gepauzeerd en probeert het later opnieuw.",
-        "secret": "Het opgeslagen token is niet meer te lezen. Verwijder de cache en voeg hem opnieuw toe."
+        "secret": "Het opgeslagen token is niet meer te lezen. Verwijder de cache en voeg hem opnieuw toe.",
+        "host": "Er is geen adres om alles op te wissen. Controleer de site-URL, het frontend- of het media-adres."
       },
       "noneSet": "Er zijn geen CDN-caches ingesteld",
       "noneSetHelp": "Er is niets geleegd. Voeg een cache toe onder Instellingen › CDN-caches."

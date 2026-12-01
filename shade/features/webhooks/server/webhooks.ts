@@ -87,11 +87,12 @@ export async function listWebhookEvents(ctx: ServiceContext): Promise<WebhookEve
 
 /**
  * The input checked: events that go to webhooks (VALIDATION names the others), and an entry's drafts only for an address
- * that takes drafts (`sendDrafts`).
+ * that takes drafts (`sendDrafts`). A change also accepts the events the address already has (`kept`), so one from a
+ * plugin that is switched off now does not stop it being edited.
  */
-function checkedInput<T extends { events: string[], sendDrafts?: boolean | undefined }>(parsed: T): T {
+function checkedInput<T extends { events: string[], sendDrafts?: boolean | undefined }>(parsed: T, kept: readonly string[] = []): T {
   const known = new Map(declaredEvents().map(event => [event.key, event]))
-  const unknown = parsed.events.filter(event => !known.has(event))
+  const unknown = parsed.events.filter(event => !known.has(event) && !kept.includes(event))
   if (unknown.length) throw validation({ key: 'webhooks.errors.noPluginSends' }, 'No plugin that is on sends these events', unknown.map(event => ({ path: 'events', message: `No plugin that is on sends ${event}` })))
   const drafts = parsed.events.filter(event => known.get(event)?.drafts)
   if (drafts.length && !parsed.sendDrafts) throw validation({ key: 'webhooks.errors.draftsNotAsked' }, 'These events send drafts: tick "Also send drafts" first', drafts.map(event => ({ path: 'events', message: `${event} sends drafts` })))
@@ -167,11 +168,12 @@ export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<
 export async function updateWebhookEndpoint(ctx: ServiceContext, id: string, input: z.input<typeof UpdateWebhookEndpointInput>): Promise<WebhookEndpoint> {
   assertCan(ctx.actor, 'plugins.manage')
   const { id: known } = await endpointRow(ctx.db, id)
-  const parsed = checkedInput(parseInput(UpdateWebhookEndpointInput, input))
+  const given = parseInput(UpdateWebhookEndpointInput, input)
   const row = await ctx.db.transaction(async (tx) => {
     // Locked, and read again: it may have been changed or removed since.
     const [row] = await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, known)).for('update')
     if (!row) throw notFound({ key: 'webhooks.errors.addressNotFound' }, 'Webhook address not found')
+    const parsed = checkedInput(given, row.events)
     assertUnchangedSince(parsed.baseUpdatedAt, row.updatedAt)
     await tx.update(webhookEndpoints).set({ url: parsed.url, events: parsed.events, description: parsed.description || null, enabled: parsed.enabled ?? row.enabled, sendDrafts: parsed.sendDrafts ?? false, updatedAt: new Date() }).where(eq(webhookEndpoints.id, row.id))
     await recordAudit(tx, ctx, { action: 'webhooks.update', targetType: 'webhook', targetId: row.id, summary: 'Changed a webhook address', meta: { host: new URL(parsed.url).host, events: parsed.events, enabled: parsed.enabled ?? row.enabled } })

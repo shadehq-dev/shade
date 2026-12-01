@@ -67,9 +67,12 @@ export async function listChannelKinds(ctx: ServiceContext): Promise<ChannelKind
   return declaredKinds()
 }
 
-/** The kinds checked: only those a plugin that is on declares (VALIDATION names the others), each once, sorted. */
-function checkedKinds(kinds: string[]): string[] {
-  const known = new Set(declaredKinds().map(kind => kind.key))
+/**
+ * The kinds checked: only those a plugin that is on declares (VALIDATION names the others), each once, sorted. A change
+ * also accepts the kinds the channel already has (`kept`), so one from a plugin that is switched off now does not stop it being edited.
+ */
+function checkedKinds(kinds: string[], kept: readonly string[] = []): string[] {
+  const known = new Set([...declaredKinds().map(kind => kind.key), ...kept])
   const unknown = kinds.filter(kind => !known.has(kind))
   if (unknown.length) throw validation({ key: 'channels.errors.noPluginSends' }, 'No plugin that is on sends these kinds', unknown.map(kind => ({ path: 'kinds', message: `No plugin that is on sends ${kind}` })))
   return [...new Set(kinds)].sort()
@@ -161,11 +164,11 @@ export async function updateChannel(ctx: ServiceContext, id: string, input: z.in
   assertCan(ctx.actor, 'plugins.manage')
   const { id: known } = await channelRow(ctx.db, id)
   const parsed = parseInput(UpdateChannelInput, input)
-  const kinds = checkedKinds(parsed.kinds)
   if (!ctx.vault) throw new Error('Channels need the vault (APP_SECRET) to keep their secrets')
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.select().from(channels).where(eq(channels.id, known)).for('update')
     if (!row) throw notFound({ key: 'channels.errors.channelNotFound' }, 'Channel not found')
+    const kinds = checkedKinds(parsed.kinds, row.kinds)
     assertUnchangedSince(parsed.baseUpdatedAt, row.updatedAt)
     if (row.transport !== parsed.transport) throw validation({ key: 'channels.errors.transportStays' }, 'A channel keeps its kind of chat: add a new channel instead', [{ path: 'transport', message: 'A channel keeps its kind of chat', key: 'channels.errors.transportStays' }])
     let target = row.target
