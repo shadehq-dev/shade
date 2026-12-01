@@ -196,6 +196,7 @@ const currentRow = { 'active': true, 'aria-current': 'true', 'ui': { link: PILL 
  * in, so the sidebar shows where it is; choosing a group's row or Back changes it by hand.
  */
 const view = ref<string | null>(null)
+const viewNameId = useId()
 watch([() => route.path, currentGroup], () => {
   view.value = currentGroup.value
 }, { immediate: true })
@@ -211,7 +212,7 @@ const topLinks = computed<NavigationMenuItem[]>(() => workLinks.value.map((item)
   const value = groupValue(item)
   if (!value) return item
   const { children: _children, ...row } = item
-  return { ...row, ...(value === currentGroup.value ? currentRow : {}), trailingIcon: 'i-lucide-chevron-right', onSelect: (event: Event) => void showView(value, event.target) }
+  return { ...row, 'data-group': value, ...(value === currentGroup.value ? currentRow : {}), 'trailingIcon': 'i-lucide-chevron-right', 'onSelect': (event: Event) => void showView(value, event.target) }
 }))
 
 const rootOf = (from: EventTarget | null | undefined) => (from instanceof Element ? from : document.activeElement)?.closest<HTMLElement>('[data-sidebar-views]')
@@ -223,11 +224,10 @@ async function showView(value: string, from: EventTarget | null) {
 }
 async function leaveView(from: EventTarget | null) {
   const root = rootOf(from)
-  const name = viewGroup.value?.label
+  const value = view.value
   view.value = null
   await nextTick()
-  const rows = [...(root?.querySelectorAll<HTMLElement>('[data-testid="work-nav"] button') ?? [])]
-  rows.find(row => row.textContent?.trim() === name)?.focus()
+  if (value) root?.querySelector<HTMLElement>(`[data-testid="work-nav"] [data-group="${CSS.escape(value)}"]`)?.focus()
 }
 /** Escape leaves a group's view for the top level, and stops there: on a phone the menu stays open. */
 function escapeView(event: KeyboardEvent) {
@@ -240,18 +240,20 @@ function escapeView(event: KeyboardEvent) {
 const railAlign = ref<Record<string, 'start' | 'end'>>({})
 /**
  * A group's popover is as high as its links, which is known once it is open: if it would run past the bottom of the
- * sidebar from the icon's top, it goes up, its bottom level with the icon's bottom.
+ * sidebar from the icon's top, it goes up, its bottom level with the icon's bottom. The last answer is kept as the
+ * starting guess for the next time and worked out again on every opening, never reset while the popover fades out.
  */
 async function placeRailPopover(value: string, opened: boolean) {
-  railAlign.value = {}
   if (!opened) return
   await nextTick()
   await new Promise(resolve => requestAnimationFrame(resolve))
-  const popover = document.querySelector<HTMLElement>('[data-reka-popper-content-wrapper]:has([data-slot="childList"])')
+  const row = document.querySelector<HTMLElement>(`[data-testid="work-nav"] [data-group="${CSS.escape(value)}"]`)
+  const controls = row?.getAttribute('aria-controls')
+  // The popover's own box (its wrapper), which is a little taller than the content inside it.
+  const popover = controls ? document.getElementById(controls)?.closest('[data-reka-popper-content-wrapper]') : null
   const sidebar = document.getElementById('dashboard-sidebar-default')
-  const row = document.querySelector<HTMLElement>('[data-testid="work-nav"] button[data-state="open"], [data-testid="work-nav"] button[aria-expanded="true"]')
-  if (!popover || !sidebar || !row) return
-  if (row.getBoundingClientRect().top + popover.getBoundingClientRect().height > sidebar.getBoundingClientRect().bottom) railAlign.value = { [value]: 'end' }
+  if (!row || !popover || !sidebar) return
+  railAlign.value = { ...railAlign.value, [value]: row.getBoundingClientRect().top + popover.getBoundingClientRect().height > sidebar.getBoundingClientRect().bottom ? 'end' : 'start' }
 }
 const railLinks = computed(() => workLinks.value.map((item) => {
   const value = groupValue(item)
@@ -262,7 +264,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
     'content': { side: 'right', align: railAlign.value[value] ?? 'start', alignOffset: 0, avoidCollisions: false },
     'onUpdate:open': (opened: boolean) => void placeRailPopover(value, opened)
   } as const
-  return { ...item, ...(value === currentGroup.value ? currentRow : {}), popover }
+  return { ...item, 'data-group': value, ...(value === currentGroup.value ? currentRow : {}), popover }
 }))
 </script>
 
@@ -330,12 +332,13 @@ const railLinks = computed(() => workLinks.value.map((item) => {
             :ui="SIDEBAR_ROWS"
           />
         </nav>
-        <div v-else data-sidebar-views @keydown.esc="escapeView">
+        <div v-else data-sidebar-views>
           <!-- A group's view: Back with the group's name, then its links; named for the group so it is announced as that. -->
           <nav
             v-if="viewGroup && !collapsed"
-            :aria-label="String(viewGroup.label)"
+            :aria-labelledby="viewNameId"
             data-testid="work-view"
+            @keydown.esc="escapeView"
           >
             <UButton
               icon="i-lucide-arrow-left"
@@ -348,7 +351,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
               data-testid="view-back"
               @click="leaveView($event.currentTarget)"
             />
-            <p class="px-2.5 pt-2 pb-1 text-xs font-semibold text-highlighted">
+            <p :id="viewNameId" class="px-2.5 pt-2 pb-1 text-xs font-semibold text-highlighted">
               {{ viewGroup.label }}
             </p>
             <UNavigationMenu

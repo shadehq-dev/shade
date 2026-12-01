@@ -280,8 +280,10 @@ test('a screen inside a group opens the sidebar in its view, and the group\'s ro
   await view.getByRole('link', { name: 'Cards', exact: true }).click()
   await expect(page).toHaveURL(/\/collections\/entry-probe-cards/)
   await expect(view.getByRole('link', { name: 'Cards', exact: true })).toHaveAttribute('aria-current', 'page')
-  // Reached from outside the sidebar, a screen outside any group shows the list again.
-  await page.goto('/')
+  // A screen outside any group shows the list: Home is reached from the list, and the view follows the screen.
+  await page.getByTestId('view-back').click()
+  await page.getByTestId('work-nav').getByRole('link', { name: 'Home' }).click()
+  await expect(page).toHaveURL(/\/$/)
   await expect(page.getByTestId('work-nav').getByRole('link', { name: 'Home' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Entry probe' })).toHaveCount(0)
 })
@@ -309,6 +311,20 @@ test('on a phone the menu has the same views', async ({ page }) => {
   await view.getByRole('link', { name: 'Posts', exact: true }).click()
   await expect(page).toHaveURL(/\/collections\/entry-probe-posts/)
   await expect(menu).toBeHidden()
+})
+
+test('on a phone Escape in a view returns to the list and keeps the menu open', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await page.getByTestId('bottom-bar-menu').click()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  const group = menu.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })
+  await group.click()
+  await expect(menu.getByTestId('view-back')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu.getByRole('navigation', { name: 'Entry probe' })).toHaveCount(0)
+  await expect(menu).toBeVisible()
+  await expect(group).toBeFocused()
 })
 
 test('the appearance follows the system until someone picks one, and can go back to it', async ({ page }) => {
@@ -488,17 +504,34 @@ test('in the rail a group\'s popover is level with its icon\'s top, or its botto
   await page.keyboard.press('Escape')
   await expect(popover).toBeHidden()
 
-  // Short, so the icon sits at the end of the list just above the foot: from its top the popover would run a few pixels
-  // past the sidebar's bottom, so its bottom meets the icon's bottom instead.
+  // Short, so the icon sits at the end of the list just above the foot: from its top the popover would run past the
+  // sidebar's bottom, so it has to end within the sidebar, its bottom level with the icon's bottom.
   await page.setViewportSize({ width: 1280, height: 400 })
   await icon.scrollIntoViewIfNeeded()
   await icon.click()
   await expect(popover).toBeVisible()
+  const sidebar = page.locator('#dashboard-sidebar-default')
   await expect.poll(async () => {
-    const [list, row] = [await box(popover), await box(icon)]
-    return Math.abs(list.y + list.height - (row.y + row.height))
-  }).toBeLessThanOrEqual(4)
+    const [list, row, edge] = [await box(popover), await box(icon), await box(sidebar)]
+    return list.y + list.height <= edge.y + edge.height + 1
+      && (Math.abs(list.y - row.y) <= 4 || Math.abs(list.y + list.height - (row.y + row.height)) <= 4)
+  }).toBe(true)
   expect((await box(popover)).y).toBeLessThan((await box(icon)).y)
+})
+
+// In the rail Escape belongs to the rail: it dismisses a tooltip and leaves the group's view for when the sidebar expands.
+test('in the rail Escape on an icon dismisses its tooltip and keeps the group\'s view for the expanded sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/collections/entry-probe-posts')
+  await expect(page.getByRole('navigation', { name: 'Entry probe' })).toBeVisible()
+  await page.getByTestId('sidebar-collapse').click()
+  const home = page.getByTestId('work-nav').getByRole('link', { name: 'Home' })
+  await home.focus()
+  await expect(page.getByRole('tooltip', { name: 'Home' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await page.getByTestId('sidebar-collapse').click()
+  await expect(page.getByRole('navigation', { name: 'Entry probe' }).getByRole('link', { name: 'Posts', exact: true })).toBeVisible()
 })
 
 test('the screen is a sheet: a long page scrolls inside it and the top bar stays', async ({ page }) => {
