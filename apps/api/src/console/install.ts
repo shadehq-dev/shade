@@ -224,9 +224,11 @@ export function refresh(dir: string, image: string, deps: InstallDeps): void {
   if (!existsSync(settingsFile)) throw new Error(`${settingsFile} does not exist: set the server up with \`shade install\` first`)
   const settings = { ...readSettings(readFileSync(settingsFile, 'utf8')), image }
   folders(dir, deps)
-  // The Caddyfile goes beside the live one as Caddyfile.new: `shade update` checks that Caddy loads it, then moves it into place.
-  for (const file of generatedFiles(settings, deps.deployDir)) put(dir, file.path === 'caddy/Caddyfile' ? { ...file, path: 'caddy/Caddyfile.new' } : file, deps)
-  deps.out(`Wrote the compose file and the new Caddyfile in ${dir} again, for ${image}.`)
+  // The Caddyfile and `.env` go beside the live ones as Caddyfile.new and .env.new: `shade update` checks that Caddy loads
+  // the first and moves it into place, and moves the second once the update succeeded, so `.env` names the image that runs.
+  const beside = new Set(['caddy/Caddyfile', '.env'])
+  for (const file of generatedFiles(settings, deps.deployDir)) put(dir, beside.has(file.path) ? { ...file, path: `${file.path}.new` } : file, deps)
+  deps.out(`Wrote the compose file, the new Caddyfile and the new .env in ${dir} again, for ${image}.`)
 }
 
 export function main(argv: string[], deps: InstallDeps): number {

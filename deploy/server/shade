@@ -25,9 +25,14 @@ usage() {
   exit "${1:-1}"
 }
 
-compose() { (cd "$SHADE_DIR" && docker compose "$@"); }
+# During an update COMPOSE_ENV names the new settings (.env.new): Compose then reads COMPOSE_FILE, COMPOSE_PROFILES, the image
+# and the domains from it, not from the live .env.
+compose() {
+  if [ -n "${COMPOSE_ENV:-}" ]; then (cd "$SHADE_DIR" && docker compose --env-file "$COMPOSE_ENV" "$@")
+  else (cd "$SHADE_DIR" && docker compose "$@"); fi
+}
 
-setting() { sed -n "s/^$1=//p" "$SHADE_DIR/.env"; }
+setting() { sed -n "s/^$1=//p" "$SHADE_DIR/${COMPOSE_ENV:-.env}"; }
 
 # The container that runs the admin: `admin`, or the small profile's one `shade`.
 admin_service() { if [ "$(setting SHADE_PROFILE)" = small ]; then say shade; else say admin; fi; }
@@ -92,6 +97,55 @@ wait_healthy() {
   done
 }
 
+# Whether every container Docker publishes host port $2 ($1: tcp or udp) on is this server's own Caddy (compose service
+# caddy, started from SHADE_DIR as Docker resolved it). Another container's proxy (Coolify's, say) also shows as docker-proxy,
+# so the socket alone cannot tell. Ranges (80-81->80-81/tcp) count. Succeeds when none publishes it: the docker-proxy is then
+# a leftover, which Docker removes. Stops when Docker cannot list its containers.
+published_only_by_caddy() {
+  listing=$(docker ps --format '{{.Label "com.docker.compose.project.working_dir"}}|{{.Label "com.docker.compose.service"}}|{{.Names}}|{{.Ports}}')     || fail "docker ps does not answer, so the container behind port $2 ($1) is unknown: is Docker running?"
+  home=$(cd "$SHADE_DIR" 2>/dev/null && pwd -P) || home=${SHADE_DIR%/}
+  foreign=$(printf '%s
+' "$listing" | awk -F'|' -v port="$2" -v proto="$1" -v mine="${home%/}|caddy" -v plain="${SHADE_DIR%/}|caddy" '
+    $1 "|" $2 == mine || $1 "|" $2 == plain { next }
+    {
+      n = split($4, entries, ", ")
+      for (i = 1; i <= n; i++) {
+        entry = entries[i]
+        if (entry !~ ("/" proto "$") || index(entry, "->") == 0) continue
+        host = substr(entry, 1, index(entry, "->") - 1)
+        sub(/^.*:/, "", host)
+        split(host, bounds, "-")
+        high = (bounds[2] == "") ? bounds[1] : bounds[2]
+        if (port + 0 >= bounds[1] + 0 && port + 0 <= high + 0) { print $3 " " $4; exit }
+      }
+    }')
+  [ -z "$foreign" ] || return 1
+}
+
+# The image a SHADE container runs ('none' when it has none), as it was created.
+running_image() {
+  id=$(compose ps -q "$1" 2>/dev/null | head -n 1)
+  [ -n "$id" ] && docker inspect -f '{{.Config.Image}}' "$id" 2>/dev/null || say none
+}
+
+# What SHADE's containers ($1: their services) run, grouped by image: "admin runs X; public, worker run Y".
+running_summary() {
+  seen=''
+  summary=''
+  for service in $1; do
+    img=$(running_image "$service")
+    case " $seen " in *" $img "*) continue ;; esac
+    seen="$seen $img"
+    names=''
+    for other in $1; do
+      [ "$(running_image "$other")" != "$img" ] || names="${names:+$names, }$other"
+    done
+    case $names in *,*) verb=run ;; *) verb=runs ;; esac
+    summary="${summary:+$summary; }$names $verb $img"
+  done
+  say "$summary"
+}
+
 # What the server needs that Docker doesn't check: ports 80 and 443 (443 over UDP too, for HTTP/3), Docker at boot, a
 # firewall, gVisor for programs.
 host_checks() {
@@ -108,7 +162,9 @@ host_checks() {
       used=$(netstat "-l${flag}np" 2>/dev/null | awk -v p=":$port" '$4 ~ p"$"' | head -n 1)
     fi
     case $used in
-      ''|*docker-proxy*) ;;
+      '') ;;
+      *docker-proxy*)
+        published_only_by_caddy "$protocol" "$port" || fail "Port $port ($protocol) is published by another container ($foreign): stop it first; Caddy answers on 80 and 443, and on 443 over UDP for HTTP/3." ;;
       *) fail "Port $port ($protocol) is in use by another program ($used): stop it first; Caddy answers on 80 and 443, and on 443 over UDP for HTTP/3." ;;
     esac
   done
@@ -166,14 +222,26 @@ replace_script() {
   fi
 }
 
+# The ACME directory a Caddyfile names (its `acme_ca` line); empty when there is none.
+acme_of() { sed -n 's/^[[:space:]]*acme_ca[[:space:]][[:space:]]*//p' "$1" 2>/dev/null | head -n 1; }
+
 # Caddy reads the Caddyfile again, without dropping a connection, through its admin socket (a socket inside its
 # container, never a port). A container just created has started with the new file; the reload then changes nothing.
+# A reload keeps the certificates Caddy already holds in memory, though, so when the ACME directory changed (from
+# --staging to Let's Encrypt, say) Caddy is restarted instead and fetches its certificates from the new one. $1 and $2 are
+# the old and the new directory, $3 what to say to go back.
 reload_proxy() {
   compose ps --status running --services 2>/dev/null | grep -qx caddy || return 0
+  if [ "$1" != "$2" ]; then
+    say "Caddy's ACME directory changed ($1 to $2): restarting Caddy to fetch certificates from it..."
+    compose restart caddy >/dev/null || fail "Caddy did not restart (docker compose logs caddy, in $SHADE_DIR)$3"
+    wait_healthy caddy 60 || fail "Caddy did not start again (see above)$3"
+    return 0
+  fi
   tries=0
   until compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --address unix//run/caddy/admin.sock >/dev/null 2>&1; do
     tries=$((tries + 1))
-    [ "$tries" -lt 10 ] || fail "Caddy did not reload its Caddyfile (docker compose logs caddy, in $SHADE_DIR); go back with: shade update --image $current"
+    [ "$tries" -lt 10 ] || fail "Caddy did not reload its Caddyfile (docker compose logs caddy, in $SHADE_DIR)$3"
     sleep 1
   done
   say 'ok       Caddy reloaded its Caddyfile'
@@ -201,9 +269,14 @@ cmd_install() {
   host_checks "$programs"
   image=$(resolve_image "$image" install)
   mkdir -p -m 700 "$SHADE_DIR"
+  # What an update that stopped halfway left is not part of a fresh install.
+  rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"
+  # A forced install writes the Caddyfile again under a running Caddy.
+  old_ca=$(acme_of "$SHADE_DIR/caddy/Caddyfile")
   run_installer "$image" "$@" || exit 1
   say 'Starting SHADE...'
   compose up -d
+  [ -z "$old_ca" ] || reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" ''
   for service in $(compose config --services); do
     wait_healthy "$service" 600 || fail "SHADE did not start: see above. Fix it, then run: cd $SHADE_DIR && docker compose up -d"
   done
@@ -236,37 +309,69 @@ cmd_update() {
   need_docker
   [ -f "$SHADE_DIR/.env" ] || fail "$SHADE_DIR has no SHADE server: set one up with shade install."
   current=$(setting SHADE_IMAGE)
-  image=$(resolve_image "${image:-$current}" update)
-  say "Updating from $current to $image."
-  run_installer "$image" --refresh || exit 1
-  compose config --quiet || fail "The new compose file does not load (see above); go back with: shade update --image $current"
+  # An update that stopped halfway left .env.new, naming the image it was moving to: running update again goes on with that
+  # one (rolling forward), never back to the one .env still names.
+  pending=''
+  [ ! -f "$SHADE_DIR/.env.new" ] || pending=$(sed -n 's/^SHADE_IMAGE=//p' "$SHADE_DIR/.env.new")
+  image=$(resolve_image "${image:-${pending:-$current}}" update)
+  if [ -n "$pending" ]; then
+    # An update stopped halfway: .env still names the old image, so say what the containers run.
+    if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
+    say "Updating to $image; running now: $(running_summary "$order")."
+  else
+    say "Updating from $current to $image."
+  fi
+  # Until the images are pulled nothing has changed: a failed or interrupted update leaves no .env.new, which a later
+  # plain `shade update` would take for an update that was under way.
+  trap 'rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"; exit 130' INT TERM
+  run_installer "$image" --refresh || { rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"; exit 1; }
+  # The new .env is written beside the live one (.env.new) and moves over it once every container runs the new image, so
+  # .env names what runs; until then every Compose call reads .env.new.
+  COMPOSE_ENV=.env.new
+  if ! compose config --quiet; then
+    rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"
+    fail "The new compose file does not load (see above); nothing was changed. Go back with: shade update --image $current"
+  fi
   # The images this release pins (Caddy, Postgres, Valkey), then those containers, recreated where they changed.
   others=''
   for service in $(compose config --services); do
     case $service in admin|public|worker|shade) ;; *) others="$others $service" ;; esac
   done
   # shellcheck disable=SC2086
-  compose pull --quiet $others
+  compose pull --quiet $others || {
+    rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"
+    fail "The images could not be pulled (see above); nothing was changed."
+  }
+  trap - INT TERM
   # The new Caddyfile (written beside the live one) must load before it replaces it: a proxy that cannot read it would
   # take every domain down. A Caddyfile that does not load leaves the live one as it was.
   if ! compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null; then
-    rm -f "$SHADE_DIR/caddy/Caddyfile.new"
+    rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"
     fail "The new Caddyfile does not load (see above; your own additions are in caddy/Caddyfile.local); the live one is untouched. Go back with: shade update --image $current"
   fi
+  old_ca=$(acme_of "$SHADE_DIR/caddy/Caddyfile")
   mv "$SHADE_DIR/caddy/Caddyfile.new" "$SHADE_DIR/caddy/Caddyfile"
   # shellcheck disable=SC2086
   compose up -d --no-deps $others
-  reload_proxy
+  reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" "; fix it, then roll forward with: shade update --image $image"
   # SHADE's containers one at a time: the admin first (it migrates), each healthy before the next.
   if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
   for service in $order; do
     say "Restarting $service..."
     compose up -d --no-deps "$service"
     wait_healthy "$service" "$timeout" || fail "$service is not healthy on $image, so the update stopped here; the containers after it still run $current.
-Fix what its log says and run shade update again, or go back with: shade update --image $current
-(a new image's migrations stay applied: its backup before migrating is in your backups, docs: Updating and backups)"
+Fix what its log says, then roll forward with: shade update --image $image
+To go back: shade update --image $current. If the new admin already migrated the database, the old image does not undo that:
+restore the backup taken before the update first (docs: Updating and backups). .env keeps naming $current until an update succeeds."
   done
   check_restarts
+  # Success is what runs, not what the steps above said: every SHADE container must run the target image.
+  for service in $order; do
+    [ "$(running_image "$service")" = "$image" ] || fail "The update did not take effect: $(running_summary "$order"), not $image. .env still names $current.
+Run shade update --image $image again once the cause is fixed (docker compose logs, in $SHADE_DIR)."
+  done
+  mv "$SHADE_DIR/.env.new" "$SHADE_DIR/.env"
+  COMPOSE_ENV=''
   replace_script "$image"
   say "SHADE runs $image."
 }
