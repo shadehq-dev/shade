@@ -93,6 +93,16 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
     await expect(sendDueNotifications(ctx())).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
+  it('replaces a planned one by sending now when the key comes again with a time that has passed', async () => {
+    const at = new Date(Date.now() + hour)
+    await notify(salonCtx(), reminder(), { key: 'reminder:p9', at })
+    await notify(salonCtx(), { ...reminder(), subject: 'Nu' }, { key: 'reminder:p9', at: new Date(Date.now() - hour) })
+    expect(sent.map(message => message.subject)).toEqual(['Nu'])
+    expect(await scheduledNotifications(test.db, 'salon')).toEqual([])
+    expect(await sendDueNotifications(ctx(system), new Date(at.getTime() + 1000))).toEqual({ sent: 0, skipped: 0, failed: 0 })
+    expect(sent).toHaveLength(1)
+  })
+
   it('calls one off by its key, plans nothing when its change rolls back, and skips one whose plugin is off when due', async () => {
     const at = new Date(Date.now() + hour)
     await notify(salonCtx(), reminder(), { key: 'reminder:c3', at })

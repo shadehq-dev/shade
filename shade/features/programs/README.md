@@ -70,7 +70,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   SHADE deletes anything.
   The account data source `programs-accounts` finds nothing and, when an account is deleted, enqueues
   `programs.erase-accounts` in the same transaction (`programAccountErasures`: 8 tries, a minute's backoff, the error
-  log when it gives up).
+  log when it gives up, and planned again a day later, until it works).
 - `shade/features/programs/server/memory-host.ts`: `memoryProgramHost()`, a host in memory for tests (with the
   tokens starts brought, log lines and samples). The plugin SDK's testing entry builds `fakeProgramHost(db, answers)`
   on it: each named program approved in the test database and running, answering what the test's function returns.

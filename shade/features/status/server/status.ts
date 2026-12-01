@@ -1,7 +1,6 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { readBackupStatus, readKeptSecretsCopy } from '../../backups/server/index.ts'
-import { BACKUP_STALE_HOURS } from '../../backups/shared/index.ts'
+import { readBackupStatus, readKeptSecretsCopy, savedBackupStaleAfterMs } from '../../backups/server/index.ts'
 import { emailsToday } from '../../email/server/index.ts'
 import { lastWorkerHeartbeat, WORKER_MISSING_AFTER_MS } from '../../errors/server/index.ts'
 import { usageForMetrics } from '../../limits/server/index.ts'
@@ -33,12 +32,13 @@ export async function getSystemStatus(ctx: ServiceContext, options: SystemStatus
   assertCan(ctx.actor, 'errors.read')
   if (!ctx.cache) throw new Error('getSystemStatus needs the cache port on the context')
   const failedSince = new Date(now.getTime() - FAILED_WINDOW_MS)
-  const [heartbeat, backlog, failed, usage, backups, emails, copy] = await Promise.all([
+  const [heartbeat, backlog, failed, usage, backups, staleAfterMs, emails, copy] = await Promise.all([
     lastWorkerHeartbeat(ctx.cache),
     queueBacklog(ctx.db, now),
     failedJobsByQueue(ctx.db, failedSince),
     usageForMetrics(ctx.db, now),
     readBackupStatus(ctx.db, options.backups),
+    savedBackupStaleAfterMs(ctx.db, now),
     emailsToday(ctx.db, now),
     readKeptSecretsCopy(ctx.db, options.keptSecrets?.fingerprint ?? null)
   ])
@@ -70,7 +70,7 @@ export async function getSystemStatus(ctx: ServiceContext, options: SystemStatus
       keptCopy: { generated: [...options.keptSecrets?.generated ?? []], ...copy },
       last: backups.lastBackup,
       lastGoodAt: backups.lastGoodBackupAt,
-      stale: backups.enabled && (lastGood === null || now.getTime() - lastGood > BACKUP_STALE_HOURS * 3_600_000)
+      stale: backups.enabled && (lastGood === null || now.getTime() - lastGood > staleAfterMs)
     },
     emails: { since: emails.since.toISOString(), sent: emails.sent, bounced: emails.bounced }
   }

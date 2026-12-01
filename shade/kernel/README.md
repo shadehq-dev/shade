@@ -299,7 +299,7 @@ Three parts of the kernel run background work, beside the plugin loader, since c
 of their names, so they are not confused with the worker container role or worker threads.
 
 - **Schedules.** A plugin's `schedules` (capability `schedule`) are `{ name, intervalMs, run(ctx, signal) }`, due at the
-  multiples of the interval, or `{ name, cron, timeZone?, run }`. They run on the worker container role (and `all`); with
+  multiples of the interval (at most 2^31 - 1 ms, about 24 days: longer is a cron expression), or `{ name, cron, timeZone?, run }`. They run on the worker container role (and `all`); with
   several workers one takes each due time, and the run holds a Redis lease, whose loss aborts `signal` and rolls the run
   back. A cron schedule's due times get the same once-marks, lease, skip while running and abort as an interval's.
 - **Cron.** `parseCron` (`kernel/schedules/cron.ts`) takes five fields (minute, hour, day of month, month, day of week)

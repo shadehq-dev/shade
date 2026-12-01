@@ -412,5 +412,14 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
       await run()
       expect(memory.kept.get('model')!.has(user!.id)).toBe(false)
     })
+
+    it('plans the erasure again a day later when its tries ran out: an erasure is owed, not given up on', async () => {
+      await test.db.delete(queueOutbox)
+      const before = Date.now()
+      await programAccountErasures.giveUp(system(), { accountIds: ['a1'] }, new Error('host down'))
+      const [job] = await test.db.select().from(queueOutbox).where(eq(queueOutbox.queue, 'programs.erase-accounts'))
+      expect(job!.payload).toEqual({ accountIds: ['a1'] })
+      expect(job!.runAt.getTime() - before).toBeGreaterThanOrEqual(23 * 3_600_000)
+    })
   })
 })

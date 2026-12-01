@@ -245,6 +245,13 @@ describe('core\'s queues (decision 0013 point 15)', () => {
   })
 
   // Read and publish speed RP4: several keyed jobs in two statements (an event's deliveries, emitted together).
+  it('relays more than one batch in one go: a bulk of 250 jobs is all sent, not 100 per tick', async () => {
+    const ports = memoryCoordination(manualClock())
+    await enqueueMany(test.db, probe, Array.from({ length: 250 }, (_, index) => ({ data: { text: `bulk ${index}` }, key: `bulk:${index}` })))
+    expect(await relayOutbox(test.db, ports.queue, new Date())).toBe(250)
+    expect(await ports.queue.depth('test.probe')).toMatchObject({ ready: 250 })
+  })
+
   it('writes keyed jobs together as enqueue writes each, replacing what waits under a key, and refuses a key twice', async () => {
     const now = Date.now()
     await enqueue(test.db, probe, { text: 'old' }, { key: 'reminder:1', runAt: new Date(now + 3600_000) })

@@ -80,10 +80,13 @@ registerPersonalData({
   }
 })
 
+/** How long after a job ran out of tries the erasure is planned again: it is owed (decision 0017), so it is never dropped. */
+const ERASE_AGAIN_AFTER_MS = 86_400_000
+
 /**
  * Erasing what `kept: 'account'` programs keep for deleted accounts: one job per deletion, on the worker, tried
- * again with backoff while the host or a program cannot be reached; past its tries it is in the error log. A job run
- * twice erases nothing the second time.
+ * again with backoff while the host or a program cannot be reached; past its tries it is in the error log, and planned
+ * again a day later, for as long as it takes. A job run twice erases nothing the second time.
  */
 export const programAccountErasures = defineQueue<{ accountIds: string[] }>({
   name: 'programs.erase-accounts',
@@ -100,8 +103,9 @@ export const programAccountErasures = defineQueue<{ accountIds: string[] }>({
       }
     }
   },
-  giveUp: async (ctx, _data, error) => {
+  giveUp: async (ctx, data, error) => {
     await recordError(ctx, { source: 'job', scope: 'programs.erase-accounts', error }).catch(() => null)
+    await enqueue(ctx.db, programAccountErasures, data, { runAt: new Date(Date.now() + ERASE_AGAIN_AFTER_MS) })
   }
 })
 

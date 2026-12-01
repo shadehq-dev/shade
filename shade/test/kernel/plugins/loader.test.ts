@@ -516,6 +516,8 @@ describe('loadPlugins', () => {
     expect(refused({})).toThrow(/schedule "tidy" needs intervalMs or cron/)
     expect(refused({ intervalMs: 1000, timeZone: 'UTC' })).toThrow(/a time zone goes with a cron expression, not an interval/)
     expect(refused({ intervalMs: 0.5 })).toThrow(/intervalMs must be a whole number of milliseconds, at least 1/)
+    // A timer cannot wait longer than 2^31 - 1 ms (about 24.8 days): it would fire at once. A longer wait is a cron expression.
+    expect(refused({ intervalMs: 2 ** 31 })).toThrow(/at most 2147483647/)
   })
 
   it('loads a trusted plugin\'s processes with their parameters, and refuses a process without them (decision 0013 point 12)', async () => {

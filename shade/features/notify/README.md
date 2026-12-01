@@ -31,7 +31,7 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
 - `shade/features/notify/server/kept-data.ts`: its personal data and retention kinds (`notifications`: found and
   erased with the person a message is for; sent, called off or skipped ones purged after 30 days by default, at least 7).
 - `notify(ctx, message, { key, at })` sends now, or keeps the message under the plugin's own key to send at `at`, as a
-  job of core's queue `notify.send` (decision 0007 point 8.3); the same key again moves it.
+  job of core's queue `notify.send` (decision 0007 point 8.3); the same key again moves it, or, with a time that has passed, sends it now and calls the planned one off.
 - Untrusted plugins (decision 0011 point 21): `notify.admins { subject, text, at?, key? }` on the sandbox bridge (the
   `shade` module's `notify.toAdmins`), one notification per active admin, at most 50, under `<key>:<admin id>`, and
   `notify.cancel { key }` (`features/plugin-manager/server/untrusted.ts`).
