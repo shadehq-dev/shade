@@ -49,6 +49,17 @@ export interface AdminNavInput {
   onSelect: () => void
 }
 
+/** Whether a link inside these rows, at any depth, has a count above nought. */
+const hasWaiting = (items: readonly NavigationMenuItem[]): boolean => items.some(item => (item.children?.length ? hasWaiting(item.children) : Number(item.badge) > 0))
+
+/**
+ * Marks each group row (a section, a collection group, a plugin's group) with `waiting` when a link inside it has a count
+ * above nought, so the row shows a dot and no number. The Inbox row keeps its own total.
+ */
+function markWaiting(items: NavigationMenuItem[]): NavigationMenuItem[] {
+  return items.map(item => (item.children?.length ? { ...item, children: markWaiting(item.children), ...(hasWaiting(item.children) ? { waiting: true } : {}) } : item))
+}
+
 /** The settings area's groups, each with the links this team member may open, in the menu's order. */
 export interface SettingsNavGroup {
   group: SettingsGroup
@@ -247,11 +258,11 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const waiting: WaitingItem[] = inbox
     .filter(source => source.waiting > 0)
     .map(source => ({ label: source.name, icon: source.icon, to: `${INBOX_SCREEN}?source=${encodeURIComponent(source.key)}`, count: source.waiting }))
-  const work = [
+  const work = markWaiting([
     ...visible([{ label: t('app.nav.home'), icon: 'i-lucide-house', to: '/', exact: true }]),
     ...sections,
     ...arranged.plugins
-  ]
+  ])
 
   // The settings area: core's entries per group; Plugins also lists the settings of each plugin that is on, untrusted
   // plugins' pages and plugins' settings entries.

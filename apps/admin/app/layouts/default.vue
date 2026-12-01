@@ -219,11 +219,15 @@ function rowsOf(items: readonly NavigationMenuItem[], inView: boolean): Navigati
     const value = groupValue(item)
     if (!value) return inView ? { ...item, onSelect: () => void (open.value = false) } : item
     const { children: _children, ...row } = item
-    return { ...row, 'data-group': value, ...(chain.value.includes(value) ? currentRow : {}), 'trailingIcon': 'i-lucide-chevron-right', 'onSelect': (event: Event) => void showView(value, event.target) }
+    return { ...row, ...waitingDot(item), 'data-group': value, ...(chain.value.includes(value) ? currentRow : {}), 'trailingIcon': 'i-lucide-chevron-right', 'onSelect': (event: Event) => void showView(value, event.target) }
   })
 }
 const viewLinks = computed(() => rowsOf(viewGroup.value?.children ?? [], true))
 const topLinks = computed(() => rowsOf(workLinks.value, false))
+
+/** A group row with something waiting inside it shows a dot (no number), and says so as its description, so its name stays as it is. */
+const waitingDot = (item: NavigationMenuItem) => ('waiting' in item && item.waiting ? { 'chip': { color: 'primary' }, 'aria-describedby': WAITING_HINT } : {})
+const WAITING_HINT = 'sidebar-waiting-hint'
 
 const rootOf = (from: EventTarget | null | undefined) => (from instanceof Element ? from : document.activeElement)?.closest<HTMLElement>('[data-sidebar-views]')
 async function showView(value: string, from: EventTarget | null) {
@@ -280,7 +284,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
   } as const
   // A section's popover is its own list (a group inside it is a sub-heading); it scrolls when it is taller than the screen.
   const ui = { ...(chain.value.includes(value) ? currentRow.ui : {}), content: 'max-h-[calc(100dvh-1rem)] overflow-y-auto' }
-  return { ...item, 'data-group': value, ...(value.startsWith('section:') ? { slot: 'section' } : {}), ...(chain.value.includes(value) ? { 'active': true, 'aria-current': 'true' } : {}), ui, popover }
+  return { ...item, ...waitingDot(item), 'data-group': value, ...(value.startsWith('section:') ? { slot: 'section' } : {}), ...(chain.value.includes(value) ? { 'active': true, 'aria-current': 'true' } : {}), ui, popover }
 }))
 </script>
 
@@ -332,6 +336,8 @@ const railLinks = computed(() => workLinks.value.map((item) => {
       </template>
 
       <template #default="{ collapsed }">
+        <!-- What a dot on a row says; the rows point to it as their description. -->
+        <span id="sidebar-waiting-hint" class="sr-only">{{ t('app.nav.waiting') }}</span>
         <UDashboardSearchButton
           :collapsed="collapsed"
           tooltip

@@ -133,6 +133,16 @@ describe('the admin’s navigation', () => {
     expect(aiChanges?.badge).toBe('3')
   })
 
+  it('marks a section or group that holds a count above nought, at any depth, and no other', () => {
+    const waiting = (badges: Record<string, number>) => buildAdminNav(input({ badges })).work
+      .filter(item => item.children?.length).map(item => [item.value, 'waiting' in item])
+    expect(waiting({ '/ai-changes': 3 })).toEqual([['section:content', true], ['section:customers', false]])
+    expect(waiting({ '/contacts': 1 })).toEqual([['section:content', false], ['section:customers', true]])
+    expect(waiting({ '/ai-changes': 0 })).toEqual([['section:content', false], ['section:customers', false]])
+    // The Inbox row is not marked: it keeps its own number.
+    expect(buildAdminNav(input({ badges: { '/ai-changes': 3 } })).work.find(item => item.to === '/inbox')).not.toHaveProperty('waiting')
+  })
+
   it('leaves out what the team member may not do, a collection group with nothing to read and empty headings', () => {
     const work = buildAdminNav(input({ can: allBut('ai.review', 'greeter.read', 'collections.hidden.read', 'media.read') })).work
     expect(labels(work)).not.toContain('«app.nav.sections.inbox»')
