@@ -45,6 +45,7 @@
     "release:packages": "node scripts/release-packages.mjs",
     "release:gates": "node scripts/release-gates.mjs",
     "deploy:smoke": "node scripts/deploy-smoke.mjs",
+    "deploy:update-check": "node scripts/deploy-update-check.mjs",
     "security:audit": "node scripts/dependency-audit.mjs",
     "s3:check": "node scripts/s3-check.ts",
     "security:scan": "node scripts/security-scan.mjs",

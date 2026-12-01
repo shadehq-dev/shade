@@ -153,7 +153,7 @@ const NONE = [
   /\.md$/,
   /^docs\//,
   /^(shade\/)?test\//, /^shade\/plugin-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
-  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|words|release-packages|release-gates|security-scan|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected|install-guard|pnpm\.)/,
+  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|words|release-packages|release-gates|security-scan|deploy-smoke|deploy-update-check|dev-check|s3-check|test-affected|e2e-affected|install-guard|pnpm\.)/,
   // The account API's contract snapshot (`pnpm api:contract`): its own test checks it, no browser reads it.
   // The native install's flake: `nix flake check` tests it; the e2e instance runs from the sources.
   /^flake\.(nix|lock)$/, /^nix\//,
