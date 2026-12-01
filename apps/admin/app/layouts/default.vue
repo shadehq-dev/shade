@@ -196,7 +196,6 @@ const currentRow = { 'active': true, 'aria-current': 'true', 'ui': { link: PILL 
  * in, so the sidebar shows where it is; choosing a group's row or Back changes it by hand.
  */
 const view = ref<string | null>(null)
-const viewNameId = useId()
 watch([() => route.path, currentGroup], () => {
   view.value = currentGroup.value
 }, { immediate: true })
@@ -336,7 +335,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
           <!-- A group's view: Back with the group's name, then its links; named for the group so it is announced as that. -->
           <nav
             v-if="viewGroup && !collapsed"
-            :aria-labelledby="viewNameId"
+            :aria-label="String(viewGroup.label)"
             data-testid="work-view"
             @keydown.esc="escapeView"
           >
@@ -351,7 +350,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
               data-testid="view-back"
               @click="leaveView($event.currentTarget)"
             />
-            <p :id="viewNameId" class="px-2.5 pt-2 pb-1 text-xs font-semibold text-highlighted">
+            <p class="px-2.5 pt-2 pb-1 text-xs font-semibold text-highlighted">
               {{ viewGroup.label }}
             </p>
             <UNavigationMenu
