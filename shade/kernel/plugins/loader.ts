@@ -52,6 +52,9 @@ export type BackgroundSchedule = {
   run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
 } & ({ intervalMs: number } | { cron: string, timeZone?: string | undefined })
 
+/** The longest wait a timer takes: 2^31 - 1 ms. */
+const MAX_INTERVAL_MS = 2 ** 31 - 1
+
 /**
  * What is wrong with when a plugin's schedule runs (decision 0013 points 10 and 13): an interval of whole
  * milliseconds, at least one, or a five-field cron expression (`parseCron`) with an optional IANA time zone; one of the
@@ -66,6 +69,8 @@ export function scheduleTimingProblems(schedule: Readonly<{ name?: unknown, inte
   if (hasInterval) {
     const problems: string[] = []
     if (!Number.isInteger(schedule.intervalMs) || (schedule.intervalMs as number) < 1) problems.push(`schedule "${name}": intervalMs must be a whole number of milliseconds, at least 1`)
+    // A timer waits at most 2^31 - 1 ms (about 24.8 days); a longer one fires at once. A longer wait is a cron expression.
+    else if ((schedule.intervalMs as number) > MAX_INTERVAL_MS) problems.push(`schedule "${name}": intervalMs is at most ${MAX_INTERVAL_MS} (about 24 days); use a cron expression for a longer wait`)
     if (schedule.timeZone !== undefined) problems.push(`schedule "${name}": a time zone goes with a cron expression, not an interval`)
     return problems
   }

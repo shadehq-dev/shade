@@ -47,7 +47,7 @@ import { queueOutbox } from './queue.sql.ts'
 export const OUTBOX_RESEND_MS = 60 * 60_000
 /** How often the relay looks without being woken. */
 export const OUTBOX_RELAY_EVERY_MS = 5_000
-/** Jobs the relay sends per round. */
+/** Jobs the relay sends per round (it goes round again while a round is full). */
 const RELAY_BATCH = 100
 
 /** One of core's queues: its job's data is `T`. */
@@ -286,6 +286,17 @@ async function lostQueues(db: DbOrTx, queue: WorkQueue, sendable: string[], sinc
  * of being marked sent with data that never went. How many it sent.
  */
 export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()): Promise<number> {
+  // A full batch may have more behind it: go round again until one comes short (what it sent is marked, so no row comes twice).
+  let total = 0
+  for (let sent = RELAY_BATCH; sent === RELAY_BATCH;) {
+    sent = await relayBatch(db, queue, now)
+    total += sent
+  }
+  return total
+}
+
+/** One round of `relayOutbox`: at most `RELAY_BATCH` jobs. */
+async function relayBatch(db: DbOrTx, queue: WorkQueue, now: Date): Promise<number> {
   // Only the queues defined here: a removed plugin's jobs would never be claimed. The jobs of a feature an admin
   // switched off stay in the outbox, unsent and kept, until it is on again (decision 0003 point 20.5), as do a switched-off
   // plugin's (decision 0014 point 5).

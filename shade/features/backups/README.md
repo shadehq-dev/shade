@@ -40,7 +40,7 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   backup began, `isBackupDue`), `backups.rehearse` (hourly look, one rehearsal a week, only with a scratch database) and `backups.check` (every 10 minutes), built by the worker only when a target
   is set (`apps/api/src/bootstrap/backups.ts`, `backupSchedulesFor`, called from `backgroundSchedules` in `bootstrap/worker.ts`).
 - Status and alert: `server/status.ts`, `getBackupStatus` (`errors.read`; `readBackupStatus` without the check, for the System status page) and `checkBackups` (the `backups` alert rule, through `raiseAlert`, when no good
-  backup is younger than 26 hours); the rule is registered in `server/alerts.ts`. API: `GET /api/health/backups`
+  backup is younger than 26 hours, or than the gap between two runs of the saved cron plus two hours when that is longer); a failed backup is tried again an hour later; the rule is registered in `server/alerts.ts`. API: `GET /api/health/backups`
   (`apps/api/src/http/controllers/health.ts`). With no good backup yet, the alert counts 26 hours from the first attempt
   or the worker's start; a rehearsal that failed in the last 20 minutes raises it once. Emailed to the admins as the
   other rules are. A run still `running` after a day is marked failed by the next one. The Backups card shows the last

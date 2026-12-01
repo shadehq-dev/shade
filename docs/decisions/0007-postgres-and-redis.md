@@ -125,7 +125,7 @@ one could not be replaced.
       that holds anything is refused and left as it was. Nothing in it is served.
    8. **Shown in health and alerted.** Each backup and rehearsal is recorded, audited and measured; the Backups card shows
       them. The `backups` alert ([0018](0018-errors-alerts-and-security-testing.md) point 7) fires when no good backup is
-      younger than 26 hours, and for a failed rehearsal. **Back up now**, with settings rights and audited, queues a backup under the scheduled
+      younger than 26 hours (a schedule with longer gaps between runs, such as weekly, waits for the gap and two hours more), and for a failed rehearsal. A failed backup is tried again an hour later, not at the next scheduled time. **Back up now**, with settings rights and audited, queues a backup under the scheduled
       run's lease, refused without a target or while one runs or is asked for.
    9. **The operator's own backups stay supported**: the built-in one is a second line, or the only one. A client leaving
       can be handed the latest backup that opens, still encrypted and checked; the keys go over apart from it, printed only

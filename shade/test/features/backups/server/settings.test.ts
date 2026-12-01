@@ -133,4 +133,47 @@ describe('what an admin sets about backups, and the worker reading it (decision 
     await rehearse(context(), never).catch(() => {})
     expect(await test.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))).toHaveLength(2)
   })
+
+  it('tries a failed backup again an hour later, not at the next cron time', async () => {
+    const bucket = fakeTarget()
+    const schedules = backupSchedules({
+      db: test.db, defaults: DEFAULTS, timeZone: async () => 'UTC',
+      backup: { target: bucket.target, key: randomBytes(32), dump: () => chunks('dump'), mediaDriver: 's3', migrations: stampedMigrations },
+      startedAt: new Date('2026-11-01T00:00:00Z')
+    })
+    const run = schedules.find(schedule => schedule.name === 'backups.run')!.run
+    const never = new AbortController().signal
+    await test.db.insert(tables.backupRuns).values([
+      { kind: 'backup', outcome: 'ok', backupId: 'backup-20261110T030000Z', bytes: 1000, startedAt: new Date('2026-11-10T03:00:00Z'), finishedAt: new Date('2026-11-10T03:01:00Z') },
+      { kind: 'backup', outcome: 'failed', error: 'it broke', startedAt: new Date('2026-11-11T03:00:00Z'), finishedAt: new Date('2026-11-11T03:01:00Z') }
+    ])
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-11T03:30:00Z'))
+    await run(context(), never)
+    expect(await test.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'backup'))).toHaveLength(2)
+    vi.setSystemTime(new Date('2026-11-11T04:05:00Z'))
+    await run(context(), never)
+    expect(await test.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'backup'))).toHaveLength(3)
+  })
+
+  it('does not call a weekly schedule stale after a day: the alert waits for the gap between two runs', async () => {
+    const bucket = fakeTarget()
+    const schedules = backupSchedules({
+      db: test.db, defaults: DEFAULTS, timeZone: async () => 'UTC',
+      backup: { target: bucket.target, key: randomBytes(32), dump: () => chunks('dump'), mediaDriver: 's3', migrations: stampedMigrations },
+      startedAt: new Date('2026-11-01T00:00:00Z')
+    })
+    const check = schedules.find(schedule => schedule.name === 'backups.check')!.run
+    await updateBackupSettings(context(), { cron: '0 3 * * 0', keep: DEFAULTS.keep }, ENVIRONMENT)
+    await test.db.insert(tables.backupRuns).values({ kind: 'backup', outcome: 'ok', backupId: 'backup-20261108T030000Z', bytes: 1000, startedAt: new Date('2026-11-08T03:00:00Z'), finishedAt: new Date('2026-11-08T03:01:00Z') })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // Wednesday: three days after the Sunday backup, and the next one is not until Sunday.
+    vi.setSystemTime(new Date('2026-11-11T12:00:00Z'))
+    await check(context(), new AbortController().signal)
+    expect(await test.db.select().from(tables.securityAlerts).where(eq(tables.securityAlerts.rule, 'backups'))).toHaveLength(0)
+    // A week and a few hours later nothing came: now it is stale.
+    vi.setSystemTime(new Date('2026-11-15T06:00:00Z'))
+    await check(context(), new AbortController().signal)
+    expect(await test.db.select().from(tables.securityAlerts).where(eq(tables.securityAlerts.rule, 'backups'))).toHaveLength(1)
+  })
 })

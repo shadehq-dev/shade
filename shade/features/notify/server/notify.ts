@@ -124,6 +124,8 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   const { plugin, declared } = await checkedWith(ctx)
   const message = parseInput(NotificationMessage, input)
   if (!options.at || options.at.getTime() <= Date.now()) {
+    // A time that has passed under a key still replaces the one planned under it: the old time must not send it again.
+    if (options.at && options.key !== undefined) await cancelNotification(ctx, options.key)
     // Files go by email only, never through a notification method that would drop them.
     const route = await routeFor(ctx.db, message.to, message.attachments?.length ? declared.filter(name => name === 'email') : declared)
     await sendThrough(ctx, route.legs, { plugin, subject: message.subject, text: message.text, ...(message.replyTo ? { replyTo: message.replyTo } : {}), ...(message.attachments ? { attachments: message.attachments } : {}) })

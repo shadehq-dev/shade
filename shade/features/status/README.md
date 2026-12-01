@@ -20,7 +20,7 @@ reads; it has no tables and writes nothing. It asks each number of the part that
     or failed job, by name;
   - `usageForMetrics` (limits): the database size from the usage snapshot, and storage (media with their variants, and
     private files) counted live; SHADE never measures the host's disks (decision 0004 point 15.10);
-  - `readBackupStatus` (backups): the last run, the last good one, and stale when no good one is younger than 26 hours;
+  - `readBackupStatus` (backups): the last run, the last good one, and stale when no good one is younger than 26 hours (longer for a cron with longer gaps);
   - `emailsToday` (email): since midnight in the site's time zone, list mail too; a bounced or complained email was
     sent, so it counts in both.
 - `apps/api`: `GET /api/status` (`http/controllers/status.ts`; `here` from `runsBackground`, `backups` when

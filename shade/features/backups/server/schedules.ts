@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
@@ -9,7 +9,7 @@ import { runBackup, type BackupOptions } from './backup.ts'
 import { provideManualBackup } from './manual.ts'
 import { runRehearsal, type RehearsalOptions } from './rehearsal.ts'
 import { readBackupSettings } from './settings.ts'
-import { checkBackups } from './status.ts'
+import { backupStaleAfterMs, checkBackups } from './status.ts'
 
 /** How often the check looks for a backup that did not come. */
 export const BACKUPS_CHECK_EVERY_MS = 10 * 60_000
@@ -18,6 +18,9 @@ export const BACKUPS_DUE_EVERY_MS = 5 * 60_000
 /** How often it looks whether a rehearsal is due, and how long between two. */
 const REHEARSAL_DUE_EVERY_MS = 60 * 60_000
 export const REHEARSAL_EVERY_MS = 7 * 86_400_000
+
+/** How long after a failed backup the next try comes: the cron's next time may be a day or a week away. */
+export const BACKUP_RETRY_AFTER_MS = 60 * 60_000
 
 /** When the last run of a kind started, or null. */
 async function lastStart(db: Database, kind: 'backup' | 'rehearsal'): Promise<Date | null> {
@@ -62,8 +65,16 @@ export function backupSchedules(options: BackupScheduleOptions): BackgroundSched
       intervalMs: BACKUPS_DUE_EVERY_MS,
       run: async (ctx: ServiceContext, signal: AbortSignal): Promise<void> => {
         const settings = await readBackupSettings(options.db, options.defaults)
-        const reference = await lastStart(options.db, 'backup') ?? startedAt
-        if (!isBackupDue(settings.cron, await options.timeZone(), reference, new Date())) return
+        const now = new Date()
+        let reference = await lastStart(options.db, 'backup') ?? startedAt
+        // A failed backup is tried again an hour later (not before, and not at the next cron time): the time to count from is the last good one.
+        const [latest] = await options.db.select({ outcome: backupRuns.outcome }).from(backupRuns).where(eq(backupRuns.kind, 'backup')).orderBy(desc(backupRuns.startedAt)).limit(1)
+        if (latest?.outcome === 'failed') {
+          if (now.getTime() - reference.getTime() < BACKUP_RETRY_AFTER_MS) return
+          const [good] = await options.db.select({ at: backupRuns.startedAt }).from(backupRuns).where(and(eq(backupRuns.kind, 'backup'), eq(backupRuns.outcome, 'ok'))).orderBy(desc(backupRuns.startedAt)).limit(1)
+          reference = good?.at ?? startedAt
+        }
+        if (!isBackupDue(settings.cron, await options.timeZone(), reference, now)) return
         await runBackup(ctx, { ...options.backup, keep: settings.keep, db: options.db, signal })
       }
     },
@@ -71,7 +82,8 @@ export function backupSchedules(options: BackupScheduleOptions): BackgroundSched
       name: 'backups.check',
       intervalMs: BACKUPS_CHECK_EVERY_MS,
       run: async (ctx: ServiceContext): Promise<void> => {
-        await checkBackups(withDb(ctx, options.db), startedAt)
+        const settings = await readBackupSettings(options.db, options.defaults)
+        await checkBackups(withDb(ctx, options.db), startedAt, new Date(), backupStaleAfterMs(settings.cron))
       }
     }
   ]
