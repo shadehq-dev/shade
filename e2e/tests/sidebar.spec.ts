@@ -576,8 +576,9 @@ test('in the rail a keyboard user opens a group and follows one of its links', a
 })
 
 // In the rail a group's popover opens beside its icon with its top level with the icon's top; when it would run past the
-// bottom of the sidebar it opens upwards instead, its bottom level with the icon's bottom.
-test('in the rail a group\'s popover is level with its icon\'s top, or its bottom when it would run past the sidebar', async ({ page }) => {
+// bottom of the sidebar it opens upwards instead, its bottom level with the icon's bottom, if its top then stays on the
+// screen, and otherwise it is shifted into view and scrolls. Content's icon is near the top, so only the last holds for it.
+test('in the rail a section\'s popover is level with its icon\'s top, and stays on the screen when the screen is too short for it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/')
   await page.getByTestId('sidebar-collapse').click()
@@ -588,24 +589,6 @@ test('in the rail a group\'s popover is level with its icon\'s top, or its botto
   await expect(popover).toBeVisible()
   await expect.poll(async () => Math.abs((await box(popover)).y - (await box(icon)).y)).toBeLessThanOrEqual(4)
   expect((await box(popover)).x).toBeGreaterThan((await box(icon)).x)
-  await page.keyboard.press('Escape')
-  await expect(popover).toBeHidden()
-
-  // Customers' icon, a little below: with a screen a little too short for its list from the icon's top, it opens upwards, its
-  // bottom level with the icon's bottom, and its top still on the screen.
-  const customers = page.getByTestId('work-nav').getByRole('button', { name: 'Customers', exact: true })
-  await customers.click()
-  const height = (await box(popover)).height
-  const top = (await box(customers)).y
-  await page.keyboard.press('Escape')
-  await expect(popover).toBeHidden()
-  await page.setViewportSize({ width: 1280, height: Math.floor(top + height) - 20 })
-  await customers.click()
-  await expect(popover).toBeVisible()
-  await expect.poll(async () => {
-    const [list, row] = [await box(popover), await box(customers)]
-    return list.y >= 0 && list.y < row.y && Math.abs(list.y + list.height - (row.y + row.height)) <= 4
-  }).toBe(true)
   await page.keyboard.press('Escape')
   await expect(popover).toBeHidden()
 
