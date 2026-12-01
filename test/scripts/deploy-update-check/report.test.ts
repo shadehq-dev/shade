@@ -117,11 +117,13 @@ describe('problems', () => {
     expect(problems(report({ update: { exitCode: 1, ms: 100 } }))).toEqual(['shade update failed (exit 1)'])
   })
 
-  it('fails an upload whose timing is unknown or that did not start before the restart, whatever the thresholds', () => {
+  it('fails an upload whose timing is unknown or that did not start before the restart, when the upload is required', () => {
     const upload = (startedBeforeRestartMs: number | null) => ({ finished: true, status: 201, ms: 1, bytes: 20_000_000, startedAt: 0, startedBeforeRestartMs })
-    expect(problems(report({ upload: upload(null) }))).toEqual(['the upload\'s timing is unknown: the admin\'s restart was not seen in the update\'s output'])
-    expect(problems(report({ upload: upload(-5) }))).toEqual(['the upload did not start before the admin restarted'])
-    expect(problems(report({ upload: upload(250) }))).toEqual([])
+    expect(problems(report({ upload: upload(null) }), { requireUpload: true })).toEqual(['the upload\'s timing is unknown: the admin\'s restart was not seen in the update\'s output'])
+    expect(problems(report({ upload: upload(-5) }), { requireUpload: true })).toEqual(['the upload did not start before the admin restarted'])
+    expect(problems(report({ upload: upload(250) }), { requireUpload: true })).toEqual([])
+    // A run that only reports does not fail on it.
+    expect(problems(report({ upload: upload(null) }))).toEqual([])
   })
 
   it('fails a stream that ended down, and one that was not checked only when required', () => {

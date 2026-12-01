@@ -83,11 +83,15 @@ if (rate < MIN_RATE) {
 }
 const optional = (flag, scale = 1) => values[flag] === undefined ? undefined : number(flag, values[flag]) * scale
 const zero = values['expect-zero']
+if (values['no-upload'] && values['require-upload']) {
+  console.error('--no-upload and --require-upload cannot be used together')
+  process.exit(2)
+}
 const thresholds = {
   maxFailed: optional('max-failed') ?? (zero ? 0 : undefined),
   maxGapMs: optional('max-gap', 1000) ?? (zero ? 2000 : undefined),
   maxReconnectMs: optional('max-reconnect', 1000) ?? (zero ? 2000 : undefined),
-  requireUpload: values['require-upload'] || zero,
+  requireUpload: !values['no-upload'] && (values['require-upload'] || zero),
   requireStream: values['require-stream']
 }
 
@@ -102,7 +106,9 @@ function removeHost() {
   if (values.keep) log(`Kept the Docker host ${host}; remove it with: docker rm -f -v ${host}`)
   else docker(['rm', '-f', '-v', host], { stdio: 'ignore' })
 }
-for (const signal of ['SIGINT', 'SIGTERM']) {
+// SIGTERM never fires on Windows (Node kills the process outright), so a run killed there leaves its host behind; the
+// removal of a stale host of the same name at the start of the next run is the safety net. SIGBREAK is Ctrl-Break, SIGHUP a closed console.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
   process.on(signal, () => {
     removeHost()
     process.exit(130)

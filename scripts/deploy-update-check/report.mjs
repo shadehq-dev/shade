@@ -108,7 +108,7 @@ export function problems(report, { maxFailed, maxGapMs, maxReconnectMs, requireU
   }
   if (report.stream && !report.stream.stillOpen) found.push('the stream ended down: it was not open again when the probe stopped')
   if (requireStream && report.streamSkipped) found.push(`the stream was not checked (${report.skipped.stream ?? 'none was reachable'})`)
-  if (report.upload) {
+  if (requireUpload && report.upload) {
     // The point of the upload is to be in flight when the admin stops: when the restart was not seen, or the upload began after it, it proves nothing.
     if (report.upload.startedBeforeRestartMs === null || report.upload.startedBeforeRestartMs === undefined) found.push('the upload\'s timing is unknown: the admin\'s restart was not seen in the update\'s output')
     else if (report.upload.startedBeforeRestartMs <= 0) found.push('the upload did not start before the admin restarted')

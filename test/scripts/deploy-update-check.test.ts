@@ -12,6 +12,12 @@ describe('the update check (scripts/deploy-update-check.mjs)', () => {
     expect(run.stderr).toContain('usage: node scripts/deploy-update-check.mjs --image <image> (or set SHADE_IMAGE)')
   })
 
+  it('refuses --no-upload together with --require-upload', () => {
+    const run = spawnSync(process.execPath, [script, '--image', 'x', '--no-upload', '--require-upload'], { env: { ...process.env, PATH: '' }, encoding: 'utf8' })
+    expect(run.status).toBe(2)
+    expect(run.stderr).toContain('--no-upload and --require-upload cannot be used together')
+  })
+
   it('refuses an option it does not know and a rate below eight', () => {
     const unknown = spawnSync(process.execPath, [script, '--imgae', 'x'], { env: { ...process.env, PATH: '' }, encoding: 'utf8' })
     expect(unknown.status).not.toBe(0)
