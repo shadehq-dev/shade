@@ -227,20 +227,104 @@ test('the bottom bar is for phones only', async ({ page }) => {
   await expect(page.getByTestId('bottom-bar')).toBeHidden()
 })
 
-test('a group closed by hand stays closed after a reload, kept as a list', async ({ page }) => {
+// A group (a collection's entries, a plugin's pages) is one row with a chevron; choosing it replaces the list with the
+// group's own view: Back with its name, then its links. The search and the foot stay where they are.
+test('a group opens its view with the mouse and Back returns to the list', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  const work = page.getByTestId('work-nav')
+  const group = work.getByRole('button', { name: 'Entry probe' })
+  await expect(group).not.toHaveAttribute('aria-expanded')
+  await expect(work.getByRole('link', { name: 'Posts', exact: true })).toHaveCount(0)
+  await group.click()
+  const view = page.getByRole('navigation', { name: 'Entry probe' })
+  await expect(view.getByRole('link', { name: 'Posts', exact: true })).toBeVisible()
+  await expect(view.getByRole('link', { name: 'Cards', exact: true })).toBeVisible()
+  // The rest of the list is gone from the sidebar; the search and the foot stay.
+  await expect(page.getByTestId('work-nav').getByRole('link', { name: 'Home' })).toHaveCount(0)
+  await expect(page.locator('#dashboard-sidebar-default').getByRole('button', { name: /Search/ })).toBeVisible()
+  await expect(page.getByTestId('sidebar-foot').getByRole('link', { name: 'Settings' })).toBeVisible()
+  await page.getByTestId('view-back').click()
+  await expect(view).toHaveCount(0)
+  await expect(work.getByRole('link', { name: 'Home' })).toBeVisible()
+  await expect(group).toBeFocused()
+})
+
+test('a group opens its view with the keyboard, focus moves to Back, and Escape or Back returns it to the group\'s row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
   const group = page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })
-  await expect(group).toHaveAttribute('aria-expanded', 'true')
+  await group.focus()
+  await page.keyboard.press('Enter')
+  const back = page.getByTestId('view-back')
+  await expect(back).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('navigation', { name: 'Entry probe' })).toHaveCount(0)
+  await expect(group).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(back).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(group).toBeFocused()
+})
+
+test('a screen inside a group opens the sidebar in its view, and the group\'s row carries the current pill at the top', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/collections/entry-probe-posts')
+  const view = page.getByRole('navigation', { name: 'Entry probe' })
+  await expect(view.getByRole('link', { name: 'Posts', exact: true })).toHaveAttribute('aria-current', 'page')
+  await page.getByTestId('view-back').click()
+  const group = page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })
+  await expect(group).toHaveAttribute('aria-current', 'true')
+  // Following another group's link moves the view with the screen.
   await group.click()
-  await expect(group).toHaveAttribute('aria-expanded', 'false')
-  const stored = await page.evaluate(() => localStorage.getItem('shade:sidebar-open'))
-  expect(Array.isArray(JSON.parse(stored!))).toBe(true)
-  await page.reload()
-  await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })).toHaveAttribute('aria-expanded', 'false')
+  await view.getByRole('link', { name: 'Cards', exact: true }).click()
+  await expect(page).toHaveURL(/\/collections\/entry-probe-cards/)
+  await expect(view.getByRole('link', { name: 'Cards', exact: true })).toHaveAttribute('aria-current', 'page')
+  // A screen outside any group shows the list: Home is reached from the list, and the view follows the screen.
+  await page.getByTestId('view-back').click()
+  await page.getByTestId('work-nav').getByRole('link', { name: 'Home' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByTestId('work-nav').getByRole('link', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Entry probe' })).toHaveCount(0)
+})
+
+test('a group\'s view has no accessibility violations', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
   await page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' }).click()
-  await page.reload()
-  await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('view-back')).toBeFocused()
+  await expectAccessible(page)
+})
+
+test('on a phone the menu has the same views', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await page.getByTestId('bottom-bar-menu').click()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  await menu.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' }).click()
+  const view = menu.getByRole('navigation', { name: 'Entry probe' })
+  await expect(view.getByRole('link', { name: 'Posts', exact: true })).toBeVisible()
+  await expectTappable([...await view.getByRole('link').all(), ...await view.getByRole('button').all()])
+  await menu.getByTestId('view-back').click()
+  await expect(menu.getByTestId('work-nav').getByRole('link', { name: 'AI changes' })).toBeVisible()
+  await menu.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' }).click()
+  await view.getByRole('link', { name: 'Posts', exact: true }).click()
+  await expect(page).toHaveURL(/\/collections\/entry-probe-posts/)
+  await expect(menu).toBeHidden()
+})
+
+test('on a phone Escape in a view returns to the list and keeps the menu open', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await page.getByTestId('bottom-bar-menu').click()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  const group = menu.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })
+  await group.click()
+  await expect(menu.getByTestId('view-back')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu.getByRole('navigation', { name: 'Entry probe' })).toHaveCount(0)
+  await expect(menu).toBeVisible()
+  await expect(group).toBeFocused()
 })
 
 test('the appearance follows the system until someone picks one, and can go back to it', async ({ page }) => {
@@ -404,6 +488,52 @@ test('in the rail a keyboard user opens a group and follows one of its links', a
   await expect(page.getByRole('link', { name: 'Cards', exact: true })).toBeHidden()
 })
 
+// In the rail a group's popover opens beside its icon with its top level with the icon's top; when it would run past the
+// bottom of the sidebar it opens upwards instead, its bottom level with the icon's bottom.
+test('in the rail a group\'s popover is level with its icon\'s top, or its bottom when it would run past the sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await page.getByTestId('sidebar-collapse').click()
+  const icon = page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })
+  await icon.click()
+  const popover = page.locator('[data-reka-popper-content-wrapper]:has([data-slot="childList"])')
+  const box = async (target: Locator) => (await target.boundingBox())!
+  await expect(popover).toBeVisible()
+  await expect.poll(async () => Math.abs((await box(popover)).y - (await box(icon)).y)).toBeLessThanOrEqual(4)
+  expect((await box(popover)).x).toBeGreaterThan((await box(icon)).x)
+  await page.keyboard.press('Escape')
+  await expect(popover).toBeHidden()
+
+  // Short, so the icon sits at the end of the list just above the foot: from its top the popover would run past the
+  // sidebar's bottom, so it has to end within the sidebar, its bottom level with the icon's bottom.
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await icon.scrollIntoViewIfNeeded()
+  await icon.click()
+  await expect(popover).toBeVisible()
+  const sidebar = page.locator('#dashboard-sidebar-default')
+  await expect.poll(async () => {
+    const [list, row, edge] = [await box(popover), await box(icon), await box(sidebar)]
+    return list.y + list.height <= edge.y + edge.height + 1
+      && (Math.abs(list.y - row.y) <= 4 || Math.abs(list.y + list.height - (row.y + row.height)) <= 4)
+  }).toBe(true)
+  expect((await box(popover)).y).toBeLessThan((await box(icon)).y)
+})
+
+// In the rail Escape belongs to the rail: it dismisses a tooltip and leaves the group's view for when the sidebar expands.
+test('in the rail Escape on an icon dismisses its tooltip and keeps the group\'s view for the expanded sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/collections/entry-probe-posts')
+  await expect(page.getByRole('navigation', { name: 'Entry probe' })).toBeVisible()
+  await page.getByTestId('sidebar-collapse').click()
+  const home = page.getByTestId('work-nav').getByRole('link', { name: 'Home' })
+  await home.focus()
+  await expect(page.getByRole('tooltip', { name: 'Home' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await page.getByTestId('sidebar-collapse').click()
+  await expect(page.getByRole('navigation', { name: 'Entry probe' }).getByRole('link', { name: 'Posts', exact: true })).toBeVisible()
+})
+
 test('the screen is a sheet: a long page scrolls inside it and the top bar stays', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 400 })
   await page.goto('/settings-home')
@@ -446,6 +576,6 @@ test('following a link from the popover in the top bar does not move the focus t
   await link.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('top-bar-waiting-list')).toBeHidden()
-  await page.waitForTimeout(300)
-  await expect(page.locator('#dashboard-sidebar-default :focus')).toHaveCount(0)
+  // The focus guard acts a tick after the screen changes: looked at after two frames.
+  await expect.poll(() => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelectorAll('#dashboard-sidebar-default :focus').length)))))).toBe(0)
 })

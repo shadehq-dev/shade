@@ -198,6 +198,8 @@ test('keeps what is typed while the save is on its way', async ({ page }) => {
 test('opens a singleton and a collection of a plugin from the sidebar, in its group', async ({ page }) => {
   await page.goto('/')
   const sidebar = page.getByRole('navigation').first()
+  // A group opens as a view of its own, with Back and its links.
+  await page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' }).click()
   await page.getByRole('link', { name: 'Menu', exact: true }).click()
   await expect(page).toHaveURL(/\/collections\/entry-probe-menu\/singleton$/)
   await expect(page.getByRole('heading', { name: 'Menu' })).toBeVisible()
