@@ -73,7 +73,8 @@ services:
     mem_limit: 768m
     cpus: 1
     pids_limit: 256
-    stop_grace_period: 40s
+    # The drain delay (3 s) and the `all` role's deadline (120 s, for uploads), with a margin.
+    stop_grace_period: 130s
     healthcheck:
       interval: 10s
       timeout: 5s

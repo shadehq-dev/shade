@@ -62,9 +62,12 @@ describe('the deployment template (decision 0018)', () => {
     for (const [name, service] of Object.entries(services)) expect(service.environment?.SHADE_API_ROLE, name).not.toBe('all')
   })
 
-  it.each(API)('gives the %s role time to stop after its own deadline (SHADE_STOP_GRACE_MS, 30 seconds; decision 0004 point 13)', (name) => {
-    expect(services[name]!.stop_grace_period).toBe('40s')
-    expect(services[name]!.environment?.SHADE_STOP_GRACE_MS ?? '30000').toBe('30000')
+  // The drain delay (3 seconds) and the role's deadline (SHADE_STOP_GRACE_MS: 120 seconds on admin, which takes uploads,
+  // else 30), with a margin; the roles' own defaults (apps/api/src/config.ts) are what the template relies on.
+  it.each([['admin', '2m10s', 'admin'], ['public', '40s', 'public'], ['worker', '40s', 'worker']] as const)('gives the %s role %s to stop, after its drain delay and its own deadline (decision 0004 point 13)', (name, grace) => {
+    expect(services[name]!.stop_grace_period).toBe(grace)
+    expect(services[name]!.environment?.SHADE_STOP_GRACE_MS).toBeUndefined()
+    expect(services[name]!.environment?.SHADE_DRAIN_DELAY_MS).toBeUndefined()
   })
 
   it('has the image check readiness, /health, the answer the depends_on conditions wait for', () => {
@@ -270,6 +273,8 @@ describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', 
     expect(shade.cap_drop).toEqual(['ALL'])
     expect(shade.cap_add ?? []).toEqual([])
     expect(shade.security_opt).toContain('no-new-privileges:true')
+    // `all` serves the admin, so it gets the admin's deadline and grace (120 and 130 seconds).
+    expect(shade.stop_grace_period).toBe('2m10s')
     expect(shade.stop_grace_period).toBe(admin.stop_grace_period)
   })
 

@@ -20,7 +20,7 @@ function fakeServer() {
   return server
 }
 
-function setup(options: { work?: () => Promise<void>, graceMs?: number, closeRuntime?: () => Promise<void> } = {}) {
+function setup(options: { work?: () => Promise<void>, graceMs?: number, drainMs?: number, closeRuntime?: () => Promise<void> } = {}) {
   const lifecycle = createLifecycle()
   const server = fakeServer()
   const order: string[] = []
@@ -33,6 +33,7 @@ function setup(options: { work?: () => Promise<void>, graceMs?: number, closeRun
     stopRoleWork: options.work ?? (async () => void order.push('work stopped')),
     closeRuntime: options.closeRuntime ?? (async () => void order.push('runtime closed')),
     graceMs: options.graceMs ?? 30_000,
+    drainMs: options.drainMs ?? 0,
     exit: code => void exits.push(code),
     log: line => void logs.push(line)
   })
@@ -57,11 +58,11 @@ describe('createShutdown', () => {
     expect(server.idleClosed).toBe(1)
     await vi.advanceTimersByTimeAsync(5000)
     // A request is still running: the runtime (and its database pool) stays open and the process does not exit.
-    expect(order).toEqual(['realtime streams ended', 'work stopped'])
+    expect(order).toEqual(['work stopped', 'realtime streams ended'])
     expect(exits).toEqual([])
     server.finish()
     await vi.advanceTimersByTimeAsync(0)
-    expect(order).toEqual(['realtime streams ended', 'work stopped', 'runtime closed'])
+    expect(order).toEqual(['work stopped', 'realtime streams ended', 'runtime closed'])
     expect(exits).toEqual([0])
   })
 
@@ -91,6 +92,48 @@ describe('createShutdown', () => {
     expect(logs).toEqual(['shutdown: 30 seconds passed; still running: requests in flight, background work'])
     expect(server.allClosed).toBe(1)
     expect(order).not.toContain('runtime closed')
+  })
+
+  describe('with a drain delay', () => {
+    it('turns readiness down at once, keeps serving and keeping connections until the delay passes, then closes the listener', async () => {
+      const { lifecycle, server, order, exits, shutdown } = setup({ drainMs: 3000 })
+      shutdown('SIGTERM')
+      expect(lifecycle.stopping).toBe(true)
+      await vi.advanceTimersByTimeAsync(2999)
+      // Still accepting: nothing refused, no idle connection closed, the streams not told to reconnect yet.
+      expect(server.refused).toBe(false)
+      expect(server.idleClosed).toBe(0)
+      expect(order).toEqual(['work stopped'])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(server.refused).toBe(true)
+      expect(server.idleClosed).toBe(1)
+      expect(order).toEqual(['work stopped', 'realtime streams ended'])
+      expect(exits).toEqual([])
+      server.finish()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(order).toEqual(['work stopped', 'realtime streams ended', 'runtime closed'])
+      expect(exits).toEqual([0])
+    })
+
+    it('counts the deadline from when the listener closes', async () => {
+      const { server, exits, logs, shutdown } = setup({ drainMs: 3000, graceMs: 120_000, work: () => new Promise(() => {}) })
+      shutdown('SIGTERM')
+      await vi.advanceTimersByTimeAsync(3000 + 119_999)
+      expect(exits).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(exits).toEqual([1])
+      expect(logs).toEqual(['shutdown: 120 seconds passed; still running: requests in flight, background work'])
+      expect(server.allClosed).toBe(1)
+    })
+
+    it('does not start a second drain on a second signal', async () => {
+      const { server, shutdown } = setup({ drainMs: 3000 })
+      shutdown('SIGTERM')
+      await vi.advanceTimersByTimeAsync(2000)
+      shutdown('SIGTERM')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(server.refused).toBe(true)
+    })
   })
 
   it('exits 1 when closing fails', async () => {

@@ -183,10 +183,11 @@ let
             ExecStart = "${withRedis} ${lib.getExe cfg.package}";
             Restart = "always";
             RestartSec = 5;
-            # A stopping service turns /health to 503 and finishes within SHADE_STOP_GRACE_MS (30 seconds by
-            # default; decision 0004 point 13): a little over that, as the template's stop grace.
+            # A stopping service turns /health to 503, keeps serving for SHADE_DRAIN_DELAY_MS (3 seconds) and finishes
+            # within SHADE_STOP_GRACE_MS (30 seconds, 120 on the roles that take uploads; decision 0004 point 13): a
+            # little over both, as the template's stop grace.
             KillSignal = "SIGTERM";
-            TimeoutStopSec = 40;
+            TimeoutStopSec = if role == "admin" || role == "all" then 130 else 40;
           };
         };
       };

@@ -13,6 +13,19 @@ export interface Lifecycle {
   stopping: boolean
 }
 
+/**
+ * The header on SHADE's own "not ready" 503s: `starting` while start-up is still going on, `stopping` once the shutdown
+ * began. A proxy may retry such an answer on another container for any method, because the request did no work (decision
+ * 0004 point 13.4). Other 503s (maintenance, a busy server, an open breaker) never carry it.
+ */
+export const UNREADY_HEADER = 'X-Shade-Unready'
+
+/** The value of {@link UNREADY_HEADER} for this container now, or null when it is neither starting nor stopping. */
+export function unreadyOf(lifecycle: Pick<Lifecycle, 'starting' | 'stopping'>): 'starting' | 'stopping' | null {
+  if (lifecycle.stopping) return 'stopping'
+  return lifecycle.starting ? 'starting' : null
+}
+
 export function createLifecycle(): Lifecycle {
   return { starting: false, migrations: 'applied', stopping: false }
 }

@@ -32,6 +32,10 @@ describe('the health checks (decision 0004 point 13)', () => {
     const other = await starting.request('/api/v1/openapi.json')
     expect(other.status).toBe(503)
     expect(other.headers.get('retry-after')).toBe('5')
+    // SHADE's own not-ready answers say so, for a proxy that may retry them (bootstrap/lifecycle.ts).
+    expect(other.headers.get('x-shade-unready')).toBe('starting')
+    expect(ready.headers.get('x-shade-unready')).toBe('starting')
+    expect((await starting.request('/health/live')).headers.get('x-shade-unready')).toBeNull()
   })
 
   it('turns /health down at once when the container stops, while /health/live still answers', async () => {
@@ -40,6 +44,21 @@ describe('the health checks (decision 0004 point 13)', () => {
     const res = await running.request('/health')
     expect(res.status).toBe(503)
     expect(((await res.json()) as { checks: { running: string } }).checks.running).toBe('down')
+    expect(res.headers.get('x-shade-unready')).toBe('stopping')
     expect((await running.request('/health/live')).status).toBe(200)
+  })
+
+  it('serves every other request normally while the container is stopping, without the marker', async () => {
+    const { app: running, runtime } = app('public')
+    runtime.lifecycle.stopping = true
+    const res = await running.request('/.well-known/security.txt')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('x-shade-unready')).toBeNull()
+  })
+
+  it('does not mark a health 503 that is neither starting nor stopping', async () => {
+    const res = await app('public').app.request('/health')
+    expect(res.status).toBe(503)
+    expect(res.headers.get('x-shade-unready')).toBeNull()
   })
 })

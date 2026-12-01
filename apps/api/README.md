@@ -174,18 +174,24 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 ## Graceful shutdown (decision 0004 point 13.3)
 
 `src/bootstrap/shutdown.ts`, on SIGTERM, SIGINT and a restart the admin asked for (`src/bootstrap/restart.ts`), within
-`SHADE_STOP_GRACE_MS` (30 seconds by default, under the container's stop grace):
+`SHADE_DRAIN_DELAY_MS` (3 seconds in production, 0 in development and tests) and then `SHADE_STOP_GRACE_MS` (120 seconds
+on `admin` and `all`, which take uploads; 30 on `public` and `worker`), together under the container's stop grace:
 
-1. readiness turns 503 at once;
-2. the server stops accepting connections and closes idle keep-alive ones, at once and again every 250 ms;
-3. open live streams (Server-Sent Events, up to 5 minutes each, `REALTIME_STREAM_MS` in `src/http/realtime.ts`) end
+1. readiness turns 503 at once, and the background work starts to stop. SHADE's own not-ready answers (`starting`,
+   `stopping`) carry `X-Shade-Unready` with that word, so a proxy may retry them on another container; other 503s
+   (maintenance) don't;
+2. for the drain delay the server carries on: regular requests are served, new connections accepted, keep-alive ones
+   kept, so a proxy that has not noticed yet doesn't find a connection cut under a request;
+3. the server then stops accepting connections and closes idle keep-alive ones, at once and again every 250 ms. The
+   deadline counts from here;
+4. open live streams (Server-Sent Events, up to 5 minutes each, `REALTIME_STREAM_MS` in `src/http/realtime.ts`) end
    with a `reconnect` event (`retry: 500`, `endRealtimeStreams`);
-4. in parallel: the heartbeat, the scheduler (runs in progress get the deadline less 5 seconds, then are aborted and
+5. meanwhile, from step 1: the heartbeat, the scheduler (runs in progress get the deadline less 5 seconds, then are aborted and
    rolled back), the queue consumer (it stops claiming; a job not done by the deadline less 5 seconds has its signal
    aborted and is given back to its queue at once, the try not counted, `QueueConsumer.stop` and the queue port's
    `release`, rather than waiting out its claim, `QUEUE_VISIBILITY_MS`, 60 seconds) and the processes (each its stop
    timeout, at most 30 seconds); leases are given back as each ends (`shade/kernel/coordination/leases.ts`);
-5. the runtime closes (followers, sandbox, a pending rebuild fired, Redis, the database) and the process exits 0. At
+6. the runtime closes (followers, sandbox, a pending rebuild fired, Redis, the database) and the process exits 0. At
    the deadline it logs what was still running (`requests in flight`, `background work`), closes the remaining
    connections and exits 1.
 

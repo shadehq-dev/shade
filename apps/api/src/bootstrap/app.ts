@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'
 import type { AppEnv } from '../http/env.ts'
+import { UNREADY_HEADER } from './lifecycle.ts'
 import { maintenanceGate } from '../http/middleware/maintenance.ts'
 import { requestLog } from '../http/middleware/request-log.ts'
 import { recordTokenRequests } from '../http/middleware/token-requests.ts'
@@ -61,7 +62,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   // The server listens before start-up is done, so `/health` can say not ready (decision 0004 point 13.2): nothing else is served yet.
   app.use(async (c, next) => {
     if (!runtime.lifecycle.starting || c.req.path === '/health' || c.req.path === '/health/live') return next()
-    return c.json({ error: { code: 'UNAVAILABLE', message: 'SHADE is starting up. Try again in a moment.', key: 'api.errors.starting' } }, 503, { 'Retry-After': '5' })
+    return c.json({ error: { code: 'UNAVAILABLE', message: 'SHADE is starting up. Try again in a moment.', key: 'api.errors.starting' } }, 503, { 'Retry-After': '5', [UNREADY_HEADER]: 'starting' })
   })
   // Maintenance mode (decision 0004 point 14.7): one gate before every route but the always-open ones.
   app.use(maintenanceGate())

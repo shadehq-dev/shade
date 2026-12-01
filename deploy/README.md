@@ -44,7 +44,9 @@ explain their settings in their opening comments; the API's side is in [`apps/ap
   The small profile's `all` container: 768 MB.
 - Redis (Valkey): `--maxmemory 64mb` with `noeviction`, the container capped at 128 MB. The volumes have no size limit:
   disk quotas are the host's.
-- `stop_grace_period: 40s` on every API container, over `SHADE_STOP_GRACE_MS` (30 seconds); `restart: unless-stopped`,
+- `stop_grace_period` on every API container, over `SHADE_DRAIN_DELAY_MS` (3 seconds) plus `SHADE_STOP_GRACE_MS`: 130 seconds on
+  `admin` (and `all`, the small profile's), whose deadline is 120 seconds for uploads, 40 seconds on `public` and `worker`
+  (30 seconds); `restart: unless-stopped`,
   which also starts a container again after a restart the admin asked for.
 - `public` and `worker` wait for the admin's health (`depends_on: admin: condition: service_healthy`); on a host that
   starts them differently they wait for the migrations themselves (`apps/api/README.md`).

@@ -181,7 +181,7 @@ export interface BackgroundOptions {
 
 /**
  * Starts the background work: writes the heartbeat at once and every 10 seconds, and runs the schedules. Resolves to a
- * function that stops it gracefully: no new runs, runs in progress get the stop deadline less five seconds (`SHADE_STOP_GRACE_MS`, 30 s by default; the template's stop grace is 40).
+ * function that stops it gracefully: no new runs, runs in progress get the stop deadline less five seconds (`SHADE_STOP_GRACE_MS`, 30 s by default on the worker; the template's stop grace is 40).
  */
 export async function startBackground(runtime: Runtime, options: BackgroundOptions = {}): Promise<() => Promise<void>> {
   const holder = options.holder ?? workerId()
@@ -236,7 +236,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     // safety re-read: read only when a cron schedule names no time zone.
     timeZone: () => runtime.siteTimeZone(),
     // Runs in progress end inside the stop deadline (bootstrap/shutdown.ts), with five seconds left to roll back and close.
-    stopWaitMs: Math.max(1000, runtime.config.SHADE_STOP_GRACE_MS - 5000)
+    stopWaitMs: Math.max(1000, runtime.config.stopGraceMs - 5000)
   })
   const schedules = allSchedules.filter(options.include ?? (() => true))
   scheduler.start(schedules)
@@ -286,7 +286,7 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
     consumer: options.holder,
     clock,
     // Jobs not done by the stop deadline less five seconds go back to their queue at once (decision 0004 point 13.3).
-    stopWaitMs: Math.max(1000, runtime.config.SHADE_STOP_GRACE_MS - 5000),
+    stopWaitMs: Math.max(1000, runtime.config.stopGraceMs - 5000),
     onSettled: async (job, outcome) => {
       await settleJob(runtime.db, job, outcome)
       // A plugin's job that gave up goes to the error log as the plugin's (decision 0007 point 8), beside its health card's count.

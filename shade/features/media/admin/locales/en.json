@@ -106,6 +106,7 @@
     },
     "upload": {
       "failed": "Could not upload {name}",
+      "serverRestarted": "The server restarted while the file was uploading. Try again.",
       "uploadedOne": "Uploaded {name}",
       "uploadedMany": "Uploaded {count} files",
       "altReminder": "Add alt text before publishing pages that use them."

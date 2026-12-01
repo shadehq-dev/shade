@@ -23,7 +23,7 @@ import { startTelemetry } from './telemetry/start.ts'
  * (bootstrap/worker.ts: the schedules, the plugins' processes and the heartbeat; decision 0004 point 3) and only then
  * listens. The `admin` container role instead watches for a worker's heartbeat. It listens before start-up is done (only the health checks answer until then). On SIGTERM
  * or SIGINT the shutdown (bootstrap/shutdown.ts) turns readiness down, lets requests in flight and the role's
- * background work end within `SHADE_STOP_GRACE_MS`, fires a pending rebuild and closes Redis and the database pool.
+ * background work end within the role's stop deadline (`SHADE_STOP_GRACE_MS`) after a drain delay (`SHADE_DRAIN_DELAY_MS`), fires a pending rebuild and closes Redis and the database pool.
  */
 async function main(): Promise<void> {
   loadEnvFiles()
@@ -92,7 +92,8 @@ async function main(): Promise<void> {
       await runtime.close()
       await telemetry?.stop()
     },
-    graceMs: config.SHADE_STOP_GRACE_MS,
+    graceMs: config.stopGraceMs,
+    drainMs: config.drainDelayMs,
     exit: code => process.exit(code)
   })
   process.on('SIGTERM', () => shutdown('SIGTERM'))

@@ -1,6 +1,7 @@
 import type { ShadePlugin } from '@shadestack/core/plugins'
 import { publicCollectionSchemas } from '@shadestack/core/services'
 import type { Hono } from 'hono'
+import { UNREADY_HEADER, unreadyOf } from '../bootstrap/lifecycle.ts'
 import { readinessOf } from '../bootstrap/readiness.ts'
 import type { Config } from '../config.ts'
 import * as admin from '../http/controllers/admin.ts'
@@ -31,6 +32,8 @@ export function healthRoute(app: Hono<AppEnv>, config: Config): void {
   app.get(HEALTH_PATH, async (c) => {
     readiness ??= readinessOf(c.var.runtime)
     const { ok, checks } = await readiness()
+    const unready = unreadyOf(c.var.runtime.lifecycle)
+    if (!ok && unready) c.header(UNREADY_HEADER, unready)
     return c.json({ ok, role: config.SHADE_API_ROLE, checks }, ok ? 200 : 503)
   })
 }
