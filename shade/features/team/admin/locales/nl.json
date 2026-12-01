@@ -400,7 +400,37 @@
       "providerNotFound": "Deze manier van aanmelden is niet ingesteld",
       "idTokenRefused": "Aanmelden met een ID-token is niet toegestaan",
       "ownerCodeWrong": "De code klopt niet of is verlopen. Na een herstart van de server staat er een nieuwe in het log.",
-      "ownerNeedsCache": "Voor het account van de eigenaar is Redis nodig, en dat is nu niet bereikbaar. Probeer het zo opnieuw."
+      "ownerNeedsCache": "Voor het account van de eigenaar is Redis nodig, en dat is nu niet bereikbaar. Probeer het zo opnieuw.",
+      "contrast": {
+        "textOnSheet": {
+          "light": "Te weinig contrast: tekst op de pagina (licht) is {ratio}:1, minimaal 4.5:1 is nodig",
+          "dark": "Te weinig contrast: tekst op de pagina (donker) is {ratio}:1, minimaal 4.5:1 is nodig"
+        },
+        "mutedOnSheet": {
+          "light": "Te weinig contrast: gedempte tekst op de pagina (licht) is {ratio}:1, minimaal 4.5:1 is nodig",
+          "dark": "Te weinig contrast: gedempte tekst op de pagina (donker) is {ratio}:1, minimaal 4.5:1 is nodig"
+        },
+        "textOnGround": {
+          "light": "Te weinig contrast: tekst op de achtergrond (licht) is {ratio}:1, minimaal 4.5:1 is nodig",
+          "dark": "Te weinig contrast: tekst op de achtergrond (donker) is {ratio}:1, minimaal 4.5:1 is nodig"
+        },
+        "mutedOnGround": {
+          "light": "Te weinig contrast: gedempte tekst op de achtergrond (licht) is {ratio}:1, minimaal 4.5:1 is nodig",
+          "dark": "Te weinig contrast: gedempte tekst op de achtergrond (donker) is {ratio}:1, minimaal 4.5:1 is nodig"
+        },
+        "labelOnButton": {
+          "light": "Te weinig contrast: knoptekst (licht) is {ratio}:1, minimaal 4.5:1 is nodig",
+          "dark": "Te weinig contrast: knoptekst (donker) is {ratio}:1, minimaal 4.5:1 is nodig"
+        },
+        "accentOnSheet": {
+          "light": "Te weinig contrast: accent op de pagina (licht) is {ratio}:1, minimaal 4.5:1 is nodig",
+          "dark": "Te weinig contrast: accent op de pagina (donker) is {ratio}:1, minimaal 4.5:1 is nodig"
+        },
+        "accentOnGround": {
+          "light": "Te weinig contrast: accent op de achtergrond (licht) is {ratio}:1, minimaal 4.5:1 is nodig",
+          "dark": "Te weinig contrast: accent op de achtergrond (donker) is {ratio}:1, minimaal 4.5:1 is nodig"
+        }
+      }
     },
     "groups": {
       "tab": "Groepen",

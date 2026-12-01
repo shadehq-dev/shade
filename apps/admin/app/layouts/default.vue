@@ -10,6 +10,21 @@ const { t, te, locale } = useI18n()
 // Which plugins are on decides which plugin entries and collections appear.
 await usePluginSwitch().load().catch(() => null)
 
+// The theme (own, else the team's, else the preset) as variables and data attributes on the page: no rebuild.
+const appearance = useAppearance()
+await appearance.load().catch(() => null)
+const themeAttribute = (name: string) => computed(() => appearance.properties.value?.attributes[name])
+useHead({
+  htmlAttrs: {
+    'data-density': themeAttribute('data-density'),
+    'data-labels': themeAttribute('data-labels'),
+    'data-sidebar': themeAttribute('data-sidebar'),
+    'data-active-section': themeAttribute('data-active-section'),
+    'data-cards': themeAttribute('data-cards'),
+    'style': computed(() => Object.entries(appearance.properties.value?.variables ?? {}).map(([name, value]) => `${name}:${value}`).join(';') || undefined)
+  }
+})
+
 const route = useRoute()
 /** The plugin whose page this is (`meta.plugin`, set for every plugin page), or null on the admin's own screens. */
 const pagePlugin = computed(() => typeof route.meta.plugin === 'string' ? route.meta.plugin : null)

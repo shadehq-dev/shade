@@ -20,6 +20,12 @@ const appearance = (preference: 'system' | 'light' | 'dark', icon: string): Drop
   onSelect(e: Event) {
     e.preventDefault()
     colorMode.preference = preference
+    // Their choice beats the theme's mode from now on (useAppearance).
+    try {
+      if (teamMember.value) localStorage.setItem(colourModeChosenKey(teamMember.value.id), preference)
+    } catch {
+      // Storage is blocked: the theme's mode applies.
+    }
   }
 })
 

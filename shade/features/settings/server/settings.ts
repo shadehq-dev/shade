@@ -1,4 +1,6 @@
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
+import { appearanceOf, SetAppearanceInput, type Appearance } from '../../team/shared/index.ts'
+import { readOwnTheme, storeOwnTheme } from '../../team/server/index.ts'
 import { registerMediaUsers, hasContent } from '../../references/server/index.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages, type SiteSettingsView } from '../shared/settings.ts'
@@ -9,7 +11,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { assertUnchangedSince, conflict, fromZodError, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { log } from '../../../kernel/log.ts'
-import { assertCan } from '../../../kernel/permissions.ts'
+import { assertCan, assertInPerson, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { clearContentTags } from '../../cache/server/index.ts'
 import { settings as settingsTable } from './settings.sql.ts'
@@ -126,7 +128,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   // `translations` would wipe the saved ones). Keep only the keys that were sent.
   const sent = (input ?? {}) as Record<string, unknown>
   const patch: Omit<UpdateSiteSettingsInput, 'baseUpdatedAt'> = {}
-  for (const key of Object.keys(parsed) as (keyof SiteSettings)[]) {
+  for (const key of Object.keys(parsed) as (keyof typeof parsed)[]) {
     if (key in sent) (patch as Record<string, unknown>)[key] = parsed[key]
   }
   if (patch.defaultSeo && sent.defaultSeo && typeof sent.defaultSeo === 'object') {
@@ -290,3 +292,53 @@ registerMediaUsers('settings', async (db, mediaId) => {
     ? [{ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] }]
     : []
 })
+
+/**
+ * The admin's theme in use for the signed-in team member (decision 0012 point 12): their own, the team's default and
+ * the one that applies (own, else the team's, else the Sheet preset). Any signed-in team member; the team's default
+ * is no secret. A stored theme that no longer fits (the contrast rules changed) reads as not set.
+ */
+export async function getAppearance(ctx: ServiceContext): Promise<Appearance> {
+  assertSignedIn(ctx.actor)
+  return currentAppearance(ctx.db, ctx)
+}
+
+async function currentAppearance(db: DbOrTx, ctx: ServiceContext): Promise<Appearance> {
+  const own = ctx.actor ? await readOwnTheme(db, ctx.actor.id) : null
+  return appearanceOf({ own, team: (await readSiteSettings(db)).teamTheme })
+}
+
+/**
+ * Saves the signed-in team member's own theme, or resets it with `{ theme: null }` (any role; it is their own
+ * preference, as their language is). Validated with `Theme`, which refuses a low contrast. Audited as `team.update`
+ * on themselves when it changed. Answers the theme now in use.
+ */
+export async function setOwnAppearance(ctx: ServiceContext, input: SetAppearanceInput): Promise<Appearance> {
+  assertInPerson(ctx.actor)
+  const { theme } = parseInput(SetAppearanceInput, input)
+  await storeOwnTheme(ctx, ctx.actor.id, theme)
+  return currentAppearance(ctx.db, ctx)
+}
+
+/**
+ * Saves the team's default theme, or resets it with `{ theme: null }`. Permission `settings.update`; validated with
+ * `Theme`. Only this route writes it: `updateSettings` never takes it. Audited as `settings.update`. Answers the theme
+ * now in use for the caller.
+ */
+export async function setTeamAppearance(ctx: ServiceContext, input: SetAppearanceInput): Promise<Appearance> {
+  assertCan(ctx.actor, 'settings.update')
+  const { theme } = parseInput(SetAppearanceInput, input)
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID)).for('update')
+    if (JSON.stringify(readSettings(row?.values).settings.teamTheme) === JSON.stringify(theme)) return
+    // Only this key is written: the rest of the row stays as it is (a missing field reads as its default).
+    const stored = row?.values
+    const values = { ...(isRecord(stored) ? stored : {}), teamTheme: theme }
+    await tx.insert(settingsTable)
+      .values({ id: ROW_ID, values, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: settingsTable.id, set: { values, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
+    forgetSettingsRead()
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'settings', summary: theme ? 'Changed the default admin theme' : 'Reset the default admin theme', meta: { changed: ['teamTheme'] } })
+  })
+  return currentAppearance(ctx.db, ctx)
+}

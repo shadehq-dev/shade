@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { BaseUpdatedAt, ImageValue } from '../../../kernel/common.ts'
+import { Theme } from '../../team/shared/index.ts'
 
 /** A language with an optional region (`nl`, `en`, `nl-BE`). Also the URL prefix of that language. */
 export const LanguageCode = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'A language code such as nl, en or nl-BE')
@@ -71,7 +72,9 @@ export const SiteSettings = z.object({
    * The business's time zone (decision 2 of section 5): time rules, holds of time, and the days
    * analytics and retention count in.
    */
-  timeZone: TimeZone.default('Europe/Amsterdam')
+  timeZone: TimeZone.default('Europe/Amsterdam'),
+  /** The admin's default theme for the team (decision 0012 point 12); null keeps the preset. Saved only by `setTeamAppearance`. */
+  teamTheme: Theme.nullable().default(null)
 })
 export type SiteSettings = z.infer<typeof SiteSettings>
 
@@ -92,7 +95,7 @@ export type SiteSettingsView = SiteSettings & { updatedAt: string | null }
  * Any of the settings; `defaultSeo` with any of its fields (the rest are kept). `baseUpdatedAt`: the settings' `updatedAt`
  * as the form loaded them, which a save of `languages` or `translations` (each sent whole) is checked against.
  */
-export const UpdateSiteSettingsInput = SiteSettings.extend({ defaultSeo: SiteSettings.shape.defaultSeo.partial() }).partial()
+export const UpdateSiteSettingsInput = SiteSettings.omit({ teamTheme: true }).extend({ defaultSeo: SiteSettings.shape.defaultSeo.partial() }).partial()
   .extend({ baseUpdatedAt: BaseUpdatedAt })
 export type UpdateSiteSettingsInput = z.infer<typeof UpdateSiteSettingsInput>
 
@@ -102,9 +105,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   languages: { default: 'nl', others: [] },
   defaultSeo: { titleTemplate: '%s · My site', description: '', image: null },
   translations: {},
-  timeZone: 'Europe/Amsterdam'
+  timeZone: 'Europe/Amsterdam',
+  teamTheme: null
 }
 
 /** Settings safe to expose publicly. */
-export const PublishedSettings = SiteSettings.omit({ defaultSeo: true, translations: true })
+export const PublishedSettings = SiteSettings.omit({ defaultSeo: true, translations: true, teamTheme: true })
 export type PublishedSettings = z.infer<typeof PublishedSettings>

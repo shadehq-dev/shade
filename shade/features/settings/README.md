@@ -55,6 +55,28 @@ code it describes.
 - `shade/test/features/settings/server/settings.languages.test.ts`: the languages, added and made visible, and the
   default fixed once there is content.
 
+## Admin themes
+
+The admin's look as data (decision 0012 point 12).
+
+### Code
+
+- **The schema, check and presets**: `features/team/shared/appearance.ts` (`Theme`, `contrastFailures`, `resolveColours`, `PRESETS`,
+  `resolveTheme`, `themeProperties`), shared by the server and the admin.
+- **Services**: `server/settings.ts`. `getAppearance` (any signed-in team member: their own theme, the team's default and the
+  one in use), `setOwnAppearance` (their own, stored in `team_members.appearance`, audited as `team.update`) and
+  `setTeamAppearance` (`settings.update`; the team's default is the settings value `teamTheme`, which `updateSettings`
+  never takes and the public settings leave out). Each save answers `getAppearance`'s shape.
+- **API**: `GET` and `PUT /api/me/appearance`, `PUT /api/settings/appearance`.
+- **Admin**: `apps/admin/app/composables/useAppearance.ts` puts the theme on the page as variables and data attributes
+  (`layouts/default.vue`).
+
+### Tests
+
+- `shade/test/features/team/shared/appearance.test.ts`: the contrast check, the presets, which theme applies and what the page takes.
+- `shade/test/features/settings/server/settings.appearance.test.ts`: the levels, the permission, refusing low contrast, and
+  that a settings update cannot write the team's theme.
+
 ## Feature switch
 
 What switching optional core features off, pausing and resuming them is made of (decision 0003 points 20.5 and 20.6).

@@ -89,6 +89,8 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   runMcpTool: beyond('MCP tools are for an AI team member, through its MCP token only (decision 0010 point 15)', 'mcp-token'),
   saveDashboardLayout: DASHBOARD,
   setOwnLocale: IN_PERSON,
+  getAppearance: SIGNED_IN,
+  setOwnAppearance: IN_PERSON,
   startContentExport: CONSOLE,
   startOAuth: beyond('connecting a plugin\'s account is a person\'s, in the admin (decision 0002 point 9.9)', 'in-person'),
   startTwoFactor: IN_PERSON,
