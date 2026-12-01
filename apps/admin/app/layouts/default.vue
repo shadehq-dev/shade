@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import type { NavigationMenuItem } from '@nuxt/ui'
 import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
 import { nav as coreEntries } from '#build/shade-feature-nav.mjs'
 import { inbox as coreInbox } from '#build/shade-feature-inbox.mjs'
-import { StorageSerializers } from '@vueuse/core'
 
 const open = ref(false)
 const can = useCan()
@@ -185,27 +185,85 @@ watch(() => route.path, async () => {
   document.querySelector<HTMLElement>('[data-testid="work-nav"] [aria-current="page"], [data-testid="work-nav"] [aria-current="true"]')?.focus()
 })
 
+/** A group of the work menu: a row with links of its own, its `value` naming it. */
+const groupValue = (item: { value?: string, children?: unknown[] }) => (item.value && item.children?.length ? String(item.value) : null)
+/** The group holding the current screen, or null: its row carries the current pill and its view opens with the screen. */
+const currentGroup = computed(() => workLinks.value.find(item => groupValue(item) && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))?.value ?? null)
+const currentRow = { 'active': true, 'aria-current': 'true', 'ui': { link: PILL } } as const
+
 /**
- * Which collection and plugin groups are open (frontend plan step 6): remembered per browser once someone opens or
- * closes one; until then all are open. The group of the current screen opens too, without that being remembered.
+ * Which group's view the sidebar shows, or null for the top level. Moving to a screen opens the view of the group it is
+ * in, so the sidebar shows where it is; choosing a group's row or Back changes it by hand.
  */
-const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null, { serializer: StorageSerializers.object })
-/** Groups holding the current screen, opened for it; closing one by hand takes it out. */
-const currentGroups = ref<string[]>([])
-/** In the rail a group is one icon: the one holding the current screen shows the pill, as the current section does when open. */
-const railLinks = computed(() => workLinks.value.map(item => item.value && currentGroups.value.includes(String(item.value)) ? { ...item, 'active': true, 'aria-current': 'true', 'ui': { link: PILL } } : item))
-watch([() => route.path, workLinks], () => {
-  currentGroups.value = workLinks.value
-    .filter(item => item.value && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))
-    .map(item => String(item.value))
+const view = ref<string | null>(null)
+watch([() => route.path, currentGroup], () => {
+  view.value = currentGroup.value
 }, { immediate: true })
-const openGroups = computed<string[]>({
-  get: () => [...new Set([...(storedGroups.value ?? workLinks.value.filter(item => item.value).map(item => String(item.value))), ...currentGroups.value])],
-  set: (value) => {
-    currentGroups.value = currentGroups.value.filter(group => value.includes(group))
-    storedGroups.value = value
+const viewGroup = computed(() => workLinks.value.find(item => groupValue(item) && item.value === view.value))
+const viewLinks = computed(() => (viewGroup.value?.children ?? []).map(child => ({
+  ...child,
+  onSelect: () => {
+    open.value = false
   }
-})
+})))
+/** The top level: a group is one row with a chevron that opens its view. */
+const topLinks = computed<NavigationMenuItem[]>(() => workLinks.value.map((item) => {
+  const value = groupValue(item)
+  if (!value) return item
+  const { children: _children, ...row } = item
+  return { ...row, ...(value === currentGroup.value ? currentRow : {}), trailingIcon: 'i-lucide-chevron-right', onSelect: (event: Event) => void showView(value, event.target) }
+}))
+
+const rootOf = (from: EventTarget | null | undefined) => (from instanceof Element ? from : document.activeElement)?.closest<HTMLElement>('[data-sidebar-views]')
+async function showView(value: string, from: EventTarget | null) {
+  const root = rootOf(from)
+  view.value = value
+  await nextTick()
+  root?.querySelector<HTMLElement>('[data-testid="view-back"]')?.focus()
+}
+async function leaveView(from: EventTarget | null) {
+  const root = rootOf(from)
+  const name = viewGroup.value?.label
+  view.value = null
+  await nextTick()
+  const rows = [...(root?.querySelectorAll<HTMLElement>('[data-testid="work-nav"] button') ?? [])]
+  rows.find(row => row.textContent?.trim() === name)?.focus()
+}
+/** Escape leaves a group's view for the top level, and stops there: on a phone the menu stays open. */
+function escapeView(event: KeyboardEvent) {
+  if (!view.value) return
+  event.stopPropagation()
+  void leaveView(event.target)
+}
+
+/** In the rail a group is one icon: its links open in a popover beside the icon, and the one holding the current screen shows the pill. */
+const railAlign = ref<Record<string, 'start' | 'end'>>({})
+/**
+ * A group's popover is as high as its links, which is known once it is open: if it would run past the bottom of the
+ * sidebar from the icon's top, it goes up, its bottom level with the icon's bottom.
+ */
+async function placeRailPopover(value: string, opened: boolean) {
+  railAlign.value = {}
+  if (!opened) return
+  await nextTick()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  const popover = document.querySelector<HTMLElement>('[data-reka-popper-content-wrapper]:has([data-slot="childList"])')
+  const sidebar = document.getElementById('dashboard-sidebar-default')
+  const row = document.querySelector<HTMLElement>('[data-testid="work-nav"] button[data-state="open"], [data-testid="work-nav"] button[aria-expanded="true"]')
+  if (!popover || !sidebar || !row) return
+  if (row.getBoundingClientRect().top + popover.getBoundingClientRect().height > sidebar.getBoundingClientRect().bottom) railAlign.value = { [value]: 'end' }
+}
+const railLinks = computed(() => workLinks.value.map((item) => {
+  const value = groupValue(item)
+  if (!value) return item
+  // The top level with the icon's top (Reka would shift it along the edge instead), or the bottom level with the icon's bottom.
+  const popover = {
+    'mode': 'click',
+    'content': { side: 'right', align: railAlign.value[value] ?? 'start', alignOffset: 0, avoidCollisions: false },
+    'onUpdate:open': (opened: boolean) => void placeRailPopover(value, opened)
+  } as const
+  return { ...item, ...(value === currentGroup.value ? currentRow : {}), popover }
+}))
 </script>
 
 <template>
@@ -272,19 +330,47 @@ const openGroups = computed<string[]>({
             :ui="SIDEBAR_ROWS"
           />
         </nav>
-        <template v-else>
+        <div v-else data-sidebar-views @keydown.esc="escapeView">
+          <!-- A group's view: Back with the group's name, then its links; named for the group so it is announced as that. -->
+          <nav
+            v-if="viewGroup && !collapsed"
+            :aria-label="String(viewGroup.label)"
+            data-testid="work-view"
+          >
+            <UButton
+              icon="i-lucide-arrow-left"
+              :label="t('app.nav.back')"
+              color="neutral"
+              variant="ghost"
+              block
+              class="justify-start max-sm:min-h-11"
+              :class="SIDEBAR_BUTTON"
+              data-testid="view-back"
+              @click="leaveView($event.currentTarget)"
+            />
+            <p class="px-2.5 pt-2 pb-1 text-xs font-semibold text-highlighted">
+              {{ viewGroup.label }}
+            </p>
+            <UNavigationMenu
+              :items="viewLinks"
+              orientation="vertical"
+              tooltip
+              :ui="SIDEBAR_ROWS"
+              data-testid="work-nav"
+            />
+          </nav>
           <UNavigationMenu
+            v-else
             :key="collapsed ? route.path : 'open'"
-            v-model="openGroups"
             :collapsed="collapsed"
-            :items="collapsed ? railLinks : workLinks"
+            :items="collapsed ? railLinks : topLinks"
             orientation="vertical"
             tooltip
             :popover="{ mode: 'click' }"
             :ui="SIDEBAR_ROWS"
             data-testid="work-nav"
           />
-        </template>
+        </div>
       </template>
 
       <!-- Pinned, never scrolled away with the sections above: the Trash, Settings and the account. -->

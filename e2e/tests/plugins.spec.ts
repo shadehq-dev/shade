@@ -12,7 +12,7 @@ test('switches a plugin on and off', async ({ page }) => {
     const other = await page.context().newPage()
     await other.goto('/')
     await expect(other.getByTestId('work-nav')).toBeVisible()
-    const count = await other.getByTestId('work-nav').getByRole('link', { name: 'Probe', exact: true }).count()
+    const count = await other.getByTestId('work-nav').locator('a, button').filter({ hasText: /^Probe$/ }).count()
     await other.close()
     return count
   }
