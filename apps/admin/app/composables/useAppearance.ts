@@ -27,7 +27,9 @@ export function useAppearance() {
     appearance.value = next
     forMember.value = teamMember.value?.id ?? null
     try {
-      if (!teamMember.value || !localStorage.getItem(colourModeChosenKey(teamMember.value.id))) colorMode.preference = next.theme.mode
+      // The colour mode's own storage is per browser: apply this member's choice, not the last one made here.
+      const chosen = teamMember.value ? localStorage.getItem(colourModeChosenKey(teamMember.value.id)) : null
+      colorMode.preference = chosen === 'system' || chosen === 'light' || chosen === 'dark' ? chosen : next.theme.mode
     } catch {
       // Storage is blocked: the theme's mode applies.
       colorMode.preference = next.theme.mode
