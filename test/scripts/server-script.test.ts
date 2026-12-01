@@ -32,7 +32,8 @@ case "$1 $2" in
   'compose run') ;;
   'compose exec') ;;
   'compose logs') ;;
-  'inspect -f') case "$*" in *Health.Status*) [ "$STUB_UNHEALTHY" = "$(echo "$*" | sed 's/.*id-//')" ] && echo starting || echo healthy ;; *) echo '/x unless-stopped' ;; esac ;;
+  'inspect -f') case "$*" in
+    *Config.Image*) svc=$(echo "$*" | sed 's/.*id-//'); image=$(echo "$STUB_RUNNING" | tr ',' ' ' | tr ' ' '\n' | sed -n "s/^$svc=//p"); echo "\${image:-$STUB_IMAGE}" ;; *Health.Status*) [ "$STUB_UNHEALTHY" = "$(echo "$*" | sed 's/.*id-//')" ] && echo starting || echo healthy ;; *) echo '/x unless-stopped' ;; esac ;;
   'ps --format') [ -z "$STUB_PS_FAIL" ] || exit 1; printf '%s' "$STUB_PORTS" ;;
   'run --rm')
     case "$*" in
@@ -119,7 +120,7 @@ describe.skipIf(!hasShell)('shade update', () => {
     // Without --image it goes on with the image the stopped update was moving to, not back to the one .env names.
     const again = run(['update'])
     expect(again.status, again.out).toBe(0)
-    expect(again.out).toContain(`Updating from ${OLD} to ${NEW}.`)
+    expect(again.out).toContain(`Updating to ${NEW}; running now:`)
     expect(env()).toContain(`SHADE_IMAGE=${NEW}`)
     expect(existsSync(at(dir, 'etc', '.env.new'))).toBe(false)
   })
@@ -129,10 +130,28 @@ describe.skipIf(!hasShell)('shade update', () => {
     const failed = run(['update', '--image', NEW], { STUB_PULL_FAIL: '1' })
     expect(failed.status).toBe(1)
     expect(failed.out).toContain('could not be pulled')
+    expect(failed.out).not.toContain('Go back with')
     expect(existsSync(at(dir, 'etc', '.env.new'))).toBe(false)
     expect(existsSync(at(dir, 'etc', 'caddy', 'Caddyfile.new'))).toBe(false)
     expect(run(['update'], { STUB_IMAGE: OLD }).out).toContain(`Updating from ${OLD} to ${OLD}.`)
   })
+
+  it('does not claim success when a container does not run the target image', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW], { STUB_RUNNING: `worker=${OLD}` })
+    expect(result.status).toBe(1)
+    expect(result.out).toContain(`worker runs ${OLD}`)
+    expect(result.out).toContain('The update did not take effect')
+    expect(result.out).not.toContain('SHADE runs')
+    expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
+  })
+
+  it('says what the containers run while an update is pending', () => {
+    server(LIVE)
+    run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'admin' })
+    const again = run(['update'], { STUB_RUNNING: `public=${OLD},worker=${OLD}` })
+    expect(again.out).toContain(`Updating to ${NEW}; running now: admin runs ${NEW}; public, worker run ${OLD}.`)
+  }, 30_000)
 
   it('goes back when asked to: .env.new goes away and .env keeps the old image', () => {
     server(LIVE)

@@ -122,6 +122,30 @@ published_only_by_caddy() {
   [ -z "$foreign" ] || return 1
 }
 
+# The image a SHADE container runs ('none' when it has none), as it was created.
+running_image() {
+  id=$(compose ps -q "$1" 2>/dev/null | head -n 1)
+  [ -n "$id" ] && docker inspect -f '{{.Config.Image}}' "$id" 2>/dev/null || say none
+}
+
+# What SHADE's containers ($1: their services) run, grouped by image: "admin runs X; public, worker run Y".
+running_summary() {
+  seen=''
+  summary=''
+  for service in $1; do
+    img=$(running_image "$service")
+    case " $seen " in *" $img "*) continue ;; esac
+    seen="$seen $img"
+    names=''
+    for other in $1; do
+      [ "$(running_image "$other")" != "$img" ] || names="${names:+$names, }$other"
+    done
+    case $names in *,*) verb=run ;; *) verb=runs ;; esac
+    summary="${summary:+$summary; }$names $verb $img"
+  done
+  say "$summary"
+}
+
 # What the server needs that Docker doesn't check: ports 80 and 443 (443 over UDP too, for HTTP/3), Docker at boot, a
 # firewall, gVisor for programs.
 host_checks() {
@@ -290,7 +314,13 @@ cmd_update() {
   pending=''
   [ ! -f "$SHADE_DIR/.env.new" ] || pending=$(sed -n 's/^SHADE_IMAGE=//p' "$SHADE_DIR/.env.new")
   image=$(resolve_image "${image:-${pending:-$current}}" update)
-  say "Updating from $current to $image."
+  if [ -n "$pending" ]; then
+    # An update stopped halfway: .env still names the old image, so say what the containers run.
+    if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
+    say "Updating to $image; running now: $(running_summary "$order")."
+  else
+    say "Updating from $current to $image."
+  fi
   # Until the images are pulled nothing has changed: a failed or interrupted update leaves no .env.new, which a later
   # plain `shade update` would take for an update that was under way.
   trap 'rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"; exit 130' INT TERM
@@ -310,7 +340,7 @@ cmd_update() {
   # shellcheck disable=SC2086
   compose pull --quiet $others || {
     rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"
-    fail "The images could not be pulled (see above); nothing was changed. Go back with: shade update --image $current"
+    fail "The images could not be pulled (see above); nothing was changed."
   }
   trap - INT TERM
   # The new Caddyfile (written beside the live one) must load before it replaces it: a proxy that cannot read it would
@@ -335,6 +365,11 @@ To go back: shade update --image $current. If the new admin already migrated the
 restore the backup taken before the update first (docs: Updating and backups). .env keeps naming $current until an update succeeds."
   done
   check_restarts
+  # Success is what runs, not what the steps above said: every SHADE container must run the target image.
+  for service in $order; do
+    [ "$(running_image "$service")" = "$image" ] || fail "The update did not take effect: $(running_summary "$order"), not $image. .env still names $current.
+Run shade update --image $image again once the cause is fixed (docker compose logs, in $SHADE_DIR)."
+  done
   mv "$SHADE_DIR/.env.new" "$SHADE_DIR/.env"
   COMPOSE_ENV=''
   replace_script "$image"
