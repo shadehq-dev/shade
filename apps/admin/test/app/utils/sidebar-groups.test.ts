@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeSidebarGroups, currentChain } from '../../../app/utils/sidebar-groups.ts'
+import { arrangeSidebarGroups, currentChain, railAlign } from '../../../app/utils/sidebar-groups.ts'
 
 const link = (label: string) => ({ label, to: `/${label.toLowerCase()}` })
 
@@ -32,5 +32,15 @@ describe('the sidebar’s groups (dashboard polish, 2026-11-14)', () => {
     expect(currentChain(items, '/home')).toEqual([])
     // A longer address is not under it: /media-extra is not /media.
     expect(currentChain(items, '/media-extra')).toEqual([])
+  })
+
+  it('opens a rail popover from the icon’s top, upwards from its bottom, or shifted into view', () => {
+    const edge = { top: 0, bottom: 600 }
+    // Fits below the icon's top.
+    expect(railAlign({ top: 100, bottom: 140 }, 300, edge)).toBe('start')
+    // Too tall from the top, but its top stays inside the sidebar when it ends at the icon's bottom.
+    expect(railAlign({ top: 400, bottom: 440 }, 300, edge)).toBe('end')
+    // Neither: the icon is near the top and the list is taller than what is below it.
+    expect(railAlign({ top: 100, bottom: 140 }, 560, edge)).toBe('shift')
   })
 })

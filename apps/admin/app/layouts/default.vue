@@ -256,7 +256,7 @@ function escapeView(event: KeyboardEvent) {
 }
 
 /** In the rail a group is one icon: its links open in a popover beside the icon, and the one holding the current screen shows the pill. */
-const railAlign = ref<Record<string, 'start' | 'end' | 'shift'>>({})
+const railPlace = ref<Record<string, 'start' | 'end' | 'shift'>>({})
 /**
  * A group's popover is as high as its links, which is known once it is open: if it would run past the bottom of the
  * sidebar from the icon's top, it goes up, its bottom level with the icon's bottom. The last answer is kept as the
@@ -272,10 +272,7 @@ async function placeRailPopover(value: string, opened: boolean) {
   const popover = controls ? document.getElementById(controls)?.closest('[data-reka-popper-content-wrapper]') : null
   const sidebar = document.getElementById('dashboard-sidebar-default')
   if (!row || !popover || !sidebar) return
-  const [icon, box, edge] = [row.getBoundingClientRect(), popover.getBoundingClientRect(), sidebar.getBoundingClientRect()]
-  // From the icon's top if it fits, else upwards from its bottom if that keeps the top on the screen, else from the top and shifted into view.
-  const align = icon.top + box.height <= edge.bottom ? 'start' : icon.bottom - box.height >= edge.top ? 'end' : 'shift'
-  railAlign.value = { ...railAlign.value, [value]: align }
+  railPlace.value = { ...railPlace.value, [value]: railAlign(row.getBoundingClientRect(), popover.getBoundingClientRect().height, sidebar.getBoundingClientRect()) }
 }
 const railLinks = computed(() => workLinks.value.map((item) => {
   const value = groupValue(item)
@@ -283,7 +280,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
   // The top level with the icon's top (Reka would shift it along the edge instead), or the bottom level with the icon's bottom.
   const popover = {
     'mode': 'click',
-    'content': { side: 'right', align: railAlign.value[value] === 'end' ? 'end' : 'start', alignOffset: 0, ...(railAlign.value[value] === 'shift' ? { avoidCollisions: true, collisionPadding: 8 } : { avoidCollisions: false }) },
+    'content': { side: 'right', align: railPlace.value[value] === 'end' ? 'end' : 'start', alignOffset: 0, ...(railPlace.value[value] === 'shift' ? { avoidCollisions: true, collisionPadding: 8 } : { avoidCollisions: false }) },
     'onUpdate:open': (opened: boolean) => void placeRailPopover(value, opened)
   } as const
   // A section's popover is its own list (a group inside it is a sub-heading); it scrolls when it is taller than the screen.
@@ -407,10 +404,10 @@ const railLinks = computed(() => workLinks.value.map((item) => {
                 </li>
                 <template v-for="(child, index) in asItem(slotItem).children" :key="index">
                   <li v-if="child.children?.length" data-slot="childItem" :class="ui.childItem()">
-                    <p :id="`rail-group-${index}`" data-slot="childLabel" :class="ui.childLabel()">
+                    <p :id="`rail-${asItem(slotItem).value}-${index}`" data-slot="childLabel" :class="ui.childLabel()">
                       {{ child.label }}
                     </p>
-                    <ul :aria-labelledby="`rail-group-${index}`" :class="ui.childList()">
+                    <ul :aria-labelledby="`rail-${asItem(slotItem).value}-${index}`" :class="ui.childList()">
                       <li
                         v-for="(link, linkIndex) in child.children"
                         :key="linkIndex"

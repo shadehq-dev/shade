@@ -33,6 +33,8 @@ function select(event: Event) {
       v-bind="slotProps"
       data-slot="childLink"
       :class="ui.childLink!({ class: item.class, active })"
+      :aria-current="active ? 'page' : undefined"
+      :data-active="active || undefined"
       @click="select"
     >
       <UIcon

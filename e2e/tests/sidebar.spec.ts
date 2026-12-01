@@ -602,6 +602,14 @@ test('in the rail a section\'s popover is level with its icon\'s top, and stays 
   }).toBe(true)
 })
 
+test('in the rail the current screen\'s link in a section\'s popover is marked as the current page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/collections/entry-probe-posts')
+  await page.getByTestId('sidebar-collapse').click()
+  await page.getByTestId('work-nav').getByRole('button', { name: 'Content', exact: true }).click()
+  await expect(page.locator('[data-reka-popper-content-wrapper]').getByRole('link', { name: 'Posts', exact: true })).toHaveAttribute('aria-current', 'page')
+})
+
 // In the rail Escape belongs to the rail: it dismisses a tooltip and leaves the group's view for when the sidebar expands.
 test('in the rail Escape on an icon dismisses its tooltip and keeps the group\'s view for the expanded sidebar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
