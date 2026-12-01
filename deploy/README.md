@@ -97,3 +97,16 @@ Coolify keeps deploying `deploy/compose.yml`, which has no proxy of its own.
 - `pnpm deploy:smoke` (`scripts/deploy-smoke.mjs`, `--small` for the small profile; `test/scripts/deploy-smoke.test.ts`)
   starts the template exactly as an instance would before a release. To be built: stopping an API container under
   load and checking that no request failed (decision 0004 point 13.4).
+- `pnpm deploy:update-check --image <image>` (`scripts/deploy-update-check.mjs`, the report in
+  `scripts/deploy-update-check/report.mjs`; `--small` for the small profile; `test/scripts/deploy-update-check*`) shows
+  what `shade update` does to requests on a server of your own. It starts a Docker host of its own (`docker:dind`,
+  privileged, nothing of yours mounted), installs the server profile in it with the real `shade install` and Pebble as
+  the ACME server, builds a second image that is the first with one label, and sends about 20 requests a second
+  through Caddy while `shade update` moves to it: the public content API, the admin's page and one of its scripts, a
+  POST to the site's error endpoint, one stream when a signed-in team member can open one without a plugin, and a 20 MB
+  upload started just before the admin restarts. It reports per route the failed requests (by status or error) and the
+  longest time without an answer, the stream's reconnects, and whether the upload finished; `--json` prints it as data.
+  With no threshold it only reports, since an update is not zero-downtime yet; `--expect-zero` fails on any failed
+  request, a gap or reconnect over two seconds, or an upload that did not finish, and `--max-failed`, `--max-gap`,
+  `--max-reconnect` (seconds), `--require-upload` and `--require-stream` set them one by one. Core alone has no stream that opens without a plugin (the presence stream needs an entry of a collection), so the stream is skipped here: `--expect-zero` says so in the report and the JSON (`streamSkipped`), and `--require-stream` makes it a failure. The first seconds (`--settle`) are not counted, the next ones (`--baseline`) must be clean or the run stops with exit 2 ("probe not clean"), the rate is at least 8 a second, and local errors (a timeout, no free port or file) are listed apart from the server's. An upload that did not start before the admin's restart, or a restart the update's output never showed, fails the run. The admin's password and the read token are
+  made for the run and never printed; `--no-upload` leaves the upload out, which holds the old admin up until it ends and so adds to the admin's gap; and the Docker host is removed with its volumes at the end (`--keep` leaves it).
