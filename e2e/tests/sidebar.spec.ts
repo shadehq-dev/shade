@@ -534,6 +534,31 @@ test('in the rail Escape on an icon dismisses its tooltip and keeps the group\'s
   await expect(page.getByRole('navigation', { name: 'Entry probe' }).getByRole('link', { name: 'Posts', exact: true })).toBeVisible()
 })
 
+// A row under the pointer shows the soft tint, but the current one keeps its pill: on a screen of a group, hovering the
+// group's icon in the rail leaves the pill's colour as it was.
+test('in the rail the icon of the current group keeps its pill under the pointer, and another icon takes the tint', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/collections/entry-probe-posts')
+  await page.getByTestId('sidebar-collapse').click()
+  await expect(page.getByTestId('sidebar-collapse')).toHaveAccessibleName('Expand sidebar')
+  const work = page.getByTestId('work-nav')
+  const current = work.locator('[aria-current]', { has: page.locator('[data-slot="linkLeadingIcon"]') }).first()
+  await expect(current).toHaveAttribute('aria-current', 'true')
+  const pill = (row: Locator) => row.evaluate(element => getComputedStyle(element, '::before').backgroundColor)
+  await page.mouse.move(700, 600)
+  const resting = await pill(current)
+  expect(resting).not.toBe('rgba(0, 0, 0, 0)')
+  await current.hover()
+  await page.waitForTimeout(300)
+  expect(await pill(current)).toBe(resting)
+  const other = work.getByRole('link', { name: 'Home' })
+  await page.mouse.move(700, 600)
+  await page.waitForTimeout(300)
+  const idle = await pill(other)
+  await other.hover()
+  await expect.poll(() => pill(other)).not.toBe(idle)
+})
+
 test('the screen is a sheet: a long page scrolls inside it and the top bar stays', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 400 })
   await page.goto('/settings-home')
