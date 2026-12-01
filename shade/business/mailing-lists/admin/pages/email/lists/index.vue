@@ -47,7 +47,7 @@ const columns = computed<TableColumn<BulkListView>[]>(() => [
     </template>
 
     <template #body>
-      <AdminPage width="wide">
+      <AdminPage>
         <PageHeader
           :title="t('mailingLists.title')"
           :lead="t('mailingLists.lead')"

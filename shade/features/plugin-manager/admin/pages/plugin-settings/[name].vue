@@ -31,7 +31,7 @@ useSeoMeta({ title: () => t('pluginManager.settings.title', { name: title.value 
     </template>
 
     <template #body>
-      <AdminPage width="narrow">
+      <AdminPage>
         <ListError v-if="error" :error="error" @retry="refresh()" />
         <UAlert
           v-else-if="!plugin"
@@ -41,22 +41,24 @@ useSeoMeta({ title: () => t('pluginManager.settings.title', { name: title.value 
           :title="t('pluginManager.settings.missing', { name })"
         />
         <template v-else>
-          <PluginSettingsForm
-            v-if="plugin.settings"
-            :key="`${plugin.name}:${plugin.settings.updatedAt}`"
-            :plugin="plugin"
-            @saved="refresh()"
-            @reload="refresh()"
-          />
-          <UPageCard
-            v-for="section in sections"
-            :key="section.id"
-            :title="label(section.label)"
-            variant="subtle"
-            :data-testid="`plugin-settings-part-${section.id}`"
-          >
-            <PluginPart :part="section" :attrs="{ plugin: section.plugin }" />
-          </UPageCard>
+          <AdminFormGrid>
+            <PluginSettingsForm
+              v-if="plugin.settings"
+              :key="`${plugin.name}:${plugin.settings.updatedAt}`"
+              :plugin="plugin"
+              @saved="refresh()"
+              @reload="refresh()"
+            />
+            <UPageCard
+              v-for="section in sections"
+              :key="section.id"
+              :title="label(section.label)"
+              variant="subtle"
+              :data-testid="`plugin-settings-part-${section.id}`"
+            >
+              <PluginPart :part="section" :attrs="{ plugin: section.plugin }" />
+            </UPageCard>
+          </AdminFormGrid>
         </template>
       </AdminPage>
     </template>

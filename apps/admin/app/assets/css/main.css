@@ -22,6 +22,29 @@
 }
 
 /*
+ * Running text keeps a reading measure (about 70 characters) while the page around it is the sheet's full width: a
+ * page intro, a lead, a description. Help text inside a field follows the field instead.
+ */
+@utility reading-measure {
+  max-width: 70ch;
+}
+
+/*
+ * A page's form fields and setting cards flow into columns of at least 22rem that fill the width. One card or group
+ * is one item and stays in one column; `form-grid-wide` spans a whole row.
+ */
+@utility form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: calc(var(--spacing) * 6);
+  align-items: start;
+}
+
+@utility form-grid-wide {
+  grid-column: 1 / -1;
+}
+
+/*
  * An empty table (UTable's empty row): its empty state alone, without column headers over nothing. One rule for every
  * list in the admin and the plugins' screens.
  */

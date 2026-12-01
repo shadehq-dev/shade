@@ -152,6 +152,16 @@ owning a part of another.
     - panels beside the entry editor of the collections it names: read-only, changing the entry only through the API
       with the team member's rights; only core's collections and the plugin's own (see Revisit when);
     - settings sections on the plugin's settings page, after its settings form. Labels are translation keys or plain text.
+    - **The layout rules of the admin's pages**, for core's screens and the plugins' alike. Page width: a page's content
+      fills the sheet at its full width, on every screen, with the shell's padding and no centred column; lists, tables,
+      the dashboard and the website editor fill it, and modals and slide-overs keep their own widths, being no pages.
+      Forms and settings: their fields and cards flow into columns that fill the width (tracks of at least 22rem, so
+      two or three columns on a wide screen); a field group or card that belongs together stays whole in one column.
+      Running text (a page intro, a lead, a description) keeps a reading measure of about 70 characters, so the
+      paragraph is narrow while the page is not; help text inside a field follows the field. The entry editor's fields
+      use the width, with the plugins' and core's side panels as a column on the right from the `xl` breakpoint up.
+      Plugin pages follow the same rules through the SDK's parts (the host's field forms and patterns, point 16), not
+      through widths of their own; a plugin screen sets no maximum width on its page.
 13. **Who sees what.** Nothing of a plugin shows while it is off. Widgets and panels need `requires` (nothing shows to
     every team member by default): one of the plugin's own actions, a core action, or an action of core's or the
     plugin's collections. Settings sections are configuration, for admins only (`plugins.manage`; Dimitri: only admins

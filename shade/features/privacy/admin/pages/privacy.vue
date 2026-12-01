@@ -115,7 +115,7 @@ async function erase() {
     </template>
 
     <template #body>
-      <AdminPage width="narrow" :intro="t('privacy.intro')">
+      <AdminPage :intro="t('privacy.intro')">
         <form class="flex gap-2" @submit.prevent="search">
           <UInput
             v-model="email"

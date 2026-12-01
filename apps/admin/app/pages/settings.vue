@@ -168,7 +168,7 @@ async function reloadCard(card: Card) {
           :disabled="readonly"
           :schema="SiteSettings"
           :state="state"
-          class="flex flex-col gap-6"
+          class="contents"
           @submit.prevent
         >
           <UPageCard
@@ -342,10 +342,12 @@ async function reloadCard(card: Card) {
         <UsageCard v-if="can('settings.read')" id="usage" class="scroll-mt-4" />
       </DefineSite>
 
-      <AdminPage width="narrow">
+      <AdminPage>
         <!-- While APP_SECRET is rotated: what is left to seal again (decision 0007 point 12); admins only. -->
         <SecretsRotationAlert v-if="can('errors.read')" class="mb-6" />
-        <ReuseSite />
+        <AdminFormGrid>
+          <ReuseSite />
+        </AdminFormGrid>
       </AdminPage>
     </template>
   </UDashboardPanel>

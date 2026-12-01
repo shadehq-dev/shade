@@ -18,7 +18,7 @@ withDefaults(defineProps<{ title?: string, lead?: string, note?: string, noteIco
       <h2 v-if="title" class="text-[28px]/9 font-semibold tracking-[-0.035em] text-highlighted">
         {{ title }}
       </h2>
-      <p v-if="lead" class="max-w-2xl text-sm text-muted">
+      <p v-if="lead" class="reading-measure text-sm text-muted">
         {{ lead }}
       </p>
       <p v-if="note" class="flex items-center gap-1.5 text-xs text-muted">
