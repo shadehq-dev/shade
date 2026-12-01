@@ -1,14 +1,15 @@
-# SHADE on a server of your own, as `shade install` sets it up in /etc/shade (plan OS1; shade-docs:
-# content/2.run/2.own-server.md): deploy/compose.yml's containers and settings, behind Traefik, with every secret in a
+# SHADE on a server of your own, as `shade install` sets it up in /etc/shade (shade-docs:
+# content/2.run/2.own-server.md): deploy/compose.yml's containers and settings, behind Caddy, with every secret in a
 # file of its own instead of the container's configuration, so `docker inspect` shows none:
 # - SHADE's containers read /etc/shade/shade.env, mounted read-only (SHADE_ENV_FILE); SHADE refuses to start when
 #   other users of the server can read it. Only the container role and its few settings are set here.
 # - Postgres reads its passwords from files (POSTGRES_PASSWORD_FILE), and Redis its password from its config file.
-# - Traefik (the `proxy` profile, which `shade` switches on) is the only container with published ports, 80 and 443;
+# - Caddy (the `proxy` profile, which `shade` switches on) is the only container with published ports, 80 and 443;
 #   443 over UDP too, for HTTP/3;
-#   it reads its routes from files SHADE writes (routes/), never Docker's socket, and its API and dashboard are off.
+#   it reads its routes from the Caddyfile SHADE writes, never Docker's socket, and its admin API is a socket inside it.
 # `shade install` copies this file from SHADE's image and `shade update` copies it again from the new one, with the
-# Traefik version that release pins; your own services (the site) go in compose.override.yml, which neither touches.
+# Caddy version that release pins; your own services (the site) go in compose.override.yml, and your own proxy
+# settings in Caddyfile.local, which neither touches.
 # deploy/compose.yml, the file Coolify deploys, stays as it is. scripts/deploy-template.test.ts holds both.
 
 x-logging: &logging
@@ -172,16 +173,20 @@ services:
       admin:
         condition: service_healthy
 
-  # HTTPS for every domain (plan OS1). Its own user (1001: never SHADE's, so it can't read shade.env), no capabilities:
-  # it listens on 8000 and 8443, published as 80 and 443 (443 over UDP too, for HTTP/3). Its routes and certificates are files in /etc/shade.
-  traefik:
-    image: traefik:v3.7.19@sha256:aa942a00bce033c909bf1f7e861d93761be4b31a035f10d2410d33e38a8f41cf
+  # HTTPS for every domain. Its routes and certificates are files in /etc/shade (the Caddyfile, caddy-data/).
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0  # released 2026-11-05
     profiles: [proxy]
     restart: unless-stopped
+    # Its own user (1001: never SHADE's, so it can't read shade.env), no capabilities, and a read-only filesystem: it
+    # listens on 8080 and 8443, published as 80 and 443 (443 over UDP too, for HTTP/3).
     user: '1001:1001'
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
+      - /config:size=8m,uid=1001,gid=1001,mode=0700
+      # The admin API's socket (the Caddyfile's `admin`): in this container only, never on a port or in a volume.
+      - /run/caddy:size=1m,uid=1001,gid=1001,mode=0700
     cap_drop:
       - ALL
     security_opt:
@@ -190,13 +195,13 @@ services:
     cpus: 1
     pids_limit: 128
     ports:
-      - '80:8000'
+      - '80:8080'
       - '443:8443'
       - '443:8443/udp'
     volumes:
-      - ./traefik.yml:/etc/traefik/traefik.yml:ro
-      - ./routes:/etc/traefik/routes:ro
-      - ./acme:/data
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile.local:/etc/caddy/Caddyfile.local:ro
+      - ./caddy-data:/data
     <<: *logging
 
 # The init script of the instance's database, as in deploy/compose.yml: SHADE's role, with its password from its file.

@@ -293,8 +293,8 @@ describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', 
 })
 
 /*
- * The server's compose files (deploy/server/, plan OS1): what `shade install` copies into /etc/shade. The same
- * containers and hardening as the template, behind Traefik, with every secret in a file: the containers' configuration
+ * The server's compose files (deploy/server/): what `shade install` copies into /etc/shade. The same
+ * containers and hardening as the template, behind Caddy, with every secret in a file: the containers' configuration
  * holds none, so `docker inspect` shows none.
  */
 type ServerService = Service & { logging?: { driver: string, options?: Record<string, string> }, profiles?: string[], volumes?: { type: string, source?: string, target: string, read_only?: boolean }[] }
@@ -306,19 +306,19 @@ function serverTemplate(file: 'compose.yml' | 'compose.small.yml'): Record<strin
   return (JSON.parse(result.stdout) as { services: Record<string, ServerService> }).services
 }
 
-const TRAEFIK = /^traefik:v3\.\d+\.\d+@sha256:[0-9a-f]{64}$/
+const CADDY = /^caddy:2\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/
 /** What a container's configuration may hold: the role and its few settings, never a secret or an address with one. */
 const NOT_SECRET = new Set(['SHADE_ENV_FILE', 'SHADE_API_ROLE', 'MIGRATE_ON_START', 'PLUGIN_PACKAGES_DIR', 'POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD_FILE'])
 const initScript = (text: string) => text.slice(text.indexOf('\n  postgres-init:'), text.indexOf('\nvolumes:\n  postgres:'))
 
 describe.each([
-  { file: 'compose.yml' as const, names: ['admin', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'traefik', 'worker'], coolify: () => services },
-  { file: 'compose.small.yml' as const, names: ['postgres', 'redis', 'shade', 'traefik'], coolify: () => template('compose.small.yml') }
-])('the server\'s deploy/server/$file (plan OS1)', ({ file, names, coolify }) => {
+  { file: 'compose.yml' as const, names: ['admin', 'caddy', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'worker'], coolify: () => services },
+  { file: 'compose.small.yml' as const, names: ['caddy', 'postgres', 'redis', 'shade'], coolify: () => template('compose.small.yml') }
+])('the server\'s deploy/server/$file', ({ file, names, coolify }) => {
   const server = serverTemplate(file)
-  const traefik = server.traefik!
+  const caddy = server.caddy!
 
-  it('runs the template\'s containers with their images, limits and hardening, and Traefik', () => {
+  it('runs the template\'s containers with their images, limits and hardening, and Caddy', () => {
     expect(Object.keys(server).sort()).toEqual(names)
     // The server keeps its secrets in files `shade install` writes, so it has no `secrets` container.
     for (const [name, service] of Object.entries(coolify()).filter(([name]) => name !== 'secrets')) {
@@ -335,7 +335,7 @@ describe.each([
     for (const [name, service] of Object.entries(server)) {
       for (const key of Object.keys(service.environment ?? {})) expect(NOT_SECRET.has(key), `${name} ${key}`).toBe(true)
       expect(JSON.stringify(service.command ?? ''), name).not.toMatch(/requirepass|password/i)
-      // Every file mounted from /etc/shade is read only, but Traefik's certificates.
+      // Every file mounted from /etc/shade is read only, but Caddy's certificates.
       for (const volume of (service.volumes ?? []).filter(volume => volume.type === 'bind' && volume.target !== '/data')) expect(volume.read_only, `${name} ${volume.target}`).toBe(true)
     }
     for (const [name, service] of Object.entries(server).filter(([, service]) => service.environment?.SHADE_API_ROLE)) {
@@ -346,24 +346,27 @@ describe.each([
     expect(server.redis!.volumes?.some(volume => volume.target === '/etc/valkey/valkey.conf')).toBe(true)
   })
 
-  it('publishes 80 and 443 from Traefik only, 443 over UDP too for HTTP/3, and nothing else', () => {
-    for (const [name, service] of Object.entries(server).filter(([name]) => name !== 'traefik')) expect(service.ports ?? [], name).toEqual([])
-    const ports = (traefik.ports ?? []) as { published: string, target: number, protocol: string }[]
-    expect(ports.map(port => `${port.published}:${port.target}/${port.protocol}`).sort()).toEqual(['443:8443/tcp', '443:8443/udp', '80:8000/tcp'])
+  it('publishes 80 and 443 from Caddy only, 443 over UDP too for HTTP/3, and nothing else', () => {
+    for (const [name, service] of Object.entries(server).filter(([name]) => name !== 'caddy')) expect(service.ports ?? [], name).toEqual([])
+    const ports = (caddy.ports ?? []) as { published: string, target: number, protocol: string }[]
+    expect(ports.map(port => `${port.published}:${port.target}/${port.protocol}`).sort()).toEqual(['443:8443/tcp', '443:8443/udp', '80:8080/tcp'])
   })
 
-  it('runs Traefik pinned by digest, in the `proxy` profile, as its own user without capabilities, and no container with the Docker socket', () => {
-    expect(traefik.image).toMatch(TRAEFIK)
-    expect(traefik.profiles).toEqual(['proxy'])
+  it('runs Caddy pinned by digest, in the `proxy` profile, as its own user without capabilities, and no container with the Docker socket', () => {
+    expect(caddy.image).toMatch(CADDY)
+    expect(caddy.profiles).toEqual(['proxy'])
     // Never SHADE's user (1000), so it can't read shade.env.
-    expect(traefik.user).toBe('1001:1001')
-    expect(traefik.read_only).toBe(true)
-    expect(traefik.cap_drop).toEqual(['ALL'])
-    expect(traefik.cap_add ?? []).toEqual([])
-    expect(traefik.security_opt).toContain('no-new-privileges:true')
-    // Its settings are its file's (deploy/traefik.ts: no API, no dashboard), not flags.
-    expect(traefik.command ?? null).toBeNull()
-    expect(traefik.volumes?.map(volume => `${volume.target}:${volume.read_only ? 'ro' : 'rw'}`).sort()).toEqual(['/data:rw', '/etc/traefik/routes:ro', '/etc/traefik/traefik.yml:ro'])
+    expect(caddy.user).toBe('1001:1001')
+    expect(caddy.read_only).toBe(true)
+    expect(caddy.cap_drop).toEqual(['ALL'])
+    expect(caddy.cap_add ?? []).toEqual([])
+    expect(caddy.security_opt).toContain('no-new-privileges:true')
+    // Its settings are its file's (deploy/caddy.ts), not flags.
+    expect(caddy.command ?? null).toBeNull()
+    const bind = (caddy.volumes ?? []).filter(volume => volume.type === 'bind')
+    expect(bind.map(volume => `${volume.target}:${volume.read_only ? 'ro' : 'rw'}`).sort()).toEqual(['/data:rw', '/etc/caddy/Caddyfile.local:ro', '/etc/caddy/Caddyfile:ro'])
+    // The admin API's socket (the Caddyfile's `admin`) is in a tmpfs of this container: no volume, port or other container reaches it.
+    expect(caddy.tmpfs?.some(mount => mount.startsWith('/run/caddy:'))).toBe(true)
     for (const [name, service] of Object.entries(server)) {
       expect(service.privileged ?? false, name).toBe(false)
       expect(service.network_mode ?? 'default', name).not.toBe('host')

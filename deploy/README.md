@@ -71,6 +71,25 @@ The bundled API measured ~85 MB RSS after 1,500 requests (a Go equivalent: ~20â€
 set measured 77 MB idle and 81 MB under load (private memory 39 and 76 MB; the earlier one-app Nuxt build 47 and 88 MB
 private).
 
+## The server profile and its proxy (`deploy/server/`, `shade install`)
+
+`deploy/server/compose.yml` and `compose.small.yml` are what `shade install` copies into `/etc/shade` for a server
+without Coolify; `deploy/server/shade` is the script that runs them (shade-docs: content/2.run/2.own-server.md).
+Coolify keeps deploying `deploy/compose.yml`, which has no proxy of its own.
+
+- The proxy is Caddy (the `proxy` profile), pinned by version and digest, as its own user (uid 1001, never SHADE's
+  1000) with every capability dropped, a read-only filesystem and no Docker socket. It listens on 8080 and 8443 and the
+  compose file publishes 80, 443 and 443/udp: the only ports of the server.
+- Its configuration is `/etc/shade/Caddyfile`, written by `apps/api/src/deploy/caddy.ts` from the routes in
+  `apps/api/src/deploy/routes.ts`, and written again by `shade update`. `Caddyfile.local` is the operator's, created
+  empty and never written. Certificates and the ACME account are in `/etc/shade/caddy-data` (Caddy's uid, mode 700).
+- Caddy's admin API is a unix socket in a tmpfs of its own container (`/run/caddy/admin.sock`): no port, no volume,
+  no other container. `shade update` validates the new Caddyfile, then reloads it through the socket.
+- `shade doctor` checks the proxy (`--proxy caddy:8443`, `apps/api/src/deploy/proxy-checks.ts`): certificates, every
+  domain, `/health`, and that Caddy's admin port 2019 (and Traefik's API and dashboard, for Coolify's proxy) is out of reach.
+- Tests: `apps/api/test/deploy/` (the Caddyfile against the real routes and the docs' example),
+  `apps/api/test/console/install.test.ts` and `test/scripts/deploy-template.test.ts` (the hardening).
+
 ## Tests
 
 - `test/scripts/deploy-template.test.ts` holds both files' settings (a worker always there, the limits, the hardening).

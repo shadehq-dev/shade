@@ -88,7 +88,7 @@ COPY --from=build /out/app ./
 COPY --from=build /repo/shade/kernel/db/migrations ./migrations
 COPY --from=build /repo/docs/releases/operator-steps.json ./releases/operator-steps.json
 COPY --from=build /repo/shade/locales ./locales
-# The server's compose files and the `shade` script (plan OS1): `shade install` and `shade update` take them from the image.
+# The server's compose files and the `shade` script: `shade install` and `shade update` take them from the image.
 COPY --from=build /repo/deploy/server ./deploy
 
 # Uploaded media (local storage driver). Mount a persistent volume here.
