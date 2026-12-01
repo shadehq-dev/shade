@@ -1,12 +1,12 @@
-import { connect as connectTcp } from 'node:net'
+import { request as requestHttp } from 'node:http'
 import { request } from 'node:https'
 import { connect as connectTls } from 'node:tls'
 import { PROXY_HEALTH_PATH } from './routes.ts'
 
 /**
- * The doctor's checks of the proxy in front of SHADE (plan OS1): each domain's certificate, each domain answering
+ * The doctor's checks of the proxy in front of SHADE: each domain's certificate, each domain answering
  * through the proxy, the readiness answer through it, and the proxy's own API out of reach. `shade doctor` points them at
- * Traefik on the compose network (`--proxy traefik:8443`), naming each domain as a browser does (SNI and Host), so they
+ * Caddy on the compose network (`--proxy caddy:8443`), naming each domain as a browser does (SNI and Host), so they
  * need no DNS and no way out of the server; on another host give the proxy's address (`--proxy admin.example.com:443`).
  * Read only, like the rest of the doctor.
  */
@@ -14,7 +14,7 @@ import { PROXY_HEALTH_PATH } from './routes.ts'
 export type ProxyCheckStatus = 'ok' | 'warning' | 'failed'
 export interface ProxyCheck { name: string, status: ProxyCheckStatus, message: string }
 
-/** A certificate must be valid for at least this long: Traefik renews 30 days ahead, so less means renewing fails. */
+/** A certificate must be valid for at least this long: Caddy renews with a third of the lifetime left (about 30 days of 90), so less means renewing fails. */
 export const CERTIFICATE_MIN_DAYS = 14
 const DAY_MS = 24 * 60 * 60 * 1000
 const TIMEOUT_MS = 5000
@@ -31,8 +31,8 @@ export interface ProxyProbes {
   certificate: (host: string, port: number, domain: string) => Promise<Certificate>
   /** A GET of `path` on `domain` through the proxy at host:port: the status and the start of the body. */
   get: (host: string, port: number, domain: string, path: string) => Promise<{ status: number, body: string }>
-  /** Whether host:port accepts a connection. */
-  opens: (host: string, port: number) => Promise<boolean>
+  /** A plain-HTTP GET of `path` at host:port (a proxy's admin API, which is never https): the status and the start of the body. */
+  plain: (host: string, port: number, path: string) => Promise<{ status: number, body: string }>
   now: () => Date
 }
 
@@ -40,7 +40,7 @@ export interface ProxyProbes {
 export function parseProxy(value: string): { host: string, port: number } {
   const match = /^([a-z0-9.-]+):(\d{1,5})$/i.exec(value.trim())
   const port = Number(match?.[2])
-  if (!match || port < 1 || port > 65535) throw new Error(`--proxy must be host:port (traefik:8443), not "${value}"`)
+  if (!match || port < 1 || port > 65535) throw new Error(`--proxy must be host:port (caddy:8443), not "${value}"`)
   return { host: match[1]!, port }
 }
 
@@ -93,7 +93,7 @@ async function certificatesCheck(domains: string[], { host, port }: { host: stri
   }
   if (problems.length) {
     return check('proxy-certificates', 'failed', `${problems.join('; ')}. A certificate must be trusted and valid for ${CERTIFICATE_MIN_DAYS} days more: `
-      + 'check that the domain\'s DNS points at this server and port 80 is open, and read the proxy\'s log (docker compose logs traefik).')
+      + 'check that the domain\'s DNS points at this server and port 80 is open, and read the proxy\'s log (docker compose logs caddy).')
   }
   return check('proxy-certificates', 'ok', `Trusted and valid for ${CERTIFICATE_MIN_DAYS} days or more: ${soonest.join(', ')}.`)
 }
@@ -122,17 +122,34 @@ async function healthCheck(api: string, { host, port }: { host: string, port: nu
   }
 }
 
-/** Traefik's API answers `/api/rawdata` with its routers, and its dashboard listens on 8080: neither may be reachable. */
+/**
+ * Caddy's admin API answers `/config/` with its whole configuration, on port 2019 by default; Traefik's answers
+ * `/api/rawdata` with its routers, on its own domains and on 8080 beside its dashboard (Coolify's proxy is Traefik
+ * unless it runs Caddy). None may be reachable.
+ */
 async function proxyApiCheck(api: string, { host, port }: { host: string, port: number }, probes: ProxyProbes): Promise<ProxyCheck> {
   const exposed: string[] = []
+  try {
+    const { status, body } = await probes.plain(host, 2019, '/config/')
+    if (status === 200 && body.length > 0) exposed.push(`${host}:2019/config/ answers with the proxy's configuration (Caddy's admin API)`)
+  } catch {
+    // Nothing answered: nothing exposed there.
+  }
   try {
     const { status, body } = await probes.get(host, port, api, '/api/rawdata')
     if (status === 200 && body.includes('"routers"')) exposed.push(`${api}/api/rawdata answers with the proxy's routers`)
   } catch {
     // Nothing answered: nothing exposed there.
   }
-  if (await probes.opens(host, 8080)) exposed.push(`${host}:8080 (the proxy's dashboard port) accepts connections`)
-  if (exposed.length) return check('proxy-api', 'failed', `${exposed.join('; ')}: switch the proxy's API and dashboard off (Traefik: no api section).`)
+  try {
+    const { status, body } = await probes.plain(host, 8080, '/api/rawdata')
+    if (status === 200 && body.includes('"routers"')) exposed.push(`${host}:8080/api/rawdata answers with the proxy's routers (Traefik's dashboard port)`)
+  } catch {
+    // Nothing answered: nothing exposed there.
+  }
+  if (exposed.length) {
+    return check('proxy-api', 'failed', `${exposed.join('; ')}: keep the proxy's API and dashboard off the network (Caddy: \`admin unix//run/caddy/admin.sock\`; Traefik: no api section).`)
+  }
   return check('proxy-api', 'ok', 'The proxy\'s API and dashboard are out of reach.')
 }
 
@@ -175,16 +192,18 @@ export const networkProbes: ProxyProbes = {
     req.on('error', reject)
     req.end()
   }),
-  opens: (host, port) => new Promise((resolve) => {
-    const socket = connectTcp({ host, port, timeout: 2000 }, () => {
-      socket.destroy()
-      resolve(true)
+  plain: (host, port, path) => new Promise((resolve, reject) => {
+    const req = requestHttp({ host, port, path, timeout: 2000 }, (res) => {
+      let body = ''
+      res.setEncoding('utf8')
+      res.on('data', (chunk: string) => {
+        if (body.length < 4096) body += chunk
+      })
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body }))
     })
-    socket.on('timeout', () => {
-      socket.destroy()
-      resolve(false)
-    })
-    socket.on('error', () => resolve(false))
+    req.on('timeout', () => req.destroy(new Error('no answer within 2 seconds')))
+    req.on('error', reject)
+    req.end()
   }),
   now: () => new Date()
 }

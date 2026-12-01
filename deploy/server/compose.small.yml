@@ -1,5 +1,5 @@
-# SHADE's small profile on a server of your own (`shade install --small`, plan OS1): deploy/compose.small.yml's one `all`
-# container beside Postgres and Redis, behind Traefik, with every secret in a file as in deploy/server/compose.yml (read
+# SHADE's small profile on a server of your own (`shade install --small`): deploy/compose.small.yml's one `all`
+# container beside Postgres and Redis, behind Caddy, with every secret in a file as in deploy/server/compose.yml (read
 # its notes). What the small profile gives up is in deploy/compose.small.yml. scripts/deploy-template.test.ts holds it.
 
 x-logging: &logging
@@ -92,14 +92,19 @@ services:
         condition: service_healthy
     <<: *logging
 
-  traefik:
-    image: traefik:v3.7.19@sha256:aa942a00bce033c909bf1f7e861d93761be4b31a035f10d2410d33e38a8f41cf
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0  # released 2026-11-05
     profiles: [proxy]
     restart: unless-stopped
+    # Its own user (1001: never SHADE's, so it can't read shade.env), no capabilities, and a read-only filesystem: it
+    # listens on 8080 and 8443, published as 80 and 443 (443 over UDP too, for HTTP/3).
     user: '1001:1001'
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
+      - /config:size=8m,uid=1001,gid=1001,mode=0700
+      # The admin API's socket (the Caddyfile's `admin`): in this container only, never on a port or in a volume.
+      - /run/caddy:size=1m,uid=1001,gid=1001,mode=0700
     cap_drop:
       - ALL
     security_opt:
@@ -108,13 +113,13 @@ services:
     cpus: 1
     pids_limit: 128
     ports:
-      - '80:8000'
+      - '80:8080'
       - '443:8443'
       - '443:8443/udp'
     volumes:
-      - ./traefik.yml:/etc/traefik/traefik.yml:ro
-      - ./routes:/etc/traefik/routes:ro
-      - ./acme:/data
+      # A folder, not two files: an editor's save or `sed -i` makes a new file, which a single-file mount never sees.
+      - ./caddy:/etc/caddy:ro
+      - ./caddy-data:/data
     <<: *logging
 
 configs:

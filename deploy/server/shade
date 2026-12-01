@@ -1,5 +1,5 @@
 #!/bin/sh
-# shade: sets up and updates SHADE on a server of your own (plan OS1; shade-docs: content/2.run/2.own-server.md).
+# shade: sets up and updates SHADE on a server of your own (shade-docs: content/2.run/2.own-server.md).
 #
 #   shade install --api-domain <domain> --email <address> (--version <version> | --image <ref>)
 #                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin] [--force]
@@ -64,7 +64,7 @@ build one from a checkout of the SHADE workspace (git clone --recurse-submodules
   fi
 }
 
-# Waits until a service's container reports healthy (SHADE's check is /health), or runs when it has no check (Traefik);
+# Waits until a service's container reports healthy (SHADE's check is /health), or runs when it has no check (Caddy);
 # stops with what it said when it doesn't.
 wait_healthy() {
   service=$1
@@ -109,7 +109,7 @@ host_checks() {
     fi
     case $used in
       ''|*docker-proxy*) ;;
-      *) fail "Port $port ($protocol) is in use by another program ($used): stop it first; Traefik answers on 80 and 443, and on 443 over UDP for HTTP/3." ;;
+      *) fail "Port $port ($protocol) is in use by another program ($used): stop it first; Caddy answers on 80 and 443, and on 443 over UDP for HTTP/3." ;;
     esac
   done
   if command -v systemctl >/dev/null 2>&1; then
@@ -166,6 +166,19 @@ replace_script() {
   fi
 }
 
+# Caddy reads the Caddyfile again, without dropping a connection, through its admin socket (a socket inside its
+# container, never a port). A container just created has started with the new file; the reload then changes nothing.
+reload_proxy() {
+  compose ps --status running --services 2>/dev/null | grep -qx caddy || return 0
+  tries=0
+  until compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --address unix//run/caddy/admin.sock >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 10 ] || fail "Caddy did not reload its Caddyfile (docker compose logs caddy, in $SHADE_DIR); go back with: shade update --image $current"
+    sleep 1
+  done
+  say 'ok       Caddy reloaded its Caddyfile'
+}
+
 cmd_install() {
   image='' programs=0 admin=1
   count=$#
@@ -204,7 +217,7 @@ cmd_install() {
       say "Make the first admin: cd $SHADE_DIR && docker compose exec $service node console/create-admin.mjs"
     fi
   fi
-  say "SHADE runs. Point each domain's DNS (A and AAAA records) at this server; Traefik then gets their certificates."
+  say "SHADE runs. Point each domain's DNS (A and AAAA records) at this server; Caddy then gets their certificates."
   say 'Check it all with: shade doctor'
 }
 
@@ -227,15 +240,23 @@ cmd_update() {
   say "Updating from $current to $image."
   run_installer "$image" --refresh || exit 1
   compose config --quiet || fail "The new compose file does not load (see above); go back with: shade update --image $current"
-  # The images this release pins (Traefik, Postgres, Valkey), then those containers, recreated where they changed.
+  # The images this release pins (Caddy, Postgres, Valkey), then those containers, recreated where they changed.
   others=''
   for service in $(compose config --services); do
     case $service in admin|public|worker|shade) ;; *) others="$others $service" ;; esac
   done
   # shellcheck disable=SC2086
   compose pull --quiet $others
+  # The new Caddyfile (written beside the live one) must load before it replaces it: a proxy that cannot read it would
+  # take every domain down. A Caddyfile that does not load leaves the live one as it was.
+  if ! compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null; then
+    rm -f "$SHADE_DIR/caddy/Caddyfile.new"
+    fail "The new Caddyfile does not load (see above; your own additions are in caddy/Caddyfile.local); the live one is untouched. Go back with: shade update --image $current"
+  fi
+  mv "$SHADE_DIR/caddy/Caddyfile.new" "$SHADE_DIR/caddy/Caddyfile"
   # shellcheck disable=SC2086
   compose up -d --no-deps $others
+  reload_proxy
   # SHADE's containers one at a time: the admin first (it migrates), each healthy before the next.
   if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
   for service in $order; do
@@ -257,7 +278,7 @@ cmd_doctor() {
   if command -v timedatectl >/dev/null 2>&1; then
     case $(timedatectl show -p NTPSynchronized --value 2>/dev/null) in yes) clock=synced ;; no) clock=unsynced ;; esac
   fi
-  compose exec -T "$(admin_service)" node console/doctor.mjs --proxy traefik:8443 --host-clock "$clock" "$@"
+  compose exec -T "$(admin_service)" node console/doctor.mjs --proxy caddy:8443 --host-clock "$clock" "$@"
 }
 
 [ $# -gt 0 ] || usage

@@ -2,8 +2,8 @@ import { ACCOUNT_API_PREFIX } from '../routes/account.ts'
 import { HEALTH_PATH } from '../routes/web.ts'
 
 /**
- * SHADE's routes at the proxy, defined once (plan OS1): which domain and path go to which container. `shade install`
- * and `shade update` write the proxy's routes from them (deploy/traefik.ts), the docs show the same file
+ * SHADE's routes at the proxy, defined once: which domain and path go to which container. `shade install`
+ * and `shade update` write the proxy's Caddyfile from them (deploy/caddy.ts), the docs show the same file
  * (shade-docs: content/2.run/2.own-server.md), and a native NixOS module may read them later (decision 0005).
  * apps/api/test/deploy/routes.test.ts holds the three together and checks each route against the real app.
  *
@@ -21,7 +21,7 @@ export type ProxyDomain = 'api' | 'admin' | 'site'
 export type ProxyUpstream = 'admin' | 'public' | 'site'
 
 export interface ProxyRoute {
-  /** The router's name in the proxy's routes file. */
+  /** A short name for the route. */
   name: string
   domain: ProxyDomain
   /** Only the requests under this path; every path of the domain without one. */

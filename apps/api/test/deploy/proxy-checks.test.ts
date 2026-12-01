@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { clockCheck, parseProxy, proxyChecks, proxyDomains, type ProxyProbes } from '../../src/deploy/proxy-checks.ts'
 
-/* The doctor's checks of the proxy (plan OS1), against probes that answer as a proxy would. */
+/* The doctor's checks of the proxy, against probes that answer as a proxy would. */
 
 const NOW = new Date('2026-11-18T12:00:00Z')
 const days = (count: number) => new Date(NOW.getTime() + count * 24 * 60 * 60 * 1000)
 const ENV = { SHADE_API_URL: 'https://api.example.com', SHADE_ADMIN_URL: 'https://admin.example.com', SHADE_ACCOUNT_URL: 'https://www.example.com' }
-const PROXY = { host: 'traefik', port: 8443 }
+const PROXY = { host: 'caddy', port: 8443 }
 
 function probes(overrides: Partial<ProxyProbes> = {}): ProxyProbes {
   return {
     certificate: async () => ({ authorized: true, validTo: days(80) }),
     get: async (_host, _port, _domain, path) => path === '/api/rawdata' ? { status: 404, body: '{"error":{}}' } : { status: 200, body: '' },
-    opens: async () => false,
+    plain: async () => { throw new Error('connect ECONNREFUSED') },
     now: () => NOW,
     ...overrides
   }
@@ -21,7 +21,7 @@ function probes(overrides: Partial<ProxyProbes> = {}): ProxyProbes {
 const byName = async (overrides: Partial<ProxyProbes> = {}, env: NodeJS.ProcessEnv = ENV) =>
   Object.fromEntries((await proxyChecks(env, PROXY, probes(overrides))).map(check => [check.name, check]))
 
-describe('the doctor\'s proxy checks (plan OS1)', () => {
+describe('the doctor\'s proxy checks', () => {
   it('passes a proxy with trusted certificates, every domain answering, /health ready and its API out of reach', async () => {
     const checks = await byName()
     expect(Object.values(checks).map(check => `${check.name} ${check.status}`)).toEqual(['proxy-certificates ok', 'proxy-domains ok', 'proxy-health ok', 'proxy-api ok'])
@@ -51,13 +51,22 @@ describe('the doctor\'s proxy checks (plan OS1)', () => {
     expect(checks['proxy-health']).toMatchObject({ status: 'failed', message: expect.stringContaining('api.example.com/health answers 503') as string })
   })
 
-  it('fails when the proxy\'s API answers with its routers, or its dashboard port is open', async () => {
+  it('fails when Caddy\'s admin API answers on 2019, and passes when nothing listens', async () => {
+    const exposed = await byName({ plain: async (_host, port, path) => port === 2019 && path === '/config/' ? { status: 200, body: '{"apps":{}}' } : { status: 404, body: '' } })
+    expect(exposed['proxy-api']).toMatchObject({ status: 'failed' })
+    expect(exposed['proxy-api']!.message).toContain('caddy:2019/config/ answers with the proxy\'s configuration')
+    expect((await byName())['proxy-api']).toMatchObject({ status: 'ok' })
+  })
+
+  it('fails when Traefik\'s API answers with its routers on a domain or on 8080 (Coolify\'s proxy), but not when Caddy\'s HTTP port answers there', async () => {
     const checks = await byName({
       get: async (_host, _port, _domain, path) => path === '/api/rawdata' ? { status: 200, body: '{"routers":{}}' } : { status: 200, body: '' },
-      opens: async (host, port) => host === 'traefik' && port === 8080
+      plain: async (_host, port, path) => port === 8080 && path === '/api/rawdata' ? { status: 200, body: '{"routers":{}}' } : { status: 404, body: '' }
     })
     expect(checks['proxy-api']).toMatchObject({ status: 'failed' })
-    expect(checks['proxy-api']!.message).toMatch(/api\.example\.com\/api\/rawdata answers with the proxy's routers; traefik:8080/)
+    expect(checks['proxy-api']!.message).toMatch(/api\.example\.com\/api\/rawdata answers with the proxy's routers; caddy:8080\/api\/rawdata answers/)
+    // Caddy's own HTTP port, 8080 inside its container, redirects to https.
+    expect((await byName({ plain: async () => ({ status: 308, body: '' }) }))['proxy-api']).toMatchObject({ status: 'ok' })
   })
 
   it('checks only https addresses, each domain once', () => {
@@ -70,9 +79,9 @@ describe('the doctor\'s proxy checks (plan OS1)', () => {
   })
 
   it('takes the proxy as host:port', () => {
-    expect(parseProxy('traefik:8443')).toEqual({ host: 'traefik', port: 8443 })
-    expect(() => parseProxy('traefik')).toThrow(/host:port/)
-    expect(() => parseProxy('https://traefik:8443')).toThrow(/host:port/)
+    expect(parseProxy('caddy:8443')).toEqual({ host: 'caddy', port: 8443 })
+    expect(() => parseProxy('caddy')).toThrow(/host:port/)
+    expect(() => parseProxy('https://caddy:8443')).toThrow(/host:port/)
   })
 
   it('warns when the host found its clock not synchronised, or could not tell', () => {

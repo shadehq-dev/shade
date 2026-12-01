@@ -4,11 +4,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { main, OWNERS, type InstallDeps } from '../../src/console/install.ts'
-import { LETS_ENCRYPT, LETS_ENCRYPT_STAGING } from '../../src/deploy/traefik.ts'
+import { LOCAL_CADDYFILE, main, OWNERS, type InstallDeps } from '../../src/console/install.ts'
+import { LETS_ENCRYPT, LETS_ENCRYPT_STAGING } from '../../src/deploy/caddy.ts'
 import { envFileProblem } from '../../src/env-file.ts'
 
-/* `shade install` and `shade update`'s files in /etc/shade (plan OS1), written into a scratch folder. */
+/* `shade install` and `shade update`'s files in /etc/shade, written into a scratch folder. */
 
 const deployDir = fileURLToPath(new URL('../../../../deploy/server', import.meta.url))
 const IMAGE = 'ghcr.io/shadehq-dev/shade:0.1.0'
@@ -30,7 +30,7 @@ const run = (...args: string[]) => main([...args, '--dir', dir], deps)
 const read = (path: string) => readFileSync(join(dir, path), 'utf8')
 const installArgs = ['--api-domain', 'api.example.com', '--admin-domain', 'admin.example.com', '--site-domain', 'www.example.com', '--email', 'ops@example.com', '--image', IMAGE]
 
-describe('shade install\'s files (plan OS1)', () => {
+describe('shade install\'s files', () => {
   it('writes SHADE\'s env file with the passwords Postgres and Redis get, and the domains as SHADE\'s addresses', () => {
     expect(run(...installArgs)).toBe(0)
     const env = parseEnv(read('shade.env'))
@@ -51,7 +51,7 @@ describe('shade install\'s files (plan OS1)', () => {
   it('gives each secret to the container that reads it only', () => {
     run(...installArgs)
     expect(Object.fromEntries(owners)).toEqual({
-      'acme': OWNERS.traefik,
+      'caddy-data': OWNERS.caddy,
       'shade.env': OWNERS.shade,
       'postgres-password': OWNERS.postgres,
       'shade-db-password': OWNERS.postgres,
@@ -59,13 +59,12 @@ describe('shade install\'s files (plan OS1)', () => {
       'redis.conf': OWNERS.valkey,
       '.env': OWNERS.root,
       'compose.yml': OWNERS.root,
-      'traefik.yml': OWNERS.root,
-      'routes/shade.yml': OWNERS.root
+      'caddy/Caddyfile': OWNERS.root
     })
     // The mode bits are Linux's and macOS's; SHADE checks them when it reads its env file.
     if (process.platform !== 'win32') {
       for (const secret of ['shade.env', 'postgres-password', 'shade-db-password', 'rehearsal-password', 'redis.conf']) expect(statSync(join(dir, secret)).mode & 0o777, secret).toBe(0o600)
-      expect(statSync(join(dir, 'acme')).mode & 0o777).toBe(0o700)
+      expect(statSync(join(dir, 'caddy-data')).mode & 0o777).toBe(0o700)
       const stat = statSync(join(dir, 'shade.env'))
       expect(envFileProblem(join(dir, 'shade.env'), { isFile: stat.isFile(), mode: stat.mode })).toBeNull()
     }
@@ -74,12 +73,12 @@ describe('shade install\'s files (plan OS1)', () => {
   it('copies the image\'s compose file and writes the proxy\'s files and the settings, with no secret in them', () => {
     run(...installArgs)
     expect(read('compose.yml')).toBe(readFileSync(join(deployDir, 'compose.yml'), 'utf8'))
-    expect(read('routes/shade.yml')).toContain('Host(`www.example.com`)')
-    expect(read('traefik.yml')).toContain(`caServer: "${LETS_ENCRYPT}"`)
+    expect(read('caddy/Caddyfile')).toContain('www.example.com {')
+    expect(read('caddy/Caddyfile')).toContain(`acme_ca ${LETS_ENCRYPT}`)
     const settings = parseEnv(read('.env'))
     expect(settings).toMatchObject({ COMPOSE_PROJECT_NAME: 'shade', COMPOSE_PROFILES: 'proxy', SHADE_IMAGE: IMAGE, SHADE_PROFILE: 'split', SHADE_API_DOMAIN: 'api.example.com' })
     for (const secret of ['shade-db-password', 'postgres-password', 'rehearsal-password']) {
-      for (const file of ['.env', 'compose.yml', 'traefik.yml', 'routes/shade.yml']) expect(read(file), `${secret} in ${file}`).not.toContain(read(secret))
+      for (const file of ['.env', 'compose.yml', 'caddy/Caddyfile']) expect(read(file), `${secret} in ${file}`).not.toContain(read(secret))
     }
     expect(read('compose.override.yml')).toContain('services: {}')
   })
@@ -89,20 +88,22 @@ describe('shade install\'s files (plan OS1)', () => {
     expect(read('compose.yml')).toBe(readFileSync(join(deployDir, 'compose.small.yml'), 'utf8'))
     expect(existsSync(join(dir, 'rehearsal-password'))).toBe(false)
     expect(parseEnv(read('shade.env')).SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBeUndefined()
-    expect(read('traefik.yml')).toContain(`caServer: "${LETS_ENCRYPT_STAGING}"`)
-    expect(read('routes/shade.yml')).toContain('url: http://shade:4000')
+    expect(read('caddy/Caddyfile')).toContain(`acme_ca ${LETS_ENCRYPT_STAGING}`)
+    expect(read('caddy/Caddyfile')).toContain('reverse_proxy http://shade:4000')
   })
 
   it('refuses a folder that has a server, writing nothing; --force writes the generated files again but keeps every secret', () => {
     run(...installArgs)
     const secrets = ['shade.env', 'postgres-password', 'shade-db-password', 'rehearsal-password', 'redis.conf'].map(file => [file, read(file)])
     writeFileSync(join(dir, 'compose.override.yml'), 'services:\n  site:\n    image: site\n')
-    writeFileSync(join(dir, 'routes', 'shade.yml'), 'edited')
+    writeFileSync(join(dir, 'caddy', 'Caddyfile.local'), 'mine')
+    writeFileSync(join(dir, 'caddy', 'Caddyfile'), 'edited')
     expect(run(...installArgs)).toBe(1)
     expect(lines.at(-1)).toMatch(/has a SHADE server already .*nothing was written/)
-    expect(read('routes/shade.yml')).toBe('edited')
+    expect(read('caddy/Caddyfile')).toBe('edited')
     expect(run(...installArgs, '--force')).toBe(0)
-    expect(read('routes/shade.yml')).toContain('Host(`api.example.com`)')
+    expect(read('caddy/Caddyfile')).toContain('api.example.com {')
+    expect(read('caddy/Caddyfile.local')).toBe('mine')
     expect(secrets.map(([file]) => [file, read(file!)])).toEqual(secrets)
     expect(read('compose.override.yml')).toContain('image: site')
     expect(lines.at(-2)).toMatch(/keeping shade\.env, postgres-password/)
@@ -121,7 +122,7 @@ describe('shade install\'s files (plan OS1)', () => {
   })
 })
 
-describe('shade update\'s files (plan OS1)', () => {
+describe('shade update\'s files', () => {
   it('writes the compose file, the proxy\'s files and the image again from the settings, and touches no secret', () => {
     run(...installArgs, '--staging')
     const env = read('shade.env')
@@ -130,12 +131,39 @@ describe('shade update\'s files (plan OS1)', () => {
     expect(read('compose.yml')).toBe(readFileSync(join(deployDir, 'compose.yml'), 'utf8'))
     expect(parseEnv(read('.env')).SHADE_IMAGE).toBe('ghcr.io/shadehq-dev/shade:0.2.0')
     expect(parseEnv(read('.env')).SHADE_ADMIN_DOMAIN).toBe('admin.example.com')
-    expect(read('traefik.yml')).toContain(LETS_ENCRYPT_STAGING)
+    expect(read('caddy/Caddyfile.new')).toContain(LETS_ENCRYPT_STAGING)
     expect(read('shade.env')).toBe(env)
   })
 
   it('refuses a folder `shade install` did not set up', () => {
     expect(run('--refresh', '--image', IMAGE)).toBe(1)
     expect(lines.at(-1)).toMatch(/set the server up with `shade install` first/)
+  })
+})
+
+describe('the proxy\'s files', () => {
+  it('creates caddy/Caddyfile.local with a comment line, and a refresh leaves it and the live Caddyfile alone, writing the new one beside them', () => {
+    run(...installArgs)
+    expect(read('caddy/Caddyfile.local')).toBe(`${LOCAL_CADDYFILE}\n`)
+    writeFileSync(join(dir, 'caddy', 'Caddyfile.local'), 'header X-Mine 1')
+    const live = read('caddy/Caddyfile')
+    expect(run('--refresh', '--image', IMAGE, '--staging')).toBe(0)
+    expect(read('caddy/Caddyfile.local')).toBe('header X-Mine 1')
+    expect(read('caddy/Caddyfile')).toBe(live)
+    expect(read('caddy/Caddyfile.new')).toContain('acme_ca')
+    expect(existsSync(join(dir, 'caddy', 'Caddyfile.new.new'))).toBe(false)
+  })
+
+  it.each(['ops@example.com\nimport x', 'ops{env.APP_SECRET}@example.com', 'ops@example.com"', 'o`ps@example.com', 'ops@exam$ple.com'])('refuses the email %j', (email) => {
+    const args = installArgs.map((arg, index) => installArgs[index - 1] === '--email' ? email : arg)
+    expect(run(...args)).toBe(1)
+    expect(lines.join('\n')).toMatch(/--email is required/)
+    expect(existsSync(join(dir, 'caddy', 'Caddyfile'))).toBe(false)
+  })
+
+  it.each(['https://acme.example.com/dir"', 'https://acme.example.com/{env.HOME}', 'http://acme.example.com/dir'])('refuses the ACME server %s', (server) => {
+    expect(run(...installArgs, '--acme-server', server)).toBe(1)
+    expect(lines.join('\n')).toMatch(/--acme-server must be an https address/)
+    expect(existsSync(join(dir, 'caddy', 'Caddyfile'))).toBe(false)
   })
 })

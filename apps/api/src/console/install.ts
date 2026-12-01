@@ -1,5 +1,5 @@
 /**
- * Writes the files of a SHADE server into /etc/shade (plan OS1): the part of `shade install` and `shade update` that
+ * Writes the files of a SHADE server into /etc/shade: the part of `shade install` and `shade update` that
  * runs inside SHADE's image. The `shade` script on the server (deploy/server/shade) runs it as root with /etc/shade
  * mounted, then starts the containers; nothing here talks to Docker.
  *
@@ -15,12 +15,12 @@
  * - `redis.conf`: Redis's settings and password, for Valkey's user (uid 999), mode 600.
  * - `compose.yml`: deploy/server/compose.yml (or compose.small.yml) from this image; `compose.override.yml`, empty, for
  *   the operator's own services (the site), never written again.
- * - `traefik.yml` and `routes/shade.yml`: the proxy's settings and SHADE's routes (deploy/traefik.ts); `acme/`, for
- *   Traefik's user (uid 1001), mode 700, where its certificates are kept.
+ * - `caddy/Caddyfile`: the proxy's settings and SHADE's routes (deploy/caddy.ts); `caddy/Caddyfile.local`, a comment, for the
+ *   operator's own additions, never written again (the folder is Caddy's `/etc/caddy`); `caddy-data/`, for Caddy's user (uid 1001), mode 700, where its certificates are kept.
  * It refuses when one of them exists. `--force` writes the generated files again but still never a secret: a new
  * APP_SECRET would make the stored secrets unreadable, and new passwords would not match the database's.
  *
- * Refresh (`shade update`) writes the compose file, the proxy's files and the image in `.env` again, from the new
+ * Refresh (`shade update`) writes the compose file, the Caddyfile and the image in `.env` again, from the new
  * image and the settings in `.env`; it touches no secret.
  */
 import { randomBytes } from 'node:crypto'
@@ -29,7 +29,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
 import type { ServerDomains, ServerProfile } from '../deploy/routes.ts'
-import { LETS_ENCRYPT, LETS_ENCRYPT_STAGING, SHADE_ROUTES_FILE, traefikRoutes, traefikStaticConfig } from '../deploy/traefik.ts'
+import { ACME_SERVER, caddyfile, LETS_ENCRYPT, LETS_ENCRYPT_STAGING } from '../deploy/caddy.ts'
 import { envFileText } from '../env-file.ts'
 
 const USAGE = [
@@ -39,7 +39,7 @@ const USAGE = [
 ].join('\n')
 
 /** The users the containers run as, who own their files. */
-export const OWNERS = { shade: [1000, 1000], postgres: [70, 70], valkey: [999, 1000], traefik: [1001, 1001], root: [0, 0] } as const
+export const OWNERS = { shade: [1000, 1000], postgres: [70, 70], valkey: [999, 1000], caddy: [1001, 1001], root: [0, 0] } as const
 type Owner = keyof typeof OWNERS
 
 interface ServerFile {
@@ -69,9 +69,12 @@ export interface InstallDeps {
 }
 
 const DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/
-const EMAIL = /^[^\s@"'\\]+@[^\s@"'\\]+\.[^\s@"'\\]+$/
+/** An address Let's Encrypt can write to, and nothing the Caddyfile's syntax would read as more (the characters ACME_SERVER leaves out). */
+const EMAIL = /^[^\s@"'\\{}`$]+@[^\s@"'\\{}`$]+\.[^\s@"'\\{}`$]+$/
+/** The first line of `caddy/Caddyfile.local`: Caddy warns about an import of an empty file. */
+export const LOCAL_CADDYFILE = '# Your own additions, imported by the Caddyfile; shade update never touches this file.'
 
-/** A domain as Traefik's rule and a certificate take it: lower case, no scheme, port or path. */
+/** A domain as the Caddyfile and a certificate take it: lower case, no scheme, port or path. */
 export function parseDomain(flag: string, value: string | undefined): string | undefined {
   if (value === undefined || value === '') return undefined
   const domain = value.trim().toLowerCase()
@@ -112,20 +115,19 @@ export function readSettings(text: string): Omit<ServerSettings, 'image'> {
   const email = env.SHADE_ACME_EMAIL ?? ''
   if (!EMAIL.test(email)) throw new Error('.env has no valid SHADE_ACME_EMAIL')
   const caServer = env.SHADE_ACME_SERVER ?? ''
-  if (!/^https:\/\/\S+$/.test(caServer)) throw new Error('.env has no SHADE_ACME_SERVER (an https address)')
+  if (!ACME_SERVER.test(caServer)) throw new Error('.env has no SHADE_ACME_SERVER (an https address)')
   const admin = parseDomain('SHADE_ADMIN_DOMAIN', env.SHADE_ADMIN_DOMAIN)
   const site = parseDomain('SHADE_SITE_DOMAIN', env.SHADE_SITE_DOMAIN)
   return { profile, email, caServer, domains: { api, ...admin ? { admin } : {}, ...site ? { site } : {} } }
 }
 
-/** The files SHADE's image writes again at every update: the compose file, the proxy's and the settings. */
+/** The files SHADE's image writes again at every update: the compose file, the Caddyfile and the settings. */
 export function generatedFiles(settings: ServerSettings, deployDir: string): ServerFile[] {
   const compose = readFileSync(join(deployDir, settings.profile === 'small' ? 'compose.small.yml' : 'compose.yml'), 'utf8')
   return [
     { path: '.env', text: settingsText(settings), mode: 0o644, owner: 'root' },
     { path: 'compose.yml', text: compose, mode: 0o644, owner: 'root' },
-    { path: 'traefik.yml', text: traefikStaticConfig({ email: settings.email, caServer: settings.caServer }), mode: 0o644, owner: 'root' },
-    { path: `routes/${SHADE_ROUTES_FILE}`, text: traefikRoutes(settings.domains, settings.profile), mode: 0o644, owner: 'root' }
+    { path: 'caddy/Caddyfile', text: caddyfile({ email: settings.email, caServer: settings.caServer }, settings.domains, settings.profile), mode: 0o644, owner: 'root' }
   ]
 }
 
@@ -163,7 +165,7 @@ export function secretFiles(settings: ServerSettings): ServerFile[] {
   return files
 }
 
-/** Writes a file whole or not at all (Traefik watches routes/), with its mode and owner. */
+/** Writes a file whole or not at all, with its mode and owner. */
 function put(dir: string, file: ServerFile, deps: InstallDeps): void {
   const target = join(dir, file.path)
   const temporary = `${target}.new`
@@ -173,15 +175,17 @@ function put(dir: string, file: ServerFile, deps: InstallDeps): void {
   renameSync(temporary, target)
 }
 
-/** The folders: the server's own for root only, the routes readable by Traefik, the certificates Traefik's alone. */
+/** The folders: the server's own for root only, the certificates Caddy's alone; and the files the operator owns. */
 function folders(dir: string, deps: InstallDeps): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  mkdirSync(join(dir, 'routes'), { recursive: true, mode: 0o755 })
-  const acme = join(dir, 'acme')
-  if (!existsSync(acme)) {
-    mkdirSync(acme, { mode: 0o700 })
-    deps.chown(acme, ...OWNERS.traefik)
+  const data = join(dir, 'caddy-data')
+  if (!existsSync(data)) {
+    mkdirSync(data, { mode: 0o700 })
+    deps.chown(data, ...OWNERS.caddy)
   }
+  mkdirSync(join(dir, 'caddy'), { recursive: true, mode: 0o755 })
+  const local = join(dir, 'caddy', 'Caddyfile.local')
+  if (!existsSync(local)) writeFileSync(local, `${LOCAL_CADDYFILE}\n`, { mode: 0o644 })
   const override = join(dir, 'compose.override.yml')
   if (!existsSync(override)) {
     writeFileSync(override, '# Your own services beside SHADE (the site\'s container, named `site`, listening on 8080). `shade update` never\n# writes this file.\nservices: {}\n', { mode: 0o644 })
@@ -201,7 +205,7 @@ export function install(options: InstallOptions, deps: InstallDeps): void {
   const existing = [...generated, ...secrets].filter(file => existsSync(join(dir, file.path)))
   if (existing.length && !force) {
     throw new Error(`${dir} has a SHADE server already (${existing.map(file => file.path).join(', ')}): nothing was written. `
-      + 'To update it, run `shade update`; to write its compose file and routes again, `shade install --force` (it keeps every secret).')
+      + 'To update it, run `shade update`; to write its compose file and Caddyfile again, `shade install --force` (it keeps every secret).')
   }
   folders(dir, deps)
   for (const file of generated) put(dir, file, deps)
@@ -214,14 +218,15 @@ export function install(options: InstallOptions, deps: InstallDeps): void {
   if (kept.includes('shade.env')) deps.out('shade.env was kept: if a domain changed, change SHADE_API_URL, SHADE_ADMIN_URL and SHADE_ACCOUNT_URL in it too.')
 }
 
-/** `shade update`: the compose file, the proxy's files and the image, from the new image; no secret is touched. */
+/** `shade update`: the compose file, the Caddyfile and the image, from the new image; no secret is touched. */
 export function refresh(dir: string, image: string, deps: InstallDeps): void {
   const settingsFile = join(dir, '.env')
   if (!existsSync(settingsFile)) throw new Error(`${settingsFile} does not exist: set the server up with \`shade install\` first`)
   const settings = { ...readSettings(readFileSync(settingsFile, 'utf8')), image }
   folders(dir, deps)
-  for (const file of generatedFiles(settings, deps.deployDir)) put(dir, file, deps)
-  deps.out(`Wrote the compose file and the proxy's files in ${dir} again, for ${image}.`)
+  // The Caddyfile goes beside the live one as Caddyfile.new: `shade update` checks that Caddy loads it, then moves it into place.
+  for (const file of generatedFiles(settings, deps.deployDir)) put(dir, file.path === 'caddy/Caddyfile' ? { ...file, path: 'caddy/Caddyfile.new' } : file, deps)
+  deps.out(`Wrote the compose file and the new Caddyfile in ${dir} again, for ${image}.`)
 }
 
 export function main(argv: string[], deps: InstallDeps): number {
@@ -258,7 +263,7 @@ export function main(argv: string[], deps: InstallDeps): number {
     if (!EMAIL.test(email)) throw new Error(`--email is required: where Let's Encrypt writes about the certificates\n${USAGE}`)
     if (values.staging && values['acme-server']) throw new Error('Give --staging or --acme-server, not both')
     const caServer = values['acme-server'] ?? (values.staging ? LETS_ENCRYPT_STAGING : LETS_ENCRYPT)
-    if (!/^https:\/\/\S+$/.test(caServer)) throw new Error('--acme-server must be an https address')
+    if (!ACME_SERVER.test(caServer)) throw new Error('--acme-server must be an https address (no quotes, braces or spaces)')
     install({
       dir: values.dir,
       force: values.force,
