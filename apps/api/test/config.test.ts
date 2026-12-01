@@ -103,6 +103,40 @@ describe('KEEP_ALIVE_TIMEOUT_MS', () => {
   })
 })
 
+describe('the stop deadline and the drain delay (decision 0004 point 13)', () => {
+  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
+
+  it.each([['admin', 120_000], ['all', 120_000], ['public', 30_000], ['worker', 30_000]])('gives the %s role a deadline of %i ms by default in production', (role, ms) => {
+    expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_API_ROLE: role }).stopGraceMs).toBe(ms)
+  })
+
+  it('gives every role 30 seconds outside production, so Ctrl-C in development does not wait for an upload', () => {
+    for (const role of ['admin', 'all', 'public', 'worker']) {
+      expect(loadConfig({ ...env, SHADE_API_ROLE: role }).stopGraceMs, role).toBe(30_000)
+      expect(loadConfig({ ...env, NODE_ENV: 'development', SHADE_API_ROLE: role }).stopGraceMs, role).toBe(30_000)
+    }
+  })
+
+  it('takes SHADE_STOP_GRACE_MS for any role', () => {
+    expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_API_ROLE: 'admin', SHADE_STOP_GRACE_MS: '45000' }).stopGraceMs).toBe(45_000)
+    expect(loadConfig({ ...env, SHADE_API_ROLE: 'public', SHADE_STOP_GRACE_MS: '60000' }).stopGraceMs).toBe(60_000)
+  })
+
+  it('drains for 3 seconds in production and not at all elsewhere, unless SHADE_DRAIN_DELAY_MS says', () => {
+    expect(loadConfig({ ...env, NODE_ENV: 'production' }).drainDelayMs).toBe(3000)
+    expect(loadConfig({ ...env, NODE_ENV: 'development' }).drainDelayMs).toBe(0)
+    expect(loadConfig(env).drainDelayMs).toBe(0)
+    expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_DRAIN_DELAY_MS: '0' }).drainDelayMs).toBe(0)
+    expect(loadConfig({ ...env, SHADE_DRAIN_DELAY_MS: '5000' }).drainDelayMs).toBe(5000)
+  })
+
+  it('refuses a drain delay that is negative, above a minute or not a whole number', () => {
+    for (const bad of ['-1', '60001', '1.5', 'soon']) {
+      expect(refusal({ ...env, SHADE_DRAIN_DELAY_MS: bad })[0], bad).toMatch(/^\[config\] SHADE_DRAIN_DELAY_MS: /)
+    }
+  })
+})
+
 describe('the metrics endpoint\'s settings (decision 0018 point 11.4)', () => {
   const redis = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
 

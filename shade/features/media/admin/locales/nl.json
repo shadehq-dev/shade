@@ -106,6 +106,7 @@
     },
     "upload": {
       "failed": "{name} uploaden mislukt",
+      "serverRestarted": "De server is herstart tijdens het uploaden. Probeer het opnieuw.",
       "uploadedOne": "{name} geüpload",
       "uploadedMany": "{count} bestanden geüpload",
       "altReminder": "Voeg alt-tekst toe voordat je pagina's publiceert die ze gebruiken."

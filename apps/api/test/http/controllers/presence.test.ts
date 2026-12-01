@@ -3,8 +3,8 @@ import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../../shade/tes
 import { createCustomRole, createEntry, createTeamMember } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { createApp } from '../../../src/bootstrap/app.ts'
-import { testApp } from '../../testing/app.ts'
+import { createApp } from '../../../src/bootstrap/app.ts'
+import { testApp, testRuntimeOn } from '../../testing/app.ts'
 import { signInTeam, systemContext } from '../../testing/auth.ts'
 import { JSON_HEADERS as json } from '../../testing/http.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'
@@ -92,6 +92,19 @@ describe('who else has an entry open, over the API', () => {
     expect((await send(two, path(), { method: 'DELETE', headers: as('bram') })).status).toBe(204)
     expect(last((await until(reader, 'presence')).text, 'presence')).toEqual({ others: [] })
     await reader.cancel()
+  })
+
+  it('takes streams during the drain and refuses them, marked, once the listener has closed', async () => {
+    const runtime = testRuntimeOn(test.db, { env: { SHADE_API_URL: ADMIN }, plugins: 'none', frontendOrigins: [], adminFrames: [], teamAuth: ADMIN, redis: redis.connect('three') })
+    const draining = createApp(runtime)
+    runtime.lifecycle.stopping = true
+    const during = await send(draining, path(), { headers: { ...as('anna'), accept: 'text/event-stream' } })
+    expect(during.status).toBe(200)
+    await during.body!.cancel()
+    runtime.lifecycle.closed = true
+    const after = await send(draining, path(), { headers: { ...as('anna'), accept: 'text/event-stream' } })
+    expect(after.status).toBe(503)
+    expect(after.headers.get('x-shade-unready')).toBe('stopping')
   })
 
   it('ends the stream once its session has ended', async () => {

@@ -4,7 +4,7 @@ import { streamSSE } from 'hono/streaming'
 import type { AppEnv, Ctx } from '../env.ts'
 import { param } from '../input.ts'
 import { LIMITS } from '../limits.ts'
-import { REALTIME_PING_MS, streamLifetime, wantsRealtimeUpdates } from '../realtime.ts'
+import { REALTIME_PING_MS, reconnectRetryMs, refuseWhileClosed, streamLifetime, wantsRealtimeUpdates } from '../realtime.ts'
 import { contextFromSession } from '../middleware/auth.ts'
 import { applyRateLimit } from '../middleware/protection.ts'
 
@@ -62,6 +62,7 @@ export async function leave(c: Ctx) {
 }
 
 async function presenceStream(c: Ctx, slug: string, id: string, first: PresentMember[]): Promise<Response> {
+  refuseWhileClosed(c)
   const member = c.var.ctx.actor!.id
   // The slot is taken before anything is awaited, so opens that come together are counted together.
   const open = openStreams.get(member) ?? 0
@@ -99,7 +100,7 @@ async function presenceStream(c: Ctx, slug: string, id: string, first: PresentMe
       await streamLifetime((listener) => {
         end = listener
         stream.onAbort(listener)
-      }, () => stream.writeSSE({ event: 'reconnect', data: '{}', retry: 500 }))
+      }, () => stream.writeSSE({ event: 'reconnect', data: '{}', retry: reconnectRetryMs() }), { closed: () => c.var.runtime.lifecycle.closed })
     } finally {
       clearInterval(pings)
       clearInterval(checks)

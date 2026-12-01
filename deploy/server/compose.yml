@@ -125,6 +125,8 @@ services:
 
   admin:
     <<: *api
+    # The drain delay (3 s) and the admin's deadline (120 s, for uploads), with a margin.
+    stop_grace_period: 130s
     environment:
       SHADE_ENV_FILE: /run/shade/shade.env
       SHADE_API_ROLE: admin

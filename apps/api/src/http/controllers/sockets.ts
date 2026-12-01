@@ -1,3 +1,4 @@
+import { UNREADY_HEADER } from '../../bootstrap/lifecycle.ts'
 import { baseContext } from '../context.ts'
 import { bindRequestAccount, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, REALTIME_TOPIC, routeAuthKind, ACCOUNT_ROUTE_IP_LIMIT, type PluginAccount } from '@shadestack/core/plugins'
@@ -72,7 +73,11 @@ async function fromOurFrontend(c: Context<AppEnv>): Promise<boolean> {
 export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Promise<Response> {
   const { runtime } = c.var
   c.set('pluginAnswer', { auth: null, method: null })
-  if (runtime.lifecycle.stopping) throw serviceUnavailable({ key: 'api.errors.realtimeUnavailable' }, 'Two-way connections are not available just now')
+  if (runtime.lifecycle.stopping) {
+    // Nothing was done, so a proxy may try another container (bootstrap/lifecycle.ts).
+    c.header(UNREADY_HEADER, 'stopping')
+    throw serviceUnavailable({ key: 'api.errors.realtimeUnavailable' }, 'Two-way connections are not available just now')
+  }
   const name = c.req.param('name') ?? ''
   const unknown = () => notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   const plugin = installedPlugins().find(candidate => candidate.name === name)

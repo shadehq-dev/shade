@@ -1,5 +1,6 @@
 import type { Ref } from 'vue'
 import { PRESENCE_HEARTBEAT_MS, type PresentMember } from '../../shared/presence.ts'
+import { openPresenceStream } from '../utils/presence-stream.ts'
 
 /*
  * Who else has the entry open, for the entry editor (decision 0014 point 11). While the editor has an entry open, and
@@ -19,18 +20,19 @@ export function useEntryPresence(slug: string, entryId: Ref<string | null>) {
   function start(id: string) {
     const path = pathOf(id)
     let stopped = false
-    const source = new EventSource(path)
-    source.addEventListener('presence', (event) => {
-      others.value = (JSON.parse((event as MessageEvent<string>).data) as { others: PresentMember[] }).others
-    })
-    source.addEventListener('saved', (event) => {
-      savedBy.value = (JSON.parse((event as MessageEvent<string>).data) as { by: string | null }).by
+    const closeStream = openPresenceStream(path, {
+      presence: (event) => {
+        others.value = (JSON.parse(event.data) as { others: PresentMember[] }).others
+      },
+      saved: (event) => {
+        savedBy.value = (JSON.parse(event.data) as { by: string | null }).by
+      }
     })
     const end = () => {
       if (stopped) return
       stopped = true
       clearInterval(timer)
-      source.close()
+      closeStream()
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', leave)
       others.value = []

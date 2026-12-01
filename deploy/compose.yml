@@ -40,7 +40,7 @@
 #   answer, the image's migrations are applied and the container is not stopping; `/health/live` only says the process
 #   runs). `public` and `worker` start once the admin, which migrates, is healthy; on a host that starts them
 #   differently they wait for the migrations themselves (SHADE_MIGRATION_WAIT_MS, 5 minutes). Every service gets a stop
-#   grace over SHADE_STOP_GRACE_MS. One compose resource restarts in a few seconds on update; rolling updates need
+#   grace over SHADE_DRAIN_DELAY_MS plus SHADE_STOP_GRACE_MS. One compose resource restarts in a few seconds on update; rolling updates need
 #   more than one `public` container behind the proxy, or separate resources per role (decision 0004 point 13.5).
 #
 # The image is SHADE's one image (apps/api/Dockerfile, decision 0004): set SHADE_IMAGE to the version to run. Without
@@ -62,8 +62,9 @@ x-api: &api
   mem_limit: 512m
   cpus: 1
   pids_limit: 256
-  # A stopping container turns /health to 503, finishes its requests and background work within SHADE_STOP_GRACE_MS (30
-  # seconds by default; decision 0004 point 13), then exits. The grace is a little over that. Raise both together.
+  # A stopping container turns /health to 503, keeps serving for SHADE_DRAIN_DELAY_MS (3 seconds), then finishes its
+  # requests and background work within SHADE_STOP_GRACE_MS (30 seconds; 120 on admin, which takes uploads; decision
+  # 0004 point 13), then exits. The grace is a little over both together (40 seconds; admin 130). Raise them together.
   stop_grace_period: 40s
   depends_on:
     secrets:
@@ -213,6 +214,8 @@ services:
 
   admin:
     <<: *api
+    # 3 s of drain delay and the admin's 120 s deadline, with a margin.
+    stop_grace_period: 130s
     environment:
       SHADE_API_ROLE: admin
       # The instance's secrets (see the top of this file): an address without a password takes its generated one.

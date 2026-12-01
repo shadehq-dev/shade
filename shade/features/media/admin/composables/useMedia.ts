@@ -40,7 +40,7 @@ export function useMedia() {
         const [item] = await $fetch<Media[]>('/api/media', { method: 'POST', body })
         if (item) created.push(item)
       } catch (error) {
-        toast.add({ title: t('media.upload.failed', { name: file.name }), description: apiErrorMessage(error), color: 'error' })
+        toast.add({ title: t('media.upload.failed', { name: file.name }), description: isServerGone(error) ? t('media.upload.serverRestarted') : apiErrorMessage(error), color: 'error' })
       }
     }
     remember(created)
