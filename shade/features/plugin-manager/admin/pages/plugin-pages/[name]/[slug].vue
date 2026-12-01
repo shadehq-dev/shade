@@ -26,7 +26,6 @@ const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
 /** Someone else saved this page since it was loaded (the concurrency pass): saving waits for a reload. */
 const changedMeanwhile = ref(false)
-provideFieldContext(issues, values)
 
 async function save() {
   if (changedMeanwhile.value) return
@@ -72,23 +71,17 @@ async function reload() {
       <ListError v-if="error" :error="error" @retry="refresh()" />
       <form
         v-else-if="page"
-        class="mx-auto flex w-full max-w-2xl flex-col gap-4"
+        class="flex w-full flex-col gap-4"
         data-testid="plugin-page"
         @submit.prevent="save"
       >
-        <p v-if="page.description" class="text-sm">
+        <p v-if="page.description" class="reading-measure text-sm">
           {{ text(page.description) }}
         </p>
-        <p class="text-xs text-muted">
+        <p class="reading-measure text-xs text-muted">
           {{ t('pluginManager.untrusted.page.note', { plugin: page.plugin }) }}
         </p>
-        <FieldRenderer
-          v-for="field in fields"
-          :key="field.name"
-          :field="field"
-          :model-value="values[field.name]"
-          @update:model-value="values = { ...values, [field.name]: $event }"
-        />
+        <FieldForm v-model="values" :fields="fields" :issues="issues" />
         <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="plugin-page-changed" @reload="reload" />
         <UButton
           type="submit"

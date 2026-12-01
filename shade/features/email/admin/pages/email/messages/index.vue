@@ -28,7 +28,7 @@ const editedIn = (item: EmailTemplateView) => item.order.filter(language => item
     </template>
 
     <template #body>
-      <AdminPage width="narrow" :intro="t('email.messages.intro')">
+      <AdminPage :intro="t('email.messages.intro')">
         <ListError v-if="error" :error="error" @retry="refresh()" />
         <template v-else>
           <section

@@ -36,10 +36,11 @@ function update(name: string, value: unknown) {
 </script>
 
 <template>
-  <fieldset :disabled="disabled" class="flex flex-col gap-4">
+  <fieldset :disabled="disabled" class="form-grid">
     <FieldRenderer
       v-for="field in fields.filter(candidate => access[candidate.name] !== 'hidden' && fieldShown(candidate, modelValue))"
       :key="field.name"
+      :class="fieldRowClass(field.kind)"
       :field="field"
       :read-only="access[field.name] === 'read'"
       :model-value="modelValue[field.name]"

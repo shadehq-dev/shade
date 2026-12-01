@@ -127,10 +127,10 @@ async function reset() {
     </template>
 
     <template #body>
-      <AdminPage v-if="layoutError && !layout" width="wide">
+      <AdminPage v-if="layoutError && !layout">
         <ListError :error="layoutError" @retry="refresh()" />
       </AdminPage>
-      <AdminPage v-else width="wide">
+      <AdminPage v-else>
         <template v-if="customizing">
           <p class="text-sm text-muted">
             {{ t('app.dashboard.customize.intro') }}

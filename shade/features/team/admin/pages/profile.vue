@@ -69,116 +69,118 @@ const { busy: saving, run: onChangePassword } = useApiAction(async (event: FormS
     </template>
 
     <template #body>
-      <AdminPage width="narrow">
-        <UPageCard :title="t('team.account.profile')" variant="subtle">
-          <UForm
-            :validate-on="['input', 'change']"
-            :schema="UpdateOwnProfileInput"
-            :state="profile"
-            class="flex flex-col gap-4"
-            @submit="onSaveName"
-          >
-            <UFormField :label="t('team.fields.name')" name="name" required>
-              <UInput v-model="profile.name" class="w-full" autocomplete="name" />
-            </UFormField>
-            <UButton
-              type="submit"
-              :label="t('team.account.saveName')"
-              class="w-fit"
-              :loading="savingName"
-              :disabled="profile.name === teamMember?.name"
-            />
-          </UForm>
-          <dl class="mt-4 grid grid-cols-[8rem_1fr] gap-2 text-sm">
-            <dt class="text-muted">
-              {{ t('team.fields.email') }}
-            </dt>
-            <dd>{{ teamMember?.email }}</dd>
-            <dt class="text-muted">
-              {{ t('team.fields.role') }}
-            </dt>
-            <dd class="capitalize">
-              {{ teamMember?.role ? t(`team.roles.${teamMember.role}`) : '' }}
-            </dd>
-          </dl>
-        </UPageCard>
-
-        <UPageCard :title="t('team.account.changeEmail')" :description="t('team.account.changeEmailHelp')" variant="subtle">
-          <UForm
-            :validate-on="['input', 'change']"
-            :schema="RequestEmailChangeInput"
-            :state="emailChange"
-            class="flex flex-col gap-4"
-            @submit="onChangeEmail"
-          >
-            <UFormField
-              :label="t('team.account.newEmail')"
-              name="email"
-              required
-              :error="emailErrors.email"
+      <AdminPage>
+        <AdminFormGrid>
+          <UPageCard :title="t('team.account.profile')" variant="subtle">
+            <UForm
+              :validate-on="['input', 'change']"
+              :schema="UpdateOwnProfileInput"
+              :state="profile"
+              class="flex flex-col gap-4"
+              @submit="onSaveName"
             >
-              <UInput
-                v-model="emailChange.email"
-                type="email"
-                autocomplete="email"
-                class="w-full"
+              <UFormField :label="t('team.fields.name')" name="name" required>
+                <UInput v-model="profile.name" class="w-full" autocomplete="name" />
+              </UFormField>
+              <UButton
+                type="submit"
+                :label="t('team.account.saveName')"
+                class="w-fit"
+                :loading="savingName"
+                :disabled="profile.name === teamMember?.name"
               />
-            </UFormField>
-            <UFormField
-              :label="t('team.fields.currentPassword')"
-              name="currentPassword"
-              required
-              :error="emailErrors.currentPassword"
-            >
-              <UInput
-                v-model="emailChange.currentPassword"
-                type="password"
-                autocomplete="current-password"
-                class="w-full"
-              />
-            </UFormField>
-            <UButton
-              type="submit"
-              :label="t('team.account.sendEmailLink')"
-              class="w-fit"
-              :loading="sendingEmail"
-            />
-          </UForm>
-        </UPageCard>
+            </UForm>
+            <dl class="mt-4 grid grid-cols-[8rem_1fr] gap-2 text-sm">
+              <dt class="text-muted">
+                {{ t('team.fields.email') }}
+              </dt>
+              <dd>{{ teamMember?.email }}</dd>
+              <dt class="text-muted">
+                {{ t('team.fields.role') }}
+              </dt>
+              <dd class="capitalize">
+                {{ teamMember?.role ? t(`team.roles.${teamMember.role}`) : '' }}
+              </dd>
+            </dl>
+          </UPageCard>
 
-        <UPageCard :title="t('team.fields.password')" :description="t('team.account.passwordHelp')" variant="subtle">
-          <UForm
-            ref="form"
-            :validate-on="['input', 'change']"
-            :schema="ChangePasswordInput"
-            :state="password"
-            class="flex flex-col gap-4"
-            @submit="onChangePassword"
-          >
-            <UFormField :label="t('team.fields.currentPassword')" name="currentPassword" required>
-              <UInput
-                v-model="password.currentPassword"
-                type="password"
-                autocomplete="current-password"
-                class="w-full"
+          <UPageCard :title="t('team.account.changeEmail')" :description="t('team.account.changeEmailHelp')" variant="subtle">
+            <UForm
+              :validate-on="['input', 'change']"
+              :schema="RequestEmailChangeInput"
+              :state="emailChange"
+              class="flex flex-col gap-4"
+              @submit="onChangeEmail"
+            >
+              <UFormField
+                :label="t('team.account.newEmail')"
+                name="email"
+                required
+                :error="emailErrors.email"
+              >
+                <UInput
+                  v-model="emailChange.email"
+                  type="email"
+                  autocomplete="email"
+                  class="w-full"
+                />
+              </UFormField>
+              <UFormField
+                :label="t('team.fields.currentPassword')"
+                name="currentPassword"
+                required
+                :error="emailErrors.currentPassword"
+              >
+                <UInput
+                  v-model="emailChange.currentPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  class="w-full"
+                />
+              </UFormField>
+              <UButton
+                type="submit"
+                :label="t('team.account.sendEmailLink')"
+                class="w-fit"
+                :loading="sendingEmail"
               />
-            </UFormField>
-            <UFormField :label="t('team.fields.newPassword')" name="newPassword" required>
-              <UInput
-                v-model="password.newPassword"
-                type="password"
-                autocomplete="new-password"
-                class="w-full"
+            </UForm>
+          </UPageCard>
+
+          <UPageCard :title="t('team.fields.password')" :description="t('team.account.passwordHelp')" variant="subtle">
+            <UForm
+              ref="form"
+              :validate-on="['input', 'change']"
+              :schema="ChangePasswordInput"
+              :state="password"
+              class="flex flex-col gap-4"
+              @submit="onChangePassword"
+            >
+              <UFormField :label="t('team.fields.currentPassword')" name="currentPassword" required>
+                <UInput
+                  v-model="password.currentPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  class="w-full"
+                />
+              </UFormField>
+              <UFormField :label="t('team.fields.newPassword')" name="newPassword" required>
+                <UInput
+                  v-model="password.newPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  class="w-full"
+                />
+              </UFormField>
+              <UButton
+                type="submit"
+                :label="t('team.account.changePassword')"
+                class="w-fit"
+                :loading="saving"
               />
-            </UFormField>
-            <UButton
-              type="submit"
-              :label="t('team.account.changePassword')"
-              class="w-fit"
-              :loading="saving"
-            />
-          </UForm>
-        </UPageCard>
+            </UForm>
+          </UPageCard>
+        </AdminFormGrid>
 
         <UAlert
           v-if="newOwner"

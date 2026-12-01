@@ -595,8 +595,8 @@ watch([headerWidth, buttonsWidth, title], async () => {
 
     <template #body>
       <!-- With plugins' panels for this collection (decision 0012), they go beside the form on a wide editor. -->
-      <div :class="panels.length && entry && !isNew ? 'mx-auto flex w-full max-w-6xl flex-col gap-6 xl:flex-row xl:items-start' : 'contents'">
-        <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
+      <div :class="panels.length && entry && !isNew ? 'flex w-full flex-col gap-6 xl:flex-row xl:items-start' : 'contents'">
+        <div class="flex w-full min-w-0 flex-col gap-4 xl:flex-1">
           <!-- Core features' parts above the form (presence's notice that another member saved). -->
           <template v-for="(part, index) in editorParts" :key="`body-${index}`">
             <component

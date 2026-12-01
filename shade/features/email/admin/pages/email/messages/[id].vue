@@ -148,7 +148,7 @@ async function reload() {
     </template>
 
     <template #body>
-      <AdminPage width="narrow">
+      <AdminPage>
         <ListError v-if="error" :error="error" @retry="refresh()" />
         <ListEmpty v-else-if="!template" icon="i-lucide-mail-x" :title="t('email.errors.templateNotFound')" />
         <template v-else>
@@ -172,100 +172,102 @@ async function reload() {
             {{ t('email.messages.fixFirst', { languages: invalidIn.map(code => nameOf(code)).join(', ') }) }}
           </p>
 
-          <UPageCard variant="subtle">
-            <div class="flex flex-col gap-4">
-              <div class="flex items-center gap-2 text-sm">
-                <UBadge
-                  :color="shown?.edited ? 'primary' : 'neutral'"
-                  variant="subtle"
-                  :label="shown?.edited ? t('email.messages.edited') : t('email.messages.default')"
-                  data-testid="email-message-state"
-                />
-              </div>
-              <UFormField :label="t('email.messages.subject')" :error="issueText('subject')">
-                <UInput
-                  :ref="fields.subject"
-                  v-model="current.subject"
-                  class="w-full"
-                  maxlength="200"
-                  @blur="remember('subject', $event)"
-                />
-              </UFormField>
-              <UFormField :label="t('email.messages.body')" :help="t('email.messages.bodyHelp')" :error="issueText('body')">
-                <UTextarea
-                  :ref="fields.body"
-                  v-model="current.body"
-                  class="w-full font-mono"
-                  :rows="12"
-                  autoresize
-                  maxlength="10000"
-                  @blur="remember('body', $event)"
-                />
-              </UFormField>
+          <AdminFormGrid>
+            <UPageCard variant="subtle">
+              <div class="flex flex-col gap-4">
+                <div class="flex items-center gap-2 text-sm">
+                  <UBadge
+                    :color="shown?.edited ? 'primary' : 'neutral'"
+                    variant="subtle"
+                    :label="shown?.edited ? t('email.messages.edited') : t('email.messages.default')"
+                    data-testid="email-message-state"
+                  />
+                </div>
+                <UFormField :label="t('email.messages.subject')" :error="issueText('subject')">
+                  <UInput
+                    :ref="fields.subject"
+                    v-model="current.subject"
+                    class="w-full"
+                    maxlength="200"
+                    @blur="remember('subject', $event)"
+                  />
+                </UFormField>
+                <UFormField :label="t('email.messages.body')" :help="t('email.messages.bodyHelp')" :error="issueText('body')">
+                  <UTextarea
+                    :ref="fields.body"
+                    v-model="current.body"
+                    class="w-full font-mono"
+                    :rows="12"
+                    autoresize
+                    maxlength="10000"
+                    @blur="remember('body', $event)"
+                  />
+                </UFormField>
 
-              <section class="flex flex-col gap-2" data-testid="email-message-placeholders">
-                <h3 id="email-placeholders" class="text-sm font-medium text-highlighted">
-                  {{ t('email.messages.placeholders') }}
-                </h3>
-                <p class="text-xs text-muted">
-                  {{ t('email.messages.placeholdersHelp') }}
+                <section class="flex flex-col gap-2" data-testid="email-message-placeholders">
+                  <h3 id="email-placeholders" class="text-sm font-medium text-highlighted">
+                    {{ t('email.messages.placeholders') }}
+                  </h3>
+                  <p class="text-xs text-muted">
+                    {{ t('email.messages.placeholdersHelp') }}
+                  </p>
+                  <ul class="flex flex-col gap-1" aria-labelledby="email-placeholders">
+                    <li v-for="placeholder in template.placeholders" :key="placeholder.name" class="flex flex-wrap items-center gap-2 text-sm">
+                      <UButton
+                        :label="`{${placeholder.name}}`"
+                        size="xs"
+                        color="neutral"
+                        variant="outline"
+                        class="font-mono"
+                        :aria-label="t('email.messages.insert', { name: placeholder.name })"
+                        @click="insert(placeholder.name)"
+                      />
+                      <span>{{ t(`email.messages.placeholderNames.${placeholder.name}`) }}</span>
+                      <UBadge
+                        v-if="placeholder.required"
+                        color="warning"
+                        variant="subtle"
+                        size="sm"
+                        :label="t('email.messages.required')"
+                      />
+                    </li>
+                  </ul>
+                </section>
+
+                <div class="flex flex-wrap gap-2">
+                  <UButton
+                    :label="t('email.messages.sendTest')"
+                    color="neutral"
+                    variant="outline"
+                    icon="i-lucide-send"
+                    :loading="testing"
+                    :disabled="issues.length > 0"
+                    @click="sendTest"
+                  />
+                  <UButton
+                    v-if="shown?.edited"
+                    :label="t('email.messages.reset')"
+                    color="neutral"
+                    variant="ghost"
+                    icon="i-lucide-rotate-ccw"
+                    :loading="resetting"
+                    :disabled="changedMeanwhile"
+                    @click="resetToDefault"
+                  />
+                </div>
+              </div>
+            </UPageCard>
+
+            <UPageCard :title="t('email.messages.preview')" :description="t('email.messages.previewHelp')" variant="subtle">
+              <div v-if="preview" class="flex flex-col gap-2 text-sm" data-testid="email-message-preview">
+                <p>
+                  <span class="text-muted">{{ t('email.messages.subject') }}:</span>
+                  <span class="font-medium text-highlighted" data-testid="email-message-preview-subject">{{ preview.subject }}</span>
                 </p>
-                <ul class="flex flex-col gap-1" aria-labelledby="email-placeholders">
-                  <li v-for="placeholder in template.placeholders" :key="placeholder.name" class="flex flex-wrap items-center gap-2 text-sm">
-                    <UButton
-                      :label="`{${placeholder.name}}`"
-                      size="xs"
-                      color="neutral"
-                      variant="outline"
-                      class="font-mono"
-                      :aria-label="t('email.messages.insert', { name: placeholder.name })"
-                      @click="insert(placeholder.name)"
-                    />
-                    <span>{{ t(`email.messages.placeholderNames.${placeholder.name}`) }}</span>
-                    <UBadge
-                      v-if="placeholder.required"
-                      color="warning"
-                      variant="subtle"
-                      size="sm"
-                      :label="t('email.messages.required')"
-                    />
-                  </li>
-                </ul>
-              </section>
-
-              <div class="flex flex-wrap gap-2">
-                <UButton
-                  :label="t('email.messages.sendTest')"
-                  color="neutral"
-                  variant="outline"
-                  icon="i-lucide-send"
-                  :loading="testing"
-                  :disabled="issues.length > 0"
-                  @click="sendTest"
-                />
-                <UButton
-                  v-if="shown?.edited"
-                  :label="t('email.messages.reset')"
-                  color="neutral"
-                  variant="ghost"
-                  icon="i-lucide-rotate-ccw"
-                  :loading="resetting"
-                  :disabled="changedMeanwhile"
-                  @click="resetToDefault"
-                />
+                <pre class="font-sans whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid="email-message-preview-body">{{ preview.body }}</pre>
               </div>
-            </div>
-          </UPageCard>
-
-          <UPageCard :title="t('email.messages.preview')" :description="t('email.messages.previewHelp')" variant="subtle">
-            <div v-if="preview" class="flex flex-col gap-2 text-sm" data-testid="email-message-preview">
-              <p>
-                <span class="text-muted">{{ t('email.messages.subject') }}:</span>
-                <span class="font-medium text-highlighted" data-testid="email-message-preview-subject">{{ preview.subject }}</span>
-              </p>
-              <pre class="font-sans whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid="email-message-preview-body">{{ preview.body }}</pre>
-            </div>
-          </UPageCard>
+            </UPageCard>
+          </AdminFormGrid>
         </template>
       </AdminPage>
     </template>

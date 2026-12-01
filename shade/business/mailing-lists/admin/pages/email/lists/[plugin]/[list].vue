@@ -66,7 +66,7 @@ const columns = computed<TableColumn<BulkSubscriberView>[]>(() => [
     </template>
 
     <template #body>
-      <AdminPage width="wide">
+      <AdminPage>
         <PageHeader :title="list" :lead="t('mailingLists.ofPlugin', { plugin })">
           <template #actions>
             <USelect
