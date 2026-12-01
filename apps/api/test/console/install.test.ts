@@ -129,8 +129,10 @@ describe('shade update\'s files', () => {
     writeFileSync(join(dir, 'compose.yml'), 'old')
     expect(run('--refresh', '--image', 'ghcr.io/shadehq-dev/shade:0.2.0')).toBe(0)
     expect(read('compose.yml')).toBe(readFileSync(join(deployDir, 'compose.yml'), 'utf8'))
-    expect(parseEnv(read('.env')).SHADE_IMAGE).toBe('ghcr.io/shadehq-dev/shade:0.2.0')
-    expect(parseEnv(read('.env')).SHADE_ADMIN_DOMAIN).toBe('admin.example.com')
+    // `.env` keeps naming the running image until `shade update` has succeeded and moves `.env.new` over it.
+    expect(parseEnv(read('.env')).SHADE_IMAGE).toBe(IMAGE)
+    expect(parseEnv(read('.env.new')).SHADE_IMAGE).toBe('ghcr.io/shadehq-dev/shade:0.2.0')
+    expect(parseEnv(read('.env.new')).SHADE_ADMIN_DOMAIN).toBe('admin.example.com')
     expect(read('caddy/Caddyfile.new')).toContain(LETS_ENCRYPT_STAGING)
     expect(read('shade.env')).toBe(env)
   })

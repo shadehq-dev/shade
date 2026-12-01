@@ -106,10 +106,14 @@ export function secretsCheck(env: NodeJS.ProcessEnv, sources: readonly SecretSou
  * from the server (`POST /api/backups/kept-copy`, an admin signed in themselves). A warning until someone does, and
  * again once either secret changes.
  */
-export function keptCopyCheck(state: DatabaseState | Error): DoctorCheck {
+export function keptCopyCheck(state: DatabaseState | Error, role: string | undefined = process.env.SHADE_API_ROLE): DoctorCheck {
   if (state instanceof Error) return check('kept-copy', 'warning', `Cannot tell whether the owner confirmed a copy of APP_SECRET and SHADE_BACKUP_KEY: ${state.message}`)
   const copy = state.keptCopy
-  if (copy && !copy.known) return check('kept-copy', 'ok', 'Not checked in this container, which holds no backup key: run the doctor in the admin container.')
+  if (copy && !copy.known) {
+    // Only the public role is built without the backup key; anywhere else the key is missing from the environment itself.
+    if (role === 'public') return check('kept-copy', 'ok', 'Not checked in this container, which holds no backup key: run the doctor in the admin container.')
+    return check('kept-copy', 'ok', 'Not checked: this container environment holds no APP_SECRET or SHADE_BACKUP_KEY to check a kept copy of (see the secrets check).')
+  }
   if (copy?.confirmed) return check('kept-copy', 'ok', `The owner confirmed on ${copy.confirmedAt} that a copy of APP_SECRET and SHADE_BACKUP_KEY is kept apart from this server.`)
   return check('kept-copy', 'warning', 'Not confirmed: nobody has confirmed that a copy of APP_SECRET and SHADE_BACKUP_KEY, as they are now, is kept apart from this server. Without them a backup restored elsewhere opens neither its files nor its sealed values. An admin confirms it, signed in themselves (POST /api/backups/kept-copy).')
 }

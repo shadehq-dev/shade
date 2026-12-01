@@ -92,6 +92,15 @@ wait_healthy() {
   done
 }
 
+# Whether every container Docker publishes host port $2 ($1: tcp or udp) on is this server's own Caddy (compose service
+# caddy, started from SHADE_DIR). Another container's proxy (Coolify's, say) also shows as docker-proxy, so the socket alone
+# cannot tell. Succeeds when none publishes it either: the docker-proxy is then a leftover, which Docker removes.
+published_only_by_caddy() {
+  foreign=$(docker ps --format '{{.Label "com.docker.compose.project.working_dir"}}|{{.Label "com.docker.compose.service"}}|{{.Names}}|{{.Ports}}' 2>/dev/null \
+    | grep -E ":$2->[0-9]+/$1" | grep -v "^$SHADE_DIR|caddy|" || true)
+  [ -z "$foreign" ] || return 1
+}
+
 # What the server needs that Docker doesn't check: ports 80 and 443 (443 over UDP too, for HTTP/3), Docker at boot, a
 # firewall, gVisor for programs.
 host_checks() {
@@ -108,7 +117,9 @@ host_checks() {
       used=$(netstat "-l${flag}np" 2>/dev/null | awk -v p=":$port" '$4 ~ p"$"' | head -n 1)
     fi
     case $used in
-      ''|*docker-proxy*) ;;
+      '') ;;
+      *docker-proxy*)
+        published_only_by_caddy "$protocol" "$port" || fail "Port $port ($protocol) is published by another container ($(docker ps --format '{{.Names}} {{.Ports}}' | grep -E ":$port->[0-9]+/$protocol" | head -n 1)): stop it first; Caddy answers on 80 and 443, and on 443 over UDP for HTTP/3." ;;
       *) fail "Port $port ($protocol) is in use by another program ($used): stop it first; Caddy answers on 80 and 443, and on 443 over UDP for HTTP/3." ;;
     esac
   done
@@ -166,14 +177,26 @@ replace_script() {
   fi
 }
 
+# The ACME directory a Caddyfile names (its `acme_ca` line); empty when there is none.
+acme_of() { sed -n 's/^[[:space:]]*acme_ca[[:space:]][[:space:]]*//p' "$1" 2>/dev/null | head -n 1; }
+
 # Caddy reads the Caddyfile again, without dropping a connection, through its admin socket (a socket inside its
 # container, never a port). A container just created has started with the new file; the reload then changes nothing.
+# A reload keeps the certificates Caddy already holds in memory, though, so when the ACME directory changed (from
+# --staging to Let's Encrypt, say) Caddy is restarted instead and fetches its certificates from the new one. $1 and $2 are
+# the old and the new directory, $3 what to say to go back.
 reload_proxy() {
   compose ps --status running --services 2>/dev/null | grep -qx caddy || return 0
+  if [ "$1" != "$2" ]; then
+    say "Caddy's ACME directory changed ($1 to $2): restarting Caddy to fetch certificates from it..."
+    compose restart caddy >/dev/null || fail "Caddy did not restart (docker compose logs caddy, in $SHADE_DIR)$3"
+    wait_healthy caddy 60 || fail "Caddy did not start again (see above)$3"
+    return 0
+  fi
   tries=0
   until compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --address unix//run/caddy/admin.sock >/dev/null 2>&1; do
     tries=$((tries + 1))
-    [ "$tries" -lt 10 ] || fail "Caddy did not reload its Caddyfile (docker compose logs caddy, in $SHADE_DIR); go back with: shade update --image $current"
+    [ "$tries" -lt 10 ] || fail "Caddy did not reload its Caddyfile (docker compose logs caddy, in $SHADE_DIR)$3"
     sleep 1
   done
   say 'ok       Caddy reloaded its Caddyfile'
@@ -201,9 +224,12 @@ cmd_install() {
   host_checks "$programs"
   image=$(resolve_image "$image" install)
   mkdir -p -m 700 "$SHADE_DIR"
+  # A forced install writes the Caddyfile again under a running Caddy.
+  old_ca=$(acme_of "$SHADE_DIR/caddy/Caddyfile")
   run_installer "$image" "$@" || exit 1
   say 'Starting SHADE...'
   compose up -d
+  [ -z "$old_ca" ] || reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" ''
   for service in $(compose config --services); do
     wait_healthy "$service" 600 || fail "SHADE did not start: see above. Fix it, then run: cd $SHADE_DIR && docker compose up -d"
   done
@@ -239,6 +265,10 @@ cmd_update() {
   image=$(resolve_image "${image:-$current}" update)
   say "Updating from $current to $image."
   run_installer "$image" --refresh || exit 1
+  # The new .env is written beside the live one (.env.new) and moves over it once every container runs the new image, so
+  # .env always names what runs; until then the new image reaches Compose through the environment, which wins over .env.
+  SHADE_IMAGE=$image
+  export SHADE_IMAGE
   compose config --quiet || fail "The new compose file does not load (see above); go back with: shade update --image $current"
   # The images this release pins (Caddy, Postgres, Valkey), then those containers, recreated where they changed.
   others=''
@@ -253,10 +283,11 @@ cmd_update() {
     rm -f "$SHADE_DIR/caddy/Caddyfile.new"
     fail "The new Caddyfile does not load (see above; your own additions are in caddy/Caddyfile.local); the live one is untouched. Go back with: shade update --image $current"
   fi
+  old_ca=$(acme_of "$SHADE_DIR/caddy/Caddyfile")
   mv "$SHADE_DIR/caddy/Caddyfile.new" "$SHADE_DIR/caddy/Caddyfile"
   # shellcheck disable=SC2086
   compose up -d --no-deps $others
-  reload_proxy
+  reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" "; go back with: shade update --image $current"
   # SHADE's containers one at a time: the admin first (it migrates), each healthy before the next.
   if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
   for service in $order; do
@@ -267,6 +298,7 @@ Fix what its log says and run shade update again, or go back with: shade update 
 (a new image's migrations stay applied: its backup before migrating is in your backups, docs: Updating and backups)"
   done
   check_restarts
+  mv "$SHADE_DIR/.env.new" "$SHADE_DIR/.env"
   replace_script "$image"
   say "SHADE runs $image."
 }

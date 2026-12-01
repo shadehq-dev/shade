@@ -38,7 +38,10 @@ describe('the secrets check (decision 0004 point 17)', () => {
     expect(keptCopyCheck(upgrade)).toMatchObject({ status: 'warning' })
     expect(keptCopyCheck({ ...upgrade, keptCopy: { known: true, confirmed: true, confirmedAt: '2026-11-21T10:00:00.000Z' } })).toMatchObject({ status: 'ok' })
     // The public container holds no backup key: it cannot tell, and says where to look.
-    expect(keptCopyCheck({ ...upgrade, keptCopy: { known: false, confirmed: false, confirmedAt: null } })).toMatchObject({ status: 'ok', message: expect.stringContaining('run the doctor in the admin container') })
+    const unknown = { ...upgrade, keptCopy: { known: false, confirmed: false, confirmedAt: null } }
+    expect(keptCopyCheck(unknown, 'public')).toMatchObject({ status: 'ok', message: expect.stringContaining('run the doctor in the admin container') })
+    // Where it already runs in the admin (or any other role), it does not send you there.
+    for (const role of ['admin', 'worker', 'all', undefined]) expect(keptCopyCheck(unknown, role).message, String(role)).not.toContain('admin container')
     expect(keptCopyCheck(new Error('no database'))).toMatchObject({ status: 'warning', message: expect.stringContaining('no database') })
   })
 
