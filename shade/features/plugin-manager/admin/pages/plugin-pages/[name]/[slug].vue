@@ -26,7 +26,6 @@ const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
 /** Someone else saved this page since it was loaded (the concurrency pass): saving waits for a reload. */
 const changedMeanwhile = ref(false)
-provideFieldContext(issues, values)
 
 async function save() {
   if (changedMeanwhile.value) return
@@ -82,15 +81,7 @@ async function reload() {
         <p class="reading-measure text-xs text-muted">
           {{ t('pluginManager.untrusted.page.note', { plugin: page.plugin }) }}
         </p>
-        <AdminFormGrid>
-          <FieldRenderer
-            v-for="field in fields"
-            :key="field.name"
-            :field="field"
-            :model-value="values[field.name]"
-            @update:model-value="values = { ...values, [field.name]: $event }"
-          />
-        </AdminFormGrid>
+        <FieldForm v-model="values" :fields="fields" :issues="issues" />
         <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="plugin-page-changed" @reload="reload" />
         <UButton
           type="submit"

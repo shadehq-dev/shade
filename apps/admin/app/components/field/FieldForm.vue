@@ -30,9 +30,6 @@ const emit = defineEmits<{
 
 provideFieldContext(toRef(props, 'issues'), toRef(props, 'modelValue'), props.issuePrefix, toRef(props, 'translating'), toRef(props, 'published'))
 
-// Fields that need the row to themselves; the others flow into columns (decision 0012 point 12).
-const WIDE_KINDS: ReadonlySet<string> = new Set(['richtext', 'textarea', 'json', 'repeater', 'group'])
-
 function update(name: string, value: unknown) {
   emit('update:modelValue', { ...props.modelValue, [name]: value })
 }
@@ -43,7 +40,7 @@ function update(name: string, value: unknown) {
     <FieldRenderer
       v-for="field in fields.filter(candidate => access[candidate.name] !== 'hidden' && fieldShown(candidate, modelValue))"
       :key="field.name"
-      :class="{ 'form-grid-wide': WIDE_KINDS.has(field.kind) }"
+      :class="fieldRowClass(field.kind)"
       :field="field"
       :read-only="access[field.name] === 'read'"
       :model-value="modelValue[field.name]"

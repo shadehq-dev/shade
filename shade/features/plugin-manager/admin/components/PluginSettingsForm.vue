@@ -72,7 +72,7 @@ async function save() {
 </script>
 
 <template>
-  <UPageCard variant="subtle">
+  <UPageCard variant="subtle" class="form-grid-wide">
     <form class="flex flex-col gap-4" data-testid="plugin-settings-form" @submit.prevent="save">
       <section
         v-for="section in sections"
@@ -83,40 +83,43 @@ async function save() {
         <h3 v-if="section.title" class="border-b border-default pb-1 text-sm font-semibold text-highlighted">
           {{ section.title }}
         </h3>
-        <template v-for="field in section.fields" :key="field.name">
-          <UFormField
-            v-if="secretNames.has(field.name)"
-            :name="field.name"
-            :label="field.label"
-            :required="field.required"
-            :help="secrets[field.name] === null ? t('pluginManager.settings.secretRemoved') : settings.secrets[field.name] ? t('pluginManager.settings.secretSaved') : field.help"
-            :error="issues.find(issue => issue.path === field.name)?.message"
-          >
-            <div class="flex gap-2">
-              <UInput
-                :model-value="secrets[field.name] ?? ''"
-                type="password"
-                autocomplete="off"
-                class="flex-1"
-                :placeholder="settings.secrets[field.name] && secrets[field.name] !== null ? '••••••••' : ''"
-                @update:model-value="secrets = { ...secrets, [field.name]: String($event) }"
-              />
-              <UButton
-                v-if="settings.secrets[field.name] && secrets[field.name] !== null"
-                color="neutral"
-                variant="outline"
-                :label="t('common.actions.remove')"
-                @click="secrets = { ...secrets, [field.name]: null }"
-              />
-            </div>
-          </UFormField>
-          <FieldRenderer
-            v-else
-            :field="field"
-            :model-value="values[field.name]"
-            @update:model-value="values = { ...values, [field.name]: $event }"
-          />
-        </template>
+        <div class="form-grid">
+          <template v-for="field in section.fields" :key="field.name">
+            <UFormField
+              v-if="secretNames.has(field.name)"
+              :name="field.name"
+              :label="field.label"
+              :required="field.required"
+              :help="secrets[field.name] === null ? t('pluginManager.settings.secretRemoved') : settings.secrets[field.name] ? t('pluginManager.settings.secretSaved') : field.help"
+              :error="issues.find(issue => issue.path === field.name)?.message"
+            >
+              <div class="flex gap-2">
+                <UInput
+                  :model-value="secrets[field.name] ?? ''"
+                  type="password"
+                  autocomplete="off"
+                  class="flex-1"
+                  :placeholder="settings.secrets[field.name] && secrets[field.name] !== null ? '••••••••' : ''"
+                  @update:model-value="secrets = { ...secrets, [field.name]: String($event) }"
+                />
+                <UButton
+                  v-if="settings.secrets[field.name] && secrets[field.name] !== null"
+                  color="neutral"
+                  variant="outline"
+                  :label="t('common.actions.remove')"
+                  @click="secrets = { ...secrets, [field.name]: null }"
+                />
+              </div>
+            </UFormField>
+            <FieldRenderer
+              v-else
+              :class="fieldRowClass(field.kind)"
+              :field="field"
+              :model-value="values[field.name]"
+              @update:model-value="values = { ...values, [field.name]: $event }"
+            />
+          </template>
+        </div>
       </section>
       <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="plugin-settings-changed" @reload="emit('reload')" />
       <div class="flex justify-end gap-2">

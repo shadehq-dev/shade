@@ -159,9 +159,11 @@ owning a part of another.
       two or three columns on a wide screen); a field group or card that belongs together stays whole in one column.
       Running text (a page intro, a lead, a description) keeps a reading measure of about 70 characters, so the
       paragraph is narrow while the page is not; help text inside a field follows the field. The entry editor's fields
-      use the width, with the plugins' and core's side panels as a column on the right from the `xl` breakpoint up.
-      Plugin pages follow the same rules through the SDK's parts (the host's field forms and patterns, point 16), not
-      through widths of their own; a plugin screen sets no maximum width on its page.
+      use the width, with the panels plugins add beside the editor as a column on the right from the `xl` breakpoint up
+      (below it they stack under the fields); the version history stays a slide-over.
+      Plugin pages follow the same rules through the SDK's parts (the host's `AdminFormGrid` and field forms, point
+      16), not through widths of their own; a plugin screen sets no maximum width on its page. Core's screens follow
+      the rules; the official plugins' own pages move to them in their own repositories.
 13. **Who sees what.** Nothing of a plugin shows while it is off. Widgets and panels need `requires` (nothing shows to
     every team member by default): one of the plugin's own actions, a core action, or an action of core's or the
     plugin's collections. Settings sections are configuration, for admins only (`plugins.manage`; Dimitri: only admins
