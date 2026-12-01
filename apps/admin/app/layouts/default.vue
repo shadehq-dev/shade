@@ -92,13 +92,17 @@ const PHONE_ROWS = { link: 'max-sm:min-h-11' }
  * The sidebar sits on the ground from `lg` up (the phone's menu is a white panel): the current section is a white pill
  * with a faint shadow, and a row under the pointer is a soft tint instead of the card colour.
  */
+const PILL = 'lg:before:bg-white lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:hover:before:bg-white lg:dark:before:bg-accented lg:dark:hover:before:bg-accented'
 const SIDEBAR_ROWS = {
   link: [
     PHONE_ROWS.link,
-    'lg:aria-[current=page]:before:bg-white lg:aria-[current=page]:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:dark:aria-[current=page]:before:bg-[#262626]',
-    'lg:not-aria-[current=page]:hover:before:bg-black/5 lg:dark:not-aria-[current=page]:hover:before:bg-white/5'
+    'lg:aria-[current=page]:before:bg-white lg:aria-[current=page]:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:dark:aria-[current=page]:before:bg-accented',
+    // The tint is smaller in dark, so a row under the pointer differs from the current one.
+    'lg:not-aria-[current=page]:hover:before:bg-black/5 lg:dark:not-aria-[current=page]:hover:before:bg-white/[0.03]'
   ].join(' ')
 }
+/** The buttons on the ground (collapse, search): the same tint under the pointer as the rows, as the card colour is the ground's own in dark. */
+const SIDEBAR_BUTTON = 'lg:hover:bg-black/5 lg:active:bg-black/5 lg:dark:hover:bg-white/[0.03] lg:dark:active:bg-white/[0.03]'
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
 
@@ -166,6 +170,8 @@ onBeforeUnmount(() => clearTimeout(announcing))
 const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null, { serializer: StorageSerializers.object })
 /** Groups holding the current screen, opened for it; closing one by hand takes it out. */
 const currentGroups = ref<string[]>([])
+/** In the rail a group is one icon: the one holding the current screen shows the pill, as the current section does when open. */
+const railLinks = computed(() => workLinks.value.map(item => item.value && currentGroups.value.includes(String(item.value)) ? { ...item, active: true, ui: { link: PILL } } : item))
 watch([() => route.path, workLinks], () => {
   currentGroups.value = workLinks.value
     .filter(item => item.value && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))
@@ -232,7 +238,7 @@ const openGroups = computed<string[]>({
           :collapsed="collapsed"
           tooltip
           class="bg-transparent ring-default max-sm:min-h-11"
-          :class="collapsed && 'w-full justify-center'"
+          :class="[SIDEBAR_BUTTON, collapsed && 'w-full justify-center']"
         />
 
         <nav v-if="inSettings" :aria-label="t('app.nav.settingsArea')" data-testid="settings-nav">
@@ -248,7 +254,8 @@ const openGroups = computed<string[]>({
           <UNavigationMenu
             v-model="openGroups"
             :collapsed="collapsed"
-            :items="workLinks"
+            :key="collapsed ? route.path : 'open'"
+            :items="collapsed ? railLinks : workLinks"
             orientation="vertical"
             tooltip
             :popover="{ mode: 'click' }"
@@ -267,7 +274,7 @@ const openGroups = computed<string[]>({
               :label="collapsed ? undefined : collapseLabel(collapsed)"
               :aria-label="collapseLabel(collapsed)"
               block
-              :class="collapsed ? '' : 'justify-start'"
+              :class="[SIDEBAR_BUTTON, collapsed ? '' : 'justify-start']"
               data-testid="sidebar-collapse"
             />
           </UTooltip>

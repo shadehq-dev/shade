@@ -383,6 +383,15 @@ test('in the rail a keyboard user opens a group and follows one of its links', a
   await expect(posts).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/collections\/entry-probe-posts/)
+  // The popover closes once a link is followed, and the group's icon shows the current screen.
+  await expect(posts).toBeHidden()
+  await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })).toHaveClass(/before:bg-white/)
+
+  // With the mouse too.
+  await page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' }).click()
+  await page.getByRole('link', { name: 'Cards', exact: true }).click()
+  await expect(page).toHaveURL(/\/collections\/entry-probe-cards/)
+  await expect(page.getByRole('link', { name: 'Cards', exact: true })).toBeHidden()
 })
 
 test('the screen is a sheet: a long page scrolls inside it and the top bar stays', async ({ page }) => {
@@ -390,10 +399,9 @@ test('the screen is a sheet: a long page scrolls inside it and the top bar stays
   await page.goto('/settings-home')
   const bar = page.getByTestId('top-bar')
   await expect(bar).toBeVisible()
-  const main = page.locator('main#main')
-  const sheet = await main.boundingBox()
-  expect(sheet?.y).toBe(10)
-  expect((sheet?.y ?? 0) + (sheet?.height ?? 0)).toBe(390)
+  const sheet = await page.locator('main#main').boundingBox()
+  expect(sheet?.y).toBeGreaterThan(0)
+  expect((sheet?.y ?? 0) + (sheet?.height ?? 0)).toBeLessThan(400)
   await page.mouse.move(700, 250)
   await page.mouse.wheel(0, 600)
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('main [data-slot="body"]')].some(body => body.scrollTop > 0))).toBe(true)

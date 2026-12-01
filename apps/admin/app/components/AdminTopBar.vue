@@ -2,7 +2,7 @@
 import type { AdminScreen } from '~/utils/build-admin-nav'
 
 /*
- * The one top bar of every admin screen (core's and plugins'): on a phone the button that opens the menu, where the
+ * The one top bar of every admin screen (core's and plugins'): on a phone or tablet the button that opens the menu, where the
  * screen is (its section or group, and the screen above it; a back link on a phone), its title, the screen's own actions (the
  * `right` slot), then search, what waits and the site.
  */
