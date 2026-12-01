@@ -1,6 +1,7 @@
 import '../../../../features/events/server/kept-data.ts'
 import '../../../../features/webhooks/server/kept-data.ts'
 import '../../../../features/channels/server/kept-data.ts'
+import '../../../../features/plugin-manager/server/kept-data.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -18,7 +19,7 @@ describe('an address named in stored JSON', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.events, tables.webhookDeliveries, tables.webhookEndpoints, tables.channelDeliveries, tables.channels, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.events, tables.webhookDeliveries, tables.webhookEndpoints, tables.channelDeliveries, tables.channels, tables.pluginBackups, tables.auditLog]) await test.db.delete(table)
   })
 
   const ctx = () => testContext(test.db, { actor: testActor('admin', 'Admin') })
@@ -42,7 +43,11 @@ describe('an address named in stored JSON', () => {
       { list: ['x', 'ann@shop.nl'] },
       { nested: { deep: [{ to: '(ann@shop.nl)' }] } },
       { note: 'first\nann@shop.nl' },
-      { 'ann@shop.nl': 'key' }
+      { 'ann@shop.nl': 'key' },
+      { a: 'x', b: { 'ann@shop.nl': 1 } },
+      ['x', { 'ann@shop.nl': 1 }],
+      { to: '%20ann@shop.nl' },
+      { to: '%3Cann@shop.nl%3E' }
     ]
     const near = [
       { to: 'joann@shop.nl' },
@@ -53,6 +58,9 @@ describe('an address named in stored JSON', () => {
       { to: 'a+ann@shop.nl' },
       { to: 'ann@shop.nla' },
       { to: 'xann@shop.nl' },
+      { to: '_ann@shop.nl_' },
+      { to: 'a\'ann@shop.nl' },
+      { to: 'a#ann@shop.nl' },
       { 'joann@shop.nl': 'key' }
     ]
     const found = await matching('ann@shop.nl', [...whole, ...near])
@@ -109,5 +117,16 @@ describe('an address named in stored JSON', () => {
     expect(found.kinds.find(kind => kind.key === 'channel-deliveries')!.records).toEqual([expect.objectContaining({ kind: 'a' })])
     expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).deleted).toMatchObject({ 'channel-deliveries': 1 })
     expect((await test.db.select({ kind: tables.channelDeliveries.kind }).from(tables.channelDeliveries)).map(row => row.kind)).toEqual(['b'])
+  })
+
+  it('finds only the plugin backups that name the whole address, and keeps them', async () => {
+    await test.db.insert(tables.pluginBackups).values([
+      { plugin: 'bookings', version: '1', rows: 1, data: { bookings: [{ email: 'Ann <ann@shop.nl>' }] } },
+      { plugin: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'joann@shop.nl' }] } }
+    ])
+    const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
+    expect(found.kinds.find(kind => kind.key === 'plugin-backups')!.records).toEqual([expect.objectContaining({ plugin: 'bookings' })])
+    expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).kept).toEqual({ 'plugin-backups': 1 })
+    expect(await test.db.$count(tables.pluginBackups)).toBe(2)
   })
 })

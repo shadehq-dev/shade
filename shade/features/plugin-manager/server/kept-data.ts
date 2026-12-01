@@ -9,8 +9,9 @@ import { pluginBackups } from './plugins.sql.ts'
  * plugins. Registered by the plugin manager itself (cleanup step 5), so privacy and retention never read its tables.
  */
 
-// The backup of an uninstalled plugin holds its rows as they were. Searched as text; never edited (a backup is a
-// copy to restore from, and holds other people's data too): it goes as a whole with its retention (decision 26).
+// The backup of an uninstalled plugin holds its rows as they were. Searched as whole addresses in its values and keys;
+// never edited (a backup is a copy to restore from, and holds other people's data too): it goes as a whole with its
+// retention (decision 26).
 registerPersonalData({
   key: 'plugin-backups',
   label: 'privacy.kinds.pluginBackups',
