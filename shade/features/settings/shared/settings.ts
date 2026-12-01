@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { BaseUpdatedAt, ImageValue } from '../../../kernel/common.ts'
-import { Theme } from '../../../kernel/appearance.ts'
+import { Theme } from '../../team/shared/index.ts'
 
 /** A language with an optional region (`nl`, `en`, `nl-BE`). Also the URL prefix of that language. */
 export const LanguageCode = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'A language code such as nl, en or nl-BE')

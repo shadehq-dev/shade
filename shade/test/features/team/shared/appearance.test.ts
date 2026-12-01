@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contrastFailures, contrastRatio, lightenToContrast, PRESETS, resolveColours, resolveTheme, Theme, themeProperties, type Theme as ThemeValue } from '../../kernel/appearance.ts'
+import { contrastFailures, contrastRatio, lightenToContrast, PRESETS, resolveColours, resolveTheme, Theme, themeProperties, type Theme as ThemeValue } from '../../../../features/team/shared/appearance.ts'
 
 const sheet = PRESETS.sheet
 const withAccent = (accent: string | null, ground = sheet.ground): ThemeValue => ({ ...sheet, accent, ground })

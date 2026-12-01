@@ -61,7 +61,7 @@ The admin's look as data (decision 0012 point 12).
 
 ### Code
 
-- **The schema, check and presets**: `kernel/appearance.ts` (`Theme`, `contrastFailures`, `resolveColours`, `PRESETS`,
+- **The schema, check and presets**: `features/team/shared/appearance.ts` (`Theme`, `contrastFailures`, `resolveColours`, `PRESETS`,
   `resolveTheme`, `themeProperties`), shared by the server and the admin.
 - **Services**: `server/settings.ts`. `getAppearance` (any signed-in team member: their own theme, the team's default and the
   one in use), `setOwnAppearance` (their own, stored in `team_members.appearance`, audited as `team.update`) and
@@ -73,7 +73,7 @@ The admin's look as data (decision 0012 point 12).
 
 ### Tests
 
-- `shade/test/kernel/appearance.test.ts`: the contrast check, the presets, which theme applies and what the page takes.
+- `shade/test/features/team/shared/appearance.test.ts`: the contrast check, the presets, which theme applies and what the page takes.
 - `shade/test/features/settings/server/settings.appearance.test.ts`: the levels, the permission, refusing low contrast, and
   that a settings update cannot write the team's theme.
 

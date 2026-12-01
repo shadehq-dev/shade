@@ -75,7 +75,8 @@ export type SetAppearanceInput = z.infer<typeof SetAppearanceInput>
 // --- Colour maths (WCAG 2.x relative luminance) ---
 
 function rgb(hex: string): [number, number, number] {
-  return [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
+  const channel = (start: number) => Number.parseInt(hex.slice(start, start + 2), 16) / 255
+  return [channel(1), channel(3), channel(5)]
 }
 
 function hex(channels: readonly number[]): string {
@@ -83,8 +84,9 @@ function hex(channels: readonly number[]): string {
 }
 
 export function luminance(colour: string): number {
-  const [r, g, b] = rgb(colour).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) as [number, number, number]
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const [r, g, b] = rgb(colour)
+  const linear = (c: number) => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
 }
 
 /** The contrast ratio of two #rrggbb colours, 1 to 21. */

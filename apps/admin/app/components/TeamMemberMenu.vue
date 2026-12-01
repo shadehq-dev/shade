@@ -22,7 +22,7 @@ const appearance = (preference: 'system' | 'light' | 'dark', icon: string): Drop
     colorMode.preference = preference
     // Their choice beats the theme's mode from now on (useAppearance).
     try {
-      localStorage.setItem(COLOUR_MODE_CHOSEN_KEY, preference)
+      if (teamMember.value) localStorage.setItem(colourModeChosenKey(teamMember.value.id), preference)
     } catch {
       // Storage is blocked: the theme's mode applies.
     }

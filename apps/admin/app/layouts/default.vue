@@ -21,7 +21,7 @@ useHead({
     'data-sidebar': themeAttribute('data-sidebar'),
     'data-active-section': themeAttribute('data-active-section'),
     'data-cards': themeAttribute('data-cards'),
-    style: computed(() => Object.entries(appearance.properties.value?.variables ?? {}).map(([name, value]) => `${name}:${value}`).join(';') || undefined)
+    'style': computed(() => Object.entries(appearance.properties.value?.variables ?? {}).map(([name, value]) => `${name}:${value}`).join(';') || undefined)
   }
 })
 

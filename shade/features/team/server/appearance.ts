@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { Theme } from '../../../kernel/appearance.ts'
+import { Theme } from '../shared/appearance.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { notFound } from '../../../kernel/errors.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'

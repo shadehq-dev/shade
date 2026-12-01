@@ -1,5 +1,5 @@
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { appearanceOf, SetAppearanceInput, type Appearance } from '../../../kernel/appearance.ts'
+import { appearanceOf, SetAppearanceInput, type Appearance } from '../../team/shared/index.ts'
 import { readOwnTheme, storeOwnTheme } from '../../team/server/index.ts'
 import { registerMediaUsers, hasContent } from '../../references/server/index.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'

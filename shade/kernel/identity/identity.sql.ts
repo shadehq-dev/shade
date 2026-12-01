@@ -61,7 +61,7 @@ export const teamMembers = pgTable('team_members', {
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   /** The admin language the editor chose (`en`, `nl`); emails to them use it. Null until they choose. */
   locale: text('locale'),
-  /** The theme they chose for their admin (`Theme`, kernel/appearance.ts); null until they save one. */
+  /** The theme they chose for their admin (`Theme`, features/team/shared/appearance.ts); null until they save one. */
   appearance: jsonb('appearance').$type<Record<string, unknown>>(),
   createdAt: createdAt(),
   updatedAt: updatedAt()
