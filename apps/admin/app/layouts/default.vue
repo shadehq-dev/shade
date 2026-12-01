@@ -92,6 +92,8 @@ const PHONE_ROWS = { link: 'max-sm:min-h-11' }
  * The sidebar sits on the ground from `lg` up (the phone's menu is a white panel): the current section is a white pill
  * with a faint shadow, and a row under the pointer is a soft tint instead of the card colour.
  */
+/** Marks a group's icon in the rail as the current one: Nuxt UI sets no `aria-current` on a link that opens a popover. */
+const CURRENT_GROUP = 'is-current'
 const PILL = 'lg:before:bg-white lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:hover:before:bg-white lg:dark:before:bg-accented lg:dark:hover:before:bg-accented'
 const SIDEBAR_ROWS = {
   link: [
@@ -164,6 +166,26 @@ watch(() => route.path, () => {
 onBeforeUnmount(() => clearTimeout(announcing))
 
 /**
+ * In the rail the work menu is made again on every screen (so a group's popover closes), which would drop the focus
+ * a team member had on the link they followed by keyboard. If focus was in the menu or its popover when the screen changed and it
+ * has fallen to the page since, it goes to the menu's current item (a group's icon, for a link in its popover); a screen
+ * that moved focus itself keeps it.
+ */
+let focusWasInMenu = false
+const stopFocusGuard = router.beforeEach(() => {
+  const active = document.activeElement
+  focusWasInMenu = !!active?.closest('[data-testid="work-nav"], [data-reka-popper-content-wrapper]')
+})
+onBeforeUnmount(stopFocusGuard)
+watch(() => route.path, async () => {
+  if (!focusWasInMenu) return
+  focusWasInMenu = false
+  await nextTick()
+  if (document.activeElement && document.activeElement !== document.body) return
+  document.querySelector<HTMLElement>('[data-testid="work-nav"] [aria-current="page"], [data-testid="work-nav"] .is-current')?.focus()
+})
+
+/**
  * Which collection and plugin groups are open (frontend plan step 6): remembered per browser once someone opens or
  * closes one; until then all are open. The group of the current screen opens too, without that being remembered.
  */
@@ -171,7 +193,7 @@ const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null
 /** Groups holding the current screen, opened for it; closing one by hand takes it out. */
 const currentGroups = ref<string[]>([])
 /** In the rail a group is one icon: the one holding the current screen shows the pill, as the current section does when open. */
-const railLinks = computed(() => workLinks.value.map(item => item.value && currentGroups.value.includes(String(item.value)) ? { ...item, active: true, ui: { link: PILL } } : item))
+const railLinks = computed(() => workLinks.value.map(item => item.value && currentGroups.value.includes(String(item.value)) ? { ...item, active: true, class: CURRENT_GROUP, ui: { link: PILL } } : item))
 watch([() => route.path, workLinks], () => {
   currentGroups.value = workLinks.value
     .filter(item => item.value && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))
@@ -252,9 +274,9 @@ const openGroups = computed<string[]>({
         </nav>
         <template v-else>
           <UNavigationMenu
+            :key="collapsed ? route.path : 'open'"
             v-model="openGroups"
             :collapsed="collapsed"
-            :key="collapsed ? route.path : 'open'"
             :items="collapsed ? railLinks : workLinks"
             orientation="vertical"
             tooltip

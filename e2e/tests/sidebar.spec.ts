@@ -385,7 +385,17 @@ test('in the rail a keyboard user opens a group and follows one of its links', a
   await expect(page).toHaveURL(/\/collections\/entry-probe-posts/)
   // The popover closes once a link is followed, and the group's icon shows the current screen.
   await expect(posts).toBeHidden()
-  await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })).toHaveClass(/before:bg-white/)
+  const group = page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })
+  await expect(group).toHaveClass(/is-current/)
+  await expect(group).toBeFocused()
+
+  // A link in the rail itself keeps the focus, and the group no longer shows as current elsewhere.
+  const home = page.getByTestId('work-nav').getByRole('link', { name: 'Home' })
+  await home.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(home).toBeFocused()
+  await expect(group).not.toHaveClass(/is-current/)
 
   // With the mouse too.
   await page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' }).click()
