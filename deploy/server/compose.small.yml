@@ -117,8 +117,8 @@ services:
       - '443:8443'
       - '443:8443/udp'
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./Caddyfile.local:/etc/caddy/Caddyfile.local:ro
+      # A folder, not two files: an editor's save or `sed -i` makes a new file, which a single-file mount never sees.
+      - ./caddy:/etc/caddy:ro
       - ./caddy-data:/data
     <<: *logging
 

@@ -1,5 +1,5 @@
 /**
- * Writes the files of a SHADE server into /etc/shade the part of `shade install` and `shade update` that
+ * Writes the files of a SHADE server into /etc/shade: the part of `shade install` and `shade update` that
  * runs inside SHADE's image. The `shade` script on the server (deploy/server/shade) runs it as root with /etc/shade
  * mounted, then starts the containers; nothing here talks to Docker.
  *
@@ -15,8 +15,8 @@
  * - `redis.conf`: Redis's settings and password, for Valkey's user (uid 999), mode 600.
  * - `compose.yml`: deploy/server/compose.yml (or compose.small.yml) from this image; `compose.override.yml`, empty, for
  *   the operator's own services (the site), never written again.
- * - `Caddyfile`: the proxy's settings and SHADE's routes (deploy/caddy.ts); `Caddyfile.local`, empty, for the operator's
- *   own additions, never written again; `caddy-data/`, for Caddy's user (uid 1001), mode 700, where its certificates are kept.
+ * - `caddy/Caddyfile`: the proxy's settings and SHADE's routes (deploy/caddy.ts); `caddy/Caddyfile.local`, a comment, for the
+ *   operator's own additions, never written again (the folder is Caddy's `/etc/caddy`); `caddy-data/`, for Caddy's user (uid 1001), mode 700, where its certificates are kept.
  * It refuses when one of them exists. `--force` writes the generated files again but still never a secret: a new
  * APP_SECRET would make the stored secrets unreadable, and new passwords would not match the database's.
  *
@@ -50,8 +50,6 @@ interface ServerFile {
   owner: Owner
   /** A secret: never written over, even with --force. */
   secret?: boolean
-  /** Written over the file itself, not in its place: a container that mounts the one file keeps seeing the file it was started with otherwise. */
-  inPlace?: boolean
 }
 
 /** What `.env` holds: the server's settings. */
@@ -71,7 +69,10 @@ export interface InstallDeps {
 }
 
 const DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/
-const EMAIL = /^[^\s@"'\\]+@[^\s@"'\\]+\.[^\s@"'\\]+$/
+/** An address Let's Encrypt can write to, and nothing the Caddyfile's syntax would read as more (the characters ACME_SERVER leaves out). */
+const EMAIL = /^[^\s@"'\\{}`$]+@[^\s@"'\\{}`$]+\.[^\s@"'\\{}`$]+$/
+/** The first line of `caddy/Caddyfile.local`: Caddy warns about an import of an empty file. */
+export const LOCAL_CADDYFILE = '# Your own additions, imported by the Caddyfile; shade update never touches this file.'
 
 /** A domain as the Caddyfile and a certificate take it: lower case, no scheme, port or path. */
 export function parseDomain(flag: string, value: string | undefined): string | undefined {
@@ -126,7 +127,7 @@ export function generatedFiles(settings: ServerSettings, deployDir: string): Ser
   return [
     { path: '.env', text: settingsText(settings), mode: 0o644, owner: 'root' },
     { path: 'compose.yml', text: compose, mode: 0o644, owner: 'root' },
-    { path: 'Caddyfile', text: caddyfile({ email: settings.email, caServer: settings.caServer }, settings.domains, settings.profile), mode: 0o644, owner: 'root', inPlace: true }
+    { path: 'caddy/Caddyfile', text: caddyfile({ email: settings.email, caServer: settings.caServer }, settings.domains, settings.profile), mode: 0o644, owner: 'root' }
   ]
 }
 
@@ -167,10 +168,6 @@ export function secretFiles(settings: ServerSettings): ServerFile[] {
 /** Writes a file whole or not at all, with its mode and owner. */
 function put(dir: string, file: ServerFile, deps: InstallDeps): void {
   const target = join(dir, file.path)
-  if (file.inPlace && existsSync(target)) {
-    writeFileSync(target, file.text)
-    return
-  }
   const temporary = `${target}.new`
   writeFileSync(temporary, file.text, { mode: file.mode })
   const [uid, gid] = OWNERS[file.owner]
@@ -186,10 +183,9 @@ function folders(dir: string, deps: InstallDeps): void {
     mkdirSync(data, { mode: 0o700 })
     deps.chown(data, ...OWNERS.caddy)
   }
-  const local = join(dir, 'Caddyfile.local')
-  if (!existsSync(local)) {
-    writeFileSync(local, '', { mode: 0o644 })
-  }
+  mkdirSync(join(dir, 'caddy'), { recursive: true, mode: 0o755 })
+  const local = join(dir, 'caddy', 'Caddyfile.local')
+  if (!existsSync(local)) writeFileSync(local, `${LOCAL_CADDYFILE}\n`, { mode: 0o644 })
   const override = join(dir, 'compose.override.yml')
   if (!existsSync(override)) {
     writeFileSync(override, '# Your own services beside SHADE (the site\'s container, named `site`, listening on 8080). `shade update` never\n# writes this file.\nservices: {}\n', { mode: 0o644 })
@@ -228,8 +224,9 @@ export function refresh(dir: string, image: string, deps: InstallDeps): void {
   if (!existsSync(settingsFile)) throw new Error(`${settingsFile} does not exist: set the server up with \`shade install\` first`)
   const settings = { ...readSettings(readFileSync(settingsFile, 'utf8')), image }
   folders(dir, deps)
-  for (const file of generatedFiles(settings, deps.deployDir)) put(dir, file, deps)
-  deps.out(`Wrote the compose file and the Caddyfile in ${dir} again, for ${image}.`)
+  // The Caddyfile goes beside the live one as Caddyfile.new: `shade update` checks that Caddy loads it, then moves it into place.
+  for (const file of generatedFiles(settings, deps.deployDir)) put(dir, file.path === 'caddy/Caddyfile' ? { ...file, path: 'caddy/Caddyfile.new' } : file, deps)
+  deps.out(`Wrote the compose file and the new Caddyfile in ${dir} again, for ${image}.`)
 }
 
 export function main(argv: string[], deps: InstallDeps): number {

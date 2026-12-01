@@ -1,7 +1,7 @@
 import { PROXY_HEALTH_PATH, routesFor, upstreamUrls, type ProxyRoute, type ProxyUpstream, type ServerDomains, type ServerProfile } from './routes.ts'
 
 /**
- * The proxy's Caddyfile for a server `shade install` set up (/etc/shade/Caddyfile), written from SHADE's routes
+ * The proxy's Caddyfile for a server `shade install` set up (/etc/shade/caddy/Caddyfile), written from SHADE's routes
  * (deploy/routes.ts) by `shade install` and again by `shade update`.
  *
  * Caddy reads its routes from this file only: it gets no Docker socket. It never calls home, and its admin API listens

@@ -364,7 +364,7 @@ describe.each([
     // Its settings are its file's (deploy/caddy.ts), not flags.
     expect(caddy.command ?? null).toBeNull()
     const bind = (caddy.volumes ?? []).filter(volume => volume.type === 'bind')
-    expect(bind.map(volume => `${volume.target}:${volume.read_only ? 'ro' : 'rw'}`).sort()).toEqual(['/data:rw', '/etc/caddy/Caddyfile.local:ro', '/etc/caddy/Caddyfile:ro'])
+    expect(bind.map(volume => `${volume.target}:${volume.read_only ? 'ro' : 'rw'}`).sort()).toEqual(['/data:rw', '/etc/caddy:ro'])
     // The admin API's socket (the Caddyfile's `admin`) is in a tmpfs of this container: no volume, port or other container reaches it.
     expect(caddy.tmpfs?.some(mount => mount.startsWith('/run/caddy:'))).toBe(true)
     for (const [name, service] of Object.entries(server)) {

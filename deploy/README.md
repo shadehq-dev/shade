@@ -80,11 +80,12 @@ Coolify keeps deploying `deploy/compose.yml`, which has no proxy of its own.
 - The proxy is Caddy (the `proxy` profile), pinned by version and digest, as its own user (uid 1001, never SHADE's
   1000) with every capability dropped, a read-only filesystem and no Docker socket. It listens on 8080 and 8443 and the
   compose file publishes 80, 443 and 443/udp: the only ports of the server.
-- Its configuration is `/etc/shade/Caddyfile`, written by `apps/api/src/deploy/caddy.ts` from the routes in
-  `apps/api/src/deploy/routes.ts`, and written again by `shade update`. `Caddyfile.local` is the operator's, created
-  empty and never written. Certificates and the ACME account are in `/etc/shade/caddy-data` (Caddy's uid, mode 700).
+- Its configuration is `/etc/shade/caddy/Caddyfile` (the folder is mounted read-only as Caddy's `/etc/caddy`, so an editor's
+  save is seen), written by `apps/api/src/deploy/caddy.ts` from the routes in `apps/api/src/deploy/routes.ts`. `shade
+  update` writes `Caddyfile.new`, validates it, and only then moves it into place. `Caddyfile.local` is the operator's,
+  created with a comment line and never written. Certificates and the ACME account are in `/etc/shade/caddy-data` (Caddy's uid, mode 700).
 - Caddy's admin API is a unix socket in a tmpfs of its own container (`/run/caddy/admin.sock`): no port, no volume,
-  no other container. `shade update` validates the new Caddyfile, then reloads it through the socket.
+  no other container. `shade update` reloads the new Caddyfile through the socket.
 - `shade doctor` checks the proxy (`--proxy caddy:8443`, `apps/api/src/deploy/proxy-checks.ts`): certificates, every
   domain, `/health`, and that Caddy's admin port 2019 (and Traefik's API and dashboard, for Coolify's proxy) is out of reach.
 - Tests: `apps/api/test/deploy/` (the Caddyfile against the real routes and the docs' example),

@@ -247,9 +247,13 @@ cmd_update() {
   done
   # shellcheck disable=SC2086
   compose pull --quiet $others
-  # The new Caddyfile must load before anything restarts: a proxy that cannot read it would take every domain down.
-  compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null \
-    || fail "The new Caddyfile does not load (see above; your own additions are in Caddyfile.local); go back with: shade update --image $current"
+  # The new Caddyfile (written beside the live one) must load before it replaces it: a proxy that cannot read it would
+  # take every domain down. A Caddyfile that does not load leaves the live one as it was.
+  if ! compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null; then
+    rm -f "$SHADE_DIR/caddy/Caddyfile.new"
+    fail "The new Caddyfile does not load (see above; your own additions are in caddy/Caddyfile.local); the live one is untouched. Go back with: shade update --image $current"
+  fi
+  mv "$SHADE_DIR/caddy/Caddyfile.new" "$SHADE_DIR/caddy/Caddyfile"
   # shellcheck disable=SC2086
   compose up -d --no-deps $others
   reload_proxy
