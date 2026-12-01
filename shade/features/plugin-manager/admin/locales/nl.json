@@ -488,6 +488,7 @@
       "notSandboxPackage": "Dit is geen geldig SHADE-sandboxpakket",
       "typeNameToConfirm": "Typ de naam van de plugin om te bevestigen",
       "untrustedNotAllowed": "Niet-vertrouwde plugins zijn op deze omgeving niet toegestaan",
+      "socketNeedsConnections": "pluginSocket opent een socket voor het proces van een plug-in: alleen de context van een proces heeft verbindingen",
       "fetchNeedsContext": "pluginFetch roept iets aan voor een plug-in: geef het de context die SHADE de plug-in gaf",
       "oauthNoAddress": "Een account koppelen vraagt SHADE_API_URL (of SHADE_ADMIN_URL)",
       "oauthNoProvider": "De plugin koppelt niet met deze aanbieder",

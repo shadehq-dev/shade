@@ -183,6 +183,17 @@ webhooks at all.
       [0018](0018-errors-alerts-and-security-testing.md) point 11 do not count connections.
     - **13.5 Not for untrusted plugins**: the sandbox has no processes; an untrusted plugin keeps request-and-answer
       calls only.
+    - **13.6 A standard socket, `pluginSocket(ctx, url)`** (1 December 2026; experimental, like point 13 of
+      [0011](0011-trusted-and-untrusted-plugins.md), until a second plugin uses sockets): a WebSocket in the standard's shape
+      (`readyState`, `send`, `close(code)`, `onopen`, `onmessage`, `onerror`, `onclose`) over `ctx.connections`, for
+      libraries that expect one (a gateway client). Everything in 13.1 to 13.4 holds, since it is one of those connections:
+      the same `streams` declaration, address checks and pinning, 1 MB a message, and the cap of 8 per plugin. It does not
+      reconnect: it ends with a close event, and a library that wants another opens another, which is checked again. A
+      failed attempt is an `error` event and a close event with code 1006. **Every attempt to connect, a connection's
+      first and each reconnect, counts against the plugin's 120 a minute for the host** ([0011](0011-trusted-and-untrusted-plugins.md)
+      point 13), so a reconnect loop is refused at once and not queued; at the first attempt the plugin's `open` throws
+      `OutboundFailure` (`throttled`), at a reconnect the attempt fails and is tried again after the backoff. A close
+      frame carries the code the plugin gives (1000, or 3000 to 4999), so a gateway keeps a session it means to resume.
     - **13.6 Raw TCP, SMTP, FTP and database protocols stay out.** A client service on shade-programs
       ([0006](0006-programs-and-shade-desk.md) point 2) doesn't get them either: its outgoing calls pass the host's
       egress, to declared public hosts on port 443 only (point 2.7 there). It can hold a long-lived connection over 443

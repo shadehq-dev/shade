@@ -66,7 +66,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   card (texts under `plugins.processes`). A process's long-lived connections (decision 0014 point 13; the `streams` of the `network` capability, `NetworkParamsSchema`):
   `server/connections.ts` (`pluginConnections`, `withProcessConnections`, `connectionVerdict`: `ctx.connections`, set on a process's own context only; the
   declared streams read at every attempt, refusals counted), the transports, limits and reconnecting in `shade/kernel/connections.ts` (the WebSocket client is `ws`, in `apps/api/src/threads/websocket-client.ts`), their states in `plugin_process_status.connections` and in `PluginProcessesTable.vue` (tests:
-  `shade/test/kernel/connections.test.ts`, `apps/api/test/threads/websocket-client.test.ts`, `shade/test/features/plugin-manager/server/connections.test.ts`).
+  `shade/test/kernel/connections.test.ts`, `apps/api/test/threads/websocket-client.test.ts`, `shade/test/features/plugin-manager/server/connections.test.ts`). `server/plugin-socket.ts` is `pluginSocket(ctx, url)` (0014 point 13.6): a standard WebSocket over `ctx.connections`, no reconnect, each attempt counted against the plugin's limit for the host (`shade/test/features/plugin-manager/server/plugin-socket.test.ts`).
   Each core feature's health and the outside services SHADE stopped calling are the `health` feature's (`features/health`, its README); the Plugins page shows its cards. Each plugin's health (decision 0013 point 19): `server/health.ts`
   (`listPluginHealth` and `pluginHealth`, `plugins.read`; `runHealthChecks`, one round on the worker, and
   `pluginHealthSchedule`, the `plugins.health` schedule every 5 minutes; the thresholds and `recordScheduleRun`, which

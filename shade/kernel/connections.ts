@@ -138,6 +138,11 @@ export interface ConnectionManagerOptions extends OutboundSeams {
   limiter?: ConnectionLimiter
   /** Every change of what the connections' states are, all of them, for the Plugins page. */
   onChange?: (statuses: ConnectionStatus[]) => void
+  /**
+   * Counts one attempt to connect, the first and every reconnect (`outbound-limit.ts`, decision 0011 point 13): throws
+   * `OutboundFailure` with reason `throttled` when the plugin is over its limit for the host. Asked after the rules allowed it.
+   */
+  onAttempt?: (url: URL) => Promise<void>
   /** A handler of the plugin threw: the plugin's own log. The connection goes on. */
   onHandlerError?: (error: unknown) => void
   /** Opens WebSockets (the API's client); without it only streams open. */
@@ -188,8 +193,8 @@ interface End {
 interface Transport {
   readonly ended: Promise<End>
   send(data: string | Uint8Array): boolean
-  /** Ends it as the plugin's (or shutdown's) own close: a close frame, then the socket once the grace is over. */
-  close(): void
+  /** Ends it as the plugin's (or shutdown's) own close: a close frame (with `code`, 1000 by default), then the socket once the grace is over. */
+  close(code?: number): void
 }
 
 /** Hands messages over one at a time and holds the socket back while the process is behind. */
@@ -391,8 +396,8 @@ async function webSocketTransport(connect: WebSocketConnector, request: Omit<Web
       peer.send(data)
       return true
     },
-    close() {
-      closeWith({ reason: 'closed', code: 1000 }, 1000)
+    close(code = 1000) {
+      closeWith({ reason: 'closed', code }, code)
     }
   }
 }
@@ -479,10 +484,11 @@ class LiveConnection implements Connection {
     return this.#state === 'open' && this.#transport ? this.#transport.send(data) : false
   }
 
-  async close(): Promise<void> {
+  async close(code?: number): Promise<void> {
+    if (code !== undefined && code !== 1000 && !(Number.isInteger(code) && code >= 3000 && code <= 4999)) throw new RangeError('A close code is 1000 or from 3000 to 4999')
     this.#stopped.value = true
     this.#stop.abort()
-    this.#transport?.close()
+    this.#transport?.close(code)
     await this.done
   }
 
@@ -520,7 +526,7 @@ class LiveConnection implements Connection {
           this.#transport = undefined
           if (end.reason === 'server' && !this.#stopped.value) await this.#pump?.drained(timings.backlogGraceMs)
           this.#pump?.clear()
-          const willReconnect = !this.#stopped.value
+          const willReconnect = !this.#stopped.value && this.#options.reconnect !== false
           this.#set(willReconnect ? 'reconnecting' : 'closed')
           void this.#call(() => this.#options.closed?.({ reason: willReconnect ? end.reason : 'closed', ...(end.code === undefined ? {} : { code: end.code }), willReconnect }))
           if (!willReconnect) return
@@ -535,6 +541,12 @@ class LiveConnection implements Connection {
             return
           }
           const text = failureText(error, this.#url)
+          if (this.#options.reconnect === false) {
+            // A connection that asked not to come back (a standard socket's): the attempt that failed is the end.
+            this.#set('failed', text)
+            await this.#call(() => this.#options.failed?.({ error: text, willReconnect: false }))
+            return
+          }
           this.#set('reconnecting', text)
           await this.#call(() => this.#options.failed?.({ error: text, willReconnect: true }))
         }
@@ -621,7 +633,7 @@ class LiveConnection implements Connection {
     return {
       ...transport,
       send: data => transport.send(data),
-      close: () => transport.close(),
+      close: code => transport.close(code),
       ended: transport.ended.then(end => (this.#overrun ? { reason: 'too-slow' as const } : end))
     }
   }
@@ -669,6 +681,7 @@ export class ConnectionManager implements Connections {
   async verify(url: URL, signal: AbortSignal): Promise<string> {
     const verdict = await this.#options.authorize(url)
     if (!verdict.allow) throw new OutboundRefusal(verdict.reason, targetOf(url))
+    await this.#options.onAttempt?.(url)
     return checkedAddress(url, false, this.seams, signal)
   }
 
@@ -681,7 +694,8 @@ export class ConnectionManager implements Connections {
     try {
       // Refused here, before anything connects. A host that is not found now is an attempt that failed: it is tried again.
       address = await this.verify(url, AbortSignal.timeout(this.timings.connectMs)).catch((error: unknown) => {
-        if (error instanceof OutboundFailure) return undefined
+        // A call over the plugin's limit is refused at once; any other failure is an attempt that failed and is tried again.
+        if (error instanceof OutboundFailure && error.reason !== 'throttled') return undefined
         throw error
       })
     } catch (error) {

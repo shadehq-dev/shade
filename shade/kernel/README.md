@@ -269,6 +269,16 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   threads of a plugin's processes on one worker: a `SharedArrayBuffer` with a slot per thread and the total after them,
   raised by compare and swap only while below 8; the thread factory (`apps/api/src/threads/thread-factory.ts`) frees an
   ended thread's slot (`freeConnectionSlot`).
+- **A standard socket (13.6).** `pluginSocket(ctx, url, options)` (`features/plugin-manager/server/plugin-socket.ts`, the SDK's
+  server entry) opens a connection with `reconnect: false` and wraps it in a `PluginWebSocket`, an `EventTarget` in the
+  standard WebSocket's shape: `readyState`, `send`, `close(code)`, `binaryType` (`blob` by default, `arraybuffer`),
+  `onopen`, `onmessage`, `onerror`, `onclose`. A connection that is not to reconnect ends for good at a drop or a failed
+  attempt (`failed` with `willReconnect: false`, state `failed`), which the socket reads as `error` and a close event
+  with 1006. `Connection.close(code)` sends that code in the close frame (1000 by default; 3000 to 4999 otherwise), which
+  `pluginSocket`'s `close` passes on. Every attempt, a connection's first and each reconnect, is counted by
+  `ConnectionManager.verify` through `onAttempt` (`pluginConnections` passes `countOutboundCall` with the plugin's limit),
+  after the rules allowed the address and before it is resolved; `open` rethrows the `throttled` failure, an attempt over
+  the limit later fails and is retried after the backoff. The cap of 8 per plugin is the connections', not the sockets'.
 - **Reconnecting (13.4).** `ConnectionManager` in the thread; a refusal at an attempt ends with `failed` and
   `willReconnect: false`. The thread posts every change of state to the `ProcessSupervisor`, which writes it to
   `plugin_process_status.connections` (kind, scheme and host only, state, attempts, last error scrubbed); the Plugins

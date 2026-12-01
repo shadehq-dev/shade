@@ -72,6 +72,8 @@ export { verifyByFetchingBack, type FetchBackOptions, type FetchBackVerdict, typ
 export type { PluginProcess } from '../kernel/processes/supervisor.ts'
 // Long-lived connections out of a process (decision 0014 point 13): `ctx.connections.open(url, options)`, under the `network` capability's `streams`.
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState } from '../kernel/ports.ts'
+// A standard WebSocket over them (decision 0014 point 13.6), experimental until a second plugin uses sockets: `pluginSocket(ctx, url, options)`.
+export { pluginSocket, type PluginWebSocket, type PluginWebSocketOptions } from '../features/plugin-manager/server/plugin-socket.ts'
 // Slow work in a worker thread with a time and a memory budget (decision 0013 point 21): the manifest's `threadTasks`.
 export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
 // Text taken clean of personal and secret data, as the logger and the error log do; `{ strict: true }` also hides IBANs, UUIDs and long numbers (decision 0018 point 11.6).
