@@ -21,6 +21,12 @@ describe('validateCollections', () => {
     expect(problems(builtinCollections)).toBe('')
   })
 
+  it('refuses an access list naming a verb or role that does not exist, before any permission is registered', () => {
+    const message = problems([make('news', [], { access: { editor: ['publsh'], viewer: ['read'] } as never })])
+    expect(message).toContain('access.editor names the verb "publsh"')
+    expect(message).toContain('access names the role "viewer"')
+  })
+
   it('checks slugs: kebab-case, unique, not reserved', () => {
     const message = problems([make('Team_Members', []), make('news', []), make('news', []), make('media', [])])
     expect(message).toContain('"Team_Members": slug must be kebab-case')

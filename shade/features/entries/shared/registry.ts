@@ -1,5 +1,5 @@
 import { fieldType, SEARCH_WEIGHTS, type FieldDescriptor, type SharedFieldType } from '../../../fields/index.ts'
-import { NAV_SECTIONS, type CollectionConfig } from './define.ts'
+import { COLLECTION_VERBS, NAV_SECTIONS, type CollectionConfig } from './define.ts'
 import { planCollection, type TablePlan } from './plan.ts'
 import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming.ts'
 import { fieldSchema } from './zod.ts'
@@ -180,6 +180,17 @@ function checkPages(check: Check): void {
   if (collection.linkable && (!collection.publicApi || collection.singleton)) problems.push(`${where}: linkable needs publicApi, and no singleton`)
 }
 
+/** `access` names roles that can hold grants and verbs that exist: one that does not would only fail once the permissions are registered, with the old ones already gone. */
+function checkAccess(check: Check): void {
+  const { collection, where, problems } = check
+  for (const [role, verbs] of Object.entries(collection.access ?? {})) {
+    if (role !== 'editor' && role !== 'ai') problems.push(`${where}: access names the role "${role}", which cannot be granted collections`)
+    for (const verb of verbs ?? []) {
+      if (!(COLLECTION_VERBS as readonly string[]).includes(verb)) problems.push(`${where}: access.${role} names the verb "${verb}", which is not one of ${COLLECTION_VERBS.join(', ')}`)
+    }
+  }
+}
+
 /** The `ai` option: writes need drafts, and both need the grants in `access.ai`. */
 function checkAi(check: Check): void {
   const { collection, where, problems } = check
@@ -226,6 +237,7 @@ function claimTables(check: Check, tableOwners: Map<string, string>): void {
  * - `ai.write` requires `drafts` (AI only ever writes drafts).
  * - `search` takes a weight only on a field that holds text (decision 0008 point 12).
  * - `required` is refused on groups and toggles (it would do nothing); `defaultValue` must pass the field's schema.
+ * - `access` names only the roles and verbs that exist.
  * - The `ai` option needs the matching grants in `access.ai` (read; create and update for `ai.write`): without them
  *   the ai role has no permission on the collection, and the MCP tools refuse it whatever the option says.
  */
@@ -242,6 +254,7 @@ export function validateCollections(collections: readonly CollectionConfig[]): v
     checkIndexes(check)
     checkPublicApi(check)
     checkPages(check)
+    checkAccess(check)
     checkAi(check)
     claimTables(check, tableOwners)
   }

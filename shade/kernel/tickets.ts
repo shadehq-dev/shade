@@ -25,10 +25,31 @@ export function oneTimeTickets<T>(prefix: string, ttlMs: number) {
 }
 
 /** Calls `done` when the stream ends, fails or is dropped by the browser. */
-export async function* whenStreamEnds(body: AsyncIterable<Uint8Array>, done: () => void): AsyncIterable<Uint8Array> {
-  try {
-    yield* body
-  } finally {
+export function whenStreamEnds(body: AsyncIterable<Uint8Array>, done: () => void): AsyncIterable<Uint8Array> {
+  const source = body[Symbol.asyncIterator]()
+  let ended = false
+  const end = () => {
+    if (ended) return
+    ended = true
     done()
+  }
+  // Not a generator: one dropped before its first read never starts, so its `finally` would never run.
+  return {
+    [Symbol.asyncIterator]: () => ({
+      next: async () => {
+        try {
+          const step = await source.next()
+          if (step.done) end()
+          return step
+        } catch (error) {
+          end()
+          throw error
+        }
+      },
+      return: async () => {
+        end()
+        return await source.return?.() ?? { done: true, value: undefined }
+      }
+    })
   }
 }

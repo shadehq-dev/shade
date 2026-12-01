@@ -11,6 +11,11 @@ describe('terms and the right of withdrawal (decision 0002 point 21.11)', () => 
     expect(acceptedText(offered, undefined)).toBeNull()
   })
 
+  it('takes an offered text that itself has whitespace around it, such as a setting saved with a trailing newline', () => {
+    expect(acceptedText([{ text: 'I agree.\n' }], 'I agree.')).toBe('I agree.\n')
+    expect(acceptedText([{ text: ' I agree.' }], ' I agree.\n')).toBe(' I agree.')
+  })
+
   it('gives goods and services 14 days, and dated leisure and what is no sale none', () => {
     expect(withdrawalRight('goods')).toEqual({ days: 14, from: 'receipt' })
     expect(withdrawalRight('services')).toEqual({ days: 14, from: 'contract' })

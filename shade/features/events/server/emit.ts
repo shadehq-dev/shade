@@ -7,7 +7,7 @@ import type { EventPrincipal, EventSubject, ShadeEvent } from '../shared/events.
 import { assertRoom } from '../../limits/server/index.ts'
 import { announceJobs, enqueueMany } from '../../queue/server/index.ts'
 import { eventDeclaration, pluginHears } from './catalog.ts'
-import { EVENT_CHAIN_MAX, handledEvent } from './chain.ts'
+import { EVENT_CHAIN_MAX, handledEvent, runInEvent } from './chain.ts'
 import { events } from './events.sql.ts'
 import { isHeard, subscribersOf } from './subscriptions.ts'
 
@@ -116,7 +116,8 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
         if (subscriber.delivery !== 'immediate' || !isHeard(subscriber)) continue
         if (subscriber.plugin && !pluginHears(event, subscriber.plugin.name)) continue
         try {
-          await subscriber.handle(ctx, event)
+          // Inside the event it heard, so what it emits is that event's child and counts toward the chain's limit.
+          await runInEvent({ id: event.id, depth }, () => subscriber.handle(ctx, event))
         } catch (error) {
           // At most once: lost, and its repair puts it right.
           ctx.log.warn('an immediate subscriber failed', { event: event.name, subscriber: subscriber.key, repair: subscriber.repair, error })
