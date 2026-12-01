@@ -386,7 +386,7 @@ test('in the rail a keyboard user opens a group and follows one of its links', a
   // The popover closes once a link is followed, and the group's icon shows the current screen.
   await expect(posts).toBeHidden()
   const group = page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' })
-  await expect(group).toHaveClass(/is-current/)
+  await expect(group).toHaveAttribute('aria-current', 'true')
   await expect(group).toBeFocused()
 
   // A link in the rail itself keeps the focus, and the group no longer shows as current elsewhere.
@@ -395,7 +395,7 @@ test('in the rail a keyboard user opens a group and follows one of its links', a
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/$/)
   await expect(home).toBeFocused()
-  await expect(group).not.toHaveClass(/is-current/)
+  await expect(group).not.toHaveAttribute('aria-current')
 
   // With the mouse too.
   await page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' }).click()
@@ -434,4 +434,18 @@ test('on a phone the menu has no collapse button', async ({ page }) => {
   await page.getByTestId('bottom-bar-menu').click()
   await expect(page.getByRole('dialog').getByRole('link', { name: 'Home' })).toBeVisible()
   await expect(page.getByRole('dialog').getByTestId('sidebar-collapse')).toBeHidden()
+})
+
+// Focus is kept in the rail only for the rail's own menu: a link followed from the top bar's popover leaves it alone.
+test('following a link from the popover in the top bar does not move the focus to the sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  await page.getByTestId('sidebar-collapse').click()
+  await page.getByTestId('top-bar-waiting').click()
+  const link = page.getByTestId('top-bar-waiting-list').getByRole('link').first()
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('top-bar-waiting-list')).toBeHidden()
+  await page.waitForTimeout(300)
+  await expect(page.locator('#dashboard-sidebar-default :focus')).toHaveCount(0)
 })

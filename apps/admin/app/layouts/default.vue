@@ -92,8 +92,6 @@ const PHONE_ROWS = { link: 'max-sm:min-h-11' }
  * The sidebar sits on the ground from `lg` up (the phone's menu is a white panel): the current section is a white pill
  * with a faint shadow, and a row under the pointer is a soft tint instead of the card colour.
  */
-/** Marks a group's icon in the rail as the current one: Nuxt UI sets no `aria-current` on a link that opens a popover. */
-const CURRENT_GROUP = 'is-current'
 const PILL = 'lg:before:bg-white lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:hover:before:bg-white lg:dark:before:bg-accented lg:dark:hover:before:bg-accented'
 const SIDEBAR_ROWS = {
   link: [
@@ -174,7 +172,9 @@ onBeforeUnmount(() => clearTimeout(announcing))
 let focusWasInMenu = false
 const stopFocusGuard = router.beforeEach(() => {
   const active = document.activeElement
-  focusWasInMenu = !!active?.closest('[data-testid="work-nav"], [data-reka-popper-content-wrapper]')
+  const collapsed = document.getElementById('dashboard-sidebar-default')?.getAttribute('data-collapsed') === 'true'
+  // Only the rail's own menu and its popover (the one with the group's child list), not the top bar's or a row's.
+  focusWasInMenu = collapsed && !!(active?.closest('[data-testid="work-nav"]') || active?.closest('[data-reka-popper-content-wrapper]')?.querySelector('[data-slot="childList"]'))
 })
 onBeforeUnmount(stopFocusGuard)
 watch(() => route.path, async () => {
@@ -182,7 +182,7 @@ watch(() => route.path, async () => {
   focusWasInMenu = false
   await nextTick()
   if (document.activeElement && document.activeElement !== document.body) return
-  document.querySelector<HTMLElement>('[data-testid="work-nav"] [aria-current="page"], [data-testid="work-nav"] .is-current')?.focus()
+  document.querySelector<HTMLElement>('[data-testid="work-nav"] [aria-current="page"], [data-testid="work-nav"] [aria-current="true"]')?.focus()
 })
 
 /**
@@ -193,7 +193,7 @@ const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null
 /** Groups holding the current screen, opened for it; closing one by hand takes it out. */
 const currentGroups = ref<string[]>([])
 /** In the rail a group is one icon: the one holding the current screen shows the pill, as the current section does when open. */
-const railLinks = computed(() => workLinks.value.map(item => item.value && currentGroups.value.includes(String(item.value)) ? { ...item, active: true, class: CURRENT_GROUP, ui: { link: PILL } } : item))
+const railLinks = computed(() => workLinks.value.map(item => item.value && currentGroups.value.includes(String(item.value)) ? { ...item, 'active': true, 'aria-current': 'true', 'ui': { link: PILL } } : item))
 watch([() => route.path, workLinks], () => {
   currentGroups.value = workLinks.value
     .filter(item => item.value && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))
