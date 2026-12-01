@@ -68,11 +68,14 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
   const checked = list.map(({ name, subject, data }) => {
     const declaration = eventDeclaration(name)
     if (!declaration) throw new Error(`The event ${name} is not declared`)
+    // What the schema parsed is what is stored and sent: keys it strips never reach a subscriber or a webhook.
+    let parsed: unknown = data
     if (declaration.data) {
       const fits = declaration.data.safeParse(data)
       if (!fits.success) throw new Error(`The data of ${name} does not fit its declaration: ${fits.error.message}`)
+      parsed = fits.data
     }
-    const json = JSON.stringify(data ?? null)
+    const json = JSON.stringify(parsed ?? null)
     if (Buffer.byteLength(json) > EVENT_DATA_MAX_BYTES) throw new Error(`The data of ${name} is over 64 KB: refer to what is large by its id`)
     if (depth >= EVENT_CHAIN_MAX) throw new Error(`The event ${name} would be the ${depth + 1}th in a chain of events, more than ${EVENT_CHAIN_MAX}: do subscribers emit each other's events in a loop?`)
     // The id is made here, so each row written is found again by it whatever order the database answers in.

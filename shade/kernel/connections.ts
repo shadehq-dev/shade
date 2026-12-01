@@ -1,6 +1,6 @@
 import { backoffDelay, PROCESS_BACKOFF, type Backoff } from './backoff.ts'
 import {
-  checkedAddress,
+  checkedAddresses,
   nodeSend,
   OutboundFailure,
   OutboundRefusal,
@@ -462,13 +462,13 @@ class LiveConnection implements Connection {
   #stopped = { value: false }
   #release: (() => void) | null
 
-  constructor(manager: ConnectionManager, url: URL, options: ConnectionOptions, release: () => void, address: string | undefined) {
+  constructor(manager: ConnectionManager, url: URL, options: ConnectionOptions, release: () => void, addresses: string[] | undefined) {
     this.#manager = manager
     this.#url = url
     this.#options = options
     this.#release = release
     this.kind = url.protocol === 'wss:' ? 'websocket' : 'stream'
-    this.done = this.#run(address)
+    this.done = this.#run(addresses)
   }
 
   get state(): ConnectionState {
@@ -507,7 +507,7 @@ class LiveConnection implements Connection {
     }
   }
 
-  async #run(first: string | undefined): Promise<void> {
+  async #run(first: string[] | undefined): Promise<void> {
     const { timings, random } = this.#manager
     let preverified = first
     try {
@@ -515,9 +515,9 @@ class LiveConnection implements Connection {
         this.#set(this.#reconnects === 0 ? 'connecting' : 'reconnecting')
         let openedAt = 0
         try {
-          const address = preverified ?? await this.#manager.verify(this.#url, this.#stop.signal)
+          const addresses = preverified ?? await this.#manager.verify(this.#url, this.#stop.signal)
           preverified = undefined
-          const transport = await this.#connect(address)
+          const transport = await this.#connect(addresses)
           this.#transport = transport
           openedAt = Date.now()
           this.#set('open', null)
@@ -567,7 +567,8 @@ class LiveConnection implements Connection {
   #pump: Pump | undefined
 
   /** One attempt: the handshake or the request, to the checked address; resolves once it is open. */
-  async #connect(address: string): Promise<Transport> {
+  async #connect(addresses: string[]): Promise<Transport> {
+    const [address = '', ...fallbacks] = addresses
     const { timings } = this.#manager
     const headers = plainHeaders(this.#options.headers)
     const hold: TransportContext['hold'] = {}
@@ -606,6 +607,7 @@ class LiveConnection implements Connection {
         headers: new Headers({ 'accept': 'text/event-stream, */*;q=0.8', ...headers, 'accept-encoding': 'identity' }),
         body: null,
         address,
+        fallbacks,
         signal
       }
       const raw = await (this.#manager.seams.send ? seamSend(this.#manager.seams.send, this.#url, request) : nodeSend(this.#url, request, this.#manager.seams))
@@ -678,11 +680,11 @@ export class ConnectionManager implements Connections {
   }
 
   /** The rules, for one attempt: the policy's verdict, then the address every name must resolve to (public) and gets pinned to. */
-  async verify(url: URL, signal: AbortSignal): Promise<string> {
+  async verify(url: URL, signal: AbortSignal): Promise<string[]> {
     const verdict = await this.#options.authorize(url)
     if (!verdict.allow) throw new OutboundRefusal(verdict.reason, targetOf(url))
     await this.#options.onAttempt?.(url)
-    return checkedAddress(url, false, this.seams, signal)
+    return checkedAddresses(url, false, this.seams, signal)
   }
 
   async open(input: string | URL, options: ConnectionOptions): Promise<Connection> {
@@ -690,7 +692,7 @@ export class ConnectionManager implements Connections {
     const url = parseConnectionTarget(input)
     const release = this.#limiter.acquire()
     if (!release) throw new ConnectionLimitError(CONNECTION_MAX_PER_PLUGIN)
-    let address: string | undefined
+    let address: string[] | undefined
     try {
       // Refused here, before anything connects. A host that is not found now is an attempt that failed: it is tried again.
       address = await this.verify(url, AbortSignal.timeout(this.timings.connectMs)).catch((error: unknown) => {

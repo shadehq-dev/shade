@@ -41,9 +41,10 @@ export const TEST_CACHE_TAG = 'shade-purge-test'
  * - `internal`: the address points into the server's own network;
  * - `unreachable`, `timeout`: no answer;
  * - `paused`: the host failed too often lately, so nothing was sent (its breaker, decision 0018 point 13);
- * - `secret`: the stored token can't be read (APP_SECRET changed): add the target again.
+ * - `secret`: the stored token can't be read (APP_SECRET changed): add the target again;
+ * - `host`: "everything" was asked for, but no address could be worked out to clear it on (the Site URL, frontend or media address is not an address).
  */
-export const PURGE_ERRORS = ['token', 'rejected', 'limited', 'answered', 'redirect', 'internal', 'unreachable', 'timeout', 'paused', 'secret'] as const
+export const PURGE_ERRORS = ['token', 'rejected', 'limited', 'answered', 'redirect', 'internal', 'unreachable', 'timeout', 'paused', 'secret', 'host'] as const
 export type PurgeError = typeof PURGE_ERRORS[number]
 
 export interface PurgeOutcome {

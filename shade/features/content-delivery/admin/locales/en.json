@@ -137,7 +137,8 @@
         "unreachable": "The cache could not be reached.",
         "timeout": "The cache did not answer within 10 seconds.",
         "paused": "SHADE paused calls to it after repeated failures, and tries again later.",
-        "secret": "The saved token can’t be read any more. Remove the cache and add it again."
+        "secret": "The saved token can’t be read any more. Remove the cache and add it again.",
+        "host": "There is no address to clear everything on. Check the Site URL, the frontend or the media address."
       },
       "noneSet": "No CDN caches are set",
       "noneSetHelp": "Nothing was cleared. Add a cache under Settings › CDN caches."

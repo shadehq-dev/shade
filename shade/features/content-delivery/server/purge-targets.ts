@@ -56,7 +56,8 @@ const ERROR_WORDS: Record<PurgeError, string> = {
   unreachable: 'it could not be reached',
   timeout: 'it did not answer within 10 seconds',
   paused: 'SHADE paused calling it after repeated failures',
-  secret: 'its token can no longer be read (APP_SECRET changed): add the target again'
+  secret: 'its token can no longer be read (APP_SECRET changed): add the target again',
+  host: 'there is no address to clear everything on: check the Site URL, the frontend or the media address'
 }
 
 /** Stand-ins for the network (tests): the drivers' `guardedFetch` seams. */
@@ -313,7 +314,9 @@ export const purgeQueue = defineQueue<{ target: string }>({
       announceJobs(ctx)
       return
     }
-    const result = await send(ctx, row, await requestOf(ctx, row, row.pending))
+    const request = await requestOf(ctx, row, row.pending)
+    // "Everything" with no host to clear it on would go out empty and read as done: it fails instead.
+    const result: PurgeResult = row.pending.everything && !request.hosts.length ? { ok: false, error: 'host', status: null } : await send(ctx, row, request)
     await recordOutcome(ctx.db, row, result, row.pendingSeq)
     if (result.ok) return
     // The host's breaker is open (decision 0018 point 13.8): nothing was sent; the queue waits for it.

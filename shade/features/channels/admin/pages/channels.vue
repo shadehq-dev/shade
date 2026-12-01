@@ -67,6 +67,9 @@ function toggleKind(key: string, on: boolean) {
   state.kinds = on ? [...new Set([...state.kinds, key])].sort() : state.kinds.filter(kind => kind !== key)
 }
 
+/** The kinds this channel has that no plugin that is on sends now: shown, so they can be taken off. */
+const staleKinds = computed(() => state.kinds.filter(key => !kinds.value.some(kind => kind.key === key)))
+
 const isMatrix = computed(() => state.transport === 'matrix')
 /** The address field: a webhook's is shown and always needed; a Slack or Discord address is a secret a change keeps. */
 const urlField = computed(() => ({
@@ -353,6 +356,15 @@ const logColumns = computed<TableColumn<ChannelDelivery>[]>(() => [
                 :description="kind.description"
                 :data-testid="`channels-kind-${kind.key}`"
                 @update:model-value="toggleKind(kind.key, $event === true)"
+              />
+              <UCheckbox
+                v-for="key in staleKinds"
+                :key="key"
+                :model-value="true"
+                :label="key"
+                :description="t('channels.staleKind')"
+                :data-testid="`channels-kind-${key}`"
+                @update:model-value="toggleKind(key, $event === true)"
               />
             </fieldset>
             <USwitch v-if="editing" v-model="state.enabled" :label="t('channels.fields.enabled')" />

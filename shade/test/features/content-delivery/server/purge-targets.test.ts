@@ -262,6 +262,15 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
     expect(bodies()).toEqual([{ files: ['https://media.example.org/media/2026/11/a.jpg', 'https://media.example.org/media/2026/11/a-320.webp'] }])
   })
 
+  it('does not report "everything" as purged when no host can be worked out (a relative media address)', async () => {
+    await cloudflareTarget('media', 'Media CDN')
+    await clearCachesNow(admin())
+    const relative = Object.create(system(), { files: { value: { url: (key: string) => `/${key}` } } }) as ServiceContext
+    for (let attempt = 1; attempt <= PURGE_RETRIES + 1; attempt++) await runQueuedJobs(relative, attempt)
+    expect(received).toEqual([])
+    expect((await listPurgeTargets(admin()))[0]).toMatchObject({ waiting: true, lastPurge: { ok: false, error: 'host' } })
+  })
+
   it('keeps a failure on the target in SHADE’s words and retries; after the last try it goes to the error log, never thrown at what asked', async () => {
     const { target } = await cloudflareTarget('api', 'Zone CDN')
     answer = { status: 403, body: { success: false, errors: [{ message: 'Authentication error: secret details' }] } }

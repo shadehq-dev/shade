@@ -205,7 +205,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     by its id; a first try within a minute of the last purge waits for the minute. Retries after 1, 2 and 4 minutes; a
     breaker that is open waits without using a try.
   - **Outcomes** in SHADE's own words (`token`, `rejected`, `limited`, `answered`, `redirect`, `internal`,
-    `unreachable`, `timeout`, `paused`, `secret`) with the status, in `last_purge_*`; after the last try the error log
+    `unreachable`, `timeout`, `paused`, `secret`, `host`: no address to clear everything on) with the status, in `last_purge_*`; after the last try the error log
     gets `purge: <name>`. Calls go out through `guardedFetch` under publishing's breaker per host, whose
     `outside-service` alert covers a CDN that keeps failing (decision 0018 point 13).
   - **The site's moment**: the website plugin's report route calls `purgeSiteCaches(ctx)` (plugin SDK, server entry;

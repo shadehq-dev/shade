@@ -11,6 +11,7 @@
     "saved": "Webhookadres opgeslagen",
     "saveFailed": "Het webhookadres kon niet worden opgeslagen",
     "empty": "Nog geen webhookadressen.",
+    "staleEvent": "Komt van een plugin die nu uit staat. Haal het weg om deze gebeurtenis niet meer te sturen.",
     "noEvents": "Geen van de plugins die aan staan stuurt gebeurtenissen.",
     "noneYet": "Nog niets verstuurd",
     "off": "Uit",

@@ -128,6 +128,9 @@ export interface CollectionClient<T> {
  * Thin typed client for SHADE's content API (`/api/v1/content`). `Collections`: the types `shade-types` wrote for the
  * instance's collections, so `collection(slug)` knows each one's data.
  */
+/** The most media ids the content API takes in one request. */
+const MEDIA_IDS_PER_REQUEST = 100
+
 export function createShadeClient<Collections extends object = Record<never, never>>(options: ShadeClientOptions): ShadeClient<Collections> {
   const baseUrl = options.baseUrl.replace(/\/+$/, '')
   const fetchImpl = options.fetch ?? globalThis.fetch
@@ -161,7 +164,14 @@ export function createShadeClient<Collections extends object = Record<never, nev
 
   return {
     site: locale => get<PublishedSiteData>('/site', locale ? { locale } : {}),
-    media: (ids, locale) => ids.length ? get<PublishedMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
+    // The API takes at most 100 ids a request: more go in turns, and the answers join in the order asked.
+    media: async (ids, locale) => {
+      const found: PublishedMedia[] = []
+      for (let at = 0; at < ids.length; at += MEDIA_IDS_PER_REQUEST) {
+        found.push(...await get<PublishedMedia[]>('/media', { ids: ids.slice(at, at + MEDIA_IDS_PER_REQUEST).join(','), ...(locale ? { locale } : {}) }))
+      }
+      return found
+    },
     data: (source, parameters = {}, locale, page) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}), ...(page ? { page } : {}) }),
     contentPreview: token => get<ContentPreview>('/preview', { token }),
     search: (query, options = {}) => get<SearchResult>('/search', {

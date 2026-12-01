@@ -145,6 +145,15 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     expect((await test.db.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(expect.arrayContaining(['webhooks.create', 'webhooks.update', 'webhooks.delete']))
   })
 
+  it('edits an address whose event comes from a plugin that is switched off, and lets that event be dropped', async () => {
+    const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid', 'shop.order.refunded'] })
+    setPluginSwitch(['shop', 'quiet', 'maybe'], ['quiet', 'maybe'])
+    const edit = (events: string[]) => updateWebhookEndpoint(ctx(), endpoint.id, { url: 'https://hooks.example/elsewhere', events })
+    expect(await edit(['shop.order.paid', 'shop.order.refunded'])).toMatchObject({ url: 'https://hooks.example/elsewhere' })
+    expect(await edit(['shop.order.paid'])).toMatchObject({ events: ['shop.order.paid'] })
+    await expect(edit(['shop.order.paid', 'shop.order.refunded'])).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
   it('refuses a change from a form loaded before someone else changed the address, and one to an address removed meanwhile (the concurrency pass)', async () => {
     const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'], description: 'Bookkeeping' })
     // One admin switches the address off (its receiver leaked); another, from a form loaded before, edits its description.

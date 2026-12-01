@@ -11,6 +11,7 @@
     "saved": "Webhook address saved",
     "saveFailed": "The webhook address could not be saved",
     "empty": "No webhook addresses yet.",
+    "staleEvent": "Sent by a plugin that is off now. Clear it to stop sending this event.",
     "noEvents": "None of the plugins that are on send events.",
     "noneYet": "Nothing sent yet",
     "off": "Off",

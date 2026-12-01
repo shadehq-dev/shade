@@ -1,6 +1,6 @@
 import { createServer as createHttpsServer, type Server } from 'node:https'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { createServer as createTcpServer, type AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../testing/fixtures/outbound-tls.ts'
 import { ConnectionManager, freeConnectionSlot, parseConnectionTarget, sharedConnectionLimiter, type ConnectionManagerOptions, type WebSocketHandlers, type WebSocketPeer } from '../../kernel/connections.ts'
@@ -126,6 +126,21 @@ describe('long-lived connections: rules and streams (decision 0014 point 13)', (
     expect(heard.closed[0]).toMatchObject({ reason: 'server', willReconnect: true })
     expect(encoding).toBe('identity')
     expect(() => connection.send('x')).toThrow(/no send/)
+  })
+
+  it('tries the next address a host resolved to when the first cannot be reached', async () => {
+    const closed = createTcpServer()
+    await new Promise<void>(resolve => closed.listen(0, '127.0.0.1', resolve))
+    const closedPort = (closed.address() as AddressInfo).port
+    await new Promise(resolve => closed.close(resolve))
+    routes['/events'] = (_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.write('data: hello\n\n')
+    }
+    const { heard, options } = listen()
+    await make({ resolve: async () => ['8.8.4.4', PUBLIC], dial: address => ({ host: '127.0.0.1', port: address === PUBLIC ? port : closedPort }) }).open('https://events.example.test/events', options)
+    await until(() => heard.messages.length === 1)
+    expect(heard.opened).toBe(1)
   })
 
   it('does not follow a stream\'s redirect, and tries again after a failed answer', async () => {

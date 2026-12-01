@@ -105,6 +105,16 @@ describe('channels (decision 0013)', () => {
     await expect(createChannel(ctx(), { transport: 'slack', name: 'Support', url: SLACK, kinds: ['desk.lost'] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'kinds', message: 'No plugin that is on sends desk.lost' }] })
   })
 
+  it('edits a channel whose kind comes from a plugin that is switched off, and lets that kind be dropped', async () => {
+    const { channel } = await createChannel(ctx(), { transport: 'slack', name: 'Support', url: SLACK, kinds: ['desk.closed', 'desk.ticket'] })
+    setPluginSwitch(['desk', 'quiet'], ['quiet'])
+    const edit = (kinds: string[]) => updateChannel(ctx(), channel.id, { transport: 'slack', name: 'Steun', kinds })
+    expect(await edit(['desk.closed', 'desk.ticket'])).toMatchObject({ name: 'Steun', kinds: ['desk.closed', 'desk.ticket'] })
+    expect(await edit(['desk.ticket'])).toMatchObject({ kinds: ['desk.ticket'] })
+    // A kind it no longer has is refused again.
+    await expect(edit(['desk.ticket', 'desk.closed'])).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
   it('keeps each chat\'s secret sealed and never shows it, gives a webhook\'s signing secret once, and audits changes', async () => {
     const slack = await createChannel(ctx(), { transport: 'slack', name: 'Support', url: SLACK, kinds: ['desk.ticket'] })
     expect(slack).toMatchObject({ secret: null, channel: { name: 'Support', transport: 'slack', target: 'hooks.slack.example', kinds: ['desk.ticket'], enabled: true, lastDelivery: null } })

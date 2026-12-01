@@ -116,6 +116,18 @@ describe('collection service', () => {
     }
   })
 
+  it('publishing the version that is already live changes nothing: no new time, audit or event', async () => {
+    const page = await createPage('Al live', 'al-live')
+    const first = await publishEntry(admin(), PAGES, page.id, {})
+    const audits = async () => (await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'collections.pages.publish'))).length
+    const events = async () => (await eventNames()).filter(name => name === 'entries.entry.published').length
+    const [auditsBefore, eventsBefore] = [await audits(), await events()]
+    const again = await publishEntry(admin(), PAGES, page.id, {})
+    expect(again.meta.publishedAt).toBe(first.meta.publishedAt)
+    expect(again.meta.publishedVersionId).toBe(first.meta.publishedVersionId)
+    expect([await audits(), await events()]).toEqual([auditsBefore, eventsBefore])
+  })
+
   it('creates incomplete drafts but only publishes complete content', async () => {
     const draft = await createPage(null, null)
     expect(draft.meta).toMatchObject({ status: 'draft', publishedVersionId: null, hasUnpublishedChanges: true })

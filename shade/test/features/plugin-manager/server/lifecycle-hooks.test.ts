@@ -5,6 +5,8 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
+import * as tables from '../../../../exports/tables-all.ts'
+import { removePluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
 import { refreshPluginSwitch } from '../../../../features/plugin-manager/server/plugins.ts'
 import { listPluginBackups, setPluginEnabled, turnOffPlugin, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { testContext } from '../../../testing/context.ts'
@@ -23,6 +25,15 @@ const hooked = definePlugin({
   onEnable: async () => void calls.push('enable'),
   onDisable: async () => void calls.push('disable'),
   onUninstall: async () => void calls.push('uninstall')
+})
+/** A plugin from a package, that blocks its switch-off while it has open business. */
+let open = true
+const packed = definePlugin({
+  name: 'packed',
+  version: '1.0.0',
+  description: 'Test only',
+  guards: async () => open ? [{ level: 'block', message: 'There are open bookings.' }] : [],
+  onDisable: async () => void calls.push('packed disable')
 })
 /** A plugin whose hooks all fail: a failing switch hook is logged, a failing clean-up stops the uninstall. */
 const brittle = definePlugin({
@@ -45,7 +56,7 @@ describe('the plugin lifecycle hooks', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadPlugins([hooked, brittle], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadPlugins([hooked, brittle, packed], { db: test.db, migrate: false, pluginsDir: '.' })
     await refreshPluginSwitch(test.db)
   })
   afterAll(async () => {
@@ -76,5 +87,16 @@ describe('the plugin lifecycle hooks', () => {
     expect((await listPluginBackups(admin())).filter(backup => backup.plugin === 'brittle')).toEqual([])
     // Still installed: it can be switched on again.
     await expect(setPluginEnabled(admin(), 'brittle', { enabled: true })).resolves.toMatchObject({ enabled: true })
+  })
+
+  it('removes a package through the guarded switch-off: a guard blocks it, and otherwise onDisable runs', async () => {
+    await test.db.insert(tables.pluginPackages).values({ name: 'packed', version: '1.0.0', package: {}, signedBy: 'official' })
+    await setPluginEnabled(admin(), 'packed', { enabled: true })
+    await expect(removePluginPackage(admin(), 'packed')).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await test.db.select().from(tables.pluginPackages)).map(row => row.name)).toContain('packed')
+    open = false
+    await removePluginPackage(admin(), 'packed')
+    expect(calls).toContain('packed disable')
+    expect((await test.db.select().from(tables.pluginPackages)).map(row => row.name)).not.toContain('packed')
   })
 })
