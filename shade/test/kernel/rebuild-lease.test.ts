@@ -63,6 +63,23 @@ describe('the rebuild lease', () => {
     expect(first).not.toBeNull()
   })
 
+  it('does not build when the key is gone and another worker takes it between the question and the claim', async () => {
+    const clock = manualClock()
+    const ports = memoryCoordination(clock)
+    let rival = false
+    // The moment this worker claims, w2 has just taken the key: its claim finds it held.
+    const leases: Leases = { ...ports.leases, hold: async (name, ttlMs, holder, signal) => {
+      if (rival) await ports.leases.hold(name, ttlMs, 'w2', new AbortController().signal)
+      return ports.leases.hold(name, ttlMs, holder, signal)
+    } }
+    const w1 = worker(leases, 'w1')
+    expect(await buildsHere(w1)).toBe(true)
+    ports.restart()
+    rival = true
+    expect(await buildsHere(w1)).toBe(false)
+    expect((await ports.leases.holderOf(REBUILD_LEASE))?.holder).toBe('w2')
+  })
+
   it('keeps the lease through a renewal that went unanswered, renewing it again while its key still names it', async () => {
     const clock = manualClock()
     const { leases } = memoryCoordination(clock)

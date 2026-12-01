@@ -15,7 +15,7 @@ export interface OfferedTerms {
  */
 export function acceptedText(offered: readonly OfferedTerms[], given: string | null | undefined): string | null {
   const text = typeof given === 'string' ? given.trim() : ''
-  return text ? offered.find(entry => entry.text === text)?.text ?? null : null
+  return text ? offered.find(entry => entry.text.trim() === text)?.text ?? null : null
 }
 
 /**

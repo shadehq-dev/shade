@@ -192,6 +192,19 @@ describe('emitting an event (decision 0014)', () => {
       }
     })
 
+    it('puts what an immediate subscriber emits in the chain of the event it heard', async () => {
+      subscribe('probe.thing.happened', 'probe-chain-now', async () => {
+        await inTransaction(ctx(), tx => emitEvent(tx, 'probe.thing.kept', thing, {}))
+      }, { delivery: 'immediate', repair: 'nothing: a test' })
+      try {
+        const [first] = await inTransaction(ctx(), tx => emitEvents(tx, things(1)))
+        const kept = (await stored()).find(row => row.name === 'probe.thing.kept')
+        expect(kept).toMatchObject({ parentId: first!.id, depth: 1 })
+      } finally {
+        unsubscribe('probe.thing.happened', 'probe-chain-now')
+      }
+    })
+
     it('refuses the whole list when one does not fit, writing none of them', async () => {
       await expect(inTransaction(ctx(), tx => emitEvents(tx, [...things(2), { name: 'probe.thing.happened', subject: thing, data: { size: 'big' } }])))
         .rejects.toThrow(/does not fit its declaration/)

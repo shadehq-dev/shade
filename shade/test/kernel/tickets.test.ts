@@ -46,4 +46,13 @@ describe('whenStreamEnds', () => {
     for await (const _ of whenStreamEnds(parts(false), () => done++)) break
     expect(done).toBe(3)
   })
+
+  it('calls done once when the stream is cancelled before the first read, and not twice when it also ends', async () => {
+    let done = 0
+    const stream = whenStreamEnds(parts(false), () => done++)[Symbol.asyncIterator]()
+    await stream.return?.()
+    expect(done).toBe(1)
+    await stream.return?.()
+    expect(done).toBe(1)
+  })
 })

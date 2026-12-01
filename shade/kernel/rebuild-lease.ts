@@ -46,7 +46,7 @@ export function keepRebuildLease(trigger: RebuildTrigger, options: RebuildLeaseO
     if (now && held && !held.lost.aborted) return true
     // Still ours, though a renewal went unanswered (a Redis blip): held again, renewing, while the key holds its token.
     if (now && held) held = await leases.resume(REBUILD_LEASE, REBUILD_LEASE_TTL_MS, holder, held.token, kept.signal) ?? held
-    else if (!now) held = await leases.hold(REBUILD_LEASE, REBUILD_LEASE_TTL_MS, holder, kept.signal) ?? held
+    else if (!now) held = await leases.hold(REBUILD_LEASE, REBUILD_LEASE_TTL_MS, holder, kept.signal)
     return !!held && !held.lost.aborted
   }
   keepers.set(trigger, {
