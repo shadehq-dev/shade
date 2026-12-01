@@ -1,0 +1,113 @@
+import '../../../../features/events/server/kept-data.ts'
+import '../../../../features/webhooks/server/kept-data.ts'
+import '../../../../features/channels/server/kept-data.ts'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import * as tables from '../../../../exports/tables-all.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
+import { mentionsAddress } from '../../../../features/privacy/server/mentions.ts'
+import { testActor, testContext } from '../../../testing/context.ts'
+
+describe('an address named in stored JSON', () => {
+  let test: TestDatabase
+
+  beforeAll(async () => {
+    test = await createTestDatabase()
+  })
+  afterAll(async () => {
+    await test.drop()
+  })
+  beforeEach(async () => {
+    for (const table of [tables.events, tables.webhookDeliveries, tables.webhookEndpoints, tables.channelDeliveries, tables.channels, tables.auditLog]) await test.db.delete(table)
+  })
+
+  const ctx = () => testContext(test.db, { actor: testActor('admin', 'Admin') })
+
+  /** The values (JSON) that name `email`, of a set stored as event data. */
+  async function matching(email: string, values: unknown[]) {
+    await test.db.insert(tables.events).values(values.map((data, index) => ({ name: 'test.event', source: 'test', subjectType: 't', subjectId: String(index), data })))
+    const rows = await test.db.select({ data: tables.events.data }).from(tables.events).where(mentionsAddress(tables.events.data, email))
+    return rows.map(row => row.data)
+  }
+
+  it('matches the address where it stands whole, in any form', async () => {
+    const whole = [
+      { to: 'ann@shop.nl' },
+      { to: 'Ann <ann@shop.nl>' },
+      { to: 'ann@shop.nl,bob@x.nl' },
+      { to: 'bob@x.nl, ann@shop.nl' },
+      { note: 'Mail ann@shop.nl.' },
+      { note: 'Mail ann@shop.nl. Thanks' },
+      { to: 'ANN@Shop.NL' },
+      { list: ['x', 'ann@shop.nl'] },
+      { nested: { deep: [{ to: '(ann@shop.nl)' }] } },
+      { note: 'first\nann@shop.nl' },
+      { 'ann@shop.nl': 'key' }
+    ]
+    const near = [
+      { to: 'joann@shop.nl' },
+      { to: 'ann@shop.nl.evil.org' },
+      { to: 'ann@shop.nlx' },
+      { to: 'ann@shop.nl-x.org' },
+      { to: 'x.ann@shop.nl' },
+      { to: 'a+ann@shop.nl' },
+      { to: 'ann@shop.nla' },
+      { to: 'xann@shop.nl' },
+      { 'joann@shop.nl': 'key' }
+    ]
+    const found = await matching('ann@shop.nl', [...whole, ...near])
+    expect(found).toHaveLength(whole.length)
+    expect(found).toEqual(expect.arrayContaining(whole))
+  })
+
+  it('reads an escaped newline as a newline, not as a letter', async () => {
+    const found = await matching('ann@shop.nl', [{ note: 'hello\nann@shop.nl' }, { note: 'hellonann@shop.nl' }])
+    expect(found).toEqual([{ note: 'hello\nann@shop.nl' }])
+  })
+
+  it('takes % _ + and . in an address as themselves', async () => {
+    const found = await matching('a_b%c+d.e@shop.nl', [{ to: 'a_b%c+d.e@shop.nl' }, { to: 'aXb%c+d.e@shop.nl' }, { to: 'a_bXc+d.e@shop.nl' }, { to: 'a_b%ccd.e@shop.nl' }, { to: 'a_b%c+dXe@shop.nl' }, { to: 'xa_b%c+d.e@shop.nl' }])
+    expect(found).toEqual([{ to: 'a_b%c+d.e@shop.nl' }])
+  })
+
+  it('does not treat the address as a pattern', async () => {
+    const found = await matching('a.b@shop.nl', [{ to: 'axb@shop.nl' }, { to: 'a.b@shop.nl' }])
+    expect(found).toEqual([{ to: 'a.b@shop.nl' }])
+  })
+
+  it('exports and erases only the events that name the whole address', async () => {
+    await test.db.insert(tables.events).values([
+      { name: 'a', source: 'test', subjectType: 't', subjectId: '1', data: { to: 'Ann <ann@shop.nl>' } },
+      { name: 'b', source: 'test', subjectType: 't', subjectId: '2', data: { to: 'joann@shop.nl' } },
+      { name: 'c', source: 'test', subjectType: 't', subjectId: '3', data: { to: 'ann@shop.nl.example.org' } }
+    ])
+    const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
+    expect(found.kinds.find(kind => kind.key === 'events')!.records).toEqual([expect.objectContaining({ name: 'a' })])
+    expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).deleted).toMatchObject({ events: 1 })
+    expect((await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name).sort()).toEqual(['b', 'c'])
+  })
+
+  it('exports and erases only the webhook deliveries that name the whole address', async () => {
+    const [endpoint] = await test.db.insert(tables.webhookEndpoints).values({ url: 'https://hooks.example.org/x', events: ['test.event'], secretSealed: 'x' }).returning()
+    await test.db.insert(tables.webhookDeliveries).values([
+      { endpointId: endpoint!.id, plugin: 'test', event: 'a', payload: { to: 'Ann <ann@shop.nl>' }, status: 'delivered' },
+      { endpointId: endpoint!.id, plugin: 'test', event: 'b', payload: { to: 'joann@shop.nl' }, status: 'delivered' }
+    ])
+    const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
+    expect(found.kinds.find(kind => kind.key === 'webhook-deliveries')!.records).toEqual([expect.objectContaining({ event: 'a' })])
+    expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).deleted).toMatchObject({ 'webhook-deliveries': 1 })
+    expect((await test.db.select({ event: tables.webhookDeliveries.event }).from(tables.webhookDeliveries)).map(row => row.event)).toEqual(['b'])
+  })
+
+  it('exports and erases only the channel deliveries that name the whole address', async () => {
+    const [channel] = await test.db.insert(tables.channels).values({ name: 'c', transport: 'webhook', target: { url: 'https://hooks.example.org/x' }, kinds: ['test'], secretSealed: 'x' }).returning()
+    await test.db.insert(tables.channelDeliveries).values([
+      { channelId: channel!.id, plugin: 'test', kind: 'a', message: { text: 'Mail ann@shop.nl.' }, status: 'delivered' },
+      { channelId: channel!.id, plugin: 'test', kind: 'b', message: { text: 'Mail ann@shop.nl.evil.org' }, status: 'delivered' }
+    ])
+    const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
+    expect(found.kinds.find(kind => kind.key === 'channel-deliveries')!.records).toEqual([expect.objectContaining({ kind: 'a' })])
+    expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).deleted).toMatchObject({ 'channel-deliveries': 1 })
+    expect((await test.db.select({ kind: tables.channelDeliveries.kind }).from(tables.channelDeliveries)).map(row => row.kind)).toEqual(['b'])
+  })
+})
