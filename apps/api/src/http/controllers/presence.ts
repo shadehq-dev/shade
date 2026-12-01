@@ -4,7 +4,7 @@ import { streamSSE } from 'hono/streaming'
 import type { AppEnv, Ctx } from '../env.ts'
 import { param } from '../input.ts'
 import { LIMITS } from '../limits.ts'
-import { REALTIME_PING_MS, streamLifetime, wantsRealtimeUpdates } from '../realtime.ts'
+import { REALTIME_PING_MS, refuseWhileClosed, streamLifetime, wantsRealtimeUpdates } from '../realtime.ts'
 import { contextFromSession } from '../middleware/auth.ts'
 import { applyRateLimit } from '../middleware/protection.ts'
 
@@ -62,6 +62,7 @@ export async function leave(c: Ctx) {
 }
 
 async function presenceStream(c: Ctx, slug: string, id: string, first: PresentMember[]): Promise<Response> {
+  refuseWhileClosed(c)
   const member = c.var.ctx.actor!.id
   // The slot is taken before anything is awaited, so opens that come together are counted together.
   const open = openStreams.get(member) ?? 0

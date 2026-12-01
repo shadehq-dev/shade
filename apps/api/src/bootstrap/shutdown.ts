@@ -57,6 +57,7 @@ export function createShutdown(parts: ShutdownParts): (signal: string) => void {
     let drain: ReturnType<typeof setTimeout> | undefined
     const served = new Promise<void>((resolve, reject) => {
       const closeListener = () => {
+        parts.lifecycle.closed = true
         deadline = setTimeout(() => {
           say(`shutdown: ${Math.round(parts.graceMs / 1000)} seconds passed; still running: ${[...running, ...(running.size ? [] : ['closing the runtime'])].join(', ')}`)
           parts.server.closeAllConnections()

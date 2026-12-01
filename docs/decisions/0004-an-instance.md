@@ -177,7 +177,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
          503s carry `X-Shade-Unready`, so a proxy may retry them elsewhere; other 503s (maintenance) don't;
       3. no new connections; idle ones close, and requests in flight run until done or the deadline;
       4. open live streams end with a reconnect, so pages reconnect to another container at once; a stream asked for
-         while stopping is refused with a marked 503;
+         once the listener has closed is refused with a marked 503;
       5. background work, from step 1: schedule runs and queued jobs get the deadline less five seconds, counted from
          the signal, then are aborted, rolled back and given back uncounted; processes get their stop timeout;
          leases are given back as each ends;

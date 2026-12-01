@@ -186,13 +186,16 @@ Ctrl-C in development is quick), together under the container's stop grace:
 3. the server then stops accepting connections and closes idle keep-alive ones, at once and again every 250 ms. The
    deadline counts from here;
 4. open live streams (Server-Sent Events, up to 5 minutes each, `REALTIME_STREAM_MS` in `src/http/realtime.ts`) end
-   with a `reconnect` event (`retry: 500`, `endRealtimeStreams`). A stream asked for after the stop began is refused
-   with a 503 marked `stopping`, as a socket upgrade is;
+   with a `reconnect` event (`retry: 500`, `endRealtimeStreams`). Streams asked for during the drain are still taken;
+   one asked for once the listener has closed (a reconnect on a kept connection) is refused with a 503 marked
+   `stopping`, the visitors' and the admin's presence stream alike (`lifecycle.closed`). The clients open a stream the
+   browser gave up on again, after 500 ms and then twice as long up to 10 s;
 5. meanwhile, from step 1: the heartbeat, the scheduler (runs in progress get the deadline less 5 seconds, counted from
-   the signal, then are aborted and rolled back), the queue consumer (it stops claiming; a job not done by the deadline less 5 seconds has its signal
-   aborted and is given back to its queue at once, the try not counted, `QueueConsumer.stop` and the queue port's
-   `release`, rather than waiting out its claim, `QUEUE_VISIBILITY_MS`, 60 seconds) and the processes (each its stop
-   timeout, at most 30 seconds); leases are given back as each ends (`shade/kernel/coordination/leases.ts`);
+   the signal, then are aborted and rolled back), the queue consumer (it stops claiming; a job not done by the deadline
+   less 5 seconds has its signal aborted and is given back to its queue at once, the try not counted,
+   `QueueConsumer.stop` and the queue port's `release`, rather than waiting out its claim, `QUEUE_VISIBILITY_MS`, 60
+   seconds) and the processes (each its stop timeout, at most 30 seconds); leases are given back as each ends
+   (`shade/kernel/coordination/leases.ts`);
 6. the runtime closes (followers, sandbox, a pending rebuild fired, Redis, the database) and the process exits 0. At
    the deadline it logs what was still running (`requests in flight`, `background work`), closes the remaining
    connections and exits 1.

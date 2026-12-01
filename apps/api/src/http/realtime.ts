@@ -75,14 +75,21 @@ export function wantsRealtimeUpdates(c: Context<AppEnv>): boolean {
   return c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/event-stream')
 }
 
+/**
+ * A container whose listener closed takes no new stream: one opened after the streams ended would outlast the deadline
+ * (a request on a kept connection). The page opens it again, and a proxy may send it to another container
+ * (bootstrap/lifecycle.ts). During the drain delay streams are still accepted; they end with the rest when the listener
+ * closes (`endRealtimeStreams`).
+ */
+export function refuseWhileClosed(c: Context<AppEnv>): void {
+  if (!c.var.runtime.lifecycle.closed) return
+  c.header(UNREADY_HEADER, 'stopping')
+  throw serviceUnavailable({ key: 'api.errors.realtimeUnavailable' }, 'Realtime updates are not available just now')
+}
+
 /** The stream of a topic's updates, for an address that may read the route's answer. */
 export async function realtimeStream(c: Context<AppEnv>, channel: ShadeChannel, ip: string): Promise<Response> {
-  // A stopping container takes no new stream: one opened after the streams ended would outlast the deadline. The page
-  // asks again, and a proxy may send it to another container (bootstrap/lifecycle.ts).
-  if (c.var.runtime.lifecycle.stopping) {
-    c.header(UNREADY_HEADER, 'stopping')
-    throw serviceUnavailable({ key: 'api.errors.realtimeUnavailable' }, 'Realtime updates are not available just now')
-  }
+  refuseWhileClosed(c)
   // The slot is taken before anything is awaited, so opens that come together are counted together.
   const open = openStreams.get(ip) ?? 0
   if (open >= REALTIME_STREAMS_PER_IP) throw new ShadeError('RATE_LIMITED', 'Too many realtime updates open from this address')

@@ -102,11 +102,13 @@ describe('createShutdown', () => {
       shutdown('SIGTERM')
       expect(lifecycle.stopping).toBe(true)
       await vi.advanceTimersByTimeAsync(2999)
+      expect(lifecycle.closed).toBe(false)
       // Still accepting: nothing refused, no idle connection closed, the streams not told to reconnect yet.
       expect(server.refused).toBe(false)
       expect(server.idleClosed).toBe(0)
       expect(order).toEqual(['work stopped'])
       await vi.advanceTimersByTimeAsync(1)
+      expect(lifecycle.closed).toBe(true)
       expect(server.refused).toBe(true)
       expect(server.idleClosed).toBe(1)
       expect(order).toEqual(['work stopped', 'realtime streams ended'])

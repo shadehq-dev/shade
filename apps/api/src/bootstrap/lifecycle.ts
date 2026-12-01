@@ -11,6 +11,8 @@ export interface Lifecycle {
   migrations: 'applied' | 'waiting'
   /** True from the first SIGTERM or SIGINT: readiness answers 503 at once. */
   stopping: boolean
+  /** True once the shutdown closed the listener, after the drain delay: new streams are refused from then on. */
+  closed: boolean
 }
 
 /**
@@ -27,5 +29,5 @@ export function unreadyOf(lifecycle: Pick<Lifecycle, 'starting' | 'stopping'>): 
 }
 
 export function createLifecycle(): Lifecycle {
-  return { starting: false, migrations: 'applied', stopping: false }
+  return { starting: false, migrations: 'applied', stopping: false, closed: false }
 }

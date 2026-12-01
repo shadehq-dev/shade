@@ -119,16 +119,21 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
     expect(await plain.json()).toEqual({ status: 'draft' })
   })
 
-  it('opens no stream while the container stops: 503, marked, and no slot taken', async () => {
+  it('takes streams during the drain, and opens none once the listener closed: 503, marked, and no slot taken', async () => {
     const runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded })
     const api = createApp(runtime)
+    // Stopping, but still listening (the drain delay): a page that reconnects gets its stream as before.
     runtime.lifecycle.stopping = true
+    const draining = await stream(api, '/note?id=n1')
+    expect(draining.status).toBe(200)
+    await draining.body!.cancel()
+    runtime.lifecycle.closed = true
     const response = await stream(api, '/note?id=n1')
     expect(response.status).toBe(503)
     expect(response.headers.get('x-shade-unready')).toBe('stopping')
-    expect(openStreamEndings()).toBe(0)
     // The address's slots are untouched: once running again, ten streams still open.
     runtime.lifecycle.stopping = false
+    runtime.lifecycle.closed = false
     const opened = await Promise.all(Array.from({ length: REALTIME_STREAMS_PER_IP }, () => stream(api, '/note?id=n1')))
     expect(opened.map(res => res.status)).toEqual(Array(REALTIME_STREAMS_PER_IP).fill(200))
     await Promise.all(opened.map(res => res.body!.cancel()))
