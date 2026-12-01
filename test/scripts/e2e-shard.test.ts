@@ -7,6 +7,10 @@ describe('splitting the browser tests over CI\'s jobs (scripts/e2e-shard.mjs)', 
     expect(playwrightArgs(['test'], { E2E_SHARD: '' })).toEqual(['test'])
   })
 
+  it('drops the -- pnpm forwards, so named specs still filter', () => {
+    expect(playwrightArgs(['test', '--', 'sidebar', 'zz-a11y'], {})).toEqual(['test', 'sidebar', 'zz-a11y'])
+  })
+
   it('runs one shard of E2E_SHARD, or the one --shard names', () => {
     expect(playwrightArgs(['test'], { E2E_SHARD: '2/3' })).toEqual(['test', '--shard=2/3'])
     expect(playwrightArgs(['test', '--shard=1/2'], { E2E_SHARD: '2/3' })).toEqual(['test', '--shard=1/2'])
