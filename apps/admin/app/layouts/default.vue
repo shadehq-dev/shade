@@ -92,17 +92,18 @@ const PHONE_ROWS = { link: 'max-sm:min-h-11' }
  * The sidebar sits on the ground from `lg` up (the phone's menu is a white panel): the current section is a white pill
  * with a faint shadow, and a row under the pointer is a soft tint instead of the card colour.
  */
-const PILL = 'lg:before:bg-white lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:hover:before:bg-white lg:dark:before:bg-[#2f2f2f] lg:dark:hover:before:bg-[#2f2f2f]'
+const PILL = 'lg:before:bg-(--shade-pill) lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:hover:before:bg-(--shade-pill)'
 const SIDEBAR_ROWS = {
   link: [
     PHONE_ROWS.link,
-    'lg:aria-[current=page]:before:bg-white lg:aria-[current=page]:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:dark:aria-[current=page]:before:bg-[#2f2f2f]',
-    // The tint is smaller in dark, so a row under the pointer differs from the current one.
-    'lg:not-aria-[current=page]:hover:before:bg-black/5 lg:dark:not-aria-[current=page]:hover:before:bg-white/[0.06]'
+    'lg:aria-[current=page]:before:bg-(--shade-pill) lg:aria-[current=page]:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)]',
+    // The tint stays below the pill, so a row under the pointer differs from the current one. A current group row has
+    // aria-current="true", so any aria-current keeps the pill under the pointer.
+    'lg:not-[[aria-current]]:hover:before:bg-(--shade-tint)'
   ].join(' ')
 }
 /** The buttons on the ground (collapse, search): the same tint under the pointer as the rows, as the card colour is the ground's own in dark. */
-const SIDEBAR_BUTTON = 'lg:hover:bg-black/5 lg:active:bg-black/5 lg:dark:hover:bg-white/[0.06] lg:dark:active:bg-white/[0.06]'
+const SIDEBAR_BUTTON = 'lg:hover:bg-(--shade-tint) lg:active:bg-(--shade-tint)'
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
 
