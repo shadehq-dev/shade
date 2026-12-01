@@ -216,6 +216,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   // Account accounts stay on: the account actor needs them.
   'PUT /api/accounts/settings': { body: { enabled: true } },
   'PUT /api/me/locale': { body: { locale: 'en' } },
+  'PUT /api/me/appearance': { body: { theme: null } },
+  'PUT /api/settings/appearance': { body: { theme: null } },
   'GET /api/v1/content/media': { query: { ids: ID } },
   'GET /api/v1/content/preview': { query: { token: 'swept' } },
   'GET /api/v1/content/search': { query: { q: 'swept' } },

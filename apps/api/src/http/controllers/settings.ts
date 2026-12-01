@@ -1,4 +1,7 @@
 import {
+  getAppearance,
+  setOwnAppearance,
+  setTeamAppearance,
   getLanguages,
   getMaintenance,
   getUsage,
@@ -10,7 +13,7 @@ import {
   setFeature,
   updateSettings
 } from '@shadestack/core/services'
-import { SetFeatureInput, SetMaintenanceInput, type UpdateSiteSettingsInput } from '@shadestack/core/schema'
+import { SetAppearanceInput, SetFeatureInput, SetMaintenanceInput, type UpdateSiteSettingsInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { body, param, rawBody } from '../input.ts'
 
@@ -35,3 +38,8 @@ export const resumeFeature = async (c: Ctx) => c.json(await resumeFeatureService
 
 /** The Usage card (decision 0004 point 15): every limit, used and its maximum. Anyone who may read the settings. */
 export const usage = async (c: Ctx) => c.json(await getUsage(c.var.ctx))
+
+/** The admin's theme (decision 0012 point 12): the member's own, the team's default and the one in use; each save answers the one in use. */
+export const appearance = async (c: Ctx) => c.json(await getAppearance(c.var.ctx))
+export const saveOwnAppearance = async (c: Ctx) => c.json(await setOwnAppearance(c.var.ctx, await body(c, SetAppearanceInput)))
+export const saveTeamAppearance = async (c: Ctx) => c.json(await setTeamAppearance(c.var.ctx, await body(c, SetAppearanceInput)))

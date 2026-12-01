@@ -164,6 +164,15 @@ owning a part of another.
       Plugin pages follow the same rules through the SDK's parts (the host's `AdminFormGrid` and field forms, point
       16), not through widths of their own; a plugin screen sets no maximum width on its page. Core's screens follow
       the rules; the official plugins' own pages move to them in their own repositories.
+    - **The admin's themes.** A theme is data, never CSS: named values (colour mode, accent, the ground in light,
+      corners, density, labels, sidebar, active section, cards) checked by one schema in the kernel that the server
+      and the admin share. Saving refuses a theme with a pair under 4.5:1 contrast, in light and in dark, and names
+      the pair (text, muted text and the button label on the sheet and on the ground, and the accent on both);
+      dark derives its accent from the one chosen, lightening the same hue as far as it needs. The admin applies the
+      theme at runtime as `--ui-*` and `--shade-*` variables and a few data attributes, with no rebuild. The
+      presets (Sheet, Quiet, Console, Layered, Signal, Rail) ship with core as data. Own beats the team's default,
+      which beats the preset, each level a whole theme; a team member sets their own, and the team's default needs
+      the settings permission (`settings.update`). Light or dark stays the account menu's choice once made.
 13. **Who sees what.** Nothing of a plugin shows while it is off. Widgets and panels need `requires` (nothing shows to
     every team member by default): one of the plugin's own actions, a core action, or an action of core's or the
     plugin's collections. Settings sections are configuration, for admins only (`plugins.manage`; Dimitri: only admins

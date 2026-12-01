@@ -400,7 +400,37 @@
       "providerNotFound": "This sign-in option is not set up",
       "idTokenRefused": "Signing in with an ID token is not allowed",
       "ownerCodeWrong": "The code is wrong or has expired. Restarting the server prints a new one.",
-      "ownerNeedsCache": "Creating the owner account needs Redis, which is not reachable just now. Try again in a moment."
+      "ownerNeedsCache": "Creating the owner account needs Redis, which is not reachable just now. Try again in a moment.",
+      "contrast": {
+        "textOnSheet": {
+          "light": "Too little contrast: text on the page (light) is {ratio}:1, at least 4.5:1 is needed",
+          "dark": "Too little contrast: text on the page (dark) is {ratio}:1, at least 4.5:1 is needed"
+        },
+        "mutedOnSheet": {
+          "light": "Too little contrast: muted text on the page (light) is {ratio}:1, at least 4.5:1 is needed",
+          "dark": "Too little contrast: muted text on the page (dark) is {ratio}:1, at least 4.5:1 is needed"
+        },
+        "textOnGround": {
+          "light": "Too little contrast: text on the background (light) is {ratio}:1, at least 4.5:1 is needed",
+          "dark": "Too little contrast: text on the background (dark) is {ratio}:1, at least 4.5:1 is needed"
+        },
+        "mutedOnGround": {
+          "light": "Too little contrast: muted text on the background (light) is {ratio}:1, at least 4.5:1 is needed",
+          "dark": "Too little contrast: muted text on the background (dark) is {ratio}:1, at least 4.5:1 is needed"
+        },
+        "labelOnButton": {
+          "light": "Too little contrast: button label (light) is {ratio}:1, at least 4.5:1 is needed",
+          "dark": "Too little contrast: button label (dark) is {ratio}:1, at least 4.5:1 is needed"
+        },
+        "accentOnSheet": {
+          "light": "Too little contrast: accent on the page (light) is {ratio}:1, at least 4.5:1 is needed",
+          "dark": "Too little contrast: accent on the page (dark) is {ratio}:1, at least 4.5:1 is needed"
+        },
+        "accentOnGround": {
+          "light": "Too little contrast: accent on the background (light) is {ratio}:1, at least 4.5:1 is needed",
+          "dark": "Too little contrast: accent on the background (dark) is {ratio}:1, at least 4.5:1 is needed"
+        }
+      }
     },
     "groups": {
       "tab": "Groups",

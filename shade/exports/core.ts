@@ -247,10 +247,13 @@ export {
 } from '../features/content-delivery/server/read-api.ts'
 
 export {
+  getAppearance,
   getLanguages,
   getPublicSettings,
   getSettings,
   readSiteSettings,
+  setOwnAppearance,
+  setTeamAppearance,
   updateSettings,
   withSettingsRead
 } from '../features/settings/server/settings.ts'

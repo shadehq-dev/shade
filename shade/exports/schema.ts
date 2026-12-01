@@ -14,6 +14,7 @@ export { CreateTeamGroupInput, UpdateTeamGroupInput } from '../features/team/sha
 export { ConfirmTakeDataInput, TakeDataInput, type TakeDataFactors, type TakeDataResult } from '../features/team/shared/take-data.ts'
 // Shared building blocks: ids, lists, errors, the actor and content sources.
 export { Actor, TeamRole, Via } from '../kernel/actor.ts'
+export { Appearance, DEFAULT_PRESET, PRESETS, PresetId, SetAppearanceInput, Theme, contrastFailures, resolveColours, resolveTheme, themeProperties, type ThemeColours } from '../kernel/appearance.ts'
 export { ApiErrorBody, ErrorCode, Id, ImageValue, ListQuery, type Paginated, slugify, ValidationIssue } from '../kernel/common.ts'
 export { ContentSource, ContentSources, withContentSources } from '../kernel/content-sources.ts'
 // Entries, trash, media and the content the site reads.

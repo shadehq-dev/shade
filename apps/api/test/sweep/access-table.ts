@@ -120,6 +120,7 @@ GET /api/languages                                                 401       401
 GET /api/locations                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/maintenance                                               401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/mcp                                                       401       401  401    401    401  401   401  401       401         200 401       401        401
+GET /api/me/appearance                                             401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/media                                                     401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/media/:id                                                 401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/media/:id/usage                                           401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -404,6 +405,7 @@ POST /api/v1/account/account-probe/notes                           401       200
 POST /api/v1/account/account-probe/roles                           401       403  401    401    401  401   401  401       401         401 401       401        401
 POST /api/webhooks                                                 401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/webhooks/:id/deliveries/:delivery/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
+PUT /api/me/appearance                                             401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/me/locale                                                 401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/me/profile                                                401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/channels/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
@@ -425,6 +427,7 @@ PUT /api/plugins/outbound                                          401       401
 PUT /api/plugins/untrusted/:name/pages/:slug                       401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/untrusted/settings                                401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/roles/:key                                                401       401  403    403    401  401   401  401       401         401 401       401        404
+PUT /api/settings/appearance                                       401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/settings/features/:name                                   401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/tax/rates                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/tax/vies                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
