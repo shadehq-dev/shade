@@ -57,6 +57,8 @@ export function startProbe({ port, routes, rate, agent }) {
   return {
     began,
     now: () => performance.now() - began,
+    /** The samples so far (requests still under way are not in them). */
+    peek: () => [...samples],
     async stop() {
       stopped = true
       await Promise.all(pending)
@@ -111,7 +113,8 @@ export function watchStream({ port, domain, path, headers, agent, now, retryMs =
     connections.push(connection)
     let buffer = ''
     const retry = () => {
-      if (connection.endedAt === undefined && connection.readyAt !== undefined) connection.endedAt = now()
+      // A stream cut by stop() is still open as far as the report goes.
+      if (!stopped && connection.endedAt === undefined && connection.readyAt !== undefined) connection.endedAt = now()
       current = null
       setTimeout(open, retryMs)
     }
@@ -139,8 +142,6 @@ export function watchStream({ port, domain, path, headers, agent, now, retryMs =
     stop() {
       stopped = true
       current?.destroy()
-      const last = connections.at(-1)
-      if (last && last.readyAt !== undefined && last.endedAt === undefined) last.stillOpen = true
     }
   }
 }

@@ -3,8 +3,8 @@
 // moves it to a second image, and reports what failed, per route.
 //
 //   node scripts/deploy-update-check.mjs --image <image>     (or SHADE_IMAGE; build it with `docker build -f apps/api/Dockerfile .`)
-//     [--small] [--json] [--keep] [--rate 20] [--settle 8] [--after 20] [--upload-seconds 10] [--no-upload]
-//     [--expect-zero | --max-failed <n> --max-gap <seconds> --max-reconnect <seconds> --require-upload]
+//     [--small] [--json] [--keep] [--rate 20] [--settle 3] [--baseline 5] [--after 20] [--upload-seconds 10] [--no-upload]
+//     [--expect-zero | --max-failed <n> --max-gap <seconds> --max-reconnect <seconds> --require-upload --require-stream]
 //
 // Without a threshold it only reports and exits 0 (1 when `shade update` itself failed), because an update is not
 // zero-downtime yet; `--expect-zero` is the pass mark for when it is: no failed request, no stretch of two seconds
@@ -24,11 +24,11 @@ import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
-import { buildReport, formatReport, problems } from './deploy-update-check/report.mjs'
+import { baselineFailures, buildReport, formatReport, problems, since } from './deploy-update-check/report.mjs'
 import { pool, send, startProbe, upload, watchStream } from './deploy-update-check/probe.mjs'
 import { nameSuffix } from './test-slot.mjs'
 
-/** Pinned: the Docker host the run happens in, and the test ACME server (what #494's local run used). */
+/** Pinned: the Docker host the run happens in, and the test ACME server. */
 const DIND_IMAGE = 'docker:29.9.3-dind'
 const PEBBLE_IMAGE = 'ghcr.io/letsencrypt/pebble:2.10.3'
 const API_DOMAIN = 'api.update-check.test'
@@ -43,7 +43,8 @@ const { values } = parseArgs({
     'json': { type: 'boolean', default: false },
     'keep': { type: 'boolean', default: false },
     'rate': { type: 'string', default: '20' },
-    'settle': { type: 'string', default: '8' },
+    'settle': { type: 'string', default: '3' },
+    'baseline': { type: 'string', default: '5' },
     'after': { type: 'string', default: '20' },
     'upload-seconds': { type: 'string', default: '10' },
     'no-upload': { type: 'boolean', default: false },
@@ -51,7 +52,8 @@ const { values } = parseArgs({
     'max-failed': { type: 'string' },
     'max-gap': { type: 'string' },
     'max-reconnect': { type: 'string' },
-    'require-upload': { type: 'boolean', default: false }
+    'require-upload': { type: 'boolean', default: false },
+    'require-stream': { type: 'boolean', default: false }
   }
 })
 const image = values.image ?? process.env.SHADE_IMAGE
@@ -68,12 +70,15 @@ const number = (flag, text) => {
   }
   return value
 }
+/** Below this the probe's own gaps would hide the outage it is looking for. */
+const MIN_RATE = 8
 const rate = number('rate', values.rate)
 const settleMs = number('settle', values.settle) * 1000
+const baselineMs = number('baseline', values.baseline) * 1000
 const afterMs = number('after', values.after) * 1000
 const uploadSeconds = number('upload-seconds', values['upload-seconds'])
-if (rate < 1) {
-  console.error('--rate must be at least 1 request a second')
+if (rate < MIN_RATE) {
+  console.error(`--rate must be at least ${MIN_RATE} requests a second: a slower probe cannot see a gap of a second or two`)
   process.exit(2)
 }
 const optional = (flag, scale = 1) => values[flag] === undefined ? undefined : number(flag, values[flag]) * scale
@@ -82,11 +87,27 @@ const thresholds = {
   maxFailed: optional('max-failed') ?? (zero ? 0 : undefined),
   maxGapMs: optional('max-gap', 1000) ?? (zero ? 2000 : undefined),
   maxReconnectMs: optional('max-reconnect', 1000) ?? (zero ? 2000 : undefined),
-  requireUpload: values['require-upload'] || zero
+  requireUpload: values['require-upload'] || zero,
+  requireStream: values['require-stream']
 }
 
 const host = `shade-update-check${nameSuffix(undefined, '-')}`
 const log = message => console.error(message)
+
+/** True once this run's Docker host exists: only then does cleanup remove it (a host kept by --keep is another run's). */
+let owned = false
+function removeHost() {
+  if (!owned) return
+  owned = false
+  if (values.keep) log(`Kept the Docker host ${host}; remove it with: docker rm -f -v ${host}`)
+  else docker(['rm', '-f', '-v', host], { stdio: 'ignore' })
+}
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    removeHost()
+    process.exit(130)
+  })
+}
 
 /** Runs docker on this machine (not inside the Docker host). */
 const docker = (args, options = {}) => spawnSync('docker', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...options })
@@ -188,9 +209,12 @@ async function findStream(port, agent, session) {
 }
 
 async function main() {
+  // A host an earlier run left (killed, or kept with --keep) has this run's name: it goes first.
+  docker(['rm', '-f', '-v', host], { stdio: 'ignore' })
   log(`Starting the Docker host (${DIND_IMAGE})...`)
   const run = docker(['run', '-d', '--privileged', '--name', host, '-e', 'DOCKER_TLS_CERTDIR=', '-p', '127.0.0.1::443', DIND_IMAGE])
   if (run.status !== 0) throw new Error(`could not start ${DIND_IMAGE}: ${run.stderr}`)
+  owned = true
   await until('the Docker host starting', 90, async () => inside(['docker', 'info'], { allowFail: true }).status === 0)
   const mapped = docker(['port', host, '443/tcp']).stdout.trim().split('\n')[0]
   const port = Number(mapped.split(':').at(-1))
@@ -233,8 +257,11 @@ async function main() {
   ]
   const probe = startProbe({ port, routes, rate, agent })
   const watch = stream.path ? watchStream({ port, domain: ADMIN_DOMAIN, path: stream.path, headers: { cookie: session.cookie, origin: session.origin }, agent, now: probe.now }) : null
-  log(`Probing ${rate} requests a second for ${settleMs / 1000} s before the update...`)
-  await new Promise(resolve => setTimeout(resolve, settleMs))
+  log(`Probing ${rate} requests a second: ${settleMs / 1000} s to settle, then ${baselineMs / 1000} s as the baseline...`)
+  await new Promise(resolve => setTimeout(resolve, settleMs + baselineMs))
+  // The update starts only on a clean baseline: a failure here is the probe's or the setup's, not the update's.
+  const unclean = baselineFailures(probe.peek(), settleMs, settleMs + baselineMs)
+  if (unclean.length) throw new Error(`probe not clean: ${unclean.length} request(s) failed before the update (${[...new Set(unclean.map(sample => `${sample.route}: ${sample.error ?? sample.status}`))].join('; ')})`)
 
   log('Running shade update...')
   const began = probe.now()
@@ -259,12 +286,15 @@ async function main() {
   const uploadResult = uploadRun ? await uploadRun : null
   watch?.stop()
   const { samples, windowMs } = await probe.stop()
-  if (uploadResult) uploadResult.startedBeforeRestartMs = (restartAt ?? updateMs + began) - uploadResult.startedAt
+  // Null when the output never showed the restart: the report then says the upload's timing is unknown.
+  if (uploadResult) uploadResult.startedBeforeRestartMs = restartAt === null ? null : restartAt - uploadResult.startedAt
 
   return buildReport({
     routes: routes.map(route => route.name),
-    samples,
-    windowMs,
+    // Only what came after the settling counts.
+    samples: since(samples, settleMs),
+    windowMs: windowMs - settleMs,
+    expectZero: zero,
     stream: watch ? watch.connections() : null,
     upload: uploadResult,
     update: { exitCode, ms: updateMs },
@@ -280,8 +310,7 @@ try {
   const logs = docker(['exec', host, 'sh', '-c', 'cd /etc/shade 2>/dev/null && docker compose logs --no-color --tail 30 2>&1'])
   if (logs.stdout) log(logs.stdout)
 } finally {
-  if (!values.keep) docker(['rm', '-f', '-v', host], { stdio: 'ignore' })
-  else log(`Kept the Docker host ${host}; remove it with: docker rm -f -v ${host}`)
+  removeHost()
 }
 if (!report) process.exit(2)
 

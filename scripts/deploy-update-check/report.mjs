@@ -12,13 +12,32 @@
 export const failureLabel = sample => sample.error ?? String(sample.status)
 
 /**
+ * Errors that may come from the machine running the probe (a timeout, no free file or port, a reset on its own side)
+ * rather than from the server. They are counted apart from HTTP statuses so noise on this machine is not read as
+ * downtime, and still count as failed requests.
+ */
+export const CLIENT_SIDE_ERRORS = ['ETIMEDOUT', 'EMFILE', 'EADDRNOTAVAIL', 'ENOBUFS', 'ECONNRESET']
+export const isClientSide = sample => sample.error !== undefined && CLIENT_SIDE_ERRORS.includes(sample.error)
+
+/** The samples from `fromMs` on, their times moved so that `fromMs` is 0 (what the totals count; the warm-up before is left out). */
+export const since = (samples, fromMs) => samples.filter(sample => sample.at >= fromMs).map(sample => ({ ...sample, at: sample.at - fromMs }))
+
+/** The failed samples that began in `[fromMs, toMs)`: the baseline, which must be clean before the update starts. */
+export const baselineFailures = (samples, fromMs, toMs) => samples.filter(sample => !sample.ok && sample.at >= fromMs && sample.at < toMs)
+
+/**
  * One route's numbers. `windowMs` is how long the probe ran. The longest gap is the longest time between two good
  * answers (the probe's start and end count as one), so a route that never answered has a gap of the whole run.
  */
 export function summariseRoute(name, samples, windowMs) {
   const own = samples.filter(sample => sample.route === name)
   const failures = {}
-  for (const sample of own) if (!sample.ok) failures[failureLabel(sample)] = (failures[failureLabel(sample)] ?? 0) + 1
+  const clientErrors = {}
+  for (const sample of own) {
+    if (sample.ok) continue
+    const into = isClientSide(sample) ? clientErrors : failures
+    into[failureLabel(sample)] = (into[failureLabel(sample)] ?? 0) + 1
+  }
   const answers = own.filter(sample => sample.ok).map(sample => sample.at + sample.ms).sort((a, b) => a - b)
   let previous = 0
   let longestGapMs = 0
@@ -31,6 +50,7 @@ export function summariseRoute(name, samples, windowMs) {
     requests: own.length,
     failed: own.filter(sample => !sample.ok).length,
     failures,
+    clientErrors,
     longestGapMs: Math.round(longestGapMs)
   }
 }
@@ -52,18 +72,21 @@ export function summariseStream(connections) {
     if (lastEnd !== null) reconnectMs.push(Math.round(connection.readyAt - lastEnd))
     lastEnd = connection.endedAt ?? null
   }
-  return { connections: connections.length - failedAttempts, reconnects: reconnectMs.length, failedAttempts, reconnectMs, longestReconnectMs: Math.max(0, ...reconnectMs), stillOpen: lastEnd === null }
+  return { connections: connections.length - failedAttempts, reconnects: reconnectMs.length, failedAttempts, reconnectMs, longestReconnectMs: Math.max(0, ...reconnectMs), stillOpen: lastEnd === null && connections.some(connection => connection.readyAt !== undefined) && connections.at(-1).readyAt !== undefined }
 }
 
 /** Everything a run found. `stream` and `upload` are null when they were not run (with `skipped` saying why). */
-export function buildReport({ routes, samples, windowMs, stream, upload, update, skipped = {} }) {
+export function buildReport({ routes, samples, windowMs, stream, upload, update, skipped = {}, expectZero = false }) {
+  const streamSkipped = !stream
   return {
     windowMs: Math.round(windowMs),
     routes: routes.map(name => summariseRoute(name, samples, windowMs)),
     stream: stream ? summariseStream(stream) : null,
     upload: upload ?? null,
     update,
-    skipped
+    skipped,
+    streamSkipped,
+    warnings: streamSkipped && expectZero ? ['the stream was not checked: core alone has no stream that opens without a plugin, so reconnects are untested (--require-stream makes this a failure)'] : []
   }
 }
 
@@ -72,7 +95,7 @@ export function buildReport({ routes, samples, windowMs, stream, upload, update,
  * route), `maxReconnectMs`, `requireUpload` and `requireUpdate` (the update itself succeeded). A threshold that is
  * undefined is not checked, so with none the check only reports.
  */
-export function problems(report, { maxFailed, maxGapMs, maxReconnectMs, requireUpload, requireUpdate = true } = {}) {
+export function problems(report, { maxFailed, maxGapMs, maxReconnectMs, requireUpload, requireStream, requireUpdate = true } = {}) {
   const found = []
   if (requireUpdate && report.update.exitCode !== 0) found.push(`shade update failed (exit ${report.update.exitCode})`)
   const failed = report.routes.reduce((sum, route) => sum + route.failed, 0)
@@ -83,7 +106,13 @@ export function problems(report, { maxFailed, maxGapMs, maxReconnectMs, requireU
   if (maxReconnectMs !== undefined && report.stream && report.stream.longestReconnectMs > maxReconnectMs) {
     found.push(`the stream took ${seconds(report.stream.longestReconnectMs)} to reconnect (at most ${seconds(maxReconnectMs)})`)
   }
-  if (maxReconnectMs !== undefined && report.stream && report.stream.failedAttempts > 0 && report.stream.reconnects === 0) found.push('the stream never reconnected')
+  if (report.stream && !report.stream.stillOpen) found.push('the stream ended down: it was not open again when the probe stopped')
+  if (requireStream && report.streamSkipped) found.push(`the stream was not checked (${report.skipped.stream ?? 'none was reachable'})`)
+  if (report.upload) {
+    // The point of the upload is to be in flight when the admin stops: when the restart was not seen, or the upload began after it, it proves nothing.
+    if (report.upload.startedBeforeRestartMs === null || report.upload.startedBeforeRestartMs === undefined) found.push('the upload\'s timing is unknown: the admin\'s restart was not seen in the update\'s output')
+    else if (report.upload.startedBeforeRestartMs <= 0) found.push('the upload did not start before the admin restarted')
+  }
   if (requireUpload && report.upload && !report.upload.finished) found.push(`the upload did not finish (${report.upload.error ?? `status ${report.upload.status}`})`)
   if (requireUpload && !report.upload) found.push('the upload did not run')
   return found
@@ -100,7 +129,7 @@ export function formatReport(report) {
     route.name,
     String(route.requests),
     String(route.failed),
-    Object.entries(route.failures).map(([label, count]) => `${count} x ${label}`).join(', ') || '-',
+    [...Object.entries(route.failures).map(([label, count]) => `${count} x ${label}`), ...Object.entries(route.clientErrors).map(([label, count]) => `${count} x ${label} (client side?)`)].join(', ') || '-',
     seconds(route.longestGapMs)
   ])
   const header = ['route', 'requests', 'failed', 'failures', 'longest gap']
@@ -121,9 +150,10 @@ export function formatReport(report) {
   }
   if (report.upload) {
     const { upload } = report
-    lines.push(`upload: ${upload.finished ? 'finished' : 'did not finish'} (${(upload.bytes / 1e6).toFixed(0)} MB, ${upload.status ? `status ${upload.status}` : upload.error ?? 'no answer'}, ${seconds(upload.ms)}, started ${seconds(upload.startedBeforeRestartMs)} before the admin restarted)`)
+    lines.push(`upload: ${upload.finished ? 'finished' : 'did not finish'} (${(upload.bytes / 1e6).toFixed(0)} MB, ${upload.status ? `status ${upload.status}` : upload.error ?? 'no answer'}, ${seconds(upload.ms)}, ${upload.startedBeforeRestartMs === null ? 'restart not seen' : `started ${seconds(upload.startedBeforeRestartMs)} before the admin restarted`})`)
   } else if (report.skipped.upload) {
     lines.push(`upload: skipped, ${report.skipped.upload}`)
   }
+  for (const warning of report.warnings ?? []) lines.push('warning: ' + warning)
   return lines.join('\n')
 }

@@ -12,12 +12,12 @@ describe('the update check (scripts/deploy-update-check.mjs)', () => {
     expect(run.stderr).toContain('usage: node scripts/deploy-update-check.mjs --image <image> (or set SHADE_IMAGE)')
   })
 
-  it('refuses an option it does not know and a rate below one', () => {
+  it('refuses an option it does not know and a rate below eight', () => {
     const unknown = spawnSync(process.execPath, [script, '--imgae', 'x'], { env: { ...process.env, PATH: '' }, encoding: 'utf8' })
     expect(unknown.status).not.toBe(0)
     expect(unknown.stderr).toMatch(/Unknown option '--imgae'/)
-    const slow = spawnSync(process.execPath, [script, '--image', 'x', '--rate', '0'], { env: { ...process.env, PATH: '' }, encoding: 'utf8' })
+    const slow = spawnSync(process.execPath, [script, '--image', 'x', '--rate', '5'], { env: { ...process.env, PATH: '' }, encoding: 'utf8' })
     expect(slow.status).toBe(2)
-    expect(slow.stderr).toContain('--rate must be at least 1')
+    expect(slow.stderr).toContain('--rate must be at least 8')
   })
 })
