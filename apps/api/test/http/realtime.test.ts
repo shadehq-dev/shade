@@ -10,7 +10,7 @@ import { createApp } from '../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { baseContext } from '../../src/http/context.ts'
-import { endRealtimeStreams, REALTIME_STREAMS_PER_IP, openStreamEndings, streamLifetime } from '../../src/http/realtime.ts'
+import { endRealtimeStreams, reconnectRetryMs, REALTIME_STREAMS_PER_IP, openStreamEndings, streamLifetime } from '../../src/http/realtime.ts'
 import { testRuntimeOn } from '../testing/app.ts'
 
 const SITE = 'https://www.example.test'
@@ -139,6 +139,34 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
     await Promise.all(opened.map(res => res.body!.cancel()))
   })
 
+  it('ends a stream whose Redis subscription came after the listener closed, with a reconnect, not after five minutes', async () => {
+    const runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded })
+    const api = createApp(runtime)
+    const subscribe = redis.ports.messages.subscribe.bind(redis.ports.messages)
+    let letThrough!: () => void
+    const gate = new Promise<void>(resolve => (letThrough = resolve))
+    let waiting!: () => void
+    const subscribing = new Promise<void>(resolve => (waiting = resolve))
+    redis.ports.messages.subscribe = async (...args: Parameters<typeof subscribe>) => {
+      waiting()
+      await gate
+      return subscribe(...args)
+    }
+    const pending = stream(api, '/note?id=n1')
+    await subscribing
+    // The stream passed the refusal and waits for Redis; the listener closes and the streams are told to reconnect.
+    runtime.lifecycle.closed = true
+    endRealtimeStreams()
+    letThrough()
+    const response = await pending
+    expect(response.status).toBe(200)
+    const text = await new Response(response.body).text()
+    expect(text).toContain('event: ready')
+    expect(text).toContain('event: reconnect')
+    expect(Number(/event: reconnect[\s\S]*?retry: (\d+)/.exec(text)![1])).toBeGreaterThanOrEqual(500)
+    redis.ports.messages.subscribe = subscribe
+  })
+
   it('streams a route that answers a whole Response, as an untrusted plugin\'s do, and passes the Response on otherwise (decision 0011 point 21)', async () => {
     const { api, ctx } = app()
     const response = await stream(api, '/raw')
@@ -213,23 +241,40 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
 describe('the lifetime of a realtime stream', () => {
   it('forgets its ending whichever way it ends: time up, page gone or container stopping (codebase review F6)', async () => {
     const before = openStreamEndings()
-    await streamLifetime(() => {}, async () => {}, 5)
+    await streamLifetime(() => {}, async () => {}, { ms: 5 })
     expect(openStreamEndings()).toBe(before)
 
     let leave!: () => void
     const gone = streamLifetime((listener) => {
       leave = listener
-    }, async () => {}, 60_000)
+    }, async () => {}, { ms: 60_000 })
     expect(openStreamEndings()).toBe(before + 1)
     leave()
     await gone
     expect(openStreamEndings()).toBe(before)
 
     const told: string[] = []
-    const stopping = streamLifetime(() => {}, async () => void told.push('reconnect'), 60_000)
+    const stopping = streamLifetime(() => {}, async () => void told.push('reconnect'), { ms: 60_000 })
     endRealtimeStreams()
     await stopping
     expect(told).toEqual(['reconnect'])
     expect(openStreamEndings()).toBe(before)
+
+    // A stream that registers after the listener closed missed `endRealtimeStreams`: it ends at once.
+    let closed = false
+    const late = streamLifetime(() => {}, async () => void told.push('late'), { ms: 60_000, closed: () => closed })
+    closed = true
+    endRealtimeStreams()
+    await late
+    expect(told).toEqual(['reconnect', 'late'])
+    expect(openStreamEndings()).toBe(before)
+    const after = streamLifetime(() => {}, async () => void told.push('after'), { ms: 60_000, closed: () => true })
+    await after
+    expect(told).toEqual(['reconnect', 'late', 'after'])
+    expect(openStreamEndings()).toBe(before)
+
+    // The draw of the retry the page waits: 500 to 2500 ms.
+    expect(reconnectRetryMs(() => 0)).toBe(500)
+    expect(reconnectRetryMs(() => 0.9999999)).toBe(2500)
   })
 })

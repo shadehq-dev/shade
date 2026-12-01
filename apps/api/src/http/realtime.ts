@@ -16,6 +16,14 @@ import type { AppEnv } from './env.ts'
 export const REALTIME_STREAM_MS = 5 * 60_000
 export const REALTIME_PING_MS = 25_000
 export const REALTIME_STREAMS_PER_IP = 10
+/**
+ * The `retry:` of a `reconnect` event, in milliseconds: 500 to 2500, drawn for each stream, so the pages of a stopping
+ * container do not all come back in the same instant.
+ */
+export function reconnectRetryMs(random: () => number = Math.random): number {
+  return 500 + Math.floor(random() * 2001)
+}
+
 /** How long the browser waits before it opens a stream that ended or dropped again. */
 const REALTIME_RETRY_MS = 5_000
 
@@ -39,9 +47,12 @@ export function openStreamEndings(): number {
 /**
  * Waits for a stream's end: its time is up (`ms`), the page went away (`onAbort`), or the container stops
  * (`endRealtimeStreams`, which first tells the page to reconnect through `sayReconnect`). Whichever comes first, its
- * ending is forgotten, so a stream that ran its full time keeps nothing alive.
+ * ending is forgotten, so a stream that ran its full time keeps nothing alive. A stream that gets here after the
+ * container's listener closed (`closed`, which its opening could not see: it was awaiting Redis) ends at once, since
+ * `endRealtimeStreams` has already run without it.
  */
-export async function streamLifetime(onAbort: (listener: () => void) => void, sayReconnect: () => Promise<unknown>, ms = REALTIME_STREAM_MS): Promise<void> {
+export async function streamLifetime(onAbort: (listener: () => void) => void, sayReconnect: () => Promise<unknown>, options: { ms?: number, closed?: () => boolean } = {}): Promise<void> {
+  const ms = options.ms ?? REALTIME_STREAM_MS
   let end = () => {}
   try {
     await new Promise<void>((resolve) => {
@@ -57,6 +68,7 @@ export async function streamLifetime(onAbort: (listener: () => void) => void, sa
         clearTimeout(timer)
         resolve()
       })
+      if (options.closed?.()) end()
     })
   } finally {
     endings.delete(end)
@@ -107,7 +119,7 @@ export async function realtimeStream(c: Context<AppEnv>, channel: ShadeChannel, 
     try {
       changed = () => void stream.writeSSE({ event: 'changed', data: '{}' }).catch(() => {})
       await stream.writeSSE({ event: 'ready', data: '{}', retry: REALTIME_RETRY_MS })
-      await streamLifetime(listener => stream.onAbort(listener), () => stream.writeSSE({ event: 'reconnect', data: '{}', retry: 500 }))
+      await streamLifetime(listener => stream.onAbort(listener), () => stream.writeSSE({ event: 'reconnect', data: '{}', retry: reconnectRetryMs() }), { closed: () => c.var.runtime.lifecycle.closed })
     } finally {
       clearInterval(pings)
       changed = () => {}
