@@ -1,5 +1,6 @@
+import { expectAccessible } from '../a11y.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
-import { expect, test } from '../test.ts'
+import { expect, test, type Locator } from '../test.ts'
 
 // Two places: work in the main sidebar, in sections, and the settings area with a menu of its own, reached by one
 // Settings link in the pinned foot and left by "Back to work". Every screen stays reachable on a laptop screen.
@@ -344,4 +345,75 @@ test('the sidebar collapses to a rail, remembers it and names the rows in toolti
   await page.getByTestId('sidebar-collapse').click()
   await expect(page.getByTestId('sidebar-collapse')).toHaveAccessibleName('Collapse sidebar')
   await expect(work.getByText('Home', { exact: true })).toBeVisible()
+})
+
+test('in the rail the tooltip shows on hover too, and the search and account buttons have one', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  await page.getByTestId('sidebar-collapse').click()
+  const sidebar = page.locator('#dashboard-sidebar-default')
+  const shows = async (target: Locator, name: string | RegExp) => {
+    await target.hover()
+    await expect(page.getByRole('tooltip', { name })).toBeVisible()
+    await page.mouse.move(700, 400)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+  }
+  await shows(page.getByTestId('work-nav').getByRole('link', { name: 'Home' }), 'Home')
+  await shows(sidebar.getByRole('button', { name: /Search/ }), /Search/)
+  await shows(sidebar.locator('[data-slot="footer"]').getByRole('button', { name: 'Test Admin' }), 'Test Admin')
+})
+
+// A group (a collection's entries, a plugin's pages) is one icon in the rail; its links open from it with the keyboard.
+test('in the rail a keyboard user opens a group and follows one of its links', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  await page.getByTestId('sidebar-collapse').click()
+  const focused = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '')
+  await page.getByTestId('work-nav').getByRole('link', { name: 'Home' }).focus()
+  let reached = false
+  for (let step = 0; step < 20 && !reached; step++) {
+    await page.keyboard.press('Tab')
+    reached = (await focused()) === 'Entry probe'
+  }
+  expect(reached).toBe(true)
+  await page.keyboard.press('Enter')
+  const posts = page.getByRole('link', { name: 'Posts', exact: true })
+  await expect(posts).toBeVisible()
+  for (let step = 0; step < 10 && (await focused()) !== 'Posts'; step++) await page.keyboard.press('Tab')
+  await expect(posts).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/collections\/entry-probe-posts/)
+})
+
+test('the screen is a sheet: a long page scrolls inside it and the top bar stays', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 400 })
+  await page.goto('/settings-home')
+  const bar = page.getByTestId('top-bar')
+  await expect(bar).toBeVisible()
+  const main = page.locator('main#main')
+  const sheet = await main.boundingBox()
+  expect(sheet?.y).toBe(10)
+  expect((sheet?.y ?? 0) + (sheet?.height ?? 0)).toBe(390)
+  await page.mouse.move(700, 250)
+  await page.mouse.wheel(0, 600)
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('main [data-slot="body"]')].some(body => body.scrollTop > 0))).toBe(true)
+  await expect(bar).toBeInViewport()
+  expect((await bar.boundingBox())?.y).toBeLessThan(20)
+  expect(await page.evaluate(() => document.scrollingElement?.scrollTop)).toBe(0)
+})
+
+test('the collapsed rail has no accessibility violations', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  await page.getByTestId('sidebar-collapse').click()
+  await expect(page.getByTestId('sidebar-collapse')).toHaveAccessibleName('Expand sidebar')
+  await expectAccessible(page)
+})
+
+test('on a phone the menu has no collapse button', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/')
+  await page.getByTestId('bottom-bar-menu').click()
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByTestId('sidebar-collapse')).toBeHidden()
 })

@@ -16,21 +16,6 @@ export default defineAppConfig({
     navigationMenu: {
       slots: { label: 'font-mono uppercase tracking-[0.06em] text-xs/5 font-medium text-muted pt-4 first:pt-1.5' },
       compoundVariants: [
-        // The sidebar sits on the ground (from `lg` up; the phone's menu is a white panel): the current section is a white
-        // pill with a faint shadow, and a row under the pointer is a soft tint instead of the card colour.
-        {
-          orientation: 'vertical',
-          active: false,
-          class: { link: 'lg:hover:before:bg-black/5 lg:dark:hover:before:bg-white/5' }
-        },
-        {
-          orientation: 'vertical',
-          active: true,
-          class: {
-            link: 'lg:before:bg-white lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:dark:before:bg-[#232323]',
-            childLink: 'lg:before:bg-white lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:dark:before:bg-[#232323]'
-          }
-        },
         // In the rail the icons are centred and the count sits on the icon's corner, not beside a label that is not there.
         {
           orientation: 'vertical',

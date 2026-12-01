@@ -71,22 +71,25 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
     :content="{ align: 'center', collisionPadding: 12 }"
     :ui="{ content: collapsed ? 'w-48' : 'w-(--reka-dropdown-menu-trigger-width)', item: 'max-sm:min-h-11' }"
   >
-    <UButton
-      v-bind="{
-        label: collapsed ? undefined : teamMember?.name,
-        trailingIcon: collapsed ? undefined : 'i-lucide-chevrons-up-down',
-        // Collapsed, the button is only an icon: its name says whose menu it is.
-        ariaLabel: collapsed ? teamMember?.name : undefined
-      }"
-      icon="i-lucide-circle-user"
-      color="neutral"
-      variant="ghost"
-      block
-      :square="collapsed"
-      class="data-[state=open]:bg-elevated max-sm:min-h-11"
-      :ui="{
-        trailingIcon: 'text-dimmed'
-      }"
-    />
+    <!-- In the rail the button is only an icon: its tooltip names whose menu it is. -->
+    <UTooltip :text="teamMember?.name" :disabled="!collapsed" :content="{ side: 'right' }">
+      <UButton
+        v-bind="{
+          label: collapsed ? undefined : teamMember?.name,
+          trailingIcon: collapsed ? undefined : 'i-lucide-chevrons-up-down',
+          // Collapsed, the button is only an icon: its name says whose menu it is.
+          ariaLabel: collapsed ? teamMember?.name : undefined
+        }"
+        icon="i-lucide-circle-user"
+        color="neutral"
+        variant="ghost"
+        block
+        :square="collapsed"
+        class="data-[state=open]:bg-elevated max-sm:min-h-11"
+        :ui="{
+          trailingIcon: 'text-dimmed'
+        }"
+      />
+    </UTooltip>
   </UDropdownMenu>
 </template>

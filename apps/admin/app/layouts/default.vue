@@ -88,6 +88,17 @@ const RAIL_WIDTH = 4.75
 const collapseLabel = (collapsed: boolean) => t(collapsed ? 'app.nav.expandSidebar' : 'app.nav.collapseSidebar')
 /** On a phone the menu's rows are at least 44 pixels high, an easy target for a thumb. */
 const PHONE_ROWS = { link: 'max-sm:min-h-11' }
+/**
+ * The sidebar sits on the ground from `lg` up (the phone's menu is a white panel): the current section is a white pill
+ * with a faint shadow, and a row under the pointer is a soft tint instead of the card colour.
+ */
+const SIDEBAR_ROWS = {
+  link: [
+    PHONE_ROWS.link,
+    'lg:aria-[current=page]:before:bg-white lg:aria-[current=page]:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:dark:aria-[current=page]:before:bg-[#262626]',
+    'lg:not-aria-[current=page]:hover:before:bg-black/5 lg:dark:not-aria-[current=page]:hover:before:bg-white/5'
+  ].join(' ')
+}
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
 
@@ -217,7 +228,12 @@ const openGroups = computed<string[]>({
       </template>
 
       <template #default="{ collapsed }">
-        <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default max-sm:min-h-11" :class="collapsed && 'w-full justify-center'" />
+        <UDashboardSearchButton
+          :collapsed="collapsed"
+          tooltip
+          class="bg-transparent ring-default max-sm:min-h-11"
+          :class="collapsed && 'w-full justify-center'"
+        />
 
         <nav v-if="inSettings" :aria-label="t('app.nav.settingsArea')" data-testid="settings-nav">
           <UNavigationMenu
@@ -225,7 +241,7 @@ const openGroups = computed<string[]>({
             :items="settingsLinks"
             orientation="vertical"
             tooltip
-            :ui="PHONE_ROWS"
+            :ui="SIDEBAR_ROWS"
           />
         </nav>
         <template v-else>
@@ -235,8 +251,8 @@ const openGroups = computed<string[]>({
             :items="workLinks"
             orientation="vertical"
             tooltip
-            popover
-            :ui="PHONE_ROWS"
+            :popover="{ mode: 'click' }"
+            :ui="SIDEBAR_ROWS"
             data-testid="work-nav"
           />
         </template>
@@ -261,7 +277,7 @@ const openGroups = computed<string[]>({
             :items="footLinks"
             orientation="vertical"
             tooltip
-            :ui="PHONE_ROWS"
+            :ui="SIDEBAR_ROWS"
             data-testid="sidebar-foot"
           />
           <UButton

@@ -169,8 +169,8 @@
       },
       "trash": "Prullenbak",
       "menu": "Menu",
-      "collapseSidebar": "Zijbalk inklappen",
-      "expandSidebar": "Zijbalk uitklappen"
+      "collapseSidebar": "Zijbalk invouwen",
+      "expandSidebar": "Zijbalk uitvouwen"
     },
     "dashboard": {
       "title": "Dashboard",
