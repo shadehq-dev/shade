@@ -92,17 +92,17 @@ const PHONE_ROWS = { link: 'max-sm:min-h-11' }
  * The sidebar sits on the ground from `lg` up (the phone's menu is a white panel): the current section is a white pill
  * with a faint shadow, and a row under the pointer is a soft tint instead of the card colour.
  */
-const PILL = 'lg:before:bg-white lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:hover:before:bg-white lg:dark:before:bg-accented lg:dark:hover:before:bg-accented'
+const PILL = 'lg:before:bg-white lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:hover:before:bg-white lg:dark:before:bg-[#2f2f2f] lg:dark:hover:before:bg-[#2f2f2f]'
 const SIDEBAR_ROWS = {
   link: [
     PHONE_ROWS.link,
-    'lg:aria-[current=page]:before:bg-white lg:aria-[current=page]:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:dark:aria-[current=page]:before:bg-accented',
+    'lg:aria-[current=page]:before:bg-white lg:aria-[current=page]:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:dark:aria-[current=page]:before:bg-[#2f2f2f]',
     // The tint is smaller in dark, so a row under the pointer differs from the current one.
-    'lg:not-aria-[current=page]:hover:before:bg-black/5 lg:dark:not-aria-[current=page]:hover:before:bg-white/[0.03]'
+    'lg:not-aria-[current=page]:hover:before:bg-black/5 lg:dark:not-aria-[current=page]:hover:before:bg-white/[0.06]'
   ].join(' ')
 }
 /** The buttons on the ground (collapse, search): the same tint under the pointer as the rows, as the card colour is the ground's own in dark. */
-const SIDEBAR_BUTTON = 'lg:hover:bg-black/5 lg:active:bg-black/5 lg:dark:hover:bg-white/[0.03] lg:dark:active:bg-white/[0.03]'
+const SIDEBAR_BUTTON = 'lg:hover:bg-black/5 lg:active:bg-black/5 lg:dark:hover:bg-white/[0.06] lg:dark:active:bg-white/[0.06]'
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
 

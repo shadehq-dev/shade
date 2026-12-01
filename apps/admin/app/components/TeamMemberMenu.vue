@@ -85,7 +85,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
         variant="ghost"
         block
         :square="collapsed"
-        class="data-[state=open]:bg-elevated max-sm:min-h-11 lg:hover:bg-black/5 lg:dark:hover:bg-white/[0.03] lg:data-[state=open]:bg-white lg:dark:data-[state=open]:bg-accented"
+        class="data-[state=open]:bg-elevated max-sm:min-h-11 lg:hover:bg-black/5 lg:dark:hover:bg-white/[0.06] lg:data-[state=open]:bg-white lg:dark:data-[state=open]:bg-[#2f2f2f]"
         :ui="{
           trailingIcon: 'text-dimmed'
         }"
