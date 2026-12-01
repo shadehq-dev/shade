@@ -84,7 +84,8 @@ function run(args: string[], extra: Record<string, string> = {}) {
 }
 const env = (file = '.env') => readFileSync(at(dir, 'etc', file), 'utf8')
 
-describe.skipIf(!hasShell)('shade update', () => {
+// Each case starts the shell script with a stand-in docker, which takes seconds on Windows under load: more than the 5 s default.
+describe.skipIf(!hasShell)('shade update', { timeout: 30_000 }, () => {
   it('reloads Caddy when the ACME directory is the same, and moves .env over only after every container runs the new image', () => {
     server(LIVE)
     const result = run(['update', '--image', NEW])
@@ -180,7 +181,7 @@ describe.skipIf(!hasShell)('shade update', () => {
   })
 })
 
-describe.skipIf(!hasShell)('shade install', () => {
+describe.skipIf(!hasShell)('shade install', { timeout: 30_000 }, () => {
   const install = ['install', '--api-domain', 'api.example.com', '--email', 'ops@example.com', '--image', NEW, '--no-admin']
   const coolify = '0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp'
   const ss = (name: string) => {
