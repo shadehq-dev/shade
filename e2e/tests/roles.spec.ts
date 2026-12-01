@@ -1,5 +1,5 @@
 import { expect, test } from '../test.ts'
-import { createTeamMember, signIn } from '../helpers.ts'
+import { createTeamMember, openSection, signIn } from '../helpers.ts'
 
 /*
  * Custom roles (decision 0010): an admin creates "Blog editor" with only the posts' actions on the Roles screen and
@@ -34,7 +34,7 @@ test('a custom role gives an editor exactly the chosen actions', async ({ page, 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.36' } })
   const bea = await context.newPage()
   await signIn(bea, email, password)
-  const sidebar = bea.getByRole('navigation').first()
+  const sidebar = await openSection(bea, 'Content')
   await expect(sidebar.getByRole('link', { name: 'Posts' })).toBeVisible()
   await expect(sidebar.getByRole('link', { name: 'Pages' })).toHaveCount(0)
   expect((await bea.request.get('/api/collections/entry-probe-posts')).status()).toBe(200)

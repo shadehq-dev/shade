@@ -67,6 +67,12 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
     for (const name of SMOKE_SPECS) expect(SPECS, name).toContain(name)
   })
 
+  it('runs the specs that read the sidebar, i18n among them, for a change in its code, targeted', () => {
+    for (const file of ['apps/admin/app/layouts/default.vue', 'apps/admin/app/utils/build-admin-nav.ts', 'apps/admin/app/utils/sidebar-groups.ts']) {
+      expect(e2eScope([file], SPECS, { targeted: true }).specs, file).toEqual(expect.arrayContaining(['sidebar', 'i18n', 'zz-a11y']))
+    }
+  })
+
   it('runs the token specs for a change in the team\'s token code, targeted', () => {
     for (const file of ['shade/features/team/server/team.ts', 'shade/features/team/server/program-tokens.ts', 'apps/api/src/http/controllers/team.ts']) {
       expect(e2eScope([file], SPECS, { targeted: true }).specs, file).toEqual(expect.arrayContaining(['tokens', 'token-calls', 'programs']))

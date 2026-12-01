@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { createDb } from '@shadestack/core/db'
 import { testDatabaseUrl } from '../scripts/test-database.mjs'
 import { e2eDatabaseName } from './servers.ts'
@@ -75,4 +75,15 @@ export async function signIn(page: Page, email: string, password: string, option
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   if (!options.stays) await expect(page).not.toHaveURL(/\/login/)
+}
+
+/**
+ * Opens a section's view in the sidebar (Content, Customers) and returns it, unless a screen inside it already opened
+ * it. `root` is the page, or the phone's menu.
+ */
+export async function openSection(root: Page | Locator, name: string) {
+  const view = root.getByRole('navigation', { name, exact: true })
+  if (!await view.isVisible()) await root.getByTestId('work-nav').getByRole('button', { name, exact: true }).click()
+  await expect(view).toBeVisible()
+  return view
 }

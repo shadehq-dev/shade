@@ -1,4 +1,5 @@
 import { expect, test } from '../test.ts'
+import { openSection } from '../helpers.ts'
 import { e2eAuthFile } from '../servers.ts'
 
 /*
@@ -199,6 +200,7 @@ test('opens a singleton and a collection of a plugin from the sidebar, in its gr
   await page.goto('/')
   const sidebar = page.getByRole('navigation').first()
   // A group opens as a view of its own, with Back and its links.
+  await openSection(page, 'Content')
   await page.getByTestId('work-nav').getByRole('button', { name: 'Entry probe' }).click()
   await page.getByRole('link', { name: 'Menu', exact: true }).click()
   await expect(page).toHaveURL(/\/collections\/entry-probe-menu\/singleton$/)

@@ -145,6 +145,10 @@ export const FULL_SUITE_SPECS = ['gallery', 'login', 'password-links', 'security
  */
 export const SMOKE_SPECS = ['entries', 'login', 'plugins', 'plugins-untrusted']
 
+/** The sidebar's code: the specs that read it, which the admin's shell alone doesn't name (i18n reads its links by language). */
+const SIDEBAR = /^apps\/admin\/app\/(?:layouts\/default\.vue|utils\/(?:build-admin-nav|sidebar-groups)\.ts)$/
+export const SIDEBAR_SPECS = ['sidebar', 'i18n', 'zz-a11y']
+
 /** What covers @shadestack/svg (packages/svg), which core's media library checks every uploaded SVG with. */
 const SVG_SPECS = ['media']
 
@@ -217,6 +221,7 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
     }
     if (full) {
       smoke.add(`${file}: ${full[1]}`)
+      if (SIDEBAR.test(file)) SIDEBAR_SPECS.forEach(name => picked.add(name))
       // A feature's declaration, or the team's or the accounts' code: that feature's specs too.
       const feature = /^shade\/(?:features|business)\/([^/]+)\//.exec(file)?.[1]
       if (feature !== undefined) (Object.hasOwn(FEATURE_SPECS, feature) ? FEATURE_SPECS[feature] : known.has(feature) ? [feature] : []).forEach(name => picked.add(name))

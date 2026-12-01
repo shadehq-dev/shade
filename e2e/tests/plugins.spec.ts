@@ -1,4 +1,4 @@
-import { toasts } from '../helpers.ts'
+import { openSection, toasts } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
@@ -11,8 +11,9 @@ test('switches a plugin on and off', async ({ page }) => {
   const inWork = async () => {
     const other = await page.context().newPage()
     await other.goto('/')
-    await expect(other.getByTestId('work-nav')).toBeVisible()
-    const count = await other.getByTestId('work-nav').locator('a, button').filter({ hasText: /^Probe$/ }).count()
+    // Its collections are in Content's view.
+    const content = await openSection(other, 'Content')
+    const count = await content.locator('a, button').filter({ hasText: /^Probe$/ }).count()
     await other.close()
     return count
   }

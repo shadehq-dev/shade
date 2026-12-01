@@ -188,56 +188,75 @@ watch(() => route.path, async () => {
 
 /** A group of the work menu: a row with links of its own, its `value` naming it. */
 const groupValue = (item: { value?: string, children?: unknown[] }) => (item.value && item.children?.length ? String(item.value) : null)
-/** The group holding the current screen, or null: its row carries the current pill and its view opens with the screen. */
-const currentGroup = computed(() => workLinks.value.find(item => groupValue(item) && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))?.value ?? null)
+/** The groups holding the current screen, outermost first (a section, then a collection group in it): each row on the way carries the current pill. */
+const chain = computed(() => currentChain(workLinks.value, route.path))
 const currentRow = { 'active': true, 'aria-current': 'true', 'ui': { link: PILL } } as const
 
 /**
- * Which group's view the sidebar shows, or null for the top level. Moving to a screen opens the view of the group it is
- * in, so the sidebar shows where it is; choosing a group's row or Back changes it by hand.
+ * Which groups' views the sidebar shows, outermost first, or none for the top level: views nest (a collection group
+ * inside Content). Moving to a screen opens the deepest view that holds it, so the sidebar shows where it is; choosing
+ * a group's row or Back changes it by hand.
  */
-const view = ref<string | null>(null)
-watch([() => route.path, currentGroup], () => {
-  view.value = currentGroup.value
+const view = ref<string[]>([])
+watch([() => route.path, () => chain.value.join(',')], () => {
+  view.value = chain.value
 }, { immediate: true })
-const viewGroup = computed(() => workLinks.value.find(item => groupValue(item) && item.value === view.value))
-const viewLinks = computed(() => (viewGroup.value?.children ?? []).map(child => ({
-  ...child,
-  onSelect: () => {
-    open.value = false
+const viewNodes = computed(() => {
+  const nodes: NavigationMenuItem[] = []
+  let items: readonly NavigationMenuItem[] = workLinks.value
+  for (const value of view.value) {
+    const node = items.find(item => groupValue(item) && item.value === value)
+    if (!node) break
+    nodes.push(node)
+    items = node.children ?? []
   }
-})))
-/** The top level: a group is one row with a chevron that opens its view. */
-const topLinks = computed<NavigationMenuItem[]>(() => workLinks.value.map((item) => {
-  const value = groupValue(item)
-  if (!value) return item
-  const { children: _children, ...row } = item
-  return { ...row, 'data-group': value, ...(value === currentGroup.value ? currentRow : {}), 'trailingIcon': 'i-lucide-chevron-right', 'onSelect': (event: Event) => void showView(value, event.target) }
-}))
+  return nodes
+})
+const viewGroup = computed(() => viewNodes.value.at(-1))
+/** A level's rows: a group is one row with a chevron that opens its view; in a view the other links close the phone's menu. */
+function rowsOf(items: readonly NavigationMenuItem[], inView: boolean): NavigationMenuItem[] {
+  return items.map((item) => {
+    const value = groupValue(item)
+    if (!value) return inView ? { ...item, onSelect: () => void (open.value = false) } : item
+    const { children: _children, ...row } = item
+    return { ...row, ...waitingDot(item), 'data-group': value, ...(chain.value.includes(value) ? currentRow : {}), 'trailingIcon': 'i-lucide-chevron-right', 'onSelect': (event: Event) => void showView(value, event.target) }
+  })
+}
+const viewLinks = computed(() => rowsOf(viewGroup.value?.children ?? [], true))
+const topLinks = computed(() => rowsOf(workLinks.value, false))
+
+/** A group row with something waiting inside it shows a dot (no number), and says so as its description, so its name stays as it is. */
+const waitingDot = (item: NavigationMenuItem) => ('waiting' in item && item.waiting ? { 'chip': { color: 'primary' } as const, 'aria-describedby': WAITING_HINT } : {})
+const WAITING_HINT = 'sidebar-waiting-hint'
+
+/** What a section's popover slot hands out is typed for the items' own slots only: its item, and the popover's close. */
+const asItem = (item: unknown) => item as NavigationMenuItem
+const closeOf = (slot: object) => ('close' in slot && typeof slot.close === 'function' ? slot.close as () => void : () => {})
 
 const rootOf = (from: EventTarget | null | undefined) => (from instanceof Element ? from : document.activeElement)?.closest<HTMLElement>('[data-sidebar-views]')
 async function showView(value: string, from: EventTarget | null) {
   const root = rootOf(from)
-  view.value = value
+  view.value = [...view.value, value]
   await nextTick()
   root?.querySelector<HTMLElement>('[data-testid="view-back"]')?.focus()
 }
+/** Back: one level up, with focus on the row that opened the level being left. */
 async function leaveView(from: EventTarget | null) {
   const root = rootOf(from)
-  const value = view.value
-  view.value = null
+  const value = view.value.at(-1)
+  view.value = view.value.slice(0, -1)
   await nextTick()
   if (value) root?.querySelector<HTMLElement>(`[data-testid="work-nav"] [data-group="${CSS.escape(value)}"]`)?.focus()
 }
-/** Escape leaves a group's view for the top level, and stops there: on a phone the menu stays open. */
+/** Escape leaves a group's view for the level above, and stops there: on a phone the menu stays open. */
 function escapeView(event: KeyboardEvent) {
-  if (!view.value) return
+  if (!view.value.length) return
   event.stopPropagation()
   void leaveView(event.target)
 }
 
 /** In the rail a group is one icon: its links open in a popover beside the icon, and the one holding the current screen shows the pill. */
-const railAlign = ref<Record<string, 'start' | 'end'>>({})
+const railPlace = ref<Record<string, 'start' | 'end' | 'shift'>>({})
 /**
  * A group's popover is as high as its links, which is known once it is open: if it would run past the bottom of the
  * sidebar from the icon's top, it goes up, its bottom level with the icon's bottom. The last answer is kept as the
@@ -253,7 +272,7 @@ async function placeRailPopover(value: string, opened: boolean) {
   const popover = controls ? document.getElementById(controls)?.closest('[data-reka-popper-content-wrapper]') : null
   const sidebar = document.getElementById('dashboard-sidebar-default')
   if (!row || !popover || !sidebar) return
-  railAlign.value = { ...railAlign.value, [value]: row.getBoundingClientRect().top + popover.getBoundingClientRect().height > sidebar.getBoundingClientRect().bottom ? 'end' : 'start' }
+  railPlace.value = { ...railPlace.value, [value]: railAlign(row.getBoundingClientRect(), popover.getBoundingClientRect().height, sidebar.getBoundingClientRect()) }
 }
 const railLinks = computed(() => workLinks.value.map((item) => {
   const value = groupValue(item)
@@ -261,10 +280,12 @@ const railLinks = computed(() => workLinks.value.map((item) => {
   // The top level with the icon's top (Reka would shift it along the edge instead), or the bottom level with the icon's bottom.
   const popover = {
     'mode': 'click',
-    'content': { side: 'right', align: railAlign.value[value] ?? 'start', alignOffset: 0, avoidCollisions: false },
+    'content': { side: 'right', align: railPlace.value[value] === 'end' ? 'end' : 'start', alignOffset: 0, ...(railPlace.value[value] === 'shift' ? { avoidCollisions: true, collisionPadding: 8 } : { avoidCollisions: false }) },
     'onUpdate:open': (opened: boolean) => void placeRailPopover(value, opened)
   } as const
-  return { ...item, 'data-group': value, ...(value === currentGroup.value ? currentRow : {}), popover }
+  // A section's popover is its own list (a group inside it is a sub-heading); it scrolls when it is taller than the screen.
+  const ui = { ...(chain.value.includes(value) ? currentRow.ui : {}), content: 'max-h-[calc(100dvh-1rem)] overflow-y-auto' }
+  return { ...item, ...waitingDot(item), 'data-group': value, ...(value.startsWith('section:') ? { slot: 'section' } : {}), ...(chain.value.includes(value) ? { 'active': true, 'aria-current': 'true' } : {}), ui, popover }
 }))
 </script>
 
@@ -316,6 +337,8 @@ const railLinks = computed(() => workLinks.value.map((item) => {
       </template>
 
       <template #default="{ collapsed }">
+        <!-- What a dot on a row says; the rows point to it as their description. -->
+        <span id="sidebar-waiting-hint" class="sr-only">{{ t('app.nav.waiting') }}</span>
         <UDashboardSearchButton
           :collapsed="collapsed"
           tooltip
@@ -372,7 +395,36 @@ const railLinks = computed(() => workLinks.value.map((item) => {
             :popover="{ mode: 'click' }"
             :ui="SIDEBAR_ROWS"
             data-testid="work-nav"
-          />
+          >
+            <!-- A section's popover in the rail: its links, and a group inside it as a sub-heading over its own list. -->
+            <template #section-content="{ item: slotItem, ui, ...slot }">
+              <ul data-slot="childList" :class="ui.childList()">
+                <li data-slot="childLabel" :class="ui.childLabel()">
+                  {{ asItem(slotItem).label }}
+                </li>
+                <template v-for="(child, index) in asItem(slotItem).children" :key="index">
+                  <li v-if="child.children?.length" data-slot="childItem" :class="ui.childItem()">
+                    <p :id="`rail-${asItem(slotItem).value}-${index}`" data-slot="childLabel" :class="ui.childLabel()">
+                      {{ child.label }}
+                    </p>
+                    <ul :aria-labelledby="`rail-${asItem(slotItem).value}-${index}`" :class="ui.childList()">
+                      <li
+                        v-for="(link, linkIndex) in child.children"
+                        :key="linkIndex"
+                        data-slot="childItem"
+                        :class="ui.childItem()"
+                      >
+                        <SidebarPopoverLink :item="link" :ui="ui" :close="closeOf(slot)" />
+                      </li>
+                    </ul>
+                  </li>
+                  <li v-else data-slot="childItem" :class="ui.childItem()">
+                    <SidebarPopoverLink :item="child" :ui="ui" :close="closeOf(slot)" />
+                  </li>
+                </template>
+              </ul>
+            </template>
+          </UNavigationMenu>
         </div>
       </template>
 

@@ -72,14 +72,9 @@ describe('the admin’s navigation', () => {
       '«app.nav.home»',
       // The Inbox: one row of its own, with no heading above it.
       '«app.nav.sections.inbox»',
-      '«app.nav.sections.content»',
-      // A plugin group with a collection group’s name joins it, after its collections.
-      ['Website', ['Pages', 'Posts', 'Redirects']],
-      '«nav.media»',
-      '«nav.ai-changes»',
-      '«app.nav.sections.customers»',
-      '«nav.contacts»',
-      '«nav.organisations»',
+      // Content and Customers are one row each with their links inside (a view of their own).
+      ['«app.nav.sections.content»', ['Website', '«nav.media»', '«nav.ai-changes»']],
+      ['«app.nav.sections.customers»', ['«nav.contacts»', '«nav.organisations»']],
       // A plugin without a group of its own: under its title; a group of one entry is that entry.
       '«greeter.inbox»'
     ])
@@ -101,15 +96,10 @@ describe('the admin’s navigation', () => {
     expect(work).toEqual([
       '«app.nav.home»',
       '«app.nav.sections.inbox»',
-      '«app.nav.sections.content»',
       // A group whose collections are all elsewhere is gone; one of a single link is that link.
-      'Pages',
-      '«nav.media»',
-      '«nav.ai-changes»',
-      '«app.nav.sections.customers»',
-      '«nav.contacts»',
-      '«nav.organisations»',
-      '«greeter.inbox»',
+      ['«app.nav.sections.content»', ['Pages', '«nav.media»', '«nav.ai-changes»']],
+      ['«app.nav.sections.customers»', ['«nav.contacts»', '«nav.organisations»', '«greeter.inbox»']],
+      // The other sections stay a heading over flat links.
       '«app.nav.sections.sales»',
       'Products',
       'Orders',
@@ -130,15 +120,27 @@ describe('the admin’s navigation', () => {
 
   it('leaves out a section with nothing this team member may open', () => {
     const work = labels(buildAdminNav(input({ can: allBut('private.read', 'accounts.organisations.read') })).work)
-    expect(work).not.toContain('«app.nav.sections.customers»')
-    expect(work).toContain('«app.nav.sections.content»')
+    const names = work.map(item => (Array.isArray(item) ? item[0] : item))
+    expect(names).not.toContain('«app.nav.sections.customers»')
+    expect(names).toContain('«app.nav.sections.content»')
     // The vocabulary’s other sections hold nothing yet here.
-    expect(work.filter(item => typeof item === 'string' && item.startsWith('«app.nav.sections.'))).toEqual(['«app.nav.sections.inbox»', '«app.nav.sections.content»'])
+    expect(names.filter(item => typeof item === 'string' && item.startsWith('«app.nav.sections.'))).toEqual(['«app.nav.sections.inbox»', '«app.nav.sections.content»'])
   })
 
   it('counts new items next to their entry', () => {
-    const aiChanges = buildAdminNav(input()).work.find(item => item.to === '/ai-changes')
+    const content = buildAdminNav(input()).work.find(item => item.value === 'section:content')
+    const aiChanges = content?.children?.find(item => item.to === '/ai-changes')
     expect(aiChanges?.badge).toBe('3')
+  })
+
+  it('marks a section or group that holds a count above nought, at any depth, and no other', () => {
+    const waiting = (badges: Record<string, number>) => buildAdminNav(input({ badges })).work
+      .filter(item => item.children?.length).map(item => [item.value, 'waiting' in item])
+    expect(waiting({ '/ai-changes': 3 })).toEqual([['section:content', true], ['section:customers', false]])
+    expect(waiting({ '/contacts': 1 })).toEqual([['section:content', false], ['section:customers', true]])
+    expect(waiting({ '/ai-changes': 0 })).toEqual([['section:content', false], ['section:customers', false]])
+    // The Inbox row is not marked: it keeps its own number.
+    expect(buildAdminNav(input({ badges: { '/ai-changes': 3 } })).work.find(item => item.to === '/inbox')).not.toHaveProperty('waiting')
   })
 
   it('leaves out what the team member may not do, a collection group with nothing to read and empty headings', () => {
