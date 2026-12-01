@@ -37,17 +37,29 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { name: 'site', domain: 'site', to: 'site' }
 ]
 
-/** The path the proxy checks each SHADE container on, and `shade update` waits on: the readiness answer. */
+/** The readiness answer: what `shade update` waits on and `shade doctor` asks through the proxy. */
 export const PROXY_HEALTH_PATH = HEALTH_PATH
 
 /** The two compose files `shade install` chooses between: three container roles, or one `all` container. */
 export type ServerProfile = 'split' | 'small'
 
-/** Where each upstream answers on the compose network. The site's container is the operator's own (compose.override.yml). */
-export function upstreamUrls(profile: ServerProfile): Record<ProxyUpstream, string> {
+/** Where an upstream answers on the compose network: the name every container of its role has, and the port. */
+export interface UpstreamAddress {
+  host: string
+  port: number
+}
+
+/** The upstreams' addresses on the compose network. The site's container is the operator's own (compose.override.yml). */
+export function upstreamAddresses(profile: ServerProfile): Record<ProxyUpstream, UpstreamAddress> {
   return profile === 'small'
-    ? { admin: 'http://shade:4000', public: 'http://shade:4000', site: 'http://site:8080' }
-    : { admin: 'http://admin:4000', public: 'http://public:4000', site: 'http://site:8080' }
+    ? { admin: { host: 'shade', port: 4000 }, public: { host: 'shade', port: 4000 }, site: { host: 'site', port: 8080 } }
+    : { admin: { host: 'admin', port: 4000 }, public: { host: 'public', port: 4000 }, site: { host: 'site', port: 8080 } }
+}
+
+/** The upstreams as URLs, for a proxy that takes them whole. */
+export function upstreamUrls(profile: ServerProfile): Record<ProxyUpstream, string> {
+  const addresses = upstreamAddresses(profile)
+  return { admin: `http://${addresses.admin.host}:${addresses.admin.port}`, public: `http://${addresses.public.host}:${addresses.public.port}`, site: `http://${addresses.site.host}:${addresses.site.port}` }
 }
 
 /** The instance's domains: the API's always, the admin's and the site's when they have their own. */

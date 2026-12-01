@@ -1,6 +1,6 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { serve } from '@hono/node-server'
+import { createAdaptorServer } from '@hono/node-server'
 
 /**
  * How long the API keeps an idle keep-alive connection open, and how long it waits for a request's headers. Node closes
@@ -24,15 +24,37 @@ export interface ListenOptions {
   port: number
   hostname: string
   keepAliveTimeoutMs: number
+  /**
+   * True while the container drains (bootstrap/shutdown.ts): every answer then carries `Connection: close`, so a proxy
+   * keeps no connection to this container for the listener's closing to cut under a request.
+   */
+  draining?: () => boolean
 }
 
 /**
- * Starts the API's HTTP server (src/server.ts) with its timeouts, in every container role. Calls `onListening` once
- * it listens.
+ * The API's HTTP server with its timeouts and the drain's `Connection: close`, not yet listening. A node:http server
+ * (no `createServer`, no TLS), so `attachSockets` can take its upgrades before it listens.
  */
-export function listen(fetch: Parameters<typeof serve>[0]['fetch'], options: ListenOptions, onListening?: (info: AddressInfo) => void): Server {
-  // `serve` makes a plain node:http server unless told otherwise (no `createServer`, no TLS).
-  const server = serve({ fetch, port: options.port, hostname: options.hostname }, onListening) as Server
+export function createHttpServer(fetch: Parameters<typeof createAdaptorServer>[0]['fetch'], options: ListenOptions): Server {
+  const server = createAdaptorServer({ fetch }) as Server
   Object.assign(server, httpTimeouts(options.keepAliveTimeoutMs))
+  const { draining } = options
+  // Before the app's own listener, so the header is set before the answer's head is written.
+  if (draining) {
+    server.prependListener('request', (_request, response) => {
+      if (draining()) response.setHeader('Connection', 'close')
+    })
+  }
   return server
+}
+
+/** Starts listening on the options' port and host; calls `onListening` once it does. */
+export function listenOn(server: Server, options: Pick<ListenOptions, 'port' | 'hostname'>, onListening?: (info: AddressInfo) => void): Server {
+  server.listen(options.port, options.hostname, () => onListening?.(server.address() as AddressInfo))
+  return server
+}
+
+/** Starts the API's HTTP server (src/server.ts) with its timeouts, in every container role. */
+export function listen(fetch: Parameters<typeof createAdaptorServer>[0]['fetch'], options: ListenOptions, onListening?: (info: AddressInfo) => void): Server {
+  return listenOn(createHttpServer(fetch, options), options, onListening)
 }

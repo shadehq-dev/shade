@@ -72,7 +72,19 @@ describe('the deployment template (decision 0018)', () => {
 
   it('has the image check readiness, /health, the answer the depends_on conditions wait for', () => {
     const dockerfile = readFileSync(new URL('../../apps/api/Dockerfile', import.meta.url), 'utf8')
-    expect(dockerfile).toContain('127.0.0.1:4000/health\')')
+    // On the port of its own when the container has one (the own-server template), else on the API's.
+    expect(dockerfile).toContain('fetch(\'http://127.0.0.1:\' + (process.env.SHADE_HEALTH_PORT || 4000) + \'/health\')')
+  })
+
+  it('leaves the health port unset on Coolify template, where Traefik keeps an unready container out of its routes', () => {
+    for (const role of API) expect(services[role]!.environment?.SHADE_HEALTH_PORT, role).toBeUndefined()
+  })
+
+  it.each([['compose.yml', ['admin', 'public']], ['compose.small.yml', ['shade']]] as const)('has the own-server template (%s) listen when ready: the routed roles get a health port of their own', (file, names) => {
+    const own = template(`server/${file}`, { SHADE_IMAGE: 'shade:test' })
+    for (const name of names) expect(own[name]!.environment?.SHADE_HEALTH_PORT, name).toBe('4001')
+    // Nothing publishes it: only Caddy publishes ports.
+    for (const [name, service] of Object.entries(own)) expect(JSON.stringify(service.ports ?? []), name).not.toContain('4001')
   })
 
   it('always has a worker: the same image and settings, the instance\'s database and Redis, no port, and time to end a run (decision 0004 point 3)', () => {
@@ -313,7 +325,7 @@ function serverTemplate(file: 'compose.yml' | 'compose.small.yml'): Record<strin
 
 const CADDY = /^caddy:2\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/
 /** What a container's configuration may hold: the role and its few settings, never a secret or an address with one. */
-const NOT_SECRET = new Set(['SHADE_ENV_FILE', 'SHADE_API_ROLE', 'MIGRATE_ON_START', 'PLUGIN_PACKAGES_DIR', 'POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD_FILE'])
+const NOT_SECRET = new Set(['SHADE_ENV_FILE', 'SHADE_API_ROLE', 'MIGRATE_ON_START', 'SHADE_HEALTH_PORT', 'PLUGIN_PACKAGES_DIR', 'POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD_FILE'])
 const initScript = (text: string) => text.slice(text.indexOf('\n  postgres-init:'), text.indexOf('\nvolumes:\n  postgres:'))
 
 describe.each([

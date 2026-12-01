@@ -75,3 +75,26 @@ describe('a stop with a drain delay, on a real server', () => {
     await vi.waitFor(() => expect(exits).toEqual([0]))
   })
 })
+
+describe('a stop before the API port opened (SHADE_HEALTH_PORT, start-up still going on)', () => {
+  it('has no listener to close and exits cleanly', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    const exits: number[] = []
+    // A node:http server that never listened: close() reports ERR_SERVER_NOT_RUNNING.
+    const server = createServer()
+    const shutdown = createShutdown({
+      lifecycle: createLifecycle(),
+      server,
+      endRealtimeStreams: () => {},
+      stopRoleWork: async () => {},
+      closeRuntime: async () => {},
+      graceMs: 20_000,
+      drainMs: 0,
+      exit: code => void exits.push(code),
+      log: () => {}
+    })
+    shutdown('SIGTERM')
+    await vi.waitFor(() => expect(exits).toEqual([0]))
+    vi.restoreAllMocks()
+  })
+})

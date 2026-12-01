@@ -28,7 +28,8 @@ export interface ShutdownParts {
 /**
  * The graceful shutdown every container role shares (decision 0004 point 13.3). The returned function does it once:
  * 1. `/health` turns 503 at once (`lifecycle.stopping`) and the background work starts to stop;
- * 2. for `drainMs` the server carries on as before, taking new connections and keeping idle ones, so a proxy that has
+ * 2. for `drainMs` the server carries on as before, taking new connections and keeping idle ones (its answers carry
+ *    `Connection: close`, bootstrap/listen.ts, so a proxy's pooled connections go as they are used), so a proxy that has
  *    not yet seen readiness change does not find its pooled connection cut under a request;
  * 3. the server then stops taking connections and closes idle ones; requests in flight run on; open realtime streams
  *    end with a reconnect notice. The deadline counts from here;
@@ -63,7 +64,8 @@ export function createShutdown(parts: ShutdownParts): (signal: string) => void {
           parts.server.closeAllConnections()
           parts.exit(1)
         }, parts.graceMs)
-        parts.server.close(error => (error ? reject(error) : resolve()))
+        // A listener that never opened (a stop during start-up, with SHADE_HEALTH_PORT) has nothing to close.
+        parts.server.close(error => (error && (error as NodeJS.ErrnoException).code !== 'ERR_SERVER_NOT_RUNNING' ? reject(error) : resolve()))
         closeIdle()
         parts.endRealtimeStreams()
       }

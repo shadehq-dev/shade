@@ -105,8 +105,9 @@ VOLUME ["/app/data"]
 # hadolint ignore=DL3066
 USER node
 EXPOSE 4000
-# Slim has no wget or curl: Node asks. /health is the readiness answer (decision 0004 point 13): 200 only when Postgres and Redis
+# Slim has no wget or curl: Node asks, on SHADE_HEALTH_PORT when the container has one (the own-server template: its port 4000
+# opens only once ready), else on 4000. /health is the readiness answer (decision 0004 point 13): 200 only when Postgres and Redis
 # answer, the image's migrations are applied and the container is not stopping; /health/live only says the process runs.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.SHADE_HEALTH_PORT || 4000) + '/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "server.mjs"]

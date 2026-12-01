@@ -3,8 +3,12 @@
 // moves it to a second image, and reports what failed, per route.
 //
 //   node scripts/deploy-update-check.mjs --image <image>     (or SHADE_IMAGE; build it with `docker build -f apps/api/Dockerfile .`)
-//     [--small] [--json] [--keep] [--rate 20] [--settle 3] [--baseline 5] [--after 20] [--upload-seconds 10] [--no-upload]
+//     [--scenario update|two-public] [--small] [--json] [--keep] [--rate 20] [--settle 3] [--baseline 5] [--after 20] [--upload-seconds 10] [--no-upload]
 //     [--expect-zero | --max-failed <n> --max-gap <seconds> --max-reconnect <seconds> --require-upload --require-stream]
+//
+// `--scenario two-public` leaves `shade update` out and tests the proxy alone, on the split profile: `public` is scaled to
+// two containers, and under the probe the first is stopped, a new one starts beside the second, and then the second is
+// stopped (what the start-then-stop update does to each role). The admin is not touched, so there is no upload.
 //
 // Without a threshold it only reports and exits 0 (1 when `shade update` itself failed), because an update is not
 // zero-downtime yet; `--expect-zero` is the pass mark for when it is: no failed request, no stretch of two seconds
@@ -39,6 +43,7 @@ const UPLOAD_BYTES = 20_000_000
 const { values } = parseArgs({
   options: {
     'image': { type: 'string' },
+    'scenario': { type: 'string', default: 'update' },
     'small': { type: 'boolean', default: false },
     'json': { type: 'boolean', default: false },
     'keep': { type: 'boolean', default: false },
@@ -61,6 +66,13 @@ if (!image) {
   console.error('usage: node scripts/deploy-update-check.mjs --image <image> (or set SHADE_IMAGE)')
   process.exit(2)
 }
+
+if (!['update', 'two-public'].includes(values.scenario) || (values.scenario === 'two-public' && values.small)) {
+  console.error('--scenario is update, or two-public (not with --small: it has no public container)')
+  process.exit(2)
+}
+const twoPublic = values.scenario === 'two-public'
+if (twoPublic) values['no-upload'] = true
 
 const number = (flag, text) => {
   const value = Number(text)
@@ -130,6 +142,26 @@ const put = (path, text) => inside(['sh', '-c', `mkdir -p "$(dirname ${path})" &
 
 /** The compose project of the server (what `shade` runs in /etc/shade). */
 const compose = (args, options) => inside(['docker', 'compose', ...args], { cwd: '/etc/shade', ...options })
+
+/** The two-public scenario, run inside the Docker host in the server's folder: two containers, each stopped under load, and a new one started beside the other. */
+const TWO_PUBLIC = `
+set -e
+healthy() { for i in $(seq 1 120); do [ "$(docker compose ps public --format '{{.Health}}' | grep -c '^healthy$')" = "$1" ] && return 0; sleep 1; done; echo "public did not get to $1 healthy containers"; exit 1; }
+up() { docker compose up -d --no-deps --no-recreate --scale public=2 public >/dev/null 2>&1; }
+echo "Scaling public to two containers"
+up; healthy 2; sleep 3
+first=$(docker compose ps -q public | sed -n 1p); second=$(docker compose ps -q public | sed -n 2p)
+echo "Stopping the first public container"
+docker stop -t 40 $first >/dev/null; docker rm $first >/dev/null
+sleep 3
+echo "Starting a new public container beside the second"
+up; healthy 2; sleep 3
+echo "Stopping the second public container"
+docker stop -t 40 $second >/dev/null; docker rm $second >/dev/null
+sleep 3
+echo "Done: one new container left"
+healthy 1
+`
 
 async function until(what, seconds, attempt) {
   const limit = Date.now() + seconds * 1000
@@ -276,7 +308,9 @@ async function main() {
   const startUpload = () => {
     uploadRun = upload({ port, domain: ADMIN_DOMAIN, cookie: session.cookie, origin: session.origin, bytes: UPLOAD_BYTES, seconds: uploadSeconds, agent, now: probe.now })
   }
-  const update = spawn('docker', ['exec', host, 'shade', 'update', '--image', 'shade-update-check:to'], { stdio: ['ignore', 'pipe', 'pipe'] })
+  const update = twoPublic
+    ? spawn('docker', ['exec', '-w', '/etc/shade', host, 'sh', '-c', TWO_PUBLIC], { stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawn('docker', ['exec', host, 'shade', 'update', '--image', 'shade-update-check:to'], { stdio: ['ignore', 'pipe', 'pipe'] })
   const watchLine = (line) => {
     log(`  | ${line}`)
     // The upload starts as the proxy reloads, the last step before the admin's turn; the admin restarts a moment later.

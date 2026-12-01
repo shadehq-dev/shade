@@ -89,7 +89,7 @@ describe('shade install\'s files', () => {
     expect(existsSync(join(dir, 'rehearsal-password'))).toBe(false)
     expect(parseEnv(read('shade.env')).SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBeUndefined()
     expect(read('caddy/Caddyfile')).toContain(`acme_ca ${LETS_ENCRYPT_STAGING}`)
-    expect(read('caddy/Caddyfile')).toContain('reverse_proxy http://shade:4000')
+    expect(read('caddy/Caddyfile')).toContain('dynamic a shade 4000 {')
   })
 
   it('refuses a folder that has a server, writing nothing; --force writes the generated files again but keeps every secret', () => {

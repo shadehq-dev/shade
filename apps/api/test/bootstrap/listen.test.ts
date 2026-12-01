@@ -2,7 +2,7 @@ import type { Server } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
-import { httpTimeouts, listen } from '../../src/bootstrap/listen.ts'
+import { createHttpServer, httpTimeouts, listen, listenOn } from '../../src/bootstrap/listen.ts'
 
 const servers: Server[] = []
 afterEach(async () => {
@@ -49,5 +49,26 @@ describe('the API\'s HTTP server (bootstrap/listen.ts)', () => {
     })
     expect(closedAfter).toBeGreaterThanOrEqual(250)
     expect(closedAfter).toBeLessThan(3_000)
+  })
+
+  it('can be made before it listens, and opens its port later', async () => {
+    const server = createHttpServer(() => new Response('ok'), { port: 0, hostname: '127.0.0.1', keepAliveTimeoutMs: 1000 })
+    servers.push(server)
+    expect(server.listening).toBe(false)
+    expect(server.keepAliveTimeout).toBe(1000)
+    const port = await new Promise<number>(resolve => listenOn(server, { port: 0, hostname: '127.0.0.1' }, info => resolve(info.port)))
+    expect(server.listening).toBe(true)
+    expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200)
+  })
+
+  it('asks the client to close the connection while it drains, and not before', async () => {
+    let draining = false
+    const server = createHttpServer(() => new Response('ok'), { port: 0, hostname: '127.0.0.1', keepAliveTimeoutMs: 1000, draining: () => draining })
+    servers.push(server)
+    const port = await new Promise<number>(resolve => listenOn(server, { port: 0, hostname: '127.0.0.1' }, info => resolve(info.port)))
+    const connectionHeader = async () => (await fetch(`http://127.0.0.1:${port}/`, { keepalive: false })).headers.get('connection')
+    expect(await connectionHeader()).toBe('keep-alive')
+    draining = true
+    expect(await connectionHeader()).toBe('close')
   })
 })

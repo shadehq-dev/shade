@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { docsCheckout } from '../../../../scripts/doc-links.mjs'
 import { createApp } from '../../src/bootstrap/app.ts'
 import { openApiJson } from '../../src/console/openapi.ts'
-import { PROXY_HEALTH_PATH, PROXY_ROUTES, routesFor, upstreamUrls, type ProxyUpstream } from '../../src/deploy/routes.ts'
+import { PROXY_HEALTH_PATH, PROXY_ROUTES, routesFor, upstreamAddresses, type ProxyUpstream } from '../../src/deploy/routes.ts'
 import { caddyfile, ACME_SERVER, LETS_ENCRYPT } from '../../src/deploy/caddy.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { testRuntime } from '../testing/runtime.ts'
@@ -57,16 +57,51 @@ describe('the proxy\'s routes', () => {
     expect(PROXY_ROUTES.find(route => route.name === 'site-account-api')).toMatchObject({ pathPrefix: user.pathPrefix, to: 'public' })
   })
 
-  it.each(['admin', 'public'] as const)('checks the %s container on its readiness answer, which it serves', async (role) => {
+  it.each(['admin', 'public'] as const)('serves the readiness answer the doctor asks through the proxy on the %s container', async (role) => {
     expect((await app(role).request(PROXY_HEALTH_PATH)).status).not.toBe(404)
-    expect(caddyfile(SETTINGS, EXAMPLE, 'split')).toContain(`health_uri ${PROXY_HEALTH_PATH}`)
+  })
+
+  it('finds every container of a role by its name, once a second, and runs no active health check', () => {
+    const file = caddyfile(SETTINGS, EXAMPLE, 'split')
+    // Four routes: the api's account route (public) and catch-all (admin), the admin domain's (admin), the site's account route (public).
+    expect(file.match(/dynamic a admin 4000 \{\n\t+refresh 1s\n\t+\}/g)).toHaveLength(2)
+    expect(file.match(/dynamic a public 4000 \{\n\t+refresh 1s\n\t+\}/g)).toHaveLength(2)
+    expect(file).not.toMatch(/health_uri|health_interval|unhealthy_status/)
+    expect(file).not.toContain('http://admin:4000')
+    expect(file).not.toContain('http://public:4000')
+  })
+
+  it('retries a refused connection on another container for up to 15 seconds, and a reset only on requests that do no harm twice', () => {
+    const file = caddyfile(SETTINGS, EXAMPLE, 'split')
+    expect(file.match(/lb_try_duration 15s\n\t+lb_try_interval 250ms\n\t+lb_retry_match \{\n\t+method GET HEAD OPTIONS\n\t+\}\n\t+fail_duration 1s/g)).toHaveLength(4)
+  })
+
+  it('keeps a browser on one admin with a cookie, and the public role on none', () => {
+    const file = caddyfile(SETTINGS, EXAMPLE, 'split')
+    const proxies = file.split('reverse_proxy {').slice(1).map(block => block.slice(0, block.indexOf('\n\t\t}')))
+    expect(proxies).toHaveLength(4)
+    for (const proxy of proxies) expect(proxy.includes('lb_policy cookie'), proxy).toBe(proxy.includes('dynamic a admin 4000'))
+    expect(proxies.filter(proxy => proxy.includes('lb_policy cookie'))).toHaveLength(2)
+  })
+
+  it('keeps sockets and streams open for five minutes past a reload of the file', () => {
+    expect(caddyfile(SETTINGS, EXAMPLE, 'split').match(/stream_close_delay 5m/g)).toHaveLength(4)
+  })
+
+  it('answers a short "starting" with Retry-After when no container does, on every host', () => {
+    const file = caddyfile(SETTINGS, EXAMPLE, 'split')
+    expect(file.split('handle_errors {')).toHaveLength(4)
+    expect(file.split('@unavailable expression `{err.status_code} in [502, 503]`')).toHaveLength(4)
+    expect(file.split('header Retry-After 5')).toHaveLength(4)
+    expect(file.split('respond "Starting, back in a moment." 503')).toHaveLength(4)
   })
 
   it('leaves out the routes of a domain the instance does not have, and sends the small profile to its one container', () => {
     expect(routesFor({ api: 'api.example.com' }).map(({ route }) => route.name)).toEqual(['account-api', 'api'])
     const small = caddyfile(SETTINGS, { api: 'api.example.com' }, 'small')
-    expect(small).toContain(`reverse_proxy ${upstreamUrls('small').admin}`)
-    expect(small).not.toContain('http://admin:4000')
+    expect(upstreamAddresses('small').admin).toEqual({ host: 'shade', port: 4000 })
+    expect(small).toContain('dynamic a shade 4000 {')
+    expect(small).not.toMatch(/dynamic a (admin|public) /)
     expect(small).not.toContain('www.')
   })
 

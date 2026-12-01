@@ -55,6 +55,7 @@ const Env = z.object({
   SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all').describe('The container role (decision 0004 point 3). `admin`: the team, the content and data API, MCP, uploads. `public`: visitor-facing routes, and the content API to read tokens only. `worker`: background work (core\'s and plugins\' schedules, queued jobs and plugins\' processes) and `/health` only; every split deployment has one, and `admin` never falls back to running it. `all`: everything in one process, for development and for the small profile (`deploy/compose.small.yml`).'),
   SHADE_MAINTENANCE: bool.default(false).describe('Maintenance mode from the environment (decision 0004 point 14.1), for when the database cannot be used (a restore, a broken database): the container skips start-up (no database, no Redis, no plugins), answers the health checks and refuses everything else with 503 until it is started again without it. Wins over the switch in the admin.'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000).describe('Where the API\'s own server listens (src/server.ts).'),
+  SHADE_HEALTH_PORT: z.union([z.literal(''), z.string().regex(/^[0-9]{1,5}$/, 'SHADE_HEALTH_PORT is a port number')]).default('').describe('A port that answers `/health` and `/health/live` only, from the start. When set, the API\'s own port (`PORT`) opens only once start-up is done and the container is ready, so a proxy that finds containers by name (the own-server template\'s Caddy) gets a refused connection from a container still starting or migrating, which it retries on another, instead of a 503 (src/server.ts; decision 0004 point 13.4). The image\'s health check reads this port when it is set. Empty (the default): one port that listens at once and answers 503 `starting` until ready, which suits Coolify, development and a proxy that waits for the health check itself. Never routed or published; it must differ from `PORT` and `SHADE_METRICS_PORT`.'),
   HOST: z.string().min(1).default('0.0.0.0').describe('The address the API\'s server listens on: 0.0.0.0 for every interface, 127.0.0.1 for this machine only.'),
   KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(280_000).default(125_000).describe('How long an idle keep-alive connection stays open, in milliseconds (bootstrap/listen.ts). Longer than the idle timeout of any proxy in front of the API (Traefik 90 s, Caddy 2 min, nginx and AWS\'s load balancer about 60 s), so the proxy always closes first. Node\'s own 5 s made a proxy reuse a connection the API was closing (ECONNRESET). Headers get one second more. At most 280 s: the headers timeout must stay below Node\'s 300 s request timeout.'),
   SHADE_STOP_GRACE_MS: z.coerce.number().int().min(1_000).max(600_000).optional().describe('How long a stopping container (SIGTERM, SIGINT, a restart asked for) waits for requests in flight and background work, counted from when it stops listening, before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13). Default 120000 (2 minutes, for uploads) on the `admin` and `all` roles when NODE_ENV is production, 30000 otherwise (development, `public`, `worker`). Keep the container\'s stop grace (`stop_grace_period` in deploy/compose.yml: 130 s on admin, 40 s on public and worker) above this plus `SHADE_DRAIN_DELAY_MS`.'),
@@ -247,6 +248,12 @@ const Env = z.object({
       if (problem) context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_REHEARSAL_DATABASE_URL'], message: problem })
     }
   }
+  if (value.SHADE_HEALTH_PORT) {
+    const port = Number(value.SHADE_HEALTH_PORT)
+    if (port < 1 || port > 65535) context.addIssue({ code: 'custom', path: ['SHADE_HEALTH_PORT'], message: 'SHADE_HEALTH_PORT is a port number from 1 to 65535', params: { key: 'api.errors.healthPort' } })
+    else if (port === value.PORT) context.addIssue({ code: 'custom', path: ['SHADE_HEALTH_PORT'], message: 'SHADE_HEALTH_PORT must not be the same as PORT: the API port opens only when ready, the health port from the start', params: { key: 'api.errors.healthPortClash' } })
+    else if (port === Number(value.SHADE_METRICS_PORT)) context.addIssue({ code: 'custom', path: ['SHADE_HEALTH_PORT'], message: 'SHADE_HEALTH_PORT must not be the same as SHADE_METRICS_PORT', params: { key: 'api.errors.healthPortMetricsClash' } })
+  }
   if (value.SHADE_METRICS_PORT) {
     const port = Number(value.SHADE_METRICS_PORT)
     if (port < 1 || port > 65535) context.addIssue({ code: 'custom', path: ['SHADE_METRICS_PORT'], message: 'SHADE_METRICS_PORT is a port number from 1 to 65535', params: { key: 'api.errors.metricsPort' } })
@@ -406,6 +413,8 @@ export interface Config extends Env {
   restartOnRequest: boolean
   /** `SHADE_STOP_GRACE_MS`, or its default: 120 s on `admin` and `all` in production, where uploads are served, else 30 s. */
   stopGraceMs: number
+  /** `SHADE_HEALTH_PORT` as a number, or null while it is not set (the API's port then listens at once). */
+  healthPort: number | null
   /** `SHADE_DRAIN_DELAY_MS`, or its default: 3 s in production, 0 otherwise. */
   drainDelayMs: number
   storageBaseUrl: string
@@ -770,6 +779,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     devPlugins,
     restartOnRequest: env.NODE_ENV === 'production',
     stopGraceMs: value.SHADE_STOP_GRACE_MS ?? (env.NODE_ENV === 'production' && (value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all') ? 120_000 : 30_000),
+    healthPort: value.SHADE_HEALTH_PORT ? Number(value.SHADE_HEALTH_PORT) : null,
     drainDelayMs: value.SHADE_DRAIN_DELAY_MS ?? (env.NODE_ENV === 'production' ? 3_000 : 0),
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${apiUrl}/uploads`,
     securityContacts: securityContacts(value.SHADE_SECURITY_CONTACT),

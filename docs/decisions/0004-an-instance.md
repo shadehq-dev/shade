@@ -173,9 +173,12 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
       `all` in production, which take uploads; `SHADE_STOP_GRACE_MS`):
       1. readiness turns unready at once, so a proxy stops sending requests, and background work starts to stop;
       2. for the drain delay the server still serves every request and keeps its connections, so a proxy that has not
-         yet seen readiness change never finds a connection cut under a request. SHADE's own `starting` and `stopping`
-         503s carry `X-Shade-Unready`, so a proxy may retry them elsewhere; other 503s (maintenance) don't;
-      3. no new connections; idle ones close, and requests in flight run until done or the deadline;
+         yet seen readiness change never finds a connection cut under a request; every answer carries
+         `Connection: close` and idle connections are left alone, so the proxy's pooled connections go as they are used.
+         SHADE's own `starting` and `stopping` 503s carry `X-Shade-Unready`, so a proxy that can retry on a response may
+         retry them elsewhere; other 503s (maintenance) don't;
+      3. no new connections (a proxy that finds containers by name gets a refused connection and tries another); idle
+         ones close, and requests in flight run until done or the deadline;
       4. open live streams end with a reconnect, so pages reconnect to another container at once; a stream asked for
          once the listener has closed is refused with a marked 503;
       5. background work, from step 1: schedule runs and queued jobs get the deadline less five seconds, counted from
@@ -186,7 +189,17 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
          does nothing; a signal during start-up ends the wait cleanly.
     - **13.4 The deploy template follows**: a stop grace over the drain delay plus the deadline (130 seconds on
       `admin` and `all`, 40 on `public` and `worker`), the image's health check on readiness, and `public` and
-      `worker` waiting for the admin's health. (to be built) The deploy smoke run also stops an API container under
+      `worker` waiting for the admin's health. **Listen when ready, on two ports**: Caddy cannot retry a request on a
+      response (checked on 2.11.9: only on a connection error, and a 503 reaches the visitor), so the own-server
+      template (`SHADE_HEALTH_PORT=4001` on `admin`, `public` and `all`) answers `/health` and `/health/live` on a
+      port of its own from the start, which the image's health check asks and nothing routes or publishes, and opens
+      the API's port, 4000, only once start-up is done. A container that is starting or migrating refuses the
+      connection, which Caddy retries on another container for any method, because nothing was sent. Where the
+      variable is unset (Coolify, development, tests) the one port listens at once and answers 503 `starting` as
+      before. The template's Caddy finds every container of a role through Docker's DNS once a second, runs no active
+      check, leaves a container that refused a connection out for a second, holds a request up to 15 seconds for a
+      container, retries a reset on `GET`, `HEAD` and `OPTIONS`, keeps a browser on one admin with a cookie, keeps
+      streams for 5 minutes past a reload and answers "Starting, back in a moment." when no container does. (to be built) The deploy smoke run also stops an API container under
       load and checks that no request failed. An upload that outlasts the admin's deadline fails, and the admin says
       so and asks the person to try again.
     - **13.5 Rolling updates where the host offers them**: with two or more `public` containers, the admin first, then

@@ -130,6 +130,18 @@ describe('the stop deadline and the drain delay (decision 0004 point 13)', () =>
     expect(loadConfig({ ...env, SHADE_DRAIN_DELAY_MS: '5000' }).drainDelayMs).toBe(5000)
   })
 
+  it('has the API port listen at once unless SHADE_HEALTH_PORT gives the health checks a port of their own', () => {
+    expect(loadConfig(env).healthPort).toBeNull()
+    expect(loadConfig({ ...env, SHADE_HEALTH_PORT: '4001' }).healthPort).toBe(4001)
+    expect(loadConfig({ ...env, SHADE_HEALTH_PORT: '' }).healthPort).toBeNull()
+  })
+
+  it('refuses a health port that is not a port, or is the API port or the metrics port', () => {
+    for (const bad of ['0', '65536', 'x', '40.1']) expect(refusal({ ...env, SHADE_HEALTH_PORT: bad })[0], bad).toMatch(/^\[config\] SHADE_HEALTH_PORT: /)
+    expect(refusal({ ...env, SHADE_HEALTH_PORT: '4000' })[0]).toMatch(/must not be the same as PORT/)
+    expect(refusal({ ...env, PORT: '4100', SHADE_HEALTH_PORT: '4001', SHADE_METRICS_PORT: '4001', SHADE_METRICS_TOKEN: 'x'.repeat(32) })[0]).toMatch(/must not be the same as SHADE_METRICS_PORT/)
+  })
+
   it('refuses a drain delay that is negative, above a minute or not a whole number', () => {
     for (const bad of ['-1', '60001', '1.5', 'soon']) {
       expect(refusal({ ...env, SHADE_DRAIN_DELAY_MS: bad })[0], bad).toMatch(/^\[config\] SHADE_DRAIN_DELAY_MS: /)

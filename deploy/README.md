@@ -48,6 +48,9 @@ explain their settings in their opening comments; the API's side is in [`apps/ap
   seconds on `admin` (and `all`, the small profile's), whose deadline is 120 seconds for uploads, 40 seconds on `public`
   and `worker` (30 seconds); `restart: unless-stopped`, which also starts a container again after a restart the admin
   asked for.
+- The own-server template (`deploy/server`) sets `SHADE_HEALTH_PORT=4001` on `admin`, `public` and the small profile's
+  `all`: the image's health check asks that port and the proxy's port, 4000, opens only once the container is ready.
+  Coolify's template leaves it unset: Traefik leaves an unhealthy container out of its routes itself.
 - `public` and `worker` wait for the admin's health (`depends_on: admin: condition: service_healthy`); on a host that
   starts them differently they wait for the migrations themselves (`apps/api/README.md`).
 - Rolling updates: Docker Compose recreates each service's containers on `up`, and Coolify, as far as its documentation
@@ -100,7 +103,9 @@ Coolify keeps deploying `deploy/compose.yml`, which has no proxy of its own.
   starts the template exactly as an instance would before a release. To be built: stopping an API container under
   load and checking that no request failed (decision 0004 point 13.4).
 - `pnpm deploy:update-check --image <image>` (`scripts/deploy-update-check.mjs`, the report in
-  `scripts/deploy-update-check/report.mjs`; `--small` for the small profile; `test/scripts/deploy-update-check*`) shows
+  `scripts/deploy-update-check/report.mjs`; `--small` for the small profile; `--scenario two-public` leaves the update out: it scales `public` to two
+  containers and, under the probe, stops the first, starts a new one beside the second and stops the second, which
+  must fail nothing (`--expect-zero`); `test/scripts/deploy-update-check*`) shows
   what `shade update` does to requests on a server of your own. It starts a Docker host of its own (`docker:dind`,
   privileged, nothing of yours mounted), installs the server profile in it with the real `shade install` and Pebble as
   the ACME server, builds a second image that is the first with one label, and sends about 20 requests a second
