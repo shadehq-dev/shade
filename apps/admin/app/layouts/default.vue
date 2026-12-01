@@ -83,8 +83,26 @@ const found = usePaletteSearch(searchTerm)
 const groups = computed(() => [...found.groups.value, ...nav.value.search])
 /** Search finds screens by their name, the line beside it, and their keywords, which are not shown. */
 const searchFuse = { fuseOptions: { keys: ['label', 'suffix', 'keywords'] } }
+/** The rail the sidebar collapses to: 76 px, in rem as the dashboard group's unit. */
+const RAIL_WIDTH = 4.75
+const collapseLabel = (collapsed: boolean) => t(collapsed ? 'app.nav.expandSidebar' : 'app.nav.collapseSidebar')
 /** On a phone the menu's rows are at least 44 pixels high, an easy target for a thumb. */
 const PHONE_ROWS = { link: 'max-sm:min-h-11' }
+/**
+ * The sidebar sits on the ground from `lg` up (the phone's menu is a white panel): the current section is a white pill
+ * with a faint shadow, and a row under the pointer is a soft tint instead of the card colour.
+ */
+const PILL = 'lg:before:bg-white lg:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:hover:before:bg-white lg:dark:before:bg-accented lg:dark:hover:before:bg-accented'
+const SIDEBAR_ROWS = {
+  link: [
+    PHONE_ROWS.link,
+    'lg:aria-[current=page]:before:bg-white lg:aria-[current=page]:before:shadow-[0_1px_2px_rgb(0_0_0/0.08)] lg:dark:aria-[current=page]:before:bg-accented',
+    // The tint is smaller in dark, so a row under the pointer differs from the current one.
+    'lg:not-aria-[current=page]:hover:before:bg-black/5 lg:dark:not-aria-[current=page]:hover:before:bg-white/[0.03]'
+  ].join(' ')
+}
+/** The buttons on the ground (collapse, search): the same tint under the pointer as the rows, as the card colour is the ground's own in dark. */
+const SIDEBAR_BUTTON = 'lg:hover:bg-black/5 lg:active:bg-black/5 lg:dark:hover:bg-white/[0.03] lg:dark:active:bg-white/[0.03]'
 /** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
 const inSettings = computed(() => inSettingsArea(route.path, nav.value.settingsGroups))
 
@@ -146,12 +164,36 @@ watch(() => route.path, () => {
 onBeforeUnmount(() => clearTimeout(announcing))
 
 /**
+ * In the rail the work menu is made again on every screen (so a group's popover closes), which would drop the focus
+ * a team member had on the link they followed by keyboard. If focus was in the menu or its popover when the screen changed and it
+ * has fallen to the page since, it goes to the menu's current item (a group's icon, for a link in its popover); a screen
+ * that moved focus itself keeps it.
+ */
+let focusWasInMenu = false
+const stopFocusGuard = router.beforeEach(() => {
+  const active = document.activeElement
+  const collapsed = document.getElementById('dashboard-sidebar-default')?.getAttribute('data-collapsed') === 'true'
+  // Only the rail's own menu and its popover (the one with the group's child list), not the top bar's or a row's.
+  focusWasInMenu = collapsed && !!(active?.closest('[data-testid="work-nav"]') || active?.closest('[data-reka-popper-content-wrapper]')?.querySelector('[data-slot="childList"]'))
+})
+onBeforeUnmount(stopFocusGuard)
+watch(() => route.path, async () => {
+  if (!focusWasInMenu) return
+  focusWasInMenu = false
+  await nextTick()
+  if (document.activeElement && document.activeElement !== document.body) return
+  document.querySelector<HTMLElement>('[data-testid="work-nav"] [aria-current="page"], [data-testid="work-nav"] [aria-current="true"]')?.focus()
+})
+
+/**
  * Which collection and plugin groups are open (frontend plan step 6): remembered per browser once someone opens or
  * closes one; until then all are open. The group of the current screen opens too, without that being remembered.
  */
 const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null, { serializer: StorageSerializers.object })
 /** Groups holding the current screen, opened for it; closing one by hand takes it out. */
 const currentGroups = ref<string[]>([])
+/** In the rail a group is one icon: the one holding the current screen shows the pill, as the current section does when open. */
+const railLinks = computed(() => workLinks.value.map(item => item.value && currentGroups.value.includes(String(item.value)) ? { ...item, 'active': true, 'aria-current': 'true', 'ui': { link: PILL } } : item))
 watch([() => route.path, workLinks], () => {
   currentGroups.value = workLinks.value
     .filter(item => item.value && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))
@@ -167,7 +209,9 @@ const openGroups = computed<string[]>({
 </script>
 
 <template>
-  <UDashboardGroup unit="rem">
+  <!-- The window is the ground; the screen's content (the `main` below) is one sheet on it. On a phone there is no ground:
+       the sheet fills the screen. -->
+  <UDashboardGroup unit="rem" class="bg-default lg:bg-(--shade-ground)">
     <!-- First on every screen: the keyboard past the sidebar, to the content (WCAG 2.4.1). Shown when it has focus. -->
     <a
       href="#main"
@@ -189,8 +233,8 @@ const openGroups = computed<string[]>({
       collapsible
       resizable
       :menu="{ title: t('app.nav.menu') }"
-      class="bg-elevated/25"
-      :ui="{ footer: 'lg:border-t lg:border-default' }"
+      :collapsed-size="RAIL_WIDTH"
+      :ui="{ root: 'border-e-0' }"
     >
       <template #header="{ collapsed }">
         <div class="flex items-center px-2.5 py-2">
@@ -212,7 +256,12 @@ const openGroups = computed<string[]>({
       </template>
 
       <template #default="{ collapsed }">
-        <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default max-sm:min-h-11" />
+        <UDashboardSearchButton
+          :collapsed="collapsed"
+          tooltip
+          class="bg-transparent ring-default max-sm:min-h-11"
+          :class="[SIDEBAR_BUTTON, collapsed && 'w-full justify-center']"
+        />
 
         <nav v-if="inSettings" :aria-label="t('app.nav.settingsArea')" data-testid="settings-nav">
           <UNavigationMenu
@@ -220,18 +269,19 @@ const openGroups = computed<string[]>({
             :items="settingsLinks"
             orientation="vertical"
             tooltip
-            :ui="PHONE_ROWS"
+            :ui="SIDEBAR_ROWS"
           />
         </nav>
         <template v-else>
           <UNavigationMenu
+            :key="collapsed ? route.path : 'open'"
             v-model="openGroups"
             :collapsed="collapsed"
-            :items="workLinks"
+            :items="collapsed ? railLinks : workLinks"
             orientation="vertical"
             tooltip
-            popover
-            :ui="PHONE_ROWS"
+            :popover="{ mode: 'click' }"
+            :ui="SIDEBAR_ROWS"
             data-testid="work-nav"
           />
         </template>
@@ -240,13 +290,23 @@ const openGroups = computed<string[]>({
       <!-- Pinned, never scrolled away with the sections above: the Trash, Settings and the account. -->
       <template #footer="{ collapsed }">
         <div class="flex w-full flex-col gap-1">
+          <!-- The sidebar becomes a rail of icons (remembered per browser by the dashboard group); on a phone the menu has no rail. -->
+          <UTooltip :text="collapseLabel(collapsed)" :disabled="!collapsed">
+            <UDashboardSidebarCollapse
+              :label="collapsed ? undefined : collapseLabel(collapsed)"
+              :aria-label="collapseLabel(collapsed)"
+              block
+              :class="[SIDEBAR_BUTTON, collapsed ? '' : 'justify-start']"
+              data-testid="sidebar-collapse"
+            />
+          </UTooltip>
           <UNavigationMenu
             v-if="footLinks.length"
             :collapsed="collapsed"
             :items="footLinks"
             orientation="vertical"
             tooltip
-            :ui="PHONE_ROWS"
+            :ui="SIDEBAR_ROWS"
             data-testid="sidebar-foot"
           />
           <UButton
@@ -292,7 +352,7 @@ const openGroups = computed<string[]>({
       id="main"
       ref="main"
       tabindex="-1"
-      class="flex min-w-0 flex-1 focus:outline-none max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]"
+      class="flex min-w-0 flex-1 overflow-hidden bg-default focus:outline-none max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))] lg:my-2.5 lg:me-2.5 lg:rounded-[18px] lg:border lg:border-default lg:shadow-[0_1px_3px_rgb(0_0_0/0.06)]"
     >
       <!-- A plugin's page is the plugin's own markup (decision 0012): its package's stylesheet applies there only. -->
       <PluginScope :plugin="pagePlugin">

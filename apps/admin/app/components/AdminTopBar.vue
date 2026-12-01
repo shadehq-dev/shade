@@ -2,8 +2,8 @@
 import type { AdminScreen } from '~/utils/build-admin-nav'
 
 /*
- * The one top bar of every admin screen (core's and plugins'): the sidebar's collapse button, where the screen is
- * (its section or group, and the screen above it; a back link on a phone), its title, the screen's own actions (the
+ * The one top bar of every admin screen (core's and plugins'): on a phone or tablet the button that opens the menu, where the
+ * screen is (its section or group, and the screen above it; a back link on a phone), its title, the screen's own actions (the
  * `right` slot), then search, what waits and the site.
  */
 const props = defineProps<{
@@ -44,7 +44,6 @@ const PHONE_TARGETS = 'max-sm:[&_:is(button,a)]:min-h-11 max-sm:[&_:is(button,a)
   <!-- On a phone every button here is at least 44 by 44 pixels, the screen's own actions too. -->
   <UDashboardNavbar :title="title" :ui="{ ...ui, left: PHONE_TARGETS, right: PHONE_TARGETS }" data-testid="top-bar">
     <template #leading>
-      <UDashboardSidebarCollapse />
       <UButton
         v-if="above"
         :to="above.to"

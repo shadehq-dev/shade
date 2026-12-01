@@ -168,7 +168,9 @@
         "records": "Records and safety"
       },
       "trash": "Trash",
-      "menu": "Menu"
+      "menu": "Menu",
+      "collapseSidebar": "Collapse sidebar",
+      "expandSidebar": "Expand sidebar"
     },
     "dashboard": {
       "title": "Dashboard",
