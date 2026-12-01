@@ -17,3 +17,18 @@ export function arrangeSidebarGroups(collections: NavigationMenuItem[], plugins:
   const single = (items: NavigationMenuItem[]) => items.map(item => (item.children?.length === 1 ? { ...item.children[0]!, ...(onSelect ? { onSelect } : {}) } : item))
   return { content: single(merged), plugins: single(plugins.filter(plugin => !joined.has(plugin))) }
 }
+
+/**
+ * The values of the groups holding the screen at `path`, outermost first (a section, then a collection group inside
+ * it): the sidebar opens in the last one, and each row on the way carries the current pill. Empty for a screen at the
+ * top level.
+ */
+export function currentChain(items: readonly NavigationMenuItem[], path: string): string[] {
+  for (const item of items) {
+    if (!item.value || !item.children?.length) continue
+    const inner = currentChain(item.children, path)
+    if (inner.length) return [String(item.value), ...inner]
+    if (item.children.some(child => child.to && path.startsWith(String(child.to)))) return [String(item.value)]
+  }
+  return []
+}

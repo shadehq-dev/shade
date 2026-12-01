@@ -67,6 +67,15 @@ const SETTINGS_CARD_KEYWORDS: readonly (readonly [string, string])[] = [
   ['/settings#maintenance', 'app.search.keywords.maintenance']
 ]
 
+/**
+ * The sections that are one row with a chevron, opening a view of their own (its Back row, then the section's links),
+ * instead of a heading over flat links: by key, with the row's icon. Another section opts in with one line here.
+ */
+export const VIEW_SECTIONS: Partial<Record<NavSection, string>> = {
+  content: 'i-lucide-files',
+  customers: 'i-lucide-users'
+}
+
 /** The settings home: every settings screen as a card, in the menu's groups, with a filter. */
 export const SETTINGS_HOME = '/settings-home'
 
@@ -230,7 +239,10 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const sections = NAV_SECTIONS.flatMap((section) => {
     if (section === 'inbox') return inboxRow
     const links = section === 'content' ? content : linksIn(section)
-    return links.length ? [label(t(`app.nav.sections.${section}`)), ...links] : []
+    if (!links.length) return []
+    const name = t(`app.nav.sections.${section}`)
+    const icon = VIEW_SECTIONS[section]
+    return icon ? [{ label: name, icon, value: `section:${section}`, children: links }] : [label(name), ...links]
   })
   const waiting: WaitingItem[] = inbox
     .filter(source => source.waiting > 0)

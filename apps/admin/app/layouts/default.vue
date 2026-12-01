@@ -188,50 +188,61 @@ watch(() => route.path, async () => {
 
 /** A group of the work menu: a row with links of its own, its `value` naming it. */
 const groupValue = (item: { value?: string, children?: unknown[] }) => (item.value && item.children?.length ? String(item.value) : null)
-/** The group holding the current screen, or null: its row carries the current pill and its view opens with the screen. */
-const currentGroup = computed(() => workLinks.value.find(item => groupValue(item) && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))?.value ?? null)
+/** The groups holding the current screen, outermost first (a section, then a collection group in it): each row on the way carries the current pill. */
+const chain = computed(() => currentChain(workLinks.value, route.path))
 const currentRow = { 'active': true, 'aria-current': 'true', 'ui': { link: PILL } } as const
 
 /**
- * Which group's view the sidebar shows, or null for the top level. Moving to a screen opens the view of the group it is
- * in, so the sidebar shows where it is; choosing a group's row or Back changes it by hand.
+ * Which groups' views the sidebar shows, outermost first, or none for the top level: views nest (a collection group
+ * inside Content). Moving to a screen opens the deepest view that holds it, so the sidebar shows where it is; choosing
+ * a group's row or Back changes it by hand.
  */
-const view = ref<string | null>(null)
-watch([() => route.path, currentGroup], () => {
-  view.value = currentGroup.value
+const view = ref<string[]>([])
+watch([() => route.path, () => chain.value.join(',')], () => {
+  view.value = chain.value
 }, { immediate: true })
-const viewGroup = computed(() => workLinks.value.find(item => groupValue(item) && item.value === view.value))
-const viewLinks = computed(() => (viewGroup.value?.children ?? []).map(child => ({
-  ...child,
-  onSelect: () => {
-    open.value = false
+const viewNodes = computed(() => {
+  const nodes: NavigationMenuItem[] = []
+  let items: readonly NavigationMenuItem[] = workLinks.value
+  for (const value of view.value) {
+    const node = items.find(item => groupValue(item) && item.value === value)
+    if (!node) break
+    nodes.push(node)
+    items = node.children ?? []
   }
-})))
-/** The top level: a group is one row with a chevron that opens its view. */
-const topLinks = computed<NavigationMenuItem[]>(() => workLinks.value.map((item) => {
-  const value = groupValue(item)
-  if (!value) return item
-  const { children: _children, ...row } = item
-  return { ...row, 'data-group': value, ...(value === currentGroup.value ? currentRow : {}), 'trailingIcon': 'i-lucide-chevron-right', 'onSelect': (event: Event) => void showView(value, event.target) }
-}))
+  return nodes
+})
+const viewGroup = computed(() => viewNodes.value.at(-1))
+/** A level's rows: a group is one row with a chevron that opens its view; in a view the other links close the phone's menu. */
+function rowsOf(items: readonly NavigationMenuItem[], inView: boolean): NavigationMenuItem[] {
+  return items.map((item) => {
+    const value = groupValue(item)
+    if (!value) return inView ? { ...item, onSelect: () => void (open.value = false) } : item
+    const { children: _children, ...row } = item
+    return { ...row, 'data-group': value, ...(chain.value.includes(value) ? currentRow : {}), 'trailingIcon': 'i-lucide-chevron-right', 'onSelect': (event: Event) => void showView(value, event.target) }
+  })
+}
+const viewLinks = computed(() => rowsOf(viewGroup.value?.children ?? [], true))
+const topLinks = computed(() => rowsOf(workLinks.value, false))
 
 const rootOf = (from: EventTarget | null | undefined) => (from instanceof Element ? from : document.activeElement)?.closest<HTMLElement>('[data-sidebar-views]')
 async function showView(value: string, from: EventTarget | null) {
   const root = rootOf(from)
-  view.value = value
+  view.value = [...view.value, value]
   await nextTick()
   root?.querySelector<HTMLElement>('[data-testid="view-back"]')?.focus()
 }
+/** Back: one level up, with focus on the row that opened the level being left. */
 async function leaveView(from: EventTarget | null) {
   const root = rootOf(from)
-  const value = view.value
-  view.value = null
+  const value = view.value.at(-1)
+  view.value = view.value.slice(0, -1)
   await nextTick()
   if (value) root?.querySelector<HTMLElement>(`[data-testid="work-nav"] [data-group="${CSS.escape(value)}"]`)?.focus()
 }
-/** Escape leaves a group's view for the top level, and stops there: on a phone the menu stays open. */
+/** Escape leaves a group's view for the level above, and stops there: on a phone the menu stays open. */
 function escapeView(event: KeyboardEvent) {
-  if (!view.value) return
+  if (!view.value.length) return
   event.stopPropagation()
   void leaveView(event.target)
 }
@@ -255,6 +266,10 @@ async function placeRailPopover(value: string, opened: boolean) {
   if (!row || !popover || !sidebar) return
   railAlign.value = { ...railAlign.value, [value]: row.getBoundingClientRect().top + popover.getBoundingClientRect().height > sidebar.getBoundingClientRect().bottom ? 'end' : 'start' }
 }
+/** A rail popover's rows: the group's links, and the name of a group inside it (no address) ahead of that group's own links. */
+const popoverRows = (item: NavigationMenuItem) => (item.children ?? []).flatMap(child => child.children?.length
+  ? [{ label: child.label, to: undefined, icon: undefined }, ...child.children]
+  : [child])
 const railLinks = computed(() => workLinks.value.map((item) => {
   const value = groupValue(item)
   if (!value) return item
@@ -264,7 +279,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
     'content': { side: 'right', align: railAlign.value[value] ?? 'start', alignOffset: 0, avoidCollisions: false },
     'onUpdate:open': (opened: boolean) => void placeRailPopover(value, opened)
   } as const
-  return { ...item, 'data-group': value, ...(value === currentGroup.value ? currentRow : {}), popover }
+  return { ...item, 'data-group': value, ...(chain.value.includes(value) ? currentRow : {}), popover }
 }))
 </script>
 
@@ -372,7 +387,39 @@ const railLinks = computed(() => workLinks.value.map((item) => {
             :popover="{ mode: 'click' }"
             :ui="SIDEBAR_ROWS"
             data-testid="work-nav"
-          />
+          >
+            <!-- A group's popover in the rail: its links; a group inside it (a section's collection group) is a sub-heading over its own links. -->
+            <template #item-content="{ item, ui }">
+              <ul data-slot="childList" :class="ui.childList()">
+                <li data-slot="childLabel" :class="ui.childLabel()">
+                  {{ item.label }}
+                </li>
+                <template v-for="(row, index) in popoverRows(item)" :key="index">
+                  <li
+                    v-if="!row.to"
+                    role="presentation"
+                    data-slot="childLabel"
+                    :class="ui.childLabel()"
+                  >
+                    {{ row.label }}
+                  </li>
+                  <li v-else data-slot="childItem" :class="ui.childItem()">
+                    <ULink v-slot="{ active: childActive, ...childSlotProps }" v-bind="{ to: row.to }" custom>
+                      <ULinkBase v-bind="childSlotProps" data-slot="childLink" :class="ui.childLink({ active: childActive })">
+                        <UIcon
+                          v-if="row.icon"
+                          :name="row.icon"
+                          data-slot="childLinkIcon"
+                          :class="ui.childLinkIcon({ active: childActive })"
+                        />
+                        <span data-slot="childLinkLabel" :class="ui.childLinkLabel({ active: childActive })">{{ row.label }}</span>
+                      </ULinkBase>
+                    </ULink>
+                  </li>
+                </template>
+              </ul>
+            </template>
+          </UNavigationMenu>
         </div>
       </template>
 

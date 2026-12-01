@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeSidebarGroups } from '../../../app/utils/sidebar-groups.ts'
+import { arrangeSidebarGroups, currentChain } from '../../../app/utils/sidebar-groups.ts'
 
 const link = (label: string) => ({ label, to: `/${label.toLowerCase()}` })
 
@@ -18,5 +18,17 @@ describe('the sidebar’s groups (dashboard polish, 2026-11-14)', () => {
     const { content, plugins } = arrangeSidebarGroups([{ label: 'Content', children: [link('Forms')] }], [{ label: 'Visits', children: [link('Visits')] }], close)
     expect(content).toEqual([{ ...link('Forms'), onSelect: close }])
     expect(plugins).toEqual([{ ...link('Visits'), onSelect: close }])
+  })
+
+  it('names the groups holding a screen, outermost first, and none for a screen at the top level', () => {
+    const items = [
+      { label: 'Content', value: 'section:content', children: [link('Media'), { label: 'Shop', value: 'collections:Shop', children: [link('Products')] }] },
+      { label: 'Customers', value: 'section:customers', children: [link('Contacts')] },
+      link('Home')
+    ]
+    expect(currentChain(items, '/products/3')).toEqual(['section:content', 'collections:Shop'])
+    expect(currentChain(items, '/media')).toEqual(['section:content'])
+    expect(currentChain(items, '/contacts')).toEqual(['section:customers'])
+    expect(currentChain(items, '/home')).toEqual([])
   })
 })

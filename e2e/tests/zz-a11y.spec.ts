@@ -1,5 +1,6 @@
 import { headingTree } from '../content.ts'
 import { expect, test } from '../test.ts'
+import { openSection } from '../helpers.ts'
 import { expectAccessible } from '../a11y.ts'
 
 // The admin's main screens (decision 0015). Runs last, so the earlier tests left content on every screen. The website's
@@ -82,7 +83,7 @@ test('a screen reader hears the new screen\'s title after moving to another scre
   await expect(announcer).toHaveAttribute('aria-live', 'polite')
   // Not a status role: that would be read as a message, and screens use their own.
   expect(await announcer.getAttribute('role')).toBeNull()
-  const link = page.locator('#dashboard-sidebar-default').getByRole('link', { name: 'AI changes' })
+  const link = (await openSection(page, 'Content')).getByRole('link', { name: 'AI changes' })
   await link.focus()
   await link.press('Enter')
   await expect(page).not.toHaveURL(/\/$/)
