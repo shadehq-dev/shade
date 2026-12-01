@@ -226,8 +226,12 @@ const viewLinks = computed(() => rowsOf(viewGroup.value?.children ?? [], true))
 const topLinks = computed(() => rowsOf(workLinks.value, false))
 
 /** A group row with something waiting inside it shows a dot (no number), and says so as its description, so its name stays as it is. */
-const waitingDot = (item: NavigationMenuItem) => ('waiting' in item && item.waiting ? { 'chip': { color: 'primary' }, 'aria-describedby': WAITING_HINT } : {})
+const waitingDot = (item: NavigationMenuItem) => ('waiting' in item && item.waiting ? { 'chip': { color: 'primary' } as const, 'aria-describedby': WAITING_HINT } : {})
 const WAITING_HINT = 'sidebar-waiting-hint'
+
+/** What a section's popover slot hands out is typed for the items' own slots only: its item, and the popover's close. */
+const asItem = (item: unknown) => item as NavigationMenuItem
+const closeOf = (slot: object) => ('close' in slot && typeof slot.close === 'function' ? slot.close as () => void : () => {})
 
 const rootOf = (from: EventTarget | null | undefined) => (from instanceof Element ? from : document.activeElement)?.closest<HTMLElement>('[data-sidebar-views]')
 async function showView(value: string, from: EventTarget | null) {
@@ -396,12 +400,12 @@ const railLinks = computed(() => workLinks.value.map((item) => {
             data-testid="work-nav"
           >
             <!-- A section's popover in the rail: its links, and a group inside it as a sub-heading over its own list. -->
-            <template #section-content="{ item, ui, close }">
+            <template #section-content="{ item: slotItem, ui, ...slot }">
               <ul data-slot="childList" :class="ui.childList()">
                 <li data-slot="childLabel" :class="ui.childLabel()">
-                  {{ item.label }}
+                  {{ asItem(slotItem).label }}
                 </li>
-                <template v-for="(child, index) in item.children" :key="index">
+                <template v-for="(child, index) in asItem(slotItem).children" :key="index">
                   <li v-if="child.children?.length" data-slot="childItem" :class="ui.childItem()">
                     <p :id="`rail-group-${index}`" data-slot="childLabel" :class="ui.childLabel()">
                       {{ child.label }}
@@ -413,12 +417,12 @@ const railLinks = computed(() => workLinks.value.map((item) => {
                         data-slot="childItem"
                         :class="ui.childItem()"
                       >
-                        <SidebarPopoverLink :item="link" :ui="ui" :close="close" />
+                        <SidebarPopoverLink :item="link" :ui="ui" :close="closeOf(slot)" />
                       </li>
                     </ul>
                   </li>
                   <li v-else data-slot="childItem" :class="ui.childItem()">
-                    <SidebarPopoverLink :item="child" :ui="ui" :close="close" />
+                    <SidebarPopoverLink :item="child" :ui="ui" :close="closeOf(slot)" />
                   </li>
                 </template>
               </ul>
