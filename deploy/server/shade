@@ -105,8 +105,8 @@ published_only_by_caddy() {
   listing=$(docker ps --format '{{.Label "com.docker.compose.project.working_dir"}}|{{.Label "com.docker.compose.service"}}|{{.Names}}|{{.Ports}}')     || fail "docker ps does not answer, so the container behind port $2 ($1) is unknown: is Docker running?"
   home=$(cd "$SHADE_DIR" 2>/dev/null && pwd -P) || home=${SHADE_DIR%/}
   foreign=$(printf '%s
-' "$listing" | awk -F'|' -v port="$2" -v proto="$1" -v mine="${home%/}|caddy" '
-    $1 "|" $2 == mine { next }
+' "$listing" | awk -F'|' -v port="$2" -v proto="$1" -v mine="${home%/}|caddy" -v plain="${SHADE_DIR%/}|caddy" '
+    $1 "|" $2 == mine || $1 "|" $2 == plain { next }
     {
       n = split($4, entries, ", ")
       for (i = 1; i <= n; i++) {
@@ -245,6 +245,8 @@ cmd_install() {
   host_checks "$programs"
   image=$(resolve_image "$image" install)
   mkdir -p -m 700 "$SHADE_DIR"
+  # What an update that stopped halfway left is not part of a fresh install.
+  rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"
   # A forced install writes the Caddyfile again under a running Caddy.
   old_ca=$(acme_of "$SHADE_DIR/caddy/Caddyfile")
   run_installer "$image" "$@" || exit 1
@@ -289,7 +291,10 @@ cmd_update() {
   [ ! -f "$SHADE_DIR/.env.new" ] || pending=$(sed -n 's/^SHADE_IMAGE=//p' "$SHADE_DIR/.env.new")
   image=$(resolve_image "${image:-${pending:-$current}}" update)
   say "Updating from $current to $image."
-  run_installer "$image" --refresh || exit 1
+  # Until the images are pulled nothing has changed: a failed or interrupted update leaves no .env.new, which a later
+  # plain `shade update` would take for an update that was under way.
+  trap 'rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"; exit 130' INT TERM
+  run_installer "$image" --refresh || { rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"; exit 1; }
   # The new .env is written beside the live one (.env.new) and moves over it once every container runs the new image, so
   # .env names what runs; until then every Compose call reads .env.new.
   COMPOSE_ENV=.env.new
@@ -303,7 +308,11 @@ cmd_update() {
     case $service in admin|public|worker|shade) ;; *) others="$others $service" ;; esac
   done
   # shellcheck disable=SC2086
-  compose pull --quiet $others
+  compose pull --quiet $others || {
+    rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"
+    fail "The images could not be pulled (see above); nothing was changed. Go back with: shade update --image $current"
+  }
+  trap - INT TERM
   # The new Caddyfile (written beside the live one) must load before it replaces it: a proxy that cannot read it would
   # take every domain down. A Caddyfile that does not load leaves the live one as it was.
   if ! compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null; then

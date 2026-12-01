@@ -28,6 +28,7 @@ case "$1 $2" in
   'compose version') echo 2.30.0 ;;
   'compose config') case "$*" in *--services*) printf 'caddy\\npostgres\\nredis\\nadmin\\npublic\\nworker\\n' ;; esac ;;
   'compose ps') case "$*" in *--services*) echo caddy ;; *' -q'*) eval "echo id-\\$$#" ;; esac ;;
+  'compose pull') [ -z "$STUB_PULL_FAIL" ] || exit 1 ;;
   'compose run') ;;
   'compose exec') ;;
   'compose logs') ;;
@@ -123,6 +124,16 @@ describe.skipIf(!hasShell)('shade update', () => {
     expect(existsSync(at(dir, 'etc', '.env.new'))).toBe(false)
   })
 
+  it('leaves no pending update when the images cannot be pulled, so a later plain update stays on the running image', () => {
+    server(LIVE)
+    const failed = run(['update', '--image', NEW], { STUB_PULL_FAIL: '1' })
+    expect(failed.status).toBe(1)
+    expect(failed.out).toContain('could not be pulled')
+    expect(existsSync(at(dir, 'etc', '.env.new'))).toBe(false)
+    expect(existsSync(at(dir, 'etc', 'caddy', 'Caddyfile.new'))).toBe(false)
+    expect(run(['update'], { STUB_IMAGE: OLD }).out).toContain(`Updating from ${OLD} to ${OLD}.`)
+  })
+
   it('goes back when asked to: .env.new goes away and .env keeps the old image', () => {
     server(LIVE)
     run(['update', '--image', NEW, '--timeout', '0'], { STUB_UNHEALTHY: 'admin' })
@@ -167,6 +178,16 @@ echo 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))'
     expect(changed.calls).toContain('docker compose restart caddy')
   })
 
+  it('removes what a stopped update left, so a forced install starts clean', () => {
+    server(LIVE)
+    writeFileSync(at(dir, 'etc', '.env.new'), `SHADE_IMAGE=${NEW}
+`)
+    writeFileSync(at(dir, 'etc', 'caddy', 'Caddyfile.new'), 'x')
+    expect(run([...install, '--force']).status).toBe(0)
+    expect(existsSync(at(dir, 'etc', '.env.new'))).toBe(false)
+    expect(existsSync(at(dir, 'etc', 'caddy', 'Caddyfile.new'))).toBe(false)
+  })
+
   it('refuses ports that another container publishes, though docker-proxy holds them', () => {
     ss('ss')
     const other = run(install, { STUB_PORTS: `/opt/coolify/proxy|traefik|coolify-proxy|${coolify}\n` })
@@ -184,6 +205,15 @@ echo 'LISTEN 0 4096 0.0.0.0:80 0.0.0.0:* users:(("docker-proxy",pid=1,fd=4))'
 ` })
     expect(ours.out).not.toContain('published by another container')
     expect(ours.calls).toContain('console/install.mjs')
+  })
+
+  it('accepts the folder as Compose labelled it, resolved or as given', () => {
+    ss('ss')
+    const ports = '|caddy|shade-caddy-1|0.0.0.0:80->8080/tcp, 0.0.0.0:443->8443/tcp, 0.0.0.0:443->8443/udp\n'
+    for (const label of [`${dir}/etc`, home()]) {
+      const ours = run(install, { STUB_PORTS: label + ports })
+      expect(ours.out, label).not.toContain('published by another container')
+    }
   })
 
   it('sees a port inside another container range, and none outside it', () => {
