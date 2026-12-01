@@ -47,7 +47,10 @@ describe('an address named in stored JSON', () => {
       { a: 'x', b: { 'ann@shop.nl': 1 } },
       ['x', { 'ann@shop.nl': 1 }],
       { to: '%20ann@shop.nl' },
-      { to: '%3Cann@shop.nl%3E' }
+      { to: '%3Cann@shop.nl%3E' },
+      { to: 'to=ann@shop.nl' },
+      { to: '?email=ann@shop.nl' },
+      { to: '/ann@shop.nl' }
     ]
     const near = [
       { to: 'joann@shop.nl' },
@@ -59,6 +62,9 @@ describe('an address named in stored JSON', () => {
       { to: 'ann@shop.nla' },
       { to: 'xann@shop.nl' },
       { to: '_ann@shop.nl_' },
+      { to: '%41ann@shop.nl' },
+      { to: 'x%2Bann@shop.nl' },
+      { to: 'x%2aann@shop.nl' },
       { to: 'a\'ann@shop.nl' },
       { to: 'a#ann@shop.nl' },
       { 'joann@shop.nl': 'key' }
