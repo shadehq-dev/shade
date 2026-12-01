@@ -170,23 +170,25 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
       older image on a newer database is ready: releases only add (point 6).
     - **13.3 Graceful shutdown**, on a stop signal or a restart the admin asked for, after a drain delay (3 seconds in
       production, `SHADE_DRAIN_DELAY_MS`) and within one deadline counted from its end (30 seconds; 120 on `admin` and
-      `all`, which take uploads; `SHADE_STOP_GRACE_MS`):
+      `all` in production, which take uploads; `SHADE_STOP_GRACE_MS`):
       1. readiness turns unready at once, so a proxy stops sending requests, and background work starts to stop;
       2. for the drain delay the server still serves every request and keeps its connections, so a proxy that has not
          yet seen readiness change never finds a connection cut under a request. SHADE's own `starting` and `stopping`
          503s carry `X-Shade-Unready`, so a proxy may retry them elsewhere; other 503s (maintenance) don't;
       3. no new connections; idle ones close, and requests in flight run until done or the deadline;
-      4. open live streams end with a reconnect, so pages reconnect to another container at once;
-      5. background work: schedule runs and queued jobs get the deadline, then are aborted, rolled back and given
-         back uncounted; processes get their stop timeout; leases are given back as each ends;
+      4. open live streams end with a reconnect, so pages reconnect to another container at once; a stream asked for
+         while stopping is refused with a marked 503;
+      5. background work, from step 1: schedule runs and queued jobs get the deadline less five seconds, counted from
+         the signal, then are aborted, rolled back and given back uncounted; processes get their stop timeout;
+         leases are given back as each ends;
       6. (to be built) thread tasks in flight get the deadline, then their thread ends; today they end with the process;
       7. the runtime closes and the process exits 0; at the deadline it logs what still ran and exits 1. A second signal
          does nothing; a signal during start-up ends the wait cleanly.
-    - **13.4 The deploy template follows**: a stop grace over the drain delay plus the deadline (130 seconds on `admin` and `all`, 40 on `public`
-      and `worker`), the image's health check on readiness, and
-      `public` and `worker` waiting for the admin's health. (to be built) The deploy smoke run also stops an API
-      container under load and checks that no request failed. An upload that outlasts the admin's deadline fails, and
-      the admin says so and asks the person to try again.
+    - **13.4 The deploy template follows**: a stop grace over the drain delay plus the deadline (130 seconds on
+      `admin` and `all`, 40 on `public` and `worker`), the image's health check on readiness, and `public` and
+      `worker` waiting for the admin's health. (to be built) The deploy smoke run also stops an API container under
+      load and checks that no request failed. An upload that outlasts the admin's deadline fails, and the admin says
+      so and asks the person to try again.
     - **13.5 Rolling updates where the host offers them**: with two or more `public` containers, the admin first, then
       the others. Where the host does not roll (Docker Compose, Coolify's compose resources), an update is a restart of
       seconds that points 13.1 to 13.3 keep clean; the docs say how to get rolling updates. No host-specific code.

@@ -27,9 +27,17 @@ describe('a stop with a drain delay, on a real server', () => {
   it('serves requests in flight, kept connections and new ones until the delay passes; only then are new connections refused', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     const lifecycle = createLifecycle()
+    // `/slow` is a request in flight when the stop begins (an upload, say): it answers only when the test lets it.
+    let release: () => void = () => {}
+    const released = new Promise<void>(resolve => (release = resolve))
+    let slowInFlight = false
     server = createServer((req, res) => {
-      // `/slow` is a request in flight when the stop begins (an upload, say); the others answer at once.
-      setTimeout(() => res.end('ok'), req.url === '/slow' ? 600 : 0)
+      if (req.url !== '/slow') return void res.end('ok')
+      slowInFlight = true
+      void released.then(() => {
+        slowInFlight = false
+        res.end('ok')
+      })
     })
     await new Promise<void>(resolve => server!.listen(0, '127.0.0.1', resolve))
     const { port } = server.address() as AddressInfo
@@ -39,29 +47,30 @@ describe('a stop with a drain delay, on a real server', () => {
     const exits: number[] = []
     const shutdown = createShutdown({
       lifecycle,
-      server: server,
+      server,
       endRealtimeStreams: () => {},
       stopRoleWork: async () => {},
       closeRuntime: async () => {},
-      graceMs: 5000,
-      drainMs: 400,
+      graceMs: 20_000,
+      drainMs: 1500,
       exit: code => void exits.push(code),
       log: () => {}
     })
     const slow = get(port, new Agent({ keepAlive: false }), '/slow')
-    await new Promise(resolve => setTimeout(resolve, 50))
+    await vi.waitFor(() => expect(slowInFlight).toBe(true))
     shutdown('SIGTERM')
     expect(lifecycle.stopping).toBe(true)
 
-    // During the drain: the kept connection still answers, and so does a new one.
-    await new Promise(resolve => setTimeout(resolve, 100))
+    // During the drain (well inside it): the kept connection still answers, and so does a new one.
     expect(await get(port, kept)).toBe('200')
     expect(await get(port, new Agent({ keepAlive: false }))).toBe('200')
     expect(exits).toEqual([])
 
-    // After it the listener is closed: new connections fail, and the request that was in flight still finishes.
-    await new Promise(resolve => setTimeout(resolve, 500))
-    expect(await get(port, new Agent({ keepAlive: false }))).toBe('ECONNREFUSED')
+    // After it the listener is closed: new connections fail, while the request in flight is still waiting.
+    await vi.waitFor(async () => expect(await get(port, new Agent({ keepAlive: false }))).toBe('ECONNREFUSED'), { timeout: 5000, interval: 100 })
+    expect(slowInFlight).toBe(true)
+    expect(exits).toEqual([])
+    release()
     expect(await slow).toBe('200')
     await vi.waitFor(() => expect(exits).toEqual([0]))
   })

@@ -119,6 +119,21 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
     expect(await plain.json()).toEqual({ status: 'draft' })
   })
 
+  it('opens no stream while the container stops: 503, marked, and no slot taken', async () => {
+    const runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded })
+    const api = createApp(runtime)
+    runtime.lifecycle.stopping = true
+    const response = await stream(api, '/note?id=n1')
+    expect(response.status).toBe(503)
+    expect(response.headers.get('x-shade-unready')).toBe('stopping')
+    expect(openStreamEndings()).toBe(0)
+    // The address's slots are untouched: once running again, ten streams still open.
+    runtime.lifecycle.stopping = false
+    const opened = await Promise.all(Array.from({ length: REALTIME_STREAMS_PER_IP }, () => stream(api, '/note?id=n1')))
+    expect(opened.map(res => res.status)).toEqual(Array(REALTIME_STREAMS_PER_IP).fill(200))
+    await Promise.all(opened.map(res => res.body!.cancel()))
+  })
+
   it('streams a route that answers a whole Response, as an untrusted plugin\'s do, and passes the Response on otherwise (decision 0011 point 21)', async () => {
     const { api, ctx } = app()
     const response = await stream(api, '/raw')

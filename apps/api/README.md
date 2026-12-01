@@ -174,8 +174,9 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 ## Graceful shutdown (decision 0004 point 13.3)
 
 `src/bootstrap/shutdown.ts`, on SIGTERM, SIGINT and a restart the admin asked for (`src/bootstrap/restart.ts`), within
-`SHADE_DRAIN_DELAY_MS` (3 seconds in production, 0 in development and tests) and then `SHADE_STOP_GRACE_MS` (120 seconds
-on `admin` and `all`, which take uploads; 30 on `public` and `worker`), together under the container's stop grace:
+`SHADE_DRAIN_DELAY_MS` (3 seconds in production, 0 in development and tests) and then `SHADE_STOP_GRACE_MS` (in
+production 120 seconds on `admin` and `all`, which take uploads, and 30 on `public` and `worker`; 30 everywhere else, so
+Ctrl-C in development is quick), together under the container's stop grace:
 
 1. readiness turns 503 at once, and the background work starts to stop. SHADE's own not-ready answers (`starting`,
    `stopping`) carry `X-Shade-Unready` with that word, so a proxy may retry them on another container; other 503s
@@ -185,9 +186,10 @@ on `admin` and `all`, which take uploads; 30 on `public` and `worker`), together
 3. the server then stops accepting connections and closes idle keep-alive ones, at once and again every 250 ms. The
    deadline counts from here;
 4. open live streams (Server-Sent Events, up to 5 minutes each, `REALTIME_STREAM_MS` in `src/http/realtime.ts`) end
-   with a `reconnect` event (`retry: 500`, `endRealtimeStreams`);
-5. meanwhile, from step 1: the heartbeat, the scheduler (runs in progress get the deadline less 5 seconds, then are aborted and
-   rolled back), the queue consumer (it stops claiming; a job not done by the deadline less 5 seconds has its signal
+   with a `reconnect` event (`retry: 500`, `endRealtimeStreams`). A stream asked for after the stop began is refused
+   with a 503 marked `stopping`, as a socket upgrade is;
+5. meanwhile, from step 1: the heartbeat, the scheduler (runs in progress get the deadline less 5 seconds, counted from
+   the signal, then are aborted and rolled back), the queue consumer (it stops claiming; a job not done by the deadline less 5 seconds has its signal
    aborted and is given back to its queue at once, the try not counted, `QueueConsumer.stop` and the queue port's
    `release`, rather than waiting out its claim, `QUEUE_VISIBILITY_MS`, 60 seconds) and the processes (each its stop
    timeout, at most 30 seconds); leases are given back as each ends (`shade/kernel/coordination/leases.ts`);

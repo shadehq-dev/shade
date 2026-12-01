@@ -38,6 +38,14 @@ describe('the health checks (decision 0004 point 13)', () => {
     expect((await starting.request('/health/live')).headers.get('x-shade-unready')).toBeNull()
   })
 
+  it('says stopping, not starting, to a request that arrives while start-up is cut short by a stop', async () => {
+    const { app: starting, runtime } = app('public', true)
+    runtime.lifecycle.stopping = true
+    const res = await starting.request('/.well-known/security.txt')
+    expect(res.status).toBe(503)
+    expect(res.headers.get('x-shade-unready')).toBe('stopping')
+  })
+
   it('turns /health down at once when the container stops, while /health/live still answers', async () => {
     const { app: running, runtime } = app('public')
     runtime.lifecycle.stopping = true

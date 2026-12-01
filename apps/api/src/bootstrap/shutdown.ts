@@ -54,6 +54,7 @@ export function createShutdown(parts: ShutdownParts): (signal: string) => void {
       sweep = setTimeout(closeIdle, 250)
     }
     // The listener closes now, or once the drain delay has passed (a delay of 0 does it in the same tick).
+    let drain: ReturnType<typeof setTimeout> | undefined
     const served = new Promise<void>((resolve, reject) => {
       const closeListener = () => {
         deadline = setTimeout(() => {
@@ -65,7 +66,7 @@ export function createShutdown(parts: ShutdownParts): (signal: string) => void {
         closeIdle()
         parts.endRealtimeStreams()
       }
-      if (parts.drainMs > 0) setTimeout(closeListener, parts.drainMs)
+      if (parts.drainMs > 0) drain = setTimeout(closeListener, parts.drainMs)
       else closeListener()
     }).then(() => void running.delete('requests in flight'))
     Promise.all([served, worked]).then(() => {
@@ -75,6 +76,8 @@ export function createShutdown(parts: ShutdownParts): (signal: string) => void {
       clearTimeout(deadline)
       parts.exit(0)
     }, (error: unknown) => {
+      // A failure during the drain: no listener closing, deadline or sweep starts after it.
+      clearTimeout(drain)
       clearTimeout(deadline)
       clearTimeout(sweep)
       say(`shutdown failed ${error instanceof Error ? error.stack ?? error.message : String(error)}`)

@@ -120,7 +120,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     return { id: row!.id, cookie, membership: memberships[0] }
   }
 
-  interface Attempt { ws?: WebSocket, status?: number, body?: string }
+  interface Attempt { ws?: WebSocket, status?: number, body?: string, headers?: Record<string, string | string[] | undefined> }
   /** Opens a connection, or says how the upgrade was answered. */
   const connect = (path: string, headers: Record<string, string> = {}): Promise<Attempt> => new Promise((resolve) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/api/v1/account/socket-chat${path}`, { headers: { 'origin': SITE, 'x-forwarded-for': '198.51.100.1', ...headers } })
@@ -129,7 +129,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     ws.once('unexpected-response', (_request, response) => {
       let body = ''
       response.on('data', chunk => body += String(chunk))
-      response.on('end', () => resolve({ status: response.statusCode!, body }))
+      response.on('end', () => resolve({ status: response.statusCode!, body, headers: response.headers }))
     })
     ws.once('error', () => {})
   })
@@ -306,6 +306,14 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     setFeatureSwitch(['realtime'])
     expect(await byFeature).toBe(4404)
     expect((await connect('/lobby')).status).toBe(404)
+  })
+
+  it('refuses an upgrade while the container stops, marked so a proxy may try another one', async () => {
+    await start()
+    runtime.lifecycle.stopping = true
+    const refused = await connect('/lobby')
+    expect(refused.status).toBe(503)
+    expect(refused.headers?.['x-shade-unready']).toBe('stopping')
   })
 
   it('refuses an upgrade while Redis cannot take the subscription, with a 503 the page can read', async () => {

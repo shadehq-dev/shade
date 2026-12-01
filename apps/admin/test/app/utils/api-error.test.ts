@@ -8,6 +8,11 @@ describe('isServerGone', () => {
     expect(isServerGone(new TypeError('Failed to fetch'))).toBe(true)
   })
 
+  it('is false for a 502 or 504 the API answered itself, a plugin that did not answer', () => {
+    expect(isServerGone(answered(502, { code: 'BAD_GATEWAY', message: 'The plugin did not answer' }))).toBe(false)
+    expect(isServerGone(answered(504, { code: 'BAD_GATEWAY', message: 'The plugin took longer than 10 seconds' }))).toBe(false)
+  })
+
   it('is true for a proxy\'s 502 and 504 and a 503 without an API message', () => {
     expect(isServerGone(answered(502))).toBe(true)
     expect(isServerGone(answered(504))).toBe(true)

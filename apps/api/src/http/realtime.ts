@@ -1,6 +1,7 @@
 import { serviceUnavailable, ShadeError, type ShadeChannel } from '@shadestack/core/services'
 import type { Context } from 'hono'
 import { streamSSE } from 'hono/streaming'
+import { UNREADY_HEADER } from '../bootstrap/lifecycle.ts'
 import type { AppEnv } from './env.ts'
 
 /**
@@ -76,6 +77,12 @@ export function wantsRealtimeUpdates(c: Context<AppEnv>): boolean {
 
 /** The stream of a topic's updates, for an address that may read the route's answer. */
 export async function realtimeStream(c: Context<AppEnv>, channel: ShadeChannel, ip: string): Promise<Response> {
+  // A stopping container takes no new stream: one opened after the streams ended would outlast the deadline. The page
+  // asks again, and a proxy may send it to another container (bootstrap/lifecycle.ts).
+  if (c.var.runtime.lifecycle.stopping) {
+    c.header(UNREADY_HEADER, 'stopping')
+    throw serviceUnavailable({ key: 'api.errors.realtimeUnavailable' }, 'Realtime updates are not available just now')
+  }
   // The slot is taken before anything is awaited, so opens that come together are counted together.
   const open = openStreams.get(ip) ?? 0
   if (open >= REALTIME_STREAMS_PER_IP) throw new ShadeError('RATE_LIMITED', 'Too many realtime updates open from this address')

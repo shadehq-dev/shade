@@ -7,10 +7,12 @@ function fakeServer() {
   let closed: (() => void) | undefined
   const server = {
     refused: false,
+    closeCalls: 0,
     idleClosed: 0,
     allClosed: 0,
     close(callback: (error?: Error) => void) {
       server.refused = true
+      server.closeCalls++
       closed = () => callback()
     },
     closeIdleConnections: () => void server.idleClosed++,
@@ -126,13 +128,31 @@ describe('createShutdown', () => {
       expect(server.allClosed).toBe(1)
     })
 
-    it('does not start a second drain on a second signal', async () => {
-      const { server, shutdown } = setup({ drainMs: 3000 })
+    it('does not start a second drain, or stop the work again, on a second signal', async () => {
+      const stops: string[] = []
+      const { server, order, shutdown } = setup({ drainMs: 3000, work: async () => void stops.push('work') })
       shutdown('SIGTERM')
       await vi.advanceTimersByTimeAsync(2000)
-      shutdown('SIGTERM')
+      shutdown('SIGINT')
       await vi.advanceTimersByTimeAsync(1000)
       expect(server.refused).toBe(true)
+      // One work stop, one listener close, one tell of the streams, however many signals came.
+      expect(stops).toEqual(['work'])
+      expect(server.closeCalls).toBe(1)
+      expect(order.filter(step => step === 'realtime streams ended')).toHaveLength(1)
+    })
+
+    it('starts no drain timer, deadline or sweep when the work fails to stop during the drain', async () => {
+      const { server, exits, logs, shutdown } = setup({ drainMs: 3000, work: () => Promise.reject(new Error('stuck')) })
+      shutdown('SIGTERM')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(exits).toEqual([1])
+      expect(logs).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(200_000)
+      // The listener never closed, no deadline fired a second exit, and no timer is left.
+      expect(server.refused).toBe(false)
+      expect(exits).toEqual([1])
+      expect(vi.getTimerCount()).toBe(0)
     })
   })
 

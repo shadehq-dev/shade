@@ -57,7 +57,7 @@ const Env = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000).describe('Where the API\'s own server listens (src/server.ts).'),
   HOST: z.string().min(1).default('0.0.0.0').describe('The address the API\'s server listens on: 0.0.0.0 for every interface, 127.0.0.1 for this machine only.'),
   KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(280_000).default(125_000).describe('How long an idle keep-alive connection stays open, in milliseconds (bootstrap/listen.ts). Longer than the idle timeout of any proxy in front of the API (Traefik 90 s, Caddy 2 min, nginx and AWS\'s load balancer about 60 s), so the proxy always closes first. Node\'s own 5 s made a proxy reuse a connection the API was closing (ECONNRESET). Headers get one second more. At most 280 s: the headers timeout must stay below Node\'s 300 s request timeout.'),
-  SHADE_STOP_GRACE_MS: z.coerce.number().int().min(1_000).max(600_000).optional().describe('How long a stopping container (SIGTERM, SIGINT, a restart asked for) waits for requests in flight and background work, counted from when it stops listening, before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13). Default 120000 (2 minutes, for uploads) on the `admin` and `all` roles, 30000 on `public` and `worker`. Keep the container\'s stop grace (`stop_grace_period` in deploy/compose.yml: 130 s on admin, 40 s on public and worker) above this plus `SHADE_DRAIN_DELAY_MS`.'),
+  SHADE_STOP_GRACE_MS: z.coerce.number().int().min(1_000).max(600_000).optional().describe('How long a stopping container (SIGTERM, SIGINT, a restart asked for) waits for requests in flight and background work, counted from when it stops listening, before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13). Default 120000 (2 minutes, for uploads) on the `admin` and `all` roles when NODE_ENV is production, 30000 otherwise (development, `public`, `worker`). Keep the container\'s stop grace (`stop_grace_period` in deploy/compose.yml: 130 s on admin, 40 s on public and worker) above this plus `SHADE_DRAIN_DELAY_MS`.'),
   SHADE_DRAIN_DELAY_MS: z.coerce.number().int().min(0).max(60_000).optional().describe('How long a stopping container keeps serving after `/health` turned 503, before it stops listening, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13.4): a proxy that has not seen readiness change yet does not find a kept connection cut. Default 3000 when NODE_ENV is production, 0 otherwise.'),
   SHADE_MIGRATION_WAIT_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000).describe('How long a container that never migrates (`public`, `worker`, and `admin` without `MIGRATE_ON_START`) waits for the database to hold every migration its image carries before it stops with an error, in milliseconds (bootstrap/start.ts; decision 0004 point 13). While it waits, `/health` says not ready. 0 does not wait.'),
 
@@ -404,7 +404,7 @@ export interface Config extends Env {
    * container's host to start it again: in production, where it is restarted. In development `pnpm dev` would not.
    */
   restartOnRequest: boolean
-  /** `SHADE_STOP_GRACE_MS`, or its default by role: 120 s on `admin` and `all`, which take uploads, else 30 s. */
+  /** `SHADE_STOP_GRACE_MS`, or its default: 120 s on `admin` and `all` in production, where uploads are served, else 30 s. */
   stopGraceMs: number
   /** `SHADE_DRAIN_DELAY_MS`, or its default: 3 s in production, 0 otherwise. */
   drainDelayMs: number
@@ -769,7 +769,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     providerUrls: providerUrls(value.SHADE_PROVIDER_URLS) ?? {},
     devPlugins,
     restartOnRequest: env.NODE_ENV === 'production',
-    stopGraceMs: value.SHADE_STOP_GRACE_MS ?? (value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all' ? 120_000 : 30_000),
+    stopGraceMs: value.SHADE_STOP_GRACE_MS ?? (env.NODE_ENV === 'production' && (value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all') ? 120_000 : 30_000),
     drainDelayMs: value.SHADE_DRAIN_DELAY_MS ?? (env.NODE_ENV === 'production' ? 3_000 : 0),
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${apiUrl}/uploads`,
     securityContacts: securityContacts(value.SHADE_SECURITY_CONTACT),

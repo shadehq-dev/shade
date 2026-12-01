@@ -19,15 +19,16 @@ export function isChangedMeanwhile(error: unknown): boolean {
 
 /**
  * Whether a failed call died because the server went away, not because it refused: no answer at all (the connection
- * broke), a 502 or 504 from the proxy, or SHADE's own 503 while it starts or stops. Another 503 with an API message
- * (maintenance, a busy server) is the API's own answer and is shown as it is.
+ * broke), a 502, 503 or 504 from the proxy (no API body), or SHADE's own 503 while it starts. An answer with an API
+ * message (a plugin's 502 or 504, maintenance, a busy server) is the API's own and is shown as it is.
  */
 export function isServerGone(error: unknown): boolean {
   const { status, statusCode, response } = (error ?? {}) as { status?: number, statusCode?: number, response?: unknown }
   const code = status ?? statusCode
   if (code === undefined && !response) return true
-  if (code === 502 || code === 504) return true
-  if (code !== 503) return false
+  if (code !== 502 && code !== 503 && code !== 504) return false
+  // SHADE answers 502 and 504 itself (a plugin that did not answer) and 503 in maintenance, with a message of its own;
+  // only its starting 503 means the server is on its way back.
   const body = apiErrorOf(error)
   return !body || body.key === 'api.errors.starting'
 }
