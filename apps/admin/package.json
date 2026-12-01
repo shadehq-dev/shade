@@ -12,18 +12,18 @@
     "test": "node ../../scripts/test-package.mjs"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.156",
+    "@iconify-json/lucide": "^1.2.159",
     "@nuxt/fonts": "^1.2.0",
     "@nuxt/icon": "^2.6.3",
-    "@nuxt/ui": "^4.13.0",
+    "@nuxt/ui": "^4.13.1",
     "@nuxtjs/color-mode": "^4.1.0",
     "@nuxtjs/i18n": "^10.6.0",
     "@shadestack/core": "workspace:*",
-    "@vueuse/core": "^15.0.0",
-    "@vueuse/nuxt": "^15.0.0",
-    "nuxt": "^4.6.4",
+    "@vueuse/core": "^15.1.0",
+    "@vueuse/nuxt": "^15.1.0",
+    "nuxt": "^4.7.0",
     "tailwindcss": "^4.3.5",
-    "vue": "^3.5.45",
+    "vue": "^3.5.46",
     "zod": "^4.6.7"
   },
   "devDependencies": {
