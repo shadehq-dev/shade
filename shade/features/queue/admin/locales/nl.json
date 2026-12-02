@@ -1,6 +1,7 @@
 {
   "queue": {
     "errors": {
+      "finished": "Deze taak is al klaar, of bestaat niet",
       "pluginsOwn": "Taken horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
     }
   }

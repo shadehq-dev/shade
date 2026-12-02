@@ -17,8 +17,9 @@ describe('the queue report', () => {
     test = await createTestDatabase()
     const event = '00000000-0000-4000-8000-0000000000e1'
     await test.db.insert(tables.queueOutbox).values([
-      { queue: 'email.send', payload: { to: 'someone@example.org' }, runAt: at(1) },
-      { queue: 'email.send', payload: {}, sentAt: at(-1) },
+      { queue: 'email.send', payload: { to: 'someone@example.org' }, createdAt: at(-2), runAt: at(1) },
+      { queue: 'email.send', payload: {}, createdAt: at(-1), sentAt: at(-1) },
+      { queue: 'email.send', payload: {}, finishedAt: at(-1), outcome: 'cancelled' },
       { queue: 'email.send', payload: {}, finishedAt: at(-2), outcome: 'done', attempts: 1 },
       { queue: 'email.send', payload: {}, finishedAt: at(-3), outcome: 'gave-up', attempts: 3, error: 'SMTP refused' },
       // Finished before the report's start: not counted.
@@ -31,12 +32,16 @@ describe('the queue report', () => {
     await test.drop()
   })
 
-  it('counts each queue\'s jobs waiting, in flight, failed and finished since the start, and lists the failed ones newest first', async () => {
+  it('counts each queue\'s jobs waiting, in flight, failed, finished and cancelled since the start, and lists the unfinished and failed ones newest first', async () => {
     const report = await readQueueReport(ctx('admin'), { since, limit: 50 })
     expect(report.since).toBe(since.toISOString())
     expect(report.queues).toEqual([
-      { queue: 'email.send', waiting: 1, inFlight: 1, failed: 1, finished: 1 },
-      { queue: 'plugin:shop:deliver', waiting: 0, inFlight: 0, failed: 1, finished: 0 }
+      { queue: 'email.send', waiting: 1, inFlight: 1, failed: 1, finished: 1, cancelled: 1 },
+      { queue: 'plugin:shop:deliver', waiting: 0, inFlight: 0, failed: 1, finished: 0, cancelled: 0 }
+    ])
+    expect(report.pending).toEqual([
+      { id: expect.any(String), queue: 'email.send', createdAt: at(-1).toISOString(), runAt: expect.any(String), sentAt: at(-1).toISOString() },
+      { id: expect.any(String), queue: 'email.send', createdAt: at(-2).toISOString(), runAt: at(1).toISOString(), sentAt: null }
     ])
     expect(report.failed).toEqual([
       { id: expect.any(String), queue: 'plugin:shop:deliver', attempts: 5, error: 'timeout', failedAt: at(-1).toISOString(), runAgain: true },
@@ -46,8 +51,10 @@ describe('the queue report', () => {
     expect(JSON.stringify(report)).not.toContain('someone@example.org')
   })
 
-  it('lists at most `limit` failed jobs', async () => {
-    expect((await readQueueReport(ctx('admin'), { since, limit: 1 })).failed).toHaveLength(1)
+  it('lists at most `limit` unfinished and `limit` failed jobs', async () => {
+    const report = await readQueueReport(ctx('admin'), { since, limit: 1 })
+    expect(report.pending).toHaveLength(1)
+    expect(report.failed).toHaveLength(1)
   })
 
   it('is an admin\'s to read', async () => {

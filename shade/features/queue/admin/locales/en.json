@@ -1,6 +1,7 @@
 {
   "queue": {
     "errors": {
+      "finished": "This job has finished already, or there is no such job",
       "pluginsOwn": "Jobs are a plugin's own: use the context SHADE gave the plugin's code"
     }
   }
