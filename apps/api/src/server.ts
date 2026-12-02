@@ -3,7 +3,7 @@ import { onUnhandledRejection } from './bootstrap/capture.ts'
 import { followRestartRequests } from './bootstrap/restart.ts'
 import { createShutdown } from './bootstrap/shutdown.ts'
 import { createRuntime } from './bootstrap/runtime.ts'
-import { listen } from './bootstrap/listen.ts'
+import { createListeners } from './bootstrap/listen.ts'
 import { start } from './bootstrap/start.ts'
 import { startUp } from './bootstrap/start-up.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
@@ -21,7 +21,9 @@ import { startTelemetry } from './telemetry/start.ts'
  * The API's own server (decision 0003): parses the environment (exits on invalid configuration), starts up
  * (migrations, plugins, content model), starts the background work on the `worker` and `all` container roles
  * (bootstrap/worker.ts: the schedules, the plugins' processes and the heartbeat; decision 0004 point 3) and only then
- * listens. The `admin` container role instead watches for a worker's heartbeat. It listens before start-up is done (only the health checks answer until then). On SIGTERM
+ * listens. The `admin` container role instead watches for a worker's heartbeat. It listens before start-up is done (only
+ * the health checks answer until then), unless SHADE_HEALTH_PORT is set: the health checks then have a port of their
+ * own and the API's port opens once the container is ready. On SIGTERM
  * or SIGINT the shutdown (bootstrap/shutdown.ts) turns readiness down, lets requests in flight and the role's
  * background work end within the role's stop deadline (`SHADE_STOP_GRACE_MS`) after a drain delay (`SHADE_DRAIN_DELAY_MS`), fires a pending rebuild and closes Redis and the database pool.
  */
@@ -49,10 +51,20 @@ async function main(): Promise<void> {
   runtime.lifecycle.starting = true
   const app = createApp(runtime)
 
-  // Every container role listens here, with keep-alive and headers timeouts above a proxy's (bootstrap/listen.ts).
-  const server = listen(app.fetch, { port: config.PORT, hostname: config.HOST, keepAliveTimeoutMs: config.KEEP_ALIVE_TIMEOUT_MS }, (info) => {
-    log.info('listening', { port: info.port })
+  // Every container role listens here, with keep-alive and headers timeouts above a proxy's. While the container stops
+  // its answers carry `Connection: close`, so a proxy holds no connection when the listener closes. With
+  // SHADE_HEALTH_PORT the health checks have a port of their own from the start and the API's port opens only when the
+  // container is ready (bootstrap/listen.ts; decision 0004 point 13.4).
+  const listeners = createListeners(app.fetch, {
+    port: config.PORT,
+    hostname: config.HOST,
+    keepAliveTimeoutMs: config.KEEP_ALIVE_TIMEOUT_MS,
+    healthPort: config.healthPort,
+    draining: () => runtime.lifecycle.stopping,
+    stopping: () => runtime.lifecycle.stopping,
+    onListening: (name, info) => log.info(name === 'api' ? 'listening' : 'health checks listening', { port: info.port })
   })
+  const { server } = listeners
 
   // Plugins' two-way connections with visitors (decision 0014 point 15), where visitors are served.
   if (config.servePublic) attachSockets(server, app, runtime)
@@ -91,6 +103,8 @@ async function main(): Promise<void> {
       await metricsServer?.stop()
       await runtime.close()
       await telemetry?.stop()
+      // The health port answers (503) to the end.
+      listeners.closeHealth()
     },
     graceMs: config.stopGraceMs,
     drainMs: config.drainDelayMs,
@@ -110,6 +124,7 @@ async function main(): Promise<void> {
   // answer and everything else is refused, until the container starts again without it.
   if (config.SHADE_MAINTENANCE) {
     runtime.lifecycle.starting = false
+    listeners.open()
     log.warn('SHADE_MAINTENANCE is set: start-up is skipped and every request but the health checks answers 503. Start the container again without it to serve.')
     return
   }
@@ -126,6 +141,7 @@ async function main(): Promise<void> {
     startRoleWork: () => startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) }),
     started: () => {
       runtime.lifecycle.starting = false
+      listeners.open()
       // Better Auth is imported on first use, not before listening (core's auth-loader.ts); the roles that sign people
       // in load it now, so the first sign-in doesn't wait for it. A failure shows on that request instead.
       if (config.serveAdmin) runtime.auth.catch(() => {})

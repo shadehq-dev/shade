@@ -1,8 +1,8 @@
 import type { Server } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
-import { httpTimeouts, listen } from '../../src/bootstrap/listen.ts'
+import { createHttpServer, createListeners, httpTimeouts, listen, listenOn } from '../../src/bootstrap/listen.ts'
 
 const servers: Server[] = []
 afterEach(async () => {
@@ -49,5 +49,86 @@ describe('the API\'s HTTP server (bootstrap/listen.ts)', () => {
     })
     expect(closedAfter).toBeGreaterThanOrEqual(250)
     expect(closedAfter).toBeLessThan(3_000)
+  })
+
+  it('can be made before it listens, and opens its port later', async () => {
+    const server = createHttpServer(() => new Response('ok'), { port: 0, hostname: '127.0.0.1', keepAliveTimeoutMs: 1000 })
+    servers.push(server)
+    expect(server.listening).toBe(false)
+    expect(server.keepAliveTimeout).toBe(1000)
+    const port = await new Promise<number>(resolve => listenOn(server, { port: 0, hostname: '127.0.0.1' }, info => resolve(info.port)))
+    expect(server.listening).toBe(true)
+    expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200)
+  })
+
+  it('asks the client to close the connection while it drains, and not before', async () => {
+    let draining = false
+    const server = createHttpServer(() => new Response('ok'), { port: 0, hostname: '127.0.0.1', keepAliveTimeoutMs: 1000, draining: () => draining })
+    servers.push(server)
+    const port = await new Promise<number>(resolve => listenOn(server, { port: 0, hostname: '127.0.0.1' }, info => resolve(info.port)))
+    const connectionHeader = async () => (await fetch(`http://127.0.0.1:${port}/`, { keepalive: false })).headers.get('connection')
+    expect(await connectionHeader()).toBe('keep-alive')
+    draining = true
+    expect(await connectionHeader()).toBe('close')
+  })
+})
+
+describe('the API\'s listeners (createListeners)', () => {
+  const opened: Server[] = []
+  afterEach(async () => {
+    await Promise.all(opened.splice(0).map(server => new Promise(resolve => server.close(resolve))))
+  })
+  let ports: Record<string, number> = {}
+  beforeEach(() => {
+    ports = {}
+  })
+  const make = (options: { healthPort: number | null, stopping?: () => boolean }) => {
+    const listeners = createListeners(() => new Response('app'), {
+      port: 0,
+      hostname: '127.0.0.1',
+      keepAliveTimeoutMs: 1000,
+      healthPort: options.healthPort,
+      stopping: options.stopping ?? (() => false),
+      onListening: (name, info) => void (ports[name] = info.port)
+    })
+    opened.push(listeners.server)
+    if (listeners.healthServer) opened.push(listeners.healthServer)
+    return listeners
+  }
+  const refused = (port: number) => fetch(`http://127.0.0.1:${port}/`).then(() => false, () => true)
+
+  it('listens at once on one port without a health port', async () => {
+    const listeners = make({ healthPort: null })
+    await vi.waitFor(() => expect(listeners.server.listening).toBe(true))
+    expect(listeners.healthServer).toBeUndefined()
+  })
+
+  it('answers only the health checks on the health port, and opens the API port when told', async () => {
+    const listeners = make({ healthPort: 45_000 + (process.pid % 1000) })
+    await vi.waitFor(() => expect(listeners.healthServer?.listening).toBe(true))
+    const health = `http://127.0.0.1:${ports.health}`
+    expect(listeners.server.listening).toBe(false)
+    expect(await (await fetch(`${health}/health`)).text()).toBe('app')
+    expect(await (await fetch(`${health}/health/live`)).text()).toBe('app')
+    for (const path of ['/', '/api/v1/content/site', '/health/other', '/healthz', '/api/auth/me']) expect((await fetch(`${health}${path}`)).status, path).toBe(404)
+    // Still closed after all that, until it is opened (and a second call changes nothing).
+    expect(listeners.server.listening).toBe(false)
+    listeners.open()
+    await vi.waitFor(() => expect(ports.api).toBeGreaterThan(0))
+    expect(listeners.server.listening).toBe(true)
+    expect((await fetch(`http://127.0.0.1:${ports.api}/anything`)).status).toBe(200)
+    listeners.open()
+  })
+
+  it('never opens the API port when a stop came first', async () => {
+    let stopping = false
+    const listeners = make({ healthPort: 45_000 + ((process.pid + 7) % 1000), stopping: () => stopping })
+    await vi.waitFor(() => expect(listeners.healthServer?.listening).toBe(true))
+    stopping = true
+    listeners.open()
+    expect(listeners.server.listening).toBe(false)
+    listeners.closeHealth()
+    await vi.waitFor(() => expect(listeners.healthServer?.listening).toBe(false))
+    expect(await refused(ports.health!)).toBe(true)
   })
 })

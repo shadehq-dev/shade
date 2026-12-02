@@ -171,6 +171,16 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
   (5 minutes by default), then it stops with an error naming the first missing migration. It waits for core's first,
   then, once it has read its plugins, for theirs and for the staged packages (`waitForStagedPackages`).
 
+## Listening when ready (decision 0004 points 13.3 and 13.4)
+
+By default the server listens on `PORT` before start-up is done and answers 503 `starting` (with `X-Shade-Unready`)
+until it is ready: right for development, Coolify and any proxy that waits for the health check. With
+`SHADE_HEALTH_PORT` set (the own-server template sets 4001) `/health` and `/health/live` answer on that port from the
+start, and `PORT` opens only once start-up is done (`src/server.ts`; in maintenance mode at once). A proxy that finds
+containers by name, as the template's Caddy does, is then refused by a container that is starting or migrating and
+tries another. A stop during start-up has no listener to close (`shutdown.ts` allows it). The image's health check
+asks `SHADE_HEALTH_PORT` when it is set, `4000` otherwise.
+
 ## Graceful shutdown (decision 0004 point 13.3)
 
 `src/bootstrap/shutdown.ts`, on SIGTERM, SIGINT and a restart the admin asked for (`src/bootstrap/restart.ts`), within
@@ -181,10 +191,13 @@ Ctrl-C in development is quick), together under the container's stop grace:
 1. readiness turns 503 at once, and the background work starts to stop. SHADE's own not-ready answers (`starting`,
    `stopping`) carry `X-Shade-Unready` with that word, so a proxy may retry them on another container; other 503s
    (maintenance) don't;
-2. for the drain delay the server carries on: regular requests are served, new connections accepted, keep-alive ones
-   kept, so a proxy that has not noticed yet doesn't find a connection cut under a request;
-3. the server then stops accepting connections and closes idle keep-alive ones, at once and again every 250 ms. The
-   deadline counts from here;
+2. for the drain delay the server carries on: regular requests are served and new connections accepted, so a proxy that
+   has not noticed yet doesn't find a connection cut under a request. Every answer carries `Connection: close` and idle
+   connections are left alone, so a proxy's pooled connections go as they are used and none is cut when the listener
+   closes (`createHttpServer`'s `draining`, `src/bootstrap/listen.ts`);
+3. the server then stops accepting connections and closes idle keep-alive ones, at once and again every 250 ms. A
+   proxy that finds containers by name gets a refused connection from here and sends the request to another container.
+   The deadline counts from here;
 4. open live streams (Server-Sent Events, up to 5 minutes each, `REALTIME_STREAM_MS` in `src/http/realtime.ts`) end
    with a `reconnect` event (`retry` drawn between 500 and 2500 ms, `endRealtimeStreams`). Streams asked for during
    the drain are still taken; one asked for once the listener has closed (a reconnect on a kept connection) is refused
