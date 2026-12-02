@@ -42,7 +42,7 @@ export function requestMeta(c: Context<AppEnv>): { ip: string | null, userAgent:
   }
   return {
     ip: proxied.ip ?? clientIp(c.req.header('x-forwarded-for'), remoteAddress(c)),
-    userAgent: c.req.header('user-agent') ?? null
+    userAgent: c.req.header('account-agent') ?? null
   }
 }
 

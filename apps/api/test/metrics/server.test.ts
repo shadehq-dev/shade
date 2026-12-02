@@ -68,7 +68,7 @@ describe('the metrics endpoint', () => {
     app.get('/api/metrics-probe/:id', c => c.json({ ok: true }))
     app.all('/*', c => c.json({}, 404))
     const id = '6f1c2d3e-aaaa-bbbb-cccc-1234567890ab'
-    await app.request(`/api/metrics-probe/${id}?email=eva%40example.org&token=secret-token-value`, { headers: { 'cookie': 'session=abc', 'user-agent': 'Agent/9', 'x-forwarded-for': '203.0.113.7', 'referer': 'https://example.org/private' } })
+    await app.request(`/api/metrics-probe/${id}?email=eva%40example.org&token=secret-token-value`, { headers: { 'cookie': 'session=abc', 'account-agent': 'Agent/9', 'x-forwarded-for': '203.0.113.7', 'referer': 'https://example.org/private' } })
     await app.request(`/some/unknown/path/${id}`)
     const base = await start()
     const text = await (await fetch(`${base}/metrics`, { headers: { authorization: `Bearer ${TOKEN}` } })).text()
