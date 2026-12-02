@@ -4,8 +4,8 @@ import { createTeamMember } from '../helpers.ts'
 test('creates a read token, shows it once, and revokes it', async ({ page }) => {
   const name = `Site build ${Date.now()}`
   await page.goto('/tokens')
-  await page.getByRole('button', { name: 'New token' }).click()
-  const modal = page.getByRole('dialog')
+  await page.getByRole('link', { name: 'New token' }).click()
+  const modal = page.getByRole('main')
   await modal.getByLabel('Name').fill(name)
   await modal.getByRole('button', { name: 'Create token' }).click()
 
@@ -36,8 +36,8 @@ test('creates a read token, shows it once, and revokes it', async ({ page }) => 
 test('creates a build token that reads like a read token', async ({ page }) => {
   const name = `Site runner ${Date.now()}`
   await page.goto('/tokens')
-  await page.getByRole('button', { name: 'New token' }).click()
-  const modal = page.getByRole('dialog')
+  await page.getByRole('link', { name: 'New token' }).click()
+  const modal = page.getByRole('main')
   await modal.getByLabel('Name').fill(name)
   await modal.getByRole('combobox', { name: 'Kind' }).click()
   await page.getByRole('option', { name: 'Build (website build)' }).click()
@@ -59,8 +59,8 @@ test('marks the tokens of a deactivated user, and does not offer that user', asy
 
   await page.goto('/tokens')
   await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Team member deactivated')
-  await page.getByRole('button', { name: 'New token' }).click()
-  await page.getByRole('dialog').getByRole('combobox', { name: 'Acts as' }).click()
+  await page.getByRole('link', { name: 'New token' }).click()
+  await page.getByRole('main').getByRole('combobox', { name: 'Acts as' }).click()
   await expect(page.getByRole('option', { name: new RegExp(`Bouw ${stamp}`) })).toHaveCount(0)
 })
 
@@ -70,8 +70,8 @@ test('marks the tokens of a deactivated user, and does not offer that user', asy
 test('creates a data token for the posts that another system can write with (the entry-probe fixture\'s)', async ({ page }) => {
   const name = `CRM ${Date.now()}`
   await page.goto('/tokens')
-  await page.getByRole('button', { name: 'New token' }).click()
-  const modal = page.getByRole('dialog')
+  await page.getByRole('link', { name: 'New token' }).click()
+  const modal = page.getByRole('main')
   await modal.getByLabel('Name').fill(name)
   await modal.getByRole('combobox', { name: 'Kind' }).click()
   await page.getByRole('option', { name: 'Data (other systems)' }).click()
@@ -96,8 +96,8 @@ test('creates a data token for the posts that another system can write with (the
 test('creates an automation token that may use the admin API with only the actions chosen', async ({ page, playwright, baseURL }) => {
   const name = `Content import ${Date.now()}`
   await page.goto('/tokens')
-  await page.getByRole('button', { name: 'New token' }).click()
-  const modal = page.getByRole('dialog')
+  await page.getByRole('link', { name: 'New token' }).click()
+  const modal = page.getByRole('main')
   await modal.getByLabel('Name').fill(name)
   await modal.getByRole('combobox', { name: 'Kind' }).click()
   await page.getByRole('option', { name: 'Automation (trusted script)' }).click()
@@ -112,6 +112,7 @@ test('creates an automation token that may use the admin API with only the actio
   await expect(actions.getByText('team', { exact: true })).toHaveCount(0)
   await expect(actions.getByText('tokens', { exact: true })).toHaveCount(0)
   await actions.getByLabel('Media: View').check()
+  await expect(modal.getByTestId('token-summary-count')).toHaveText('1 action')
   await modal.getByRole('button', { name: 'Create token' }).click()
 
   await expect(modal.getByRole('button', { name: 'Done' })).toBeVisible()
@@ -138,4 +139,34 @@ test('creates an automation token that may use the admin API with only the actio
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect((await script.get('/api/media')).status()).toBe(401)
   await script.dispose()
+})
+
+/*
+ * The actions of an automation token are chosen on a page of their own: presets, a search, one group per name and a
+ * summary of what is picked.
+ */
+test('chooses the actions of an automation token with presets, search and a summary', async ({ page }) => {
+  await page.goto('/tokens/new')
+  const main = page.getByRole('main')
+  await main.getByRole('combobox', { name: 'Kind' }).click()
+  await page.getByRole('option', { name: 'Automation (trusted script)' }).click()
+  const picker = main.getByTestId('token-actions-picker')
+  await expect(main.getByTestId('token-summary-count')).toHaveText('0 actions')
+
+  // A preset picks what fits, and says so in the summary; it shows as on.
+  await main.getByTestId('token-preset-readOnly').click()
+  await expect(main.getByTestId('token-preset-readOnly')).toHaveAttribute('aria-pressed', 'true')
+  await expect(picker.getByLabel('Media: View')).toBeChecked()
+  await expect(main.getByTestId('token-summary-count')).not.toHaveText('0 actions')
+  await main.getByRole('button', { name: 'Clear' }).click()
+  await expect(main.getByTestId('token-summary-count')).toHaveText('0 actions')
+
+  // The search narrows the groups.
+  await main.getByTestId('token-actions-search').fill('Media')
+  await expect(picker.getByLabel('Media: View')).toBeVisible()
+  await expect(picker.getByLabel('Redirects: View')).toHaveCount(0)
+  await main.getByTestId('token-actions-search').fill('no such action anywhere')
+  await expect(main.getByTestId('action-picker-empty')).toBeVisible()
+  await main.getByTestId('token-actions-search').fill('')
+  await expect(picker.getByTestId('action-group-media')).toHaveCount(1)
 })

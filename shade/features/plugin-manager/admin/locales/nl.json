@@ -228,6 +228,9 @@
       "new": "Nieuw",
       "refused": "Hij kan hier niet worden geïnstalleerd",
       "optionalHelp": "Optioneel: hij werkt ook zonder, en het blijft uit tot je het aanzet.",
+      "allow": "{name} toestaan",
+      "allowed": "Toegestaan",
+      "notAllowed": "Niet toegestaan",
       "skippedBefore": "Overgeslagen: {reason}",
       "trust": {
         "trusted": "Een vertrouwde plugin: hij draait in SHADE, dus buiten wat hij hier opgeeft kan hij alles lezen en wijzigen.",

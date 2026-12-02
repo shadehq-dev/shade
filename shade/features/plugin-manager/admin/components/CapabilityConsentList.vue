@@ -58,12 +58,6 @@ const isNew = (item: CapabilityConsentItem, line: string) => props.update && ite
             size="sm"
             :label="t('pluginManager.capabilities.new')"
           />
-          <USwitch
-            v-if="item.need === 'optional' && !item.skipped && !item.refusal"
-            v-model="on[item.name]"
-            :aria-label="t('pluginManager.capabilities.switchLabel', { name: item.name })"
-            :data-testid="`${testPrefix}-switch-${item.name}`"
-          />
         </span>
         <span v-if="item.lines.length" class="mt-1 flex flex-wrap gap-1">
           <span v-for="line in item.lines" :key="line" class="inline-flex items-center gap-1">
@@ -79,9 +73,34 @@ const isNew = (item: CapabilityConsentItem, line: string) => props.update && ite
         </span>
         <span v-if="item.words.length" class="mt-1 block text-xs">{{ item.words.join(' · ') }}</span>
         <span v-if="capabilityDataWords(t, item)" class="mt-1 block text-xs">{{ capabilityDataWords(t, item) }}</span>
-        <span v-if="item.need === 'optional' && !item.skipped && !item.refusal" class="mt-1 block text-xs">{{ t('pluginManager.capabilities.optionalHelp') }}</span>
         <span v-if="item.skipped" class="mt-1 block text-xs">{{ t('pluginManager.capabilities.skippedBefore', { reason: t(`pluginManager.capabilities.reason.${item.skipped}`) }) }}</span>
         <span v-if="item.refusal" class="mt-1 block text-xs text-error">{{ item.refusal }}</span>
+        <!-- An optional capability is a choice: the switch sits in a panel of its own that says what it is and whether it is on. -->
+        <label
+          v-if="item.need === 'optional' && !item.skipped && !item.refusal"
+          class="mt-2 flex cursor-pointer items-center justify-between gap-4 rounded-xl p-3 ring"
+          :class="on[item.name] ? 'bg-primary/10 ring-primary' : 'bg-elevated ring-default'"
+          :data-testid="`${testPrefix}-optional-${item.name}`"
+          :data-on="!!on[item.name] || undefined"
+        >
+          <span class="flex min-w-0 flex-col gap-0.5">
+            <span class="flex items-center gap-2 font-medium text-highlighted">
+              {{ t('pluginManager.capabilities.allow', { name: item.name }) }}
+              <UBadge
+                :color="on[item.name] ? 'success' : 'neutral'"
+                :variant="on[item.name] ? 'subtle' : 'outline'"
+                size="sm"
+                :label="t(on[item.name] ? 'pluginManager.capabilities.allowed' : 'pluginManager.capabilities.notAllowed')"
+              />
+            </span>
+            <span class="text-xs text-muted">{{ t('pluginManager.capabilities.optionalHelp') }}</span>
+          </span>
+          <USwitch
+            v-model="on[item.name]"
+            :aria-label="t('pluginManager.capabilities.allow', { name: item.name })"
+            :data-testid="`${testPrefix}-switch-${item.name}`"
+          />
+        </label>
       </li>
     </ul>
   </div>

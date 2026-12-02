@@ -17,7 +17,8 @@ export interface ActionTexts {
 
 /** "orders.refund" → "Orders refund": words, for an action no text names yet. */
 export function actionWords(text: string): string {
-  const words = text.replace(/[.-]+/g, ' ').trim()
+  // "AI" stays an acronym: "acme.ai.read" is "AI read", not "Ai read".
+  const words = text.replace(/[.-]+/g, ' ').trim().replace(/\bai\b/gi, 'AI')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
