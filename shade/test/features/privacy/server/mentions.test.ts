@@ -90,6 +90,57 @@ describe('an address named in stored JSON', () => {
     expect(found).toEqual([{ to: 'a.b@shop.nl' }])
   })
 
+  // The look-up takes any string (the person route's own validation is narrower: zod's `email()` refuses most of these), so the
+  // characters RFC 5322 allows in a local part, and every one a regex would read as syntax, must stand for themselves.
+  it('takes the other characters of a local part as themselves', async () => {
+    const address = 'o\'b-c/d{1}|^$*?#&!~=@shop.nl'
+    const found = await matching(address, [
+      { to: address },
+      { to: `Ob <${address}>` },
+      { to: `${address},bob@x.nl` },
+      { to: address.toUpperCase() },
+      { [address]: 'key' },
+      { to: 'o\'b-c/d{1}|^$*?#&!~@shop.nl' }, // one character dropped
+      { to: 'o\'b-c/d{1}|^$*?#&!~-@shop.nl' }, // one character changed
+      { to: 'o\'b-c/d{1}|^$*?#&!=@shop.nl' },
+      { to: 'o\'bXc/d{1}|^$*?#&!~=@shop.nl' },
+      { to: 'o\'b-cXd{1}|^$*?#&!~=@shop.nl' },
+      { to: 'o\'b-c/dd|^$*?#&!~=@shop.nl' }, // `{1}` read as a count
+      { to: 'o\'b-c/d{1}X^$*?#&!~=@shop.nl' },
+      { to: 'o\'b-c/d{1}|^$*?#&!~=@shop.nl.example.org' }, // a longer domain
+      { to: 'o\'b-c/d{1}|^$*?#&!~=@shop.nlx' },
+      { to: 'xo\'b-c/d{1}|^$*?#&!~=@shop.nl' }, // a longer local part
+      { to: 'b-c/d{1}|^$*?#&!~=@shop.nl' }, // the start of the local part dropped
+      { to: 'o\'b-c/d{1}|^$*?#&!~=' },
+      { to: 'o' }
+    ])
+    expect(found).toEqual([
+      { to: address },
+      { to: `Ob <${address}>` },
+      { to: `${address},bob@x.nl` },
+      { to: address.toUpperCase() },
+      { [address]: 'key' }
+    ])
+  })
+
+  // One address per character a regex reads as syntax, each with the near-misses it would match if left unescaped.
+  it.each([...'\\^$.*+?()[]{}|/-'])('takes %s in an address as itself', async (character) => {
+    const address = `a${character}b@shop.nl`
+    const found = await matching(address, [
+      { to: address },
+      { to: `Ann <${address}>` },
+      { to: 'ab@shop.nl' },
+      { to: 'aab@shop.nl' },
+      { to: 'b@shop.nl' },
+      { to: 'a@shop.nl' },
+      { to: 'aXb@shop.nl' },
+      { to: `a${character}${character}b@shop.nl` },
+      { to: `a${character}b@shop.nl.example.org` },
+      { to: `xa${character}b@shop.nl` }
+    ])
+    expect(found).toEqual([{ to: address }, { to: `Ann <${address}>` }])
+  })
+
   describe('the text scan before the walk', () => {
     /** Every stored value with the ids `mentionsAddress` and the walk alone find for `email`; values given as strings are JSON text, stored as Postgres reads it. */
     async function both(email: string, values: unknown[]) {
