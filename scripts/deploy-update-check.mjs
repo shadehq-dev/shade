@@ -3,7 +3,7 @@
 // moves it to a second image, and reports what failed, per route.
 //
 //   node scripts/deploy-update-check.mjs --image <image>     (or SHADE_IMAGE; build it with `docker build -f apps/api/Dockerfile .`)
-//     [--scenario update|two-public] [--small] [--json] [--keep] [--rate 20] [--settle 3] [--baseline 5] [--after 20] [--upload-seconds 10] [--no-upload]
+//     [--scenario update|two-public] [--small] [--json] [--keep] [--rate 20] [--settle 3] [--baseline 5] [--after 20] [--upload-seconds 40] [--no-upload]
 //     [--expect-zero | --max-failed <n> --max-gap <seconds> --max-reconnect <seconds> --require-upload --require-stream]
 //
 // `--scenario two-public` leaves `shade update` out and tests the proxy alone, on the split profile: `public` is scaled to
@@ -51,7 +51,7 @@ const { values } = parseArgs({
     'settle': { type: 'string', default: '3' },
     'baseline': { type: 'string', default: '5' },
     'after': { type: 'string', default: '20' },
-    'upload-seconds': { type: 'string', default: '10' },
+    'upload-seconds': { type: 'string', default: '40' },
     'no-upload': { type: 'boolean', default: false },
     'expect-zero': { type: 'boolean', default: false },
     'max-failed': { type: 'string' },
@@ -313,8 +313,8 @@ async function main() {
     : spawn('docker', ['exec', host, 'shade', 'update', '--image', 'shade-update-check:to'], { stdio: ['ignore', 'pipe', 'pipe'] })
   const watchLine = (line) => {
     log(`  | ${line}`)
-    // The upload starts as the old admin is told to stop, so it crosses that container's drain and grace period.
-    if (!values['no-upload'] && !uploadRun && /Stopping the old (admin|shade)/.test(line)) startUpload()
+    // The upload starts when the new admin container starts, and is paced to outlast its start-up, so it is already running when the old one is told to stop and crosses that container's drain and grace period.
+    if (!values['no-upload'] && !uploadRun && /Updating (admin|shade): starting the new container/.test(line)) startUpload()
     if (restartAt === null && /Stopping the old (admin|shade)/.test(line)) restartAt = probe.now()
   }
   createInterface({ input: update.stdout }).on('line', watchLine)

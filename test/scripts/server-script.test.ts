@@ -118,7 +118,7 @@ function run(args: string[], extra: Record<string, string> = {}) {
 const env = (file = '.env') => readFileSync(at(dir, 'etc', file), 'utf8')
 
 // Each case starts the shell script with a stand-in docker, which takes seconds on Windows under load: more than the 5 s default.
-describe.skipIf(!hasShell)('shade update', { timeout: 30_000 }, () => {
+describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
   it('reloads Caddy when the ACME directory is the same, and moves .env over only after every container runs the new image', () => {
     server(LIVE)
     const result = run(['update', '--image', NEW], { STUB_SAME: 'caddy' })
@@ -130,6 +130,14 @@ describe.skipIf(!hasShell)('shade update', { timeout: 30_000 }, () => {
     // Every Compose call reads the new settings while .env still holds the old ones.
     expect(result.calls).toContain('docker compose --env-file .env.new up -d --no-deps --no-recreate --scale admin=2 admin')
     expect(result.calls).not.toMatch(/docker compose (?!--env-file)(?!version)/)
+  })
+
+  it('does not reload the old Caddy when the release recreates Caddy anyway', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW])
+    expect(result.status, result.out).toBe(0)
+    expect(result.calls).toContain('up -d --no-deps caddy')
+    expect(result.calls).not.toContain('caddy reload')
   })
 
   it('restarts Caddy instead of reloading it when the ACME directory changed', () => {
@@ -214,7 +222,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 30_000 }, () => {
   })
 })
 
-describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 30_000 }, () => {
+describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 90_000 }, () => {
   it('starts the new container beside the old one, stops the old one once the new is healthy, and goes on to the next role', () => {
     server(LIVE)
     const result = run(['update', '--image', NEW])
@@ -302,7 +310,7 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 30_000 }, (
   })
 })
 
-describe.skipIf(!hasShell)('shade update, after an update that stopped halfway', { timeout: 30_000 }, () => {
+describe.skipIf(!hasShell)('shade update, after an update that stopped halfway', { timeout: 90_000 }, () => {
   it('removes a stopped container an earlier update left, and takes the second container as the new one', () => {
     server(LIVE)
     const result = run(['update', '--image', NEW], { STUB_EXTRA: 'admin-left', STUB_STOPPED: 'admin-left' })
@@ -324,6 +332,19 @@ describe.skipIf(!hasShell)('shade update, after an update that stopped halfway',
     expect(result.calls).not.toContain('--scale admin=2')
   })
 
+  it('keeps the others, and removes the container that is current, when it never gets healthy', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW, '--timeout', '0'], {
+      STUB_EXTRA: 'admin-b',
+      STUB_SAME: 'admin-b',
+      STUB_UNHEALTHY: 'admin-b'
+    })
+    expect(result.status).toBe(1)
+    expect(result.calls).toContain('docker rm -f id-admin-b')
+    expect(result.calls).not.toContain('docker stop id-admin\n')
+    expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
+  })
+
   it('recreates in place when two containers run and none is current', () => {
     server(LIVE)
     const result = run(['update', '--image', NEW], { STUB_EXTRA: 'admin-b' })
@@ -334,7 +355,7 @@ describe.skipIf(!hasShell)('shade update, after an update that stopped halfway',
   })
 })
 
-describe.skipIf(!hasShell)('shade update, a tag that names another image', { timeout: 30_000 }, () => {
+describe.skipIf(!hasShell)('shade update, a tag that names another image', { timeout: 90_000 }, () => {
   it('leaves a container alone when its settings and its image are the ones the tag names', () => {
     server(LIVE)
     const same = run(['update', '--image', NEW], { STUB_SAME: 'admin' })
@@ -358,12 +379,14 @@ describe.skipIf(!hasShell)('shade update, a tag that names another image', { tim
   })
 })
 
-describe.skipIf(!hasShell)('shade update, a new container that goes wrong', { timeout: 30_000 }, () => {
+describe.skipIf(!hasShell)('shade update, a new container that goes wrong', { timeout: 90_000 }, () => {
   it('stops, with the old container kept, when the new one restarted', () => {
     server(LIVE)
     const result = run(['update', '--image', NEW], { STUB_RESTARTS: 'admin-new' })
     expect(result.status).toBe(1)
     expect(result.out).toContain('The new admin container restarted (2 times)')
+    expect(result.calls).not.toContain('docker stop')
+    expect(result.calls).toContain('docker rm -f id-admin-new')
     expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
   })
 
@@ -376,7 +399,7 @@ describe.skipIf(!hasShell)('shade update, a new container that goes wrong', { ti
   })
 })
 
-describe.skipIf(!hasShell)('shade install', { timeout: 30_000 }, () => {
+describe.skipIf(!hasShell)('shade install', { timeout: 90_000 }, () => {
   const install = ['install', '--api-domain', 'api.example.com', '--email', 'ops@example.com', '--image', NEW, '--no-admin']
   const coolify = '0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp'
   const ss = (name: string) => {

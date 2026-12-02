@@ -111,7 +111,8 @@ export function problems(report, { maxFailed, maxGapMs, maxReconnectMs, requireU
   if (requireUpload && report.upload) {
     // The point of the upload is to be in flight when the admin stops: when the restart was not seen, or the upload began after it, it proves nothing.
     if (report.upload.startedBeforeRestartMs === null || report.upload.startedBeforeRestartMs === undefined) found.push('the upload\'s timing is unknown: the admin\'s restart was not seen in the update\'s output')
-    else if (report.upload.startedBeforeRestartMs <= 0) found.push('the upload did not start before the admin restarted')
+    else if (report.upload.startedBeforeRestartMs <= 0) found.push('the upload did not start before the old admin was told to stop')
+    else if (report.upload.ms < report.upload.startedBeforeRestartMs) found.push('the upload finished before the old admin was told to stop (raise --upload-seconds)')
   }
   if (requireUpload && report.upload && !report.upload.finished) found.push(`the upload did not finish (${report.upload.error ?? `status ${report.upload.status}`})`)
   if (requireUpload && !report.upload) found.push('the upload did not run')
@@ -150,7 +151,7 @@ export function formatReport(report) {
   }
   if (report.upload) {
     const { upload } = report
-    lines.push(`upload: ${upload.finished ? 'finished' : 'did not finish'} (${(upload.bytes / 1e6).toFixed(0)} MB, ${upload.status ? `status ${upload.status}` : upload.error ?? 'no answer'}, ${seconds(upload.ms)}, ${upload.startedBeforeRestartMs === null ? 'restart not seen' : `started ${seconds(upload.startedBeforeRestartMs)} before the admin restarted`})`)
+    lines.push(`upload: ${upload.finished ? 'finished' : 'did not finish'} (${(upload.bytes / 1e6).toFixed(0)} MB, ${upload.status ? `status ${upload.status}` : upload.error ?? 'no answer'}, ${seconds(upload.ms)}, ${upload.startedBeforeRestartMs === null ? 'restart not seen' : `started ${seconds(upload.startedBeforeRestartMs)} before the old admin was told to stop`})`)
   } else if (report.skipped.upload) {
     lines.push(`upload: skipped, ${report.skipped.upload}`)
   }

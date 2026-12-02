@@ -187,6 +187,32 @@ retire_container() {
   docker rm "$1" >/dev/null || fail "Docker could not remove the old $2 container ($1): docker rm $1, then run shade update again."
 }
 
+# The second half of a roll: the container $4 of service $1 must be healthy, and not have restarted, before the containers
+# $5 (the old ones) are stopped; a container that is not is removed and the old ones keep serving. $2 the seconds to wait,
+# $3 what to say when it fails.
+finish_roll() {
+  if ! wait_healthy "$1" "$2" "$4"; then
+    docker rm -f "$4" >/dev/null 2>&1 || true
+    trap - HUP INT TERM
+    fail "$3"
+  fi
+  restarts_seen=$(docker inspect -f '{{.RestartCount}}' "$4" 2>/dev/null || echo unknown)
+  if [ "$restarts_seen" != 0 ]; then
+    docker rm -f "$4" >/dev/null 2>&1 || true
+    trap - HUP INT TERM
+    fail "The new $1 container restarted ($restarts_seen times) since it started, so it was removed and the old one keeps serving. $3"
+  fi
+  trap - HUP INT TERM
+  say "Stopping the old $1 container..."
+  for old_id in $5; do retire_container "$old_id" "$1"; done
+  # Docker hands a removed container's address to the next container it creates, and Caddy looks a role's containers up
+  # again every second (refresh in apps/api/src/deploy/caddy.ts): until it has, it may still send this role's requests to
+  # that address, where the next role's container would answer. Two seconds cover the refresh with a margin; they narrow
+  # the window and do not close it for a Caddy that is slow to look up.
+  sleep 2
+  wait_healthy "$1" 60 "$4" || fail "$3"
+}
+
 # Updates one SHADE container role without a gap: a second container on the new image starts beside the old one (the
 # proxy finds both through Docker's DNS), and the old one is stopped, with its own grace period, once the new one is
 # healthy. With too little memory for two, or without a container to keep, it is recreated in place. A stopped container
@@ -221,9 +247,8 @@ roll_service() {
         say "Updating $service in place..."
         inplace=1
       else
-        say "$service has $count containers (an earlier update stopped halfway): keeping the one that is current, and stopping the others..."
-        for id in $running; do [ "$id" = "$keeper" ] || retire_container "$id" "$service"; done
-        wait_healthy "$service" "$wait_s" "$keeper" || fail "$failure"
+        say "$service has $count containers (an earlier update stopped halfway): keeping the one that is current once it is healthy, and then stopping the others..."
+        finish_roll "$service" "$wait_s" "$failure" "$keeper" "$(printf '%s\n' $running | grep -vxF "$keeper")"
         return 0
       fi
     elif [ -n "$keeper" ]; then
@@ -246,28 +271,13 @@ roll_service() {
     return 0
   fi
   old=${running# }
+  # From before the second container exists until it is healthy, an interrupted update takes it away again.
+  trap 'for c in $(compose ps -a -q "$service" | grep -vxF "$old"); do docker rm -f "$c" >/dev/null 2>&1; done; exit 130' HUP INT TERM
   say "Updating $service: starting the new container beside the old one..."
   compose up -d --no-deps --no-recreate --scale "$service=2" "$service"
   new=$(compose ps -a -q "$service" | grep -vxF "$old" | head -n 1)
   [ -n "$new" ] || fail "$service did not get a second container (docker compose logs $service, in $SHADE_DIR); the old one still serves. $failure"
-  # Until the new container is healthy, stopping the update takes it away again.
-  trap 'docker rm -f "$new" >/dev/null 2>&1; exit 130' INT TERM
-  if ! wait_healthy "$service" "$wait_s" "$new"; then
-    docker rm -f "$new" >/dev/null 2>&1 || true
-    trap - INT TERM
-    fail "$failure"
-  fi
-  trap - INT TERM
-  say "Stopping the old $service container..."
-  retire_container "$old" "$service"
-  # Docker hands a removed container's address to the next container it creates, and Caddy looks a role's containers up
-  # again every second (refresh in apps/api/src/deploy/caddy.ts): until it has, it may still send this role's requests to
-  # that address, where the next role's container would answer. Two seconds cover the refresh with a margin; they narrow
-  # the window and do not close it for a Caddy that is slow to look up.
-  sleep 2
-  wait_healthy "$service" 60 "$new" || fail "$failure"
-  restarts_seen=$(docker inspect -f '{{.RestartCount}}' "$new" 2>/dev/null || echo unknown)
-  [ "$restarts_seen" = 0 ] || fail "The new $service container restarted ($restarts_seen times) since it started. $failure"
+  finish_roll "$service" "$wait_s" "$failure" "$new" "$old"
 }
 
 # What SHADE's containers ($1: their services) run, grouped by image: "admin runs X; public, worker run Y".

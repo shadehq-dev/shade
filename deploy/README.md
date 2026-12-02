@@ -108,8 +108,9 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
   earlier update left are dealt with first: stopped ones are removed, and of two running ones the current one is kept (none
   current: recreated in place). Before it doubles a container it reads `MemAvailable` (`SHADE_MEMINFO` names another file,
   for tests) and wants the container's memory limit free (512 MB without one); with less, or with the figure unreadable, it
-  warns and recreates the container in place. A new container that does not get healthy, or restarts, is removed (also on
-  Ctrl-C) and the old one keeps serving. Postgres, Redis and Caddy are named before the update starts when their
+  warns and recreates the container in place. A new container that does not get healthy, or has restarted (checked before
+  the old one is stopped), is removed (also on HUP, INT or TERM) and the old one keeps serving; of two
+  running ones, the current one is kept only once it is healthy. Postgres, Redis and Caddy are named before the update starts when their
   settings changed (`changed_services`, `restart_cost`), restarted after SHADE's containers (so after the new admin
   migrated: a release whose migrations need a newer Postgres must say so), Caddy at the very end; when Caddy is among
   them the old Caddy is not reloaded with the new Caddyfile, the recreated one reads it. `shade install` starts Caddy
@@ -133,7 +134,7 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
   the ACME server, builds a second image that is the first with one label, and sends about 20 requests a second
   through Caddy while `shade update` moves to it: the public content API, the admin's page and one of its scripts, a
   POST to the site's error endpoint, one stream when a signed-in team member can open one without a plugin, and a 20 MB
-  upload started just before the admin restarts. It reports per route the failed requests (by status or error) and the
+  upload started when the new admin container starts (paced by `--upload-seconds`, 40 by default, to outlast its start-up), so it is running when the old one is told to stop; the report gives the real time between the two. It reports per route the failed requests (by status or error) and the
   longest time without an answer, the stream's reconnects, and whether the upload finished; `--json` prints it as data.
   With no threshold it only reports; `--expect-zero` is the pass mark for a zero-downtime update and fails on any failed
   request, a gap or reconnect over two seconds, or an upload that did not finish, and `--max-failed`, `--max-gap`,
