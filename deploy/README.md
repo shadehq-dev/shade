@@ -99,7 +99,17 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
   no other container. `shade update` reloads the new Caddyfile through the socket.
 - `shade doctor` checks the proxy (`--proxy caddy:8443`, `apps/api/src/deploy/proxy-checks.ts`): certificates, every
   domain, `/health`, and that Caddy's admin port 2019 (and Traefik's API and dashboard, for Coolify's proxy) is out of reach.
-- Tests: `apps/api/test/deploy/` (the Caddyfile against the real routes and the docs' example),
+- `shade update` (`deploy/server/shade`, `roll_service`) updates each SHADE role, and the small profile's `shade`, without a
+  gap: `docker compose up -d --no-deps --no-recreate --scale <role>=2 <role>` starts a second container on the new image
+  beside the old one (the proxy finds both through Docker's DNS), and once that one is healthy the old one is stopped, with
+  the container's own grace period, and removed. A container whose settings did not change (Compose's config hash) is left
+  alone. Before it doubles a container it reads `MemAvailable` (`SHADE_MEMINFO` names another file, for tests) and wants the
+  container's memory limit free (512 MB without one); with less, with the figure unreadable, or with two containers
+  already there (an earlier update stopped halfway), it warns and recreates the container in place. A new container
+  that does not get healthy is removed and the old one keeps serving. Postgres, Redis and Caddy are named before the
+  update starts when their settings changed (`changed_services`, `restart_cost`), restarted after SHADE's containers, Caddy
+  at the very end; `shade install` starts Caddy after every other container is healthy.
+- Tests: `test/scripts/server-script.test.ts` (the script's order of steps, against a stand-in `docker`), `apps/api/test/deploy/` (the Caddyfile against the real routes and the docs' example),
   `apps/api/test/console/install.test.ts` and `test/scripts/deploy-template.test.ts` (the hardening).
 
 ## Tests
@@ -119,7 +129,7 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
   POST to the site's error endpoint, one stream when a signed-in team member can open one without a plugin, and a 20 MB
   upload started just before the admin restarts. It reports per route the failed requests (by status or error) and the
   longest time without an answer, the stream's reconnects, and whether the upload finished; `--json` prints it as data.
-  With no threshold it only reports, since an update is not zero-downtime yet; `--expect-zero` fails on any failed
+  With no threshold it only reports; `--expect-zero` is the pass mark for a zero-downtime update and fails on any failed
   request, a gap or reconnect over two seconds, or an upload that did not finish, and `--max-failed`, `--max-gap`,
   `--max-reconnect` (seconds), `--require-upload` and `--require-stream` set them one by one. Core alone has no stream that opens without a plugin (the presence stream needs an entry of a collection), so the stream is skipped here: `--expect-zero` says so in the report and the JSON (`streamSkipped`), and `--require-stream` makes it a failure. The first seconds (`--settle`) are not counted, the next ones (`--baseline`) must be clean or the run stops with exit 2 ("probe not clean"), the rate is at least 8 a second, and local errors (a timeout, no free port or file) are listed apart from the server's. An upload that did not start before the admin's restart, or a restart the update's output never showed, fails the run. The admin's password and the read token are
   made for the run and never printed; `--no-upload` leaves the upload out, which holds the old admin up until it ends and so adds to the admin's gap; and the Docker host is removed with its volumes at the end (`--keep` leaves it).

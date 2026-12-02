@@ -313,9 +313,9 @@ async function main() {
     : spawn('docker', ['exec', host, 'shade', 'update', '--image', 'shade-update-check:to'], { stdio: ['ignore', 'pipe', 'pipe'] })
   const watchLine = (line) => {
     log(`  | ${line}`)
-    // The upload starts as the proxy reloads, the last step before the admin's turn; the admin restarts a moment later.
-    if (!values['no-upload'] && !uploadRun && /Caddy reloaded|Restarting (admin|shade)\.\.\./.test(line)) startUpload()
-    if (restartAt === null && /Restarting (admin|shade)\.\.\./.test(line)) restartAt = probe.now()
+    // The upload starts as the proxy reloads, the last step before the admin's turn; the admin is updated a moment later.
+    if (!values['no-upload'] && !uploadRun && /Caddy reloaded|Updating (admin|shade)/.test(line)) startUpload()
+    if (restartAt === null && /Updating (admin|shade)/.test(line)) restartAt = probe.now()
   }
   createInterface({ input: update.stdout }).on('line', watchLine)
   createInterface({ input: update.stderr }).on('line', watchLine)
