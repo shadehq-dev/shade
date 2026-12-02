@@ -1,7 +1,7 @@
 # 0019 — A small kernel, first-party modules and flavours
 
 **Status: Accepted** (2 December 2026, Dimitri). Nothing of it is built yet; it is built in steps (point 14). It amends
-[0001](0001-what-shade-is.md) points 3 and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12 and 19;
+[0001](0001-what-shade-is.md) points 3 and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12, 19 and 24;
 [0003](0003-the-code-and-the-api.md) points 3, 5, 8 and 20; [0004](0004-an-instance.md) points 1, 3, 4, 10 and 12 and
 its programs threat row; [0005](0005-releases-docs-and-the-native-flake.md) point 1;
 [0006](0006-programs-and-shade-desk.md) points 2.4 and 2.6; [0007](0007-postgres-and-redis.md) points 2, 3 and 5;
@@ -55,12 +55,14 @@ roles and the features stay.
       client needs them, while the EU's VAT rates are data for every member state ([0001](0001-what-shade-is.md)
       point 25).
 3. **Always on, or switched per instance.** The modules every instance needs stay always on: team, settings, audit,
-   privacy and retention, errors, operations, backups, the export, content, media, delivery, email and the admin
-   shell. Every other module can be switched off without a deploy, keeping its tables, as
+   privacy and retention, contacts, errors, operations, backups, the export, content, media, delivery, email and the
+   admin shell. Every other module can be switched off without a deploy, keeping its tables, as
    [0003](0003-the-code-and-the-api.md) point 20.5 does for features today.
-   1. The business layer is off in bare, and on wherever a flavour or a plugin needs it: the shop and bookings
-      flavours, and forms, whose contacts live in it, so every official flavour today. It can't be switched off while
-      it holds fiscal records within their retention period.
+   1. Contacts ("one contact per person, kept by core", [0002](0002-what-belongs-in-core.md) point 24) are a module of
+      their own, always on, because forms and privacy's look-up and erasure go through them. The
+      business layer is off in the website and bare flavours, and on wherever a flavour or a plugin needs it: the shop
+      and bookings flavours, or a plugin that says so. It can't be switched off while it holds fiscal records within
+      their retention period.
 4. **Official plugins stay installed packages.**
    1. Website, forms, commerce, payments, appointments, editorial, import, analytics, error forwarding and the Dutch
       services keep their own repositories, records and release lines, and a fresh instance has none
