@@ -1,7 +1,7 @@
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { issueOwnerSetupCode, log } from '@shadestack/core/services'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { printOwnerSetupCode } from '../../../src/bootstrap/start.ts'
+import { OWNER_LINK_REPEAT_MS, printOwnerSetupCode } from '../../../src/bootstrap/start.ts'
 import { captureLog } from '../../testing/log.ts'
 import { inMemoryOtel } from '../../testing/otel.ts'
 import { memoryRedis } from '../../testing/redis.ts'
@@ -111,9 +111,10 @@ describe('the owner\'s account through the API', () => {
 
   it('prints the code as a block of its own, again every few minutes while there is no owner, and stops once there is one', async () => {
     const captured = captureLog()
+    let stop = () => {}
     try {
       const runtime = testRuntimeOn(test.db, { env: ENV, redis, plugins: 'none', teamAuth: ADMIN })
-      await printOwnerSetupCode(runtime, 20)
+      stop = await printOwnerSetupCode(runtime, 20)
       const shown = () => captured.lines.filter(line => String(line.msg).includes('create the owner account'))
       // Its own block: blank lines around, a marker line on each side of the text.
       const first = captured.lines.map(line => line.msg)
@@ -128,6 +129,45 @@ describe('the owner\'s account through the API', () => {
       await new Promise(resolve => setTimeout(resolve, 100))
       expect(shown().length).toBe(after)
     } finally {
+      stop()
+      captured.restore()
+    }
+  })
+
+  it('prints a new code, with its own expiry time, before the first one ends, and stops when the container stops', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: new Date('2026-12-02T10:00:00Z') })
+    const captured = captureLog()
+    let stop = () => {}
+    try {
+      const runtime = testRuntimeOn(test.db, { env: ENV, redis, plugins: 'none', teamAuth: ADMIN })
+      stop = await printOwnerSetupCode(runtime)
+      const codes = () => captured.lines.filter(line => String(line.msg).includes('create the owner account')).map(line => /([0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4})/.exec(String(line.msg))![1])
+      const notes = () => captured.lines.map(line => String(line.msg)).filter(msg => msg.startsWith('The code works once'))
+      expect(notes()[0]).toContain('until 11:00 UTC')
+      // One round at a time: each reads the database, which answers in real time.
+      const rounds = async (count: number) => {
+        for (let round = 0; round < count; round++) {
+          await vi.advanceTimersByTimeAsync(OWNER_LINK_REPEAT_MS)
+          await new Promise(resolve => setTimeout(resolve, 40))
+        }
+      }
+      // Half an hour in: the same code, printed again.
+      await rounds(6)
+      expect(new Set(codes()).size).toBe(1)
+      expect(codes()).toHaveLength(7)
+      // Near the end of the hour: a new code, with the hour counted from now.
+      await rounds(5)
+      expect(new Set(codes()).size).toBe(2)
+      expect(notes().at(-1)).toContain('until 11:50 UTC')
+      // Stopping the container ends the repeat.
+      runtime.lifecycle.stopping = true
+      await rounds(1)
+      const printed = codes().length
+      await rounds(3)
+      expect(codes().length).toBe(printed)
+    } finally {
+      stop()
+      vi.useRealTimers()
       captured.restore()
     }
   })

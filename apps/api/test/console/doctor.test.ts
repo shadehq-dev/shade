@@ -250,7 +250,7 @@ describe('the account route check', () => {
   const PUBLIC = { SHADE_API_URL: 'https://shade.example.org/' }
   const asked = (status: number) => {
     const urls: string[] = []
-    return { urls, ask: async (url: string) => (urls.push(url), status) }
+    return { urls, ask: async (url: string) => (urls.push(url), { status, allowsMethods: status === 204 }) }
   }
 
   it('passes when the account API answers on the public address', async () => {
@@ -269,6 +269,13 @@ describe('the account route check', () => {
     expect(await outsideRouteCheck(PUBLIC, asked(404).ask)).toMatchObject({ status: 'failed', message: expect.stringMatching(/answers 404: the proxy sends \/api\/v1\/account to the admin container.* or strips the prefix/) })
   })
 
+  it('warns on an answer that is not what the account API sends: a redirect, an access gate, a 204 without the methods', async () => {
+    for (const status of [301, 403]) {
+      expect(await outsideRouteCheck(PUBLIC, asked(status).ask), String(status)).toMatchObject({ status: 'warning', message: `https://shade.example.org/api/v1/account/session answered ${status}, not as SHADE's account API does (a redirect, an access gate or another server).` })
+    }
+    expect(await outsideRouteCheck(PUBLIC, async () => ({ status: 204, allowsMethods: false }))).toMatchObject({ status: 'warning', message: expect.stringContaining('answered 204') })
+  })
+
   it('warns when the answer is a server error, or nothing answers', async () => {
     expect(await outsideRouteCheck(PUBLIC, asked(503).ask)).toMatchObject({ status: 'warning', message: expect.stringContaining('answers 503') })
     const unreachable = await outsideRouteCheck(PUBLIC, async () => {
@@ -279,7 +286,7 @@ describe('the account route check', () => {
 
   it('is skipped, with a note, without an address or on a local one', async () => {
     const { ask, urls } = asked(404)
-    expect(await outsideRouteCheck({}, ask)).toMatchObject({ status: 'ok', message: expect.stringContaining('SHADE_API_URL is not set') })
+    expect(await outsideRouteCheck({}, ask)).toMatchObject({ status: 'ok', message: 'Not tried: no usable address in SHADE_ACCOUNT_URL or SHADE_API_URL.' })
     for (const url of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000', 'http://shade.localhost']) {
       expect(await outsideRouteCheck({ SHADE_API_URL: url }, ask), url).toMatchObject({ status: 'ok', message: expect.stringContaining('Not tried') })
     }
@@ -315,13 +322,13 @@ describe('the doctor command', () => {
       'ok       migrations: Core\'s migrations are applied.',
       'ok       last-upgrade: SHADE 0.1.0, recorded 2026-11-20T09:30:00.000Z by admin@web-1.',
       'ok       kept-copy: The owner confirmed on 2026-11-21T10:00:00.000Z that a copy of APP_SECRET and SHADE_BACKUP_KEY is kept apart from this server.',
-      'ok       account-route: Not tried: SHADE_API_URL is not set, so there is no public address to ask.',
+      'ok       account-route: Not tried: no usable address in SHADE_ACCOUNT_URL or SHADE_API_URL.',
       'Every check passed.'
     ])
   })
 
   it('fails when the proxy sends the account API to the admin', async () => {
-    const run = deps({ env: { ...ENV, SHADE_API_URL: 'https://www.example.org' }, askOutside: async () => 404 })
+    const run = deps({ env: { ...ENV, SHADE_API_URL: 'https://www.example.org' }, askOutside: async () => ({ status: 404, allowsMethods: false }) })
     expect(await runDoctor([], run.real)).toBe(1)
     expect(run.out.find(line => line.includes(' account-route: '))).toMatch(/^failed {3}account-route: https:\/\/www\.example\.org\/api\/v1\/account\/session answers 404/)
   })

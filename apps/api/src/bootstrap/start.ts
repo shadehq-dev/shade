@@ -75,40 +75,50 @@ export const OWNER_LINK_REPEAT_MS = 5 * 60_000
  *
  * Printed as a block of its own, so it stands out in a log view, and again every `repeatMs` until an owner exists, so
  * it is found without a restart: the same code while it works, a new one when it is about to expire. The timer is
- * unref'd (it never keeps the process alive) and stops by itself once an owner exists or the container is stopping.
+ * unref'd (it never keeps the process alive) and stops by itself once an owner exists or the container is stopping;
+ * the returned function stops it too.
  */
-export async function printOwnerSetupCode(runtime: Pick<Runtime, 'db' | 'redis' | 'config'> & Partial<Pick<Runtime, 'lifecycle'>>, repeatMs = OWNER_LINK_REPEAT_MS): Promise<void> {
+export async function printOwnerSetupCode(runtime: Pick<Runtime, 'db' | 'redis' | 'config'> & Partial<Pick<Runtime, 'lifecycle'>>, repeatMs = OWNER_LINK_REPEAT_MS): Promise<() => void> {
   const issue = () => issueOwnerSetupCode({ db: runtime.db, cache: runtime.redis.ports.cache })
   const first = await issue()
-  if (!first) return
+  if (!first) return () => {}
   let code = first
   let issuedAt = Date.now()
-  const print = (shown: string) => printOwnerLinkBlock(`${runtime.config.adminUrl}/create-owner`, shown, repeatMs)
-  print(code)
+  const print = () => printOwnerLinkBlock(`${runtime.config.adminUrl}/create-owner`, code, issuedAt + OWNER_CODE_MS, repeatMs)
+  print()
+  let inFlight = false
   const timer = setInterval(() => {
+    // A round still reading the database is not started over.
+    if (inFlight) return
+    inFlight = true
     void (async () => {
       try {
         if (runtime.lifecycle?.stopping || !await ownerSetupOpen(runtime.db)) return void clearInterval(timer)
         // The code lasts an hour: before it ends, a new one (an earlier one stays valid to its end).
         if (Date.now() - issuedAt >= OWNER_CODE_MS - 2 * repeatMs) {
-          code = await issue() ?? code
+          const renewed = await issue()
+          if (!renewed) return void clearInterval(timer)
+          code = renewed
           issuedAt = Date.now()
         }
-        print(code)
+        print()
       } catch (error) {
         log.warn('could not repeat the owner link', { error })
+      } finally {
+        inFlight = false
       }
     })()
   }, repeatMs)
   timer.unref()
+  return () => clearInterval(timer)
 }
 
-function printOwnerLinkBlock(url: string, code: string, repeatMs: number): void {
+function printOwnerLinkBlock(url: string, code: string, expires: number, repeatMs: number): void {
   const marker = '=================== SHADE: CREATE THE OWNER ACCOUNT ==================='
   logHereOnly('')
   logHereOnly(marker)
   logHereOnly(`No team member yet. Open ${url} and enter this code to create the owner account: ${code}`)
-  logHereOnly(`The code works once, for an hour. This message repeats every ${Math.round(repeatMs / 60_000)} minutes until the owner exists.`)
+  logHereOnly(`The code works once, until ${new Date(expires).toISOString().slice(11, 16)} UTC. This message repeats every ${Math.round(repeatMs / 60_000)} minutes until the owner exists.`)
   logHereOnly(marker)
   logHereOnly('')
 }

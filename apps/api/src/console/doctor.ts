@@ -66,8 +66,8 @@ export interface DoctorDeps {
   backupTargetSources?: readonly BackupTargetSource[]
   /** Why the backup target file could not be used (`readEnvFiles` with `backupTarget: 'report'`); null when it could. */
   backupTargetProblem?: string | null
-  /** The status of a browser's preflight (OPTIONS) at `url`; throws with why when nothing answers. */
-  askOutside?: (url: string) => Promise<number>
+  /** A browser's preflight (OPTIONS) at `url`: the status and whether `access-control-allow-methods` came back; throws with why when nothing answers. */
+  askOutside?: (url: string) => Promise<{ status: number, allowsMethods: boolean }>
   /** What the proxy's checks reach it with (`--proxy`). */
   proxyProbes?: ProxyProbes
   out: (line: string) => void
@@ -245,7 +245,7 @@ function isLocalHost(hostname: string): boolean {
 
 /**
  * The account API answers on the address visitors use (SHADE_ACCOUNT_URL, else SHADE_API_URL): a browser's preflight for
- * the account session, which only the public role answers and no database is read for. A 404 means the proxy sends
+ * the account session, which only the public role answers (204, with the methods it allows) and no database is read for. A 404 means the proxy sends
  * the account API to a container that does not serve it (the admin), or on without its prefix. Skipped, with a note,
  * when no address is set or it is this machine's own.
  */
@@ -256,18 +256,20 @@ export async function outsideRouteCheck(env: NodeJS.ProcessEnv, ask: NonNullable
   try {
     host = new URL(address).hostname
   } catch {
-    return check(name, 'ok', 'Not tried: SHADE_API_URL is not set, so there is no public address to ask.')
+    return check(name, 'ok', 'Not tried: no usable address in SHADE_ACCOUNT_URL or SHADE_API_URL.')
   }
   if (isLocalHost(host)) return check(name, 'ok', `Not tried: ${address} is this machine's own address, not a public one.`)
   const url = `${address}${ACCOUNT_API_PREFIX}/session`
-  let status: number
+  let answer: { status: number, allowsMethods: boolean }
   try {
-    status = await ask(url)
+    answer = await ask(url)
   } catch (error) {
     return check(name, 'warning', `Could not reach ${url}: ${error instanceof Error ? error.message : String(error)}. Visitors' forms and sign-in need it to answer; from inside the server it may only be that the address does not resolve there.`)
   }
+  const { status } = answer
   if (status === 404) return check(name, 'failed', `${url} answers 404: the proxy sends ${ACCOUNT_API_PREFIX} to the admin container, which does not serve it, or strips the prefix on the way to the admin. Send ${ACCOUNT_API_PREFIX}/* to the public container, with its prefix kept.`)
   if (status >= 500) return check(name, 'warning', `${url} answers ${status}: SHADE is starting, in maintenance or not ready, or the proxy has no healthy container to send it to. Try again in a moment.`)
+  if (status !== 204 || !answer.allowsMethods) return check(name, 'warning', `${url} answered ${status}, not as SHADE's account API does (a redirect, an access gate or another server).`)
   return check(name, 'ok', `${ACCOUNT_API_PREFIX} answers on ${address}.`)
 }
 
@@ -381,10 +383,10 @@ export async function sampleSealedValues(db: Database): Promise<string[]> {
 }
 
 /** One preflight at `url`, redirects not followed, bounded in time. */
-async function askOutside(url: string): Promise<number> {
+async function askOutside(url: string): Promise<{ status: number, allowsMethods: boolean }> {
   const response = await fetch(url, { method: 'OPTIONS', headers: { 'access-control-request-method': 'GET' }, redirect: 'manual', signal: AbortSignal.timeout(OUTSIDE_TIMEOUT_MS) })
   await response.body?.cancel()
-  return response.status
+  return { status: response.status, allowsMethods: response.headers.has('access-control-allow-methods') }
 }
 
 async function main(argv: string[]): Promise<number> {

@@ -68,6 +68,15 @@ describe('the account prefix a proxy took off', () => {
     expect(await answered('admin', '/session', { 'x-forwarded-prefix': '/api/v1/account' })).toBe(false)
   })
 
+  it('matches its own paths exactly, not by their first letters', () => {
+    expect(restoredPath('/healthdesk/x', null)).toBe('/api/v1/account/healthdesk/x')
+    expect(restoredPath('/health/live/more', null)).toBe('/api/v1/account/health/live/more')
+    expect(restoredPath('/health', null)).toBe('/health')
+    expect(restoredPath('/health/live', null)).toBe('/health/live')
+    expect(restoredPath('/apiary', null)).toBe('/api/v1/account/apiary')
+    expect(restoredPath('/uploads/x.png', null)).toBe('/api/v1/account/uploads/x.png')
+  })
+
   it('ignores another declared prefix', () => {
     expect(restoredPath('/session', '/something')).toBe('/session')
     expect(restoredPath('/session', null)).toBe('/api/v1/account/session')
