@@ -209,13 +209,13 @@ const kvCtx = as('queue-probe')
 const kvKeys = Math.round(900 * scale)
 for (let n = 0; n < kvKeys; n++) await pluginKv(kvCtx).set(`seed/${n}`, { n })
 let kvWrites = 0
-await measure(COUNT, `A kv write that checks room (${kvKeys} keys)`, only(() => pluginKv(kvCtx).set(`perf/${++kvWrites}`, { n: kvWrites })))
+await measure(COUNT, 'A kv write that checks room', only(() => pluginKv(kvCtx).set(`perf/${++kvWrites}`, { n: kvWrites })), { note: `${kvKeys} keys` })
 const filesCtx = as('files-probe')
 const fileBytes = new Uint8Array(5_000)
 const fileCount = Math.round(100 * scale)
 for (let n = 0; n < fileCount; n++) await pluginFiles(filesCtx).put(`seed/${n}.pdf`, fileBytes, { contentType: 'application/pdf' })
 let fileWrites = 0
-await measure(COUNT, `A file upload under a quota (${fileCount} files)`, only(() => pluginFiles(filesCtx).put(`perf/${++fileWrites}.pdf`, fileBytes, { contentType: 'application/pdf' })))
+await measure(COUNT, 'A file upload under a quota', only(() => pluginFiles(filesCtx).put(`perf/${++fileWrites}.pdf`, fileBytes, { contentType: 'application/pdf' })), { note: `${fileCount} files` })
 await measure(COUNT, 'The Usage page', http('GET', '/api/settings/usage', adminHeaders))
 await measure(COUNT, 'The Usage numbers in process (getUsage)', only(() => getUsage(seedCtx)))
 
@@ -309,11 +309,14 @@ const bulk: Sample = { per: recipients.length, area: ML, item: `A send to ${reci
 for (let run = 0; run < 2; run++) {
   const from = await mark()
   const started = performance.now()
-  for (const to of recipients) await sendBulkEmail(mailer, { list: 'nieuws-1', to, subject: 'Nieuws', text: 'Het nieuws van deze maand.', unsubscribeUrl: 'https://example.org/afmelden' })
+  for (const to of recipients) {
+    const answer = await sendBulkEmail(mailer, { list: 'nieuws-1', to, subject: 'Nieuws', text: 'Het nieuws van deze maand.', unsubscribeUrl: 'https://example.org/afmelden' })
+    if (!answer.sent) throw new Error(`The bulk send to ${to} was not sent: ${answer.reason}`)
+  }
   const ms = performance.now() - started
   bulk.runs.push({ ms: Math.round(ms * 10) / 10, from, to: await mark() })
 }
-bulk.note = `${recipients.length} messages per run; per message = statements / ${recipients.length}`
+bulk.note = `${recipients.length} messages sent per run, all to confirmed subscribers`
 samples.push(bulk)
 await measure(ML, 'The Lists screen (listBulkLists)', only(() => listBulkLists(seedCtx)))
 

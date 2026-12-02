@@ -201,7 +201,7 @@ export async function seedInstance(name: string, scale: number): Promise<Instanc
     await raw(`insert into contacts (email, confirmed_at, language) select 'lijst-' || n || '@voorbeeld.test', now(), 'nl' from generate_series(1, ${CONTACTS * 5}) n`)
     await raw(`insert into mailing_list_subscriptions (plugin, list, contact_id, status, consent_text, source, requested_at, confirmed_at, unsubscribe_token)
       select 'commerce', 'nieuws-' || ((n - 1) / ${CONTACTS} + 1), c.id, 'confirmed', 'Ja, stuur mij het nieuws', 'form', now(), now(), md5(c.email) || md5(c.id::text)
-      from (select id, email, row_number() over (order by email) n from contacts where email like 'lijst-%') c`)
+      from (select id, email, row_number() over (order by split_part(split_part(email, '@', 1), '-', 2)::int) n from contacts where email like 'lijst-%') c`)
 
     // Events over the last 28 days (the default period is 7), audit rows over 800 days (730), deliveries over 45 (30).
     await raw(`insert into events (name, source, subject_type, subject_id, at, data)

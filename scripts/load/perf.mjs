@@ -82,7 +82,7 @@ need(sh([
 const started = Math.floor(Date.now() / 1000) - 5
 for (const scale of scales) {
   console.error(`\n[perf] measuring the instance at scale ${scale}`)
-  need(sh('node scripts/load/perf-run.ts 2>&1 | grep "^\\[perf\\]" >&2', { SCALE: String(scale), OUT: '/out' }), `The measurements at scale ${scale}`)
+  need(sh('node scripts/load/perf-run.ts 2>&1 | grep "^\\[perf\\]" >&2', { SCALE: String(scale), OUT: '/out', ...(process.env.RUNS ? { RUNS: process.env.RUNS } : {}) }), `The measurements at scale ${scale}`)
 }
 if (withLoad) need(sh('node scripts/load/perf-load.ts 2>&1 | grep "^\\[perf\\]\\|rror" >&2', { OUT: '/out' }), 'The load run')
 
@@ -118,7 +118,11 @@ for (const scale of scales) {
   const file = join(results, `${name}.json`)
   if (!existsSync(file)) continue
   const data = JSON.parse(readFileSync(file, 'utf8'))
-  byScale.set(scale, new Map(data.samples.map(sample => [`${sample.area}\u0000${sample.item}`, { ...sample, ms: median(sample.runs.map(item => item.ms)) / (sample.per ?? 1), queries: median(sample.runs.map(item => queriesOf(name, item)).filter(value => value !== null)) / (sample.per ?? 1), counts: data.counts }])))
+  // The instance's own polling (about 0.8 statements a second) lands in every window: counted net of the idle rate times the call's duration.
+  const idle = data.samples.find(sample => sample.area === 'Idle')
+  const idleRate = idle ? median(idle.runs.map(item => (queriesOf(name, item) ?? 0) / (item.ms / 1000))) : 0
+  const net = (item, sample) => Math.max(0, (queriesOf(name, item) ?? Number.NaN) - (sample.area === 'Idle' ? 0 : idleRate * item.ms / 1000))
+  byScale.set(scale, new Map(data.samples.map(sample => [`${sample.area}\u0000${sample.item}`, { ...sample, ms: median(sample.runs.map(item => item.ms)) / (sample.per ?? 1), queries: median(sample.runs.map(item => net(item, sample)).filter(value => !Number.isNaN(value))) / (sample.per ?? 1), counts: data.counts }])))
 }
 
 /** The labels (plan thresholds): slow over 200 ms at full size; grows when more than 3 times slower at full than at a tenth (and over 20 ms, below which the clock decides); fine under 50 ms. */

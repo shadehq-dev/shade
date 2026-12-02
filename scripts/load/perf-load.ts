@@ -57,6 +57,26 @@ async function k6(script: string, env: Record<string, string>, pid: number | nul
 
 const result: Record<string, unknown> = { vus: Number(VUS), duration: DURATION }
 
+// The seed leaves a backlog that no worker ran (queued mail, address follows): one container works it off first, so the
+// readings below are those of an instance at rest. Settled = the database's transactions barely move for two 5-second looks.
+{
+  const { child } = await startApi(info, PORT, 'all', { SHADE_PROXY_SECRET: PROXY_SECRET })
+  const watch = createDb(info.databaseUrl, { max: 1 })
+  const commits = async () => Number((await sqlOn(watch)('select xact_commit from pg_stat_database where datname = current_database()'))[0]!.xact_commit)
+  const drainStarted = Date.now()
+  let quiet = 0
+  let last = await commits()
+  while (quiet < 2 && Date.now() - drainStarted < 300_000) {
+    await sleep(5000)
+    const now = await commits()
+    quiet = now - last <= 12 ? quiet + 1 : 0
+    last = now
+  }
+  console.error(`[perf] backlog drained after ${Math.round((Date.now() - drainStarted) / 1000)} s${quiet < 2 ? ' (gave up: still busy)' : ''}`)
+  await watch.$client.end()
+  await stop(child)
+}
+
 // ── Cold start and memory at rest, per role ───────────────────────────────────────────────────────────────────────────
 const roles: Record<string, { readyMs: number[], restMb: number | null, loadPeakMb: number | null }> = {}
 for (const role of ['all', 'admin', 'public', 'worker']) {
@@ -82,10 +102,13 @@ resetPermissions()
 await registerE2ePlugins((await loadDevPlugins([...PLUGIN_FOLDERS, ...FIXTURE_PLUGINS])).map(({ plugin, dir }) => ({ plugin, dir }) as unknown as E2ePlugin))
 const readCtx: ServiceContext = { db: readDb, actor: { id: owner!.id!, role: 'admin', name: 'Perf' }, via: 'cli', files: createLocalFiles({ root: '/work/uploads', publicBaseUrl: `${info.apiUrl}/uploads` }), rebuild: { request: () => {}, flush: async () => {} }, log, trace, vault: createVault(info.appSecret, 'shade:plugin-settings'), previews: createPreviewTokens(info.appSecret) }
 const readToken = (await createApiToken(readCtx, { name: 'Perf read', kind: 'read' })).raw
+// Posts the content API and the read model can answer for: published ones that kept their slug (the timed address follows renamed some, and every tenth post is a draft: seed.ts).
+const published = (await sqlOn(readDb)('select slug from website_posts where status = \'published\' and slug ~ \'^bericht-[0-9]+$\' order by slug')).map(row => row.slug!)
+const spread = (count: number) => Array.from({ length: count }, (_, n) => published[Math.floor(n * published.length / count)]!)
 await readDb.$client.end()
 
 // ── Load ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const content = { BASE_URL: `http://127.0.0.1:${PORT}`, TOKEN: readToken, COLLECTION: 'website-posts', SLUGS: Array.from({ length: 50 }, (_, n) => `bericht-${n * 17 + 1}`).join(',') }
+const content = { BASE_URL: `http://127.0.0.1:${PORT}`, TOKEN: readToken, COLLECTION: 'website-posts', SLUGS: spread(50).join(',') }
 const loads: Record<string, unknown> = {}
 for (const role of ['all', 'public', 'admin']) {
   const { child } = await startApi(info, PORT, role, { SHADE_PROXY_SECRET: PROXY_SECRET })
@@ -94,8 +117,8 @@ for (const role of ['all', 'public', 'admin']) {
   roles[role]!.loadPeakMb = peakMb
   console.error(`[perf] content API on ${role}: peak ${peakMb} MB`)
   if (role === 'all') {
-    const page = await k6('site-page.js', { ...content, READ_MODEL: '/api/v1/content/website/pages/by-slug', PAGES: ',over-ons,berichten/bericht-1,berichten/bericht-250,berichten/bericht-1200,berichten/bericht-4000,berichten/bericht-7777,berichten/bericht-9001' }, child.pid!)
-    loads['site page (website read model, 8 pages)'] = page
+    const page = await k6('site-page.js', { ...content, READ_MODEL: '/api/v1/content/website/pages/by-slug', PAGES: `,${spread(5).map(slug => `berichten/${slug}`).join(',')}` }, child.pid!)
+    loads['site page (website read model, home and 5 posts)'] = page
     // Sign-in: 60 team members with one password, and the proxy secret so each virtual user is its own address.
     const db = createDb(info.databaseUrl, { max: 2 })
     const ctx: ServiceContext = { db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Perf' }, via: 'cli', files: createLocalFiles({ root: '/work/uploads', publicBaseUrl: `${info.apiUrl}/uploads` }), rebuild: { request: () => {}, flush: async () => {} }, log, trace, vault: createVault(info.appSecret, 'shade:plugin-settings'), previews: createPreviewTokens(info.appSecret) }
