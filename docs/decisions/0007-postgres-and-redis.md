@@ -93,7 +93,9 @@ one could not be replaced.
    holds SHADE's own data, the database and the local media. A client's service run by shade-programs keeps its data in
    volumes the operator's volume backups cover; its personal data is covered by the erasures an admin redoes after a
    restore ([0006](0006-programs-and-shade-desk.md) point 2.8).
-   1. **Off until the operator gives a target**, an S3 bucket. Then the worker takes one daily (03:00 by default, in the
+   1. **Off until the operator gives a target**, an S3 bucket, with its keys: once with a console command into the
+      instance's backup volume, so the public container never holds them ([0004](0004-an-instance.md) point 17), or
+      in the environment, which wins. Then the worker takes one daily (03:00 by default, in the
       site's time zone) as the system actor ([0010](0010-permissions.md) point 16), once per instance on a lease; missed
       times make one backup. An admin changes the schedule and how many are kept, audited; the environment gives the
       defaults. An incomplete or invalid setting is refused at start.

@@ -42,7 +42,7 @@ export async function readFirstLine(input: NodeJS.ReadableStream): Promise<strin
 }
 
 /** Reads one line from the terminal without echoing it. */
-function readHidden(prompt: string): Promise<string> {
+export function readHidden(prompt: string): Promise<string> {
   const stdin = process.stdin
   process.stderr.write(prompt)
   stdin.setRawMode(true)

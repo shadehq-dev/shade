@@ -1,5 +1,6 @@
 import { confirmKeptSecretsCopy, getBackupOverview, listDownloadableBackups, requestBackupNow, updateBackupSettings, type BackupEnvironment } from '@shadestack/core/services'
 import { UpdateBackupSettingsInput } from '@shadestack/core/schema'
+import { backupTargetOrigin, backupTargetSources } from '../../backup-target.ts'
 import { restoreSourceFor } from '../../bootstrap/backups.ts'
 import type { Config } from '../../config.ts'
 import { keptSecretsFingerprint } from '../../instance-secrets.ts'
@@ -7,11 +8,17 @@ import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
 
 /** What this container knows of the instance's backups, for the admin's card (routes/api.ts: /api/backups; decision 0007 point 9). */
-const environmentOf = (config: Config): BackupEnvironment => ({
-  enabled: config.backups !== null,
-  rehearsalEnabled: Boolean(config.backups?.rehearsalDatabaseUrl),
-  defaults: { cron: config.SHADE_BACKUP_CRON, keep: { daily: config.SHADE_BACKUP_KEEP_DAILY, weekly: config.SHADE_BACKUP_KEEP_WEEKLY, monthly: config.SHADE_BACKUP_KEEP_MONTHLY } }
-})
+const environmentOf = (config: Config): BackupEnvironment => {
+  // Where it is set, as this container read it at its start (backup-target.ts); never a key. A config given without
+  // reading the env files (tests) has it all from the environment.
+  const source = backupTargetOrigin(backupTargetSources()) ?? 'environment'
+  return {
+    enabled: config.backups !== null,
+    target: config.backups ? { url: config.SHADE_BACKUP_URL, endpoint: config.SHADE_BACKUP_S3_ENDPOINT || null, source } : null,
+    rehearsalEnabled: Boolean(config.backups?.rehearsalDatabaseUrl),
+    defaults: { cron: config.SHADE_BACKUP_CRON, keep: { daily: config.SHADE_BACKUP_KEEP_DAILY, weekly: config.SHADE_BACKUP_KEEP_WEEKLY, monthly: config.SHADE_BACKUP_KEEP_MONTHLY } }
+  }
+}
 
 export const show = async (c: Ctx) => c.json(await getBackupOverview(c.var.ctx, environmentOf(c.var.runtime.config)))
 export const update = async (c: Ctx) => c.json(await updateBackupSettings(c.var.ctx, await body(c, UpdateBackupSettingsInput), environmentOf(c.var.runtime.config)))

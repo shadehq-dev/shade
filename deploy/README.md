@@ -26,6 +26,12 @@ explain their settings in their opening comments; the API's side is in [`apps/ap
   `SHADE_BACKUP_REHEARSAL_DATABASE_URL` keeps the template's address unless set.
 - The owner confirms a kept copy of `APP_SECRET` and `SHADE_BACKUP_KEY` (`POST /api/backups/kept-copy`, admins in person,
   audited; `shade/features/backups/server/kept-secrets.ts`). The doctor's `kept-copy` check warns until then.
+- Where backups go and the bucket's keys are in `secrets-backup` too, in `backup-target.json`, once an operator runs
+  `node console/backup-target.mjs set` in the admin container (`apps/api/src/backup-target.ts`): so the admin mounts
+  that volume writable, and every other container reads it. The public role reads no `SHADE_BACKUP_*` at all, so on
+  Coolify, which gives every container every variable, `public` starts with none of them and never holds the bucket's
+  keys. The template leaves `SHADE_BACKUP_S3_REGION` and `SHADE_BACKUP_S3_FORCE_PATH_STYLE` empty unless set, so their
+  defaults never shadow the file.
 - The server profile (`deploy/server/`, `shade install`) keeps writing its own secret files on the host instead.
 
 ## The owner's account on the first visit (decision 0004 point 18)

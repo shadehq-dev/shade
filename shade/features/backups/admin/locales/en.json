@@ -1,14 +1,23 @@
 {
   "backups": {
     "title": "Backups",
-    "description": "SHADE takes an encrypted backup of the database and the media to a bucket you own, and every week restores the latest one into a scratch database to check that it works. The bucket, its keys and the encryption key are set in the environment.",
+    "description": "SHADE takes an encrypted backup of the database and the media to a bucket you own, and every week restores the latest one into a scratch database to check that it works. The bucket, its keys and the encryption key are set on the server, never here.",
     "off": {
       "title": "Built-in backups are off",
-      "description": "Set SHADE_BACKUP_URL, SHADE_BACKUP_KEY and the bucket's keys on the worker to switch them on. Your own backups of the database stay as they are."
+      "description": "Set the bucket and its keys on the server with node console/backup-target.mjs set in the admin container, or SHADE_BACKUP_URL and the bucket's keys in the environment of the admin and the worker. Your own backups of the database stay as they are."
     },
     "lastGoodBackup": "Last good backup",
     "lastGoodRehearsal": "Last good restore rehearsal",
     "rehearsalOff": "Not set up (no scratch database)",
+    "target": {
+      "label": "Where backups go",
+      "at": "{url} at {endpoint}",
+      "sources": {
+        "file": "Set on the server with the backup-target command, in the backup secrets volume. The public container never holds it.",
+        "environment": "Set in the environment of the admin and the worker.",
+        "both": "Set with the backup-target command, and partly in the environment, which wins over it."
+      }
+    },
     "never": "Never",
     "lastBackupFailed": "The last backup failed ({date})",
     "lastRehearsalFailed": "The last restore rehearsal failed ({date})",

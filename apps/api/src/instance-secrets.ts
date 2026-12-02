@@ -90,10 +90,10 @@ export function readSecretFile(dir: string, secret: InstanceSecret): string | nu
 }
 
 /** The start of a file's name while it is written aside, before it is linked in. */
-const ASIDE = '.aside.'
+export const ASIDE = '.aside.'
 
 /** Writes a folder's entries to disk, so a power cut cannot leave a link to a file never written. Windows cannot open a folder to sync it. */
-function syncFolder(folder: string): void {
+export function syncFolder(folder: string): void {
   if (process.platform === 'win32') return
   const fd = openSync(folder, 'r')
   try {

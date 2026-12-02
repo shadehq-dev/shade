@@ -1,14 +1,23 @@
 {
   "backups": {
     "title": "Back-ups",
-    "description": "SHADE maakt een versleutelde back-up van de database en de media naar een bucket van jou, en zet elke week de laatste terug in een proefdatabase om te controleren dat hij werkt. De bucket, de sleutels en de versleutelingssleutel stel je in de omgeving in.",
+    "description": "SHADE maakt een versleutelde back-up van de database en de media naar een bucket van jou, en zet elke week de laatste terug in een proefdatabase om te controleren dat hij werkt. De bucket, de sleutels en de versleutelingssleutel stel je op de server in, nooit hier.",
     "off": {
       "title": "Ingebouwde back-ups staan uit",
-      "description": "Stel SHADE_BACKUP_URL, SHADE_BACKUP_KEY en de sleutels van de bucket in op de worker om ze aan te zetten. Je eigen back-ups van de database blijven zoals ze zijn."
+      "description": "Stel de bucket en de sleutels op de server in met node console/backup-target.mjs set in de admin-container, of SHADE_BACKUP_URL en de sleutels van de bucket in de omgeving van de admin en de worker. Je eigen back-ups van de database blijven zoals ze zijn."
     },
     "lastGoodBackup": "Laatste goede back-up",
     "lastGoodRehearsal": "Laatste goede herstelproef",
     "rehearsalOff": "Niet ingesteld (geen proefdatabase)",
+    "target": {
+      "label": "Waar back-ups heen gaan",
+      "at": "{url} via {endpoint}",
+      "sources": {
+        "file": "Op de server ingesteld met het backup-target-commando, in het volume met de back-upgeheimen. De publieke container heeft het nooit.",
+        "environment": "Ingesteld in de omgeving van de admin en de worker.",
+        "both": "Ingesteld met het backup-target-commando, en deels in de omgeving, die voorgaat."
+      }
+    },
     "never": "Nooit",
     "lastBackupFailed": "De laatste back-up is mislukt ({date})",
     "lastRehearsalFailed": "De laatste herstelproef is mislukt ({date})",

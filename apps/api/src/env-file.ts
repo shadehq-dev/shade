@@ -3,7 +3,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
-import { readOrCreateSecretFile, readSecretFile, rememberSecretSources, resolveSecrets } from './instance-secrets.ts'
+import { readBackupTargetFile, rememberBackupTargetSources, resolveBackupTarget } from './backup-target.ts'
+import { readOrCreateSecretFile, readSecretFile, rememberSecretSources, resolveSecrets, roleOf } from './instance-secrets.ts'
 
 /*
  * Where the API's variables come from, before config.ts parses them (the first wins):
@@ -12,7 +13,9 @@ import { readOrCreateSecretFile, readSecretFile, rememberSecretSources, resolveS
  *    content/1.getting-started/3.self-hosting.md). Read in production too, and checked first: it must exist, and on
  *    Linux and macOS no one but its owner and group may read it, and no one but its owner change it;
  * 3. in development only, the repository's `.env`;
- * 4. SHADE_SECRETS_DIR: the instance's secrets, generated there on its first start (instance-secrets.ts).
+ * 4. SHADE_SECRETS_DIR: the instance's secrets, generated there on its first start (instance-secrets.ts), and the backup
+ *    target with the bucket's keys where an operator set them there (backup-target.ts), on the admin and the worker.
+ * The public role then drops every `SHADE_BACKUP_*`: it takes no backups and holds none of their settings.
  * config.ts then refuses an env file inside a folder SHADE serves (`servedFolderProblem`).
  */
 
@@ -48,6 +51,11 @@ function fill(env: NodeJS.ProcessEnv, text: string): void {
 export interface ReadEnvOptions {
   /** Generates the secrets SHADE_SECRETS_DIR lacks (the default); false only reads them, as the doctor does. */
   generate?: boolean
+  /**
+   * 'report' goes on without a backup target file that cannot be used and remembers why (`backupTargetProblem`), for the
+   * commands that report or replace it (doctor, backup-target); the default stops the start.
+   */
+  backupTarget?: 'refuse' | 'report'
 }
 
 /**
@@ -77,6 +85,18 @@ export function readEnvFiles(env: NodeJS.ProcessEnv = process.env, options: Read
     } catch (error) {
       return (error as Error).message
     }
+  }
+  if (roleOf(env) === 'public') {
+    // Emptied rather than removed: an empty value is unset everywhere the API reads it (config.ts: `unsetEmpty`).
+    for (const name of Object.keys(env)) if (name.startsWith('SHADE_BACKUP_')) env[name] = ''
+    rememberBackupTargetSources([])
+    return null
+  }
+  try {
+    rememberBackupTargetSources(resolveBackupTarget(env, dir ? readBackupTargetFile(dir) : null))
+  } catch (error) {
+    if (options.backupTarget !== 'report') return (error as Error).message
+    rememberBackupTargetSources(resolveBackupTarget(env, null), (error as Error).message)
   }
   return null
 }

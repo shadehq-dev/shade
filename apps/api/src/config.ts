@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type TeamOidcOptions, type TeamOidcProvider, type TeamOidcProviderId, type TrustedPluginKey } from '@shadestack/core/services'
 import { devPluginFolders, devPluginsRefusal } from '@shadestack/core/plugins'
 import * as z from 'zod'
+import { withoutBackupSettings } from './backup-target.ts'
 import { servedFolderProblem } from './env-file.ts'
 import { securityContacts } from './http/security-txt.ts'
 
@@ -177,7 +178,7 @@ const Env = z.object({
    * Backups (decision 0007 point 9): off until the operator gives a target. The worker takes one on the cron, encrypts it with
    * SHADE_BACKUP_KEY (not APP_SECRET) and sends it to the bucket: the database, and the local media volume.
    */
-  SHADE_BACKUP_URL: z.string().default('').describe('Where backups go: `s3://<bucket>` or `s3://<bucket>/<prefix>`. Empty: no built-in backups.'),
+  SHADE_BACKUP_URL: z.string().default('').describe('Where backups go: `s3://<bucket>` or `s3://<bucket>/<prefix>`. Empty: no built-in backups, unless `node console/backup-target.mjs set` put a target in SHADE_SECRETS_DIR (backup/backup-target.json), read with the bucket\'s keys where these variables are not set. The public role ignores every SHADE_BACKUP_* variable.'),
   SHADE_BACKUP_KEY: z.string().default('').describe('The key backups are encrypted with: 32 random bytes in base64 (`openssl rand -base64 32`). Generated on the first start with SHADE_SECRETS_DIR when not set, before any backup target is. Keep a copy apart from the server, never in the bucket: without it no backup can be restored.'),
   SHADE_BACKUP_S3_REGION: z.string().default('auto').describe('The backup bucket\'s region, as STORAGE_S3_REGION.'),
   SHADE_BACKUP_S3_ENDPOINT: z.string().default('').describe('The bucket\'s address for a service other than AWS (Scaleway, Hetzner, R2, RustFS).'),
@@ -728,7 +729,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
 /** The environment parsed as `loadConfig` does, or every problem it would refuse to start for (`doctor`), never exiting. */
 export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Config } | { problems: string[] } {
-  const parsed = Env.safeParse(unsetEmpty(env))
+  // The public role takes no backups and reads none of their settings, whatever its host gives it (Coolify gives every
+  // container every variable): it neither needs SHADE_BACKUP_KEY nor holds the bucket's keys.
+  const parsed = Env.safeParse(unsetEmpty(env.SHADE_API_ROLE === 'public' ? withoutBackupSettings(env) : env))
   if (!parsed.success) return { problems: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`) }
   const value = parsed.data
   const devPlugins = devPluginFolders(value.SHADE_DEV_PLUGINS, fileURLToPath(new URL('../../../', import.meta.url)))
