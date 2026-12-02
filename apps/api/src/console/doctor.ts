@@ -1,7 +1,7 @@
 /**
  * Checks what an instance needs to run and prints one report (decision 0007 point 13): the environment, which of its
  * secrets were generated and which set (decision 0004 point 17), the passwords in its connection URLs, Redis, the stored sealed values against APP_SECRET and APP_SECRET_PREVIOUS, the backup key,
- * core's migrations the database lacks and the last upgrade it recorded. It reads only: nothing is written, sealed
+ * where the backup target and its keys come from (the backup secrets folder or the environment), core's migrations the database lacks and the last upgrade it recorded. It reads only: nothing is written, sealed
  * again, migrated or stored.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/doctor.mjs`), with the API's
@@ -25,9 +25,11 @@ import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/ta
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
 import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
-import { keptSecretsFingerprint, secretSources, type SecretSource } from '../instance-secrets.ts'
+import { backupTargetOrigin, backupTargetProblem, backupTargetSources, resolveBackupTarget, type BackupTargetOrigin, type BackupTargetSource } from '../backup-target.ts'
+import { keptSecretsFingerprint, roleOf, secretSources, type SecretSource } from '../instance-secrets.ts'
 import { hideSecrets, secretsOf, urlsWithPasswords } from './secrets.ts'
 import { checkDatabase, checkRedis } from '../bootstrap/start.ts'
+import { ACCOUNT_API_PREFIX } from '../routes/account.ts'
 import { createRedisPorts } from '../redis/driver.ts'
 import { clockCheck, networkProbes, parseProxy, proxyChecks, type ProxyProbes } from '../deploy/proxy-checks.ts'
 
@@ -35,6 +37,8 @@ const USAGE = 'usage: doctor [--json] [--proxy <host:port>] [--host-clock synced
 
 /** How long Redis has to answer. */
 const REDIS_TIMEOUT_MS = 3000
+/** How long the public address has to answer. */
+const OUTSIDE_TIMEOUT_MS = 5000
 /** How many rows of each store of sealed values are tried. */
 export const SEALED_SAMPLE_ROWS = 20
 /** The vault's purpose, as the API's (bootstrap/runtime.ts). */
@@ -58,6 +62,12 @@ export interface DoctorDeps {
   databaseState: (url: string) => Promise<DatabaseState>
   /** Where the instance's secrets came from (`readEnvFiles`, which the doctor runs without generating any); none without SHADE_SECRETS_DIR. */
   secretSources?: readonly SecretSource[]
+  /** Where the backup target came from, by variable (`readEnvFiles`); none given, the environment. */
+  backupTargetSources?: readonly BackupTargetSource[]
+  /** Why the backup target file could not be used (`readEnvFiles` with `backupTarget: 'report'`); null when it could. */
+  backupTargetProblem?: string | null
+  /** A browser's preflight (OPTIONS) at `url`: the status and whether `access-control-allow-methods` came back; throws with why when nothing answers. */
+  askOutside?: (url: string) => Promise<{ status: number, allowsMethods: boolean }>
   /** What the proxy's checks reach it with (`--proxy`). */
   proxyProbes?: ProxyProbes
   out: (line: string) => void
@@ -191,8 +201,12 @@ export async function sealedValuesCheck(env: NodeJS.ProcessEnv, sample: () => Pr
   return check('sealed-values', 'ok', `APP_SECRET opened ${byCurrent} of ${tried} sealed values tried.`)
 }
 
+/** The public role reads no backup setting: the backup checks say so there. */
+const NOT_IN_PUBLIC = 'Not used in this container: the public role reads no backup settings (run the doctor in the admin container).'
+
 /** The backup key is there and usable when backups are on (SHADE_BACKUP_URL); a warning while they are off. */
 export function backupKeyCheck(env: NodeJS.ProcessEnv): DoctorCheck {
+  if (roleOf(env) === 'public') return check('backup-key', 'ok', NOT_IN_PUBLIC)
   if (!env.SHADE_BACKUP_URL?.trim()) return check('backup-key', 'warning', 'Backups are off: SHADE_BACKUP_URL is not set, so no backups are taken and none needs SHADE_BACKUP_KEY.')
   const key = readBackupKey(env)
   if (!key) return check('backup-key', 'failed', 'Backups are on but SHADE_BACKUP_KEY is not set: set it on the admin and worker containers (openssl rand -base64 32), and keep it apart from the bucket.')
@@ -202,6 +216,61 @@ export function backupKeyCheck(env: NodeJS.ProcessEnv): DoctorCheck {
     return check('backup-key', 'failed', 'SHADE_BACKUP_KEY is not 32 bytes in base64 (openssl rand -base64 32).')
   }
   return check('backup-key', 'ok', 'SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.')
+}
+
+/**
+ * Where the backup target and the bucket's keys come from, by variable: the file in the backup secrets folder
+ * (`node console/backup-target.mjs set`) or the environment, which wins over it. Never a key; the target's address only.
+ * `sources` is what `readEnvFiles` found; none given, every variable set is the environment's. Failed when the file
+ * could not be used (`problem`).
+ */
+export function backupTargetCheck(env: NodeJS.ProcessEnv, sources: readonly BackupTargetSource[] = [], problem: string | null = null): DoctorCheck {
+  if (roleOf(env) === 'public') return check('backup-target', 'ok', NOT_IN_PUBLIC)
+  if (problem) return check('backup-target', 'failed', problem)
+  const found = sources.length ? sources : resolveBackupTarget({ ...env }, null)
+  const origin = backupTargetOrigin(found)
+  if (!origin) return check('backup-target', 'ok', 'No backup target: set one in the admin container with node console/backup-target.mjs set, or SHADE_BACKUP_URL and the bucket\'s keys in the environment.')
+  const names = (from: BackupTargetOrigin) => found.filter(source => source.origin === from).map(source => source.name).join(', ')
+  const parts = [
+    ...origin !== 'environment' ? [`from the backup-target command's file: ${names('file')}`] : [],
+    ...origin !== 'file' ? [`set in the environment${origin === 'both' ? ', which wins over the file' : ''}: ${names('environment')}`] : []
+  ]
+  return check('backup-target', 'ok', `Backups go to ${env.SHADE_BACKUP_URL}; ${parts.join('; ')}.`)
+}
+
+/** A host only this machine reaches: the outside route cannot be tried from here. */
+function isLocalHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '::1' || hostname === '[::1]' || /^127\./.test(hostname)
+}
+
+/**
+ * The account API answers on the address visitors use (SHADE_ACCOUNT_URL, else SHADE_API_URL): a browser's preflight for
+ * the account session, which only the public role answers (204, with the methods it allows) and no database is read for. A 404 means the proxy sends
+ * the account API to a container that does not serve it (the admin), or on without its prefix. Skipped, with a note,
+ * when no address is set or it is this machine's own.
+ */
+export async function outsideRouteCheck(env: NodeJS.ProcessEnv, ask: NonNullable<DoctorDeps['askOutside']>): Promise<DoctorCheck> {
+  const name = 'account-route'
+  const address = (env.SHADE_ACCOUNT_URL?.trim() || env.SHADE_API_URL?.trim() || '').replace(/\/+$/, '')
+  let host: string
+  try {
+    host = new URL(address).hostname
+  } catch {
+    return check(name, 'ok', 'Not tried: no usable address in SHADE_ACCOUNT_URL or SHADE_API_URL.')
+  }
+  if (isLocalHost(host)) return check(name, 'ok', `Not tried: ${address} is this machine's own address, not a public one.`)
+  const url = `${address}${ACCOUNT_API_PREFIX}/session`
+  let answer: { status: number, allowsMethods: boolean }
+  try {
+    answer = await ask(url)
+  } catch (error) {
+    return check(name, 'warning', `Could not reach ${url}: ${error instanceof Error ? error.message : String(error)}. Visitors' forms and sign-in need it to answer; from inside the server it may only be that the address does not resolve there.`)
+  }
+  const { status } = answer
+  if (status === 404) return check(name, 'failed', `${url} answers 404: the proxy sends ${ACCOUNT_API_PREFIX} to the admin container, which does not serve it, or strips the prefix on the way to the admin. Send ${ACCOUNT_API_PREFIX}/* to the public container, with its prefix kept.`)
+  if (status >= 500) return check(name, 'warning', `${url} answers ${status}: SHADE is starting, in maintenance or not ready, or the proxy has no healthy container to send it to. Try again in a moment.`)
+  if (status !== 204 || !answer.allowsMethods) return check(name, 'warning', `${url} answered ${status}, not as SHADE's account API does (a redirect, an access gate or another server).`)
+  return check(name, 'ok', `${ACCOUNT_API_PREFIX} answers on ${address}.`)
 }
 
 /** Core's migrations are all applied; failed with the pending ones and how to apply them. */
@@ -245,7 +314,9 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
     await redisCheck(env, deps.pingRedis),
     await sealedValuesCheck(env, () => databaseUrl ? deps.sampleSealed(databaseUrl) : Promise.reject(new Error('Not tried: DATABASE_URL is not set (see the env check).'))),
     backupKeyCheck(env),
+    backupTargetCheck(env, deps.backupTargetSources, deps.backupTargetProblem ?? null),
     ...await databaseChecks(databaseUrl ? () => deps.databaseState(databaseUrl) : null),
+    await outsideRouteCheck(env, deps.askOutside ?? askOutside),
     ...hostClock ? [clockCheck(hostClock)] : [],
     ...proxy ? await proxyChecks(env, proxy, deps.proxyProbes ?? networkProbes) : []
   ]
@@ -311,12 +382,21 @@ export async function sampleSealedValues(db: Database): Promise<string[]> {
   ]
 }
 
+/** One preflight at `url`, redirects not followed, bounded in time. */
+async function askOutside(url: string): Promise<{ status: number, allowsMethods: boolean }> {
+  const response = await fetch(url, { method: 'OPTIONS', headers: { 'access-control-request-method': 'GET' }, redirect: 'manual', signal: AbortSignal.timeout(OUTSIDE_TIMEOUT_MS) })
+  await response.body?.cancel()
+  return { status: response.status, allowsMethods: response.headers.has('access-control-allow-methods') }
+}
+
 async function main(argv: string[]): Promise<number> {
-  // It reads only: a secret not generated yet is reported, not made.
-  loadEnvFiles(process.env, { generate: false })
+  // It reads only: a secret not generated yet is reported, not made, and so is a backup target file that cannot be used.
+  loadEnvFiles(process.env, { generate: false, backupTarget: 'report' })
   return runDoctor(argv, {
     env: process.env,
     secretSources: secretSources(),
+    backupTargetSources: backupTargetSources(),
+    backupTargetProblem: backupTargetProblem(),
     pingRedis: async (url) => {
       const redis = createRedisPorts(url, { name: 'shade-doctor', onError: () => {} })
       try {

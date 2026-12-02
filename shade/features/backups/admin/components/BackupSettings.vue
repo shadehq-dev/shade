@@ -6,7 +6,8 @@ import type { BackupOverview, BackupRunRow } from '../../shared/backups'
  * restore rehearsal were, the recent runs with how each ended, and the two things an admin sets: when backups run (a cron
  * expression, in the site's time zone) and how many are kept. Saved on its own (PATCH /api/backups, audited). "Back up now" asks
  * the worker for a backup (POST /api/backups/run, audited); it waits while one runs. The bucket, its keys and the encryption
- * key stay in the environment. Shown to admins (`errors.read`); saving and backing up need `settings.update`; downloading a backup
+ * key stay on the server (the backup secrets folder or the environment): the card shows the bucket's address and where it
+ * is set, never a key. Shown to admins (`errors.read`); saving and backing up need `settings.update`; downloading a backup
  * (`BackupDownloads`, decision 0007 point 10) needs `backups.download`.
  */
 const { t } = useI18n()
@@ -121,6 +122,17 @@ const outcomeColor = (run: BackupRunRow) => (run.outcome === 'ok' ? 'success' : 
               <template v-else>
                 {{ data.status.lastGoodRehearsalAt ? formatDate(data.status.lastGoodRehearsalAt) : t('backups.never') }}
               </template>
+            </dd>
+          </div>
+          <div v-if="data.target" class="sm:col-span-2">
+            <dt class="text-sm text-muted">
+              {{ t('backups.target.label') }}
+            </dt>
+            <dd class="font-medium break-all" data-testid="backups-target">
+              {{ data.target.endpoint ? t('backups.target.at', { url: data.target.url, endpoint: data.target.endpoint }) : data.target.url }}
+            </dd>
+            <dd class="text-sm text-muted" data-testid="backups-target-source">
+              {{ t(`backups.target.sources.${data.target.source}`) }}
             </dd>
           </div>
         </dl>

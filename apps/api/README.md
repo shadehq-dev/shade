@@ -54,6 +54,15 @@ webhook signature checks as middleware (`http/middleware/`).
   `APP_SECRET` and `SHADE_BACKUP_KEY` with `POST /api/backups/kept-copy` (admins in person, audited, tied to a hash of
   both: `keptSecretsFingerprint`); the System status (`backups.keptCopy`) and the doctor's `kept-copy` check say whether
   it is confirmed. `generate-secrets` makes them all before Postgres and Redis start (`deploy/README.md`).
+- `backup-target.ts`: where backups go and the bucket's keys, in `backup/backup-target.json` of `SHADE_SECRETS_DIR`
+  (JSON of `SHADE_BACKUP_URL` and `SHADE_BACKUP_S3_*`, nothing else), written whole by `console/backup-target.ts`
+  (`show`, `set`, `clear`; the secret access key asked without echo or read from stdin, the target checked with
+  `readConfig` and by listing the bucket, the change audited as the console with the address only before anything is
+  saved, refused without the audit log but for `--no-audit`, a save that then fails recorded as failed) and read by
+  `env-file.ts` in `admin`, `worker` and `all`, where a variable set in the environment wins over its line. The public
+  role drops every `SHADE_BACKUP_*` (`env-file.ts`, and `readConfig` with `withoutBackupSettings`): it takes no backups
+  and holds none of their settings, whatever its host gives it. The doctor's `backup-target` check and the Backups card
+  say where the target comes from, never a key.
 - `SHADE_API_URL`: where the API answers (payment webhooks, the content API, files, `security.txt`).
 - `SHADE_ADMIN_URL`: where the team opens the admin, and where the links in the team's emails go (resetting a
   password, confirming an address: they open admin screens); defaults to `SHADE_API_URL`. Both without a path. On the
@@ -124,6 +133,9 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
   token, a program's token and the build's `/api/v1/content/plugin-sites` stay on `admin`, as the data API (writes) and
   MCP do. The site's Caddyfiles route `/api/v1/user/*` to it by path (decision 0016). The site's error endpoint
   (`/api/v1/user/errors`, decision 0018) is the one core route this role gained for its own sake.
+  A proxy that strips the account prefix on its way here (Coolify's "strip prefixes", with or without an
+  `X-Forwarded-Prefix` header) is tolerated: this role alone puts `/api/v1/account` back before routing
+  (`src/bootstrap/account-prefix.ts`), leaving the health checks, `security.txt` and `/api/` paths as they are.
 - **`worker`**: serves `/health` and `/health/live` only. `src/bootstrap/worker.ts` starts the kernel's `Scheduler`
   (each due time on one worker, holding a Redis lease), the `ProcessSupervisor` (only here and on `all`; a singleton
   process on a lease, a `per-instance` one on every worker) and the queues (`startQueues`), and writes the heartbeat: a
@@ -234,3 +246,5 @@ Ctrl-C in development is quick), together under the container's stop grace:
 - `apps/api/test/instance-secrets.test.ts` (generated once and reused, a set value wins, containers starting at once,
   leftovers, the files' modes, what each container role loads, the kept copy's hash),
   `apps/api/test/console/generate-secrets.test.ts`, and the doctor's and `env`'s tests.
+- `apps/api/test/backup-target.test.ts` (the file written whole and read back, the environment winning by variable,
+  nothing but the target in it, the public role reading none) and `apps/api/test/console/backup-target.test.ts`.

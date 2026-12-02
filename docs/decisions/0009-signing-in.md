@@ -49,7 +49,9 @@ small core part, because [0002](0002-what-belongs-in-core.md) point 1 keeps scop
        prints.
      - A one-time code proves the visitor runs the server: each admin container that starts with no team member prints
        one in its own log, and nowhere else (not over OTLP, not in the database, the audit or the error log). Redis
-       keeps only its hash, for an hour, and it is taken when used. A restart prints a new one and leaves the earlier
+       keeps only its hash, for an hour, and it is taken when used. The code is printed as a block of its own and again every five
+       minutes until an owner exists, the same code while it works and a new one (with its own expiry time) when under ten
+       minutes remain. A restart prints a new one and leaves the earlier
        ones to their hour, since with several admin containers each prints its own and cancelling on start would
        cancel a sibling's. Someone who can read the server's logs already holds the instance, so the code adds no new
        way in.

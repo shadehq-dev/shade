@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createVault } from '@shadestack/core/services'
-import { backupKeyCheck, envCheck, keptCopyCheck, lastUpgradeCheck, migrationsCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
+import { BACKUP_TARGET_NAMES, type BackupTargetName, type BackupTargetOrigin, type BackupTargetSource } from '../../src/backup-target.ts'
+import { backupKeyCheck, backupTargetCheck, envCheck, keptCopyCheck, lastUpgradeCheck, migrationsCheck, outsideRouteCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
 
 /* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0007 point 13). */
 
@@ -194,6 +195,32 @@ describe('the backup-key check', () => {
   })
 })
 
+describe('the backup-target check', () => {
+  const ON = { ...ENV, SHADE_SECRETS_DIR: '/app/secrets', SHADE_BACKUP_URL: 's3://bucket/shade', SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'the-secret-key' }
+  const from = (origins: Partial<Record<BackupTargetName, BackupTargetOrigin>>): BackupTargetSource[] => BACKUP_TARGET_NAMES.map(name => ({ name, origin: origins[name] ?? 'unset' }))
+
+  it('says the target comes from the file, the environment, or both, by variable and never with a key', () => {
+    const file = backupTargetCheck(ON, from({ SHADE_BACKUP_URL: 'file', SHADE_BACKUP_S3_ACCESS_KEY_ID: 'file', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'file' }))
+    expect(file).toEqual({ name: 'backup-target', status: 'ok', message: `Backups go to s3://bucket/shade; from the backup-target command's file: SHADE_BACKUP_URL, SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY.` })
+    const both = backupTargetCheck(ON, from({ SHADE_BACKUP_URL: 'file', SHADE_BACKUP_S3_ACCESS_KEY_ID: 'environment', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'environment' }))
+    expect(both.message).toContain('set in the environment, which wins over the file: SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY')
+    expect(backupTargetCheck(ON).message).toBe('Backups go to s3://bucket/shade; set in the environment: SHADE_BACKUP_URL, SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY.')
+    for (const each of [file, both]) expect(each.message).not.toContain('the-secret-key')
+  })
+
+  it('tells how to set a target when there is none, and that the public role reads none', () => {
+    expect(backupTargetCheck(ENV)).toMatchObject({ status: 'ok', message: expect.stringContaining('node console/backup-target.mjs set') })
+    expect(backupTargetCheck({ ...ON, SHADE_API_ROLE: 'public' }).message).toContain('the public role reads no backup settings')
+    expect(backupKeyCheck({ ...ENV, SHADE_API_ROLE: 'public' })).toMatchObject({ status: 'ok', message: expect.stringContaining('the public role reads no backup settings') })
+  })
+
+  it('fails with why when the backup target file cannot be used', () => {
+    const problem = 'backup-target.json in SHADE_SECRETS_DIR is not JSON: set the target again with node console/backup-target.mjs set, or remove it with clear'
+    expect(backupTargetCheck(ENV, [], problem)).toEqual({ name: 'backup-target', status: 'failed', message: problem })
+    expect(backupTargetCheck({ ...ENV, SHADE_API_ROLE: 'public' }, [], problem).status).toBe('ok')
+  })
+})
+
 describe('the migrations and last-upgrade checks', () => {
   const upgraded = { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-1' }
 
@@ -216,6 +243,54 @@ describe('the migrations and last-upgrade checks', () => {
     const unread = new Error('connect ECONNREFUSED 127.0.0.1:5432')
     expect(migrationsCheck(unread)).toEqual({ name: 'migrations', status: 'failed', message: 'connect ECONNREFUSED 127.0.0.1:5432' })
     expect(lastUpgradeCheck(unread)).toMatchObject({ status: 'warning' })
+  })
+})
+
+describe('the account route check', () => {
+  const PUBLIC = { SHADE_API_URL: 'https://shade.example.org/' }
+  const asked = (status: number) => {
+    const urls: string[] = []
+    return { urls, ask: async (url: string) => (urls.push(url), { status, allowsMethods: status === 204 }) }
+  }
+
+  it('passes when the account API answers on the public address', async () => {
+    const { ask, urls } = asked(204)
+    expect(await outsideRouteCheck(PUBLIC, ask)).toMatchObject({ name: 'account-route', status: 'ok', message: '/api/v1/account answers on https://shade.example.org.' })
+    expect(urls).toEqual(['https://shade.example.org/api/v1/account/session'])
+  })
+
+  it('asks the address visitors use: SHADE_ACCOUNT_URL before SHADE_API_URL', async () => {
+    const { ask, urls } = asked(204)
+    await outsideRouteCheck({ ...PUBLIC, SHADE_ACCOUNT_URL: 'https://www.example.org' }, ask)
+    expect(urls).toEqual(['https://www.example.org/api/v1/account/session'])
+  })
+
+  it('fails on 404, naming the proxy', async () => {
+    expect(await outsideRouteCheck(PUBLIC, asked(404).ask)).toMatchObject({ status: 'failed', message: expect.stringMatching(/answers 404: the proxy sends \/api\/v1\/account to the admin container.* or strips the prefix/) })
+  })
+
+  it('warns on an answer that is not what the account API sends: a redirect, an access gate, a 204 without the methods', async () => {
+    for (const status of [301, 403]) {
+      expect(await outsideRouteCheck(PUBLIC, asked(status).ask), String(status)).toMatchObject({ status: 'warning', message: `https://shade.example.org/api/v1/account/session answered ${status}, not as SHADE's account API does (a redirect, an access gate or another server).` })
+    }
+    expect(await outsideRouteCheck(PUBLIC, async () => ({ status: 204, allowsMethods: false }))).toMatchObject({ status: 'warning', message: expect.stringContaining('answered 204') })
+  })
+
+  it('warns when the answer is a server error, or nothing answers', async () => {
+    expect(await outsideRouteCheck(PUBLIC, asked(503).ask)).toMatchObject({ status: 'warning', message: expect.stringContaining('answers 503') })
+    const unreachable = await outsideRouteCheck(PUBLIC, async () => {
+      throw new Error('The operation was aborted due to timeout')
+    })
+    expect(unreachable).toMatchObject({ status: 'warning', message: expect.stringContaining('Could not reach https://shade.example.org/api/v1/account/session: The operation was aborted due to timeout') })
+  })
+
+  it('is skipped, with a note, without an address or on a local one', async () => {
+    const { ask, urls } = asked(404)
+    expect(await outsideRouteCheck({}, ask)).toMatchObject({ status: 'ok', message: 'Not tried: no usable address in SHADE_ACCOUNT_URL or SHADE_API_URL.' })
+    for (const url of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000', 'http://shade.localhost']) {
+      expect(await outsideRouteCheck({ SHADE_API_URL: url }, ask), url).toMatchObject({ status: 'ok', message: expect.stringContaining('Not tried') })
+    }
+    expect(urls).toEqual([])
   })
 })
 
@@ -243,11 +318,19 @@ describe('the doctor command', () => {
       'ok       redis: Redis answered.',
       'ok       sealed-values: APP_SECRET opened 2 of 2 sealed values tried.',
       'ok       backup-key: SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.',
+      'ok       backup-target: Backups go to s3://bucket; set in the environment: SHADE_BACKUP_URL, SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY.',
       'ok       migrations: Core\'s migrations are applied.',
       'ok       last-upgrade: SHADE 0.1.0, recorded 2026-11-20T09:30:00.000Z by admin@web-1.',
       'ok       kept-copy: The owner confirmed on 2026-11-21T10:00:00.000Z that a copy of APP_SECRET and SHADE_BACKUP_KEY is kept apart from this server.',
+      'ok       account-route: Not tried: no usable address in SHADE_ACCOUNT_URL or SHADE_API_URL.',
       'Every check passed.'
     ])
+  })
+
+  it('fails when the proxy sends the account API to the admin', async () => {
+    const run = deps({ env: { ...ENV, SHADE_API_URL: 'https://www.example.org' }, askOutside: async () => ({ status: 404, allowsMethods: false }) })
+    expect(await runDoctor([], run.real)).toBe(1)
+    expect(run.out.find(line => line.includes(' account-route: '))).toMatch(/^failed {3}account-route: https:\/\/www\.example\.org\/api\/v1\/account\/session answers 404/)
   })
 
   it('exits with 0 on warnings alone, and 1 when a check failed', async () => {
@@ -271,7 +354,7 @@ describe('the doctor command', () => {
     expect(run.out).toHaveLength(1)
     const report = JSON.parse(run.out[0]!)
     expect(report.ok).toBe(true)
-    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'migrations ok', 'last-upgrade ok', 'kept-copy ok'])
+    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'backup-target ok', 'migrations ok', 'last-upgrade ok', 'kept-copy ok', 'account-route ok'])
     expect(Object.keys(report.checks[0])).toEqual(['name', 'status', 'message'])
   })
 

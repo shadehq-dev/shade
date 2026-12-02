@@ -170,15 +170,16 @@ services:
       SHADE_PROGRAMS_TOKEN: ${SHADE_PROGRAMS_TOKEN:-}
       MIGRATE_ON_START: 'true'
       STORAGE_DRIVER: local
-      # Built-in backups (decision 0007 point 9): off until SHADE_BACKUP_URL is set. No restore rehearsal: there is
-      # no scratch database (see the top of this file).
+      # Built-in backups (decision 0007 point 9): off until there is a target, set as in compose.yml (the backup-target
+      # command, or SHADE_BACKUP_URL and the bucket's keys here). No restore rehearsal: there is no scratch database (see
+      # the top of this file).
       SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
       SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
-      SHADE_BACKUP_S3_REGION: ${SHADE_BACKUP_S3_REGION:-auto}
+      SHADE_BACKUP_S3_REGION: ${SHADE_BACKUP_S3_REGION:-}
       SHADE_BACKUP_S3_ENDPOINT: ${SHADE_BACKUP_S3_ENDPOINT:-}
       SHADE_BACKUP_S3_ACCESS_KEY_ID: ${SHADE_BACKUP_S3_ACCESS_KEY_ID:-}
       SHADE_BACKUP_S3_SECRET_ACCESS_KEY: ${SHADE_BACKUP_S3_SECRET_ACCESS_KEY:-}
-      SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-false}
+      SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-}
       SHADE_BACKUP_BEFORE_MIGRATE: ${SHADE_BACKUP_BEFORE_MIGRATE:-true}
       SHADE_BACKUP_CRON: ${SHADE_BACKUP_CRON:-0 3 * * *}
       SHADE_BACKUP_TIME_ZONE: ${SHADE_BACKUP_TIME_ZONE:-}
@@ -188,7 +189,8 @@ services:
     volumes:
       - data:/app/data
       - secrets:/app/secrets/app:ro
-      - secrets-backup:/app/secrets/backup:ro
+      # Writable for the backup target (`node console/backup-target.mjs set`), as the admin's in compose.yml.
+      - secrets-backup:/app/secrets/backup
     depends_on:
       secrets:
         condition: service_completed_successfully

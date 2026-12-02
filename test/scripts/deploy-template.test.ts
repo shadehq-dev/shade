@@ -144,8 +144,9 @@ describe('the deployment template (decision 0018)', () => {
     expect(service.read_only).toBe(true)
     expect(service.tmpfs?.map(mount => mount.split(':')[0])).toContain('/tmp')
     const writable = [...(service.volumes ?? []).filter(volume => !volume.read_only).map(volume => volume.target), ...(service.tmpfs ?? []).map(mount => mount.split(':')[0])]
-    // The worker's server packages are on a tmpfs of their own (`/app/packages`).
-    expect(writable.filter(path => path !== '/tmp' && path !== '/app/data' && !(name === 'worker' && path === '/app/packages'))).toEqual([])
+    // The worker's server packages are on a tmpfs of their own (`/app/packages`); the admin writes the backup target into
+    // the backup secrets folder (console/backup-target.ts), which the worker only reads.
+    expect(writable.filter(path => path !== '/tmp' && path !== '/app/data' && !(name === 'worker' && path === '/app/packages') && !(name === 'admin' && path === '/app/secrets/backup'))).toEqual([])
     // The admin's data is a named volume (media, plugin packages); never a folder of the host.
     for (const volume of service.volumes ?? []) expect(volume.type, volume.target).toBe('volume')
   })
@@ -184,13 +185,14 @@ describe('the deployment template (decision 0018)', () => {
     expect(secrets.volumes?.map(volume => `${volume.source}:${volume.target}:${volume.read_only ?? false}`)).toEqual(['secrets:/app/secrets/app:false', 'secrets-backup:/app/secrets/backup:false', 'secrets-database:/app/secrets/database:false'])
     expect(secrets.cap_drop).toEqual(['ALL'])
     expect(secrets.read_only).toBe(true)
-    // Every other container waits for it, and reads the same volume, read-only.
+    // Every other container waits for it, and reads the same volume, read-only; the admin writes the backup target in the
+    // backup one (see the next test).
     for (const [name, service] of Object.entries(services)) {
       if (name === 'secrets') continue
       expect(service.depends_on?.secrets?.condition, name).toBe('service_completed_successfully')
       const mounts = service.volumes?.filter(volume => volume.source?.startsWith('secrets')) ?? []
       expect(mounts.length, name).toBeGreaterThan(0)
-      for (const mount of mounts) expect(mount.read_only, `${name} ${mount.source}`).toBe(true)
+      for (const mount of mounts) expect(mount.read_only, `${name} ${mount.source}`).toBe(name === 'admin' && mount.source === 'secrets-backup' ? undefined : true)
     }
     // No `:?` left: Compose reads the file with SHADE_API_URL alone, and an address without a password takes the generated one.
     expect(compose).not.toMatch(/(APP_SECRET|PASSWORD):\?/)
@@ -206,6 +208,17 @@ describe('the deployment template (decision 0018)', () => {
     expect(mounting('secrets-backup')).toEqual(['admin', 'postgres-rehearsal', 'secrets', 'worker'])
     expect(mounting('secrets')).toEqual(['admin', 'postgres', 'public', 'redis', 'secrets', 'worker'])
     expect(services.public!.environment?.SHADE_BACKUP_KEY).toBeUndefined()
+    // Only the admin writes in it (the backup target); every other container reads it.
+    const writing = Object.entries(services).filter(([name, service]) => name !== 'secrets' && service.volumes?.some(each => each.source === 'secrets-backup' && !each.read_only)).map(([name]) => name)
+    expect(writing).toEqual(['admin'])
+  })
+
+  it('leaves the backup target\'s variables empty unless set, so the backup-target command\'s file is not shadowed by a default', () => {
+    for (const role of ['admin', 'worker'] as const) {
+      for (const name of ['SHADE_BACKUP_URL', 'SHADE_BACKUP_S3_ENDPOINT', 'SHADE_BACKUP_S3_REGION', 'SHADE_BACKUP_S3_ACCESS_KEY_ID', 'SHADE_BACKUP_S3_SECRET_ACCESS_KEY', 'SHADE_BACKUP_S3_FORCE_PATH_STYLE']) {
+        expect(services[role]!.environment?.[name], `${role} ${name}`).toBe('')
+      }
+    }
   })
 
   it('passes a secret set in the environment to every container that uses it, where it wins over the generated one', () => {

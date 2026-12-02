@@ -114,7 +114,9 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
 - **The owner's account on the first visit** (decision 0009 point 2): `server/owner-setup.ts`. While no team member
   exists, every admin container prints a one-time code in its own log at start (`issueOwnerSetupCode`, called by
   `printOwnerSetupCode` in `apps/api/src/bootstrap/start.ts`; written with the kernel's `logHereOnly`, never exported over
-  OTLP). Redis keeps its SHA-256 for `OWNER_CODE_MS` (an hour); `createOwner` looks at it before hashing the password,
+  OTLP), as a block of its own that `printOwnerSetupCode` prints again every five minutes (`OWNER_LINK_REPEAT_MS`)
+  until a team member exists or the container stops: the same code while it works, a new one when under ten minutes of
+  `OWNER_CODE_MS` remain, each block naming its expiry time. Redis keeps its SHA-256 for `OWNER_CODE_MS` (an hour); `createOwner` looks at it before hashing the password,
   then takes the advisory lock `TEAM_CREATION_LOCK` (which `createTeamMember` takes too), checks no team member exists, takes the code (GETDEL) and makes the
   admin with the password, audited as `team.manage` with `ownerSetup: true`. A wrong, used or expired code is audited as
   `team.login-failed` (method `owner-code`). The routes `GET` and `POST /api/auth/owner-setup` (`createOwnerAccount` in
