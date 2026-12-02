@@ -239,7 +239,7 @@ export { mainLocation } from '../business/locations/server/index.ts'
 // on the instance in DB-IP's IP to Country Lite (CC BY 4.0), whose month to credit is `ipCountriesMonth()`.
 export { countryOfIp, ipCountriesMonth } from '../business/locations/server/index.ts'
 // Visitors without knowing who they are (batch ES3), experimental until a second, different plugin uses them: a keyed
-// key for an IP address mixed with its purpose (and a day, when given), and whether an account agent is a bot.
+// key for an IP address mixed with its purpose (and a day, when given), and whether a user agent is a bot.
 export { isBot, visitorKey, type VisitorKeyOptions } from '../kernel/visitors.ts'
 // Tax (decision 0002 point 21.6), experimental until a second, different plugin uses it: the business's VAT rates in force,
 // a VAT number checked (in VIES when the business switched it on), and what a plugin gives the One-Stop-Shop report
