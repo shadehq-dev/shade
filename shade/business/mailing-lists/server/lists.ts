@@ -1,12 +1,12 @@
-import { and, asc, count, desc, eq, inArray, not, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, not, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { pageOf, toIso } from '../../../kernel/service-helpers.ts'
-import { contactEmail } from '../../contacts/server/index.ts'
-import { addressBlockedNow, bulkSentPerPlugin, countObjections } from '../../../features/email/server/index.ts'
+import { contactAddresses, contactEmail } from '../../contacts/server/index.ts'
+import { addressBlockedNow, blockedAddressesNow, bulkSentPerPlugin, countObjections } from '../../../features/email/server/index.ts'
 import { BulkListKey, BulkSubscribersQuery, type BulkListsView, type BulkSubscriberStatus, type BulkSubscriberView } from '../shared/mailing-lists.ts'
 import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
 import { BULK_PER_DAY } from './subscriptions.ts'
@@ -22,12 +22,12 @@ import { BULK_PER_DAY } from './subscriptions.ts'
 const blockedNow = (now: Date) => addressBlockedNow(contactEmail(subs.contactId), now)
 
 /** The rows of each status as the screen shows it: a confirmed address with a block standing counts as suppressed. */
-function statusIs(status: BulkSubscriberStatus, now: Date): SQL {
+function statusIs(status: BulkSubscriberStatus, blocked: SQL): SQL {
   switch (status) {
-    case 'subscribed': return and(eq(subs.status, 'confirmed'), not(blockedNow(now)))!
+    case 'subscribed': return and(eq(subs.status, 'confirmed'), not(blocked))!
     case 'pending': return eq(subs.status, 'pending')
     case 'unsubscribed': return eq(subs.status, 'unsubscribed')
-    case 'suppressed': return or(inArray(subs.status, ['bounced', 'complained']), and(eq(subs.status, 'confirmed'), blockedNow(now)))!
+    case 'suppressed': return or(inArray(subs.status, ['bounced', 'complained']), and(eq(subs.status, 'confirmed'), blocked))!
   }
 }
 
@@ -37,10 +37,15 @@ const shownStatus = (row: { status: string, blocked: boolean }): BulkSubscriberS
 /** Every list with its counts, each plugin's bulk mail of the last 24 hours, and the objections kept. */
 export async function listBulkLists(ctx: ServiceContext, now = new Date()): Promise<BulkListsView> {
   assertCan(ctx.actor, 'private.read')
-  const counted = (status: BulkSubscriberStatus) => sql<number>`count(*) filter (where ${statusIs(status, now)})`.mapWith(Number)
+  // The contacts and the standing blocks are joined once, not looked up per subscription.
+  const contact = contactAddresses(ctx.db)
+  const blocked = blockedAddressesNow(ctx.db, now)
+  const isBlocked = isNotNull(blocked.address)
+  const counted = (status: BulkSubscriberStatus) => sql<number>`count(*) filter (where ${statusIs(status, isBlocked)})`.mapWith(Number)
   const [lists, sent, objections] = await Promise.all([
     ctx.db.select({ plugin: subs.plugin, list: subs.list, subscribed: counted('subscribed'), pending: counted('pending'), unsubscribed: counted('unsubscribed'), suppressed: counted('suppressed') })
-      .from(subs).groupBy(subs.plugin, subs.list).orderBy(asc(subs.plugin), asc(subs.list)),
+      .from(subs).leftJoin(contact, eq(contact.id, subs.contactId)).leftJoin(blocked, eq(blocked.address, contact.address))
+      .groupBy(subs.plugin, subs.list).orderBy(asc(subs.plugin), asc(subs.list)),
     // Counted as the cap counts them (`sendBulkEmail`): a send refused for a block is no send.
     bulkSentPerPlugin(ctx.db, now),
     countObjections(ctx.db)
@@ -60,7 +65,7 @@ export async function listBulkSubscribers(ctx: ServiceContext, plugin: string, l
   const ofList = and(eq(subs.plugin, plugin), eq(subs.list, list))
   const [any] = await ctx.db.select({ id: subs.id }).from(subs).where(ofList).limit(1)
   if (!any) throw notFound({ key: 'mailingLists.errors.noList' }, 'There is no such list')
-  const where = parsed.status ? and(ofList, statusIs(parsed.status, now)) : ofList
+  const where = parsed.status ? and(ofList, statusIs(parsed.status, blockedNow(now))) : ofList
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
     ctx.db.select({ id: subs.id, contactId: subs.contactId, address: contactEmail(subs.contactId), status: subs.status, source: subs.source, requestedAt: subs.requestedAt, confirmedAt: subs.confirmedAt, unsubscribedAt: subs.unsubscribedAt, endedBy: subs.endedBy, blocked: sql<boolean>`${blockedNow(now)}` })

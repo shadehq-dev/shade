@@ -98,6 +98,15 @@ export function contactEmail(column: PgColumn): SQL<string> {
 }
 
 /**
+ * Every contact's id and address as a subquery to join once (`contactAddresses(db).address`), for the queries that
+ * read the address of many rows: one pass instead of `contactEmail`'s look-up per row. One row per contact (the id is
+ * unique), so joining it never repeats a row.
+ */
+export function contactAddresses(db: DbOrTx) {
+  return db.select({ id: contacts.id, address: contacts.email }).from(contacts).as('contact_addresses')
+}
+
+/**
  * Whether the contact a column refers to proved its address (0002 point 24.3), as an SQL expression to select
  * (`confirmed: contactConfirmed(submissions.contactId)`): a plugin leaves out a confirm-your-address link for a person
  * who already did (the forms plugin's confirmation, batch FO1). False for no contact.
