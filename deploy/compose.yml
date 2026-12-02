@@ -413,6 +413,8 @@ services:
     tmpfs:
       - /tmp:size=16m,mode=1777
       - /config:size=8m,uid=1001,gid=1001,mode=0700
+      # Caddy's own storage (its instance id): nothing to keep with no certificates.
+      - /data:size=8m,uid=1001,gid=1001,mode=0700
     cap_drop:
       - ALL
     security_opt:
