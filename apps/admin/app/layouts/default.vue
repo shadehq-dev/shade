@@ -282,12 +282,17 @@ const viewNodes = computed(() => {
 const viewGroup = computed(() => viewNodes.value.at(-1))
 /** A level's rows: a group is one row with a chevron that opens its view; in a view the other links close the phone's menu. */
 function rowsOf(items: readonly NavigationMenuItem[], inView: boolean): NavigationMenuItem[] {
-  return items.map((item) => {
+  return items.flatMap((item) => {
     const value = groupValue(item)
-    if (!value) return inView ? { ...item, onSelect: () => void (open.value = false) } : item
-    const { children: _children, ...row } = item
-    return { ...row, ...waitingDot(item), 'data-group': value, ...(chain.value.includes(value) ? currentRow : {}), 'trailingIcon': 'i-lucide-chevron-right', 'onSelect': (event: Event) => void showView(value, event.target) }
+    // A group with no value of its own (a plugin's in More) is a heading over its links, not a view.
+    if (!value && item.children?.length) return [{ label: item.label, type: 'label' as const }, ...rowsOf(item.children, inView)]
+    return [rowOf(item, value, inView)]
   })
+}
+function rowOf(item: NavigationMenuItem, value: string | null, inView: boolean): NavigationMenuItem {
+  if (!value) return inView ? { ...item, onSelect: () => void (open.value = false) } : item
+  const { children: _children, ...row } = item
+  return { ...row, ...waitingDot(item), 'data-group': value, ...(chain.value.includes(value) ? currentRow : {}), 'trailingIcon': 'i-lucide-chevron-right', 'onSelect': (event: Event) => void showView(value, event.target) }
 }
 const viewLinks = computed(() => rowsOf(viewGroup.value?.children ?? [], true))
 const topLinks = computed(() => rowsOf(workLinks.value, false))

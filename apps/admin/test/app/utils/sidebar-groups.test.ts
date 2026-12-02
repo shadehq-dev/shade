@@ -13,11 +13,11 @@ describe('the sidebar’s groups (dashboard polish, 2026-11-14)', () => {
     expect(plugins.map(group => group.label)).toEqual(['Site'])
   })
 
-  it('shows a group of one entry as that entry, which closes the menu', () => {
+  it('shows a collection group of one entry as that entry, which closes the menu, and keeps a plugin’s group a group', () => {
     const close = () => {}
     const { content, plugins } = arrangeSidebarGroups([{ label: 'Content', children: [link('Forms')] }], [{ label: 'Visits', children: [link('Visits')] }], close)
     expect(content).toEqual([{ ...link('Forms'), onSelect: close }])
-    expect(plugins).toEqual([{ ...link('Visits'), onSelect: close }])
+    expect(plugins).toEqual([{ label: 'Visits', children: [link('Visits')] }])
   })
 
   it('names the groups holding a screen, outermost first, and none for a screen at the top level', () => {
@@ -30,6 +30,9 @@ describe('the sidebar’s groups (dashboard polish, 2026-11-14)', () => {
     expect(currentChain(items, '/media')).toEqual(['section:content'])
     expect(currentChain(items, '/contacts')).toEqual(['section:customers'])
     expect(currentChain(items, '/home')).toEqual([])
+    // A heading over links (a plugin's group in More) is no level of its own.
+    const more = [{ label: 'More', value: 'section:more', children: [{ label: 'Visits', children: [link('Reports')] }] }]
+    expect(currentChain(more, '/reports')).toEqual(['section:more'])
     // A longer address is not under it: /media-extra is not /media.
     expect(currentChain(items, '/media-extra')).toEqual([])
   })

@@ -1,7 +1,7 @@
 import { expectAccessible } from '../a11y.ts'
 import { e2eAuthFile, e2eBaseUrl } from '../servers.ts'
 import { expect, test, type Browser, type Page } from '../test.ts'
-import { createTeamMember, signIn } from '../helpers.ts'
+import { createTeamMember, openSection, signIn } from '../helpers.ts'
 
 /*
  * Where plugins appear in the admin (decision 0012), with core's slot-probe fixture installed as a package
@@ -60,10 +60,11 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
     expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe widget is broken on purpose', scope: 'widget broken', plugin: 'slot-probe', path: '/', reported: 'browser' })]))
   }).toPass()
 
-  // Its group names the Insights section: its page is a link under that section's name, the group's own name gone.
-  await expect(page.getByTestId('work-nav').getByText('Insights', { exact: true })).toBeVisible()
-  await expect(page.locator('#dashboard-sidebar-default').getByRole('link', { name: 'Probe form', exact: true })).toBeVisible()
+  // Its group names the Insights section: its page is a link in that section's view, the group's own name gone.
+  await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Insights', exact: true })).toBeVisible()
+  await expect((await openSection(page, 'Insights')).getByRole('link', { name: 'Probe form', exact: true })).toBeVisible()
   await expect(page.locator('#dashboard-sidebar-default').getByText('Slot probe', { exact: true })).toHaveCount(0)
+  await page.getByTestId('view-back').click()
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   await expectAccessible(page)
