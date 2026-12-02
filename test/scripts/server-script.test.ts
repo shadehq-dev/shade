@@ -24,7 +24,8 @@ const caddyfile = (ca: string) => `{\n\temail ops@example.com\n\tacme_ca ${ca}\n
 // give them (none by default, so every container is to be replaced), STUB_STALE_IMAGE those made from another image than
 // the tag names now, STUB_STOPPED those that are not running, STUB_RESTARTS those that restarted, STUB_NO_SECOND makes a
 // scale-up create nothing. STUB_MARKED_OLD and STUB_MARKED_NEW list (comma separated) the releases the operator steps of
-// the old and the new image mark "needs maintenance". STUB_UNHEALTHY names a container that never gets healthy, STUB_PORTS what `docker ps` lists;
+// the old and the new image mark "needs maintenance"; STUB_MARK_FAIL lists the images (tag or id) whose steps cannot be read,
+// STUB_BEFORE_ID the image id the containers were made from until the first `up` (the new image's id after it). STUB_UNHEALTHY names a container that never gets healthy, STUB_PORTS what `docker ps` lists;
 // the `console/install.mjs` run writes the files the real installer would. `docker rm` takes a container off the listing.
 const DOCKER = `#!/bin/sh
 echo "docker $*" >> "$STUB_LOG"
@@ -49,14 +50,15 @@ case "$1 $2" in
   'compose up') case "$*" in *--scale*) [ ! -f "$STUB_LOG.rm" ] || sed -i "/^id-$last-new$/d" "$STUB_LOG.rm" ;; esac ;;
   'compose pull') [ -z "$STUB_PULL_FAIL" ] || exit 1 ;;
   'compose run') ;;
-  'compose exec') ;;
+  'compose exec') [ -z "$STUB_EXEC_FAIL" ] || case "$*" in *"$STUB_EXEC_FAIL"*) exit 1 ;; esac
+    case "$*" in *'maintenance.mjs off'*) echo "env-at-off $(sed -n 's/^SHADE_IMAGE=//p' "$SHADE_DIR/.env")" >> "$STUB_LOG" ;; esac ;;
   'compose logs') ;;
   'image inspect') echo sha-new ;;
   'rm -f') echo "$last" >> "$STUB_LOG.rm" ;;
   'rm id-'*) echo "$last" >> "$STUB_LOG.rm" ;;
   'inspect -f') case "$*" in
     *State.Running*) if in_list "$full" "$STUB_STOPPED"; then echo false; else echo true; fi ;;
-    *'{{.Image}}'*) if in_list "$full" "$STUB_STALE_IMAGE"; then echo sha-old; else echo sha-new; fi ;;
+    *'{{.Image}}'*) if [ -n "$STUB_BEFORE_ID" ] && ! grep -q ' up -d' "$STUB_LOG"; then echo "$STUB_BEFORE_ID"; elif in_list "$full" "$STUB_STALE_IMAGE"; then echo sha-old; else echo sha-new; fi ;;
     *Config.Image*) image=$(echo "$STUB_RUNNING" | tr ',' ' ' | tr ' ' '\\n' | sed -n "s/^$base=//p"); echo "\${image:-$STUB_IMAGE}" ;;
     *Health.Status*) [ "$STUB_UNHEALTHY" = "$full" ] && echo starting || echo healthy ;;
     *config-hash*) if in_list "$full" "$STUB_SAME"; then echo "want-$base"; else echo old; fi ;;
@@ -73,7 +75,11 @@ case "$1 $2" in
           *--refresh*) cp "$STUB_CADDYFILE" "$SHADE_DIR/caddy/Caddyfile.new"; sed "s|^SHADE_IMAGE=.*|SHADE_IMAGE=$STUB_IMAGE|; s|^SHADE_PROFILE=.*|SHADE_PROFILE=\${STUB_PROFILE:-split}|" "$SHADE_DIR/.env" > "$SHADE_DIR/.env.new" ;;
           *) cp "$STUB_CADDYFILE" "$SHADE_DIR/caddy/Caddyfile"; echo "SHADE_IMAGE=$STUB_IMAGE" > "$SHADE_DIR/.env" ;;
         esac ;;
-      *'node -p'*) case "$5" in *:0.1.0) echo "$STUB_MARKED_OLD" ;; *) echo "$STUB_MARKED_NEW" ;; esac | tr ',' '\\n' ;;
+      *'node -p'*)
+        img=$(echo "$*" | sed 's/.* \\([^ ]*\\) node -p.*/\\1/')
+        ! in_list "$img" "$STUB_MARK_FAIL" || exit 1
+        echo ok
+        case "$img" in sha-old|*:0.1.0) echo "$STUB_MARKED_OLD" ;; *) echo "$STUB_MARKED_NEW" ;; esac | tr ',' '\\n' | grep . || true ;;
       *) exit 1 ;;
     esac ;;
 esac
@@ -129,9 +135,10 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
     expect(result.calls).not.toContain('compose restart')
     expect(env()).toContain(`SHADE_IMAGE=${NEW}`)
     expect(existsSync(at(dir, 'etc', '.env.new'))).toBe(false)
-    // Every Compose call reads the new settings while .env still holds the old ones.
+    // Every Compose call reads the new settings while .env still holds the old ones; only the look at what runs (before
+    // anything changes) asks Compose about the running containers with the old ones.
     expect(result.calls).toContain('docker compose --env-file .env.new up -d --no-deps --no-recreate --scale admin=2 admin')
-    expect(result.calls).not.toMatch(/docker compose (?!--env-file)(?!version)/)
+    expect(result.calls).not.toMatch(/docker compose (?!--env-file)(?!version)(?!ps -q (?:admin|public|worker)\n)/)
   })
 
   it('does not reload the old Caddy when the release recreates Caddy anyway', () => {
@@ -206,43 +213,106 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
     expect(result.calls).not.toContain('docker stop id-admin-b')
   })
 
+  const BREAKING = { STUB_MARKED_NEW: '0.2.0', STUB_BEFORE_ID: 'sha-old' }
+
   it('refuses a release marked "needs maintenance" without --maintenance, before anything changes', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW], { STUB_MARKED_NEW: '0.2.0' })
+    const result = run(['update', '--image', NEW], BREAKING)
     expect(result.status).toBe(1)
     expect(result.out).toContain('This update needs maintenance')
     expect(result.out).toContain('mark 0.2.0 as breaking')
     expect(result.out).toContain(`shade update --image ${NEW} --maintenance`)
-    expect(result.out).toContain('Nothing was changed')
+    expect(result.out).toContain('always off at the end')
+    expect(result.out).toContain('No running container was changed')
     expect(result.calls).not.toContain('console/install.mjs')
     expect(result.calls).not.toContain('maintenance.mjs')
     expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
     expect(existsSync(at(dir, 'etc', '.env.new'))).toBe(false)
   })
 
-  it('updates a marked release under maintenance with --maintenance: on before the admin starts, in place, off once every role runs', () => {
+  it('reads the marks of the image the containers were made from, not of the tag that names the new image now', () => {
+    // `shade:local` built again: .env names the very tag the update goes to, while the containers run an older image.
+    writeFileSync(at(dir, 'etc', '.env'), `SHADE_IMAGE=${NEW}\nSHADE_PROFILE=split\n`)
+    writeFileSync(at(dir, 'etc', 'caddy', 'Caddyfile'), caddyfile(LIVE))
+    const result = run(['update', '--image', NEW], BREAKING)
+    expect(result.status).toBe(1)
+    expect(result.out).toContain('mark 0.2.0 as breaking')
+    expect(result.calls).toContain('--pull never')
+    expect(result.calls).not.toContain('console/install.mjs')
+    // A container that runs the new image already carries the mark: no second request for the flag.
+    const carried = run(['update', '--image', NEW], { STUB_MARKED_NEW: '0.2.0' })
+    expect(carried.status, carried.out).toBe(0)
+  })
+
+  it('asks for the flag when the marks of either image cannot be read', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW, '--maintenance'], { STUB_MARKED_NEW: '0.2.0' })
+    for (const unreadable of ['sha-old', NEW]) {
+      const result = run(['update', '--image', NEW], { ...BREAKING, STUB_MARK_FAIL: unreadable })
+      expect(result.status, unreadable).toBe(1)
+      expect(result.out).toContain('could not be read, so it asks for the flag to be safe')
+      expect(result.calls).not.toContain('console/install.mjs')
+    }
+    const flagged = run(['update', '--image', NEW, '--maintenance'], { ...BREAKING, STUB_MARK_FAIL: 'sha-old' })
+    expect(flagged.status, flagged.out).toBe(0)
+  })
+
+  it('updates a marked release under maintenance with --maintenance: on, the worker stopped, in place, off once every role runs', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW, '--maintenance'], BREAKING)
     expect(result.status, result.out).toBe(0)
     const on = result.calls.indexOf('exec -T admin node console/maintenance.mjs on --message')
+    const stop = result.calls.indexOf('stop worker')
     const admin = result.calls.indexOf('up -d --no-deps admin')
     const worker = result.calls.indexOf('up -d --no-deps worker')
     const off = result.calls.indexOf('exec -T admin node console/maintenance.mjs off')
     expect(on).toBeGreaterThan(-1)
-    expect(admin).toBeGreaterThan(on)
+    expect(stop).toBeGreaterThan(on)
+    expect(admin).toBeGreaterThan(stop)
     expect(worker).toBeGreaterThan(admin)
     expect(off).toBeGreaterThan(worker)
+    expect(result.calls).not.toContain('stop public')
     expect(result.calls).not.toContain('--scale')
     expect(result.out).toContain('Updating admin in place (maintenance is on)')
-    expect(result.out).toContain('maintenance is off')
+    expect(result.out).not.toContain('earlier update left')
+    // By the time it switches maintenance off, .env names the new image.
+    expect(result.calls).toContain(`env-at-off ${NEW}`)
     expect(env()).toContain(`SHADE_IMAGE=${NEW}`)
-    // Off is the last thing done to the containers, and .env names the new image by then.
-    expect(result.calls.indexOf('console/maintenance.mjs off')).toBeGreaterThan(result.calls.lastIndexOf('inspect'.concat(' -f')) - 1)
+  })
+
+  it('does the same on the small profile, through the shade container, which has no worker to stop', () => {
+    server(LIVE)
+    writeFileSync(at(dir, 'etc', '.env'), `SHADE_IMAGE=${OLD}\nSHADE_PROFILE=small\n`)
+    const result = run(['update', '--image', NEW, '--maintenance'], { ...BREAKING, STUB_PROFILE: 'small' })
+    expect(result.status, result.out).toBe(0)
+    expect(result.calls).toContain('exec -T shade node console/maintenance.mjs on')
+    expect(result.calls).toContain('exec -T shade node console/maintenance.mjs off')
+    expect(result.calls).not.toContain('stop worker')
+    expect(result.calls).not.toContain('--scale')
+  })
+
+  it('resumes a halfway update under maintenance, and a plain run then asks for the flag again', () => {
+    server(LIVE)
+    const stopped = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'admin' })
+    expect(stopped.status).toBe(1)
+    expect(env('.env.new')).toContain(`SHADE_IMAGE=${NEW}`)
+    // Without the flag the pending update is still the marked release, whose running image does not carry the mark.
+    writeFileSync(log, '')
+    const plain = run(['update'], BREAKING)
+    expect(plain.status).toBe(1)
+    expect(plain.out).toContain('This update needs maintenance')
+    writeFileSync(log, '')
+    const resumed = run(['update', '--maintenance'], BREAKING)
+    expect(resumed.status, resumed.out).toBe(0)
+    expect(resumed.out).toContain(`Updating to ${NEW}; running now:`)
+    expect(resumed.calls).toContain('maintenance.mjs on')
+    expect(resumed.calls).toContain('maintenance.mjs off')
+    expect(env()).toContain(`SHADE_IMAGE=${NEW}`)
+    expect(existsSync(at(dir, 'etc', '.env.new'))).toBe(false)
   })
 
   it('does not ask again for a mark the running image already carries', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW], { STUB_MARKED_OLD: '0.1.0', STUB_MARKED_NEW: '0.1.0' })
+    const result = run(['update', '--image', NEW], { STUB_MARKED_OLD: '0.1.0', STUB_MARKED_NEW: '0.1.0', STUB_BEFORE_ID: 'sha-old' })
     expect(result.status, result.out).toBe(0)
     expect(result.calls).toContain('--scale admin=2')
     expect(result.calls).not.toContain('maintenance.mjs')
@@ -250,7 +320,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
 
   it('leaves maintenance on, and says how to roll forward with the flag, when a container does not get healthy', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { STUB_MARKED_NEW: '0.2.0', STUB_UNHEALTHY: 'admin' })
+    const result = run(['update', '--image', NEW, '--maintenance', '--timeout', '0'], { ...BREAKING, STUB_UNHEALTHY: 'admin' })
     expect(result.status).toBe(1)
     expect(result.calls).toContain('maintenance.mjs on')
     expect(result.calls).not.toContain('maintenance.mjs off')
@@ -259,14 +329,26 @@ describe.skipIf(!hasShell)('shade update', { timeout: 90_000 }, () => {
     expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
   })
 
-  it('stops before updating anything when maintenance cannot be switched on', () => {
+  it('stops before updating any container when maintenance cannot be switched on', () => {
     server(LIVE)
-    writeFileSync(at(bin, 'docker'), DOCKER.replace('\'compose exec\') ;;', '\'compose exec\') exit 1 ;;'))
-    const result = run(['update', '--image', NEW, '--maintenance'], { STUB_MARKED_NEW: '0.2.0' })
+    const result = run(['update', '--image', NEW, '--maintenance'], { ...BREAKING, STUB_EXEC_FAIL: 'maintenance.mjs on' })
     expect(result.status).toBe(1)
     expect(result.out).toContain('Maintenance could not be switched on')
+    expect(result.out).toContain('the new Caddyfile is already live')
+    expect(result.calls).not.toContain('stop worker')
     expect(result.calls).not.toContain('up -d --no-deps admin')
     expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
+  })
+
+  it('warns, still replaces the script and says how to switch maintenance off by hand when it cannot', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW, '--maintenance'], { ...BREAKING, STUB_EXEC_FAIL: 'maintenance.mjs off' })
+    expect(result.status).toBe(1)
+    expect(result.out).toContain('maintenance could not be switched off')
+    expect(result.out).toContain('docker compose exec admin node console/maintenance.mjs off')
+    expect(result.out).toContain(`SHADE runs ${NEW}.`)
+    expect(result.calls).toContain('docker run --rm ' + NEW + ' cat /app/deploy/shade')
+    expect(env()).toContain(`SHADE_IMAGE=${NEW}`)
   })
 
   it('goes back when asked to: .env.new goes away and .env keeps the old image', () => {

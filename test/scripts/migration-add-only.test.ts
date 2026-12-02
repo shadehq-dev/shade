@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
-  addedSince, addOnlyProblems, compareVersions, contractRelease, lastReleaseTag, migrationFolders, migrationProblems, statementProblems
+  addedSince, addOnlyProblems, changedSince, compareVersions, contractRelease, lastReleaseTag, migrationFolders, migrationProblems, statementProblems, statementsOf
 } from '../../scripts/migration-add-only.mjs'
 
 const scratch = mkdtempSync(join(tmpdir(), 'shade-add-only-'))
@@ -21,11 +21,19 @@ describe('what a migration may do (pnpm migrations:add-only)', () => {
       'ALTER TABLE "a" ADD COLUMN "note" text;',
       'ALTER TABLE "b" ADD COLUMN "count" integer DEFAULT 0 NOT NULL;',
       'ALTER TABLE "b" ADD COLUMN "id2" text GENERATED ALWAYS AS (id) STORED NOT NULL;',
-      'ALTER TABLE "b" DROP CONSTRAINT "b_old";',
       'ALTER TABLE "b" ALTER COLUMN "x" DROP NOT NULL;',
       'ALTER TABLE "b" RENAME CONSTRAINT "b_pkey" TO "c_pkey";',
       'CREATE INDEX "b_x" ON "b" ("x");',
       'DROP INDEX "b_y";',
+      'ALTER TABLE "b" ADD COLUMN "n" serial NOT NULL;',
+      'ALTER TABLE "b" ADD COLUMN "ref" uuid;',
+      'ALTER TABLE "b" ADD CONSTRAINT "b_ref_fk" FOREIGN KEY ("ref") REFERENCES "public"."a"("id") ON DELETE set null ON UPDATE no action;',
+      'ALTER TABLE "b" ADD CONSTRAINT "b_pair_check" CHECK (("b"."ref" is null) or ("b"."note2" is not null));',
+      'ALTER TABLE "b" ADD COLUMN "note2" text;',
+      'CREATE UNIQUE INDEX "b_ref_idx" ON "b" USING btree ("ref") WHERE "b"."ref" is not null;',
+      'DO $$ BEGIN IF true THEN CREATE INDEX "b_z" ON "b" ("z"); END IF; END $$;',
+      'ALTER TABLE "b" ADD COLUMN "label" text DEFAULT \'DROP TABLE x; NOT NULL\';',
+      'ALTER TABLE "my table" ADD COLUMN "my col" text; -- DROP COLUMN "x"',
       'ALTER TYPE "kind" ADD VALUE \'new\';',
       '-- DROP TABLE "z"; is only said here\nSELECT 1;'
     ].join('\n--> statement-breakpoint\n'))).toEqual([])
@@ -45,8 +53,48 @@ describe('what a migration may do (pnpm migrations:add-only)', () => {
     expect(reasons('ALTER TABLE "a" ADD CONSTRAINT "a_x" CHECK ("x" > 0);')).toEqual(['adds a constraint to an existing table'])
     expect(reasons('ALTER TABLE "a" ADD CONSTRAINT "a_x" FOREIGN KEY ("x") REFERENCES "b" ("id");')).toEqual(['adds a constraint to an existing table'])
     expect(reasons('CREATE UNIQUE INDEX "a_x" ON "a" ("x");')).toEqual(['adds a unique index to an existing table'])
+    expect(reasons('ALTER TABLE "b" DROP CONSTRAINT "b_old";')).toEqual(['drops a constraint (old code\'s ON CONFLICT may rely on a unique or primary key one)'])
+    expect(reasons('DROP INDEX "a_x_unique";')).toEqual(['drops a unique index (old code\'s ON CONFLICT may rely on it)'])
+    expect(reasons('DROP INDEX "a_x_idx";')).toEqual([])
     expect(reasons('DROP TYPE "kind";')).toEqual(['drops a type'])
     expect(reasons('ALTER TYPE "kind" RENAME VALUE \'a\' TO \'b\';')).toEqual(['renames a type or an enum value'])
+  })
+
+  it('lets a foreign key, check or unique constraint through when it names only columns the migration adds', () => {
+    const pair = 'ALTER TABLE "a" ADD COLUMN "x" uuid;\n--> statement-breakpoint\nALTER TABLE "a" ADD CONSTRAINT "a_x_fk" FOREIGN KEY ("x") REFERENCES "public"."b"("id");'
+    expect(reasons(pair)).toEqual([])
+    // The other way round, as drizzle may order them: the constraint comes first.
+    expect(reasons('ALTER TABLE "a" ADD CONSTRAINT "a_x_fk" FOREIGN KEY ("x") REFERENCES "b"("id");\nALTER TABLE "a" ADD COLUMN "x" uuid;')).toEqual([])
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" integer;\nALTER TABLE "a" ADD COLUMN "y" integer;\nALTER TABLE "a" ADD CONSTRAINT "c" CHECK (("a"."x" is null) = ("a"."y" is null));')).toEqual([])
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" text;\nALTER TABLE "a" ADD CONSTRAINT "c" UNIQUE ("x");')).toEqual([])
+    // One column it did not add makes the constraint a risk for old writes.
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" integer;\nALTER TABLE "a" ADD CONSTRAINT "c" CHECK ("a"."x" is null or "a"."old" > 0);')).toEqual(['adds a constraint to an existing table'])
+    expect(reasons('ALTER TABLE "a" ADD CONSTRAINT "c" FOREIGN KEY ("old") REFERENCES "b"("id");')).toEqual(['adds a constraint to an existing table'])
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" text;\nALTER TABLE "a" ADD CONSTRAINT "c" UNIQUE ("x", "old");')).toEqual(['adds a constraint to an existing table'])
+    // A new column with a default has one value in every existing row, so a unique key on it is refused.
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" text DEFAULT \'a\';\nCREATE UNIQUE INDEX "a_x" ON "a" ("x");')).toEqual(['adds a unique index to an existing table'])
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" text DEFAULT \'a\';\nALTER TABLE "a" ADD CONSTRAINT "c" UNIQUE ("x");')).toEqual(['adds a constraint to an existing table'])
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" text;\nCREATE UNIQUE INDEX "a_x" ON "a" ("x");')).toEqual([])
+  })
+
+  it('reads strings, trailing comments, quoted names and DO blocks as SQL does', () => {
+    // A comment or a string cannot hide a missing default, nor fake a statement.
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" text NOT NULL -- DEFAULT \'\'\n;')).toEqual(['adds a NOT NULL column without a default'])
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" text NOT NULL /* DEFAULT \'\' */;')).toEqual(['adds a NOT NULL column without a default'])
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" text DEFAULT \'x; DROP TABLE "b"\' NOT NULL;')).toEqual([])
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "x" text DEFAULT \'it\'\'s;\';\nDROP TABLE "b";')).toEqual(['drops a table'])
+    expect(statementsOf('SELECT 1; -- a;b\nSELECT \'a;b\'; /* c; */ SELECT "d;e"')).toEqual(['SELECT 1', 'SELECT \'\'', 'SELECT "d;e"'])
+    // Quoted names with spaces, and serial columns, which have a default.
+    expect(reasons('ALTER TABLE "my table" DROP COLUMN "my col";')).toEqual(['drops a column'])
+    expect(reasons('ALTER TABLE "my table" ALTER COLUMN "my col" SET DATA TYPE integer;')).toEqual(['changes a column\'s type'])
+    expect(reasons('ALTER TABLE "my table" ALTER COLUMN "my col" SET NOT NULL;')).toEqual(['adds NOT NULL to an existing column'])
+    expect(reasons('ALTER TABLE "a" ADD COLUMN "n" bigserial NOT NULL;')).toEqual([])
+    expect(reasons('ALTER TABLE "my table" ADD COLUMN "my col" text NOT NULL;')).toEqual(['adds a NOT NULL column without a default'])
+    // A DO block runs its body.
+    expect(reasons('DO $$ BEGIN ALTER TABLE "a" DROP COLUMN "x"; END $$;')).toEqual(['in a DO block: drops a table, column or type'])
+    expect(reasons('DO $body$ BEGIN EXECUTE \'x\'; ALTER TABLE "a" RENAME COLUMN "x" TO "y"; END $body$;')).toEqual(['in a DO block: renames something'])
+    expect(reasons('DO $$ BEGIN IF NOT EXISTS (SELECT 1) THEN CREATE INDEX "i" ON "a" ("x"); END IF; END $$;')).toEqual([])
+    expect(reasons('CREATE FUNCTION f() RETURNS void AS $$ BEGIN DROP TABLE "a"; END $$ LANGUAGE plpgsql;')).toEqual([])
   })
 
   it('reads every clause of a statement and leaves what the migration creates itself alone', () => {
@@ -152,3 +200,73 @@ describe('which migrations are read, and since which tag', () => {
     expect(problems).toEqual([expect.stringContaining('shop/0001_drop.sql: drops a table')])
   })
 })
+
+/*
+ * Core's own history, and the official plugins' where the workspace holds them, read as if each migration were new (the tag
+ * logic left out). What it flags must be a drop, a rename or one of the reviewed risks below: a foreign key or a check on
+ * columns the same migration adds, which every "add a relation" migration has, must never show here.
+ */
+describe('the migrations that exist', () => {
+  const folders = migrationFolders()
+  const flagged = (folder: { name: string, dir: string }) => readdirSync(folder.dir).filter(file => file.endsWith('.sql')).sort().flatMap(file =>
+    statementProblems(readFileSync(join(folder.dir, file), 'utf8')).map(problem => ({ file, ...problem })))
+  // Constraints, unique indexes and NOT NULL columns that really are risks to old writes: the checks on existing columns
+  // and the unique indexes on a published version column of a table that already had rows.
+  const REVIEWED = new Set([
+    '0001_contacts.sql', '0002_calendar_holds_waitlist.sql',
+    '0001_vat_category.sql', '0006_orders_contact.sql',
+    '0011_holds.sql', '0015_promotions.sql'
+  ])
+
+  it('flag no relation or check on columns a migration adds itself', () => {
+    const risky = folders.flatMap(flagged).filter(problem => /constraint|unique index|NOT NULL/.test(problem.reason) && !/drops a constraint/.test(problem.reason))
+    expect(risky.filter(problem => !REVIEWED.has(problem.file) && !/published_read_indexes\.sql$/.test(problem.file)).map(problem => `${problem.file}: ${problem.reason}: ${problem.statement}`)).toEqual([])
+  })
+
+  it.skipIf(!existsSync(join(migrationFolders()[0]!.dir, '../../../../../plugins')))('let the relation migrations of the plugins through', () => {
+    const names = new Set(folders.flatMap(flagged).map(problem => problem.file))
+    for (const file of ['0012_organisations.sql', '0002_tracking.sql', '0004_services.sql']) {
+      expect(names.has(file), file).toBe(false)
+    }
+    expect([...names].filter(file => file.endsWith('_theme_entry.sql'))).toEqual([])
+  })
+})
+
+describe('this checkout', () => {
+  it('has no new migration that breaks the previous release (a checkout with no tag passes)', () => {
+    expect(addOnlyProblems().problems).toEqual([])
+  })
+})
+
+describe('released migrations and shallow clones', () => {
+  it('flags a released migration that was edited, deleted or renamed since the tag', () => {
+    const { top, dir } = coreRepo('released-changes')
+    writeFileSync(join(dir, '0001_second.sql'), '-- Second.\nALTER TABLE "a" ADD COLUMN "y" text;')
+    writeFileSync(join(dir, '0002_third.sql'), '-- Third.\nALTER TABLE "a" ADD COLUMN "z" text;')
+    git(top, 'add', '.')
+    git(top, 'commit', '-q', '-m', 'second and third')
+    git(top, 'tag', 'v0.1.0')
+    writeFileSync(join(dir, '0000_baseline.sql'), '-- Everything, edited.\nCREATE TABLE "a" ("id" text, "k" text);')
+    git(top, 'rm', '-q', join('shade', 'kernel', 'db', 'migrations', '0001_second.sql'))
+    git(top, 'mv', join('shade', 'kernel', 'db', 'migrations', '0002_third.sql'), join('shade', 'kernel', 'db', 'migrations', '0003_renamed.sql'))
+    expect(changedSince(top, 'v0.1.0', 'shade/kernel/db/migrations')).toEqual([
+      'shade/kernel/db/migrations/0000_baseline.sql', 'shade/kernel/db/migrations/0001_second.sql', 'shade/kernel/db/migrations/0002_third.sql'
+    ])
+    // With renames switched off the renamed file is a delete and an add, not a similarity guess.
+    expect(addedSince(top, 'v0.1.0', 'shade/kernel/db/migrations')).toEqual(['shade/kernel/db/migrations/0003_renamed.sql'])
+    const { problems } = addOnlyProblems([{ name: 'core', dir }])
+    expect(problems.filter(problem => problem.includes('released in v0.1.0'))).toHaveLength(3)
+  })
+
+  it('warns, instead of saying nothing is live, when a shallow clone has no tag', () => {
+    const { top, dir } = coreRepo('shallow')
+    const { notes } = addOnlyProblems([{ name: 'core', dir }], (repo, args) => args[0] === 'rev-parse' && args[1] === '--is-shallow-repository' ? ['true'] : args[0] === 'tag' ? [] : gitLines(repo, args))
+    expect(notes).toEqual([expect.stringMatching(/^warning: core: no release tag found, but this is a shallow clone/)])
+    expect(top).toBeTruthy()
+  })
+})
+
+function gitLines(repo: string, args: string[]): string[] | null {
+  const result = spawnSync('git', args, { cwd: repo, encoding: 'utf8' })
+  return result.status === 0 ? result.stdout.trim().split('\n').filter(Boolean) : null
+}

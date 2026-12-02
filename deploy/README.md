@@ -115,13 +115,19 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
   the update starts when their settings changed (`changed_services`, `restart_cost`), restarted after SHADE's containers
   (so after the new admin migrated: a release whose migrations need a newer Postgres must say so), Caddy at the very
   end; when Caddy is among them the old Caddy is not reloaded with the new Caddyfile, the recreated one reads it.
-  `shade install` starts Caddy after every other container is healthy. A release marked `needsMaintenance` in
-  `docs/releases/operator-steps.json` (read from the new image's copy with `node -p`, `marked_releases`; a mark counts
-  when the running image does not carry it marked, `crossed_marks`) is refused before anything changes unless
-  `shade update --maintenance` is given. With the flag it switches maintenance on through the running admin
-  (`node console/maintenance.mjs on`) before the admin starts, recreates every role in place (no second container beside
-  the old code), and switches maintenance off after `.env` names the new image and every role runs it. When an update
-  stops halfway, maintenance stays on and the message names the roll-forward command with the flag.
+  `shade install` starts Caddy after every other container is healthy.
+- A release marked `needsMaintenance` in `docs/releases/operator-steps.json` is refused before anything changes
+  unless `shade update --maintenance` is given. The marks are read by running the image (`node -p`, `marked_releases`, with
+  `--pull never`: an image on this server). A mark counts when any running container's image does not carry it: the
+  new image's marks are set against the images the running containers were made from (`running_image_ids`,
+  `crossed_marks`), never against the tag, which may name the new image already (`shade:local` built again, a moving
+  tag); the tag is used only when no container runs. Marks that cannot be read, of either image, ask for the flag too.
+  With the flag it switches maintenance on through the running admin (`node console/maintenance.mjs on`), stops the
+  worker (it would run old code against the new schema; it is recreated in its turn, `public` keeps serving),
+  recreates every role in place (no second container beside the old code), and switches maintenance off after `.env`
+  names the new image and every role runs it; it is always off at the end, even if it was on before. If that last step
+  fails it warns, still replaces the script, says how to switch it off by hand and exits 1. When an update stops
+  halfway, maintenance stays on and the message names the roll-forward command with the flag.
 - Tests: `test/scripts/server-script.test.ts` (the script's order of steps, against a stand-in `docker`),
   `apps/api/test/deploy/` (the Caddyfile against the real routes and the docs' example),
   `apps/api/test/console/install.test.ts` and `test/scripts/deploy-template.test.ts` (the hardening).

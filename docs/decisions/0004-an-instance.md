@@ -78,10 +78,12 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
 6. **Database changes across every client:**
    - a backup is taken before migrations run, one per start, and the last few are kept;
    - releases only add tables and columns; removals come a release later, so the previous image still runs on the new
-     database and rolling back is safe. A check enforces it from the first migration after the 0.1.0 tag: over the
-     migrations added since the last release tag, in core and in each plugin, it flags a dropped or renamed table or
-     column, a changed type, `NOT NULL` without a default and a constraint or unique index the previous release's writes
-     would break. A contract step that is meant names the release that stopped using the thing in a comment the check
+     database and rolling back is safe. A check enforces it on every pull request, from the first migration after the 0.1.0
+     tag: over the migrations added since the last release tag, in core and in each plugin the workspace holds next to it
+     (a plugin's own repository does not run it yet), it flags a dropped or renamed table or column, a changed type,
+     `NOT NULL` without a default, a dropped constraint or unique index, and a constraint or unique index on an existing
+     column the previous release's writes would break; a released migration that is edited, deleted or renamed is flagged
+     too. A contract step that is meant names the release that stopped using the thing in a comment the check
      reads. Before the first tag it passes and says why. A release that cannot wait (an in-place conversion) is marked
      "needs maintenance" in its release file: `shade update` refuses it unless the operator passes the maintenance flag,
      and then switches maintenance on before the admin starts, updates in place and switches it off once every role is

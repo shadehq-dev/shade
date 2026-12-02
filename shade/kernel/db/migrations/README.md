@@ -68,17 +68,19 @@ Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to
   the generated file, as the baseline's `search_normalize` is.
 - Just before 0.1.0 the history is squashed again into one baseline.
 - From the first migration after the 0.1.0 tag, `pnpm migrations:add-only` (`scripts/migration-add-only.mjs`, run in
-  CI on pull requests) fails a migration added since the last `vX.Y.Z` tag that drops or renames a table, column or type,
-  changes a column's type, adds `NOT NULL` without a default or a constraint or unique index old code's writes would
-  break: the previous release's containers still serve while the new admin migrates (decision 0004 point 6 and 13.5).
-  With no release tag it passes and says so. A contract step that is meant, the release after the code stopped using the
-  thing, says `-- contract: <that release>` in a comment and is let through; a release that cannot wait is marked
-  "needs maintenance" in its release file (`deploy/README.md`).
-
-From 0.1.0 on, the full rules hold: a migration that renames or converts stored data is written by hand
-(`drizzle-kit generate --custom`), changes rows before it locks a table, is tested on a database holding data under the
-old names, and names that test in its row here; a release never edits or reorders a released migration (drizzle
-applies files by the journal's timestamp, `meta/_journal.json`, `when`).
+  CI on pull requests and by `pnpm test`) fails a migration added since the last `vX.Y.Z` tag that drops or renames a
+  table, column or type, changes a column's type, adds `NOT NULL` without a default (a `serial` has one), drops a
+  default, or adds a constraint or unique index that old writes could break. The previous release's containers still
+  serve while the new admin migrates (decision 0004 point 6 and 13.5). What a new table holds is free, and so is a
+  foreign key, check or unique constraint that names only columns the same migration adds (not when they get a default).
+  `DROP CONSTRAINT` is always flagged, since the SQL does not say whether it was unique or a primary key, which old
+  `ON CONFLICT` writes rely on; so is `DROP INDEX` of an index whose name has `uniq` or ends `_key`. A DO block is read
+  for what its body drops, renames or changes. A released migration that is edited, deleted or renamed after its tag is
+  a problem too: write a new one. With no release tag it passes and says so (a shallow clone with no tag warns that the
+  tags may be missing). It reads core's migrations here and each plugin's only where the workspace holds them next to
+  this checkout; a plugin's own repository does not run it yet. A contract step that is meant, the release after the
+  code stopped using the thing, says `-- contract: <that release>` in a comment and is let through; a release that
+  cannot wait is marked "needs maintenance" in its release file (`deploy/README.md`).
 
 ## Checked against a full instance
 Every migration runs against a full instance in shade-workspace's `pnpm migrations:check` (`scripts/migration-check/`,
