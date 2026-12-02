@@ -81,14 +81,15 @@ describe('the proxy\'s routes', () => {
 
   it('keeps a browser on one admin with a signed cookie on the admin domain only, never on uploads, the content API or MCP of the API domain', () => {
     const file = caddyfile(SETTINGS, EXAMPLE, 'split')
-    expect(file.match(/lb_policy cookie/g)).toHaveLength(1)
-    expect(block(file, 'admin.example.com')).toContain('lb_policy cookie shade_admin {file./etc/caddy/lb-secret}')
+    expect(file.match(/import \/etc\/caddy\/lb-cookie/g)).toHaveLength(1)
+    expect(file).not.toContain('{file.')
+    expect(block(file, 'admin.example.com')).toContain('import /etc/caddy/lb-cookie')
     expect(block(file, 'api.example.com')).not.toContain('lb_policy')
     expect(block(file, 'www.example.com')).not.toContain('lb_policy')
-    // The secret is in a file Caddy reads, never in the Caddyfile.
-    expect(file).not.toMatch(/lb_policy cookie shade_admin [0-9a-f]{20}/)
+    // The secret is in the imported file, never in the Caddyfile (Caddy reads no secret from a file by itself).
+    expect(file).not.toContain('lb_policy')
     // With no domain of its own for the admin there is none.
-    expect(caddyfile(SETTINGS, { api: 'api.example.com' }, 'split')).not.toContain('lb_policy')
+    expect(caddyfile(SETTINGS, { api: 'api.example.com' }, 'split')).not.toContain('lb-cookie')
   })
 
   it('keeps sockets and streams open for five minutes past a reload of the file', () => {

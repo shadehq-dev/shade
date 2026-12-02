@@ -21,7 +21,7 @@
  * APP_SECRET would make the stored secrets unreadable, and new passwords would not match the database's.
  *
  * Refresh (`shade update`) writes the compose file, the Caddyfile and the image in `.env` again, from the new
- * image and the settings in `.env`; it touches no secret (a server without the stickiness secret gets one).
+ * image and the settings in `.env`; it touches no secret (a server without the stickiness policy file gets one).
  */
 import { randomBytes } from 'node:crypto'
 import { chownSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -29,7 +29,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
 import type { ServerDomains, ServerProfile } from '../deploy/routes.ts'
-import { ACME_SERVER, caddyfile, LETS_ENCRYPT, LETS_ENCRYPT_STAGING } from '../deploy/caddy.ts'
+import { ACME_SERVER, ADMIN_COOKIE, caddyfile, LETS_ENCRYPT, LETS_ENCRYPT_STAGING } from '../deploy/caddy.ts'
 import { envFileText } from '../env-file.ts'
 
 const USAGE = [
@@ -131,8 +131,8 @@ export function generatedFiles(settings: ServerSettings, deployDir: string): Ser
   ]
 }
 
-/** The secret the proxy signs the admin's stickiness cookie with, read by Caddy alone (the Caddyfile names the file). */
-const lbSecretFile = (): ServerFile => ({ path: 'caddy/lb-secret', text: password(), mode: 0o600, owner: 'caddy', secret: true })
+/** The admin's stickiness policy with the secret the cookie is keyed with, read by Caddy alone (the Caddyfile imports the file). */
+const lbCookieFile = (): ServerFile => ({ path: 'caddy/lb-cookie', text: `lb_policy cookie ${ADMIN_COOKIE} ${password()}\n`, mode: 0o600, owner: 'caddy', secret: true })
 
 /** The secrets of a new server: SHADE's env file and the passwords, generated once. */
 export function secretFiles(settings: ServerSettings): ServerFile[] {
@@ -164,7 +164,7 @@ export function secretFiles(settings: ServerSettings): ServerFile[] {
       secret: true
     }
   ]
-  files.push(lbSecretFile())
+  files.push(lbCookieFile())
   if (profile === 'split') files.push({ path: 'rehearsal-password', text: rehearsal, mode: 0o600, owner: 'postgres', secret: true })
   return files
 }
@@ -222,14 +222,14 @@ export function install(options: InstallOptions, deps: InstallDeps): void {
   if (kept.includes('shade.env')) deps.out('shade.env was kept: if a domain changed, change SHADE_API_URL, SHADE_ADMIN_URL and SHADE_ACCOUNT_URL in it too.')
 }
 
-/** `shade update`: the compose file, the Caddyfile and the image, from the new image; no secret is touched, but the stickiness secret is made when it is missing. */
+/** `shade update`: the compose file, the Caddyfile and the image, from the new image; no secret is touched, but the stickiness policy file is made when it is missing. */
 export function refresh(dir: string, image: string, deps: InstallDeps): void {
   const settingsFile = join(dir, '.env')
   if (!existsSync(settingsFile)) throw new Error(`${settingsFile} does not exist: set the server up with \`shade install\` first`)
   const settings = { ...readSettings(readFileSync(settingsFile, 'utf8')), image }
   folders(dir, deps)
-  // The one secret a release can add: a server set up before the Caddyfile named one gets it now, and never a new one after.
-  if (!existsSync(join(dir, 'caddy', 'lb-secret'))) put(dir, lbSecretFile(), deps)
+  // The one secret a release can add: a server set up before the Caddyfile imported one gets it now, and never a new one after.
+  if (!existsSync(join(dir, 'caddy', 'lb-cookie'))) put(dir, lbCookieFile(), deps)
   // The Caddyfile and `.env` go beside the live ones as Caddyfile.new and .env.new: `shade update` checks that Caddy loads
   // the first and moves it into place, and moves the second once the update succeeded, so `.env` names the image that runs.
   const beside = new Set(['caddy/Caddyfile', '.env'])

@@ -14,8 +14,8 @@ import { routesFor, upstreamAddresses, type ProxyRoute, type ServerDomains, type
 /** Where the files are inside Caddy's container (deploy/server/compose.yml mounts them). */
 export const CADDY_CONFIG_FILE = '/etc/caddy/Caddyfile'
 export const CADDY_LOCAL_FILE = '/etc/caddy/Caddyfile.local'
-/** The secret the admin's stickiness cookie is signed with (`shade install` writes it; Caddy reads it as the file is adapted). */
-export const CADDY_LB_SECRET_FILE = '/etc/caddy/lb-secret'
+/** The admin's stickiness policy with its secret in it, one line `lb_policy cookie shade_admin <secret>` (`shade install` writes it, mode 600, Caddy's own; the Caddyfile imports it, as Caddy reads no secret from a file by itself). */
+export const CADDY_LB_COOKIE_FILE = '/etc/caddy/lb-cookie'
 /** The cookie that keeps a browser on one admin container while two run. */
 export const ADMIN_COOKIE = 'shade_admin'
 export const CADDY_DATA_DIR = '/data'
@@ -148,8 +148,8 @@ function unavailableLines(routes: ProxyRoute[]): string[] {
  * sent and is always safe to retry, for every method. A reset on a reused connection is retried for requests that do
  * no harm twice. A 503 is never a reason to leave a container out: the maintenance answer is a 503 from a healthy one.
  * The admin domain's routes (the screens and their API, not the API domain's uploads, content API and MCP, which CDNs
- * and tools cache or send without cookies) keep a browser on one admin while two run, by a cookie signed with a secret
- * of the server's own so its value says nothing of the container: the new admin's page may ask the old one for a file
+ * and tools cache or send without cookies) keep a browser on one admin while two run, by a cookie keyed with a secret
+ * of the server's own (the imported lb-cookie file) so its value says nothing of the container: the new admin's page may ask the old one for a file
  * it lacks, and the admin's API is no contract between versions. Without a domain of its own the admin has no such
  * stickiness. Streams (SSE, sockets) live up to five minutes
  * past a reload of this file.
@@ -161,7 +161,7 @@ function upstreamLines({ to: upstream, domain }: ProxyRoute, { host, port }: Ups
     tab(3, `dynamic a ${host} ${port} {`),
     tab(4, 'refresh 1s'),
     tab(3, '}'),
-    ...(upstream === 'admin' && domain === 'admin' ? [tab(3, `lb_policy cookie ${ADMIN_COOKIE} {file.${CADDY_LB_SECRET_FILE}}`)] : []),
+    ...(upstream === 'admin' && domain === 'admin' ? [tab(3, `import ${CADDY_LB_COOKIE_FILE}`)] : []),
     tab(3, 'lb_try_duration 15s'),
     tab(3, 'lb_try_interval 50ms'),
     tab(3, 'lb_retry_match {'),
