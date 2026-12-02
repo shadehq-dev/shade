@@ -123,7 +123,7 @@ function topLevel(text) {
 /** What a DO block's body does that old code would not survive (its statements run, so they are read as they stand). */
 const DO_PATTERNS = [
   [/\bDROP\s+(?:TABLE|COLUMN|TYPE)\b/i, 'drops a table, column or type'],
-  [/\bDROP\s+CONSTRAINT\b/i, 'drops a constraint'],
+  [/\bDROP\s+CONSTRAINT\s+(?!(?:IF\s+EXISTS\s+)?"?[^\s",;]*_(?:fk|fkey|check)\b)/i, 'drops a constraint'],
   [/\bRENAME\s+(?!CONSTRAINT\b)/i, 'renames something'],
   [/\bSET\s+DATA\s+TYPE\b|\bALTER\s+(?:COLUMN\s+)?\S+\s+TYPE\s+\w/i, 'changes a column\'s type'],
   [/\bSET\s+NOT\s+NULL\b/i, 'adds NOT NULL to an existing column']
@@ -144,6 +144,8 @@ function alterProblem(clause, table, added) {
     const known = added.get(`${table}.${column}`)
     return known && !(unique && known.defaulted)
   })
+  // A foreign key or a check (named `_fk`, `_fkey` or `_check`) only restricts writes: dropping one loosens them.
+  if (/^DROP\s+CONSTRAINT\s+(?:IF\s+EXISTS\s+)?"?[^\s",]*_(?:fk|fkey|check)"?(?:\s+(?:CASCADE|RESTRICT))?\s*$/i.test(text)) return null
   if (/^DROP\s+CONSTRAINT\b/i.test(text)) return 'drops a constraint (old code\'s ON CONFLICT may rely on a unique or primary key one)'
   if (/^DROP\s+(?:COLUMN\s+)?(?:IF\s+EXISTS\s+)?\S/i.test(text)) return 'drops a column'
   if (/^RENAME\s+(?!CONSTRAINT\b)/i.test(text)) return 'renames a table or a column'

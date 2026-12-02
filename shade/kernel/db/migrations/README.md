@@ -74,8 +74,8 @@ Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to
   default, or adds a constraint or unique index that old writes could break. The previous release's containers still
   serve while the new admin migrates (decision 0004 point 6 and 13.5). What a new table holds is free, and so is a
   foreign key, check or unique constraint that names only columns the same migration adds (not when they get a default).
-  `DROP CONSTRAINT` is always flagged, since the SQL does not say whether it was unique or a primary key, which old
-  `ON CONFLICT` writes rely on; so is `DROP INDEX` of an index whose name has `uniq` or ends `_key`. A DO block is read
+  `DROP CONSTRAINT` is flagged, since the SQL does not say whether it was unique or a primary key, which old `ON CONFLICT`
+  writes rely on (not a foreign key or check named `_fk`, `_fkey` or `_check`, which only restrict writes); so is `DROP INDEX` of an index whose name has `uniq` or ends `_key`. A DO block is read
   for what its body drops, renames or changes. A released migration that is edited, deleted or renamed after its tag is
   a problem too: write a new one. With no release tag it passes and says so (a shallow clone with no tag warns that the
   tags may be missing). It reads core's migrations here and each plugin's only where the workspace holds them next to
