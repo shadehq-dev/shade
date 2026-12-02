@@ -90,7 +90,7 @@ export function behindProxyCaddyfile(profile: ServerProfile = 'split'): string {
   const hosts = new Map<string, ProxyRoute[]>()
   for (const { route, host } of routesFor({ api: `:${ROUTER_PORT}` })) hosts.set(host, [...hosts.get(host) ?? [], route])
   return [
-    '# Written from SHADE\'s routes (apps/api/src/deploy/caddy.ts, behindProxyCaddyfile) for the template\'s router. Do not edit:',
+    '# Written from SHADE\'s routes (apps/api/src/deploy/caddy.ts, behindProxyCaddyfile) for the router. Do not edit:',
     '# deploy/compose.yml holds a copy, which the deployment template test keeps equal to it.',
     '{',
     tab(1, 'auto_https off'),

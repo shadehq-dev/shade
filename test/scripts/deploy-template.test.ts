@@ -130,8 +130,9 @@ ${written}`).toBe(written)
     expect(written).not.toContain('tls')
   })
 
-  it('takes the addresses from the router\'s domain, with no `:?` for Coolify to store as a value, and writes out the defaults it needs', () => {
-    expect(compose).not.toContain(':?')
+  it('takes the addresses from the router\'s domain, with no `:?` for Coolify to store as a value, and keeps its defaults overridable', () => {
+    // Neither file has Compose's required form: SHADE itself refuses to start in production without an address.
+    for (const file of ['compose.yml', 'compose.small.yml']) expect(readFileSync(`${root}deploy/${file}`, 'utf8'), file).not.toContain(':?')
     const fromRouter = template('compose.yml', { SERVICE_URL_ROUTER_8080: 'https://shade.example.test' }, false)
     for (const role of API) {
       expect(fromRouter[role]!.environment?.SHADE_API_URL, role).toBe('https://shade.example.test')
@@ -139,9 +140,12 @@ ${written}`).toBe(written)
     }
     // An address the operator sets wins.
     expect(template('compose.yml', { SERVICE_URL_ROUTER_8080: 'https://shade.example.test', SHADE_API_URL: 'https://api.example.test' }, false).admin!.environment?.SHADE_API_URL).toBe('https://api.example.test')
-    // What a blanked variable would break stays written out: the backup schedule, its rehearsal, the flags.
+    // Defaults stay overridable: SHADE reads an empty value as unset, so Coolify's blank leaves the default in force.
     const worker = services.worker!.environment!
+    expect(compose).toContain('SHADE_BACKUP_CRON: ${SHADE_BACKUP_CRON:-0 3 * * *}')
+    expect(template('compose.yml', { SHADE_BACKUP_CRON: '0 4 * * *' }).worker!.environment?.SHADE_BACKUP_CRON).toBe('0 4 * * *')
     expect(worker.SHADE_BACKUP_CRON).toBe('0 3 * * *')
+    // The one default written out: SHADE's own default for the rehearsal's database is empty.
     expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBe('postgres://rehearsal@postgres-rehearsal:5432/rehearsal')
     expect([worker.SHADE_BACKUP_KEEP_DAILY, worker.SHADE_BACKUP_KEEP_WEEKLY, worker.SHADE_BACKUP_KEEP_MONTHLY]).toEqual(['7', '4', '6'])
     for (const role of API) expect([services[role]!.environment?.SHADE_PLUGIN_APPROVAL, services[role]!.environment?.SHADE_OIDC_REQUIRED], role).toEqual(['false', 'false'])
