@@ -146,14 +146,16 @@ export async function runBackupTarget(argv: string[], deps: BackupTargetDeps): P
     }
     const change: BackupTargetChange = { target: null, endpoint: null }
     if (!await recordedFirst(deps, change, args.noAudit)) return 1
+    let removed: boolean
     try {
-      removeBackupTargetFile(dir)
+      removed = removeBackupTargetFile(dir)
     } catch (error) {
       deps.err((error as Error).message)
       await recordFailure(deps, change, args.noAudit)
       return 1
     }
-    deps.out(`Removed ${backupTargetPath(dir)}.`)
+    // Gone meanwhile (another clear): the file is removed all the same, as the audit log says.
+    deps.out(removed ? `Removed ${backupTargetPath(dir)}.` : `${backupTargetPath(dir)} was removed meanwhile.`)
     deps.out(host.SHADE_BACKUP_URL ? 'SHADE_BACKUP_URL is still set in the environment, so backups go on there after a restart.' : 'Restart the admin and the worker: backups stop then.')
     return 0
   }
