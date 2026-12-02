@@ -44,8 +44,8 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
      dependencies and sharing, consent, and the payment safety parts (point 9.7).
    The safe primitives include the **business layer** (points 15 to 23): facts two or more product plugins must agree
    on (a person, place, time, amount, count, number or proof), where a mistake breaks law, money or capacity. A part
-   that one plugin alone needs stays in that plugin; a general web need with no business fact in it is foundation's
-   (point 2). The layer sits between foundation and content ([0003](0003-the-code-and-the-api.md) point 5) and holds
+   that one plugin alone needs stays in that plugin; a general web need with no business fact in it belongs to the general modules
+   (point 2). The business modules sit beside the general ones ([0003](0003-the-code-and-the-api.md) point 5) and hold
    no product decisions.
 2. **The primitive test.** A primitive belongs in core when it is a general web or runtime need that core makes safer
    than a plugin would; whether a plugin uses it today doesn't decide it. Each has a stated purpose, a fixture plugin
@@ -159,7 +159,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
     the full sets core's own tests need stay internal. A name is exported only when something outside core imports
     it through that entry point (the API, the admin, the kit, the site, scripts) or the docs name it. Plugins never
     count: they reach core through the SDK ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 1).
-12. **Capabilities are core, not plugins.** Each has a **provider** in foundation with one small documented interface
+12. **Capabilities are core, not plugins.** Each has a **provider** in the kernel or a module with one small documented interface
     that plugins call, and swappable drivers behind it, like the storage drivers. Where it needs Redis it goes through
     the kernel's ports (leases, queue, messages, counters, cache); the Redis client is only in the API
     ([0007](0007-postgres-and-redis.md)). Changing an interface updates its users in the same change.
@@ -171,23 +171,23 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
     then capabilities were built with their first user, except the error log, which core needs itself
     ([0018](0018-errors-alerts-and-security-testing.md)), and long-lived connections (0014 point 13), built ahead by
     Dimitri's choice. Now only product features wait for a first plugin, and they are plugins.
-15. **A `business` layer between foundation and content**: see [0003](0003-the-code-and-the-api.md) point 5.
+15. **The business parts are modules like the others**: see [0003](0003-the-code-and-the-api.md) point 5.
 16. **The test**: see point 1.
 17. **No product decisions.** A business part holds no prices, booking rules, flows or screens beyond its own
     settings. It answers "is this time open", "hold one of these", "the next number", never "what does a booking
     cost" or "may this customer book".
-18. **What it may use.** Business parts use foundation (audit, privacy, retention, files, accounts, the queue, events)
+18. **What it may use.** Business parts use the general modules (audit, privacy, retention, files, accounts, the queue, events)
     and each other where the map lists it. Content, publishing, management and the frontends may read them. A
     business part never reads entries.
-19. **Always on.** Business parts have no feature switch: plugins depend on them and their data is often kept by law.
+19. **Always on.** Business parts have no switch of their own: plugins depend on them and their data is often kept by law.
     Fiscal records follow the files switch, since their documents live there.
 20. **Each part is offered through the plugin SDK**, experimental until a second, different plugin uses it (0012
     point 6), and built with its first user (point 2). Experimental covers the SDK's shape only: what a part stores
     follows the release rules, and the second user is a different plugin, not a fixture.
 21. **The parts** (all built; see each part's `README.md` in `shade/business/`; contacts: `shade/features/contacts/`).
-   1. **Contacts**: one contact per person, as point 24 decides: a foundation part since 2 December 2026, not a
-      business part. Plugins' bulk mail lists are keyed to contacts as a business part of their own (point 21.12),
-      since email (foundation) may not use contacts.
+   1. **Contacts**: one contact per person, as point 24 decides: a part of the always-on `contacts` module since
+      2 December 2026, not of `business`. Plugins' bulk mail lists are keyed to contacts as a business part of their own
+      (point 21.12), since email may not use contacts.
    2. **Money**: the money amount type, with a browser-safe shared export for frontends and admin code. Its VAT
       helpers are tax's (point 21.6).
    3. **Locations**: a place of the business with its address; countries with their EU membership; address formats
@@ -236,8 +236,8 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
     the booking-rule half of the editor moved into appointments, with the `calendars` capability and its switch.
 23. **Plugins depend on business parts, not on each other**: see [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) point 23.4.
 24. **One contact per person, kept by core** (built; how: `shade/features/contacts/README.md`). A contact is one row
-    per email address a plugin met, with or without an account. Contacts are a part of their own, always on, in
-    foundation and outside the business layer (0019 point 3.1).
+    per email address a plugin met, with or without an account. Contacts are always on, a
+    module of its own, outside the business modules (0019 point 3.1).
    1. A contact holds the address (normalised), when it was confirmed, the language last used and the account it
       belongs to, if any. Nothing else: what a plugin knows about the person stays in the plugin's tables.
    2. The SDK gets a column referring to a contact and a find-or-add by address and language, which returns the
@@ -328,7 +328,7 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
   rules, or copy them.
 - **A business plugin the others require**: every selling plugin would require it, it would be core in all but name,
   and erasure's "kept by law" would depend on a plugin being on (the same reason as the contacts, point 24).
-- **The parts spread over foundation**: foundation is the general web; these are facts of a business, and a layer of
+- **The parts spread over the general modules**: those are the general web; these are facts of a business, and a layer of
   their own keeps the test (point 16) visible in review and in the map.
 - **Form intake schemas**: the forms plugin's contract is one plugin's; others read it through its event.
 - **A workflow engine**: flows are product decisions (point 17); the lifecycle guard is the shared part.

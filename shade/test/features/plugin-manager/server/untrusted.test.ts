@@ -35,7 +35,7 @@ import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-
 import { getUntrustedPluginPage, listUntrustedPluginPages, saveUntrustedPluginPage } from '../../../../features/plugin-manager/server/plugin-pages.ts'
 import { inTransaction } from '../../../../kernel/context.ts'
 import { mediaFilesDeleted } from '../../../../features/media/server/deleted-files.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 const builtIn = definePlugin({

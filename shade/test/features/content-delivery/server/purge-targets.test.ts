@@ -19,7 +19,7 @@ import {
   testPurgeTarget
 } from '../../../../features/content-delivery/server/purge-targets.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { useBreakers } from '../../../../kernel/breaker.ts'

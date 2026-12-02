@@ -7,7 +7,7 @@ import ts from 'typescript'
  * The import graph of SHADE's core (`shade/`), read with the TypeScript compiler's parser (no type checking): every
  * `import`, `export … from`, `import()` with a literal and `declare module '…'` (a type-only edge), in `.ts` files and in the scripts of `.vue` and `.astro`
  * files. Relative imports and `@shadestack/plugin-sdk/*` resolve to files; other packages are left out. The admin
- * auto-imports parts' composables, utils and components (`apps/admin/modules/shade-features.ts`): a use of one of
+ * auto-imports parts' composables, utils and components (`apps/admin/modules/shade-modules.ts`): a use of one of
  * those names in an admin file is an edge too (`auto`), though no import statement says so. Tests and
  * their helpers and fixtures (each package's `test/` folder) and generated or local folders are not part of the graph.
  */
@@ -92,7 +92,7 @@ export function resolveIn(files: Set<string>, from: string, specifier: string): 
 }
 
 /*
- * The admin's auto-imports, as `apps/admin/modules/shade-features.ts` mounts them: the exports of the files directly in
+ * The admin's auto-imports, as `apps/admin/modules/shade-modules.ts` mounts them: the exports of the files directly in
  * a part's `admin/composables/` and `admin/utils/` (a default export by its file name, camelCased), the components in
  * its `admin/components/` and in field types' `fields/<kind>/admin/` by file name (PascalCase, no folder prefix).
  */

@@ -15,7 +15,7 @@ import type { EmailDriver } from '../../../../features/email/server/drivers/type
 import { sendEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { BULK_PER_DAY, CONFIRM_COOLDOWN_MS, CONFIRMS_PER_HOUR, CONFIRM_TTL_MS, confirmBulkSubscription, requestBulkSubscription, sendBulkEmail, unsubscribeBulk } from '../../../../business/mailing-lists/server/subscriptions.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
 import { testContext } from '../../../testing/context.ts'

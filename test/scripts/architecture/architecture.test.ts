@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
-import { FEATURE_LIST, featureFindings, featureListFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
+import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
@@ -43,6 +43,45 @@ describe('SHADE’s architecture', () => {
   it('puts every part in one module, and lets an always-on module need a switched one only where the map lists the pair', () => {
     const found = moduleFindings(graph, fileReader(SHADE_ROOT))
     expect(found, `Fix shade/${MODULE_LIST}, the part's feature.ts or ALWAYS_NEEDS_SWITCHED in scripts/architecture/map.ts:\n${list(found)}`).toEqual([])
+  })
+
+  // `isModuleOn('x')`, `assertModuleOn('x')` and `moduleOn('x')` take a module's name: one that is no switchable module
+  // is never off, so the gate would do nothing.
+  it('gates only on modules that have a switch', () => {
+    const modules = parseModules(readFileSync(new URL(`../../../shade/${MODULE_LIST}`, import.meta.url), 'utf8'))
+    if (typeof modules === 'string') throw new Error(modules)
+    const switched = new Set(modules.filter(module => module.switch && !module.always).map(module => module.name))
+    const apiRoot = new URL('../../../apps/api/src/', import.meta.url)
+    const sources = [
+      ...graph.files.filter(file => file.endsWith('.ts')).map(file => ({ file: `shade/${file}`, text: fileReader(SHADE_ROOT)(file) })),
+      ...readdirSync(apiRoot, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.ts')).map(file => ({ file: `apps/api/src/${file.replaceAll('\\', '/')}`, text: readFileSync(new URL(file, apiRoot), 'utf8') }))
+    ]
+    const wrong: string[] = []
+    let seen = 0
+    for (const { file, text } of sources) {
+      for (const match of text.matchAll(/\b(?:isModuleOn|assertModuleOn|moduleOn)\(\s*'([^']+)'\s*\)/g)) {
+        seen++
+        if (!switched.has(match[1]!)) wrong.push(`${file}: gates on "${match[1]}", which is not a module with \`switch: true\` in ${MODULE_LIST}`)
+      }
+    }
+    expect(seen, 'the pattern found no gate: it has drifted from the code').toBeGreaterThan(5)
+    expect(wrong, 'Name a module with a switch, or give the module its switch').toEqual([])
+  })
+
+  // A capability, a schedule, a queue and a listener name the part they belong to (`feature: 'search'`); the switch finds
+  // its module through `moduleOfPart`, so a tag that is no part would never be gated.
+  it('tags schedules, queues, listeners and capabilities only with parts that exist', () => {
+    const parts = new Set(Object.keys(PARTS))
+    const wrong: string[] = []
+    let seen = 0
+    for (const file of graph.files.filter(name => name.endsWith('.ts'))) {
+      for (const match of fileReader(SHADE_ROOT)(file).matchAll(/\bfeature: '([^']+)'/g)) {
+        seen++
+        if (!parts.has(match[1]!)) wrong.push(`shade/${file}: tags "${match[1]}", which is no part`)
+      }
+    }
+    expect(seen, 'the pattern found no tag: it has drifted from the code').toBeGreaterThan(5)
+    expect(wrong, 'Use a part\'s folder name').toEqual([])
   })
 
   // The list of always-on modules needing switched ones only shrinks (decision 0019 point 3): any change to it, an
@@ -102,14 +141,7 @@ ${list(found)}`).toEqual([])
 ${list(found)}`).toEqual([])
   })
 
-  // Decision 0003 point 20.5: the kernel's switch learns which features are optional from this list.
-  it('registers every feature’s feature.ts with the kernel’s switch', () => {
-    const found = featureListFindings(readFileSync(`${SHADE_ROOT}/${FEATURE_LIST}`, 'utf8'))
-    expect(found, `Fix shade/${FEATURE_LIST} (decision 0003, point 20.5):
-${list(found)}`).toEqual([])
-  })
-
-  // The admin auto-imports each part's composables, utils and components by name (apps/admin/modules/shade-features.ts).
+  // The admin auto-imports each part's composables, utils and components by name (apps/admin/modules/shade-modules.ts).
   it('gives every auto-imported name in the admin from one file only', () => {
     const found = autoImportClashes(autoImportsOf(graph.files, fileReader(SHADE_ROOT)))
     expect(found, `Two parts give the admin the same name; rename one:\n${list(found)}`).toEqual([])
@@ -255,7 +287,7 @@ describe('the architecture checks', () => {
     expect(boundaryFindings(graph([
       ['kernel/hooks.ts', 'features/search/server/index.ts'],
       ['kernel/types.ts', 'features/entries/shared/index.ts', true],
-      ['kernel/plugins/loader.ts', 'exports/features.ts'],
+      ['kernel/plugins/loader.ts', 'exports/modules.ts'],
       ['features/entries/server/model.ts', 'sdk/index.ts'],
       ['exports/core.ts', 'features/entries/server/index.ts'],
       ['kernel/log.ts', 'kernel/context.ts'],
@@ -267,7 +299,7 @@ describe('the architecture checks', () => {
       'features/entries/server/model.ts -> sdk/index.ts: a module imports no entry point',
       'kernel/hooks.ts -> features/search/server/index.ts: the kernel imports no module (nor an entry point)',
       'kernel/log.ts -> kernel/context.ts: the runtime library loads only the runtime library',
-      'kernel/plugins/loader.ts -> exports/features.ts: the kernel imports no module (nor an entry point)',
+      'kernel/plugins/loader.ts -> exports/modules.ts: the kernel imports no module (nor an entry point)',
       'kernel/scrub.ts -> kernel/context.ts: the runtime library loads only the runtime library',
       'kernel/types.ts -> features/entries/shared/index.ts: the kernel imports no module (nor an entry point)'
     ])
@@ -275,9 +307,9 @@ describe('the architecture checks', () => {
 
   it('reads the module list from its literals and refuses anything else', () => {
     const list = (modules: string) => `export const MODULES: readonly ModuleManifest[] = [${modules}]`
-    expect(parseModules(list('defineModule({ name: \'content\', parts: [\'entries\', \'fields\'], always: true }), defineModule({ name: \'search\', parts: [\'search\'], always: false })'))).toEqual([
-      { name: 'content', parts: ['entries', 'fields'], always: true },
-      { name: 'search', parts: ['search'], always: false }
+    expect(parseModules(list('defineModule({ name: \'content\', parts: [\'entries\', \'fields\'], always: true }), defineModule({ name: \'search\', parts: [\'search\'], always: false, switch: true })'))).toEqual([
+      { name: 'content', parts: ['entries', 'fields'], always: true, switch: false },
+      { name: 'search', parts: ['search'], always: false, switch: true }
     ])
     expect(parseModules(list('defineModule({ name: \'a\', parts: [] })'))).toMatch(/required/)
     expect(parseModules(`const parts = []\n${list('defineModule({ name: \'a\', parts, always: true })')}`)).toMatch(/plain properties/)
@@ -326,6 +358,14 @@ describe('the architecture checks', () => {
         'exports/modules.ts: the module "audit" has no parts',
         'exports/modules.ts: the module "audit" is listed twice'
       ])
+    })
+
+    it('finds an always-on module with a switch', () => {
+      const withSwitch = [module('audit', ['audit'], true).replace(' })', ', switch: true })'), ...all.slice(1)]
+      expect(moduleFindings(...world(withSwitch.join(', ')), parts, {})).toEqual([
+        'exports/modules.ts: the module "audit" is always on, so it has no switch (take out `switch: true`, or make it `always: false`)'
+      ])
+      expect(parseModules('export const MODULES: readonly ModuleManifest[] = [defineModule({ name: \'a\', parts: [\'a\'], always: true, switch: false })]')).toMatch(/`switch`/)
     })
 
     it('finds a new always-on module needing a switched one, a pair that is gone, and one without a reason', () => {
@@ -434,8 +474,10 @@ describe('the architecture checks', () => {
   })
 
   it('reads a feature manifest from its literals and refuses anything else', () => {
-    expect(parseManifest('export default defineFeature({ optional: true, needs: [\'audit\'], tables: [\'a\', \'b\'], referenceable: [\'a\'] })')).toEqual({ needs: ['audit'], tables: ['a', 'b'], referenceable: ['a'], optional: true })
-    expect(parseManifest('export default defineFeature({ needs: [], tables: [] })')).toEqual({ needs: [], tables: [], referenceable: [], optional: false })
+    expect(parseManifest('export default defineFeature({ needs: [\'audit\'], tables: [\'a\', \'b\'], referenceable: [\'a\'] })')).toEqual({ needs: ['audit'], tables: ['a', 'b'], referenceable: ['a'] })
+    // The switch moved to the module list: a part no longer says it is optional.
+    expect(parseManifest('export default defineFeature({ optional: true, needs: [], tables: [] })')).toMatch(/`optional` is gone/)
+    expect(parseManifest('export default defineFeature({ needs: [], tables: [] })')).toEqual({ needs: [], tables: [], referenceable: [] })
     expect(parseManifest('const needs = []\nexport default defineFeature({ needs, tables: [] })')).toMatch(/plain properties/)
     expect(parseManifest('export default defineFeature({ needs: [] })')).toMatch(/required/)
     expect(parseManifest('export default {}')).toMatch(/defineFeature/)
@@ -488,19 +530,6 @@ describe('the architecture checks', () => {
       'features/media/feature.ts: needs itself',
       'features/team/feature.ts: it must be `export default defineFeature({ … })`'
     ])
-  })
-
-  it('reads the list of features and refuses a missing, misplaced or unknown one', () => {
-    const parts = { kernel: { folder: 'root', role: 'k' }, audit: { folder: 'features', role: 'a' }, search: { folder: 'features', role: 'f' }, fields: { folder: 'root', role: 'x' }, exports: { folder: 'root', role: 'e' } } as const
-    const source = (...lines: string[]) => lines.join('\n')
-    const imports = (...names: string[]) => names.map(name => (name === 'fields' ? 'import fields from \'../fields/feature.ts\'' : `import ${name} from '../features/${name}/feature.ts'`))
-    expect(featureListFindings(source(...imports('audit', 'search', 'fields'), 'registerFeatures({ audit, search, fields })'), parts)).toEqual([])
-    expect(featureListFindings(source(...imports('audit', 'ghost'), 'import other from \'../features/audit/feature.ts\'', 'registerFeatures({ audit, search: other, ghost })'), parts)).toEqual([
-      'exports/features.ts: "fields" is not listed (import its feature.ts and add it to registerFeatures)',
-      'exports/features.ts: "ghost" is no feature',
-      'exports/features.ts: "search" must be imported from ../features/search/feature.ts'
-    ])
-    expect(featureListFindings('export {}', parts)).toEqual(['exports/features.ts: it must call `registerFeatures({ … })` with an object literal'])
   })
 
   it('lets the baseline only shrink: new findings fail, fixed ones must leave it, a shrunk cycle replaces the bigger one', () => {

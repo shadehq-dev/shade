@@ -61,10 +61,10 @@ export const PARTS: Record<string, Part> = {
   'consent': feature('consent categories, the banner configurations and receipts'),
   // Core needs it itself (decision 0018): the API, jobs, plugins and sites report to it; alerts email admins.
   'errors': feature('the error log and security alerts'),
-  // Core's queues (decision 0013 point 15): jobs written with their change (the outbox) and run on the worker.
-  'queue': feature('the queues of core: the outbox, its relay and the definitions of the queues'),
-  // Background data migrations (decision 0004 point 6.1): core's and trusted plugins' work on stored data, a batch per job.
-  'data-migrations': feature('background data migrations: work on stored data done once on the worker, a batch at a time, with its progress'),
+  // Core's queues (decision 0013 point 15) are the kernel's (`kernel/queue/`); this part reports on them for an admin.
+  'queue': feature('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
+  // Background data migrations (decision 0004 point 6.1): the runner is the kernel's (`kernel/upgrades/`); this part shows and steers them.
+  'data-migrations': feature('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
   // One event bus (decision 0014): the catalogue of events, each written in its change's transaction.
   'events': feature('the event bus: the catalogue of events, emitting one in the transaction of its change, subscriptions and their delivery'),
   // Channels (decision 0013): the team's chats plugins' messages go to, drawn for each chat, on the queue.
@@ -72,7 +72,7 @@ export const PARTS: Record<string, Part> = {
   // Outgoing signed webhooks (decision 0013 point 16): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': feature('outgoing signed webhooks: the addresses, the events plugins send and the delivery log'),
   // Core features' health and fault boundary (decision 0003 point 20.6) and the outside services SHADE stopped calling (decision 0018 point 13.10); the plugins' health shares its measures.
-  'health': feature('health: the health round of each core feature, pausing a failing optional feature, and the outside services SHADE stopped calling for a while'),
+  'health': feature('health: the health round of each core feature, pausing a failing switchable module, and the outside services SHADE stopped calling for a while'),
   // Realtime (decision 0002 point 9.1): updates (decision 0014 point 11, a plugin tells the pages that keep a route's answer that it changed) and sockets (decision 0014 point 15).
   'realtime': feature('realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors'),
   // Notifications of plugins (decision 0013 point 20): at once or at a set time, by email so far.

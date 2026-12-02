@@ -1,8 +1,5 @@
-import { like } from 'drizzle-orm'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { shortKeyProblem } from '../../../kernel/plugins/names.ts'
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
-import { dataMigrationsTable } from './data-migrations.sql.ts'
 import { contractAfterShapeProblems, dataMigrationId, registerPluginDataMigration, unregisterDataMigration, type DataMigration } from '../../../kernel/upgrades/data-migrations.ts'
 
 declare module '../../../kernel/plugins/define' {
@@ -74,13 +71,4 @@ registerManifestPart({
   validate: (plugin, problems) => {
     problems.push(...contractAfterShapeProblems(plugin.contractAfter))
   }
-})
-
-// Uninstalling a plugin forgets its tasks' rows: installed again, its tasks run again. Its batches still queued are
-// skipped, as their tasks are no longer registered.
-registerPluginOwnedData({
-  key: 'data-migrations',
-  forget: async (tx, plugin) => ({
-    dataMigrations: (await tx.delete(dataMigrationsTable).where(like(dataMigrationsTable.id, `${dataMigrationId(plugin, '')}%`)).returning({ id: dataMigrationsTable.id })).length
-  })
 })

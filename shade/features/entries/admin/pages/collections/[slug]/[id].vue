@@ -86,11 +86,11 @@ const editor: EntryEditorContext = reactive({
   save: () => saveFirst(),
   reload: () => reloadSaved()
 })
-const offFeatures = useFeatureSwitch().offFeatures
+const offModules = useModuleSwitch().offModules
 // Typed here: Nuxt declares its build templates as untyped modules.
 const declaredParts: EntryEditorPart[] = entryEditorParts
 const editorParts = declaredParts
-  .filter(part => !part.feature || !offFeatures.value.includes(part.feature))
+  .filter(part => !part.feature || !offModules.value.includes(part.feature))
   .map(part => ({ ...part, state: reactive(part.setup?.(editor) ?? {}) }))
 /** The default language's data while translating: fields translated line by line show it next to each line. */
 const defaults = ref<Record<string, unknown>>({})

@@ -14,7 +14,7 @@ import { postWebhook, type WebhookOptions } from '../../../kernel/post-webhook.t
 import { webhookRedirectMessage } from '../../../kernel/webhook-addresses.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
-import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
+import { announceJobs, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
 import { generateWebhookSecret, webhookHeaders } from '../../webhooks/server/index.ts'
 import { ChannelInput, ChannelMessage, UpdateChannelInput, type Channel, type ChannelCreated, type ChannelDelivery, type ChannelDeliveryPage, type ChannelDeliveryStatus, type ChannelKind, type ChannelTransport } from '../shared/channels.ts'
 import { ChannelsParamsSchema } from '../shared/capability.ts'

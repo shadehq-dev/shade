@@ -15,7 +15,7 @@ import { postWebhook, type WebhookOptions } from '../../../kernel/post-webhook.t
 import { webhookRedirectMessage } from '../../../kernel/webhook-addresses.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
-import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
+import { announceJobs, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
 import { eventCatalog, eventDeclaration, subscribeAll, type EventDeclaration } from '../../events/server/index.ts'
 import { UpdateWebhookEndpointInput, WebhookEndpointInput, type WebhookDelivery, type WebhookDeliveryPage, type WebhookDeliveryStatus, type WebhookEndpoint, type WebhookEndpointCreated, type WebhookEvent } from '../shared/webhooks.ts'
 import { generateWebhookSecret, webhookHeaders } from './signing.ts'

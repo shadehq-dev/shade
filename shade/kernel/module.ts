@@ -15,6 +15,14 @@ export interface ModuleManifest {
    * instance; an always-on module needs one only where the architecture test's `ALWAYS_NEEDS_SWITCHED` allows it.
    */
   always: boolean
+  /**
+   * Has its switch: an admin can switch the module off under Settings, Modules, and SHADE pauses it after repeated
+   * failures (decision 0003, points 5 and 6). Only a module that is not always on, and only once its routes, schedules,
+   * queues and listeners are gated by the switch (`kernel/module-switch.ts`); the other switched modules get theirs as
+   * they are ported. Scaffolding: it goes once every `always: false` module has its gates, and `always: false` then
+   * means switchable.
+   */
+  switch?: true
 }
 
 export const defineModule = (module: ModuleManifest): ModuleManifest => module

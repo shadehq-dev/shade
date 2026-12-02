@@ -8,7 +8,7 @@ import { compareVersions, satisfiesVersion } from '../../../kernel/plugins/compa
 import { appliedStamps, pluginMigrationsTable, type JournalEntry } from '../../../kernel/upgrades/migrations.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { pluginDataMigrationsRunSince } from '../../data-migrations/server/index.ts'
+import { pluginDataMigrationsRunSince } from '../../../kernel/upgrades/data-migration-runner.ts'
 import { PackageConsentInput, SwitchKeptPackageInput } from '../shared/capabilities.ts'
 import { packageCapabilities, PluginPackageFile, type InstalledPluginPackage, type KeptPackageSwitch, type KeptPluginPackage, type PluginPackageLeftOut } from '../shared/packages.ts'
 import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities.ts'

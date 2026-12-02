@@ -9,7 +9,7 @@ import { requireCapability, requirePluginCapability } from '../../../kernel/plug
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { EmailMessage, EmailSubject } from '../../email/server/index.ts'
 import { accountIdsOf } from '../../privacy/server/index.ts'
-import { cancelJob, defineQueue, enqueue } from '../../queue/server/index.ts'
+import { cancelJob, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
 import { isMethodReady, notificationMethod, type MethodDelivery, type MethodOutcome, type NotificationMethod, type NotifyPerson } from './methods.ts'
 import { notifications } from './notify.sql.ts'
 import { chosenMethodsOf, declaredMethods } from './preferences.ts'

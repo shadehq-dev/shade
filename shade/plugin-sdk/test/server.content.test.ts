@@ -12,7 +12,7 @@ import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.t
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../test/testing/fixtures/plugins/entry-probe/testing.ts'
 import * as tables from '../../exports/tables-all.ts'
 import { resolveDataSource } from '../../features/data/server/sources.ts'
-import { runQueuedJobs } from '../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../kernel/queue/queue.ts'
 import {
   actAsPlugin,
   createEntry,

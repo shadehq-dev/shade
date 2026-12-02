@@ -1,12 +1,12 @@
 # 0013 — Capabilities SHADE gives plugins, and channels
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built; payments (point 3) and forms (point 6) through their official plugins. Not built: the forms plugin registers no address watcher yet, so a form's notification addresses are not watched (point 22.3); Caddy's `CDN-Cache-Control` (point 18, [0016](0016-frontends-and-the-rendering-core.md) point 11). Bulk mail (point 24), plugins' editable emails (point 25) and channels (point 33) are experimental in the SDK. How it is built: `shade/features/email/README.md`, `shade/features/providers/README.md`, `shade/features/queue/README.md`, `shade/features/kv/README.md`, `shade/features/cache/README.md`, `shade/features/files/README.md`, `shade/features/webhooks/README.md`, `shade/features/notify/README.md`, `shade/features/channels/README.md`, `shade/features/health/README.md`, `shade/features/plugin-manager/README.md`, `shade/business/mailing-lists` and `shade/kernel/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 12, 16, 17 and 21; the body changes with the batch that builds each. Changes: [history](history/0013.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built; payments (point 3) and forms (point 6) through their official plugins. Not built: the forms plugin registers no address watcher yet, so a form's notification addresses are not watched (point 22.3); Caddy's `CDN-Cache-Control` (point 18, [0016](0016-frontends-and-the-rendering-core.md) point 11). Bulk mail (point 24), plugins' editable emails (point 25) and channels (point 33) are experimental in the SDK. How it is built: `shade/features/email/README.md`, `shade/features/providers/README.md`, `shade/kernel/queue/README.md`, `shade/features/kv/README.md`, `shade/features/cache/README.md`, `shade/features/files/README.md`, `shade/features/webhooks/README.md`, `shade/features/notify/README.md`, `shade/features/channels/README.md`, `shade/features/health/README.md`, `shade/features/plugin-manager/README.md`, `shade/business/mailing-lists` and `shade/kernel/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 12, 16, 17 and 21; the body changes with the batch that builds each. Changes: [history](history/0013.md).
 
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
 again, differently, and each copy would be a new place for a security mistake. So core offers them, and a plugin calls
-one small interface. Each is a **capability** with a **provider** in foundation; the words, and what each replaced,
+one small interface. Each is a **capability** with a **provider** in the kernel or a module; the words, and what each replaced,
 are the glossary's (shade-docs `content/1.start/3.glossary.md`). Some of old 0012's services left core: redirects to the
 website plugin ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)), analytics to its official plugin and consent to
 [0017](0017-privacy-and-the-european-market.md), site search to Pagefind in a frontend's build
@@ -238,7 +238,7 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
       `subscribe` in its full view, with no external view since it is personal. Accounts' address changes come with that
       feature. The blocked-address watchers of point 22 stay core's own.
     - **25.4 Not covered**: HTML or rich text, more languages than English and Dutch, a plugin's data in attachments.
-26. **A foundation part, Channels**: core owns the transport to the team's chats, a plugin its message (Dimitri, 19
+26. **A module of its own, Channels**: core owns the transport to the team's chats, a plugin its message (Dimitri, 19
     November 2026). An admin adds the chats (a Slack or Discord channel by its incoming
     webhook's address, a Matrix room with a bot's token, or a generic webhook). Admins only, as webhooks (point 16).
     Always on: a site with no channel sends nothing.
@@ -310,7 +310,7 @@ methods: [0002](0002-what-belongs-in-core.md) point 9.6.
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A job lost between a change and the queue (Redis down, a worker gone) | The job is written in the change's transaction (`queue_outbox`); the relay sends it again after an hour when it is not done; a claimed job not acked comes back after a minute | `shade/test/features/queue/server/queue.test.ts`: "writes a job only when its change commits", "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `shade/test/kernel/queue/consumer.test.ts`: "runs each job once, acks it and says it is done" |
+| A job lost between a change and the queue (Redis down, a worker gone) | The job is written in the change's transaction (`queue_outbox`); the relay sends it again after an hour when it is not done; a claimed job not acked comes back after a minute | `shade/test/kernel/queue/queue.test.ts`: "writes a job only when its change commits", "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `shade/test/kernel/queue/consumer.test.ts`: "runs each job once, acks it and says it is done" |
 | A failing job hammered | Retries wait 1, 2, 4 and 8 minutes, then stop | `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed webhook delivery), before the job leaves the queue | `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
 | A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |

@@ -1,6 +1,6 @@
 import { openBreakerIn } from '../breaker.ts'
 import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
-import { isFeatureOn } from '../features.ts'
+import { isPartOn } from '../module-switch.ts'
 import { isMaintenanceOn } from '../maintenance.ts'
 import { metrics } from '../metrics.ts'
 import { span } from '../trace.ts'
@@ -275,7 +275,7 @@ export class Scheduler {
     // Still running here: this due time is skipped, wherever it would run.
     if (!this.#current(schedule) || this.#running.has(schedule.name)) return
     if (schedule.plugin && !this.#options.isPluginOn(schedule.plugin)) return
-    if (schedule.feature && !isFeatureOn(schedule.feature)) return
+    if (schedule.feature && !isPartOn(schedule.feature)) return
     // In maintenance every due time is skipped, not caught up (decision 0004 point 14.8).
     if (isMaintenanceOn()) return
     const stop = new AbortController()

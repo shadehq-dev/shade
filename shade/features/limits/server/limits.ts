@@ -6,6 +6,7 @@ import { conflict } from '../../../kernel/errors.ts'
 import type { Counters } from '../../../kernel/ports.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
+import { setRoomCheck } from '../../../kernel/queue/plugin-jobs.ts'
 import { LIMIT_NAMES, LIMITS_IN_MB, type LimitName, type LimitUsage, type UsageOverview } from '../shared/limits.ts'
 import { limitUsage } from './limit-usage.sql.ts'
 
@@ -131,6 +132,9 @@ export async function assertRoom(db: DbOrTx, limit: Exclude<LimitName, 'api-requ
   }
   if (used + adding > max) throw full(limit)
 }
+
+// The kernel asks it before a plugin's new job (the room check port, `kernel/ports.ts`).
+setRoomCheck((db, limit) => assertRoom(db, limit))
 
 /** Whether there is room, without refusing: for an email over the day's limit, logged as `limited` and not sent. */
 export async function hasRoom(db: DbOrTx, limit: Exclude<LimitName, 'api-requests'>, adding = 1, now = new Date()): Promise<boolean> {

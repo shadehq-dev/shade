@@ -55,12 +55,12 @@ test('rebuilds the search index from Settings, showing its progress until it is 
   expect(audit.items[0]).toMatchObject({ action: 'search.rebuild', summary: 'Rebuilt the search index' })
   // Off with the feature: the card goes, its routes answer 404.
   try {
-    expect((await page.request.put('/api/settings/features/search', { data: { enabled: false } })).ok()).toBe(true)
+    expect((await page.request.put('/api/settings/modules/search', { data: { enabled: false } })).ok()).toBe(true)
     expect((await page.request.post('/api/search/rebuild')).status()).toBe(404)
     await page.goto('/settings')
-    await expect(page.getByTestId('feature-switches')).toBeVisible()
+    await expect(page.getByTestId('module-switches')).toBeVisible()
     await expect(page.getByTestId('search-rebuild')).toHaveCount(0)
   } finally {
-    await page.request.put('/api/settings/features/search', { data: { enabled: true } })
+    await page.request.put('/api/settings/modules/search', { data: { enabled: true } })
   }
 })

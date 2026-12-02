@@ -1,7 +1,7 @@
 import { and, lt, not } from 'drizzle-orm'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
-import { eventDeliveryUnfinished } from '../../queue/server/index.ts'
+import { eventDeliveryUnfinished } from '../../../kernel/queue/queue.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { events } from './events.sql.ts'
 

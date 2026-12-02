@@ -12,7 +12,7 @@ import type { Cache } from '../../../kernel/ports.ts'
 import { pluginErrorCount, raiseAlert, scrub } from '../../errors/server/index.ts'
 // The plugin-health rule it raises, registered wherever it can be raised.
 import './alerts.ts'
-import { failedJobsOf } from '../../queue/server/index.ts'
+import { failedJobsOf } from '../../../kernel/queue/plugin-jobs.ts'
 import { failedWebhooksOf } from '../../webhooks/server/index.ts'
 import { FAILED_JOBS_WINDOW_MS, HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, scheduleRunKey } from '../../health/server/index.ts'
 import type { HealthCheckOutcome, HealthProblem, PluginHealth } from '../shared/health.ts'

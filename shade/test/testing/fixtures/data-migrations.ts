@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import type { DataMigration } from '../../../features/data-migrations/server/index.ts'
+import type { DataMigration } from '../../../kernel/upgrades/data-migrations.ts'
 
 /*
  * An example background data migration (decision 0004 point 6.1) for core's tests only, never an instance's: the backfill

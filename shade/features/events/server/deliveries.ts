@@ -6,7 +6,7 @@ import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { announceJobs, eventDeliveryUnfinished, failedEventDeliveries, resendEventDelivery } from '../../queue/server/index.ts'
+import { announceJobs, eventDeliveryUnfinished, failedEventDeliveries, resendEventDelivery } from '../../../kernel/queue/queue.ts'
 import type { FailedEventDelivery } from '../shared/events.ts'
 import { events } from './events.sql.ts'
 

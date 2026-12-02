@@ -1,10 +1,9 @@
-import { and, isNotNull, lt } from 'drizzle-orm'
 import { registerRetention } from '../../retention/server/index.ts'
-import { queueOutbox } from './queue.sql.ts'
+import { purgeFinishedJobs } from '../../../kernel/queue/outbox.ts'
 
 /*
  * What the queue keeps after a job (decision 0007 point 8): a finished job, done or given up, without its data, for 7 days by
- * default, then purged. Registered by the queue itself (cleanup step 5), so retention never reads its table.
+ * default, then purged. Registered by the queue part about the kernel's outbox, so retention never reads its table.
  */
 registerRetention({
   key: 'queue-jobs',
@@ -12,7 +11,5 @@ registerRetention({
   help: 'retention.kinds.queueJobsHelp',
   defaultDays: 7,
   minDays: 1,
-  purge: async (db, before) => (await db.delete(queueOutbox)
-    .where(and(isNotNull(queueOutbox.finishedAt), lt(queueOutbox.finishedAt, before)))
-    .returning({ id: queueOutbox.id })).length
+  purge: purgeFinishedJobs
 })

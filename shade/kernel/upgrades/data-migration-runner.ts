@@ -1,18 +1,20 @@
-import { and, eq, inArray, lt } from 'drizzle-orm'
-import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { QueueHandBack } from '../../../kernel/queue/consumer.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
-import { batchVersion, registeredDataMigration, registeredDataMigrations, type DataMigrationBatch } from '../../../kernel/upgrades/data-migrations.ts'
-import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
-import type { DataMigrationState } from '../shared/index.ts'
+import { and, asc, eq, gt, gte, inArray, like, lt, or } from 'drizzle-orm'
+import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import type { DbOrTx } from '../db/index.ts'
+import { QueueHandBack } from '../queue/consumer.ts'
+import { isPluginOn } from '../plugins/switch.ts'
+import { registerPluginOwnedData } from '../plugins/owned-data.ts'
+import { announceJobs, defineQueue, enqueue } from '../queue/queue.ts'
+import { batchVersion, dataMigrationId, registeredDataMigration, registeredDataMigrations, type DataMigrationBatch, type DataMigrationRecord } from './data-migrations.ts'
 import { dataMigrationsTable } from './data-migrations.sql.ts'
 
 /*
  * The runner of data migrations (decision 0004 point 6.1; called background data migrations until 15 November 2026): work on
  * stored data that a release or a trusted plugin needs done once, such as filling a column an expanding migration
  * added, done on the worker a batch at a time so it never needs maintenance mode. Their types, registry and version
- * rule are the kernel's (`kernel/upgrades/data-migrations.ts`, decision 0002 point 9.2); the runner is on the queue.
+ * rule are in `data-migrations.ts` beside it (decision 0002 point 9.2); the runner is on the kernel's queue. The
+ * operations module's `features/data-migrations` keeps Settings' list with Pause, Resume and Retry (`manage.ts`), which
+ * reads and changes the rows through the functions at the end of this file.
  *
  * - The worker queues each task whose id it has not seen, or whose version is higher than the one stored, when it starts
  *   (after the migrations, `queueDataMigrations`; `queuesAgain`). A higher version starts the task again from the beginning.
@@ -25,7 +27,7 @@ import { dataMigrationsTable } from './data-migrations.sql.ts'
  *   next round, within 5 seconds), so a task never takes the worker from real work for long.
  * - A batch cut off by a stop (decision 0004 point 13.3) rolls back and its job goes back to the queue, its try not
  *   counted. A batch that fails is tried again with backoff; past its tries the task is `failed` with its last error,
- *   until an admin retries it (`manage.ts`).
+ *   until an admin retries it (`features/data-migrations/server/manage.ts`).
  */
 
 /** The wait between batches when a task names none. */
@@ -46,7 +48,7 @@ export const dataMigrationKey = (id: string) => `task:${id}`
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
 
 /** The states in which a task's batches run. */
-const RUNNING: readonly DataMigrationState[] = ['pending', 'running']
+const RUNNING: readonly string[] = ['pending', 'running']
 
 /** A batch's answer, checked: a task is the plugin's code, so a wrong answer fails the batch with what is wrong. */
 function checkBatch(id: string, batch: unknown): DataMigrationBatch {
@@ -90,7 +92,7 @@ export async function runDataMigrationBatch(ctx: ServiceContext, job: DataMigrat
         if (locked) throw handBack(`The task ${job.id} runs a batch elsewhere; tried again later`)
         return
       }
-      if (row.version !== job.version || row.batches !== job.batches || !RUNNING.includes(row.state as DataMigrationState)) return
+      if (row.version !== job.version || row.batches !== job.batches || !RUNNING.includes(row.state)) return
       const batch = checkBatch(job.id, await entry.task.run(tx, { cursor: row.cursor ?? null, signal }))
       // Stopped meanwhile: rolled back, whatever the batch did, and its job goes back to the queue.
       signal.throwIfAborted()
@@ -176,3 +178,52 @@ export async function queueDataMigrations(ctx: ServiceContext): Promise<string[]
   if (queued.length) announceJobs(ctx)
   return queued
 }
+
+/** A task's row, as `data_migrations` keeps it. */
+export type DataMigrationRow = typeof dataMigrationsTable.$inferSelect
+
+/** Every task the instance has run or will run, by id. */
+export async function dataMigrationRows(db: DbOrTx): Promise<DataMigrationRow[]> {
+  return db.select().from(dataMigrationsTable).orderBy(asc(dataMigrationsTable.id))
+}
+
+/** A task's row, locked until the transaction `tx` ends (a batch running now ends first); undefined when there is none. */
+export async function lockDataMigration(tx: DbOrTx, id: string): Promise<DataMigrationRow | undefined> {
+  const [row] = await tx.select().from(dataMigrationsTable).where(eq(dataMigrationsTable.id, id)).for('update')
+  return row
+}
+
+/** Changes a task's row (with `updatedAt` now); the row as it is then. */
+export async function updateDataMigration(tx: DbOrTx, id: string, change: Partial<DataMigrationRow>): Promise<DataMigrationRow> {
+  const [row] = await tx.update(dataMigrationsTable).set({ ...change, updatedAt: new Date() }).where(eq(dataMigrationsTable.id, id)).returning()
+  return row!
+}
+
+/**
+ * Every task's id, version and state, for the upgrade's checks (a plugin's `contractAfter` when it is installed or
+ * starts; `upgradePlan`): infrastructure, with no actor, permission check or audit entry, like the migrations' own reads.
+ */
+export async function dataMigrationRecords(db: DbOrTx): Promise<DataMigrationRecord[]> {
+  return db.select({ id: dataMigrationsTable.id, version: dataMigrationsTable.version, state: dataMigrationsTable.state }).from(dataMigrationsTable).orderBy(asc(dataMigrationsTable.id))
+}
+
+/**
+ * The ids of a plugin's data migrations that ran (a batch done, or finished) since `since`: the work a version installed
+ * then did on stored data, which an earlier version may not read (switching to a kept version). Infrastructure, as
+ * `dataMigrationRecords`.
+ */
+export async function pluginDataMigrationsRunSince(db: DbOrTx, plugin: string, since: Date): Promise<string[]> {
+  const rows = await db.select({ id: dataMigrationsTable.id }).from(dataMigrationsTable)
+    .where(and(like(dataMigrationsTable.id, `${plugin}:%`), gte(dataMigrationsTable.updatedAt, since), or(gt(dataMigrationsTable.batches, 0), inArray(dataMigrationsTable.state, ['done', 'failed']))))
+    .orderBy(asc(dataMigrationsTable.id))
+  return rows.map(row => row.id)
+}
+
+// Uninstalling a plugin forgets its tasks' rows: installed again, its tasks run again. Its batches still queued are
+// skipped, as their tasks are no longer registered.
+registerPluginOwnedData({
+  key: 'data-migrations',
+  forget: async (tx, plugin) => ({
+    dataMigrations: (await tx.delete(dataMigrationsTable).where(like(dataMigrationsTable.id, `${dataMigrationId(plugin, '')}%`)).returning({ id: dataMigrationsTable.id })).length
+  })
+})

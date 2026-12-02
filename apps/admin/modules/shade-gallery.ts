@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { addComponentsDir, defineNuxtModule, extendPages } from 'nuxt/kit'
-import { ADMIN_LOCALES, scanPages } from './shade-features.ts'
+import { ADMIN_LOCALES, scanPages } from './shade-modules.ts'
 
 /**
  * The component gallery (plan admin-patterns, AP0): one page, `/gallery`, showing the Nuxt UI parts the admin uses and

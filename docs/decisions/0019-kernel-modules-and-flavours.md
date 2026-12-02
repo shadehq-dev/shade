@@ -1,6 +1,6 @@
 # 0019 — A small kernel, first-party modules and flavours
 
-**Status: Accepted** (2 December 2026, Dimitri). Built so far: point 3.1's move (contacts are in their own folder), and the module manifests with the architecture test of point 1 (the layers are gone; every module, contacts always on among them, is listed as data in `shade/exports/modules.ts`); the rest is built in steps (point 14). It amends
+**Status: Accepted** (2 December 2026, Dimitri). Built so far: point 3.1's move (contacts are in their own folder), the module manifests with the architecture test of point 1 (the layers are gone; every module, contacts always on among them, is listed as data in `shade/exports/modules.ts`), and point 1.1's jobs (the queue's outbox, relay and plugins' jobs, and the data-migration runner, are the kernel's; their screens and admin actions are the operations module's: `shade/kernel/queue/README.md`, `shade/kernel/upgrades/README.md`); the rest is built in steps (point 14). It amends
 [0001](0001-what-shade-is.md) points 3 and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12, 19 and 24;
 [0003](0003-the-code-and-the-api.md) points 3, 5 to 9 and 20; [0004](0004-an-instance.md) points 1, 3, 4, 10 and 12 and
 its programs threat row; [0005](0005-releases-docs-and-the-native-flake.md) point 1;
@@ -204,7 +204,7 @@ roles and the features stay.
 | A sandbox package reaches past its capabilities | The gate and the host API, as today ([0011](0011-trusted-and-untrusted-plugins.md) point 7) | The sandbox tests in `apps/api/test/sandbox` |
 | A change commits without its audit entry once audit hears the bus | The audit row is written in the change's transaction, before the commit | To be built |
 | A tenant other than the one is named, or none | The handle refuses any tenant but the instance's, and row-level security checks it again | To be built |
-| Switching a module off drops a client's data | Switching a module off keeps its tables and rows, as a feature switch does today | To be built (today's switch: `shade/test/kernel/features.test.ts`) |
+| Switching a module off drops a client's data | Switching a module off keeps its tables and rows, as the module switch does today | To be built (today's switch: `shade/test/kernel/module-switch.test.ts`) |
 | Rate limits let a burst through on the Postgres driver | Counters fail closed under both drivers, held by the ports' one contract test | To be built |
 | A blanked setting switches drivers without anyone asking | The driver is an explicit setting; a missing or unknown one stops the start | To be built |
 | Realtime or the containers' messages stop silently behind a pooler | `doctor` checks that `LISTEN` works; the docs name the supported setups | To be built |

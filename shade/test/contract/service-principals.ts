@@ -68,7 +68,7 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   importContent: CONSOLE,
   leaveEntry: PRESENCE,
   listEnabledPlugins: SIGNED_IN,
-  listOffFeatures: SIGNED_IN,
+  listOffModules: SIGNED_IN,
   listPendingApprovals: APPROVAL,
   listSetPreviewShares: OWN_PLUGIN,
   listTrash: SIGNED_IN,

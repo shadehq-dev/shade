@@ -1,16 +1,16 @@
 import type { ScheduleRun } from '../../../kernel/schedules/scheduler.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { isOptionalFeature, knownFeatures } from '../../../kernel/features.ts'
+import { isSwitchableModule, knownParts } from '../../../kernel/module-switch.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
 import type { Cache } from '../../../kernel/ports.ts'
 import { featureErrorHours, raiseAlert } from '../../errors/server/index.ts'
 // The feature-health rule it raises, registered wherever it can be raised.
 import './alerts.ts'
-import { failedJobsOfFeature } from '../../queue/server/index.ts'
-import { featureSwitchRows, pauseFeature, type FeatureSwitchRow } from '../../settings/server/index.ts'
-import type { FeatureProblem } from '../../settings/shared/index.ts'
+import { failedJobsOfFeature } from '../../../kernel/queue/queue.ts'
+import { moduleSwitchRows, pauseModule, type ModuleSwitchRow } from '../../settings/server/index.ts'
+import type { ModuleProblem } from '../../settings/shared/index.ts'
 import type { FeatureHealth } from '../shared/health.ts'
 import { FAILED_JOBS_WINDOW_MS, HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, scheduleRunKey } from './measures.ts'
 
@@ -23,14 +23,14 @@ import { FAILED_JOBS_WINDOW_MS, HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTH
  *   (`queue_outbox.outcome`), and the errors a failed try recorded;
  * - the errors SHADE recorded for them in this hour and the hour before (`error_log.feature`, set by the worker's capture
  *   points): 10 or more.
- * What happened before an admin's last resume is not counted again (`feature_switches.resumed_at`): the schedule's last
+ * What happened before an admin's last resume is not counted again (`module_switches.resumed_at`): the schedule's last
  * run must be later, the jobs must have finished later, and the errors count from the next full hour.
  * Errors of a feature's routes are not counted (anyone can send a request that fails), and the listeners of core events
  * report to their caller, so neither pauses a feature.
  *
  * Who pauses: the worker's round (`featureHealthSchedule`, every 5 minutes, one worker per due time on the scheduler's
- * lease), as the system; `pauseFeature` takes the advisory lock and does nothing twice, so two workers could not pause it
- * twice either. An optional feature with a problem is paused and stays paused (no flapping) until an admin resumes it. A
+ * lease), as the system; `pauseModule` takes the advisory lock and does nothing twice, so two workers could not pause it
+ * twice either. A switchable module with a problem is paused and stays paused (no flapping) until an admin resumes it. A
  * required feature is never paused: it is listed with its problems, and the `feature-health` alert names it after 10
  * minutes, once per stretch, as a plugin's is.
  */
@@ -44,11 +44,11 @@ type FeatureSchedules = readonly Pick<BackgroundSchedule, 'name' | 'feature'>[]
 
 /** Measures every feature at once: one query for the errors of all, one for each feature that has queues. */
 async function measureAll(db: DbOrTx, cache: Cache | undefined, schedules: FeatureSchedules, now: Date): Promise<FeatureHealth[]> {
-  const rows = new Map((await featureSwitchRows(db)).map(row => [row.name, row]))
+  const rows = new Map((await moduleSwitchRows(db)).map(row => [row.name, row]))
   const errorHours = await featureErrorHours(db, new Date(hourOf(now).getTime() - HOUR_MS))
   const measure = async (feature: string): Promise<FeatureHealth> => {
-    const row: FeatureSwitchRow | undefined = rows.get(feature)
-    const optional = isOptionalFeature(feature)
+    const row: ModuleSwitchRow | undefined = rows.get(feature)
+    const optional = isSwitchableModule(feature)
     const resumedAt = row?.resumedAt ?? null
     // From the last resume on (the next full hour for the errors, which the log counts per hour); else the usual windows.
     const errorsFrom = Math.max(hourOf(now).getTime() - HOUR_MS, resumedAt ? hourOf(resumedAt).getTime() + HOUR_MS : 0)
@@ -59,7 +59,7 @@ async function measureAll(db: DbOrTx, cache: Cache | undefined, schedules: Featu
     }))
     const errors = errorHours.filter(entry => entry.feature === feature && entry.hour.getTime() >= errorsFrom).reduce((sum, entry) => sum + entry.count, 0)
     const failedJobs = await failedJobsOfFeature(db, feature, new Date(jobsFrom))
-    const problems: FeatureProblem[] = [
+    const problems: ModuleProblem[] = [
       ...runs.flatMap(run => (run.lastRun && !run.lastRun.ok && (!resumedAt || new Date(run.lastRun.at) > resumedAt) ? [{ kind: 'schedule' as const, schedule: run.schedule }] : [])),
       ...(errors >= PLUGIN_ERRORS_UNHEALTHY ? [{ kind: 'errors' as const, count: errors }] : []),
       ...(failedJobs ? [{ kind: 'jobs' as const, count: failedJobs }] : [])
@@ -77,7 +77,7 @@ async function measureAll(db: DbOrTx, cache: Cache | undefined, schedules: Featu
       pausedReason: paused ? row?.pausedReason ?? [] : []
     }
   }
-  return Promise.all(knownFeatures().map(measure))
+  return Promise.all(knownParts().map(measure))
 }
 
 /**
@@ -101,7 +101,7 @@ export interface FeatureHealthHost {
 }
 
 /** A problem in the alert's words (English, as alerts are stored), plain enough for an admin who is not a developer. */
-function problemLine(problem: FeatureProblem): string {
+function problemLine(problem: ModuleProblem): string {
   switch (problem.kind) {
     case 'schedule': return `its task ${problem.schedule}, which runs at set times, failed the last time`
     case 'errors': return `${problem.count} errors in its tasks and jobs in the last two hours (see Errors)`
@@ -123,8 +123,8 @@ export async function runFeatureHealth(host: FeatureHealthHost, now = new Date()
       continue
     }
     if (health.optional) {
-      if (health.problems.length && await pauseFeature(host.system, health.feature, health.problems)) {
-        alerts.push({ feature: health.feature, line: `The ${health.feature} feature was paused: ${health.problems.map(problemLine).join('; ')}. Its background work has stopped and its addresses answer "try again later". Resume it under Settings, Features, once the cause is fixed.` })
+      if (health.problems.length && await pauseModule(host.system, health.feature, health.problems)) {
+        alerts.push({ feature: health.feature, line: `The ${health.feature} feature was paused: ${health.problems.map(problemLine).join('; ')}. Its background work has stopped and its addresses answer "try again later". Resume it under Settings, Modules, once the cause is fixed.` })
       }
       continue
     }

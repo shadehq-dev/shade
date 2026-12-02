@@ -179,7 +179,7 @@ GET /api/programs/:name/metrics                                    401       401
 GET /api/programs/approve/factors                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/programs/host                                             401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/settings                                                  401       401  403    403    401  401   401  401       401         401 401       200        200
-GET /api/settings/features                                         401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/settings/modules                                         401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/settings/public                                           401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/settings/usage                                            401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/status                                                    401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -363,7 +363,7 @@ POST /api/programs/:name/revoke                                    401       401
 POST /api/programs/:name/start                                     401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/programs/:name/stop                                      401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/programs/approve/options                                 401       401  403    403    401  401   401  401       401         401 401       401        200
-POST /api/settings/features/:name/resume                           401       401  403    403    401  401   401  401       401         401 401       403        404
+POST /api/settings/modules/:name/resume                           401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/team                                                     401       401  403    403    401  401   401  401       401         401 401       401        201
 POST /api/team/:id/invite                                          401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/team/:id/reset-two-factor                                401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -430,7 +430,7 @@ PUT /api/plugins/untrusted/:name/pages/:slug                       401       401
 PUT /api/plugins/untrusted/settings                                401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/roles/:key                                                401       401  403    403    401  401   401  401       401         401 401       401        404
 PUT /api/settings/appearance                                       401       401  403    403    401  401   401  401       401         401 401       403        200
-PUT /api/settings/features/:name                                   401       401  403    403    401  401   401  401       401         401 401       403        404
+PUT /api/settings/modules/:name                                   401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/tax/rates                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/tax/vies                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/accounts/settings                                         401       401  403    403    401  401   401  401       401         401 401       401        409

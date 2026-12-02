@@ -3,6 +3,7 @@
  * implemented by the parts that own them (storage by media, email drivers by email,
  * the rebuild trigger by publishing). Services depend on these shapes, never on an implementation.
  */
+import type { DbOrTx } from './db/index.ts'
 
 /**
  * Where uploaded files live. Implementations: local filesystem and S3-compatible (phase 03).
@@ -236,6 +237,13 @@ export interface ConnectionStatus {
   lastError: string | null
 }
 
+/**
+ * The usage limits' check before a write the kernel makes for a plugin (decision 0004 point 15): a plugin's new job
+ * (`enqueueJob`) under the `queued-jobs` limit. CONFLICT past the maximum. The limits part sets it
+ * (`setRoomCheck` in `kernel/queue/plugin-jobs.ts`), so the kernel names no module (decision 0019 point 1.3).
+ */
+export type RoomCheck = (db: DbOrTx, limit: 'queued-jobs') => Promise<void>
+
 /*
  * The ports for work in flight (decision 0007 point 3): leases, the queue, messages between containers, counters and
  * the cache. The kernel declares them only; the modules that provide a capability use them, and the driver that implements them
@@ -324,8 +332,8 @@ export interface WorkQueue {
  */
 interface ShadeChannels {
   plugins: true
-  /** Which optional core features are switched off (decision 0003 point 20.5, `kernel/features.ts`). */
-  features: true
+  /** Which switchable modules are switched off (decision 0003 point 20.5, `kernel/module-switch.ts`). */
+  modules: true
   /** Maintenance mode (decision 0004 point 14, `kernel/maintenance.ts`). */
   maintenance: true
   /** An outside service's breaker was tried now (decision 0018 point 13.10, `kernel/breaker.ts`). */

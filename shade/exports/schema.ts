@@ -29,7 +29,7 @@ export { type ContentPreview, ContentPreviewQuery, CreateEntryPreviewInput } fro
 export { PurgeTargetInput, type PurgeTargetList, ReportFrontendBuildInput, ROUTES_CACHE_TAG } from '../features/content-delivery/shared/purge-targets.ts'
 // Settings, features and maintenance.
 export { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView, UpdateSiteSettingsInput } from '../features/settings/shared/settings.ts'
-export { SetFeatureInput } from '../features/settings/shared/features.ts'
+export { SetModuleInput } from '../features/settings/shared/module-switches.ts'
 export { type MaintenanceInfo, SetMaintenanceInput } from '../features/settings/shared/maintenance.ts'
 export { type ThirdPartyLicence } from '../features/settings/shared/about.ts'
 // Plugins: packages, the admin host and the trust approval.

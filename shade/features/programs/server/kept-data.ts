@@ -5,7 +5,7 @@ import { conflict } from '../../../kernel/errors.ts'
 import type { PersonalDataSubject, ProgramHost } from '../../../kernel/ports.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { registerAccountData, registerPersonalData } from '../../privacy/server/index.ts'
-import { defineQueue, enqueue } from '../../queue/server/index.ts'
+import { defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
 import { hostRefusal } from './host.ts'
 import { programs } from './programs.sql.ts'
 

@@ -82,10 +82,10 @@ export const CORE_ACTIONS = [
   /** Switch plugins on and off, change their settings (decision 0011). */
   'plugins.manage',
   /**
-   * Switch the optional core features (data sources, webhooks, realtime updates, notify, files) on
+   * Switch the switchable modules (data sources, webhooks, realtime updates, notify, files) on
    * and off (decision 0003 point 20.5). Admins only, never a custom role's, a plugin's or MCP's.
    */
-  'features.manage',
+  'modules.manage',
   /**
    * Switch maintenance mode on and off, and work in the admin while it is on (decision 0004 point 14). The admin role only:
    * never a custom role's, a token's, a plugin's or MCP's.
@@ -177,7 +177,7 @@ export const CORE_ACTION_CLASSES: Readonly<Record<CoreAction, readonly ActionCla
   'plugins.read': ['admin'],
   // Approving a package signs in again (`confirmIdentity`), but switching plugins on and off doesn't: no `reauth`.
   'plugins.manage': ['admin'],
-  'features.manage': ['admin'],
+  'modules.manage': ['admin'],
   'maintenance.manage': ['admin', 'in-person'],
   'programs.read': ['admin', 'in-person'],
   // Approving a program signs in again (`confirmIdentity`), registering and revoking don't: no `reauth`.

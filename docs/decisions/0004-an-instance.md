@@ -222,7 +222,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
       that points 13.1 to 13.3 keep clean; the docs say how to get rolling updates. No host-specific code.
 14. **Maintenance mode**: closing an instance on purpose, for a data conversion, a large import or the check after a
     restore, so visitors get a clear "back soon" instead of a proxy's error page and admins can still work. It reuses
-    the feature switch's gates ([0003](0003-the-code-and-the-api.md) point 20.5).
+    the module switch's gates ([0003](0003-the-code-and-the-api.md) point 20.5).
     - **14.1 One state, two ways in.** The switch, with an optional plain-text message (one line, 200 characters), is
       one row, audited and announced; every container follows it and re-reads it every 5 seconds. An environment
       variable closes a container that cannot use its database (a restore, a broken database): it starts nothing and
@@ -390,7 +390,7 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
   ([0007](0007-postgres-and-redis.md) point 5), but a visitor's request or an editor's save would fail.
 - **Only stopping the containers** to close an instance (point 14): visitors get a proxy's page, and after a restore it
   serves before the erasures are redone.
-- **Maintenance as one more feature on the switch** (point 14): the kernel, team, audit and settings are never optional
+- **Maintenance as one more module on the switch** (point 14): the kernel, team, audit and settings have no switch
   ([0003](0003-the-code-and-the-api.md) point 20.5), and maintenance must close them to all but admins.
 - **Maintenance on automatically for every migration** (point 14): ordinary releases only add, and a switch that fails
   to turn off closes an instance nobody chose to close.

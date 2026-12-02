@@ -1,19 +1,23 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import * as tables from '../../../../exports/tables-all.ts'
-import { setFeatureSwitch } from '../../../../kernel/features.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../kernel/actor.ts'
-import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { currentRequestId, runWithRequestId } from '../../../../kernel/log-context.ts'
-import { span as traceSpan } from '../../../../kernel/trace.ts'
-import { recordSpans } from '../../../testing/trace.ts'
-import { recordError } from '../../../../features/errors/server/errors.ts'
-import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
-import { purgeExpired } from '../../../../features/retention/server/retention.ts'
-import { cancelJob, consumedQueues, defineQueue, enqueue, enqueueMany, failedJobsOfFeature, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
-import '../../../../features/queue/server/kept-data.ts'
+import * as tables from '../../../exports/tables-all.ts'
+import { defineModule } from '../../../kernel/module.ts'
+import { registerModules, setModuleSwitch } from '../../../kernel/module-switch.ts'
+import { SYSTEM_ACTOR_ID } from '../../../kernel/actor.ts'
+import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { currentRequestId, runWithRequestId } from '../../../kernel/log-context.ts'
+import { span as traceSpan } from '../../../kernel/trace.ts'
+import { recordSpans } from '../../testing/trace.ts'
+import { recordError } from '../../../features/errors/server/errors.ts'
+import { QueueConsumer } from '../../../kernel/queue/consumer.ts'
+import { purgeExpired } from '../../../features/retention/server/retention.ts'
+import { cancelJob, consumedQueues, defineQueue, enqueue, enqueueMany, failedJobsOfFeature, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../kernel/queue/queue.ts'
+import '../../../features/queue/server/kept-data.ts'
+
+// The parts these tests tag are the parts of switchable modules of the same name.
+registerModules([defineModule({ name: 'forms', parts: ['forms'], always: false, switch: true })])
 
 /*
  * Core's queues (decision 0013 point 15, decision 0007 point 8): a job is written with its change (the outbox), exists only when
@@ -54,7 +58,7 @@ const probe = defineQueue<{ text: string }>({
   giveUp: async (_ctx, { text }) => void seen.push(`gave up ${text}`)
 })
 
-/** A queue of an optional core feature (decision 0003 point 20.5). */
+/** A queue of a switchable module (decision 0003 point 20.5). */
 const ofForms = defineQueue<{ text: string }>({
   name: 'test.of-forms',
   feature: 'forms',
@@ -175,30 +179,30 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     const ports = memoryCoordination(manualClock())
     await enqueue(test.db, ofForms, { text: 'later' })
     await enqueue(test.db, probe, { text: 'now' })
-    setFeatureSwitch(['forms'])
+    setModuleSwitch(['forms'])
     try {
       expect(await relayOutbox(test.db, ports.queue)).toBe(1)
       expect(await runQueuedJobs(ctx())).toEqual(['test.probe'])
       expect(await ports.queue.depth('test.of-forms')).toMatchObject({ ready: 0, delayed: 0 })
       expect(await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'test.of-forms'))).toMatchObject([{ sentAt: null, finishedAt: null }])
-      setFeatureSwitch([])
+      setModuleSwitch([])
       expect(await relayOutbox(test.db, ports.queue)).toBe(1)
       expect(await runQueuedJobs(ctx())).toEqual(['test.of-forms'])
       expect(seen).toEqual(['now', 'later'])
     } finally {
-      setFeatureSwitch([])
+      setModuleSwitch([])
     }
   })
 
   it('keeps the jobs of a paused feature in the outbox too, and counts the ones that gave up per feature (decision 0003 point 20.6)', async () => {
     const ports = memoryCoordination(manualClock())
     await enqueue(test.db, ofForms, { text: 'later' })
-    setFeatureSwitch([], ['forms'])
+    setModuleSwitch([], ['forms'])
     try {
       expect(await relayOutbox(test.db, ports.queue)).toBe(0)
       expect(await runQueuedJobs(ctx())).toEqual([])
     } finally {
-      setFeatureSwitch([])
+      setModuleSwitch([])
     }
     const since = new Date(Date.now() - 60_000)
     expect(await failedJobsOfFeature(test.db, 'forms', since)).toBe(0)

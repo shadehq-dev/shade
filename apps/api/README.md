@@ -21,7 +21,7 @@ apps/api/src/
   routes/mcp.ts        MCP (mcp token)
   routes/web.ts        the admin's files, uploads, icons, security.txt, the OpenAPI document
   http/controllers/    thin handlers: parse input, call a service, return
-  http/middleware/     session, tokens, same-origin, rate limits, idempotency, webhook signatures, feature switches
+  http/middleware/     session, tokens, same-origin, rate limits, idempotency, webhook signatures, module switches
   bootstrap/           runtime, plugins, content model; assembles the routes per container role
   console/             commands (create-admin, plugin-keys, sign-plugin, maintenance, restore…)
   redis/, threads/     the drivers behind the kernel's ports that need an outside client or a worker thread

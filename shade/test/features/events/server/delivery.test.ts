@@ -3,13 +3,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { setFeatureSwitch } from '../../../../kernel/features.ts'
+import { defineModule } from '../../../../kernel/module.ts'
+import { registerModules, setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { log } from '../../../../kernel/log.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { defineEvent, DELIVERY_RETRIES, emitEvent, listFailedEventDeliveries, resendFailedEventDelivery, subscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { setLimits } from '../../../../features/limits/server/index.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
+
+// The parts these tests tag are the parts of switchable modules of the same name.
+registerModules([defineModule({ name: 'search', parts: ['search'], always: false, switch: true })])
 
 /*
  * Delivery (decision 0014 point 4): a durable subscriber's delivery is a job written with the event, run after the
@@ -42,14 +46,14 @@ describe('delivering events (decision 0014)', () => {
     test = await createTestDatabase()
   })
   afterAll(async () => {
-    setFeatureSwitch([])
+    setModuleSwitch([])
     setLimits()
     await test.drop()
   })
   beforeEach(async () => {
     heard.length = 0
     failing = 0
-    setFeatureSwitch([])
+    setModuleSwitch([])
     for (const table of [tables.queueOutbox, tables.events, tables.auditLog]) await test.db.delete(table)
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', log } as unknown as ServiceContext, 'probe')
@@ -95,9 +99,9 @@ describe('delivering events (decision 0014)', () => {
 
   it('lets the deliveries of a feature an admin switched off wait, and runs them when it is on again', async () => {
     await send()
-    setFeatureSwitch(['search'])
+    setModuleSwitch(['search'])
     expect(await runQueuedJobs(ctx())).toEqual(['events:probe.ledger'])
-    setFeatureSwitch([])
+    setModuleSwitch([])
     expect(await runQueuedJobs(ctx())).toEqual(['events:probe.tracking'])
   })
 
@@ -142,11 +146,11 @@ describe('delivering events (decision 0014)', () => {
 
   it('keeps an event past its retention while one of its deliveries still waits', async () => {
     await send()
-    setFeatureSwitch(['search'])
+    setModuleSwitch(['search'])
     await runQueuedJobs(ctx())
     const later = new Date(Date.now() + 8 * 24 * 3600_000)
     expect((await purgeExpired(admin(), later)).events).toBeUndefined()
-    setFeatureSwitch([])
+    setModuleSwitch([])
     await runQueuedJobs(ctx())
     expect((await purgeExpired(admin(), later)).events).toBe(1)
   })
