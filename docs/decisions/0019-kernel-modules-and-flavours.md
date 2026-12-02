@@ -7,7 +7,7 @@ they differ from points 1, 8 and 9 below. It would amend [0001](0001-what-shade-
 and 20; [0004](0004-an-instance.md) points 1, 3, 4, 7, 10 and 12; [0005](0005-releases-docs-and-the-native-flake.md)
 point 10; [0006](0006-programs-and-shade-desk.md) points 2.4 and 2.6; [0007](0007-postgres-and-redis.md) points 2, 3
 and 5; [0008](0008-content.md) points 1 and 9; [0009](0009-signing-in.md) point 22; [0010](0010-permissions.md)
-points 1, 6 and 7; [0011](0011-trusted-and-untrusted-plugins.md) points 1 to 8, 10 and 19;
+points 1, 6 and 7; [0011](0011-trusted-and-untrusted-plugins.md) points 1, 2, 4 to 8, 10 and 19;
 [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 2, 4, 7 and 22;
 [0013](0013-capabilities-shade-gives-plugins.md) points 12, 16, 17 and 21; [0014](0014-one-event-bus-and-realtime.md)
 points 4, 5 and 7; [0017](0017-privacy-and-the-european-market.md) point 7;
