@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { expect, test } from '../test.ts'
+import { expect, test, type Page } from '../test.ts'
 import { toasts } from '../helpers.ts'
 import { e2eAuthFile } from '../servers.ts'
 import { PACKAGE_TEST_KEY } from '../fixtures/trusted-keys.ts'
@@ -14,9 +14,16 @@ import { PACKAGE_TEST_KEY } from '../fixtures/trusted-keys.ts'
 
 const fixture = (name: string) => `fixtures/${name}`
 
+/** The probe plugin's links sit in the Probe group of the Content view: opens it. */
+async function openProbeGroup(page: Page) {
+  await page.getByTestId('work-nav').getByRole('button', { name: 'Content', exact: true }).click()
+  await page.getByRole('button', { name: 'Probe', exact: true }).click()
+}
+
 test('an installed package’s admin screen loads at runtime, with its texts, components, classes and styles', async ({ page }) => {
   await page.goto('/')
   // Its sidebar entry, with the label from its own texts.
+  await openProbeGroup(page)
   await page.getByRole('link', { name: 'Probe', exact: true }).click()
   await expect(page).toHaveURL(/\/plugins\/dev-probe\/probe$/)
   const probe = page.getByTestId('dev-probe-page')
@@ -45,6 +52,7 @@ test('an installed package’s collection has its own tables, and screens like a
 
   // In the sidebar under its own group, with its texts; the list shows the entry.
   await page.goto('/')
+  await openProbeGroup(page)
   await page.getByRole('link', { name: 'Probe items' }).click()
   await expect(page).toHaveURL(/\/collections\/dev-probe-items$/)
   await expect(page.getByText(title)).toBeVisible()
