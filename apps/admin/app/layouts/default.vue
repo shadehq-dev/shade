@@ -39,6 +39,33 @@ watch(railed, (collapsed) => {
     // Storage is blocked: the theme's choice applies at the next start.
   }
 })
+// The width the member dragged the sidebar to, kept like the collapse choice (the group's own copy is off). Read when a
+// drag ends: the sidebar draws its width as `--width`, in rem.
+const SIDEBAR_SIZE = 15
+const sidebarSizeKey = `shade:sidebar-size:${teamMember.value?.id ?? ''}`
+const sidebarSize = (() => {
+  try {
+    const stored = Number.parseFloat(localStorage.getItem(sidebarSizeKey) ?? '')
+    return Number.isFinite(stored) ? stored : SIDEBAR_SIZE
+  } catch {
+    return SIDEBAR_SIZE
+  }
+})()
+let sidebarSizeSaved = sidebarSize
+function rememberSidebarSize() {
+  const sidebar = document.getElementById('dashboard-sidebar-default')
+  if (!sidebar || sidebar.getAttribute('data-collapsed') === 'true') return
+  const size = Number.parseFloat(sidebar.style.getPropertyValue('--width'))
+  if (!Number.isFinite(size) || size === sidebarSizeSaved) return
+  sidebarSizeSaved = size
+  try {
+    localStorage.setItem(sidebarSizeKey, String(size))
+  } catch {
+    // Storage is blocked: the default width applies at the next start.
+  }
+}
+useEventListener(window, 'mouseup', rememberSidebarSize)
+useEventListener(window, 'touchend', rememberSidebarSize)
 useHead({
   htmlAttrs: {
     'data-density': themeAttribute('data-density'),
@@ -352,6 +379,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
       id="default"
       v-model:open="open"
       v-model:collapsed="railed"
+      :default-size="sidebarSize"
       collapsible
       resizable
       :menu="{ title: t('app.nav.menu') }"
