@@ -4,6 +4,8 @@
 // secrets' files and their modes, the doctor naming them generated, the admin and public container roles healthy and reaching Redis, security.txt, an
 // idle connection kept open longer than a proxy keeps one, the admin's page, signing in, and an upload, which writes
 // to the data volume and through sharp, and the About screen's NOTICE and third-party licences from the image; the
+// router (the template's one address, behind a host's proxy): the account API reaches the public role, everything
+// else the admin, and the caller's address ends X-Forwarded-For; the
 // content API on the public role, to a read token only, without the data API and MCP (decision 0004 point 3); then,
 // while no worker runs, the admin's "background work is not running" error (decision 0018), and once the worker
 // container starts, its health check (Redis and Postgres), that it serves nothing else, its process supervisor and the
@@ -20,6 +22,9 @@
 // not run.
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { nameSuffix } from './test-slot.mjs'
@@ -125,6 +130,58 @@ const supervisorStarted = service => /: running \d+ process(es)?\b/.test(compose
 /** The writes the read-only filesystem refused, in every service's log. */
 const refusedWrites = () => compose(['logs', '--no-color']).stdout.split('\n').filter(line => /EROFS|read-only file system|EACCES|permission denied/i.test(line))
 
+/**
+ * The router (deploy/compose.yml): called from the public container, as a host's proxy would call it, the account API
+ * reaches the public role and everything else the admin. The caller's address ending X-Forwarded-For is checked with a
+ * second router, made from the same Caddyfile and image with the two upstreams swapped for an echo: nothing of SHADE
+ * reports the address it saw.
+ */
+function routerChecks() {
+  const config = JSON.parse(compose(['config', '--format', 'json']).stdout)
+  const router = config.services.router
+  const container = inspect('router')
+  check('router: read-only filesystem, every capability dropped, no published port, its own user', container.HostConfig.ReadonlyRootfs === true && JSON.stringify(container.HostConfig.CapDrop) === '["ALL"]' && !Object.values(container.HostConfig.PortBindings ?? {}).some(bindings => bindings?.length) && container.Config.User === '1001:1001')
+  const through = inside('public', `
+    const call = async (path, init) => { const r = await fetch('http://router:8080' + path, init); return { status: r.status, text: await r.text() } }
+    const account = await call('/api/v1/account/sign-in', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    const health = await call('/health')
+    console.log(JSON.stringify({ account: account.status, role: JSON.parse(health.text).role }))
+  `)
+  // The admin role does not serve the account API (404) and the router's own failures are 502 and 503: the public role
+  // answers an empty sign-in with a client error of its own.
+  check('router: the account API reaches the public role', through.account >= 400 && through.account < 500 && through.account !== 404, JSON.stringify(through))
+  check('router: /health reaches the admin role', through.role === 'admin', JSON.stringify(through))
+
+  const network = `${stack.project}_default`
+  const names = [`${stack.project}-echo`, `${stack.project}-router2`]
+  const folder = mkdtempSync(join(tmpdir(), 'shade-smoke-router-'))
+  try {
+    const echo = spawnSync('docker', ['run', '-d', '--rm', '--name', names[0], '--network', network, '--network-alias', 'echo', '--read-only', '--cap-drop', 'ALL', image, 'node', '-e', 'require("http").createServer((req, res) => res.end(req.headers["x-forwarded-for"] ?? "")).listen(4000)'], { encoding: 'utf8' })
+    if (echo.status !== 0) throw new Error(`echo: ${echo.stderr}`)
+    // Caddy runs as 1001 in its container: on Linux the folder and file must be readable by a host user of any uid.
+    chmodSync(folder, 0o755)
+    const file = join(folder, 'Caddyfile')
+    writeFileSync(file, config.configs['router-caddyfile'].content.replace('dynamic a public 4000', 'dynamic a echo 4000').replace('dynamic a admin 4000', 'dynamic a echo 4000'))
+    chmodSync(file, 0o644)
+    const second = spawnSync('docker', ['run', '-d', '--name', names[1], '--network', network, '--network-alias', 'router2', '--user', router.user, '--read-only', '--cap-drop', 'ALL', '--tmpfs', '/data', '--tmpfs', '/config', '-v', `${folder}:/etc/caddy:ro`, router.image], { encoding: 'utf8' })
+    if (second.status !== 0) throw new Error(`router2: ${second.stderr}`)
+    const seen = inside('public', `
+      const { networkInterfaces } = await import('node:os')
+      const own = Object.values(networkInterfaces()).flat().filter(each => each && !each.internal && each.family === 'IPv4').map(each => each.address)
+      let text = ''
+      for (let attempt = 0; attempt < 20 && !text; attempt++) {
+        try { text = await (await fetch('http://router2:8080/x', { headers: { 'x-forwarded-for': '203.0.113.9' } })).text() } catch { await new Promise(resolve => setTimeout(resolve, 500)) }
+      }
+      console.log(JSON.stringify({ text, own }))
+    `)
+    const parts = seen.text.split(',').map(part => part.trim())
+    check('router: X-Forwarded-For ends with the address of the caller, after the one it was sent', parts[0] === '203.0.113.9' && seen.own.includes(parts.at(-1)), JSON.stringify(seen))
+  } finally {
+    spawnSync('docker', ['rm', '-f', ...names], { encoding: 'utf8' })
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+
 /** After a run that could not finish: what went wrong and the last of the logs. */
 function couldNotRun(error) {
   console.error(error instanceof Error ? error.message : error)
@@ -134,7 +191,7 @@ function couldNotRun(error) {
 let unfinished = false
 try {
   // Everything but the worker first: the admin must say that background work is not running.
-  const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build', 'postgres', 'redis', 'admin', 'public'], { stdio: ['ignore', 'inherit', 'inherit'] })
+  const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build', 'postgres', 'redis', 'admin', 'public', 'router'], { stdio: ['ignore', 'inherit', 'inherit'] })
   check('the template starts without its worker, and every container is healthy', up.status === 0)
   if (up.status !== 0) throw new Error('not started')
 
@@ -179,6 +236,8 @@ try {
     console.log(JSON.stringify({ open, answers: answers.join('').split('HTTP/1.1 200').length - 1 }))
   `)
   check('public: keeps an idle connection open past Node\'s default 5 seconds', keepAlive.open && keepAlive.answers === 2, JSON.stringify(keepAlive))
+
+  routerChecks()
 
   const password = randomBytes(18).toString('base64')
   const created = compose(['exec', '-T', 'admin', 'node', 'console/create-admin.mjs', '--email', 'smoke@example.test', '--name', 'Smoke', '--password-stdin'], { input: `${password}\n` })

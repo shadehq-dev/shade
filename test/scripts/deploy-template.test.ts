@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { behindProxyCaddyfile } from '../../apps/api/src/deploy/caddy.ts'
 
 /*
  * The deployment template (deploy/compose.yml, decision 0018) and its small profile (deploy/compose.small.yml, decision
@@ -37,8 +38,8 @@ interface Service {
 }
 
 /** The template as Compose reads it with only SHADE_API_URL set, as on a first start, or with `set` too. */
-function template(file = 'compose.yml', set: Record<string, string> = {}): Record<string, Service> {
-  const env = { ...process.env, SHADE_API_URL: 'https://admin.example.test', ...set }
+function template(file = 'compose.yml', set: Record<string, string> = {}, withApiUrl = true): Record<string, Service> {
+  const env = { ...process.env, ...withApiUrl ? { SHADE_API_URL: 'https://admin.example.test' } : {}, ...set }
   const result = spawnSync('docker', ['compose', '-p', 'shade-template-test', '-f', `${root}deploy/${file}`, 'config', '--format', 'json'], { env, encoding: 'utf8' })
   if (result.error || result.status !== 0) throw new Error(`docker compose could not read deploy/${file}: ${result.error?.message ?? result.stderr}`)
   return (JSON.parse(result.stdout) as { services: Record<string, Service> }).services
@@ -50,7 +51,7 @@ const API = ['admin', 'public', 'worker'] as const
 
 describe('the deployment template (decision 0018)', () => {
   it('runs Postgres, Redis and the three container roles as separate containers', () => {
-    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'secrets', 'worker'])
+    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'router', 'secrets', 'worker'])
     for (const role of API) expect(services[role]!.environment?.SHADE_API_ROLE).toBe(role)
     // Only the admin role migrates; the public and worker roles start after it.
     expect(services.admin!.environment?.MIGRATE_ON_START).toBe('true')
@@ -99,6 +100,58 @@ describe('the deployment template (decision 0018)', () => {
     // The media its schedules clean up are the admin's; its server packages are its own, in memory.
     expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data', 'secrets:/app/secrets/app', 'secrets-backup:/app/secrets/backup'])
     expect(worker.environment?.PLUGIN_PACKAGES_DIR).toBe('/app/packages/plugin-packages')
+  })
+
+  it('has a router as the one address: the host\'s domain goes to it alone, and admin and public get none', () => {
+    const router = services.router!
+    // Coolify reads the domain from this variable's name: the service `router`, and the port Caddy listens on.
+    expect(Object.keys(router.environment ?? {})).toEqual(['SERVICE_URL_ROUTER_8080'])
+    for (const role of API) {
+      expect(Object.keys(services[role]!.environment ?? {}).filter(name => name.startsWith('SERVICE_')), role).toEqual([])
+      expect(services[role]!.ports ?? [], role).toEqual([])
+    }
+    // Hardened like the own server's Caddy: its own user, no capabilities, read-only, no volume, no secret.
+    expect(router.image).toBe(serverTemplate('compose.yml').caddy!.image)
+    expect(router.user).toBe('1001:1001')
+    expect(router.read_only).toBe(true)
+    expect(router.cap_drop).toEqual(['ALL'])
+    expect(router.security_opt).toEqual(['no-new-privileges:true'])
+    expect(router.volumes ?? []).toEqual([])
+    expect(router.depends_on ?? {}).toEqual({})
+  })
+
+  it('holds the router\'s Caddyfile as the generator writes it, the routes shade install uses', () => {
+    const config = (JSON.parse(spawnSync('docker', ['compose', '-p', 'shade-template-test', '-f', `${root}deploy/compose.yml`, 'config', '--format', 'json'], { env: { ...process.env, SHADE_API_URL: 'https://admin.example.test' }, encoding: 'utf8' }).stdout) as { configs: Record<string, { content: string }> }).configs
+    const written = behindProxyCaddyfile()
+    expect(config['router-caddyfile']!.content, `deploy/compose.yml's router-caddyfile differs from behindProxyCaddyfile(); it should read:
+${written}`).toBe(written)
+    expect(services.router!.configs?.map(entry => `${entry.source}:${entry.target}`)).toEqual(['router-caddyfile:/etc/caddy/Caddyfile'])
+    expect(written).toContain('handle /api/v1/account/* {')
+    expect(written).not.toContain('tls')
+  })
+
+  it('takes the addresses from the router\'s domain, with no `:?` for Coolify to store as a value, and keeps its defaults overridable', () => {
+    // Neither file has Compose's required form: SHADE itself refuses to start in production without an address.
+    for (const file of ['compose.yml', 'compose.small.yml']) expect(readFileSync(`${root}deploy/${file}`, 'utf8'), file).not.toContain(':?')
+    const fromRouter = template('compose.yml', { SERVICE_URL_ROUTER_8080: 'https://shade.example.test' }, false)
+    for (const role of API) {
+      expect(fromRouter[role]!.environment?.SHADE_API_URL, role).toBe('https://shade.example.test')
+      expect(fromRouter[role]!.environment?.SHADE_ADMIN_URL, role).toBe('https://shade.example.test')
+    }
+    // An address the operator sets wins.
+    expect(template('compose.yml', { SERVICE_URL_ROUTER_8080: 'https://shade.example.test', SHADE_API_URL: 'https://api.example.test' }, false).admin!.environment?.SHADE_API_URL).toBe('https://api.example.test')
+    // Defaults stay overridable: SHADE reads an empty value as unset, so Coolify's blank leaves the default in force.
+    const worker = services.worker!.environment!
+    expect(compose).toContain('SHADE_BACKUP_CRON: ${SHADE_BACKUP_CRON:-0 3 * * *}')
+    expect(template('compose.yml', { SHADE_BACKUP_CRON: '0 4 * * *' }).worker!.environment?.SHADE_BACKUP_CRON).toBe('0 4 * * *')
+    expect(worker.SHADE_BACKUP_CRON).toBe('0 3 * * *')
+    // The one default written out: SHADE's own default for the rehearsal's database is empty.
+    expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBe('postgres://rehearsal@postgres-rehearsal:5432/rehearsal')
+    expect([worker.SHADE_BACKUP_KEEP_DAILY, worker.SHADE_BACKUP_KEEP_WEEKLY, worker.SHADE_BACKUP_KEEP_MONTHLY]).toEqual(['7', '4', '6'])
+    for (const role of API) expect([services[role]!.environment?.SHADE_PLUGIN_APPROVAL, services[role]!.environment?.SHADE_OIDC_REQUIRED], role).toEqual(['false', 'false'])
+    // The image is a plain reference Coolify lists as a variable, the release to run.
+    expect(compose).toContain('image: ${SHADE_IMAGE}')
+    expect(compose).not.toMatch(/SHADE_IMAGE:-/)
   })
 
   it('publishes no port, the database\'s least of all', () => {
@@ -188,7 +241,8 @@ describe('the deployment template (decision 0018)', () => {
     // Every other container waits for it, and reads the same volume, read-only; the admin writes the backup target in the
     // backup one (see the next test).
     for (const [name, service] of Object.entries(services)) {
-      if (name === 'secrets') continue
+      // The router holds no secret and starts without waiting for them: it only forwards.
+      if (name === 'secrets' || name === 'router') continue
       expect(service.depends_on?.secrets?.condition, name).toBe('service_completed_successfully')
       const mounts = service.volumes?.filter(volume => volume.source?.startsWith('secrets')) ?? []
       expect(mounts.length, name).toBeGreaterThan(0)
@@ -351,7 +405,8 @@ describe.each([
   it('runs the template\'s containers with their images, limits and hardening, and Caddy', () => {
     expect(Object.keys(server).sort()).toEqual(names)
     // The server keeps its secrets in files `shade install` writes, so it has no `secrets` container.
-    for (const [name, service] of Object.entries(coolify()).filter(([name]) => name !== 'secrets')) {
+    // Nor a `router`: the server's Caddy is its proxy.
+    for (const [name, service] of Object.entries(coolify()).filter(([name]) => name !== 'secrets' && name !== 'router')) {
       const own = server[name]!
       if (!service.environment?.SHADE_API_ROLE) expect(own.image, name).toBe(service.image)
       for (const key of ['read_only', 'cap_drop', 'mem_limit', 'cpus', 'pids_limit', 'restart', 'stop_grace_period', 'user', 'tmpfs', 'security_opt'] as const) expect(own[key], `${name} ${key}`).toEqual(service[key])

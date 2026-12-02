@@ -104,7 +104,7 @@ describe('KEEP_ALIVE_TIMEOUT_MS', () => {
 })
 
 describe('the stop deadline and the drain delay (decision 0004 point 13)', () => {
-  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
+  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://admin.example.com' }
 
   it.each([['admin', 120_000], ['all', 120_000], ['public', 30_000], ['worker', 30_000]])('gives the %s role a deadline of %i ms by default in production', (role, ms) => {
     expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_API_ROLE: role }).stopGraceMs).toBe(ms)
@@ -292,5 +292,23 @@ describe('an empty value is unset, so a variable\'s default applies', () => {
   it('gives the console\'s own readers the default too', () => {
     const paths = readReleasePaths({ MIGRATIONS_DIR: '', OPERATOR_STEPS_FILE: '' })
     expect(paths).toEqual(readReleasePaths({}))
+  })
+})
+
+describe('the API\'s address in production', () => {
+  const env = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
+
+  it('refuses to start without SHADE_API_URL, empty or unset, rather than serve links for localhost', () => {
+    for (const value of [{}, { SHADE_API_URL: '' }]) {
+      const problems = refusal({ ...env, NODE_ENV: 'production', ...value })
+      expect(problems).toHaveLength(1)
+      expect(problems[0]).toContain('SHADE_API_URL: not set')
+      expect(problems[0]).toContain('give the router service a domain')
+    }
+    expect(loadConfig({ ...env, NODE_ENV: 'production', SHADE_API_URL: 'https://admin.example.com' }).apiUrl).toBe('https://admin.example.com')
+  })
+
+  it('still starts on localhost in development and in tests', () => {
+    for (const NODE_ENV of [undefined, 'development', 'test']) expect(loadConfig({ ...env, NODE_ENV }).apiUrl).toBe('http://localhost:3000')
   })
 })

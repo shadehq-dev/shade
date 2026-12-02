@@ -1,4 +1,4 @@
-import { routesFor, upstreamAddresses, type ProxyRoute, type ServerDomains, type ServerProfile, type UpstreamAddress } from './routes.ts'
+import { routesFor, upstreamAddresses, type ProxyRoute, type ProxyUpstream, type ServerDomains, type ServerProfile, type UpstreamAddress } from './routes.ts'
 
 /**
  * The proxy's Caddyfile for a server `shade install` set up (/etc/shade/caddy/Caddyfile), written from SHADE's routes
@@ -44,7 +44,6 @@ const tab = (depth: number, line: string) => `${'\t'.repeat(depth)}${line}`
 
 /** SHADE's Caddyfile for an instance with these domains. */
 export function caddyfile({ email, caServer }: CaddySettings, domains: ServerDomains, profile: ServerProfile): string {
-  const addresses = upstreamAddresses(profile)
   const hosts = new Map<string, ProxyRoute[]>()
   for (const { route, host } of routesFor(domains)) hosts.set(host, [...hosts.get(host) ?? [], route])
   const lines = [
@@ -59,25 +58,76 @@ export function caddyfile({ email, caServer }: CaddySettings, domains: ServerDom
     tab(1, 'https_port 8443'),
     tab(1, 'servers {'),
     // A client's X-Forwarded-* headers are never trusted: no `trusted_proxies`, so Caddy replaces them with what it saw.
-    // There is no limit on the body here (the API's own MAX_UPLOAD_BYTES is the limit), but a slow upload of 200 MB needs time.
-    tab(2, 'timeouts {'),
-    tab(3, 'read_header 30s'),
-    tab(3, 'read_body 600s'),
-    tab(3, 'idle 5m'),
-    tab(2, '}'),
+    ...serverTimeouts(),
     tab(1, '}'),
     tab(1, 'log {'),
     tab(2, 'level WARN'),
     tab(1, '}'),
     '}',
+    '',
+    ...siteBlocks(hosts, upstreamAddresses(profile), true),
+    `import ${CADDY_LOCAL_FILE}`,
     ''
   ]
+  return lines.join('\n')
+}
+
+/** The port the router listens on inside its container: the one Coolify's proxy is told to reach (deploy/compose.yml). */
+export const ROUTER_PORT = 8080
+
+/**
+ * The Caddyfile of the router in the Coolify template (deploy/compose.yml, service `router`): the same routes and
+ * upstream behaviour as `caddyfile`, for an instance whose domain and certificate belong to another proxy (Coolify's
+ * Traefik). So: HTTP only, no automatic HTTPS, one site on one port for whatever host arrives (the host is Coolify's to
+ * route), no Caddy admin API, no Alt-Svc (HTTP/3 is not ours to offer), and the forwarding proxy's X-Forwarded-*
+ * headers trusted when they come from a private address, which is where the proxy reaches the router from: the
+ * container network. The router publishes no port, so nothing else reaches it. There is no Caddyfile.local, and no
+ * admin cookie stickiness: that needs a domain of the admin's own and a secret, and a template deployment replaces
+ * its one admin container rather than running two. The template carries a copy of this file;
+ * test/scripts/deploy-template.test.ts keeps them equal.
+ */
+export function behindProxyCaddyfile(profile: ServerProfile = 'split'): string {
+  const hosts = new Map<string, ProxyRoute[]>()
+  for (const { route, host } of routesFor({ api: `:${ROUTER_PORT}` })) hosts.set(host, [...hosts.get(host) ?? [], route])
+  return [
+    '# Written from SHADE\'s routes (apps/api/src/deploy/caddy.ts, behindProxyCaddyfile) for the router. Do not edit:',
+    '# deploy/compose.yml holds a copy, which the deployment template test keeps equal to it.',
+    '{',
+    tab(1, 'auto_https off'),
+    tab(1, 'admin off'),
+    tab(1, 'servers {'),
+    tab(2, 'trusted_proxies static private_ranges'),
+    ...serverTimeouts(),
+    tab(1, '}'),
+    tab(1, 'log {'),
+    tab(2, 'level WARN'),
+    tab(1, '}'),
+    '}',
+    '',
+    ...siteBlocks(hosts, upstreamAddresses(profile), false)
+  ].join('\n')
+}
+
+/** There is no limit on the body here (the API's own MAX_UPLOAD_BYTES is the limit), but a slow upload of 200 MB needs time. */
+function serverTimeouts(): string[] {
+  return [
+    tab(2, 'timeouts {'),
+    tab(3, 'read_header 30s'),
+    tab(3, 'read_body 600s'),
+    tab(3, 'idle 5m'),
+    tab(2, '}')
+  ]
+}
+
+/** One block per host: compression, the "unavailable" answers and each route's upstream. Browsers are told of HTTP/3 only where Caddy terminates TLS. */
+function siteBlocks(hosts: Map<string, ProxyRoute[]>, addresses: Record<ProxyUpstream, UpstreamAddress>, tls: boolean): string[] {
+  const lines: string[] = []
   for (const [host, routes] of hosts) {
     lines.push(
       `${host} {`,
       tab(1, 'encode zstd gzip'),
       // Browsers learn of HTTP/3 from Alt-Svc, which Caddy fills with its own port (8443): name the published one.
-      tab(1, 'header Alt-Svc `h3=":443"; ma=2592000`'),
+      ...(tls ? [tab(1, 'header Alt-Svc `h3=":443"; ma=2592000`')] : []),
       ...unavailableLines(routes)
     )
     for (const route of routes) {
@@ -85,8 +135,7 @@ export function caddyfile({ email, caServer }: CaddySettings, domains: ServerDom
     }
     lines.push('}', '')
   }
-  lines.push(`import ${CADDY_LOCAL_FILE}`, '')
-  return lines.join('\n')
+  return lines
 }
 
 /** The "no container answered" texts: SHADE's own starting answer in the API's error shape (the admin's `isServerGone` and the SDK read it), or plain text. */

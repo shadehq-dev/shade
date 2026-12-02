@@ -56,7 +56,7 @@ explain their settings in their opening comments; the API's side is in [`apps/ap
   asked for.
 - The own-server template (`deploy/server`) sets `SHADE_HEALTH_PORT=4001` on `admin`, `public` and the small profile's
   `all`: the image's health check asks that port and the proxy's port, 4000, opens only once the container is ready.
-  Coolify's template leaves it unset: Traefik leaves an unhealthy container out of its routes itself.
+  Coolify's template leaves it unset: its `router` retries a read that reaches no container, and answers "starting" while none is up.
 - `public` and `worker` wait for the admin's health (`depends_on: admin: condition: service_healthy`); on a host that
   starts them differently they wait for the migrations themselves (`apps/api/README.md`).
 - Rolling updates: Docker Compose recreates each service's containers on `up`, and Coolify, as far as its documentation
@@ -86,7 +86,7 @@ private).
 
 `deploy/server/compose.yml` and `compose.small.yml` are what `shade install` copies into `/etc/shade` for a server
 without Coolify; `deploy/server/shade` is the script that runs them (shade-docs: content/2.run/2.own-server.md).
-Coolify keeps deploying `deploy/compose.yml`, which has no proxy of its own.
+Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own instead: the same Caddy image and the same routes (`behindProxyCaddyfile` in `apps/api/src/deploy/caddy.ts`, copied into the template's `router-caddyfile` config), HTTP only, behind Coolify's proxy, which holds the domain and the certificate. The template needs no domain on `admin` or `public`, no path, no port and no "strip prefixes" setting. The router has no admin cookie stickiness (that needs two admin containers, which a Coolify resource does not run).
 
 - The proxy is Caddy (the `proxy` profile), pinned by version and digest, as its own user (uid 1001, never SHADE's
   1000) with every capability dropped, a read-only filesystem and no Docker socket. It listens on 8080 and 8443 and the

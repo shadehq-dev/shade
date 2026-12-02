@@ -336,13 +336,16 @@ export interface EnvVariable {
   required: boolean
 }
 
+/** Settings with a default that `readConfig` still refuses to start without in production (`env` reports them as required). */
+const REQUIRED_IN_PRODUCTION = new Set(['SHADE_API_URL'])
+
 /** Every variable the API reads, in the order config.ts declares them. */
 export function envVariables(): EnvVariable[] {
   return Object.entries(Env.shape).map(([name, schema]) => ({
     name,
     description: schema.description ?? '',
     secret: SECRET_ENV_NAME.test(name) || /(DATABASE|REDIS)_URL$/.test(name),
-    required: !schema.safeParse(undefined).success
+    required: !schema.safeParse(undefined).success || REQUIRED_IN_PRODUCTION.has(name)
   }))
 }
 
@@ -731,6 +734,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Config } | { problems: string[] } {
   // The public role takes no backups and reads none of their settings, whatever its host gives it (Coolify gives every
   // container every variable): it neither needs SHADE_BACKUP_KEY nor holds the bucket's keys.
+  // Without an address SHADE would start on localhost and hand out links, webhooks and sign-in cookies for it: in production
+  // that is a setup mistake (a host that leaves the variable empty), not a default.
+  if (env.NODE_ENV === 'production' && !unsetEmpty(env).SHADE_API_URL) {
+    return { problems: ['SHADE_API_URL: not set. Set it to the address the API answers on (https://admin.example.com), or on Coolify give the router service a domain'] }
+  }
   const parsed = Env.safeParse(unsetEmpty(env.SHADE_API_ROLE === 'public' ? withoutBackupSettings(env) : env))
   if (!parsed.success) return { problems: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`) }
   const value = parsed.data
