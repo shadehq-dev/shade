@@ -45,9 +45,9 @@ export const shadeUi = {
   button: { slots: { base: `${pill} ${touch}` }, variants: { square: { true: 'max-md:min-w-11' } } },
   badge: { slots: { base: pill }, variants: pillSizes },
   tabs: { variants: { variant: { pill: { list: pill, trigger: `${pill} before:${pill}`, indicator: pill } } } },
-  card: { slots: { root: panel }, variants: { variant: { outline: bordered, subtle: bordered } } },
+  card: { slots: { root: `${panel} shade-card` }, variants: { variant: { outline: bordered, subtle: bordered } } },
   pageCard: {
-    slots: { root: panel },
+    slots: { root: `${panel} shade-card` },
     variants: { variant: { outline: bordered, subtle: bordered } },
     // A linked card's hover and keyboard focus used to colour the ring.
     compoundVariants: [
@@ -55,8 +55,10 @@ export const shadeUi = {
       { variant: ['outline' as const, 'subtle' as const], to: true, highlight: false, class: { root: 'has-[>a:focus-visible]:border-inverted' } }
     ]
   },
-  // Table headers in the label style: mono, uppercase, spaced, muted.
+  // Table headers in the label style: mono, uppercase, spaced, muted, under every theme.
   table: { slots: { th: 'font-mono text-xs uppercase tracking-[0.06em] font-medium text-muted' } },
+  // A form field's label carries a class the theme's mono labels style (main.css).
+  formField: { slots: { label: 'shade-field-label' } },
   alert: {
     slots: { root: panel },
     // The outline and subtle variants' ring is in the colour at 25 %: the border takes it. The compound variants come

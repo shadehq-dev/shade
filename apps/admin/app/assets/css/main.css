@@ -36,7 +36,7 @@
 @utility form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: calc(var(--spacing) * 6);
+  gap: var(--shade-gap);
   align-items: start;
 }
 
@@ -50,4 +50,73 @@
  */
 table:has(> tbody > tr > td[data-slot="empty"]) > thead {
   display: none;
+}
+
+/*
+ * The theme's named choices (useAppearance sets them as data attributes on the root, decision 0012 point 12): styles
+ * only, driven by the attribute, so a theme never needs a rebuild. A target never gets smaller than its text and
+ * padding allow: density changes the space between things, not the size of buttons and fields, and focus rings stay.
+ * Each rule applies only behind its own attribute; where a component's own classes would win (cards, table cells),
+ * the rule is unlayered on purpose and as narrow as its selector can make it.
+ */
+:root {
+  --shade-space: 1;
+  --shade-gap: calc(var(--spacing) * 6 * var(--shade-space));
+}
+
+html[data-density='roomy'] {
+  --shade-space: 1.25;
+}
+
+html[data-density='compact'] {
+  --shade-space: 0.75;
+}
+
+/* The admin's tables (UTable cells), not prose or a plugin's own markup. */
+html:is([data-density='roomy'], [data-density='compact']) #main [data-slot='td'],
+html:is([data-density='roomy'], [data-density='compact']) #main [data-slot='th'] {
+  padding-block: calc(0.875rem * var(--shade-space));
+}
+
+/* Cards: filled (the muted colour, no border) or outlined (the page's colour with a firmer border). */
+html[data-cards='filled'] .shade-card {
+  background: var(--ui-bg-muted);
+  border-color: transparent;
+}
+
+html[data-cards='outlined'] .shade-card {
+  background: transparent;
+  border-color: var(--ui-border-accented);
+}
+
+/* Mono labels: a form field's label (`shade-field-label`, set on UFormField in the app config) and numbers. */
+html[data-labels='mono'] .shade-field-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html[data-labels='mono'] #main .tabular-nums {
+  font-family: var(--font-mono);
+}
+
+/* The current section in the sidebar: the pill (the default, drawn by the layout), an outline or a solid fill. */
+html[data-active-section='outline'] #dashboard-sidebar-default [aria-current]::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ui-text-highlighted);
+}
+
+html[data-active-section='solid'] #dashboard-sidebar-default [aria-current]::before {
+  background: var(--ui-primary);
+  box-shadow: none;
+}
+
+html[data-active-section='solid'] #dashboard-sidebar-default [aria-current] {
+  --ui-text: var(--ui-text-inverted);
+  --ui-text-muted: var(--ui-text-inverted);
+  --ui-text-dimmed: var(--ui-text-inverted);
+  --ui-text-highlighted: var(--ui-text-inverted);
+  --ui-primary: var(--ui-text-inverted);
+  color: var(--ui-text-inverted);
 }

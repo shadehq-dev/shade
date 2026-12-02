@@ -419,7 +419,7 @@ test('the appearance follows the system until someone picks one, and can go back
   await expect(html).toHaveClass(/dark/)
   const appearance = async () => {
     await page.locator('#dashboard-sidebar-default [data-slot="footer"]').getByRole('button', { name: 'Test Admin' }).click()
-    await page.getByRole('menuitem', { name: 'Appearance' }).click()
+    await page.getByRole('menuitem', { name: 'Appearance', exact: true }).click()
   }
   await appearance()
   await expect(page.getByRole('menuitemcheckbox', { name: 'System' })).toHaveAttribute('aria-checked', 'true')
@@ -513,6 +513,25 @@ test('the sidebar collapses to a rail, remembers it and names the rows in toolti
   await page.getByTestId('sidebar-collapse').click()
   await expect(page.getByTestId('sidebar-collapse')).toHaveAccessibleName('Collapse sidebar')
   await expect(work.getByText('Home', { exact: true })).toBeVisible()
+})
+
+test('a width dragged on the sidebar survives a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  const sidebar = page.locator('#dashboard-sidebar-default')
+  const before = (await sidebar.boundingBox())!.width
+  const handle = page.locator('#dashboard-sidebar-default + [data-slot="handle"]')
+  const grip = (await handle.boundingBox())!
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + 200)
+  await page.mouse.down()
+  await page.mouse.move(grip.x + grip.width / 2 + 48, grip.y + 200, { steps: 6 })
+  await page.mouse.up()
+  const dragged = (await sidebar.boundingBox())!.width
+  expect(dragged).toBeGreaterThan(before + 30)
+
+  await page.reload()
+  await expect(sidebar).toBeVisible()
+  expect(Math.abs((await sidebar.boundingBox())!.width - dragged)).toBeLessThan(2)
 })
 
 test('in the rail the tooltip shows on hover too, and the search and account buttons have one', async ({ page }) => {

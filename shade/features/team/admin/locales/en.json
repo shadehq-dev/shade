@@ -37,6 +37,51 @@
         "keycloak": "Sign in with your organisation's account"
       }
     },
+    "appearance": {
+      "title": "Appearance",
+      "intro": "How the admin looks for you. An admin can set the team's default; anyone can pick their own.",
+      "theme": "Theme",
+      "pluginsLater": "Plugins can bring themes too; they will show up here.",
+      "presets": {
+        "sheet": { "name": "Sheet", "description": "A floating page on a ground" },
+        "quiet": { "name": "Quiet", "description": "Stock look, roomy" },
+        "console": { "name": "Console", "description": "Dark, dense, mono labels" },
+        "layered": { "name": "Layered", "description": "Solid current section, cards on grey" },
+        "signal": { "name": "Signal", "description": "Neutral with one blue" },
+        "rail": { "name": "Rail", "description": "Icon rail, widest content" }
+      },
+      "custom": { "name": "Your own values", "description": "A theme with changes on top" },
+      "yours": "Make it yours",
+      "yoursHelp": "Change a few values on top of the theme. They are values, not CSS, so every theme keeps working after an update. The grey ground comes from the theme you picked.",
+      "fields": {
+        "mode": "Mode",
+        "accent": "Accent colour",
+        "corners": "Corners: {px} px",
+        "density": "Density",
+        "labels": "Labels and numbers",
+        "cards": "Cards",
+        "activeSection": "Current section",
+        "sidebar": "Sidebar"
+      },
+      "modeHelp": "Light or dark chosen in your account menu wins over this.",
+      "accentHelp": "A colour as #rrggbb, or empty for the neutral default.",
+      "accentInvalid": "Write a colour as #rrggbb, for example #1d4ed8.",
+      "sidebarHelp": "The rail applies when you open the admin, until you collapse or expand the sidebar yourself in this browser.",
+      "mode": { "system": "System", "light": "Light", "dark": "Dark" },
+      "density": { "roomy": "Roomy", "standard": "Standard", "compact": "Compact" },
+      "labels": { "sans": "Sans", "mono": "Mono" },
+      "cards": { "filled": "Filled", "outlined": "Outlined" },
+      "activeSection": { "pill": "Pill", "outline": "Outline", "solid": "Solid" },
+      "sidebar": { "expanded": "Expanded", "rail": "Icon rail" },
+      "saveOwn": "Save for me",
+      "saveTeam": "Make it the team's default",
+      "reset": "Reset",
+      "savedOwn": "Your theme is saved",
+      "savedTeam": "The team's default theme is saved",
+      "resetDone": "Your own theme is removed",
+      "saveFailed": "Could not save the theme",
+      "contrastNote": "Saving checks that text and buttons stay readable (4.5:1) in light and dark."
+    },
     "account": {
       "title": "My profile",
       "profile": "Profile",

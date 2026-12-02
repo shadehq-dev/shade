@@ -14,6 +14,58 @@ await usePluginSwitch().load().catch(() => null)
 const appearance = useAppearance()
 await appearance.load().catch(() => null)
 const themeAttribute = (name: string) => computed(() => appearance.properties.value?.attributes[name])
+
+// The sidebar's state: the member's own choice (kept per browser and member, set only by collapsing or expanding it,
+// as the colour mode's is) else the theme's (Rail collapses it). The dashboard group does not keep a copy of its own
+// (`persistent` off): a cookie from an earlier theme or another member would otherwise decide the start.
+const { teamMember } = useSession()
+const sidebarChoiceKey = `shade:sidebar-chosen:${teamMember.value?.id ?? ''}`
+const sidebarChoice = (() => {
+  try {
+    return localStorage.getItem(sidebarChoiceKey)
+  } catch {
+    return null
+  }
+})()
+const railed = ref(sidebarChoice ? sidebarChoice === 'collapsed' : appearance.properties.value?.attributes['data-sidebar'] === 'rail')
+let sidebarAppliedState = railed.value
+watch(railed, (collapsed) => {
+  // The start state is not a choice; anything after it is the member's doing.
+  if (collapsed === sidebarAppliedState) return
+  sidebarAppliedState = collapsed
+  try {
+    localStorage.setItem(sidebarChoiceKey, collapsed ? 'collapsed' : 'expanded')
+  } catch {
+    // Storage is blocked: the theme's choice applies at the next start.
+  }
+})
+// The width the member dragged the sidebar to, kept like the collapse choice (the group's own copy is off). Read when a
+// drag ends: the sidebar draws its width as `--width`, in rem.
+const SIDEBAR_SIZE = 15
+const sidebarSizeKey = `shade:sidebar-size:${teamMember.value?.id ?? ''}`
+const sidebarSize = (() => {
+  try {
+    const stored = Number.parseFloat(localStorage.getItem(sidebarSizeKey) ?? '')
+    return Number.isFinite(stored) ? stored : SIDEBAR_SIZE
+  } catch {
+    return SIDEBAR_SIZE
+  }
+})()
+let sidebarSizeSaved = sidebarSize
+function rememberSidebarSize() {
+  const sidebar = document.getElementById('dashboard-sidebar-default')
+  if (!sidebar || sidebar.getAttribute('data-collapsed') === 'true') return
+  const size = Number.parseFloat(sidebar.style.getPropertyValue('--width'))
+  if (!Number.isFinite(size) || size === sidebarSizeSaved) return
+  sidebarSizeSaved = size
+  try {
+    localStorage.setItem(sidebarSizeKey, String(size))
+  } catch {
+    // Storage is blocked: the default width applies at the next start.
+  }
+}
+useEventListener(window, 'mouseup', rememberSidebarSize)
+useEventListener(window, 'touchend', rememberSidebarSize)
 useHead({
   htmlAttrs: {
     'data-density': themeAttribute('data-density'),
@@ -307,7 +359,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
 <template>
   <!-- The window is the ground; the screen's content (the `main` below) is one sheet on it. On a phone there is no ground:
        the sheet fills the screen. -->
-  <UDashboardGroup unit="rem" class="bg-default lg:bg-(--shade-ground)">
+  <UDashboardGroup unit="rem" :persistent="false" class="bg-default lg:bg-(--shade-ground)">
     <!-- First on every screen: the keyboard past the sidebar, to the content (WCAG 2.4.1). Shown when it has focus. -->
     <a
       href="#main"
@@ -326,6 +378,8 @@ const railLinks = computed(() => workLinks.value.map((item) => {
     <UDashboardSidebar
       id="default"
       v-model:open="open"
+      v-model:collapsed="railed"
+      :default-size="sidebarSize"
       collapsible
       resizable
       :menu="{ title: t('app.nav.menu') }"
