@@ -29,6 +29,7 @@ import { backupTargetOrigin, backupTargetProblem, backupTargetSources, resolveBa
 import { keptSecretsFingerprint, roleOf, secretSources, type SecretSource } from '../instance-secrets.ts'
 import { hideSecrets, secretsOf, urlsWithPasswords } from './secrets.ts'
 import { checkDatabase, checkRedis } from '../bootstrap/start.ts'
+import { ACCOUNT_API_PREFIX } from '../routes/account.ts'
 import { createRedisPorts } from '../redis/driver.ts'
 import { clockCheck, networkProbes, parseProxy, proxyChecks, type ProxyProbes } from '../deploy/proxy-checks.ts'
 
@@ -36,6 +37,8 @@ const USAGE = 'usage: doctor [--json] [--proxy <host:port>] [--host-clock synced
 
 /** How long Redis has to answer. */
 const REDIS_TIMEOUT_MS = 3000
+/** How long the public address has to answer. */
+const OUTSIDE_TIMEOUT_MS = 5000
 /** How many rows of each store of sealed values are tried. */
 export const SEALED_SAMPLE_ROWS = 20
 /** The vault's purpose, as the API's (bootstrap/runtime.ts). */
@@ -63,6 +66,8 @@ export interface DoctorDeps {
   backupTargetSources?: readonly BackupTargetSource[]
   /** Why the backup target file could not be used (`readEnvFiles` with `backupTarget: 'report'`); null when it could. */
   backupTargetProblem?: string | null
+  /** A browser's preflight (OPTIONS) at `url`: the status and whether `access-control-allow-methods` came back; throws with why when nothing answers. */
+  askOutside?: (url: string) => Promise<{ status: number, allowsMethods: boolean }>
   /** What the proxy's checks reach it with (`--proxy`). */
   proxyProbes?: ProxyProbes
   out: (line: string) => void
@@ -233,6 +238,41 @@ export function backupTargetCheck(env: NodeJS.ProcessEnv, sources: readonly Back
   return check('backup-target', 'ok', `Backups go to ${env.SHADE_BACKUP_URL}; ${parts.join('; ')}.`)
 }
 
+/** A host only this machine reaches: the outside route cannot be tried from here. */
+function isLocalHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '::1' || hostname === '[::1]' || /^127\./.test(hostname)
+}
+
+/**
+ * The account API answers on the address visitors use (SHADE_ACCOUNT_URL, else SHADE_API_URL): a browser's preflight for
+ * the account session, which only the public role answers (204, with the methods it allows) and no database is read for. A 404 means the proxy sends
+ * the account API to a container that does not serve it (the admin), or on without its prefix. Skipped, with a note,
+ * when no address is set or it is this machine's own.
+ */
+export async function outsideRouteCheck(env: NodeJS.ProcessEnv, ask: NonNullable<DoctorDeps['askOutside']>): Promise<DoctorCheck> {
+  const name = 'account-route'
+  const address = (env.SHADE_ACCOUNT_URL?.trim() || env.SHADE_API_URL?.trim() || '').replace(/\/+$/, '')
+  let host: string
+  try {
+    host = new URL(address).hostname
+  } catch {
+    return check(name, 'ok', 'Not tried: no usable address in SHADE_ACCOUNT_URL or SHADE_API_URL.')
+  }
+  if (isLocalHost(host)) return check(name, 'ok', `Not tried: ${address} is this machine's own address, not a public one.`)
+  const url = `${address}${ACCOUNT_API_PREFIX}/session`
+  let answer: { status: number, allowsMethods: boolean }
+  try {
+    answer = await ask(url)
+  } catch (error) {
+    return check(name, 'warning', `Could not reach ${url}: ${error instanceof Error ? error.message : String(error)}. Visitors' forms and sign-in need it to answer; from inside the server it may only be that the address does not resolve there.`)
+  }
+  const { status } = answer
+  if (status === 404) return check(name, 'failed', `${url} answers 404: the proxy sends ${ACCOUNT_API_PREFIX} to the admin container, which does not serve it, or strips the prefix on the way to the admin. Send ${ACCOUNT_API_PREFIX}/* to the public container, with its prefix kept.`)
+  if (status >= 500) return check(name, 'warning', `${url} answers ${status}: SHADE is starting, in maintenance or not ready, or the proxy has no healthy container to send it to. Try again in a moment.`)
+  if (status !== 204 || !answer.allowsMethods) return check(name, 'warning', `${url} answered ${status}, not as SHADE's account API does (a redirect, an access gate or another server).`)
+  return check(name, 'ok', `${ACCOUNT_API_PREFIX} answers on ${address}.`)
+}
+
 /** Core's migrations are all applied; failed with the pending ones and how to apply them. */
 export function migrationsCheck(state: DatabaseState | Error): DoctorCheck {
   if (state instanceof Error) return check('migrations', 'failed', state.message)
@@ -276,6 +316,7 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
     backupKeyCheck(env),
     backupTargetCheck(env, deps.backupTargetSources, deps.backupTargetProblem ?? null),
     ...await databaseChecks(databaseUrl ? () => deps.databaseState(databaseUrl) : null),
+    await outsideRouteCheck(env, deps.askOutside ?? askOutside),
     ...hostClock ? [clockCheck(hostClock)] : [],
     ...proxy ? await proxyChecks(env, proxy, deps.proxyProbes ?? networkProbes) : []
   ]
@@ -339,6 +380,13 @@ export async function sampleSealedValues(db: Database): Promise<string[]> {
     ...[...pluginRows, ...providerRows].flatMap(row => Object.values(row.sealed)),
     ...webhookRows.map(row => row.sealed)
   ]
+}
+
+/** One preflight at `url`, redirects not followed, bounded in time. */
+async function askOutside(url: string): Promise<{ status: number, allowsMethods: boolean }> {
+  const response = await fetch(url, { method: 'OPTIONS', headers: { 'access-control-request-method': 'GET' }, redirect: 'manual', signal: AbortSignal.timeout(OUTSIDE_TIMEOUT_MS) })
+  await response.body?.cancel()
+  return { status: response.status, allowsMethods: response.headers.has('access-control-allow-methods') }
 }
 
 async function main(argv: string[]): Promise<number> {
