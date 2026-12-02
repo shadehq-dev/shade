@@ -46,6 +46,10 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
     appearance('dark', 'i-lucide-moon')
   ]
 }, {
+  label: t('app.teamMemberMenu.appearanceSettings'),
+  icon: 'i-lucide-palette',
+  to: '/appearance'
+}, {
   label: t('app.teamMemberMenu.language'),
   icon: 'i-lucide-languages',
   children: locales.value.map(option => ({

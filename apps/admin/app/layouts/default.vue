@@ -14,6 +14,14 @@ await usePluginSwitch().load().catch(() => null)
 const appearance = useAppearance()
 await appearance.load().catch(() => null)
 const themeAttribute = (name: string) => computed(() => appearance.properties.value?.attributes[name])
+
+// The Rail theme collapses the sidebar until the member collapses or expands it themselves: the dashboard group
+// remembers that in a cookie, read here before the sidebar creates it.
+const sidebarChosen = document.cookie.split('; ').some(cookie => cookie.startsWith('dashboard-sidebar-default='))
+const railed = ref(false)
+onMounted(() => {
+  if (!sidebarChosen && appearance.properties.value?.attributes['data-sidebar'] === 'rail') railed.value = true
+})
 useHead({
   htmlAttrs: {
     'data-density': themeAttribute('data-density'),
@@ -326,6 +334,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
     <UDashboardSidebar
       id="default"
       v-model:open="open"
+      v-model:collapsed="railed"
       collapsible
       resizable
       :menu="{ title: t('app.nav.menu') }"

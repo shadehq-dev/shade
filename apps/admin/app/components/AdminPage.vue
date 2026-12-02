@@ -8,7 +8,7 @@ defineProps<{ intro?: string }>()
 </script>
 
 <template>
-  <div class="flex w-full flex-col gap-6">
+  <div class="flex w-full flex-col gap-(--shade-gap)">
     <p v-if="intro" class="reading-measure text-sm text-muted">
       {{ intro }}
     </p>

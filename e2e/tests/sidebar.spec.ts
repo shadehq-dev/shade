@@ -419,7 +419,7 @@ test('the appearance follows the system until someone picks one, and can go back
   await expect(html).toHaveClass(/dark/)
   const appearance = async () => {
     await page.locator('#dashboard-sidebar-default [data-slot="footer"]').getByRole('button', { name: 'Test Admin' }).click()
-    await page.getByRole('menuitem', { name: 'Appearance' }).click()
+    await page.getByRole('menuitem', { name: 'Appearance', exact: true }).click()
   }
   await appearance()
   await expect(page.getByRole('menuitemcheckbox', { name: 'System' })).toHaveAttribute('aria-checked', 'true')

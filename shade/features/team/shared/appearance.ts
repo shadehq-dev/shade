@@ -190,11 +190,11 @@ export type PresetId = z.infer<typeof PresetId>
 /** The presets that ship with core, as data. The values of Quiet, Console, Layered, Signal and Rail follow the Appearance board. */
 export const PRESETS: Record<PresetId, Theme> = {
   sheet: { mode: 'system', accent: null, ground: '#ededed', corners: 10, density: 'standard', labels: 'sans', sidebar: 'expanded', activeSection: 'pill', cards: 'filled' },
-  quiet: { mode: 'light', accent: null, ground: '#f5f5f5', corners: 8, density: 'roomy', labels: 'sans', sidebar: 'expanded', activeSection: 'pill', cards: 'filled' },
+  quiet: { mode: 'light', accent: null, ground: '#fafafa', corners: 8, density: 'roomy', labels: 'sans', sidebar: 'expanded', activeSection: 'pill', cards: 'filled' },
   console: { mode: 'dark', accent: null, ground: '#ededed', corners: 6, density: 'compact', labels: 'mono', sidebar: 'expanded', activeSection: 'outline', cards: 'outlined' },
-  layered: { mode: 'light', accent: null, ground: '#e4e4e4', corners: 10, density: 'standard', labels: 'sans', sidebar: 'expanded', activeSection: 'solid', cards: 'filled' },
+  layered: { mode: 'light', accent: null, ground: '#f5f5f5', corners: 10, density: 'standard', labels: 'sans', sidebar: 'expanded', activeSection: 'solid', cards: 'filled' },
   signal: { mode: 'light', accent: '#1d4ed8', ground: '#ededed', corners: 8, density: 'standard', labels: 'sans', sidebar: 'expanded', activeSection: 'outline', cards: 'filled' },
-  rail: { mode: 'light', accent: null, ground: '#ededed', corners: 8, density: 'standard', labels: 'sans', sidebar: 'rail', activeSection: 'pill', cards: 'filled' }
+  rail: { mode: 'light', accent: null, ground: '#fcfcfc', corners: 8, density: 'standard', labels: 'sans', sidebar: 'rail', activeSection: 'pill', cards: 'filled' }
 }
 
 export const DEFAULT_PRESET: PresetId = 'sheet'

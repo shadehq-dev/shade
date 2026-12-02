@@ -1,0 +1,71 @@
+import { expect, test } from '../test.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
+import { expectAccessible } from '../a11y.ts'
+
+/** Settings › Appearance (decision 0012 point 12), on members of their own so the shared admin keeps its look. */
+async function memberPage(browser: import('@playwright/test').Browser, request: import('@playwright/test').APIRequestContext, role: 'admin' | 'editor') {
+  const email = `look-${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@shade.test`
+  const password = `pw-${crypto.randomUUID()}`
+  await createTeamMember(request, { email, name: `Look ${role}`, role, password })
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const page = await context.newPage()
+  await signIn(page, email, password)
+  return { context, page }
+}
+
+test('picks a preset, shows it at once, and keeps it once saved for you', async ({ browser, request }) => {
+  const { context, page } = await memberPage(browser, request, 'editor')
+  await page.goto('/appearance')
+  const html = page.locator('html')
+  await expect(html).toHaveAttribute('data-density', 'standard')
+
+  // The screen changes as the preset is picked, before anything is saved.
+  await page.getByRole('radio', { name: /Console/ }).check({ force: true })
+  await expect(html).toHaveAttribute('data-density', 'compact')
+  await expect(html).toHaveAttribute('data-labels', 'mono')
+
+  // Leaving without saving puts the saved theme back.
+  await page.goto('/settings-home')
+  await expect(html).toHaveAttribute('data-density', 'standard')
+
+  await page.goto('/appearance')
+  await page.getByRole('radio', { name: /Console/ }).check({ force: true })
+  await page.getByRole('button', { name: 'Save for me' }).click()
+  await expect(page.getByText('Your theme is saved').first()).toBeVisible()
+  const own = await (await page.request.get('/api/me/appearance')).json() as { source: string, own: { density: string } | null }
+  expect(own.source).toBe('own')
+  expect(own.own?.density).toBe('compact')
+
+  await page.reload()
+  await expect(html).toHaveAttribute('data-density', 'compact')
+
+  // Reset takes the own theme away again.
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect(page.getByText('Your own theme is removed').first()).toBeVisible()
+  await expect(html).toHaveAttribute('data-density', 'standard')
+  await context.close()
+})
+
+test('names the failing pair next to the accent when a colour is too faint', async ({ browser, request }) => {
+  const { context, page } = await memberPage(browser, request, 'editor')
+  await page.goto('/appearance')
+  await page.getByLabel('Accent colour').fill('#f5f5a0')
+  await expect(page.getByText(/Too little contrast: accent on the page \(light\)/)).toBeVisible()
+  // The server refuses it too, with the same pair on the same field.
+  await page.getByRole('button', { name: 'Save for me' }).click()
+  await expect(page.getByLabel('Accent colour')).toHaveAttribute('aria-describedby', /.+/)
+  expect((await (await page.request.get('/api/me/appearance')).json() as { own: unknown }).own).toBeNull()
+  await context.close()
+})
+
+test('offers the team default only to those who may change settings', async ({ browser, request, page: admin }) => {
+  const { context, page } = await memberPage(browser, request, 'editor')
+  await page.goto('/appearance')
+  await expect(page.getByRole('button', { name: 'Save for me' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Make it the team\'s default' })).toHaveCount(0)
+  await context.close()
+
+  await admin.goto('/appearance')
+  await expect(admin.getByRole('button', { name: 'Make it the team\'s default' })).toBeVisible()
+  await expectAccessible(admin)
+})

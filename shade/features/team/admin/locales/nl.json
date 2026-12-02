@@ -37,6 +37,51 @@
         "keycloak": "Aanmelden met het account van je organisatie"
       }
     },
+    "appearance": {
+      "title": "Weergave",
+      "intro": "Hoe het beheer er voor jou uitziet. Een beheerder kan de standaard van het team instellen; iedereen kan zelf kiezen.",
+      "theme": "Thema",
+      "pluginsLater": "Plugins kunnen ook thema's meebrengen; die verschijnen hier.",
+      "presets": {
+        "sheet": { "name": "Sheet", "description": "Een zwevende pagina op een ondergrond" },
+        "quiet": { "name": "Quiet", "description": "Standaardlook, ruim" },
+        "console": { "name": "Console", "description": "Donker, compact, labels in mono" },
+        "layered": { "name": "Layered", "description": "Gevulde huidige sectie, kaarten op grijs" },
+        "signal": { "name": "Signal", "description": "Neutraal met één blauw" },
+        "rail": { "name": "Rail", "description": "Iconenbalk, breedste inhoud" }
+      },
+      "custom": { "name": "Eigen waarden", "description": "Een thema met aanpassingen" },
+      "yours": "Maak het van jou",
+      "yoursHelp": "Pas een paar waarden aan bovenop het thema. Het zijn waarden, geen CSS, dus elk thema blijft werken na een update. De grijze ondergrond komt van het gekozen thema.",
+      "fields": {
+        "mode": "Modus",
+        "accent": "Accentkleur",
+        "corners": "Hoeken: {px} px",
+        "density": "Dichtheid",
+        "labels": "Labels en cijfers",
+        "cards": "Kaarten",
+        "activeSection": "Huidige sectie",
+        "sidebar": "Zijbalk"
+      },
+      "modeHelp": "Licht of donker gekozen in je accountmenu gaat hier voor.",
+      "accentHelp": "Een kleur als #rrggbb, of leeg voor de neutrale standaard.",
+      "accentInvalid": "Schrijf een kleur als #rrggbb, bijvoorbeeld #1d4ed8.",
+      "sidebarHelp": "De iconenbalk geldt bij het openen van het beheer, totdat je de zijbalk zelf in- of uitklapt.",
+      "mode": { "system": "Systeem", "light": "Licht", "dark": "Donker" },
+      "density": { "roomy": "Ruim", "standard": "Standaard", "compact": "Compact" },
+      "labels": { "sans": "Sans", "mono": "Mono" },
+      "cards": { "filled": "Gevuld", "outlined": "Omlijnd" },
+      "activeSection": { "pill": "Pil", "outline": "Omlijnd", "solid": "Gevuld" },
+      "sidebar": { "expanded": "Uitgeklapt", "rail": "Iconenbalk" },
+      "saveOwn": "Bewaar voor mij",
+      "saveTeam": "Maak dit de standaard van het team",
+      "reset": "Herstel",
+      "savedOwn": "Je thema is bewaard",
+      "savedTeam": "Het standaardthema van het team is bewaard",
+      "resetDone": "Je eigen thema is verwijderd",
+      "saveFailed": "Het thema kon niet worden bewaard",
+      "contrastNote": "Bij het bewaren wordt gecontroleerd of tekst en knoppen leesbaar blijven (4.5:1) in licht en donker."
+    },
     "account": {
       "title": "Mijn profiel",
       "profile": "Profiel",

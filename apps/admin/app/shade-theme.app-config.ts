@@ -45,9 +45,9 @@ export const shadeUi = {
   button: { slots: { base: `${pill} ${touch}` }, variants: { square: { true: 'max-md:min-w-11' } } },
   badge: { slots: { base: pill }, variants: pillSizes },
   tabs: { variants: { variant: { pill: { list: pill, trigger: `${pill} before:${pill}`, indicator: pill } } } },
-  card: { slots: { root: panel }, variants: { variant: { outline: bordered, subtle: bordered } } },
+  card: { slots: { root: `${panel} shade-card` }, variants: { variant: { outline: bordered, subtle: bordered } } },
   pageCard: {
-    slots: { root: panel },
+    slots: { root: `${panel} shade-card` },
     variants: { variant: { outline: bordered, subtle: bordered } },
     // A linked card's hover and keyboard focus used to colour the ring.
     compoundVariants: [

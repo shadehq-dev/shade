@@ -717,6 +717,31 @@ Facts the guide used to give, kept here for developers.
   transaction as the role change away from `ai`; tokens are deleted with their owner (`on delete cascade`). Audit
   target type `api_token`, details with owner id, kind, prefix and expiry.
 
+## Appearance
+
+What [Appearance](https://docs.shadehq.dev/guide/people-and-security/appearance) in the docs is made of in the code.
+
+- **Code**: `shared/appearance.ts` (the theme schema with the 4.5:1 contrast check, the six presets as data, `resolveTheme`
+  with the order own, team, preset, and `themeProperties`, which turns a theme into `--ui-*` / `--shade-*` variables and
+  data attributes), `server/appearance.ts` (own theme in `team_members.appearance`), `admin/pages/appearance.vue` (the
+  screen, route `/appearance`, opened from the account menu), and the shell's `useAppearance`
+  (`apps/admin/app/composables/useAppearance.ts`: `use`, `preview` and `revert`).
+- **Routes**: `GET /api/me/appearance` (own, team, the one in use and where it came from), `PUT /api/me/appearance` (own,
+  `null` resets), `PUT /api/settings/appearance` (the team's default, `settings.update`).
+- **The preview**: the screen calls `preview(theme)` as fields change, which shows the draft over the saved theme
+  without saving; leaving the page (route guard and unmount) calls `revert()`, and a save or reset calls `use(answer)`.
+  Light or dark chosen in the account menu still beats the theme's `mode`.
+- **The data attributes** (`data-density`, `data-labels`, `data-cards`, `data-active-section`, `data-sidebar`) are styled
+  in `apps/admin/app/assets/css/main.css`, as CSS on the shell with no rebuild per theme. Density scales the space
+  between things (`--shade-space`), never the size of a button or field. Cards carry the class `shade-card` (card app
+  config). The rail collapses the sidebar in `layouts/default.vue` only while the member has no remembered collapse
+  choice (the dashboard group's cookie).
+- **Errors**: a contrast failure comes back as an issue on `theme.accent` (ground failures too, as the screen has no
+  ground field); the screen shows it on the accent field, and the same check runs in the browser as the colour is typed.
+- **Tests**: `test/features/team/shared/appearance.test.ts` (contrast, presets, precedence); `e2e/tests/appearance.spec.ts`
+  (pick a preset and see it at once, save it, leave without saving, a refused colour, the team default hidden without
+  `settings.update`) and the screen in `zz-a11y.spec.ts`.
+
 ## Usage limits
 
 - Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts active team members; creating one, or making one active again, past the limit is refused (live, under a lock), and at the database limit for the team.
