@@ -79,13 +79,20 @@ const SETTINGS_CARD_KEYWORDS: readonly (readonly [string, string])[] = [
 ]
 
 /**
- * The sections that are one row with a chevron, opening a view of their own (its Back row, then the section's links),
- * instead of a heading over flat links: by key, with the row's icon. Another section opts in with one line here.
+ * The sections, each one row with a chevron that opens a view of its own (its Back row, then the section's links): by
+ * key, with the row's icon. A section holding nothing this team member may open has no row.
  */
-export const VIEW_SECTIONS: Partial<Record<NavSection, string>> = {
+export const VIEW_SECTIONS: Record<Exclude<NavSection, 'inbox'>, string> = {
   content: 'i-lucide-files',
-  customers: 'i-lucide-users'
+  customers: 'i-lucide-users',
+  sales: 'i-lucide-shopping-bag',
+  bookings: 'i-lucide-calendar-days',
+  website: 'i-lucide-globe',
+  insights: 'i-lucide-chart-no-axes-column'
 }
+
+/** The row that holds the work pages of plugins naming no section: a view with a group per plugin under its title. */
+export const MORE_SECTION = 'section:more'
 
 /** The settings home: every settings screen as a card, in the menu's groups, with a filter. */
 export const SETTINGS_HOME = '/settings-home'
@@ -94,7 +101,7 @@ export const SETTINGS_HOME = '/settings-home'
 export const ADMIN_NAV: InjectionKey<ComputedRef<AdminNav>> = Symbol('admin-nav')
 
 export interface AdminNav {
-  /** The main sidebar: Home, each section that holds something under its name, then each plugin's work pages. */
+  /** The main sidebar: Home, the Inbox, one row per section that holds something, then More (plugins' pages with no section). */
   work: NavigationMenuItem[]
   /** What the Content section holds (its collection groups, then its screens): the phone's Content tab. */
   content: NavigationMenuItem[]
@@ -222,21 +229,21 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     .flatMap(group => group.collections.filter(collection => collection.admin?.section === section && readable(collection)))
     .map(collection => ({ ...collectionLink(collection), onSelect: input.onSelect }))
 
-  // Plugins' work pages: one in a section is a link there; the others are under the plugin's own title, or the group it
-  // names (decision 0012), after the sections.
+  // Plugins' work pages: one in a section is a link in that section's view; the others are a group each, under the
+  // plugin's own title or the group it names (decision 0012), in the More view.
   const workEntries = input.pluginSidebar.filter(entry => (entry.area ?? 'work') === 'work' && !entry.section)
   const pluginEntriesIn = (section: NavSection) => visible(input.pluginSidebar.filter(entry => (entry.area ?? 'work') === 'work' && entry.section === section).map(pluginLink))
   const pluginGroups: NavigationMenuItem[] = [...new Set(workEntries.map(entry => entry.plugin))].flatMap((plugin) => {
     const entries = workEntries.filter(entry => entry.plugin === plugin)
     const group = entries.find(entry => entry.group)?.group
     const links = visible(entries.map(pluginLink))
-    return links.length ? [{ label: group ? textOf(group.label) : input.pluginTitle(plugin), icon: group?.icon ?? 'i-lucide-blocks', value: `plugin:${plugin}`, children: links }] : []
+    return links.length ? [{ label: group ? textOf(group.label) : input.pluginTitle(plugin), icon: group?.icon ?? 'i-lucide-blocks', children: links }] : []
   })
   const arranged = arrangeSidebarGroups(visible(collectionLinks), pluginGroups, input.onSelect)
 
-  // Home, then each section under its name, left out while it holds nothing this team member may open: the collections
-  // in it (Content also has those without a section, in their groups), core's screens, then the plugins'. Each plugin's
-  // own group follows the sections.
+  // Home, then each section as a row that opens its view, left out while it holds nothing this team member may open: the
+  // collections in it (Content also has those without a section, in their groups), core's screens, then the plugins'.
+  // The plugins' groups with no section are the More view, after the sections.
   const linksIn = (section: NavSection) => [...(section === 'content' ? arranged.content : []), ...collectionsIn(section), ...visible(inSidebar(inSection(section))), ...pluginEntriesIn(section)]
   // The Inbox is one row of its own, like Home (its name is the section's), with the total of what waits in every source this team member may see.
   const inbox: InboxSourceView[] = input.inboxSources
@@ -251,17 +258,17 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     if (section === 'inbox') return inboxRow
     const links = section === 'content' ? content : linksIn(section)
     if (!links.length) return []
-    const name = t(`app.nav.sections.${section}`)
-    const icon = VIEW_SECTIONS[section]
-    return icon ? [{ label: name, icon, value: `section:${section}`, children: links }] : [label(name), ...links]
+    return [{ label: t(`app.nav.sections.${section}`), icon: VIEW_SECTIONS[section], value: `section:${section}`, children: links }]
   })
+  // Plugins' pages that name no section share one row after the sections: a group per plugin under its title, even for one.
+  const more: NavigationMenuItem[] = arranged.plugins.length ? [{ label: t('app.nav.more'), icon: 'i-lucide-ellipsis', value: MORE_SECTION, children: arranged.plugins }] : []
   const waiting: WaitingItem[] = inbox
     .filter(source => source.waiting > 0)
     .map(source => ({ label: source.name, icon: source.icon, to: `${INBOX_SCREEN}?source=${encodeURIComponent(source.key)}`, count: source.waiting }))
   const work = markWaiting([
     ...visible([{ label: t('app.nav.home'), icon: 'i-lucide-house', to: '/', exact: true }]),
     ...sections,
-    ...arranged.plugins
+    ...more
   ])
 
   // The settings area: core's entries per group; Plugins also lists the settings of each plugin that is on, untrusted

@@ -1,6 +1,6 @@
 import { expectAccessible } from '../a11y.ts'
 import { createTeamMember, openSection, signIn } from '../helpers.ts'
-import { expect, test, type Locator } from '../test.ts'
+import { expect, test, type Locator, type Page } from '../test.ts'
 
 // Two places: work in the main sidebar, in sections, and the settings area with a menu of its own, reached by one
 // Settings link in the pinned foot and left by "Back to work". Every screen stays reachable on a laptop screen.
@@ -390,6 +390,84 @@ test('on a phone the menu has the same views, nested', async ({ page }) => {
   await view.getByRole('link', { name: 'Posts', exact: true }).click()
   await expect(page).toHaveURL(/\/collections\/entry-probe-posts/)
   await expect(menu).toBeHidden()
+})
+
+/** Adds a made-up package to what the admin reads, with one work page that names no section: it goes in the More row. */
+async function withSectionlessPackage(page: Page) {
+  await page.route('**/api/plugins/packages/admin', async (route) => {
+    const response = await route.fetch()
+    const list = await response.json() as unknown[]
+    const stub = {
+      name: 'more-probe', version: '0.0.1', pages: [], permissions: null, collections: [], messages: {}, labels: {}, errors: {}, style: null,
+      sidebar: [{ label: 'More probe page', icon: 'i-lucide-flask-conical', to: '/plugins/more-probe/page', requires: 'content.read' }],
+      sidebarGroup: null, widgets: [], panels: [], contactPanels: [], organisationPanels: [], settings: [], listActions: [], entryActions: [], entryChips: [], entryColumns: [], inbox: [], search: []
+    }
+    await route.fulfill({ response, json: [...list, stub] })
+  })
+}
+
+// Plugins' pages that name no section share one More row: a view with a heading per plugin over its links.
+test('the pages of plugins without a section share a More row, opened and left with the keyboard', async ({ page }) => {
+  await withSectionlessPackage(page)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  const work = page.getByTestId('work-nav')
+  const row = work.getByRole('button', { name: 'More', exact: true })
+  await expect(row).toBeVisible()
+  await expect(work.getByRole('link', { name: 'More probe page' })).toHaveCount(0)
+  await row.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('view-back')).toBeFocused()
+  const view = page.getByRole('navigation', { name: 'More', exact: true })
+  await expect(view.getByText('More probe', { exact: true })).toBeVisible()
+  await expect(view.getByRole('link', { name: 'More probe page' })).toBeVisible()
+  await expectAccessible(page)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('navigation', { name: 'More', exact: true })).toHaveCount(0)
+  await expect(row).toBeFocused()
+  await expect(page.locator('[data-group="section:more"]')).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('view-back')).toBeFocused()
+  await page.getByTestId('view-back').click()
+  await expect(row).toBeFocused()
+  // Search finds the page too.
+  await page.keyboard.press('Control+k')
+  await page.getByRole('dialog').locator('input').first().fill('More probe')
+  await expect(page.getByRole('dialog').getByRole('option', { name: /More probe page/ })).toBeVisible()
+})
+
+test('on a phone the More row opens its view in the menu', async ({ page }) => {
+  await withSectionlessPackage(page)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await page.getByTestId('bottom-bar-menu').click()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  const row = menu.getByTestId('work-nav').getByRole('button', { name: 'More', exact: true })
+  await row.focus()
+  await page.keyboard.press('Enter')
+  await expect(menu.getByTestId('view-back')).toBeFocused()
+  const view = menu.getByRole('navigation', { name: 'More', exact: true })
+  await expect(view.getByText('More probe', { exact: true })).toBeVisible()
+  await expect(view.getByRole('link', { name: 'More probe page' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeVisible()
+  await expect(menu.locator('[data-group="section:more"]')).toBeFocused()
+})
+
+test('in the rail the More row is one icon whose popover has the heading over the link', async ({ page }) => {
+  await withSectionlessPackage(page)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  await page.getByTestId('sidebar-collapse').click()
+  const icon = page.getByTestId('work-nav').getByRole('button', { name: 'More', exact: true })
+  await icon.focus()
+  await page.keyboard.press('Enter')
+  const popover = page.locator('[data-reka-popper-content-wrapper]')
+  await expect(popover.getByText('More probe', { exact: true })).toBeVisible()
+  await expect(popover.getByRole('link', { name: 'More probe page' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(popover).toBeHidden()
+  await expect(page.locator('[data-group="section:more"]')).toBeFocused()
 })
 
 test('on a phone Escape in a view steps back one level and keeps the menu open', async ({ page }) => {
