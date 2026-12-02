@@ -54,11 +54,17 @@ function pgTools(): { local: boolean, command: PgCommand } | null {
 }
 
 const pg = pgTools()
+// Skippable on a developer machine, but never quietly: the skip says why, and on CI a missing tool fails the run.
+const MISSING = 'needs a test database with pg_dump on the path, or the test container on port 5433'
+if (!pg) console.warn(`[restore drill] skipped: ${MISSING}`)
+it.runIf(!pg && !!process.env.CI)('the restore drill has what it needs on CI', () => {
+  throw new Error(`The restore drill cannot run: ${MISSING}`)
+})
 const ADMIN = 'https://admin.example.test'
 const APP_SECRET = 'x'.repeat(32)
 const EMAIL = 'anna@example.test'
 
-describe.skipIf(!pg)('the restore drill: pg_dump, pg_restore and the media tar into a new database', () => {
+describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar into a new database${pg ? '' : ` (skipped: ${MISSING})`}`, () => {
   const tag = randomBytes(4).toString('hex')
   // Named as the test databases are, so a run cut off leaves nothing a later cleanup does not recognise.
   const role = `shade_test_${tag}_owner`

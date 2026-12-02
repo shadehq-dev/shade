@@ -9,6 +9,7 @@ import { entryProbePages } from '../../../testing/fixtures/plugins/entry-probe/s
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { publishMany } from '../../../../features/entries/server/publish-many.ts'
 import type { PublishCheck, PublishPrecheck } from '../../../../features/entries/server/publish-checks.ts'
+import * as tables from '../../../../exports/tables-all.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
@@ -57,9 +58,11 @@ describe('publish prechecks', () => {
     })
     return { checkedVersion: entry.versionId }
   }
+  /** What the check refuses with, when a test sets it. */
+  let refusal: { path: string, message: string }[] = []
   const check: PublishCheck = async (_tx, entry) => {
     checked.push(entry.prechecked)
-    return []
+    return refusal
   }
 
   afterAll(() => resetEntryProbe())
@@ -67,6 +70,7 @@ describe('publish prechecks', () => {
     test = await createTestDatabase()
     prechecked.length = 0
     checked.length = 0
+    refusal = []
     gate = null
     await loadEntryProbe(test.db, { extend: { publishPrechecks: { [PAGES]: precheck }, publishChecks: { [PAGES]: check } } })
   })
@@ -149,5 +153,36 @@ describe('publish prechecks', () => {
     go()
     expect(await publishing).toBe('published')
     expect((await getEntry(context('Ann'), PAGES, other.id)).meta.status).toBe('published')
+  })
+
+  it('runs the checks for a version that is already live too, refusing as they refuse, and still changes nothing', async () => {
+    const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
+    const first = await publishEntry(context('Dee'), PAGES, page.id, {})
+    const rows = async () => ({
+      audits: (await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, `collections.${PAGES}.publish`))).length,
+      events: (await test.db.select().from(tables.events)).filter(row => row.name === 'entries.entry.published').length
+    })
+    const before = await rows()
+    checked.length = 0
+
+    // Up to date and live: the check still runs (a plugin's check may do its work on a publish), and nothing changes.
+    const again = await publishEntry(context('Dee'), PAGES, page.id, {})
+    expect(checked).toEqual([{ checkedVersion: page.meta.latestVersionId }])
+    expect(again.meta.publishedAt).toBe(first.meta.publishedAt)
+    expect(await rows()).toEqual(before)
+
+    // A check that refuses refuses a live version as well, and the entry stays as it was.
+    refusal = [{ path: 'title', message: 'Not good enough' }]
+    await expect(publishEntry(context('Dee'), PAGES, page.id, {})).rejects.toMatchObject({ code: 'VALIDATION', issues: refusal })
+    expect((await getEntry(context('Ann'), PAGES, page.id)).meta.status).toBe('published')
+    expect(await rows()).toEqual(before)
+
+    // `publishMany` agrees: a live item runs the checks and is refused as `publishEntry` is.
+    await expect(publishMany(context('Dee'), [{ key: 'about', collection: PAGES, id: page.id, action: 'publish' }])).rejects.toMatchObject({ code: 'VALIDATION' })
+    refusal = []
+    checked.length = 0
+    await publishMany(context('Dee'), [{ key: 'about', collection: PAGES, id: page.id, action: 'publish' }])
+    expect(checked).toHaveLength(1)
+    expect(await rows()).toEqual(before)
   })
 })

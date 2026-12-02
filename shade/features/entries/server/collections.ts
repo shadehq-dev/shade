@@ -630,9 +630,6 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
   let title = ''
   const entry = await inTransaction(ctx, async ({ db: tx }) => {
     const { versionId, data } = await versionToPublish(ctx, tx, model, key, requested, true)
-    // Already live as it is: nothing changes, so its time, audit and event stay as they were (as `publishMany` leaves it).
-    const live = await readEntry(tx, model, key)
-    if (live?.meta.status === 'published' && live.meta.publishedVersionId === versionId) return live
     if (prechecked && prechecked.versionId !== versionId) {
       throw conflict({ key: 'entries.errors.savedWhileChecked' }, 'This was saved again while it was being checked: publish it again')
     }
@@ -644,6 +641,11 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
       ...await publishCheckIssues(tx, slug, { id: String(key), data }, ctx, prechecked ?? undefined)
     ]
     if (issues.length) throw validation({ key: 'entries.errors.cannotPublishYet' }, 'This version cannot be published yet', issues)
+
+    // Already live as it is: the checks above still ran (a plugin's check may do work on a publish, such as compiling
+    // the site's styles, or refuse), but nothing changes, so its time, audit and event stay as they were.
+    const live = await readEntry(tx, model, key)
+    if (live?.meta.status === 'published' && live.meta.publishedVersionId === versionId) return live
 
     await tx.update(model.main.table)
       .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: accountIdOf(ctx) } as never)

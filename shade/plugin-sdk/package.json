@@ -28,6 +28,7 @@
   },
   "scripts": {
     "changelog": "node tools/changelog.ts",
+    "typecheck": "tsc -p tsconfig.json",
     "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {

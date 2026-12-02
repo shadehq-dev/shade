@@ -4,7 +4,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { Actor } from '../../../../kernel/actor.ts'
 import { pluginActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { dataTokenActions, setCustomRoles, type EntryLimit } from '../../../../kernel/permissions.ts'
+import { dataTokenActions, setCustomRoles, setPluginGrants, type EntryLimit } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
   createEntry,
@@ -104,10 +104,12 @@ describe('entry limits and entry groups (decision 0010 point 19)', () => {
     expect(await getEntryGroups(admin(), POSTS, byToken.id)).toEqual([north.id])
     const byData = await post(context({ ...ann, token: { kind: 'data' as const, actions: dataTokenActions({ [POSTS]: 'write' }) } }), 'Data')
     expect(await getEntryGroups(admin(), POSTS, byData.id)).toEqual([north.id])
-    // No team member behind these.
-    for (const [actor, title] of [[systemActor('test'), 'System'], [{ ...pluginActor('entry-probe'), uses: posts('create') }, 'Plugin'], [{ id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'CLI' }, 'Cli']] as const) {
-      const made = await createEntry(context(actor as Actor), POSTS, { data: { title, slug: title.toLowerCase() } }).catch(() => null)
-      if (made) expect(await getEntryGroups(admin(), POSTS, made.id)).toEqual([])
+    // No team member behind these. Core's own work may not create entries at all; the others make them with no groups.
+    await expect(createEntry(context(systemActor('test')), POSTS, { data: { title: 'System', slug: 'system' } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    setPluginGrants('entry-probe', posts('create'))
+    for (const [actor, title] of [[pluginActor('entry-probe'), 'Plugin'], [{ id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'CLI' }, 'Cli']] as const) {
+      const made = await createEntry(context(actor as Actor), POSTS, { data: { title, slug: title.toLowerCase() } })
+      expect(await getEntryGroups(admin(), POSTS, made.id)).toEqual([])
     }
   })
 
