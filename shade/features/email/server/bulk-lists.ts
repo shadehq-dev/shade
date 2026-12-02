@@ -1,4 +1,4 @@
-import { and, count, eq, gte, ne, sql, type SQL } from 'drizzle-orm'
+import { and, count, eq, gt, gte, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import { emailLog, emailSuppressions } from './email.sql.ts'
@@ -44,6 +44,13 @@ export async function endSubscriptions(db: DbOrTx, address: string, kind: 'hard'
  */
 export const addressBlockedNow = (address: SQL, now: Date): SQL<boolean> => sql<boolean>`exists (select 1 from ${emailSuppressions}
   where ${emailSuppressions.address} = ${address} and (${emailSuppressions.reason} <> 'soft' or ${emailSuppressions.until} > ${now}))`
+
+/**
+ * The addresses a block stands on now, as a subquery to join once (`blocked.address`), for the queries that count
+ * many rows: one pass over the blocks instead of one look-up per row. Same rule as `addressBlockedNow`.
+ */
+export const blockedAddressesNow = (db: DbOrTx, now: Date) => db.select({ address: emailSuppressions.address }).from(emailSuppressions)
+  .where(or(ne(emailSuppressions.reason, 'soft'), gt(emailSuppressions.until, now))).as('blocked')
 
 /**
  * Bulk mail sent in the 24 hours before `now`, per plugin, counted as its cap counts it: a send refused for a block is no

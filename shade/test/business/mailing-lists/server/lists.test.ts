@@ -105,6 +105,26 @@ describe('the Lists screen', () => {
     expect(all.items.find(item => item.address === 'fien@example.org')!.contactId).toBe(await contactIdOf(test.db, 'fien@example.org'))
   })
 
+  it('counts a soft bounce as a block only while it lasts, whatever lists a contact is on', async () => {
+    for (const address of ['ann@example.org', 'bob@example.org', 'cleo@example.org']) {
+      await signUp(address)
+      await confirmLast()
+      await signUp(address, asPlugin(base(), 'other'))
+    }
+    const now = new Date('2026-12-02T12:00:00Z')
+    await test.db.insert(tables.emailSuppressions).values([
+      { address: 'bob@example.org', reason: 'soft', source: 'smtp', softCount: 3, until: new Date('2026-12-05T12:00:00Z') },
+      { address: 'cleo@example.org', reason: 'soft', source: 'smtp', softCount: 3, until: new Date('2026-12-01T12:00:00Z') }
+    ])
+    const lists = async (at: Date) => (await listBulkLists(base(), at)).lists
+    expect(await lists(now)).toEqual([
+      { plugin: 'news', list: 'launch', subscribed: 2, pending: 0, unsubscribed: 0, suppressed: 1 },
+      { plugin: 'other', list: 'launch', subscribed: 0, pending: 3, unsubscribed: 0, suppressed: 0 }
+    ])
+    // Once the standing soft bounce has run out, nobody on the list is held back.
+    expect((await lists(new Date('2026-12-06T12:00:00Z')))[0]).toMatchObject({ subscribed: 3, suppressed: 0 })
+  })
+
   it('is for admins only, and answers NOT_FOUND for a list nobody is on', async () => {
     const editor = base({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' })
     await expect(listBulkLists(editor)).rejects.toMatchObject({ code: 'FORBIDDEN' })

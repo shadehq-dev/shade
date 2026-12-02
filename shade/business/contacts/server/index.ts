@@ -2,4 +2,4 @@
 // (`contactReference`, decision 0002 point 24).
 export { contacts } from './contacts.sql.ts'
 // What the business layer's other parts ask of contacts (the mailing lists, decision 0002 point 21.1).
-export { confirmContact, contactEmail, contactIdOf, contactIdsByEmail, findOrAddContact, findOrAddContacts } from './contacts.ts'
+export { confirmContact, contactAddresses, contactEmail, contactIdOf, contactIdsByEmail, findOrAddContact, findOrAddContacts } from './contacts.ts'
