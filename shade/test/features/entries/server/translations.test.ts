@@ -1,4 +1,4 @@
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'

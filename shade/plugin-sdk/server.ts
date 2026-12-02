@@ -487,7 +487,7 @@ export { sendChannelMessage } from '../features/channels/server/channels.ts'
 export type { ChannelMessage } from '../features/channels/shared/channels.ts'
 // The plugin's jobs (decision 0007 point 8): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
-export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs.ts'
+export { cancelPluginJob, enqueueJob, type PluginJob } from '../kernel/queue/plugin-jobs.ts'
 // Thrown by a job's try to be tried again after `ms` without counting a try (work another try holds). Experimental.
 export { QueueHandBack } from '../kernel/queue/consumer.ts'
 // The plugin's data migrations (decision 0004 point 6.1; decision 0002 point 9.2), "background tasks" in the admin: the

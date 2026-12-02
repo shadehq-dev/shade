@@ -10,7 +10,7 @@ import { createBrevoDriver } from '../../../../features/email/server/drivers/bre
 import { getEmailSettings, renewEmailWebhook, sendEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { checkEmailEvents, EMAIL_EVENTS_SCHEDULE, handleEmailWebhook } from '../../../../features/email/server/events.ts'
 import { suppressedAmong } from '../../../../features/email/server/suppressions.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { holdLock } from '../../../testing/locks.ts'
 import { testContext } from '../../../testing/context.ts'
 

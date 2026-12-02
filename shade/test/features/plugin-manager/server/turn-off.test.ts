@@ -16,7 +16,7 @@ import { refreshPluginSwitch, updatePluginSettings } from '../../../../features/
 import { setPluginEnabled, turnOffPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 // The capability check the plugins' subscriptions ask (subscribe), as the API loads it.
 import '../../../../features/plugin-manager/server/capabilities.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { testContext } from '../../../testing/context.ts'
 import { publicAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
 

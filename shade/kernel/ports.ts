@@ -3,6 +3,7 @@
  * implemented by the parts that own them (storage by media, email drivers by email,
  * the rebuild trigger by publishing). Services depend on these shapes, never on an implementation.
  */
+import type { DbOrTx } from './db/index.ts'
 
 /**
  * Where uploaded files live. Implementations: local filesystem and S3-compatible (phase 03).
@@ -235,6 +236,13 @@ export interface ConnectionStatus {
   /** Scrubbed, at most 200 characters. */
   lastError: string | null
 }
+
+/**
+ * The usage limits' check before a write the kernel makes for a plugin (decision 0004 point 15): a plugin's new job
+ * (`enqueueJob`) under the `queued-jobs` limit. CONFLICT past the maximum. The limits part sets it
+ * (`setRoomCheck` in `kernel/queue/plugin-jobs.ts`), so the kernel names no module (decision 0019 point 1.3).
+ */
+export type RoomCheck = (db: DbOrTx, limit: 'queued-jobs') => Promise<void>
 
 /*
  * The ports for work in flight (decision 0007 point 3): leases, the queue, messages between containers, counters and

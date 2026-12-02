@@ -14,7 +14,7 @@ import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
 import {
   CHANNEL_RETRIES,

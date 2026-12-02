@@ -6,7 +6,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { SCHEDULE_LEASE_TTL_MS } from '../../../kernel/schedules/scheduler.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
-import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../queue/server/index.ts'
+import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../../kernel/queue/queue.ts'
 import { backupRuns } from './backup-runs.sql.ts'
 import type { BackupEnvironment } from './settings.ts'
 

@@ -117,7 +117,7 @@ export { sendDueNotifications } from '../features/notify/server/index.ts'
 export { setChannelSeams } from '../features/channels/server/index.ts'
 
 // A plugin's jobs (decision 0007 point 8.4) run in its tests as the worker runs them: every due job, one try each.
-export { runQueuedJobs } from '../features/queue/server/queue.ts'
+export { runQueuedJobs } from '../kernel/queue/queue.ts'
 
 /**
  * What SHADE's signed link at `url` (as a plugin's mail holds it) shows, or does when the person presses its button

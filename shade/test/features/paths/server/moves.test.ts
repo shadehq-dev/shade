@@ -15,7 +15,7 @@ import { languagesOf, pathOf, publicAddresses, sourceAddresses, type PublishedAd
 import { readSiteSettings } from '../../../../features/settings/server/index.ts'
 import { coreSchedules } from '../../../../kernel/schedules/registry.ts'
 import { purgeEntry } from '../../../../features/entries/server/trash.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { hasAddresses, hasPublicAddress, isSitePath } from '../../../../features/paths/server/index.ts'
 import { advisoryLock } from '../../../../kernel/db/locks.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'

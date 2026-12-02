@@ -10,7 +10,7 @@ import { createEntry, deleteEntry, listEntries, listPublicEntries, publishEntry,
 import { fingerprintOf, indexEntry, queueRebuilds, searchEntries, searchPublished } from '../../../../features/search/server/index.ts'
 import { queryOf, RANKED_MATCHES } from '../../../../features/search/server/query.ts'
 import { REBUILD_PAGE, rebuildPage } from '../../../../features/search/server/indexer.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { resolveModel } from '../../../../features/entries/server/index.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { loadEntryProbe, MENU, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'

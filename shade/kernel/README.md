@@ -295,7 +295,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
 
 Three parts of the kernel run background work, beside the plugin loader, since core's own schedules use them too:
 `Scheduler` (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and
-`QueueConsumer` (`kernel/queue/consumer.ts`, `features/queue/README.md`). They use the ports only; "worker" stays out
+`QueueConsumer` (`kernel/queue/consumer.ts`, `kernel/queue/README.md`). They use the ports only; "worker" stays out
 of their names, so they are not confused with the worker container role or worker threads.
 
 - **Schedules.** A plugin's `schedules` (capability `schedule`) are `{ name, intervalMs, run(ctx, signal) }`, due at the

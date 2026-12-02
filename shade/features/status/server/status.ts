@@ -4,7 +4,7 @@ import { readBackupStatus, readKeptSecretsCopy, savedBackupStaleAfterMs } from '
 import { emailsToday } from '../../email/server/index.ts'
 import { lastWorkerHeartbeat, WORKER_MISSING_AFTER_MS } from '../../errors/server/index.ts'
 import { usageForMetrics } from '../../limits/server/index.ts'
-import { failedJobsByQueue, queueBacklog, queueNames } from '../../queue/server/index.ts'
+import { failedJobsByQueue, queueBacklog, queueNames } from '../../../kernel/queue/queue.ts'
 import type { QueueStatus, SystemStatus } from '../shared/status.ts'
 
 /*

@@ -10,7 +10,7 @@ import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { backgroundSchedules, startBackground, startQueues, watchForWorker } from '../../src/bootstrap/worker.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime } from '../testing/runtime.ts'
-import { registerDataMigration, unregisterDataMigration } from '../../../../shade/features/data-migrations/server/index.ts'
+import { registerDataMigration, unregisterDataMigration } from '../../../../shade/kernel/upgrades/data-migrations.ts'
 
 // The relay as it is, unless a test holds it: to see what an announcement while it runs does.
 vi.mock('@shadestack/core/services', async (importOriginal) => {

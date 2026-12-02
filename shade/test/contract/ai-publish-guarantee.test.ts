@@ -12,7 +12,7 @@ import { createTeamMember } from '../../features/team/server/team.ts'
 import type { TeamMember } from '../../features/team/shared/auth.ts'
 import { precheckPublish, publishEntryPrechecked } from '../../features/entries/server/collections.ts'
 import { publishMany } from '../../features/entries/server/publish-many.ts'
-import { runQueuedJobs } from '../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../kernel/queue/queue.ts'
 import { testContext } from '../testing/context.ts'
 
 describe('the AI never publishes, and no token does for it (decision 0002 point 3)', () => {

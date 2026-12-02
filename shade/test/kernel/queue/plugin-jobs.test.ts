@@ -1,15 +1,17 @@
-import '../../../../features/plugin-manager/server/capabilities.ts'
+import '../../../features/plugin-manager/server/capabilities.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
-import * as tables from '../../../../exports/tables-all.ts'
-import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { resetPermissions } from '../../../../kernel/permissions.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { cancelPluginJob, enqueueJob, failedJobsOf } from '../../../../features/queue/server/plugin-jobs.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { loadPlugins } from '../../../exports/plugins-all.ts'
+import * as tables from '../../../exports/tables-all.ts'
+import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { resetPermissions } from '../../../kernel/permissions.ts'
+import { definePlugin } from '../../../kernel/plugins/define.ts'
+import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { setPluginSwitch } from '../../../kernel/plugins/switch.ts'
+import { conflict } from '../../../kernel/errors.ts'
+import { cancelPluginJob, enqueueJob, failedJobsOf, setRoomCheck } from '../../../kernel/queue/plugin-jobs.ts'
+import { assertRoom } from '../../../features/limits/server/index.ts'
+import { runQueuedJobs } from '../../../kernel/queue/queue.ts'
 
 /*
  * Plugins' jobs (decision 0007 point 8.4): declared in the manifest with their parameters in the queue capability, asked
@@ -123,6 +125,23 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     await expect(enqueueJob(ctx(), 'invoice', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(enqueueJob(asPlugin(ctx(), 'quiet'), 'invoice', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(enqueueJob(asPlugin(ctx(), 'shop'), 'refund', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('asks the room check the limits part sets before writing a job, and refuses one while none is set', async () => {
+    const asked: string[] = []
+    try {
+      setRoomCheck(null)
+      await expect(enqueueJob(asPlugin(ctx(), 'shop'), 'invoice', { order: 'R-1' })).rejects.toThrow('No room check is installed')
+      setRoomCheck(async (_db, limit) => {
+        asked.push(limit)
+        throw conflict({ key: 'limits.errors.queued-jobs' }, 'The instance has as many queued jobs as it may')
+      })
+      await expect(enqueueJob(asPlugin(ctx(), 'shop'), 'invoice', { order: 'R-1' })).rejects.toMatchObject({ code: 'CONFLICT' })
+      expect(asked).toEqual(['queued-jobs'])
+      expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    } finally {
+      setRoomCheck((db, limit) => assertRoom(db, limit))
+    }
   })
 
   it('refuses jobs without their parameters, parameters without a job, and odd jobs', async () => {

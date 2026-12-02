@@ -10,7 +10,7 @@ import { listEmailLog, sendEmail, updateEmailSettings } from '../../../../featur
 import { blockEmailAddress, liftAfterLinkDelivery, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress, watchedSuppressionsSince } from '../../../../features/email/server/suppressions.ts'
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*

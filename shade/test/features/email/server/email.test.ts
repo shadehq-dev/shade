@@ -16,7 +16,7 @@ import type { EmailDriver } from '../../../../features/email/server/drivers/type
 import { emailQueue, getEmailSettings, isEmailConfigured, languageGroups, listEmailLog, sendEmail, sendTestEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
 // Contacts tell email the language each contact last used (registered at load, as in the API).
 import '../../../../features/contacts/server/contacts.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
 import { attachmentContent } from '../../../../features/email/shared/email.ts'
 import { limitUsage } from '../../../../features/limits/server/limit-usage.sql.ts'

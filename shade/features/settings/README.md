@@ -123,7 +123,7 @@ What switching switchable modules off, pausing and resuming them is made of (dec
   only, reading the switch again, pausing and resuming, and on again starting fresh.
 - `shade/test/kernel/module-switch.test.ts`, `apps/api/test/routes/modules.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`,
   `shade/test/kernel/queue/consumer.test.ts`, `shade/test/kernel/events.test.ts`,
-  `shade/test/features/queue/server/queue.test.ts`, `e2e/tests/modules.spec.ts`.
+  `shade/test/kernel/queue/queue.test.ts`, `e2e/tests/modules.spec.ts`.
 
 ## Maintenance mode
 

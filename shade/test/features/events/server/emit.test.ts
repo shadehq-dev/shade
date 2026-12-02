@@ -10,6 +10,8 @@ import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { defineEvent, emit, emitEvent, emitEvents, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
 import { setLimits } from '../../../../features/limits/server/index.ts'
+// The queued-jobs count: the queue part registers it about the kernel's outbox, as core's entry loads it.
+import '../../../../features/queue/server/limit-counts.ts'
 
 /*
  * One event bus (decision 0014 points 1–3 and 8): an event is written in the transaction of its change, declared once
