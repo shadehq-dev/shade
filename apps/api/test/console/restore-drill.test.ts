@@ -16,6 +16,7 @@ import { appliedMigrations, backupOptionsFor, extractMediaInto, pgDumpArgs, pgEn
 import { loadConfig } from '../../src/config.ts'
 import { maintenanceAfterRestore, runRestore } from '../../src/console/restore.ts'
 import { testApp } from '../testing/app.ts'
+import { chooseTools, clientMajor, serverMajor } from '../testing/pg-tools.ts'
 import { signInTeam, TEST_PASSWORD } from '../testing/auth.ts'
 import { JSON_HEADERS as json } from '../testing/http.ts'
 import { memoryRedis } from '../testing/redis.ts'
@@ -28,20 +29,40 @@ import { fakeTarget, MIGRATIONS_DIR } from '../../../../shade/test/testing/backu
  * database and a new media folder, and the API started on what came back: an admin signs in, the restored instance is
  * closed until they open it, the upload is served, the stored secret and the read token are there.
  *
- * `pg_dump` and `pg_restore` are the ones on the path, or else those in the test Postgres container (`docker exec`), the
- * same version as the server. Without either the drill is skipped.
+ * `pg_dump` and `pg_restore` are the ones on the path when their major version is at least the server's, or else those in
+ * the test Postgres container (`docker exec`), the same version as the server. Without either the drill is skipped.
  */
 
 const CONTAINER = 'shade-postgres-test-1'
 type PgCommand = (program: 'pg_dump' | 'pg_restore', args: string[], env: NodeJS.ProcessEnv) => [string, string[], NodeJS.ProcessEnv]
 
-/** How to run Postgres' tools here: from the path, or in the test container; null when neither is there. */
-function pgTools(): { local: boolean, command: PgCommand } | null {
+/**
+ * How to run Postgres' tools here: from the path when their major version is at least the server's (`pg_dump` refuses a
+ * newer server), else in the test container, whose tools are the server's own; null when neither fits.
+ */
+async function pgTools(): Promise<{ local: boolean, command: PgCommand } | null> {
   if (!TEST_DATABASE_URL) return null
-  if (spawnSync('pg_dump', ['--version']).status === 0) return { local: true, command: (program, args, env) => [program, args, env] }
-  const server = new URL(TEST_DATABASE_URL)
-  if (!['localhost', '127.0.0.1'].includes(server.hostname) || server.port !== '5433') return null
-  if (spawnSync('docker', ['exec', CONTAINER, 'pg_dump', '--version']).status !== 0) return null
+  const probe = createDb(TEST_DATABASE_URL, { max: 1 })
+  let server: number
+  try {
+    const [row] = await probe.execute<{ server_version_num: string }>(sql`show server_version_num`)
+    server = serverMajor(row!.server_version_num)
+  } catch {
+    return null
+  } finally {
+    await probe.$client.end()
+  }
+  const versionOf = (command: string, args: string[]) => {
+    const run = spawnSync(command, args, { encoding: 'utf8' })
+    return run.status === 0 ? clientMajor(run.stdout) : null
+  }
+  const local = versionOf('pg_dump', ['--version'])
+  const url = new URL(TEST_DATABASE_URL)
+  const inContainer = ['localhost', '127.0.0.1'].includes(url.hostname) && url.port === '5433'
+  const container = inContainer ? versionOf('docker', ['exec', CONTAINER, 'pg_dump', '--version']) : null
+  const choice = chooseTools({ local, container, server })
+  if (choice === 'local') return { local: true, command: (program, args, env) => [program, args, env] }
+  if (choice === null) return null
   // Inside the container over its socket: the role, its password and the database go in as the environment.
   return {
     local: false,
@@ -53,10 +74,10 @@ function pgTools(): { local: boolean, command: PgCommand } | null {
   }
 }
 
-const pg = pgTools()
+const pg = await pgTools()
 // Skippable on a developer machine, but never quietly: the skip says why, and where SHADE_TEST_REQUIRE_PG_TOOLS is set (CI's
 // jobs with the test container) a missing tool fails the run.
-const MISSING = 'needs a test database with pg_dump on the path, or the test container on port 5433'
+const MISSING = 'needs a test database with pg_dump on the path (as new as the server), or the test container on port 5433'
 if (!pg) console.warn(`[restore drill] skipped: ${MISSING}`)
 it.runIf(!pg && !!process.env.SHADE_TEST_REQUIRE_PG_TOOLS)('the restore drill has what it needs where it is required', () => {
   throw new Error(`The restore drill cannot run: ${MISSING}`)
