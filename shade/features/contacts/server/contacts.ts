@@ -24,7 +24,7 @@ import './kept-data.ts'
 
 type ContactRow = typeof contacts.$inferSelect
 
-// What email writes to a contact in: the language they last used (decision 0002 point 24, batch ES2).
+// What email writes to a contact in: the language they last used (decision 0002 point 24).
 setContactLanguages(async (db, emails) => new Map(emails.length
   ? (await db.select({ email: contacts.email, language: contacts.language }).from(contacts).where(inArray(contacts.email, [...emails])))
       .flatMap(row => (row.language ? [[row.email.toLowerCase(), row.language] as const] : []))
@@ -109,7 +109,7 @@ export function contactAddresses(db: DbOrTx) {
 /**
  * Whether the contact a column refers to proved its address (0002 point 24.3), as an SQL expression to select
  * (`confirmed: contactConfirmed(submissions.contactId)`): a plugin leaves out a confirm-your-address link for a person
- * who already did (the forms plugin's confirmation, batch FO1). False for no contact.
+ * who already did (the forms plugin's confirmation). False for no contact.
  */
 export function contactConfirmed(column: PgColumn): SQL<boolean> {
   return sql<boolean>`coalesce((select ${contacts.confirmedAt} is not null from ${contacts} where ${contacts.id} = ${column}), false)`
