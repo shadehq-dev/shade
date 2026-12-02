@@ -2,11 +2,12 @@ import '../../../../features/events/server/kept-data.ts'
 import '../../../../features/webhooks/server/kept-data.ts'
 import '../../../../features/channels/server/kept-data.ts'
 import '../../../../features/plugin-manager/server/kept-data.ts'
+import { sql, type SQL } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
-import { mentionsAddress } from '../../../../features/privacy/server/mentions.ts'
+import { mentionsAddress, walkFor } from '../../../../features/privacy/server/mentions.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('an address named in stored JSON', () => {
@@ -87,6 +88,69 @@ describe('an address named in stored JSON', () => {
   it('does not treat the address as a pattern', async () => {
     const found = await matching('a.b@shop.nl', [{ to: 'axb@shop.nl' }, { to: 'a.b@shop.nl' }])
     expect(found).toEqual([{ to: 'a.b@shop.nl' }])
+  })
+
+  describe('the text scan before the walk', () => {
+    /** Every stored value with the ids `mentionsAddress` and the walk alone find for `email`; values given as strings are JSON text, stored as Postgres reads it. */
+    async function both(email: string, values: unknown[]) {
+      await test.db.delete(tables.events)
+      for (const [index, value] of values.entries()) {
+        const data = typeof value === 'string' ? sql`${value}::jsonb` : sql`${JSON.stringify(value)}::jsonb`
+        await test.db.execute(sql`insert into events (name, source, subject_type, subject_id, data) values ('test.event', 'test', 't', ${String(index)}, ${data})`)
+      }
+      const ids = async (where: SQL) => (await test.db.select({ id: tables.events.subjectId }).from(tables.events).where(where)).map(row => Number(row.id)).sort((a, b) => a - b)
+      return { scanned: await ids(mentionsAddress(tables.events.data, email)), walked: await ids(walkFor(tables.events.data, email)) }
+    }
+
+    const values = [
+      { to: 'ann@shop.nl' },
+      { to: 'ANN@SHOP.NL' },
+      { to: 'Ann@Shop.Nl' },
+      { deep: { list: [{ x: [1, { note: 'Write to ann@shop.nl, please' }] }] } },
+      { note: 'said "ann@shop.nl" twice' },
+      { note: 'path\\ann@shop.nl' },
+      { note: 'tab\tann@shop.nl\tend' },
+      { note: 'line\r\nann@shop.nl' },
+      { 'Ann <ann@shop.nl>': true },
+      { 'say "ann@shop.nl"': 1 },
+      '{"to": "\\u0061nn@shop.nl"}',
+      '{"to": "ann\\u0040shop.nl"}',
+      '{"to": "\\u0041NN@SHOP.NL"}',
+      '["ann@shop.nl"]',
+      '"ann@shop.nl"',
+      { to: '%20ann@shop.nl' },
+      { to: 'joann@shop.nl' },
+      { to: 'ann@shop.nl.evil.org' },
+      { to: 'ann@shop.nlx' },
+      { to: 'ann@shop' },
+      { to: 'ann shop.nl' },
+      { n: 42, ok: true, none: null },
+      {}
+    ]
+
+    it('finds exactly what the walk alone finds', async () => {
+      for (const email of ['ann@shop.nl', 'ANN@shop.nl', 'a.b+c@shop.nl', 'émile@shop.nl']) {
+        const { scanned, walked } = await both(email, values)
+        expect(scanned, email).toEqual(walked)
+      }
+      // The walk finds these 16 for `ann@shop.nl`; the scan may drop none of them.
+      expect((await both('ann@shop.nl', values)).scanned).toEqual([...Array(16).keys()])
+    })
+
+    it('finds across case outside ASCII as the walk does', async () => {
+      const { scanned, walked } = await both('émile@shop.nl', [{ to: 'ÉMILE@SHOP.NL' }, { to: 'émile@shop.nl' }, { to: 'emile@shop.nl' }])
+      expect(scanned).toEqual(walked)
+      expect(scanned).toContain(1)
+      expect(scanned).not.toContain(2)
+    })
+
+    it('leaves the scan out for an address JSON text would escape', async () => {
+      for (const email of ['"ann"@shop.nl', 'a\\nn@shop.nl']) {
+        const { scanned, walked } = await both(email, [{ to: email }, { to: `<${email}>` }, { to: 'ann@shop.nl' }])
+        expect(scanned, email).toEqual(walked)
+        expect(scanned, email).toEqual([0, 1])
+      }
+    })
   })
 
   it('exports and erases only the events that name the whole address', async () => {
