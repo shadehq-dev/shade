@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
@@ -134,6 +134,21 @@ describe('the backup-target command', () => {
     expect(readBackupTargetFile(dir)).toMatchObject({ SHADE_BACKUP_URL: 's3://voorbeeld-backups/shade', SHADE_BACKUP_S3_ACCESS_KEY_ID: 'key-id' })
     expect(readBackupTargetFile(dir)!.SHADE_BACKUP_S3_REGION).toBeUndefined()
     expect(out).not.toContain(expect.stringContaining('wins over the file'))
+  })
+
+  it('says why a file that cannot be used was not read, and replaces or removes it all the same', async () => {
+    const { env } = admin()
+    writeFileSync(backupTargetPath(dir), 'not json', { mode: 0o400 })
+    // As readEnvFiles leaves it with backupTarget 'report': the file's problem remembered, the environment's values only.
+    const broken = () => deps({ env: { ...env }, sources: resolveBackupTarget({ ...env }, null) }, { problem: 'backup-target.json in SHADE_SECRETS_DIR is not JSON' })
+    expect(await runBackupTarget(['show'], broken())).toBe(1)
+    expect(err).toEqual(['The file cannot be used: backup-target.json in SHADE_SECRETS_DIR is not JSON'])
+    expect(await runBackupTarget(SET, broken())).toBe(0)
+    expect(readBackupTargetFile(dir)).toMatchObject({ SHADE_BACKUP_URL: 's3://voorbeeld-backups/shade', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: SECRET })
+    rmSync(backupTargetPath(dir), { force: true })
+    writeFileSync(backupTargetPath(dir), 'not json', { mode: 0o400 })
+    expect(await runBackupTarget(['clear'], broken())).toBe(0)
+    expect(existsSync(backupTargetPath(dir))).toBe(false)
   })
 
   it('removes the file and audits that, saying whether the environment still sets a target', async () => {

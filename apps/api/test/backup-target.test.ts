@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { BACKUP_TARGET_FILE, readBackupTargetFile, removeBackupTargetFile, resolveBackupTarget, withoutBackupSettings, writeBackupTargetFile } from '../src/backup-target.ts'
+import { BACKUP_TARGET_FILE, backupTargetProblem, backupTargetSources, readBackupTargetFile, removeBackupTargetFile, resolveBackupTarget, withoutBackupSettings, writeBackupTargetFile } from '../src/backup-target.ts'
 import { loadConfig } from '../src/config.ts'
 import { readEnvFiles } from '../src/env-file.ts'
 import { refusal } from './testing/config.ts'
@@ -97,6 +97,19 @@ describe('the backup target in the secrets-backup volume', () => {
     writeFileSync(join(dir, 'backup', BACKUP_TARGET_FILE), 'SHADE_BACKUP_URL=s3://x', { mode: 0o400 })
     expect(() => readBackupTargetFile(dir)).toThrow(BACKUP_TARGET_FILE)
     expect(() => writeBackupTargetFile(dir, { SHADE_BACKUP_CRON: '* * * * *' } as never)).toThrow('SHADE_BACKUP_CRON')
+  })
+
+  it('stops the start when it cannot be used, but the commands that report or replace it go on and say why', () => {
+    const dir = instanceDir()
+    writeFileSync(join(dir, 'backup', BACKUP_TARGET_FILE), 'not json', { mode: 0o400 })
+    expect(readEnvFiles(start(dir, { SHADE_API_ROLE: 'admin' }))).toContain('remove it with clear')
+    const env = start(dir, { SHADE_API_ROLE: 'admin', SHADE_BACKUP_S3_REGION: 'nl-ams' })
+    expect(readEnvFiles(env, { backupTarget: 'report' })).toBeNull()
+    expect(backupTargetProblem()).toContain('is not JSON')
+    expect(backupTargetSources().filter(source => source.origin !== 'unset')).toEqual([{ name: 'SHADE_BACKUP_S3_REGION', origin: 'environment' }])
+    writeBackupTargetFile(dir, TARGET)
+    expect(readEnvFiles(start(dir, { SHADE_API_ROLE: 'admin' }), { backupTarget: 'report' })).toBeNull()
+    expect(backupTargetProblem()).toBeNull()
   })
 
   it('is never read by the public role, which drops every backup setting the host gives it', () => {

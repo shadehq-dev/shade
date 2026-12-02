@@ -100,7 +100,6 @@ export interface BackupRunRow {
   finishedAt: string | null
 }
 
-/** What the admin's Backups card shows. */
 /**
  * Where the backups go, as the admin's card shows it: the bucket's address, the service's (null: AWS) and where they
  * are set: the instance's backup secrets folder (`file`), the environment, or `both` (a variable set in the
@@ -112,6 +111,7 @@ export interface BackupTargetView {
   source: 'file' | 'environment' | 'both'
 }
 
+/** What the admin's Backups card shows. */
 export interface BackupOverview {
   status: BackupStatus
   /** A backup is running or asked for and not begun yet: "Back up now" waits. */

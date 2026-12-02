@@ -60,12 +60,12 @@ export function readBackupTargetFile(dir: string): BackupTargetValues | null {
   try {
     parsed = JSON.parse(text)
   } catch {
-    throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR is not JSON: set the target again with node console/backup-target.mjs set, or remove the file`)
+    throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR is not JSON: set the target again with node console/backup-target.mjs set, or remove it with clear`)
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR is not an object of variables: set the target again with node console/backup-target.mjs set`)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR is not an object of variables: set the target again with node console/backup-target.mjs set, or remove it with clear`)
   const values: BackupTargetValues = {}
   for (const [name, value] of Object.entries(parsed)) {
-    if (!isTargetName(name)) throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR holds ${name}, which it may not: only ${BACKUP_TARGET_NAMES.join(', ')}`)
+    if (!isTargetName(name)) throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR holds ${name}, which it may not: only ${BACKUP_TARGET_NAMES.join(', ')}: set the target again with node console/backup-target.mjs set, or remove it with clear`)
     if (typeof value !== 'string') throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR holds ${name} as something other than text`)
     if (value) values[name] = value
   }
@@ -157,15 +157,22 @@ export function withoutBackupSettings(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv
 }
 
 let loaded: BackupTargetSource[] = []
+let unusable: string | null = null
 
 /** Where this process's backup target came from, as `readEnvFiles` found it (none in the public role). */
 export function backupTargetSources(): readonly BackupTargetSource[] {
   return loaded
 }
 
+/** Why this process's backup target file could not be used, when `readEnvFiles` was asked to report it; else null. */
+export function backupTargetProblem(): string | null {
+  return unusable
+}
+
 /** For `readEnvFiles` only. */
-export function rememberBackupTargetSources(sources: BackupTargetSource[]): void {
+export function rememberBackupTargetSources(sources: BackupTargetSource[], problem: string | null = null): void {
   loaded = sources
+  unusable = problem
 }
 
 /** Where the target as a whole comes from, for the Backups card and the doctor: null without SHADE_BACKUP_URL. */

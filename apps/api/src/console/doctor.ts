@@ -25,7 +25,7 @@ import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/ta
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
 import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
-import { backupTargetOrigin, backupTargetSources, resolveBackupTarget, type BackupTargetOrigin, type BackupTargetSource } from '../backup-target.ts'
+import { backupTargetOrigin, backupTargetProblem, backupTargetSources, resolveBackupTarget, type BackupTargetOrigin, type BackupTargetSource } from '../backup-target.ts'
 import { keptSecretsFingerprint, roleOf, secretSources, type SecretSource } from '../instance-secrets.ts'
 import { hideSecrets, secretsOf, urlsWithPasswords } from './secrets.ts'
 import { checkDatabase, checkRedis } from '../bootstrap/start.ts'
@@ -61,6 +61,8 @@ export interface DoctorDeps {
   secretSources?: readonly SecretSource[]
   /** Where the backup target came from, by variable (`readEnvFiles`); none given, the environment. */
   backupTargetSources?: readonly BackupTargetSource[]
+  /** Why the backup target file could not be used (`readEnvFiles` with `backupTarget: 'report'`); null when it could. */
+  backupTargetProblem?: string | null
   /** What the proxy's checks reach it with (`--proxy`). */
   proxyProbes?: ProxyProbes
   out: (line: string) => void
@@ -214,10 +216,12 @@ export function backupKeyCheck(env: NodeJS.ProcessEnv): DoctorCheck {
 /**
  * Where the backup target and the bucket's keys come from, by variable: the file in the backup secrets folder
  * (`node console/backup-target.mjs set`) or the environment, which wins over it. Never a key; the target's address only.
- * `sources` is what `readEnvFiles` found; none given, every variable set is the environment's.
+ * `sources` is what `readEnvFiles` found; none given, every variable set is the environment's. Failed when the file
+ * could not be used (`problem`).
  */
-export function backupTargetCheck(env: NodeJS.ProcessEnv, sources: readonly BackupTargetSource[] = []): DoctorCheck {
+export function backupTargetCheck(env: NodeJS.ProcessEnv, sources: readonly BackupTargetSource[] = [], problem: string | null = null): DoctorCheck {
   if (roleOf(env) === 'public') return check('backup-target', 'ok', NOT_IN_PUBLIC)
+  if (problem) return check('backup-target', 'failed', problem)
   const found = sources.length ? sources : resolveBackupTarget({ ...env }, null)
   const origin = backupTargetOrigin(found)
   if (!origin) return check('backup-target', 'ok', 'No backup target: set one in the admin container with node console/backup-target.mjs set, or SHADE_BACKUP_URL and the bucket\'s keys in the environment.')
@@ -270,7 +274,7 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
     await redisCheck(env, deps.pingRedis),
     await sealedValuesCheck(env, () => databaseUrl ? deps.sampleSealed(databaseUrl) : Promise.reject(new Error('Not tried: DATABASE_URL is not set (see the env check).'))),
     backupKeyCheck(env),
-    backupTargetCheck(env, deps.backupTargetSources),
+    backupTargetCheck(env, deps.backupTargetSources, deps.backupTargetProblem ?? null),
     ...await databaseChecks(databaseUrl ? () => deps.databaseState(databaseUrl) : null),
     ...hostClock ? [clockCheck(hostClock)] : [],
     ...proxy ? await proxyChecks(env, proxy, deps.proxyProbes ?? networkProbes) : []
@@ -338,12 +342,13 @@ export async function sampleSealedValues(db: Database): Promise<string[]> {
 }
 
 async function main(argv: string[]): Promise<number> {
-  // It reads only: a secret not generated yet is reported, not made.
-  loadEnvFiles(process.env, { generate: false })
+  // It reads only: a secret not generated yet is reported, not made, and so is a backup target file that cannot be used.
+  loadEnvFiles(process.env, { generate: false, backupTarget: 'report' })
   return runDoctor(argv, {
     env: process.env,
     secretSources: secretSources(),
     backupTargetSources: backupTargetSources(),
+    backupTargetProblem: backupTargetProblem(),
     pingRedis: async (url) => {
       const redis = createRedisPorts(url, { name: 'shade-doctor', onError: () => {} })
       try {

@@ -51,6 +51,11 @@ function fill(env: NodeJS.ProcessEnv, text: string): void {
 export interface ReadEnvOptions {
   /** Generates the secrets SHADE_SECRETS_DIR lacks (the default); false only reads them, as the doctor does. */
   generate?: boolean
+  /**
+   * 'report' goes on without a backup target file that cannot be used and remembers why (`backupTargetProblem`), for the
+   * commands that report or replace it (doctor, backup-target); the default stops the start.
+   */
+  backupTarget?: 'refuse' | 'report'
 }
 
 /**
@@ -90,7 +95,8 @@ export function readEnvFiles(env: NodeJS.ProcessEnv = process.env, options: Read
   try {
     rememberBackupTargetSources(resolveBackupTarget(env, dir ? readBackupTargetFile(dir) : null))
   } catch (error) {
-    return (error as Error).message
+    if (options.backupTarget !== 'report') return (error as Error).message
+    rememberBackupTargetSources(resolveBackupTarget(env, null), (error as Error).message)
   }
   return null
 }

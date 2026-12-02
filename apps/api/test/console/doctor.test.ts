@@ -213,6 +213,12 @@ describe('the backup-target check', () => {
     expect(backupTargetCheck({ ...ON, SHADE_API_ROLE: 'public' }).message).toContain('the public role reads no backup settings')
     expect(backupKeyCheck({ ...ENV, SHADE_API_ROLE: 'public' })).toMatchObject({ status: 'ok', message: expect.stringContaining('the public role reads no backup settings') })
   })
+
+  it('fails with why when the backup target file cannot be used', () => {
+    const problem = 'backup-target.json in SHADE_SECRETS_DIR is not JSON: set the target again with node console/backup-target.mjs set, or remove it with clear'
+    expect(backupTargetCheck(ENV, [], problem)).toEqual({ name: 'backup-target', status: 'failed', message: problem })
+    expect(backupTargetCheck({ ...ENV, SHADE_API_ROLE: 'public' }, [], problem).status).toBe('ok')
+  })
 })
 
 describe('the migrations and last-upgrade checks', () => {

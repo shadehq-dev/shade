@@ -23,7 +23,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb } from '@shadestack/core/db'
 import { listBackups, recordBackupTargetChange, type RestoreSource } from '@shadestack/core/services'
-import { backupTargetPath, backupTargetSources, removeBackupTargetFile, resolveBackupTarget, writeBackupTargetFile, type BackupTargetSource, type BackupTargetValues } from '../backup-target.ts'
+import { backupTargetPath, backupTargetProblem, backupTargetSources, removeBackupTargetFile, resolveBackupTarget, writeBackupTargetFile, type BackupTargetSource, type BackupTargetValues } from '../backup-target.ts'
 import { restoreSourceFor } from '../bootstrap/backups.ts'
 import { readConfig, readDatabaseUrl, SECRET_ENV_NAME, type Config } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
@@ -81,6 +81,8 @@ export interface BackupTargetDeps {
   env: NodeJS.ProcessEnv
   /** Where this process's target came from at its start (`readEnvFiles`). */
   sources: readonly BackupTargetSource[]
+  /** Why the file could not be read at the start, if it could not: `set` and `clear` replace or remove it all the same. */
+  problem?: string | null
   /** The secret access key, asked without echo or piped in. */
   secret: (fromStdin: boolean) => Promise<string>
   /** The backups the bucket lists, to check that it answers with these keys. */
@@ -120,6 +122,10 @@ export async function runBackupTarget(argv: string[], deps: BackupTargetDeps): P
       deps.out(`${source.name}: ${ORIGIN_TEXT[source.origin]}${shown}`)
     }
     if (dir) deps.out(`The file: ${backupTargetPath(dir)}. A variable set in the environment wins over its line in the file.`)
+    if (deps.problem) {
+      deps.err(`The file cannot be used: ${deps.problem}`)
+      return 1
+    }
     return 0
   }
   if (!dir) {
@@ -210,14 +216,16 @@ async function readSecretKey(fromStdin: boolean): Promise<string> {
 }
 
 async function main(argv: string[]): Promise<number> {
-  // Reads only: a secret not generated yet is not made here.
-  loadEnvFiles(process.env, { generate: false })
+  // Reads only: a secret not generated yet is not made here. A target file that cannot be used is reported, so that
+  // set and clear can replace or remove it.
+  loadEnvFiles(process.env, { generate: false, backupTarget: 'report' })
   const url = readDatabaseUrl()
   const db = url ? createDb(url, { max: 1 }) : null
   try {
     return await runBackupTarget(argv, {
       env: process.env,
       sources: backupTargetSources(),
+      problem: backupTargetProblem(),
       secret: readSecretKey,
       list: async source => (await listBackups(source)).length,
       audit: async (change) => {
