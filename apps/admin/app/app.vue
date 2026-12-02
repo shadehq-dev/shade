@@ -27,7 +27,8 @@ useHead({
 
 <template>
   <UApp :locale="uiLocale">
-    <NuxtLoadingIndicator />
+    <!-- Quiet: the theme's own colour, thin, and only when a page takes a while to open. -->
+    <NuxtLoadingIndicator color="var(--ui-primary)" :height="2" :throttle="400" />
 
     <NuxtLayout>
       <NuxtPage />
