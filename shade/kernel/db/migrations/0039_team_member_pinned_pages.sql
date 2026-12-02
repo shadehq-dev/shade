@@ -1,0 +1,2 @@
+-- The pages a team member pinned under the Inbox in their admin sidebar, as an ordered list of paths (2 December 2026).
+ALTER TABLE "team_members" ADD COLUMN "pinned_pages" jsonb DEFAULT '[]'::jsonb NOT NULL;

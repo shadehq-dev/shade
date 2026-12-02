@@ -121,6 +121,7 @@ GET /api/locations                                                 401       401
 GET /api/maintenance                                               401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/mcp                                                       401       401  401    401    401  401   401  401       401         200 401       401        401
 GET /api/me/appearance                                             401       401  200    200    401  401   401  401       401         401 401       401        200
+GET /api/me/pinned-pages                                           401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/media                                                     401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/media/:id                                                 401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/media/:id/usage                                           401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -407,6 +408,7 @@ POST /api/webhooks                                                 401       401
 POST /api/webhooks/:id/deliveries/:delivery/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/me/appearance                                             401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/me/locale                                                 401       401  200    200    401  401   401  401       401         401 401       401        200
+PUT /api/me/pinned-pages                                           401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/me/profile                                                401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/channels/:id                                              401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/collections/:slug/:id                                     401       401  404    403    401  401   401  401       401         401 401       404        404

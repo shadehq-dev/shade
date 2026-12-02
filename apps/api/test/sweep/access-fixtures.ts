@@ -217,6 +217,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'PUT /api/accounts/settings': { body: { enabled: true } },
   'PUT /api/me/locale': { body: { locale: 'en' } },
   'PUT /api/me/appearance': { body: { theme: null } },
+  'PUT /api/me/pinned-pages': { body: { paths: [] } },
   'PUT /api/settings/appearance': { body: { theme: null } },
   'GET /api/v1/content/media': { query: { ids: ID } },
   'GET /api/v1/content/preview': { query: { token: 'swept' } },

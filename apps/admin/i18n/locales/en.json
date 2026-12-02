@@ -498,6 +498,13 @@
       "search": "Search",
       "inboxCount": "Inbox, what waits: {count}"
     },
+    "pins": {
+      "pin": "Pin {page}",
+      "pinned": "{page} is pinned under the Inbox.",
+      "unpinned": "{page} is no longer pinned.",
+      "full": "You can pin up to {count} pages. Unpin one first.",
+      "failed": "Could not save your pinned pages"
+    },
     "topBar": {
       "breadcrumbs": "Where you are",
       "back": "Back to {screen}",

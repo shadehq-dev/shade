@@ -10,6 +10,7 @@ export { apiTokens } from './team.sql.ts'
 export { teamGroups } from './groups.sql.ts'
 export { existingGroupIds, groupIdsOf } from './groups.ts'
 export { readOwnTheme, storeOwnTheme } from './appearance.ts'
+export { getPinnedPages, setPinnedPages } from './pinned-pages.ts'
 export { readingActorOf } from './actor.ts'
 export { activeAdmins, apiTokenPrefixes, teamMemberNames, teamMembersOf } from './directory.ts'
 // The team in an instance's export (decision 0007 point 11).

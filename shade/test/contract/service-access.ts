@@ -347,6 +347,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   setOwnLocale: signedIn(),
   getAppearance: signedIn(),
   setOwnAppearance: signedIn({ theme: null }),
+  getPinnedPages: signedIn(),
+  setPinnedPages: signedIn({ paths: [] }),
   setTeamAppearance: checks({ theme: null }),
   startTwoFactor: signedIn(),
   allowPasskeyAddition: signedIn(),
