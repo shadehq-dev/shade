@@ -11,6 +11,7 @@ const { t } = useI18n()
 
 const phase = ref<RestartPhase>('stopping')
 let leaving = false
+let reloading: ReturnType<typeof setTimeout> | undefined
 const steps = ['stopping', 'starting', 'ready'] as const
 
 watch(open, async (isOpen) => {
@@ -19,10 +20,11 @@ watch(open, async (isOpen) => {
   const last = await followRestart(checkHealth, (next) => {
     phase.value = next
   }, { stopped: () => leaving || !open.value })
-  if (last === 'ready') setTimeout(() => window.location.reload(), 800)
+  if (last === 'ready') reloading = setTimeout(() => window.location.reload(), 800)
 })
 onBeforeUnmount(() => {
   leaving = true
+  clearTimeout(reloading)
 })
 </script>
 
@@ -40,7 +42,10 @@ onBeforeUnmount(() => {
           <p class="text-muted">
             {{ t('common.restart.help') }}
           </p>
-          <ol class="flex flex-col gap-2" aria-live="polite">
+          <p class="sr-only" role="status">
+            {{ t(`common.restart.${phase}`) }}
+          </p>
+          <ol class="flex flex-col gap-2">
             <li
               v-for="step in steps"
               :key="step"
@@ -51,6 +56,7 @@ onBeforeUnmount(() => {
               <UIcon
                 :name="step === phase ? (step === 'ready' ? 'i-lucide-check' : 'i-lucide-loader-circle') : steps.indexOf(step) < steps.indexOf(phase as typeof steps[number]) ? 'i-lucide-check' : 'i-lucide-circle'"
                 :class="step === phase && step !== 'ready' ? 'animate-spin' : ''"
+                aria-hidden="true"
               />
               {{ t(`common.restart.${step}`) }}
             </li>
@@ -61,6 +67,7 @@ onBeforeUnmount(() => {
           color="error"
           variant="subtle"
           icon="i-lucide-triangle-alert"
+          role="alert"
           :title="t('common.restart.failedTitle')"
           :description="t('common.restart.failedHelp')"
           :actions="[{ label: t('common.restart.errors'), to: '/errors', variant: 'outline', color: 'neutral' }]"

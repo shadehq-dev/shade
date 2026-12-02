@@ -38,7 +38,7 @@ async function save() {
   } catch (error) {
     const fieldErrors = apiFormErrors(error)
     errors.value = Object.fromEntries(fieldErrors.map(item => [item.name.replace(/^keep\./, ''), item.message]))
-    const unshown = unshownIssueReasons(error, { getErrors: () => Object.keys(errors.value).map(name => ({ name: name === 'cron' ? name : `keep.${name}` })) })
+    const unshown = unshownIssueReasons(error, { getErrors: () => (['cron', 'daily', 'weekly', 'monthly'] as const).filter(name => errors.value[name]).map(name => ({ name: name === 'cron' ? name : `keep.${name}` })) })
     if (!fieldErrors.length || unshown.length) toast.add({ title: t('backups.saveFailed'), description: unshown.length ? unshown.join('; ') : apiErrorMessage(error), color: 'error' })
     await refresh()
   } finally {

@@ -4,7 +4,7 @@ export interface ApiActionOptions {
   /** The failure's title: a translation key, or a function giving the text (for a key with parameters). */
   failed: string | (() => string)
   /** A form whose fields show the API's VALIDATION issues; without issues for its fields the failure is a toast. */
-  form?: Ref<{ setErrors: (errors: ReturnType<typeof apiFormErrors>) => void, getErrors?: () => { name?: string }[] } | null | undefined>
+  form?: Ref<{ setErrors: (errors: ReturnType<typeof apiFormErrors>) => void, getErrors?: () => { name?: string }[], clear?: () => void } | null | undefined>
   /** Field labels by issue path: a reason that maps to no field of the form is listed in the toast under its label (default: the path). */
   labels?: Record<string, string>
   /** The busy flag, when several actions share one (one Save button for two requests); a new one by default. */
@@ -31,12 +31,14 @@ export function useApiAction<A extends unknown[], R>(action: (...args: A) => Pro
 
   async function execute(...args: A): Promise<R | undefined> {
     busy.value = true
+    // What an earlier refusal put on the fields goes before the next try.
+    options.form?.value?.clear?.()
     try {
       return await action(...args)
     } catch (error) {
       const form = options.form?.value
       const named = apiFormErrors(error)
-      form?.setErrors(named)
+      if (named.length) form?.setErrors(named)
       // What no field of the form shows is said in the toast, with its reason.
       const reasons = unshownIssueReasons(error, form, options.labels)
       if (!named.length || reasons.length) {

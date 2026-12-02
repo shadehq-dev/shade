@@ -76,7 +76,7 @@ async function save() {
   } catch (error) {
     const fieldErrors = apiFormErrors(error)
     errors.value = Object.fromEntries(fieldErrors.map(item => [item.name.replace(/^days\./, ''), item.message]))
-    const unshown = unshownIssueReasons(error, { getErrors: () => Object.keys(errors.value).map(name => ({ name: `days.${name}` })) })
+    const unshown = unshownIssueReasons(error, { getErrors: () => data.value.kinds.filter(kind => errors.value[kind.key]).map(kind => ({ name: `days.${kind.key}` })) })
     if (!fieldErrors.length || unshown.length) toast.add({ title: t('retention.saveFailed'), description: unshown.length ? unshown.join('; ') : apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false

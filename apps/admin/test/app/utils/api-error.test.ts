@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isServerGone, issueReason, unshownIssueReasons } from '../../../app/utils/api-error.ts'
+import { apiErrorMessage, isServerGone, issueReason, unshownIssueReasons } from '../../../app/utils/api-error.ts'
 
 const answered = (status: number, error?: { code: string, message: string, key?: string }) => ({ status, statusCode: status, response: {}, data: error ? { error } : undefined })
 
@@ -49,5 +49,11 @@ describe('reasons of VALIDATION issues', () => {
     stub()
     const error = { data: { error: { code: 'VALIDATION', message: 'Invalid input', issues: [{ path: 'fromAddress', message: 'Invalid email address' }, { path: 'smtp.host', message: 'Required' }, { path: '', message: 'Nope' }] } } }
     expect(unshownIssueReasons(error, { getErrors: () => [{ name: 'smtp.host' }] }, { fromAddress: 'Sender address' })).toEqual(['Sender address: Enter a valid email address', 'Nope'])
+  })
+
+  it('says the reasons instead of a bare "Invalid input", with no raw field path', () => {
+    stub()
+    const invalid = { data: { error: { code: 'VALIDATION', message: 'Invalid input', key: 'common.errors.invalidInput', issues: [{ path: 'fromAddress', message: 'Invalid email address' }] } } }
+    expect(apiErrorMessage(invalid)).toBe('Enter a valid email address')
   })
 })

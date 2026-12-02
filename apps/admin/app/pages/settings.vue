@@ -123,7 +123,7 @@ async function saveCard(card: Card) {
       return
     }
     const fieldErrors = apiFormErrors(error)
-    form.value?.setErrors(fieldErrors)
+    if (fieldErrors.length) form.value?.setErrors(fieldErrors)
     const unshown = unshownIssueReasons(error, form.value)
     if (!fieldErrors.length || unshown.length) toast.add({ title: t('settings.settings.saveFailed'), description: unshown.length ? unshown.join('; ') : apiErrorMessage(error), color: 'error' })
   } finally {

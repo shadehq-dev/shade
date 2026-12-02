@@ -1,24 +1,26 @@
-/** What a restart looks like from the browser: SHADE still answering, going down, on its way back, back, or not back in time. */
+/** What a restart looks like from the browser: SHADE still serving the old packages, down or starting, restarted, or not back in time. */
 export type RestartPhase = 'stopping' | 'starting' | 'ready' | 'failed'
 
 export interface RestartTiming {
-  /** Milliseconds between two health checks. */
+  /** Milliseconds between two checks. */
   everyMs: number
-  /** Still answering this long without ever going down: another container took over (zero downtime), so it counts as restarted. */
-  handoverMs: number
-  /** Not back by then: the restart failed. */
+  /** Not restarted by then: the restart failed. */
   giveUpMs: number
 }
 
-export const RESTART_TIMING: RestartTiming = { everyMs: 1000, handoverMs: 12000, giveUpMs: 120000 }
+export const RESTART_TIMING: RestartTiming = { everyMs: 1000, giveUpMs: 120000 }
 
-/** One answer of `/health`: ready, or why not (the `X-Shade-Unready` header), or no answer at all. */
+/**
+ * One look at SHADE: restarted (it answers and no longer waits for a restart), still the old process (it answers and
+ * still waits: stopping, or with zero downtime another container that has not restarted yet), on its way (`/health`
+ * says not ready, or no answer at all).
+ */
 export type HealthAnswer = 'ready' | 'stopping' | 'starting' | 'gone'
 
 /**
- * Follows a restart through `/health` (decision 0004 point 13): `onPhase` hears stopping → starting → ready, or failed.
- * With zero downtime another container answers throughout, so a health that never goes down for `handoverMs` is
- * ready too. Resolves with the last phase; `stop` ends it early (leaving the page).
+ * Follows a restart: `onPhase` hears stopping → starting → ready, or failed. Ready is a process that answers and has
+ * the packages loaded, so with zero downtime, where another container answers throughout, it is ready only once one
+ * that restarted answers. Resolves with the last phase; `stopped` ends it early (leaving the page).
  */
 export async function followRestart(
   check: () => Promise<HealthAnswer>,
@@ -29,23 +31,17 @@ export async function followRestart(
   const now = options.now ?? Date.now
   const sleep = options.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)))
   const begun = now()
-  let wentDown = false
   let phase: RestartPhase = 'stopping'
   onPhase(phase)
   while (!options.stopped?.()) {
     const answer = await check()
-    const elapsed = now() - begun
     if (answer === 'ready') {
-      if (wentDown || elapsed >= timing.handoverMs) {
-        onPhase('ready')
-        return 'ready'
-      }
-    } else {
-      wentDown = true
-      const next = answer === 'stopping' ? 'stopping' : 'starting'
-      if (next !== phase) onPhase(phase = next)
+      onPhase('ready')
+      return 'ready'
     }
-    if (elapsed >= timing.giveUpMs) {
+    const next = answer === 'stopping' ? 'stopping' : 'starting'
+    if (next !== phase) onPhase(phase = next)
+    if (now() - begun >= timing.giveUpMs) {
       onPhase('failed')
       return 'failed'
     }
@@ -54,12 +50,14 @@ export async function followRestart(
   return phase
 }
 
-/** Asks `/health` once. */
+/** Looks once: `/health` (the `X-Shade-Unready` header says why not), then whether the packages still wait for a restart. */
 export async function checkHealth(): Promise<HealthAnswer> {
   try {
-    const response = await fetch('/health', { cache: 'no-store' })
-    if (response.ok) return 'ready'
-    return response.headers.get('X-Shade-Unready') === 'stopping' ? 'stopping' : 'starting'
+    const health = await fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    if (!health.ok) return health.headers.get('X-Shade-Unready') === 'stopping' ? 'stopping' : 'starting'
+    const packages = await fetch('/api/plugins/packages', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    if (!packages.ok) return 'starting'
+    return (await packages.json() as { restartPending?: boolean }).restartPending ? 'stopping' : 'ready'
   } catch {
     return 'gone'
   }

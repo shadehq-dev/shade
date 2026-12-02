@@ -54,9 +54,12 @@ describe('useApiAction', () => {
     const { useApiAction } = await import('../../../app/composables/useApiAction.ts')
     const failure = Object.assign(new Error('Invalid input'), { issues: [{ path: 'fromAddress', message: 'Enter a valid email address' }, { path: 'smtp.hostname', message: 'Required' }] })
     const setErrors = vi.fn()
-    const form = ref({ setErrors, getErrors: () => [{ name: 'fromAddress' }] })
+    const clear = vi.fn()
+    const form = ref({ setErrors, clear, getErrors: () => [{ name: 'fromAddress' }] })
     const { run } = useApiAction(vi.fn().mockRejectedValue(failure), { failed: 'x.failed', form })
     await run()
+    // Earlier refusals leave the fields before the try.
+    expect(clear).toHaveBeenCalledTimes(1)
     expect(setErrors).toHaveBeenCalledWith([{ name: 'fromAddress', message: 'Enter a valid email address' }, { name: 'smtp.hostname', message: 'Required' }])
     expect(toasts).toEqual([{ title: 'x.failed', description: 'smtp.hostname: Required', color: 'error' }])
   })

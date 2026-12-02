@@ -109,13 +109,13 @@ export function issueReason(issue: { message: string, key?: string, params?: Rec
 
 /**
  * After `form.setErrors(apiFormErrors(error))`: the reasons of the issues that no field shows (no path, or a field that
- * is not on the form), each under its label, for the summary. `form.getErrors()` holds only what a field took.
+ * is not on the form), each under its label when it has one, for the summary. `form.getErrors()` holds only what a field took.
  */
 export function unshownIssueReasons(error: unknown, form: { getErrors?: () => { name?: string }[] } | null | undefined, labels: Record<string, string> = {}): string[] {
   const shown = new Set(form?.getErrors?.().map(shownError => shownError.name))
   return (apiErrorOf(error)?.issues ?? [])
     .filter(issue => !shown.has(issue.path))
-    .map(issue => (issue.path ? `${labels[issue.path] ?? issue.path}: ` : '') + issueReason(issue))
+    .map(issue => (labels[issue.path] ? `${labels[issue.path]}: ` : '') + issueReason(issue))
 }
 
 /** VALIDATION issues as UForm errors (`form.setErrors(...)`), so they appear under the matching fields. */
