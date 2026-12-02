@@ -162,6 +162,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
           <UForm
             ref="form"
             :state="state"
+            :validate-on="['input', 'change']"
             class="contents"
             @submit.prevent
           >
