@@ -15,6 +15,26 @@
 # default written `${VAR:-x}` still applies (`unsetEmpty`, apps/api/src/config.ts). The rehearsal's database address is
 # written out, since SHADE's own default for it is empty.
 #
+# The secrets are generated on the first start (decision 0004 point 17): `secrets` runs once before anything else and
+# writes APP_SECRET, SHADE_BACKUP_KEY and the passwords of Postgres, the rehearsal's Postgres and Redis, one file each,
+# into three volumes by who reads them: `secrets` (APP_SECRET and the passwords of SHADE's database role and Redis: every
+# API container), `secrets-backup` (the backup key and the rehearsal's password: the admin and the worker) and
+# `secrets-database` (Postgres's superuser password: Postgres only). Every later start reads the same files. A variable
+# you set (APP_SECRET, SHADE_BACKUP_KEY, POSTGRES_PASSWORD, SHADE_DB_PASSWORD, REHEARSAL_POSTGRES_PASSWORD,
+# REDIS_PASSWORD) wins over its file; removing it later brings back the generated one. A password you set goes into a
+# connection address as it is, so it must be URL-safe: letters and digits only (`openssl rand -hex 32`). Keep a copy of
+# APP_SECRET and SHADE_BACKUP_KEY apart from the server: a lost server takes the volumes with it, no backup opens without
+# the key, and its sealed values not without APP_SECRET (`node console/doctor.mjs` in the admin container says which
+# secrets were generated, and whether the owner confirmed a copy).
+#
+# Where the built-in backups go and the bucket's keys are kept in the same `secrets-backup` volume, once an operator
+# sets them in the admin container: `node console/backup-target.mjs set --url s3://<bucket>/<prefix> --access-key-id
+# <id> [--endpoint <url>] [--region <region>] [--path-style]`, which asks for the secret access key without echo,
+# checks the bucket, writes `backup-target.json` whole (readable by the image's user only) and audits the change; then
+# restart the admin and the worker. So the public container never holds them, even where the host gives every container
+# every variable (Coolify does): the public role ignores every SHADE_BACKUP_* it is given. SHADE_BACKUP_URL and the
+# bucket's keys set in the environment still work, and win over the file, as a set secret does.
+#
 # What every instance keeps, held by scripts/deploy-template.test.ts and started exactly like this before a release
 # (scripts/deploy-smoke.mjs):
 # - no published ports: Postgres and Redis are reached only on this network, and the API only through the proxy

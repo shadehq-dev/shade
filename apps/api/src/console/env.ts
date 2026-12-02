@@ -7,8 +7,8 @@
  *   env --check <file> [--json]
  *
  * Without `--check`: one line per variable, or with `--json` one object on stdout: `{ variables: [{ name, description,
- * secret, required }] }`, in the order config.ts declares them. `required`: the API refuses to start without it; some
- * others are required only with another set, which `--check` finds.
+ * secret, required }] }`, in the order config.ts declares them. `required`: the API refuses to start without it (in
+ * production, for SHADE_API_URL); some others are required only with another set, which `--check` finds.
  *
  * `--check <file>`: the file's `NAME=value` lines, on their own (not the process's environment, nor the development
  * `.env`), go through the same parse the API starts with. One line per problem, or with `--json` `{ ok, problems:
@@ -36,7 +36,8 @@ export interface EnvProblem {
 
 /** What stops the API from starting with `env`, by variable, with every secret hidden. */
 export function envProblems(env: NodeJS.ProcessEnv): EnvProblem[] {
-  const read = readConfig(env)
+  // A file of variables is the production container's: it runs with NODE_ENV=production unless the file says otherwise.
+  const read = readConfig({ NODE_ENV: 'production', ...env })
   if (!('problems' in read)) return []
   const secrets = secretsOf(env)
   return read.problems.map((problem) => {

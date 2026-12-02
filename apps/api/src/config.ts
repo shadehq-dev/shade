@@ -337,12 +337,15 @@ export interface EnvVariable {
 }
 
 /** Every variable the API reads, in the order config.ts declares them. */
+/** Settings with a default that `readConfig` still refuses to start without in production (`env` reports them as required). */
+const REQUIRED_IN_PRODUCTION = new Set(['SHADE_API_URL'])
+
 export function envVariables(): EnvVariable[] {
   return Object.entries(Env.shape).map(([name, schema]) => ({
     name,
     description: schema.description ?? '',
     secret: SECRET_ENV_NAME.test(name) || /(DATABASE|REDIS)_URL$/.test(name),
-    required: !schema.safeParse(undefined).success
+    required: !schema.safeParse(undefined).success || REQUIRED_IN_PRODUCTION.has(name)
   }))
 }
 

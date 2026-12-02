@@ -22,7 +22,7 @@
 // not run.
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -147,8 +147,9 @@ function routerChecks() {
     const health = await call('/health')
     console.log(JSON.stringify({ account: account.status, role: JSON.parse(health.text).role }))
   `)
-  // The admin role does not serve the account API (404): any other answer came from the public role.
-  check('router: the account API reaches the public role', through.account !== 404, JSON.stringify(through))
+  // The admin role does not serve the account API (404) and the router's own failures are 502 and 503: the public role
+  // answers an empty sign-in with a client error of its own.
+  check('router: the account API reaches the public role', through.account >= 400 && through.account < 500 && through.account !== 404, JSON.stringify(through))
   check('router: /health reaches the admin role', through.role === 'admin', JSON.stringify(through))
 
   const network = `${stack.project}_default`
@@ -157,7 +158,11 @@ function routerChecks() {
   try {
     const echo = spawnSync('docker', ['run', '-d', '--rm', '--name', names[0], '--network', network, '--network-alias', 'echo', '--read-only', '--cap-drop', 'ALL', image, 'node', '-e', 'require("http").createServer((req, res) => res.end(req.headers["x-forwarded-for"] ?? "")).listen(4000)'], { encoding: 'utf8' })
     if (echo.status !== 0) throw new Error(`echo: ${echo.stderr}`)
-    writeFileSync(join(folder, 'Caddyfile'), config.configs['router-caddyfile'].content.replace('dynamic a public 4000', 'dynamic a echo 4000').replace('dynamic a admin 4000', 'dynamic a echo 4000'))
+    // Caddy runs as 1001 in its container: on Linux the folder and file must be readable by a host user of any uid.
+    chmodSync(folder, 0o755)
+    const file = join(folder, 'Caddyfile')
+    writeFileSync(file, config.configs['router-caddyfile'].content.replace('dynamic a public 4000', 'dynamic a echo 4000').replace('dynamic a admin 4000', 'dynamic a echo 4000'))
+    chmodSync(file, 0o644)
     const second = spawnSync('docker', ['run', '-d', '--name', names[1], '--network', network, '--network-alias', 'router2', '--user', router.user, '--read-only', '--cap-drop', 'ALL', '--tmpfs', '/data', '--tmpfs', '/config', '-v', `${folder}:/etc/caddy:ro`, router.image], { encoding: 'utf8' })
     if (second.status !== 0) throw new Error(`router2: ${second.stderr}`)
     const seen = inside('public', `
