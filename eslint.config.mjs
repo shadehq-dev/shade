@@ -138,8 +138,8 @@ export default createConfigForNuxt({
   // Everywhere first; the groups below each repeat it with their own patterns.
   { rules: restrict() },
   {
-    // The rule itself names them; a plugin repository's own files are its to name.
-    files: ['scripts/plugin-names.mjs'],
+    // The rule itself names them; a plugin repository's own files are its to name; so are the performance measurement's, which installs the official plugins to measure an instance with them.
+    files: ['scripts/plugin-names.mjs', 'scripts/load/seed.ts', 'scripts/load/perf-run.ts', 'scripts/load/perf-load.ts', 'scripts/load/perf.mjs'],
     rules: { 'shade/no-plugin-names': 'off' }
   },
   {

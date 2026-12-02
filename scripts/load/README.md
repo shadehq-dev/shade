@@ -71,3 +71,28 @@ The summary has `http_reqs` (requests per second) and, per named request, `http_
 A run on one developer machine says how the paths compare and whether a change made one faster, not what a server
 will do. The last measurements and what they led to are in the workspace (shade-workspace:
 plans/performance-review-2026-11-14.md).
+
+## Measuring an instance (`pnpm perf`)
+
+`pnpm perf` measures an instance of a bigger client's size, and the same at a tenth of it, so a later change can be
+checked against a table. It runs in the SHADE workspace only (it installs the website, payments, commerce and
+appointments plugins next to `shade/`), on the test containers, from a Linux container as `linux.mjs` does:
+
+```sh
+SHADE_TEST_SLOT=8 pnpm perf --out <file>      # --scales 1,0.1 (default), --no-load, --keep; RUNS=3 for fewer runs
+```
+
+| File | What it does |
+| --- | --- |
+| `perf.mjs` | The entry: builds the API when needed, starts the container, runs the two scripts below for each scale, counts each call's statements from the test Postgres's log and prints the tables (Markdown with `--out`). |
+| `seed.ts` | Makes the instance on a throwaway database of the test Postgres: the plugins packaged and installed as the browser tests' site run does, then content in bulk by SQL (10,000 posts with two languages and an image, 1,000 products, 500 images, about 20,000 addresses, 50 accounts with consent and orders, five lists of 2,000 contacts, 100,000 events, 20,000 audit rows, 20,000 webhook and 20,000 channel deliveries, the search index) at `scale` 1 or 0.1. Also usable alone from the container. |
+| `perf-run.ts` | The timed calls of one instance: the hot paths of the 14 November review (full size) and the items of the 1 December evaluation, each a warm-up and five runs between two marker statements (`RUNS` changes the five). The heavy ones are made three times after the warm-up: `/pages`, the full address read, sign-in, the cart and the retention preview. The ones that change what the next sees are made three times without a warm-up: the privacy erase, the publish, the follows; and one purge is a single run. |
+| `perf-load.ts` | Start-up and memory per container role, and k6's content API, site page and sign-in runs on the full instance. |
+
+A call's statements are counted from Postgres's own log (`log_statement = all` on the instance's database only, switched
+on after the seed), between the markers: no code of SHADE is changed for it. The instance's own polling (about 0.8
+statements a second, measured in the Idle row) lands in every window, so the counts are net of it. Start-up and memory are
+read after a worker has drained the backlog the seed leaves (queued mail, address follows). Labels: **slow** over 200 ms at full size,
+**grows** more than three times slower at full size than at a tenth (and over 20 ms, below which the clock decides),
+**fine** under 50 ms; between 50 and 200 ms without growth is "over 50 ms". The numbers are for one machine and one
+Postgres in memory (`postgres-test`), and compare paths and runs, not servers.
