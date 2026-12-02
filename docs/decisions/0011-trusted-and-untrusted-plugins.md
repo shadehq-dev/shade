@@ -3,7 +3,7 @@
 **Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except wiring the
 plugin catalogue into a release (point 10). How it is built: `shade/features/plugin-manager/README.md` (its "Details
 from decision 0011" hold what left this record), `shade/kernel/README.md`, `shade/features/errors/README.md` and
-`shade/features/audit/README.md`. Changes: [history](history/0011.md).
+`shade/features/audit/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 1, 5 and 10; the body changes with the batch that builds each. Changes: [history](history/0011.md).
 
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).

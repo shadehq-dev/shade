@@ -1,6 +1,6 @@
 # 0009 — Signing in: the team, accounts and organisations
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, organisations (points 21 to 31) on 19 November 2026; the check that keeps organisations from drifting into tenants (point 22) is to be built. How it is built: `shade/features/team/README.md`, `shade/features/accounts/README.md` and `shade/kernel/protection/README.md`. Changes: [history](history/0009.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, organisations (points 21 to 31) on 19 November 2026; the check that keeps organisations from drifting into tenants (point 22) is to be built. How it is built: `shade/features/team/README.md`, `shade/features/accounts/README.md` and `shade/kernel/protection/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): point 22; the body changes with the batch that builds each. Changes: [history](history/0009.md).
 
 ## Context
 A **visitor** is anyone on a client's frontend. A **account** is a visitor who signed in: a customer who books, the host

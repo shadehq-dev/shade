@@ -1,6 +1,6 @@
 # 0006 — Programs beside an instance, and Shade Desk
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built: SHADE's side of programs (points 2.4 to 2.8). The host for client code (point 2) is built but not yet released; Shade Desk (point 3) is in its own repository. How SHADE's side is built: `shade/features/programs/README.md`. Changes: [history](history/0006.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built: SHADE's side of programs (points 2.4 to 2.8). The host for client code (point 2) is built but not yet released; Shade Desk (point 3) is in its own repository. How SHADE's side is built: `shade/features/programs/README.md`. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 2.4 and 2.6; the body changes with the batch that builds each. Changes: [history](history/0006.md).
 
 ## Context
 A client's project sometimes needs code SHADE should not run itself: another language, long-running work, a program

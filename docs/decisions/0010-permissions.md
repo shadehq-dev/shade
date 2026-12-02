@@ -4,7 +4,7 @@
 condition on a plugin's own actions, which comes with the first plugin that filters by it (point 8). How it is built:
 `shade/kernel/README.md` (permissions and `can()`), `shade/features/team/README.md` (roles, plugin roles, groups,
 member runs and API tokens), `shade/features/entries/README.md` (field rules and entry limits) and
-`shade/features/accounts/README.md` (account roles). Changes: [history](history/0010.md).
+`shade/features/accounts/README.md` (account roles). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 1, 6 and 7; the body changes with the batch that builds each. Changes: [history](history/0010.md).
 
 ## Context
 Better Auth signs people in ([0009](0009-signing-in.md)); everything that decides what someone may do stays out of it.

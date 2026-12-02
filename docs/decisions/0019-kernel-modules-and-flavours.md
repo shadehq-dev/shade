@@ -58,9 +58,9 @@ roles and the features stay.
    privacy and retention, errors, operations, backups, the export, content, media, delivery, email and the admin
    shell. Every other module can be switched off without a deploy, keeping its tables, as
    [0003](0003-the-code-and-the-api.md) point 20.5 does for features today.
-   1. The business layer is off in the website flavour and bare, and is switched on by the shop and bookings flavours
-      or by any plugin that needs it. It can't be switched off while it holds fiscal records within their retention
-      period.
+   1. The business layer is off in bare, and on wherever a flavour or a plugin needs it: the shop and bookings
+      flavours, and forms, whose contacts live in it, so every official flavour today. It can't be switched off while
+      it holds fiscal records within their retention period.
 4. **Official plugins stay installed packages.**
    1. Website, forms, commerce, payments, appointments, editorial, import, analytics, error forwarding and the Dutch
       services keep their own repositories, records and release lines, and a fresh instance has none
