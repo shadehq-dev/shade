@@ -14,11 +14,27 @@ let on = new Set<string>()
 let switched = false
 /** The provider settings each plugin of the catalog needs (decision 0013), set by the plugin loader. */
 let needs = new Map<string, readonly string[]>()
+/** Counts every change of what `isPluginOn` and `pluginOf` answer from; a cache built on them is stale when it differs. */
+let epoch = 0
+/** The owner of each id `pluginOf` has been asked about (undefined for core), cleared whenever the plugin set changes. */
+let owners = new Map<string, string | undefined>()
+/** The known names, longest first, for the prefix rule of `pluginOf`. */
+let byLength: readonly string[] = []
+/** Ids remembered at most, so a stream of odd ids cannot grow the map without end. */
+const MAX_OWNERS = 4096
+
+/** Changes whenever the switch or the plugin requirements change; a cache of what depends on them is stale when it differs. */
+export function switchEpoch(): number {
+  return epoch
+}
 /** Sets the known plugin names and the ones that are on. No names resets it: nothing is off (as tests do between runs). */
 export function setPluginSwitch(names: readonly string[], enabled: Iterable<string>): void {
   known = [...names]
   on = new Set(enabled)
   switched = known.length > 0
+  byLength = [...known].sort((a, b) => b.length - a.length)
+  owners = new Map()
+  epoch++
 }
 
 /**
@@ -28,6 +44,7 @@ export function setPluginSwitch(names: readonly string[], enabled: Iterable<stri
 export function setCatalogSwitch(names: readonly string[], enabled: Iterable<string>): void {
   setPluginSwitch(names, enabled)
   switched = true
+  epoch++
 }
 
 /** The plugins each plugin requires (decision 0012), set by the plugin loader. */
@@ -36,6 +53,7 @@ let requirements = new Map<string, readonly string[]>()
 /** Sets which plugins each plugin requires (`requires`); the plugin loader calls it with the catalog. */
 export function setPluginRequirements(needs: Iterable<readonly [string, readonly string[]]>): void {
   requirements = new Map(needs)
+  epoch++
 }
 
 /**
@@ -59,11 +77,19 @@ function onWithRequirements(name: string, seen: ReadonlySet<string>, enabled: Re
  * (`commerce-products`). Undefined for core.
  */
 export function pluginOf(id: string): string | undefined {
+  if (owners.has(id)) return owners.get(id)
+  const owner = ownerOf(id)
+  if (owners.size >= MAX_OWNERS) owners.clear()
+  owners.set(id, owner)
+  return owner
+}
+
+function ownerOf(id: string): string | undefined {
   const [first, second] = id.split('.')
   if (first === 'collections' && second) return pluginOf(second)
   if (first && known.includes(first)) return first
   // The longest name wins: `shop-extra-items` belongs to `shop-extra`, not to `shop`.
-  return known.filter(name => id.startsWith(`${name}-`)).sort((a, b) => b.length - a.length)[0]
+  return byLength.find(name => id.startsWith(`${name}-`))
 }
 
 /** False when `id` (see `pluginOf`) belongs to a plugin that is off. */

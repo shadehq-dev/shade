@@ -16,7 +16,7 @@ import { manifestParts } from './manifest-parts.ts'
 import { capabilityProblems, settingsOfCapabilities, untrustedPartProblems } from './capabilities/index.ts'
 import { trustClaimProblems, TRUST_CLAIM_KEYS, type PluginTrustLevel } from './trust.ts'
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires.ts'
-import { isPluginOn, setPluginRequirements, setPluginCapabilityNeeds } from './switch.ts'
+import { isPluginOn, setPluginRequirements, setPluginCapabilityNeeds, switchEpoch } from './switch.ts'
 import { ContentSources, mergeContentSources } from '../content-sources.ts'
 import { isPlainObject, abilityRef } from './account-roles.ts'
 import { parseCron, timeZoneProblem } from '../schedules/cron.ts'
@@ -96,6 +96,9 @@ let routeTable: Map<string, { plugin: string, route: PluginRoute }> | undefined
 /** The actions the last load registered, forgotten before the plugins load again (like every feature part's registrations). */
 let loadedActions: string[] = []
 
+/** Counts every change of the installed plugins (a load, the untrusted plugins set); caches of what they declare follow it. */
+let installedEpoch = 0
+
 /** Every installed plugin: those loaded at start (server packages, development folders), then the untrusted ones. */
 export function installedPlugins(): readonly ShadePlugin[] {
   return [...startPlugins, ...untrusted]
@@ -155,12 +158,33 @@ export function findVisitorRoute(plugin: string, method: string, path: string): 
  * what that schema gives (`pluginContributions<ContributedStarter[]>('website', 'starters')`): only what fits it comes.
  */
 export function pluginContributions<T = unknown>(receiver: string, key: string): PluginContribution<T>[] {
-  return contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key).contributions as PluginContribution<T>[]
+  return contributionsOf(receiver, key).contributions.map(contribution => ({ ...contribution })) as PluginContribution<T>[]
+}
+
+/**
+ * What `contributionsAmong` made for each receiver and key, until the installed plugins or the switch change: the plugins
+ * that are on are the same until then, so is every parse. Callers get copies, never the cached lists.
+ */
+let contributionCache = new Map<string, ReturnType<typeof contributionsAmong>>()
+let contributionCacheAt = ''
+function contributionsOf(receiver: string, key: string): ReturnType<typeof contributionsAmong> {
+  const at = `${installedEpoch}:${switchEpoch()}`
+  if (at !== contributionCacheAt) {
+    contributionCache = new Map()
+    contributionCacheAt = at
+  }
+  const id = JSON.stringify([receiver, key])
+  let found = contributionCache.get(id)
+  if (!found) {
+    found = contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key)
+    contributionCache.set(id, found)
+  }
+  return found
 }
 
 /** The contributions to `receiver` under `key` left out because they don't fit its schema, with why. */
 export function contributionIssues(receiver: string, key: string): ContributionIssue[] {
-  return contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key).issues
+  return contributionsOf(receiver, key).issues.map(issue => ({ ...issue }))
 }
 
 /**
@@ -243,6 +267,8 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[]): void {
   }
   for (const plugin of untrusted) if (!plugins.some(other => other.name === plugin.name)) forgetPluginGrants(plugin.name)
   untrusted = plugins
+  installedEpoch++
+  if (routeTable) routeIndexes.delete(routeTable)
   for (const plugin of plugins) setPluginGrants(plugin.name, untrustedUses(plugin))
   setPluginCapabilityNeeds(installedPlugins().map(plugin => [plugin.name, settingsOfCapabilities(plugin.capabilities)] as const))
   for (const follow of untrustedFollowers) follow(plugins)
@@ -732,6 +758,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   }
   const { routes, schedules } = registered
   startPlugins = plugins
+  installedEpoch++
   setPluginCapabilityNeeds(installedPlugins().map(plugin => [plugin.name, settingsOfCapabilities(plugin.capabilities)] as const))
   setPluginRequirements(plugins.map(plugin => [plugin.name, Object.keys(requiredPlugins(plugin))] as const))
   routeTable = routes
@@ -855,12 +882,26 @@ export function matchPluginRoute(
   pluginName: string,
   path: string
 ): { plugin: string, route: PluginRoute, params: Record<string, string> } | null {
-  for (const entry of routes.values()) {
-    if (entry.plugin !== pluginName || entry.route.method !== method.toUpperCase()) continue
+  for (const entry of routeIndex(routes).get(`${method.toUpperCase()} ${pluginName}`) ?? []) {
     const params = matchPath(entry.route.path, path)
     if (params) return { plugin: entry.plugin, route: entry.route, params }
   }
   return null
+}
+
+/** A route table's entries by `METHOD plugin`, in the table's order: a request scans only its own plugin's routes. */
+const routeIndexes = new WeakMap<LoadedPlugins['routes'], { size: number, index: Map<string, { plugin: string, route: PluginRoute }[]> }>()
+function routeIndex(routes: LoadedPlugins['routes']): Map<string, { plugin: string, route: PluginRoute }[]> {
+  const built = routeIndexes.get(routes)
+  // The table changes in place only in `setUntrustedPlugins`, which drops its index; the size catches any other change.
+  if (built && built.size === routes.size) return built.index
+  const index = new Map<string, { plugin: string, route: PluginRoute }[]>()
+  for (const entry of routes.values()) {
+    const key = `${entry.route.method} ${entry.plugin}`
+    index.set(key, [...index.get(key) ?? [], entry])
+  }
+  routeIndexes.set(routes, { size: routes.size, index })
+  return index
 }
 
 /** The `:name` parameters of `path` when it is `pattern` (`/orders/:id`), else null: a plugin's routes and sockets. */
