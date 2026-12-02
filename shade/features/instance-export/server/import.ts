@@ -26,11 +26,16 @@ import { mediaFileName } from './layout.ts'
  * A stored media file of a failed import stays in storage: start again from an emptied instance.
  */
 
-/** What a content export's source gives: every file's path in the tar, its size, and its bytes. */
+/**
+ * What a content export's source gives: every file's path in the tar, its size, its bytes whole (`read`, for the small
+ * files and one media original at a time) and in pieces (`stream`, for hashing and reading the lines of files that may
+ * be hundreds of megabytes).
+ */
 export interface ContentImportSource {
   paths: readonly string[]
   size: (path: string) => number
   read: (path: string) => Promise<Uint8Array>
+  stream: (path: string) => AsyncIterable<Uint8Array>
 }
 
 /** What the import loaded, and the settings it left as they were, with why. */
@@ -89,11 +94,31 @@ const refused = (message: string) => validation({ key: 'common.errors.invalidInp
 const decoder = new TextDecoder()
 const jsonOf = async (source: ContentImportSource, path: string): Promise<unknown> => JSON.parse(decoder.decode(await source.read(path)))
 async function linesOf<T>(source: ContentImportSource, path: string, schema: z.ZodType<T>): Promise<T[]> {
-  return decoder.decode(await source.read(path)).split('\n').filter(Boolean).map((line, index) => {
+  const rows: T[] = []
+  let index = 0
+  const take = (line: string) => {
+    index++
+    if (!line) return
     const parsed = schema.safeParse(JSON.parse(line))
-    if (!parsed.success) throw refused(`line ${index + 1} of ${path} is not what a content export holds there`)
-    return parsed.data
-  })
+    if (!parsed.success) throw refused(`line ${index} of ${path} is not what a content export holds there`)
+    rows.push(parsed.data)
+  }
+  // A line at a time, so the file is never held whole (nor decoded whole, nor split whole).
+  const pieces = new TextDecoder()
+  let rest = ''
+  for await (const chunk of source.stream(path)) {
+    const lines = (rest + pieces.decode(chunk, { stream: true })).split('\n')
+    rest = lines.pop()!
+    lines.forEach(take)
+  }
+  take(rest + pieces.decode())
+  return rows
+}
+
+async function hashOf(chunks: AsyncIterable<Uint8Array>): Promise<string> {
+  const hash = createHash('sha256')
+  for await (const chunk of chunks) hash.update(chunk)
+  return hash.digest('hex')
 }
 
 /** Every file as the manifest lists it, byte for byte, and nothing else. */
@@ -104,7 +129,7 @@ async function checkFiles(source: ContentImportSource, manifest: ContentManifest
   for (const file of manifest.files) {
     if (!source.paths.includes(file.path)) throw refused(`${file.path} is missing`)
     if (source.size(file.path) !== file.bytes) throw refused(`${file.path} is not the size its manifest says`)
-    if (createHash('sha256').update(await source.read(file.path)).digest('hex') !== file.sha256) throw refused(`${file.path} is not what its manifest says (SHA-256)`)
+    if (await hashOf(source.stream(file.path)) !== file.sha256) throw refused(`${file.path} is not what its manifest says (SHA-256)`)
   }
 }
 

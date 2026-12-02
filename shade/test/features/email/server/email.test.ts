@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 // The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
 import '../../../../features/plugin-manager/server/capabilities.ts'
 import { loadPlugins } from '../../../../exports/plugins-all.ts'
-import { asPlugin, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { afterCommit, asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -124,6 +124,15 @@ describe('email service', () => {
     await expect(sendEmail(Object.create(context(), { actor: { value: null } }) as ServiceContext, message, { source: 'forms' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     // The services that send mail for a person, an editor too, send it as the system.
     await sendEmail(systemContext(context('editor'), 'forms'), message, { source: 'forms' })
+    expect(sent).toHaveLength(1)
+  })
+
+  it('refuses to send from inside a transaction, and sends after it', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const message = { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Tekst' }
+    await expect(inTransaction(context(), tx => sendEmail(tx, message, { source: 'forms' }))).rejects.toThrow('outside a transaction')
+    expect(sent).toEqual([])
+    await inTransaction(context(), tx => afterCommit(tx, async () => void await sendEmail(context(), message, { source: 'forms' })))
     expect(sent).toHaveLength(1)
   })
 

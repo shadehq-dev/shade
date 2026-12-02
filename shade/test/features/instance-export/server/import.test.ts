@@ -37,7 +37,16 @@ const INVITE_BODY = 'Hoi {name},\n\nKlik: {link}'
 const sourceOf = (files: Map<string, Buffer>): ContentImportSource => ({
   paths: [...files.keys()],
   size: name => files.get(name)!.length,
-  read: async name => new Uint8Array(files.get(name)!)
+  // The files of lines are read in pieces only: a whole one would be held, decoded and split in memory at once.
+  read: async (name) => {
+    if (name.endsWith('.ndjson')) throw new Error(`${name} was read whole`)
+    return new Uint8Array(files.get(name)!)
+  },
+  // In pieces of 7 bytes, so a line and a multi-byte character fall across them.
+  stream: async function* (name) {
+    const bytes = files.get(name)!
+    for (let at = 0; at < bytes.length; at += 7) yield new Uint8Array(bytes.subarray(at, at + 7))
+  }
 })
 
 /** An entry line without the ids of list items, which every version gets anew. */
