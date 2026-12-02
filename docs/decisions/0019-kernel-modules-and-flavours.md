@@ -3,19 +3,19 @@
 **Status: Proposed** (2 December 2026). Nothing of it is built. It would amend [0001](0001-what-shade-is.md) points 3
 and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12 and 19; [0003](0003-the-code-and-the-api.md) points 3,
 5, 8 and 20; [0004](0004-an-instance.md) points 1, 3, 4, 10 and 12; [0005](0005-releases-docs-and-the-native-flake.md)
-point 1; [0006](0006-programs-and-shade-desk.md) points 2.4 and 2.6; [0007](0007-postgres-and-redis.md) points 2, 3
-and 5; [0008](0008-content.md) points 1 and 9; [0009](0009-signing-in.md) point 22; [0010](0010-permissions.md)
-points 1, 6 and 7; [0011](0011-trusted-and-untrusted-plugins.md) points 1, 5 and 10;
+point 1; [0006](0006-programs-and-shade-desk.md) points 2.4 and 2.6; [0007](0007-postgres-and-redis.md) points 2, 3 and
+5; [0008](0008-content.md) points 1 and 9; [0009](0009-signing-in.md) point 22; [0010](0010-permissions.md) points 1, 6
+and 7; [0011](0011-trusted-and-untrusted-plugins.md) points 1, 5 and 10;
 [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 2, 4 and 22;
 [0013](0013-capabilities-shade-gives-plugins.md) points 12, 16, 17 and 21; [0014](0014-one-event-bus-and-realtime.md)
-points 4, 5 and 7; and [0018](0018-errors-alerts-and-security-testing.md) point 6. It would replace the shapes of
-the one permission model and the one event bus where they differ from points 1, 8 and 9 below. The trust refactor of
-[0002](0002-what-belongs-in-core.md) point 7 stays, for the operator's own plugins; that point only gains the
-official signer beside it (point 6). Each amendment is made in the pull
-request that builds it, not before. The plan is shade-workspace `plans/restructure-kernel-modules-flavours-2026-12-01.md`;
-the audit that maps every part of SHADE to its module and flavour, with the evaluation's performance items and gaps,
-the measured baseline and the open questions, is shade-workspace `plans/restructure-audit-2026-12-02.md`, kept there
-because the baseline is internal. Changes: [history](history/0019.md).
+points 4, 5 and 7; and [0018](0018-errors-alerts-and-security-testing.md) point 6. It would replace the shapes of the
+one permission model and the one event bus where they differ from points 1, 8 and 9 below. The trust refactor of
+[0002](0002-what-belongs-in-core.md) point 7 stays, for the operator's own plugins; that point only gains the official
+signer beside it (point 6). Each amendment is made in the pull request that builds it, not before. The plan is
+shade-workspace `plans/restructure-kernel-modules-flavours-2026-12-01.md`; the audit that maps every part of SHADE to
+its module and flavour, with the evaluation's performance items and gaps, the measured baseline and the open questions,
+is shade-workspace `plans/restructure-audit-2026-12-02.md`, kept there because the baseline is internal. Changes:
+[history](history/0019.md).
 
 ## Context
 SHADE is cut in horizontal layers today ([0003](0003-the-code-and-the-api.md) point 5: kernel, foundation, business,
@@ -78,10 +78,11 @@ It changes the shape only: the stack, the container roles and the features stay.
       become flavours, and the folder in the image becomes the mirror.
 6. **Trust by who signed, never by where a package lives.**
    1. **Official**: the project signs its packages, the catalogue and the flavours with a release key when it
-      releases them (where the key is kept: to be decided, in the audit). The image carries the public keys only, a main and a backup. An official server package installs
-      trusted with no key pair of the operator's and no approval; the consent screen still shows its capabilities.
-   2. **The operator's**: keys the operator lists, or an admin's approval, as [0011](0011-trusted-and-untrusted-plugins.md)
-      points 5 and 6 decide, for the operator's own server plugins.
+      releases them (where the key is kept: to be decided, in the audit). The image carries the public keys only, a
+      main and a backup; a new key comes only with a new image. An official server package installs trusted with no
+      key pair of the operator's and no approval; the consent screen still shows its capabilities.
+   2. **The operator's**: keys the operator lists, or an admin's approval, as
+      [0011](0011-trusted-and-untrusted-plugins.md) points 5 and 6 decide, for the operator's own server plugins.
    3. **Everything else** runs in the `workerd` sandbox only, through the capability-scoped host API. A signature on a
       sandbox package says who made it, never more.
    4. Each release ships a list of revoked keys and package hashes, signed by the release key; an instance that uses
