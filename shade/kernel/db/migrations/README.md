@@ -53,6 +53,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0039_team_member_pinned_pages` | `team_members.pinned_pages`: the admin pages a member pinned under the Inbox, in order, empty until pinned | Pinned pages in the admin sidebar (2 December 2026) |
 | `0040_paths_address_summaries` | `public_paths.live`, `collection`, `slug`, `title`, `noindex`, `entry_published_at`, `entry_updated_at`: each address's summary and whether it is public now, kept by the follow; rows stored before it are offline until the next full follow | The address list read from the index (2 December 2026) |
 | `0041_dashboard_modules_become_cards` | `dashboard_layouts.modules` is `cards` | The dashboard's modules are called cards, in the admin and in core's own names (2 December 2026) |
+| `0042_settings_feature_switches_become_module_switches` | `feature_switches` is `module_switches` (the table behind the module switch; its foreign key renamed with it) | The feature switch is the module switch, keyed by module name (2 December 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

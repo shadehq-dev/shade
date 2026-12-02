@@ -77,53 +77,53 @@ The admin's look as data (decision 0012 point 12).
 - `shade/test/features/settings/server/settings.appearance.test.ts`: the levels, the permission, refusing low contrast, and
   that a settings update cannot write the team's theme.
 
-## Feature switch
+## Module switch
 
-What switching optional core features off, pausing and resuming them is made of (decision 0003 points 20.5 and 20.6).
+What switching switchable modules off, pausing and resuming them is made of (decision 0003 points 20.5 and 20.6).
 
 ### Code
 
-- **The table**: `server/features.sql.ts` (`feature_switches`, one row per optional feature switched off or on again,
-  with its pause). A feature without a row is on.
-- **Services**: `server/features.ts`. `listFeatures` and `setFeature` (`features.manage`: admins; one switch at a time on
+- **The table**: `server/module-switches.sql.ts` (`module_switches`, one row per switchable module switched off or on again,
+  with its pause). A module without a row is on.
+- **Services**: `server/module-switches.ts`. `listModules` and `setModule` (`features.manage`: admins; one switch at a time on
   an advisory lock, audited as `features.enable` and `features.disable`; switching off clears a pause, switching on
-  again sets `resumedAt`, so the health round counts only what fails from then on), `listOffFeatures`
-  (any signed-in team member), `pauseFeature` (the system only: the worker's health round,
-  `features/health/server/feature-health.ts`; audited as `features.pause`), `resumeFeature` (admins;
-  `features.resume`), `refreshFeatureSwitch` and `featureSwitchRows`. Every change is announced on the `features`
+  again sets `resumedAt`, so the health round counts only what fails from then on), `listOffModules`
+  (any signed-in team member), `pauseModule` (the system only: the worker's health round,
+  `features/health/server/feature-health.ts`; audited as `features.pause`), `resumeModule` (admins;
+  `features.resume`), `refreshModuleSwitch` and `moduleSwitchRows`. Every change is announced on the `features`
   channel.
-- **What each container keeps**: `shade/kernel/features.ts` (`setFeatureSwitch`, `featureState`, `isFeatureOn`,
-  `assertFeatureOn`), re-read on the `features` channel and every 60 seconds (`apps/api/src/bootstrap/follow.ts`).
-- **Admin**: `admin/components/FeatureSwitches.vue` (the Settings card, `/settings#features`, admins: a switch per
-  feature, asking before switching off, saying what stops and that the data stays).
+- **What each container keeps**: `shade/kernel/module-switch.ts` (`setModuleSwitch`, `moduleState`, `isModuleOn`,
+  `assertModuleOn`), re-read on the `features` channel and every 60 seconds (`apps/api/src/bootstrap/follow.ts`).
+- **Admin**: `admin/components/ModuleSwitches.vue` (the Settings card, `/settings#modules`, admins: a switch per
+  module, asking before switching off, saying what stops and that the data stays).
 - **Who may switch**: `features.manage` is never part of a custom role, a plugin's, an automation token's or MCP's.
-  VALIDATION for a feature that is not optional, NOT_FOUND for an unknown name; a row for a feature that is not
-  optional is ignored, and asking for the state a feature already has does nothing. Resuming:
+  VALIDATION for a module that has no switch, NOT_FOUND for an unknown name; a row for a module that has no
+  switch is ignored, and asking for the state a module already has does nothing. Resuming:
   `POST /api/settings/features/:name/resume`.
-- **What off does** (each gate asks `isFeatureOn`):
-  - routes: `featureOn(feature)` (`apps/api/src/http/middleware/features.ts`) at the head of the feature's routes
+- **What off does** (each gate asks `isModuleOn`):
+  - routes: `moduleOn(name)` (`apps/api/src/http/middleware/modules.ts`) at the head of the module's routes
     answers NOT_FOUND (`/api/webhooks`, `/api/payments` and the provider's webhook, the content API's data sources and
-    search); a route asked for `text/event-stream` answers as usual instead of streaming while live is off;
-  - the admin hides the feature's sidebar entries and pages (`offFeatures` from `/api/plugins/catalog/switches`);
-  - schedules tagged with the feature (`BackgroundSchedule.feature`, `ScheduledWork.feature`; today search's
-    `search.reconcile`) skip their due times; retention's purge keeps running for the feature's data;
+    search); a route asked for `text/event-stream` answers as usual instead of streaming while realtime is off;
+  - the admin hides the module's sidebar entries and pages (`offModules` from `/api/plugins/catalog/switches`);
+  - schedules tagged with the module (`BackgroundSchedule.feature`, `ScheduledWork.feature`; today search's
+    `search.reconcile`) skip their due times; retention's purge keeps running for the module's data;
   - queued jobs of a queue tagged with it (`QueueSettings.feature`: `events.deliver`, `webhooks.deliver`,
     `notify.send` and search's jobs) are neither sent by the relay nor claimed, so they wait and run when it is on
     again; jobs already running finish;
-  - subscribers of the event bus with the feature (`subscribe(…, { feature })`): an immediate one skips, a durable
-    one's deliveries wait as the feature's queued jobs do;
-  - a plugin's call through a capability that names the feature (`CapabilityDefinition.feature`) is refused by
+  - subscribers of the event bus with the module (`subscribe(…, { feature })`): an immediate one skips, a durable
+    one's deliveries wait as the module's queued jobs do;
+  - a plugin's call through a capability that names the module (`CapabilityDefinition.feature`) is refused by
     `requireCapability` with NOT_FOUND.
 - **What paused does**: the same gates stop, but the routes and plugin calls answer UNAVAILABLE (503, key
-  `settings.errors.featurePaused`), and the admin keeps the feature's screens so an admin can resume it.
+  `settings.errors.modulePaused`), and the admin keeps the feature's screens so an admin can resume it.
 
 ### Tests
 
-- `shade/test/features/settings/server/features.test.ts` (Postgres): switching off and on, audits and messages, admins
+- `shade/test/features/settings/server/module-switches.test.ts` (Postgres): switching off and on, audits and messages, admins
   only, reading the switch again, pausing and resuming, and on again starting fresh.
-- `shade/test/kernel/features.test.ts`, `apps/api/test/routes/features.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`,
+- `shade/test/kernel/module-switch.test.ts`, `apps/api/test/routes/modules.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`,
   `shade/test/kernel/queue/consumer.test.ts`, `shade/test/kernel/events.test.ts`,
-  `shade/test/features/queue/server/queue.test.ts`, `e2e/tests/features.spec.ts`.
+  `shade/test/features/queue/server/queue.test.ts`, `e2e/tests/modules.spec.ts`.
 
 ## Maintenance mode
 

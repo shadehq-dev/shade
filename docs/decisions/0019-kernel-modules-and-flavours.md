@@ -204,7 +204,7 @@ roles and the features stay.
 | A sandbox package reaches past its capabilities | The gate and the host API, as today ([0011](0011-trusted-and-untrusted-plugins.md) point 7) | The sandbox tests in `apps/api/test/sandbox` |
 | A change commits without its audit entry once audit hears the bus | The audit row is written in the change's transaction, before the commit | To be built |
 | A tenant other than the one is named, or none | The handle refuses any tenant but the instance's, and row-level security checks it again | To be built |
-| Switching a module off drops a client's data | Switching a module off keeps its tables and rows, as a feature switch does today | To be built (today's switch: `shade/test/kernel/features.test.ts`) |
+| Switching a module off drops a client's data | Switching a module off keeps its tables and rows, as the module switch does today | To be built (today's switch: `shade/test/kernel/module-switch.test.ts`) |
 | Rate limits let a burst through on the Postgres driver | Counters fail closed under both drivers, held by the ports' one contract test | To be built |
 | A blanked setting switches drivers without anyone asking | The driver is an explicit setting; a missing or unknown one stops the start | To be built |
 | Realtime or the containers' messages stop silently behind a pooler | `doctor` checks that `LISTEN` works; the docs name the supported setups | To be built |

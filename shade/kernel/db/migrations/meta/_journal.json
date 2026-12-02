@@ -295,6 +295,13 @@
       "when": 1796283000000,
       "tag": "0041_dashboard_modules_become_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796369400000,
+      "tag": "0042_settings_feature_switches_become_module_switches",
+      "breakpoints": true
     }
   ]
 }

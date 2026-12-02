@@ -250,7 +250,7 @@
       "title": "Pagina niet gevonden",
       "description": "Sorry, deze pagina kon niet worden gevonden.",
       "pluginOff": "Deze plug-in staat uit.",
-      "featureOff": "Dit onderdeel van SHADE staat uit.",
+      "moduleOff": "Deze module staat uit.",
       "forbidden": "Je hebt geen toegang tot deze pagina.",
       "toDashboard": "Terug naar het dashboard"
     },

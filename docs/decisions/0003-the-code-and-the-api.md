@@ -64,8 +64,8 @@ like a plugin's health and alert (point 20).
 8. **The architecture test**, part of `pnpm test`, reads every import with the TypeScript compiler and fails on the
    kernel importing a module, the runtime library loading the rest of the kernel, a module importing an entry point,
    an import past a front door, an import of another part's table (point 20.2), a new runtime cycle between files, a
-   part missing from the map, code that breaks its feature manifest or a feature missing from the switch's list (point
-   20.4), a part in no module or in two, an always-on module needing a switched one the map does not list (and a listed
+   part missing from the map, code that breaks its feature manifest (point 20.4), a part in no
+   module or in two, an always-on module with a switch, an always-on module needing a switched one the map does not list (and a listed
    pair the code no longer has), and any part of core named after the website's parts or an import of one. It has no
    rule on cycles between modules: modules start in one order the kernel sets, never in the order of their needs.
    Canary cases prove each check can fail.
@@ -170,16 +170,15 @@ like a plugin's health and alert (point 20).
       of calling into them. A call stays a call where the caller needs the answer in its transaction (a publish check, a
       permission, a "who uses this?" question). This is how parts already talk; it needed no step of its own.
     - 20.4. **A feature manifest.** Each part of a module declares itself in
-      `feature.ts`, pure data: the parts whose front doors it imports, the tables it owns, which of them a foreign key
-      may point at, and whether it can be switched off (point 20.5). The kernel has none: it is the base every part
+      `feature.ts`, pure data: the parts whose front doors it imports, the tables it owns and which of them a foreign key
+      may point at. Whether a module can be switched off is in the module list, not in `feature.ts` (point 20.5). The kernel has none: it is the base every part
       plugs into. The check reads the manifests' literals, never imports them, has no baseline, and fails on any
-      mismatch with the code, a foreign key to a table its owner keeps private, or a feature missing from the switch's
-      list. What a feature provides is not listed: its front doors, events, screens, schedules and queues already say
+      mismatch with the code or a foreign key to a table its owner keeps private. What a feature provides is not listed: its front doors, events, screens, schedules and queues already say
       it, and a hand-kept copy would be noise the test cannot check cheaply.
-    - 20.5. **A switch per feature.** An optional feature can be off for an instance: payments, data, webhooks, live,
+    - 20.5. **A switch per module.** A module that is not always on can be off for an instance, once it has its switch (`switch: true` in its entry in `shade/exports/modules.ts`, which a module that is always on never has): payments, data, webhooks, live,
       notify, files and search ([0008](0008-content.md) point 12). Never the kernel, team, audit, settings, errors,
       privacy, retention, entries or content delivery. Off is a setting, not a build option; its tables and rows stay.
-      Only admins switch, never a custom role, a plugin, an automation token or MCP; switching one that is not optional
+      Only admins switch, never a custom role, a plugin, an automation token or MCP; switching a module that has no switch
       is refused and a stored row for it ignored. One switch runs at a time, does nothing when the state already is the
       asked one, is audited and announced, and every container follows it as it follows the plugin switch
       ([0007](0007-postgres-and-redis.md)). Off, the feature's routes answer not found, the admin hides its screens, its
@@ -259,9 +258,9 @@ like a plugin's health and alert (point 20).
 | A key the admin has no text for (point 19) | The admin falls back to the sentence; the test fails on a missing key or a fixed sentence without one | `apps/admin/test/checks/messages.test.ts`: "has every error key the API sends in English and Dutch (decision 0029)", "sends no fixed sentence without its key" |
 | A plugin's key landing in another's or core's texts (point 19.3) | `checkPluginTexts` refuses a key not under the plugin's name | `shade/plugin-sdk/test/tools/texts.test.ts`: "says what is missing or left over" |
 | Clients that read only the message losing it (point 19.1) | The English sentence stays beside the key | `apps/api/test/http/errors.test.ts`: "sends an error's key and values beside its message (decision 0029)" |
-| A switched-off feature still answering (point 20.5) | Its routes, screens, schedules, queues and listeners are gated by the switch every container follows; a plugin's call into it is refused | `apps/api/test/routes/features.test.ts`, `shade/test/kernel/features.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`, `shade/test/kernel/queue/consumer.test.ts`, `shade/test/kernel/events.test.ts`, `shade/test/features/queue/server/queue.test.ts`, `e2e/tests/features.spec.ts` |
-| An operator switching off a part security relies on (audit, errors, team; point 20.5) | Those parts are never optional; the switch is refused for them | `shade/test/features/settings/server/features.test.ts`: "refuses a feature that is not optional, and one that does not exist", "ignores a stored row for a feature that cannot be switched off" |
-| A paused feature hiding a security signal (point 20.6) | Pausing is audited (`features.pause`, `features.resume`) and alerted (`feature-health`); required features are never paused, only reported; only the worker's round pauses, as the system | `shade/test/features/health/server/feature-health.test.ts`: "pauses an optional feature at 10 errors in the hour, not at 9: stored, audited, announced, alerted", "reports a required feature and never pauses it; its alert comes after 10 minutes, once per stretch"; `features.test.ts`: "does not pause twice, a feature that is off, or one that is required, and refuses anyone but the system"; `shade/test/features/errors/server/alerts.test.ts`; `e2e/tests/features.spec.ts` |
+| A switched-off feature still answering (point 20.5) | Its routes, screens, schedules, queues and listeners are gated by the switch every container follows; a plugin's call into it is refused | `apps/api/test/routes/modules.test.ts`, `shade/test/kernel/module-switch.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`, `shade/test/kernel/queue/consumer.test.ts`, `shade/test/kernel/events.test.ts`, `shade/test/features/queue/server/queue.test.ts`, `e2e/tests/modules.spec.ts` |
+| An operator switching off a part security relies on (audit, errors, team; point 20.5) | Those modules are always on and have no switch; the switch is refused for them | `shade/test/features/settings/server/module-switches.test.ts`: "refuses a module that has no switch, and one that does not exist", "ignores a stored row for a module that cannot be switched off" |
+| A paused feature hiding a security signal (point 20.6) | Pausing is audited (`features.pause`, `features.resume`) and alerted (`feature-health`); required features are never paused, only reported; only the worker's round pauses, as the system | `shade/test/features/health/server/feature-health.test.ts`: "pauses an optional feature at 10 errors in the hour, not at 9: stored, audited, announced, alerted", "reports a required feature and never pauses it; its alert comes after 10 minutes, once per stretch"; `features.test.ts`: "does not pause twice, a feature that is off, or one that is required, and refuses anyone but the system"; `shade/test/features/errors/server/alerts.test.ts`; `e2e/tests/modules.spec.ts` |
 | Visitors making a feature fail on purpose, to pause it (point 20.6) | Only the errors of a feature's schedules and queued jobs count, never its routes'; a paused feature stays paused for an admin to resume | `feature-health.test.ts`: "keeps a paused feature paused until an admin resumes it: no flapping, no second audit entry, no second alert", "leaves a feature that an admin switched off alone, and does not count what goes wrong with others" |
 
 ## Revisit when

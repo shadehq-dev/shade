@@ -179,15 +179,15 @@ product plugins must state the same way, where getting it wrong breaks a law, mo
 18. **What it may use.** Business parts use foundation (audit, privacy, retention, files, accounts, the queue, events)
     and each other where the map lists it. Content, publishing, management and the frontends may read them. A
     business part never reads entries.
-19. **Always on.** Business parts have no feature switch: plugins depend on them and their data is often kept by law.
+19. **Always on.** Business parts have no switch of their own: plugins depend on them and their data is often kept by law.
     Fiscal records follow the files switch, since their documents live there.
 20. **Each part is offered through the plugin SDK**, experimental until a second, different plugin uses it (0012
     point 6), and built with its first user (point 2). Experimental covers the SDK's shape only: what a part stores
     follows the release rules, and the second user is a different plugin, not a fixture.
 21. **The parts** (all built; see each part's `README.md` in `shade/business/`; contacts: `shade/features/contacts/`).
-   1. **Contacts**: one contact per person, as point 24 decides: a foundation part since 2 December 2026, not a
-      business part. Plugins' bulk mail lists are keyed to contacts as a business part of their own (point 21.12),
-      since email (foundation) may not use contacts.
+   1. **Contacts**: one contact per person, as point 24 decides: a part of the always-on `contacts` module since
+      2 December 2026, not of `business`. Plugins' bulk mail lists are keyed to contacts as a business part of their own
+      (point 21.12), since email may not use contacts.
    2. **Money**: the money amount type, with a browser-safe shared export for frontends and admin code. Its VAT
       helpers are tax's (point 21.6).
    3. **Locations**: a place of the business with its address; countries with their EU membership; address formats

@@ -259,7 +259,7 @@ export {
   withSettingsRead
 } from '../features/settings/server/settings.ts'
 export { getPinnedPages, setPinnedPages } from '../features/team/server/pinned-pages.ts'
-export { listFeatures, refreshFeatureSwitch, resumeFeature, setFeature } from '../features/settings/server/features.ts'
+export { listModules, refreshModuleSwitch, resumeModule, setModule } from '../features/settings/server/module-switches.ts'
 export {
   getMaintenance,
   refreshMaintenance,

@@ -8,7 +8,7 @@ import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '
 import type { NavSection } from '@shadestack/core/collections'
 import type { PluginEntryColumnView, PluginEntrySlotView, PluginInboxSourceView, PluginSearchSourceView, PluginWidgetView } from '@shadestack/core/schema'
 import { cachedPlugin, DEV_PLUGINS_CACHE_VERSION, filesToStamp, installRecord, readDevPluginsCache, stampsOf, writeDevPluginsCache, type CachedDevPlugin } from './shade-plugins/dev-plugins-cache.ts'
-import { ADMIN_LOCALES } from './shade-features.ts'
+import { ADMIN_LOCALES } from './shade-modules.ts'
 
 /**
  * Nuxt UI components that need a package Nuxt UI leaves optional (UChart: @tanstack/charts since 4.12). The plugin host

@@ -1,7 +1,7 @@
 import { UNREADY_HEADER } from '../../bootstrap/lifecycle.ts'
 import { baseContext } from '../context.ts'
 import { bindRequestAccount, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
-import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, REALTIME_TOPIC, routeAuthKind, ACCOUNT_ROUTE_IP_LIMIT, type PluginAccount } from '@shadestack/core/plugins'
+import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isModuleOn, isPluginOn, REALTIME_TOPIC, routeAuthKind, ACCOUNT_ROUTE_IP_LIMIT, type PluginAccount } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type { AppEnv } from '../env.ts'
 import { PROXY_SECRET_HEADER } from '../client-ip.ts'
@@ -82,7 +82,7 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   const unknown = () => notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   const plugin = installedPlugins().find(candidate => candidate.name === name)
   const match = plugin ? matchSocket(plugin, c.req.path.slice(`${mountPrefix}/${name}`.length) || '/') : null
-  if (!plugin || !match || !isPluginOn(name) || !isFeatureOn('realtime')) throw unknown()
+  if (!plugin || !match || !isPluginOn(name) || !isModuleOn('realtime')) throw unknown()
   const { socket, params } = match
   const auth = routeAuthKind(socket)
   // Sockets are the realtime capability, account ones the accounts capability too: while an optional one is skipped, not there.

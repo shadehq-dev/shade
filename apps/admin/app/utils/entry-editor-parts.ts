@@ -21,7 +21,7 @@ export interface EntryEditorContext {
 
 /**
  * A core feature's part of the entry editor, declared in its `admin/entry-editor.ts` the way its sidebar entries are in
- * `admin/nav.ts`: the editor (entries) shows every feature's (modules/shade-features.ts) without knowing them, so a
+ * `admin/nav.ts`: the editor (entries) shows every feature's (modules/shade-modules.ts) without knowing them, so a
  * feature above entries plugs in where entries may not import it. Each component gets the props `editor`
  * (`EntryEditorContext`) and `state`.
  */
@@ -35,8 +35,8 @@ export interface EntryEditorPart {
   /** Above the form. */
   body?: Component
   /**
-   * The core feature it belongs to (the folder it is declared in; set by modules/shade-features.ts): left out while an
-   * admin has that feature switched off (decision 0003 point 20.5).
+   * The core feature it belongs to (the folder it is declared in; set by modules/shade-modules.ts): left out while an
+   * admin has that module switched off (decision 0003 point 20.5).
    */
   feature?: string
 }

@@ -49,7 +49,7 @@ architecture test reads statically, like `feature.ts`).
   `content`, for one, holds entries, fields, paths and the other content parts, and `business` the business parts.
   The parts bound for the kernel (`queue`, `data-migrations`, `health`, `providers`, `events`) are always-on modules of
   their own until they move. Switched means switchable per instance in the target shape; today's switch still covers
-  only the optional features (`features/settings/README.md`, "Feature switch").
+  only the switchable modules (`features/settings/README.md`, "Module switch").
 - **Always on needing switched**: `ALWAYS_NEEDS_SWITCHED` in `map.ts` lists each pair with its reason, such as
   backups → files. A switched module stays loaded while off, so these are safe; each is inverted when its modules are
   ported, and the list only shrinks.
@@ -87,12 +87,12 @@ it from `team.ts` closed an import cycle through the front door.
 
 ## Feature manifests and tables (decision 0003 point 20)
 
-- **`feature.ts`**: `export default defineFeature({ needs, tables, referenceable?, optional? })` (`kernel/feature.ts`:
+- **`feature.ts`**: `export default defineFeature({ needs, tables, referenceable? })` (`kernel/feature.ts`:
   pure data, no `node:*` import; `fields/feature.ts` for the fields). `needs` lists the parts whose front doors it
   imports (not the kernel); `tables` the tables it owns, by exported name; `referenceable` those another part's
-  `*.sql.ts` may point a foreign key at; `optional: true` that it can be switched off (the switch:
-  `features/settings/README.md`, "Feature switch"). `shade/exports/features.ts` registers every `feature.ts` with the
-  kernel (`registerFeatures`). The kernel has none; its tables are listed by `TABLE_OWNERS` and the map.
+  `*.sql.ts` may point a foreign key at. Whether a module can be switched off is in the module list, not here
+  (`switch: true` in `shade/exports/modules.ts`; the switch: `features/settings/README.md`, "Module switch";
+  `shade/exports/register-modules.ts` hands the list to the kernel). The kernel has none; its tables are listed by `TABLE_OWNERS` and the map.
 - **Owners**: a table belongs to the part whose `*.sql.ts` declares it (`scripts/architecture/tables.ts`), except that
   `TABLE_OWNERS` in `map.ts` gives `teamMembers` and `teamRoles` to the team although
   `kernel/identity/identity.sql.ts` declares them. `idempotency_keys` stays the kernel's
@@ -224,6 +224,7 @@ Settled with Dimitri on 21 October 2026, then renamed by later pull requests:
 | the client services: `features/services`, the capability `services`, `callService`, `ServiceHost` and `ctx.serviceHost`, `serviceActor`, the token kind and role `service`, actions `services.*`, the table `services` (type `service_status`), the Services screen, `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` | programs: `features/programs`, `programs`, `callProgram`, `ProgramHost` and `ctx.programHost`, `programActor`, `program`, `programs.*`, `programs` (`program_status`, migration 0061), the Programs screen, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` | [0002](../docs/decisions/0002-what-belongs-in-core.md) (done) |
 | `features/usage` (`usage.ts`, `usageSources`; `test/features/usage/`) | `features/references` (`references.ts`, `referenceSources`; `test/features/references/`; `registerMediaUsers`, `findMediaUsers`, `registerContentCheck`, `hasContent`, `MediaUser` keep their names), so it no longer shares its word with the limits' Usage card | [0002](../docs/decisions/0002-what-belongs-in-core.md) (done) |
 | the dashboard's modules: `DashboardModule`, `DashboardModuleId`, `MAX_DASHBOARD_MODULES`, `useDashboardModules`, `DashboardModules.vue`; a layout's `modules`, a module's `module` id, the audit meta `modules`; the column `dashboard_layouts.modules`; the admin's "module" (NL "module") | `DashboardCard`, `DashboardCardId`, `MAX_DASHBOARD_CARDS`, `useDashboardCards`, `DashboardCards.vue`; `cards`, `card`, `cards`; `dashboard_layouts.cards` (migration 0041); "card" (NL "kaart"). The SDK's `admin.widgets`, `PluginWidget` and `PluginWidgetSize` keep their names | [0012](../docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md) point 22 (done) |
+| the feature switch: `kernel/features.ts` (`registerFeatures`, `knownFeatures`, `optionalFeatures`, `isOptionalFeature`, `setFeatureSwitch`, `offFeatures`, `pausedFeatures`, `featureState`, `FeatureState`, `isFeatureOn`, `assertFeatureOn`), `exports/features.ts`, `optional: true` in a part's `feature.ts`; `features/settings` (`featureSwitches`, `featureSwitchRows`, `FeatureSwitchRow`, `refreshFeatureSwitch`, `listFeatures`, `listOffFeatures`, `setFeature`, `pauseFeature`, `resumeFeature`, `FeatureInfo`, `FeatureProblem`, `SetFeatureInput`, `FeatureSwitches.vue`, `useFeatureSwitch`); the table `feature_switches`; the API's `featureOn`; the errors `settings.errors.featureOff`, `featurePaused`, `noFeature`, `featureRequired` and the Settings texts `settings.features.*`; the admin's `shade-features.ts` | `kernel/module-switch.ts` (`registerModules`, `knownModules`, `knownParts`, `switchableModules`, `isSwitchableModule`, `setModuleSwitch`, `offModules`, `pausedModules`, `moduleState`, `ModuleState`, `isModuleOn`, `assertModuleOn`), `exports/register-modules.ts` reading `exports/modules.ts` (`always: false` with `switch: true`); `moduleSwitches`, `moduleSwitchRows`, `ModuleSwitchRow`, `refreshModuleSwitch`, `listModules`, `listOffModules`, `setModule`, `pauseModule`, `resumeModule`, `ModuleInfo`, `ModuleProblem`, `SetModuleInput`, `ModuleSwitches.vue`, `useModuleSwitch`; `module_switches` (migration 0042); `moduleOn`; `settings.errors.moduleOff`, `modulePaused`, `noModule`, `moduleRequired` and `settings.modules.*` (NL "module"); `shade-modules.ts`. The audit actions `features.*`, the permission `features.manage`, the routes `/api/settings/features` and `/api/features/health`, the message `features` and the metric `shade_feature_state` keep their names | [0003](../docs/decisions/0003-the-code-and-the-api.md) point 20.5 (done) |
 
 ### What was kept, and the later renames
 

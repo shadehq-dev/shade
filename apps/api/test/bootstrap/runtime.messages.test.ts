@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
-import { createCustomRole, latestRestartRequest, requestRestart, setFeature, setPluginEnabled, updateSettings, type ServiceContext } from '@shadestack/core/services'
-import { customRoleOf, manualClock, resetPermissions, SAFETY_REREAD_MS, setCustomRoles, type ManualClock, definePlugin, setFeatureSwitch, setPluginSwitch, roleGrants } from '@shadestack/core/testing'
-import { isFeatureOn, isPluginOn, loadPlugins } from '@shadestack/core/plugins'
+import { createCustomRole, latestRestartRequest, requestRestart, setModule, setPluginEnabled, updateSettings, type ServiceContext } from '@shadestack/core/services'
+import { customRoleOf, manualClock, resetPermissions, SAFETY_REREAD_MS, setCustomRoles, type ManualClock, definePlugin, setModuleSwitch, setPluginSwitch, roleGrants } from '@shadestack/core/testing'
+import { isModuleOn, isPluginOn, loadPlugins } from '@shadestack/core/plugins'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
 import { eq } from 'drizzle-orm'
@@ -101,7 +101,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     await Promise.all(open.map(({ runtime }) => runtime.close().catch(() => {})))
     open = []
     setPluginSwitch([], [])
-    setFeatureSwitch([])
+    setModuleSwitch([])
     setCustomRoles([])
     resetPermissions()
     await test.drop()
@@ -174,15 +174,15 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
   it('switches a feature off in another container at once', async () => {
     const { a, b } = instance()
     await b.follow()
-    expect(isFeatureOn('webhooks')).toBe(true)
+    expect(isModuleOn('webhooks')).toBe(true)
     const { ctx, held, send } = holdingMessages(adminOn(a))
-    await setFeature(ctx, 'webhooks', { enabled: false })
+    await setModule(ctx, 'webhooks', { enabled: false })
     expect(held).toContainEqual(['features', { kind: 'disabled' }])
     // As if B still had the switch from before.
-    setFeatureSwitch([])
-    expect(isFeatureOn('webhooks')).toBe(true)
+    setModuleSwitch([])
+    expect(isModuleOn('webhooks')).toBe(true)
     await send()
-    await eventually(() => expect(isFeatureOn('webhooks')).toBe(false))
+    await eventually(() => expect(isModuleOn('webhooks')).toBe(false))
   })
 
   it('restarts another container at once when an admin asks', async () => {
@@ -227,7 +227,7 @@ describe('the 60-second safety re-read', () => {
   afterEach(async () => {
     await runtime?.close().catch(() => {})
     runtime = undefined
-    setFeatureSwitch([])
+    setModuleSwitch([])
     setCustomRoles([])
     resetPermissions()
     await test.drop()
@@ -286,17 +286,17 @@ describe('the 60-second safety re-read', () => {
     await eventually(async () => expect(await runtime!.siteOrigin()).toBe(SITE))
   })
 
-  it('catches a lost message about a feature switch within 60 seconds', async () => {
+  it('catches a lost message about a module switch within 60 seconds', async () => {
     const clock = manualClock()
     const { redis } = inMemory(clock)
     runtime = container(test, redis, clock)
     await runtime.follow()
-    await setFeature(lost(adminOn(runtime)), 'files', { enabled: false })
-    setFeatureSwitch([])
+    await setModule(lost(adminOn(runtime)), 'files', { enabled: false })
+    setModuleSwitch([])
     await clock.advance(SAFETY_REREAD_MS - 1)
-    expect(isFeatureOn('files')).toBe(true)
+    expect(isModuleOn('files')).toBe(true)
     await clock.advance(1)
-    await eventually(() => expect(isFeatureOn('files')).toBe(false))
+    await eventually(() => expect(isModuleOn('files')).toBe(false))
   })
 
   it('re-reads at once after a reconnect', async () => {

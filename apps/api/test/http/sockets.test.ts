@@ -3,7 +3,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as tables from '@shadestack/core/testing'
 import { forbidden, forPlugin, giveAccountRole, takeAccountRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
-import { inTransaction, sendRealtimeMessage, definePlugin, setFeatureSwitch, setPluginSwitch } from '@shadestack/core/testing'
+import { inTransaction, sendRealtimeMessage, definePlugin, setModuleSwitch, setPluginSwitch } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq } from 'drizzle-orm'
@@ -88,12 +88,12 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
     await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
     setPluginSwitch([], [])
-    setFeatureSwitch([])
+    setModuleSwitch([])
     redis = memoryRedis()
   })
   afterEach(async () => {
     setPluginSwitch([], [])
-    setFeatureSwitch([])
+    setModuleSwitch([])
     for (const client of clients.splice(0)) client.terminate()
     endSockets()
     await new Promise(resolve => server?.close(resolve))
@@ -303,7 +303,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     expect((await connect('/rooms/a', { cookie: ann.cookie })).status).toBe(404)
     setPluginSwitch([], [])
     const byFeature = listen_(await open('/rooms/a', { cookie: ann.cookie })).closed
-    setFeatureSwitch(['realtime'])
+    setModuleSwitch(['realtime'])
     expect(await byFeature).toBe(4404)
     expect((await connect('/lobby')).status).toBe(404)
   })

@@ -72,7 +72,7 @@ export const PARTS: Record<string, Part> = {
   // Outgoing signed webhooks (decision 0013 point 16): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': feature('outgoing signed webhooks: the addresses, the events plugins send and the delivery log'),
   // Core features' health and fault boundary (decision 0003 point 20.6) and the outside services SHADE stopped calling (decision 0018 point 13.10); the plugins' health shares its measures.
-  'health': feature('health: the health round of each core feature, pausing a failing optional feature, and the outside services SHADE stopped calling for a while'),
+  'health': feature('health: the health round of each core feature, pausing a failing switchable module, and the outside services SHADE stopped calling for a while'),
   // Realtime (decision 0002 point 9.1): updates (decision 0014 point 11, a plugin tells the pages that keep a route's answer that it changed) and sockets (decision 0014 point 15).
   'realtime': feature('realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors'),
   // Notifications of plugins (decision 0013 point 20): at once or at a set time, by email so far.

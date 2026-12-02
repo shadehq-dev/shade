@@ -58,21 +58,21 @@
       "languageTwice": "Each language only once",
       "defaultLanguageLocked": "The default language cannot change once there is content: every stored text is in it",
       "unknownTimeZone": "Unknown time zone",
-      "featureOff": "The {feature} feature is switched off",
-      "noFeature": "There is no feature \"{feature}\"",
-      "featureRequired": "\"{feature}\" can't be switched off: SHADE needs it",
-      "featurePaused": "The {feature} feature is paused after repeated failures; try again later",
+      "moduleOff": "The {module} module is switched off",
+      "noModule": "There is no module \"{module}\"",
+      "moduleRequired": "\"{module}\" can't be switched off: SHADE needs it",
+      "modulePaused": "The {module} module is paused after repeated failures; try again later",
       "maintenanceMessage": "The message is plain text on one line, without angle brackets"
     },
-    "features": {
-      "title": "Features",
-      "description": "Parts of SHADE you can switch off. A feature that is off stops answering, in the admin and on the API. Its data is kept.",
-      "confirmTitle": "Switch off {feature}?",
+    "modules": {
+      "title": "Modules",
+      "description": "Modules of SHADE you can switch off. A module that is off stops answering, in the admin and on the API. Its data is kept.",
+      "confirmTitle": "Switch off {module}?",
       "dataKept": "Nothing is deleted: switch it on again and everything is back.",
       "switchOff": "Switch off",
-      "switchedOn": "{feature} is on",
-      "switchedOff": "{feature} is off",
-      "saveFailed": "Could not switch the feature",
+      "switchedOn": "{module} is on",
+      "switchedOff": "{module} is off",
+      "saveFailed": "Could not switch the module",
       "items": {
         "data": {
           "title": "Data sources",
@@ -111,7 +111,7 @@
         }
       },
       "paused": "Paused",
-      "pausedTitle": "{feature} is paused",
+      "pausedTitle": "{module} is paused",
       "pausedSince": "Paused on {when} after repeated failures. Its background work has stopped and its addresses answer \"try again later\".",
       "reasonsLabel": "What was failing",
       "reasons": {
@@ -120,10 +120,10 @@
         "jobs": "{count} jobs gave up after all their tries"
       },
       "resume": "Resume",
-      "resumeTitle": "Resume {feature}?",
+      "resumeTitle": "Resume {module}?",
       "resumeDescription": "Its background work and its addresses start again. Fix the cause first: if it keeps failing, SHADE pauses it again.",
-      "resumed": "{feature} is resumed",
-      "resumeFailed": "Could not resume the feature"
+      "resumed": "{module} is resumed",
+      "resumeFailed": "Could not resume the module"
     },
     "maintenance": {
       "title": "Maintenance mode",

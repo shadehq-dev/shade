@@ -1,5 +1,5 @@
 import { pluginOfContext, type ServiceContext } from '../../context.ts'
-import { assertFeatureOn } from '../../features.ts'
+import { assertModuleOn } from '../../module-switch.ts'
 import { capabilityDefinition } from './registry.ts'
 import type { CapabilityName } from './types.ts'
 
@@ -31,7 +31,7 @@ export function setCapabilityCheck(check: CapabilityCheck | null): void {
 export async function requireCapability(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {
   // The feature behind the capability may be switched off (decision 0003 point 20.5): nothing of it answers a plugin.
   const feature = capabilityDefinition(capability)?.feature
-  if (feature) assertFeatureOn(feature)
+  if (feature) assertModuleOn(feature)
   if (capabilityCheck) return capabilityCheck(ctx, capability)
   if (pluginOfContext(ctx)) throw new Error(`No capability check is installed, so the ${capability} capability can't be checked: load the plugin manager's capabilities (shade/exports/core)`)
   return null

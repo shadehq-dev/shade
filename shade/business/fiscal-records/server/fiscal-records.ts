@@ -3,7 +3,7 @@ import { and, eq, inArray, lte } from 'drizzle-orm'
 import { requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound, validation } from '../../../kernel/errors.ts'
-import { isFeatureOn } from '../../../kernel/features.ts'
+import { isModuleOn } from '../../../kernel/module-switch.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { zonedInstant } from '../../../kernel/time.ts'
 import { registerPersonalData } from '../../../features/privacy/server/index.ts'
@@ -76,7 +76,7 @@ const keptUntilOf = (year: number, timeZone: string): Date => zonedInstant(`${ye
  */
 export async function issueFiscalRecord(ctx: ServiceContext, input: IssueFiscalRecordInput): Promise<IssuedFiscalRecord> {
   const owner = requirePluginOfContext(ctx, 'issueFiscalRecord')
-  if (!isFeatureOn('files')) throw notFound({ key: 'fiscalRecords.errors.filesOff' }, 'Private files are switched off, and fiscal records with them')
+  if (!isModuleOn('files')) throw notFound({ key: 'fiscalRecords.errors.filesOff' }, 'Private files are switched off, and fiscal records with them')
   if (typeof input.kind !== 'string' || !KIND.test(input.kind)) throw validation({ key: 'fiscalRecords.errors.kind' }, 'A fiscal record’s kind is small letters, digits and hyphens')
   if (typeof input.contentType !== 'string' || !CONTENT_TYPE.test(input.contentType)) throw validation({ key: 'files.errors.contentType' }, 'A file needs its content type, such as application/pdf')
   const contactId = input.contactId ? normalizeUuid(input.contactId) : null

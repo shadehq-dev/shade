@@ -1,4 +1,4 @@
-import { follow, forgetOpenBreakers, settleContentClears, loadCustomRoles, refreshFeatureSwitch, refreshMaintenance, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
+import { follow, forgetOpenBreakers, settleContentClears, loadCustomRoles, refreshModuleSwitch, refreshMaintenance, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
 import { reportOnce, reportRecovered } from './capture.ts'
 import type { Runtime } from './runtime.ts'
 
@@ -51,12 +51,12 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       ...timing,
       ...guarded('plugin-switch', 'could not re-read which plugins are on', cause => runtime.reloadUntrustedPlugins({ action: rereadAction(cause, 'the plugins') }))
     }),
-    // The optional core features that are off (decision 0003 point 20.5): routes, schedules and queues follow the switch.
+    // The switchable modules that are off (decision 0003 point 20.5): routes, schedules and queues follow the switch.
     follow({
       messages,
       channels: ['features'],
       ...timing,
-      ...guarded('feature-switch', 'could not re-read which features are off', () => refreshFeatureSwitch(runtime.db))
+      ...guarded('feature-switch', 'could not re-read which features are off', () => refreshModuleSwitch(runtime.db))
     }),
     // Maintenance mode (decision 0004 point 14.1): every 5 seconds too, as the untrusted plugins' switch, so a lost message
     // costs seconds, not a minute.

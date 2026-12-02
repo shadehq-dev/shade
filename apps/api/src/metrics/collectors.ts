@@ -1,6 +1,6 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { countErrorGroupsOpenedSince, listPluginHealth, metrics, usageForMetrics, queueBacklog, queueNames, systemContext, type MetricsRegistry } from '@shadestack/core/services'
-import { featureState, installedPlugins, knownFeatures } from '@shadestack/core/plugins'
+import { moduleState, installedPlugins, knownParts } from '@shadestack/core/plugins'
 import { baseContext } from '../http/context.ts'
 import type { Runtime } from '../bootstrap/runtime.ts'
 
@@ -57,7 +57,7 @@ const pluginHealthy = metrics.gauge({
 const featureStates = metrics.gauge({
   name: 'shade_feature_state',
   help: 'The state of each core feature: 1 for the state it is in (on, off, or paused after repeated failures), 0 for the others.',
-  labels: { feature: () => knownFeatures(), state: ['on', 'off', 'paused'] }
+  labels: { feature: () => knownParts(), state: ['on', 'off', 'paused'] }
 })
 
 /** Registers the API's collectors; returns a function that removes them and stops the event-loop monitor. */
@@ -147,8 +147,8 @@ export function registerCollectors(runtime: Runtime, registry: MetricsRegistry =
         name: 'features',
         gauges: [featureStates],
         collect: async (set) => {
-          for (const feature of knownFeatures()) {
-            for (const state of ['on', 'off', 'paused'] as const) set(featureStates, { feature, state }, featureState(feature) === state ? 1 : 0)
+          for (const feature of knownParts()) {
+            for (const state of ['on', 'off', 'paused'] as const) set(featureStates, { feature, state }, moduleState(feature) === state ? 1 : 0)
           }
         }
       }),

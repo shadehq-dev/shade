@@ -5,8 +5,8 @@
 export const STATE_KEYS = {
   /** The plugins that are on, by name (usePluginSwitch); null until read. */
   pluginSwitch: 'plugin-switch',
-  /** The optional core features that are off, by name (usePluginSwitch); empty until read. */
-  offFeatures: 'off-features',
+  /** The switchable modules that are off, by name (usePluginSwitch); empty until read. */
+  offModules: 'off-features',
   /** The server packages' admin screens (usePluginPackages); null until read. */
   pluginPackages: 'plugin-packages'
 } as const

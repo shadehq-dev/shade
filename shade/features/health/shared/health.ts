@@ -3,7 +3,7 @@
  * health and the outside services SHADE stopped calling for a while, on the Plugins page beside the plugins' health.
  */
 import * as z from 'zod'
-import type { FeatureProblem, FeatureState } from '../../settings/shared/index.ts'
+import type { ModuleProblem, ModuleState } from '../../settings/shared/index.ts'
 
 /*
  * Each core feature's health, beside the plugins' (decision 0003, point 20.6): from `GET /api/features/health`. Measured the
@@ -13,14 +13,14 @@ import type { FeatureProblem, FeatureState } from '../../settings/shared/index.t
 /** One core feature's health. */
 export interface FeatureHealth {
   feature: string
-  /** Only an optional feature is paused; a required one is reported. */
+  /** Only an switchable module is paused; a required one is reported. */
   optional: boolean
-  /** `paused` after repeated failures, until an admin resumes it (Settings, Features); `off` when an admin switched it off. */
-  state: FeatureState
+  /** `paused` after repeated failures, until an admin resumes it (Settings, Modules); `off` when an admin switched it off. */
+  state: ModuleState
   /** False while it is paused, or on with a problem. A feature that is off is not measured as failing. */
   healthy: boolean
   /** What is failing now (counted from the last resume); for a paused feature, what it was paused for is in `pausedReason`. */
-  problems: FeatureProblem[]
+  problems: ModuleProblem[]
   measured: {
     /** Its schedules, with how their last run on any worker ended; `null` before one ran (or Redis forgot it). */
     schedules: { schedule: string, lastRun: { ok: boolean, waited?: true, at: string } | null }[]
@@ -30,7 +30,7 @@ export interface FeatureHealth {
     failedJobs: number
   }
   pausedAt: string | null
-  pausedReason: FeatureProblem[]
+  pausedReason: ModuleProblem[]
 }
 
 /**

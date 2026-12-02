@@ -19,7 +19,6 @@ export interface FeatureManifest {
   needs: string[]
   tables: string[]
   referenceable: string[]
-  optional: boolean
 }
 
 /** Whether the part has a manifest: every part but the kernel and the entry points (which assemble the others). */
@@ -41,16 +40,14 @@ export function parseManifest(source: string): FeatureManifest | string {
   const call = exported?.expression
   const object = call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === 'defineFeature' ? call.arguments[0] : undefined
   if (!object || !ts.isObjectLiteralExpression(object)) return 'it must be `export default defineFeature({ … })`'
-  const manifest: FeatureManifest = { needs: [], tables: [], referenceable: [], optional: false }
+  const manifest: FeatureManifest = { needs: [], tables: [], referenceable: [] }
   const seen = new Set<string>()
   for (const property of object.properties) {
     if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) return 'defineFeature takes plain properties (`needs: [...]`)'
     const name = property.name.text
     seen.add(name)
-    if (name === 'optional') {
-      if (property.initializer.kind !== ts.SyntaxKind.TrueKeyword) return '`optional` is `true` or left out'
-      manifest.optional = true
-    } else if (name === 'needs' || name === 'tables' || name === 'referenceable') {
+    if (name === 'optional') return '`optional` is gone: a module is switched in `exports/modules.ts` (`always: false`, `switch: true`)'
+    else if (name === 'needs' || name === 'tables' || name === 'referenceable') {
       const list = strings(property.initializer)
       if (!list) return `\`${name}\` is an array of string literals`
       manifest[name] = list
@@ -159,40 +156,6 @@ function referenceableFindings(graph: Graph, read: (file: string) => string, man
   }
 }
 
-/** The list of every feature's manifest the kernel's switch reads (decision 0003, point 20.5). */
-export const FEATURE_LIST = 'exports/features.ts'
-
-/**
- * `exports/features.ts` registers every feature's `feature.ts` with the kernel (`registerFeatures({ webhooks, … })`), where
- * the switch learns which features exist and which are optional. It must list each part that has a manifest, under its
- * folder name, imported from that part's `feature.ts`, and nothing else. Read with the TypeScript parser, never run.
- */
-export function featureListFindings(source: string, parts: Record<string, Part> = PARTS): string[] {
-  const sf = ts.createSourceFile(FEATURE_LIST, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
-  const imports = new Map<string, string>()
-  for (const node of sf.statements) {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.importClause?.name) imports.set(node.importClause.name.text, node.moduleSpecifier.text)
-  }
-  const call = sf.statements.flatMap(node => ts.isExpressionStatement(node) ? [node.expression] : [])
-    .find((expression): expression is ts.CallExpression => ts.isCallExpression(expression) && ts.isIdentifier(expression.expression) && expression.expression.text === 'registerFeatures')
-  const object = call?.arguments[0]
-  if (!object || !ts.isObjectLiteralExpression(object)) return [`${FEATURE_LIST}: it must call \`registerFeatures({ … })\` with an object literal`]
-  const found = new Set<string>()
-  const listed = new Map<string, string | undefined>()
-  for (const property of object.properties) {
-    if (ts.isShorthandPropertyAssignment(property)) listed.set(property.name.text, imports.get(property.name.text))
-    else if (ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) && ts.isIdentifier(property.initializer)) listed.set(property.name.text, imports.get(property.initializer.text))
-    else found.add(`${FEATURE_LIST}: registerFeatures takes \`name\` or \`'name': imported\` properties`)
-  }
-  for (const name of Object.keys(parts)) {
-    if (!hasManifest(name, parts)) continue
-    if (!listed.has(name)) found.add(`${FEATURE_LIST}: "${name}" is not listed (import its feature.ts and add it to registerFeatures)`)
-    else if (listed.get(name) !== `../${manifestPath(name, parts)}`) found.add(`${FEATURE_LIST}: "${name}" must be imported from ../${manifestPath(name, parts)}`)
-  }
-  for (const name of listed.keys()) if (!hasManifest(name, parts)) found.add(`${FEATURE_LIST}: "${name}" is no feature`)
-  return [...found].sort()
-}
-
 /** The list of core's modules (decision 0019 points 2 and 3), `defineModule` from `kernel/module.ts`. */
 export const MODULE_LIST = 'exports/modules.ts'
 
@@ -200,6 +163,8 @@ export interface ModuleManifest {
   name: string
   parts: string[]
   always: boolean
+  /** Has its switch (`switch: true`); an always-on module never does. */
+  switch: boolean
 }
 
 /** Always-on modules that need switched ones: `{ from: { to: reason } }` (map.ts, ALWAYS_NEEDS_SWITCHED). */
@@ -226,7 +191,7 @@ export function parseModules(source: string): ModuleManifest[] | string {
   for (const element of list.elements) {
     const object = ts.isCallExpression(element) && ts.isIdentifier(element.expression) && element.expression.text === 'defineModule' ? element.arguments[0] : undefined
     if (!object || !ts.isObjectLiteralExpression(object)) return 'each module is `defineModule({ name, parts, always })`'
-    const module: Partial<ModuleManifest> = {}
+    const module: Partial<ModuleManifest> = { switch: false }
     const seen = new Set<string>()
     for (const property of object.properties) {
       if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) return 'defineModule takes plain properties (`parts: [...]`)'
@@ -236,7 +201,8 @@ export function parseModules(source: string): ModuleManifest[] | string {
       if (name === 'name' && ts.isStringLiteral(value)) module.name = value.text
       else if (name === 'parts' && strings(value)) module.parts = strings(value)!
       else if (name === 'always' && (value.kind === ts.SyntaxKind.TrueKeyword || value.kind === ts.SyntaxKind.FalseKeyword)) module.always = value.kind === ts.SyntaxKind.TrueKeyword
-      else return `\`${name}\` is not a module's \`name\` (a string), \`parts\` (an array of strings) or \`always\` (true or false)`
+      else if (name === 'switch' && value.kind === ts.SyntaxKind.TrueKeyword) module.switch = true
+      else return `\`${name}\` is not a module's \`name\` (a string), \`parts\` (an array of strings), \`always\` (true or false) or \`switch\` (true or left out)`
     }
     if (module.name === undefined || module.parts === undefined || module.always === undefined) return '`name`, `parts` and `always` are required'
     modules.push(module as ModuleManifest)
@@ -247,6 +213,8 @@ export function parseModules(source: string): ModuleManifest[] | string {
 /**
  * Every way the code and the map break the module list, as readable lines, sorted (none is ever accepted):
  * - every part but the kernel and the entry points is in exactly one module, and a module lists only such parts;
+ * - an always-on module has no switch (`switch: true`), so no row in `module_switches` is ever read for it (the kernel's
+ *   `isSwitchableModule` refuses it) and no part of it declares `optional` (`parseManifest` refuses that);
  * - an always-on module needs a switched one (a part's `feature.ts` lists a part of it in `needs`) only where
  *   `exceptions` names the pair with a reason, and every pair `exceptions` names is still needed (the list only shrinks).
  * Which imports a part may make is the feature manifests' check (`featureFindings`): a module enters another only
@@ -263,6 +231,7 @@ export function moduleFindings(graph: Graph, read: (file: string) => string, par
     if (names.has(module.name)) found.add(`${MODULE_LIST}: the module "${module.name}" is listed twice`)
     names.add(module.name)
     if (!module.parts.length) found.add(`${MODULE_LIST}: the module "${module.name}" has no parts`)
+    if (module.always && module.switch) found.add(`${MODULE_LIST}: the module "${module.name}" is always on, so it has no switch (take out \`switch: true\`, or make it \`always: false\`)`)
     for (const part of module.parts) {
       if (!hasManifest(part, parts)) found.add(`${MODULE_LIST}: the module "${module.name}" lists "${part}", which is no part of a module (the kernel and the entry points are in none)`)
       else if (moduleOf.has(part)) found.add(`${MODULE_LIST}: "${part}" is in two modules, "${moduleOf.get(part)!.name}" and "${module.name}"`)

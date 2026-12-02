@@ -120,7 +120,7 @@ const inboxCounts = ref<Record<string, number>>({})
  */
 const nav = computed(() => buildAdminNav({
   core: coreEntries,
-  offFeatures: usePluginSwitch().offFeatures.value,
+  offModules: usePluginSwitch().offModules.value,
   collectionGroups: useCollections().groups,
   pluginSidebar: pluginSidebar.value,
   catalog: configurable.value,

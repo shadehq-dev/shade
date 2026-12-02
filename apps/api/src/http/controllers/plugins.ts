@@ -1,7 +1,7 @@
 import { forPlugin, bindRequestMember, bindRequestAccount, capabilityActive, forbidden, isAccountsOn, realtimeChannel, readPluginSettings, notFound, pluginActor, resolveAccountSession, unauthorized, accountRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
 import { jsonOf, jsonOrNothing, sendsJson } from '../input.ts'
-import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, REALTIME_TOPIC, matchPluginRoute, routeAuthKind, routeAccountAbility, abilityRef, ACCOUNT_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginAccount } from '@shadestack/core/plugins'
+import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isModuleOn, isPluginOn, REALTIME_TOPIC, matchPluginRoute, routeAuthKind, routeAccountAbility, abilityRef, ACCOUNT_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginAccount } from '@shadestack/core/plugins'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { Config } from '../../config.ts'
 import { bodyLimit } from 'hono/body-limit'
@@ -55,7 +55,7 @@ export function pluginBodyLimit(config: Config): MiddlewareHandler<AppEnv> {
  * declared `cache` on a 200 answer that sets no cookie, `no-store` on everything else, and the SVG policy on an SVG.
  * A realtime route (decision 0014 point 11) asked for `text/event-stream` runs as any call, then streams its answer's
  * topic's updates instead of the answer (http/realtime.ts); while its plugin's optional `realtime` capability is off, or an admin
- * has the realtime feature switched off (decision 0003 point 20.5), it answers as usual, and the page's repeat asks again instead.
+ * has the realtime module switched off (decision 0003 point 20.5), it answers as usual, and the page's repeat asks again instead.
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/account') {
   return async (c: Context<AppEnv>): Promise<Response> => {
@@ -211,7 +211,7 @@ async function runRoute(c: Context<AppEnv>, call: RouteCall): Promise<Response> 
   // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's);
   // a page asking a realtime route for its updates listens instead (an untrusted plugin's routes answer a Response), unless
   // that Response is a refusal: it is passed on, with no stream (security review S8).
-  const listening = route.realtime && wantsRealtimeUpdates(c) && isFeatureOn('realtime') && (!(result instanceof Response) || result.ok)
+  const listening = route.realtime && wantsRealtimeUpdates(c) && isModuleOn('realtime') && (!(result instanceof Response) || result.ok)
   if (result instanceof Response && !listening) return new Response(result.body, result)
   // A route that says what it answers sends only what fits (decision 0015): pages keep the answer as that type.
   const answer = route.answer && !(result instanceof Response) ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null

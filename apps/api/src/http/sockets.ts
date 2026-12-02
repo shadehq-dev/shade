@@ -4,7 +4,7 @@ import type { Duplex } from 'node:stream'
 import { WebSocketServer, type RawData, type WebSocket } from 'ws'
 import type { Hono } from 'hono'
 import { bindRequestAccount, capabilityActive, forPlugin, isShadeError, isAccountsOn, log, metrics, pluginActor, resolveAccountSession, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, accountRolesFor, type SocketConnection } from '@shadestack/core/services'
-import { installedPlugins, isFeatureOn, isPluginOn, type PluginAccount } from '@shadestack/core/plugins'
+import { installedPlugins, isModuleOn, isPluginOn, type PluginAccount } from '@shadestack/core/plugins'
 import type { Runtime } from '../bootstrap/runtime.ts'
 import { baseContext } from './context.ts'
 import { requireAccountAbility } from './controllers/plugins.ts'
@@ -202,7 +202,7 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
     async function recheck(): Promise<void> {
       if (closedWith !== null) return
       const declared = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities
-      if (!isPluginOn(plugin) || !isFeatureOn('realtime')) return end(SOCKET_CLOSE.off)
+      if (!isPluginOn(plugin) || !isModuleOn('realtime')) return end(SOCKET_CLOSE.off)
       if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'realtime')) return end(SOCKET_CLOSE.off)
       if (!account) return
       if (declared?.accounts?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'accounts')) return end(SOCKET_CLOSE.off)

@@ -17,10 +17,10 @@ export interface NavCollection {
 
 /** Everything the admin's navigation is built from: what is installed, what is on, and what the team member may do. */
 export interface AdminNavInput {
-  /** Core features' entries (`admin/nav.ts`, gathered by modules/shade-features.ts). */
+  /** Core features' entries (`admin/nav.ts`, gathered by modules/shade-modules.ts). */
   core: readonly AdminNavEntry[]
   /** Core features an admin switched off: their entries are gone (decision 0003 point 20.5). */
-  offFeatures: readonly string[]
+  offModules: readonly string[]
   /** Collections grouped by their `admin.group`, the ungrouped ones under one name (useCollections). */
   collectionGroups: readonly { label: string, collections: readonly NavCollection[] }[]
   /** Plugins' sidebar entries (usePluginContributions). */
@@ -193,7 +193,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const badge = (to: string) => (input.badges[to] ? { badge: String(input.badges[to]) } : {})
   const label = (text: string): NavigationMenuItem => ({ label: text, type: 'label' })
 
-  const core = input.core.filter(entry => !entry.feature || !input.offFeatures.includes(entry.feature)).sort((a, b) => a.order - b.order)
+  const core = input.core.filter(entry => !entry.feature || !input.offModules.includes(entry.feature)).sort((a, b) => a.order - b.order)
   const coreLink = (entry: AdminNavEntry): SidebarLink => ({
     label: t(entry.label),
     icon: entry.icon,
@@ -251,7 +251,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const linksIn = (section: NavSection) => [...(section === 'content' ? arranged.content : []), ...collectionsIn(section), ...visible(inSidebar(inSection(section))), ...pluginEntriesIn(section)]
   // The Inbox is one row of its own, like Home (its name is the section's), with the total of what waits in every source this team member may see.
   const inbox: InboxSourceView[] = input.inboxSources
-    .filter(source => (!source.requires || input.can(source.requires as Action)) && !(source.feature && input.offFeatures.includes(source.feature)))
+    .filter(source => (!source.requires || input.can(source.requires as Action)) && !(source.feature && input.offModules.includes(source.feature)))
     .map(source => ({ ...source, name: textOf(source.label), waiting: input.inboxCounts[source.key] ?? 0 }))
   const total = inbox.reduce((sum, source) => sum + source.waiting, 0)
   const inboxRow: NavigationMenuItem[] = inbox.length
@@ -310,7 +310,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
         { label: t('contentDelivery.frontends.title'), icon: 'i-lucide-monitor-smartphone', to: '/settings#frontends' },
         { label: t('retention.title'), icon: 'i-lucide-calendar-clock', to: '/settings#retention' },
         ...(input.can('errors.read') ? [{ label: t('errors.alerts.settings.title'), icon: 'i-lucide-bell', to: '/settings#security-alerts' }] : []),
-        ...(input.can('features.manage') ? [{ label: t('settings.features.title'), icon: 'i-lucide-toggle-right', to: '/settings#features' }] : []),
+        ...(input.can('features.manage') ? [{ label: t('settings.modules.title'), icon: 'i-lucide-toggle-right', to: '/settings#modules' }] : []),
         ...(input.can('maintenance.manage') ? [{ label: t('settings.maintenance.title'), icon: 'i-lucide-construction', to: '/settings#maintenance' }] : []),
         { label: t('limits.title'), icon: 'i-lucide-gauge', to: '/settings#usage' }
       ]
@@ -346,7 +346,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const create = [
     ...creatable.map(collection => ({ label: t('app.search.newEntry', { name: collection.labels.singular ?? collection.labels.plural }), icon: collection.admin?.icon ?? 'i-lucide-plus', to: `/collections/${collection.slug}/new` })),
     ...(input.can('team.manage') ? [{ label: t('app.search.newTeamMember'), icon: 'i-lucide-user-plus', to: '/team?new=1' }] : []),
-    ...(input.can('media.upload') && !input.offFeatures.includes('media') ? [{ label: t('app.search.uploadMedia'), icon: 'i-lucide-upload', to: '/media' }] : [])
+    ...(input.can('media.upload') && !input.offModules.includes('media') ? [{ label: t('app.search.uploadMedia'), icon: 'i-lucide-upload', to: '/media' }] : [])
   ]
   const search: CommandPaletteGroup[] = [
     { id: 'work', label: t('app.nav.content'), items: searchItems([...flat(worked), ...trash, ...visible(core.filter(entry => entry.section && entry.inSidebar === false).map(coreLink))]) },

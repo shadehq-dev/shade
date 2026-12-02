@@ -10,7 +10,7 @@ const { nameOf, reload: reloadLanguages } = useLanguages()
 useSeoMeta({ title: () => t('settings.settings.title') })
 
 const can = useCan()
-const { offFeatures } = usePluginSwitch()
+const { offModules } = usePluginSwitch()
 const readonly = computed(() => !can('settings.update'))
 const toast = useToast()
 const form = useTemplateRef('form')
@@ -329,10 +329,10 @@ async function reloadCard(card: Card) {
         <BackupSettings v-if="can('errors.read')" id="backups" class="scroll-mt-4" />
         <!-- The whole instance as one readable .tar, beside the backup (decision 0007 point 11); admins only. -->
         <InstanceExportCard v-if="can('instance.export')" id="export" class="scroll-mt-4" />
-        <!-- Saved on its own: which optional features are on (decision 0003 point 20.5); admins only. -->
-        <FeatureSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
+        <!-- Saved on its own: which switchable modules are on (decision 0003 point 20.5); admins only. -->
+        <ModuleSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
         <!-- Building the search index again (decision 0008 point 12.4); admins only, while search is on. -->
-        <SearchIndexCard v-if="can('settings.update') && !offFeatures.includes('search')" id="search-index" class="scroll-mt-4" />
+        <SearchIndexCard v-if="can('settings.update') && !offModules.includes('search')" id="search-index" class="scroll-mt-4" />
         <!-- The background data migrations, with Pause, Resume and Retry (decision 0004 point 6.1); admins only. -->
         <DataMigrationsCard v-if="can('features.manage')" id="data-migrations" class="scroll-mt-4" />
         <!-- The update preview from a release file and the update history (decision 0004 point 6); admins only. -->

@@ -82,7 +82,7 @@ export const CORE_ACTIONS = [
   /** Switch plugins on and off, change their settings (decision 0011). */
   'plugins.manage',
   /**
-   * Switch the optional core features (data sources, webhooks, realtime updates, notify, files) on
+   * Switch the switchable modules (data sources, webhooks, realtime updates, notify, files) on
    * and off (decision 0003 point 20.5). Admins only, never a custom role's, a plugin's or MCP's.
    */
   'features.manage',
