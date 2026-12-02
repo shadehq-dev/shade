@@ -586,7 +586,7 @@ export type Decision = { allowed: true } | { allowed: false, reason: Refusal, cl
 const ALLOWED: Decision = { allowed: true }
 
 /** The holders an actor counts as for the ceilings: one, and a token also as its member's role. */
-function holdersOf(actor: DecidingActor): Holder[] {
+export function holdersOf(actor: DecidingActor): Holder[] {
   if (actor.role === 'system' || actor.role === 'plugin' || actor.role === 'program') return [actor.role]
   const role: Holder = actor.role === 'admin' ? 'admin' : actor.role === 'ai' ? 'ai' : 'member'
   return actor.token ? ['token', role] : [role]
