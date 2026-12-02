@@ -89,7 +89,7 @@ It changes the shape only: the stack, the container roles and the features stay.
       the catalogue also reads it from there. A list only adds revocations, and trust never waits on a fetch. A
       revoked package is left out at the next start, as when its key is removed.
    5. A release key is revoked only by the other one: the backup revokes the main key, and the main key can never
-      revoke the backup, so a leaked main key cannot lock instances out of the way back.
+      revoke the backup, so a leaked main key cannot take away the way back.
    6. "Trusted" and "untrusted" stay the words for how code runs ([0011](0011-trusted-and-untrusted-plugins.md)
       point 1); "official" names who signed, on the install screen and the Plugins screen.
 7. **Programs are a third case, not a trust level.** The client's programs ([0006](0006-programs-and-shade-desk.md)
