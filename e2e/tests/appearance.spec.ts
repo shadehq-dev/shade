@@ -98,3 +98,24 @@ test('the Rail theme collapses the sidebar until the member chooses, and then th
   await expect(sidebar).toHaveAttribute('data-collapsed', 'false')
   await context.close()
 })
+
+test('a sidebar choice stored by another member, or a cookie left by it, does not decide this member\'s start', async ({ browser, request }) => {
+  const first = await memberPage(browser, request, 'editor')
+  await first.page.setViewportSize({ width: 1280, height: 720 })
+  await first.page.goto('/')
+  await first.page.getByTestId('sidebar-collapse').click()
+  await expect(first.page.locator('#dashboard-sidebar-default')).toHaveAttribute('data-collapsed', 'true')
+  await first.context.close()
+
+  // Another member, a theme without the rail, and a collapsed cookie left behind: it starts expanded and stores nothing.
+  const second = await memberPage(browser, request, 'editor')
+  const { page } = second
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.context().addCookies([{ name: 'dashboard-sidebar-default', value: encodeURIComponent(JSON.stringify({ size: 15, collapsed: true })), url: new URL(page.url()).origin }])
+  await page.goto('/')
+  await expect(page.locator('#dashboard-sidebar-default')).toHaveAttribute('data-collapsed', 'false')
+  await page.reload()
+  await expect(page.locator('#dashboard-sidebar-default')).toHaveAttribute('data-collapsed', 'false')
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('shade:sidebar-chosen:')))).toEqual([])
+  await second.context.close()
+})

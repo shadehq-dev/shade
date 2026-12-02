@@ -15,10 +15,9 @@ const appearance = useAppearance()
 await appearance.load().catch(() => null)
 const themeAttribute = (name: string) => computed(() => appearance.properties.value?.attributes[name])
 
-// The sidebar's state at the start: the member's own choice (kept per browser and member, set only by collapsing or
-// expanding it, as the colour mode's is) else the theme's (Rail collapses it). The dashboard group keeps its own copy in
-// a cookie, which would make the theme's choice the member's after one load, so it is set to this state before the
-// sidebar reads it.
+// The sidebar's state: the member's own choice (kept per browser and member, set only by collapsing or expanding it,
+// as the colour mode's is) else the theme's (Rail collapses it). The dashboard group does not keep a copy of its own
+// (`persistent` off): a cookie from an earlier theme or another member would otherwise decide the start.
 const { teamMember } = useSession()
 const sidebarChoiceKey = `shade:sidebar-chosen:${teamMember.value?.id ?? ''}`
 const sidebarChoice = (() => {
@@ -29,11 +28,9 @@ const sidebarChoice = (() => {
   }
 })()
 const railed = ref(sidebarChoice ? sidebarChoice === 'collapsed' : appearance.properties.value?.attributes['data-sidebar'] === 'rail')
-const sidebarCookie = useCookie<{ size: number, collapsed: boolean } | null>('dashboard-sidebar-default')
-sidebarCookie.value = { size: 15, ...sidebarCookie.value, collapsed: railed.value }
 let sidebarAppliedState = railed.value
 watch(railed, (collapsed) => {
-  // The sidebar reading its own cookie at the start is the state set above; anything else is the member's doing.
+  // The start state is not a choice; anything after it is the member's doing.
   if (collapsed === sidebarAppliedState) return
   sidebarAppliedState = collapsed
   try {
@@ -335,7 +332,7 @@ const railLinks = computed(() => workLinks.value.map((item) => {
 <template>
   <!-- The window is the ground; the screen's content (the `main` below) is one sheet on it. On a phone there is no ground:
        the sheet fills the screen. -->
-  <UDashboardGroup unit="rem" class="bg-default lg:bg-(--shade-ground)">
+  <UDashboardGroup unit="rem" :persistent="false" class="bg-default lg:bg-(--shade-ground)">
     <!-- First on every screen: the keyboard past the sidebar, to the content (WCAG 2.4.1). Shown when it has focus. -->
     <a
       href="#main"

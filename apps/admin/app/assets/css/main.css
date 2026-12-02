@@ -89,16 +89,6 @@ html[data-cards='outlined'] .shade-card {
   border-color: var(--ui-border-accented);
 }
 
-/* Table headers are in the label style (mono, uppercase, spaced, muted) unless the theme asks for sans labels. */
-html:not([data-labels='sans']) [data-slot='th'] {
-  color: var(--ui-text-muted);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 /* Mono labels: a form field's label (`shade-field-label`, set on UFormField in the app config) and numbers. */
 html[data-labels='mono'] .shade-field-label {
   font-family: var(--font-mono);

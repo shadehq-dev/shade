@@ -736,6 +736,7 @@ What [Appearance](https://docs.shadehq.dev/guide/people-and-security/appearance)
   between things (`--shade-space`), never the size of a button or field. Cards carry the class `shade-card` (card app
   config). The sidebar's start state in `layouts/default.vue` is the member's own choice (localStorage `shade:sidebar-chosen:<id>`, set only by collapsing or expanding it)
   else the theme's (Rail collapses it); the dashboard group's own cookie is set to that state before the sidebar reads it.
+- **Labels**: `data-labels` styles form field labels (the class `shade-field-label`, set on UFormField in the app config) and figures only; table headers are mono under every theme (app config).
 - **Errors**: a contrast failure comes back as an issue on `theme.accent` (ground failures too, as the screen has no
   ground field); the screen shows it on the accent field, and the same check runs in the browser as the colour is typed.
 - **Tests**: `test/features/team/shared/appearance.test.ts` (contrast, presets, precedence); `e2e/tests/appearance.spec.ts`
