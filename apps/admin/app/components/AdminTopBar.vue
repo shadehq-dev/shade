@@ -108,7 +108,7 @@ const PHONE_TARGETS = 'max-sm:[&_:is(button,a)]:min-h-11 max-sm:[&_:is(button,a)
         :aria-busy="pins.busy.value"
         :aria-pressed="pinned"
         :aria-label="t('app.pins.pin', { page: pinPage.label })"
-        :title="t(pinned ? 'app.pins.unpin' : 'app.pins.pin', { page: pinPage.label })"
+        :title="t('app.pins.pin', { page: pinPage.label })"
         data-testid="top-bar-pin"
         @click="togglePin"
       />

@@ -500,7 +500,6 @@
     },
     "pins": {
       "pin": "Pin {page}",
-      "unpin": "Unpin {page}",
       "pinned": "{page} is pinned under the Inbox.",
       "unpinned": "{page} is no longer pinned.",
       "full": "You can pin up to {count} pages. Unpin one first.",
