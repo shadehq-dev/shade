@@ -322,7 +322,7 @@ for (const make of queueMakers) await queueCases(make)
 if (process.env.ONLY === 'queue') {
   const file = `${OUT}/micro-${label}.json`
   const earlier = JSON.parse(readFileSync(file, 'utf8'))
-  writeFileSync(file, JSON.stringify({ ...earlier, queue: result.queue }, null, 2))
+  writeFileSync(file, JSON.stringify({ ...earlier, queue: result.queue, commit: result.commit }, null, 2))
   log('done')
   process.exit(0)
 }
