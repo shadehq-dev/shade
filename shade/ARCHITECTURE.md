@@ -39,7 +39,11 @@ architecture test reads statically, like `feature.ts`).
   loader and the manifest's core parts, the vault, and the ports (leases, queue, messages, counters, cache, files,
   rebuild, mail, thread tasks) as interfaces only. Beside the plugin loader, the parts that run background work:
   `Scheduler` (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and
-  `QueueConsumer` (`kernel/queue/consumer.ts`). Thread tasks (`ThreadTasks`, `ctx.threadTasks`, `runThreadTask`) run
+  `QueueConsumer` (`kernel/queue/consumer.ts`), with the jobs it runs: core's queues, the outbox and its relay and
+  plugins' jobs (`kernel/queue/`), and the data-migration runner (`kernel/upgrades/data-migration-runner.ts`); their
+  screens and admin actions are the `operations` module's (`features/queue`, `features/data-migrations`). Where the
+  kernel needs a module's answer it asks a port the module sets, such as the room check before a plugin's job
+  (`RoomCheck`, set by limits). Thread tasks (`ThreadTasks`, `ctx.threadTasks`, `runThreadTask`) run
   trusted plugins' code in a worker thread with a budget, made by the API (`apps/api/src/threads/task-threads.ts`);
   they replaced the thread checks. The kernel imports no module.
 - **The runtime library**: the kernel's files every module may use and that load only each other, such as `errors.ts`,
@@ -47,8 +51,8 @@ architecture test reads statically, like `feature.ts`).
   imports and the plugin SDK's paths.
 - **The modules**: `shade/exports/modules.ts` lists each module, its parts and whether it is always on or switched;
   `content`, for one, holds entries, fields, paths and the other content parts, and `business` the business parts.
-  The parts bound for the kernel (`queue`, `data-migrations`, `health`, `providers`, `events`) are always-on modules of
-  their own until they move. Switched means switchable per instance in the target shape; today's switch still covers
+  The parts bound for the kernel (`health`, `providers`, `events`) are always-on modules of their own until they move;
+  the jobs (`queue`, `data-migrations`) moved on 2 December 2026. Switched means switchable per instance in the target shape; today's switch still covers
   only the switchable modules (`features/settings/README.md`, "Module switch").
 - **Always on needing switched**: `ALWAYS_NEEDS_SWITCHED` in `map.ts` lists each pair with its reason, such as
   backups → files. A switched module stays loaded while off, so these are safe; each is inverted when its modules are
@@ -132,7 +136,11 @@ is replaced by `SHADE_API_URL` and `SHADE_ADMIN_URL`. The other names: **manifes
 the **team** (was "editors"), **users** (was "visitor accounts", since renamed accounts, below), **container role** in
 full. On 2 December 2026 the layers (kernel, foundation, business, content, content-delivery, management, entry) gave
 way to the kernel, its runtime library and the modules (decision 0019 point 1): the map's `LAYERS` and each part's
-`layer` and `uses` are gone, and what a part may use is its `feature.ts` needs.
+`layer` and `uses` are gone, and what a part may use is its `feature.ts` needs. The same day the jobs moved into the
+kernel (decision 0019 point 1.1), with no name changed: `features/queue/server/{queue.sql,queue,plugin-jobs}.ts` →
+`kernel/queue/`, `features/data-migrations/server/data-migrations.sql.ts` → `kernel/upgrades/`, its `tasks.ts` →
+`kernel/upgrades/data-migration-runner.ts`; the modules `queue` and `data-migrations` left the module list, and their
+parts (the screens and admin actions) joined `operations`.
 
 ### The naming pull requests
 

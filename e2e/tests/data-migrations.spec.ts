@@ -8,7 +8,7 @@ import { expectAccessible } from '../a11y.ts'
  * shows its error, and goes through once an admin retries it, which also takes it off the features that need attention.
  * The plugin is switched off again at the end, so the instance's other tests never see its tasks run. What the API
  * answers (a retry's new state, 409 on pausing a task that isn't running, the feature's health) is proven on Postgres
- * (`shade/test/features/data-migrations/server/tasks.test.ts`).
+ * (`shade/test/kernel/upgrades/data-migration-runner.test.ts`).
  */
 test('shows each background task\'s progress, pauses and resumes one, and retries a failed one', async ({ page }) => {
   await page.goto('/settings#data-migrations')

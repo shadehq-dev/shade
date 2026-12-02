@@ -8,7 +8,7 @@ import { registerModules, setModuleSwitch } from '../../../../kernel/module-swit
 import { log } from '../../../../kernel/log.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { defineEvent, DELIVERY_RETRIES, emitEvent, listFailedEventDeliveries, resendFailedEventDelivery, subscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { setLimits } from '../../../../features/limits/server/index.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
 

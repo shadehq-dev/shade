@@ -7,7 +7,7 @@ import type { RebuildTrigger } from '../../../../kernel/ports.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { loadEntryProbe, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 

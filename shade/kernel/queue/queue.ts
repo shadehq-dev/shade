@@ -1,15 +1,15 @@
-import { openBreakerIn } from '../../../kernel/breaker.ts'
-import { createRegistry } from '../../../kernel/registry.ts'
+import { openBreakerIn } from '../breaker.ts'
+import { createRegistry } from '../registry.ts'
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context.ts'
-import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../../../kernel/log-context.ts'
-import { currentTraceParent, span } from '../../../kernel/trace.ts'
-import { announce } from '../../../kernel/coordination/follow.ts'
-import { isPartOn } from '../../../kernel/module-switch.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { QueueHandBack, type ConsumedQueue, type QueueSettings } from '../../../kernel/queue/consumer.ts'
-import type { QueuedJob, WorkQueue } from '../../../kernel/ports.ts'
+import type { ServiceContext } from '../context.ts'
+import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../log-context.ts'
+import { currentTraceParent, span } from '../trace.ts'
+import { announce } from '../coordination/follow.ts'
+import { isPartOn } from '../module-switch.ts'
+import { isPluginOn } from '../plugins/switch.ts'
+import type { DbOrTx } from '../db/index.ts'
+import { QueueHandBack, type ConsumedQueue, type QueueSettings } from './consumer.ts'
+import type { QueuedJob, WorkQueue } from '../ports.ts'
 import { queueOutbox } from './queue.sql.ts'
 
 /*
@@ -31,7 +31,7 @@ import { queueOutbox } from './queue.sql.ts'
  *   queues defined in this process; a plugin's jobs go when it is uninstalled (`plugin-jobs.ts`).
  * - The kernel's `QueueConsumer` runs them; each try first checks that the job's row still waits (`stillWaiting`). A job
  *   done or given up is marked finished with its data cleared (`settleJob`), and kept for its retention period, 7 days
- *   by default (`kept-data.ts`).
+ *   by default (the retention kind `queue-jobs`, registered by the operations module: `features/queue/server/kept-data.ts`).
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
  * - A queue can belong to a core feature (`feature`, decision 0003 point 20.5). While an admin has it switched off, its jobs
  *   are neither sent nor claimed: they wait (never dropped) and run when the feature is on again.

@@ -17,7 +17,7 @@ import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type PluginTrust, type T
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { contractProblems } from '../../../kernel/upgrades/data-migrations.ts'
 import { pluginHasMigrated } from '../../../kernel/upgrades/migrations.ts'
-import { dataMigrationRecords } from '../../data-migrations/server/index.ts'
+import { dataMigrationRecords } from '../../../kernel/upgrades/data-migration-runner.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { changelogBetween } from '../shared/changelog.ts'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host.ts'

@@ -61,10 +61,10 @@ export const PARTS: Record<string, Part> = {
   'consent': feature('consent categories, the banner configurations and receipts'),
   // Core needs it itself (decision 0018): the API, jobs, plugins and sites report to it; alerts email admins.
   'errors': feature('the error log and security alerts'),
-  // Core's queues (decision 0013 point 15): jobs written with their change (the outbox) and run on the worker.
-  'queue': feature('the queues of core: the outbox, its relay and the definitions of the queues'),
-  // Background data migrations (decision 0004 point 6.1): core's and trusted plugins' work on stored data, a batch per job.
-  'data-migrations': feature('background data migrations: work on stored data done once on the worker, a batch at a time, with its progress'),
+  // Core's queues (decision 0013 point 15) are the kernel's (`kernel/queue/`); this part reports on them for an admin.
+  'queue': feature('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
+  // Background data migrations (decision 0004 point 6.1): the runner is the kernel's (`kernel/upgrades/`); this part shows and steers them.
+  'data-migrations': feature('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
   // One event bus (decision 0014): the catalogue of events, each written in its change's transaction.
   'events': feature('the event bus: the catalogue of events, emitting one in the transaction of its change, subscriptions and their delivery'),
   // Channels (decision 0013): the team's chats plugins' messages go to, drawn for each chat, on the queue.

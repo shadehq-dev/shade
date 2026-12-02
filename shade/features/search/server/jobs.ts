@@ -5,7 +5,7 @@ import { subscribe } from '../../events/server/index.ts'
 import { resolveModel, type Model } from '../../entries/server/index.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { recordError } from '../../errors/server/index.ts'
-import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../queue/server/index.ts'
+import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../../kernel/queue/queue.ts'
 import { indexEntry, needsRebuild, rebuildPage, siteLanguages } from './indexer.ts'
 
 /*

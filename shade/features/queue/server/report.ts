@@ -1,7 +1,6 @@
-import { and, desc, eq, gte, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { queueOutbox } from './queue.sql.ts'
+import { readOutbox } from '../../../kernel/queue/outbox.ts'
 
 /** One queue's jobs: those not finished, and those that finished since the report's start. */
 export interface QueueCounts {
@@ -58,33 +57,9 @@ export interface QueueReport {
  */
 export async function readQueueReport(ctx: ServiceContext, options: { since: Date, limit: number }): Promise<QueueReport> {
   assertCan(ctx.actor, 'errors.read')
-  const { since, limit } = options
-  const recent = gte(queueOutbox.finishedAt, since)
-  const [counts, pending, failed] = await Promise.all([
-    ctx.db.select({
-      queue: queueOutbox.queue,
-      waiting: sql<number>`count(*) filter (where ${queueOutbox.finishedAt} is null and ${queueOutbox.sentAt} is null)::int`,
-      inFlight: sql<number>`count(*) filter (where ${queueOutbox.finishedAt} is null and ${queueOutbox.sentAt} is not null)::int`,
-      failed: sql<number>`count(*) filter (where ${queueOutbox.outcome} = 'gave-up')::int`,
-      finished: sql<number>`count(*) filter (where ${queueOutbox.outcome} = 'done')::int`,
-      cancelled: sql<number>`count(*) filter (where ${queueOutbox.outcome} = 'cancelled')::int`
-    }).from(queueOutbox)
-      .where(or(isNull(queueOutbox.finishedAt), recent))
-      .groupBy(queueOutbox.queue)
-      .orderBy(queueOutbox.queue),
-    ctx.db.select({ id: queueOutbox.id, queue: queueOutbox.queue, createdAt: queueOutbox.createdAt, runAt: queueOutbox.runAt, sentAt: queueOutbox.sentAt })
-      .from(queueOutbox)
-      .where(isNull(queueOutbox.finishedAt))
-      .orderBy(desc(queueOutbox.createdAt))
-      .limit(limit),
-    ctx.db.select({ id: queueOutbox.id, queue: queueOutbox.queue, attempts: queueOutbox.attempts, error: queueOutbox.error, finishedAt: queueOutbox.finishedAt, eventId: queueOutbox.eventId })
-      .from(queueOutbox)
-      .where(and(eq(queueOutbox.outcome, 'gave-up'), recent, isNotNull(queueOutbox.finishedAt)))
-      .orderBy(desc(queueOutbox.finishedAt))
-      .limit(limit)
-  ])
+  const { counts, pending, failed } = await readOutbox(ctx.db, options)
   return {
-    since: since.toISOString(),
+    since: options.since.toISOString(),
     queues: counts,
     pending: pending.map(job => ({ id: job.id, queue: job.queue, createdAt: job.createdAt.toISOString(), runAt: job.runAt.toISOString(), sentAt: job.sentAt?.toISOString() ?? null })),
     failed: failed.map(job => ({ id: job.id, queue: job.queue, attempts: job.attempts ?? 0, error: job.error, failedAt: job.finishedAt!.toISOString(), runAgain: job.eventId !== null }))

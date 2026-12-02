@@ -43,7 +43,7 @@ Why, and the rules: decision [0004 point 15](../../../docs/decisions/0004-an-ins
   it, under the lock, and deletes and refuses a sign-up past the limit before its email goes),
   `features/email/server/email.ts` (over the day: logged `limited`, not sent; `LIMIT_EXEMPT`, core's own sources `alerts`,
   `test`, `invitation`, `password-reset`, `email-change`, `accounts`, `backups` and `plugins` (the approval mail, never
-  a plugin's own), and mail with a link always go; a planned `notify` ends `skipped` with `limited`), `features/queue/server/plugin-jobs.ts` (a plugin's `enqueueJob`).
+  a plugin's own), and mail with a link always go; a planned `notify` ends `skipped` with `limited`), `kernel/queue/plugin-jobs.ts` (a plugin's `enqueueJob`, through the room check port `RoomCheck` this part sets with `setRoomCheck`).
 - `apps/api`: `config.ts` (`SHADE_LIMIT_STORAGE_MB`, `SHADE_LIMIT_DATABASE_MB`, `SHADE_LIMIT_ENTRIES`,
   `SHADE_LIMIT_TEAM_MEMBERS`, `SHADE_LIMIT_ACCOUNTS`, `SHADE_LIMIT_EMAILS_PER_DAY`, `SHADE_LIMIT_QUEUED_JOBS`,
   `SHADE_LIMIT_API_REQUESTS_PER_MONTH`: a whole number from 1, or empty for none), `server.ts` (`setLimits`), `http/middleware/usage.ts` (`countRequests` on

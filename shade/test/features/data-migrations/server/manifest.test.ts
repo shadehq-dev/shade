@@ -8,9 +8,10 @@ import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/defin
 import { setUntrustedPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { dataMigrationIds, queueDataMigrations } from '../../../../features/data-migrations/server/index.ts'
+import { queueDataMigrations } from '../../../../kernel/upgrades/data-migration-runner.ts'
+import { dataMigrationIds } from '../../../../kernel/upgrades/data-migrations.ts'
 import '../../../../features/data-migrations/server/manifest.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fixtures/data-migrations.ts'
 
 /*

@@ -61,7 +61,7 @@ export async function benchDatabase(server: string, name: string): Promise<{ url
 
 export const SCHEMA = `
 create table orders (id uuid primary key default gen_random_uuid(), total int not null, created_at timestamptz not null default now());
--- The product's outbox, cut to the columns the queue's life touches (shade/features/queue/server/queue.sql.ts).
+-- The product's outbox, cut to the columns the queue's life touches (shade/kernel/queue/queue.sql.ts).
 create table queue_outbox (
   id uuid primary key default gen_random_uuid(), queue text not null, payload jsonb not null,
   created_at timestamptz not null default now(), run_at timestamptz not null default now(),
@@ -112,7 +112,7 @@ export function valkeyQueue(ports: RedisPorts): Queue {
 /**
  * The queue as SHADE runs it now: a row in the outbox with the change (one transaction), a relay that marks a batch sent
  * (`for update skip locked`) and adds each to Valkey, a consumer that claims, records the job finished in the outbox and
- * acks (`features/queue/server/queue.ts`: `relayBatch`, `finish`).
+ * acks (`kernel/queue/queue.ts`: `relayBatch`, `finish`).
  */
 export function outboxQueue(sql: Sql, ports: RedisPorts): Queue {
   const { queue, messages } = ports.ports

@@ -11,7 +11,7 @@ import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createEntry, deleteEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
 import { emit, PLUGIN_SUBSCRIPTION_MAX, subscribersOf } from '../../../../features/events/server/index.ts'
 import { activeCapabilityParams } from '../../../../features/plugin-manager/server/capabilities.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 

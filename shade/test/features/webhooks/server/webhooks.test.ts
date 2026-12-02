@@ -22,7 +22,7 @@ import type { OutboundRequest } from '../../../../kernel/outbound.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { findPersonalData, erasePersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { emit } from '../../../../features/events/server/index.ts'
-import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
 import {
   createWebhookEndpoint,

@@ -1,16 +1,16 @@
 import { and, count, eq, gte, isNull, like } from 'drizzle-orm'
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
-import { afterCommit, asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { forbidden, notFound } from '../../../kernel/errors.ts'
-import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
-import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
-import { span } from '../../../kernel/trace.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
-import { QueueHandBack } from '../../../kernel/queue/consumer.ts'
+import { registerPluginOwnedData } from '../plugins/owned-data.ts'
+import { afterCommit, asPlugin, pluginOfContext, type ServiceContext } from '../context.ts'
+import type { DbOrTx } from '../db/index.ts'
+import { forbidden, notFound } from '../errors.ts'
+import { requireCapability } from '../plugins/capabilities/index.ts'
+import type { ShadePlugin } from '../plugins/define.ts'
+import { span } from '../trace.ts'
+import { isPluginOn } from '../plugins/switch.ts'
+import { QueueHandBack } from './consumer.ts'
 import { announceJobs, cancelJob, defineQueue, enqueue, unregisterQueue, type EnqueueOptions } from './queue.ts'
 import { queueOutbox } from './queue.sql.ts'
-import { assertRoom } from '../../limits/server/index.ts'
+import type { RoomCheck } from '../ports.ts'
 
 /*
  * Plugins' jobs (decision 0007 point 8.4): a trusted plugin declares its kinds of job in its manifest (`jobs`, each
@@ -38,6 +38,14 @@ interface PluginQueueParams {
   backoffMs: number
   concurrency: number
   timeoutMs?: number
+}
+
+/** The usage limits' check before a plugin's new job (the `queued-jobs` limit), set by the limits part (`setRoomCheck`). */
+let roomCheck: RoomCheck | null = null
+
+/** Sets the check `enqueueJob` asks before it writes a plugin's job: the limits part's, at its import. */
+export function setRoomCheck(check: RoomCheck | null): void {
+  roomCheck = check
 }
 
 /** How long a job of a plugin that is off waits before it is looked at again. */
@@ -115,7 +123,9 @@ export async function enqueueJob<T>(ctx: ServiceContext, name: string, data: T, 
   const queue = await ownJob(ctx, name)
   await span('ctx.queue enqueue', { plugin: pluginOfContext(ctx) ?? undefined, job: name }, async () => {
     // The instance's queued-jobs limit (decision 0004 point 15): a plugin's new job is refused; core's own work and jobs already waiting go on.
-    await assertRoom(ctx.db, 'queued-jobs')
+    // Deny by default: without the limits' check (`setRoomCheck`), a plugin's job is refused, never let through.
+    if (!roomCheck) throw new Error('No room check is installed, so a plugin\'s job can\'t be counted against the queued-jobs limit: load the limits part (shade/exports/core)')
+    await roomCheck(ctx.db, 'queued-jobs')
     await enqueue(ctx.db, queue as never, data, options)
     await afterCommit(ctx, () => announceJobs(ctx))
   })
