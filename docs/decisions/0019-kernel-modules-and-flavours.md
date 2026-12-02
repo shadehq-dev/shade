@@ -1,21 +1,22 @@
 # 0019 — A small kernel, first-party modules and flavours
 
-**Status: Proposed** (2 December 2026). Nothing of it is built. It would amend [0001](0001-what-shade-is.md) points 3
-and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12 and 19; [0003](0003-the-code-and-the-api.md) points 3,
-5, 8 and 20; [0004](0004-an-instance.md) points 1, 3, 4, 10 and 12; [0005](0005-releases-docs-and-the-native-flake.md)
-point 1; [0006](0006-programs-and-shade-desk.md) points 2.4 and 2.6; [0007](0007-postgres-and-redis.md) points 2, 3 and
-5; [0008](0008-content.md) points 1 and 9; [0009](0009-signing-in.md) point 22; [0010](0010-permissions.md) points 1, 6
-and 7; [0011](0011-trusted-and-untrusted-plugins.md) points 1, 5 and 10;
+**Status: Accepted** (2 December 2026, Dimitri). Nothing of it is built yet; it is built in steps (point 14). It amends
+[0001](0001-what-shade-is.md) points 3 and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12 and 19;
+[0003](0003-the-code-and-the-api.md) points 3, 5, 8 and 20; [0004](0004-an-instance.md) points 1, 3, 4, 10 and 12 and
+its programs threat row; [0005](0005-releases-docs-and-the-native-flake.md) point 1;
+[0006](0006-programs-and-shade-desk.md) points 2.4 and 2.6; [0007](0007-postgres-and-redis.md) points 2, 3 and 5;
+[0008](0008-content.md) points 1 and 9; [0009](0009-signing-in.md) point 22; [0010](0010-permissions.md) points 1, 6 and
+7; [0011](0011-trusted-and-untrusted-plugins.md) points 1, 5 and 10;
 [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 2, 4 and 22;
 [0013](0013-capabilities-shade-gives-plugins.md) points 12, 16, 17 and 21; [0014](0014-one-event-bus-and-realtime.md)
-points 4, 5 and 7; and [0018](0018-errors-alerts-and-security-testing.md) point 6. It would replace the shapes of the
-one permission model and the one event bus where they differ from points 1, 8 and 9 below. The trust refactor of
+points 4, 5 and 7; and [0018](0018-errors-alerts-and-security-testing.md) point 6. It replaces the shapes of the one
+permission model and the one event bus where they differ from points 1, 8 and 9 below. The trust refactor of
 [0002](0002-what-belongs-in-core.md) point 7 stays, for the operator's own plugins; that point only gains the official
 signer beside it (point 6). Each amendment is made in the pull request that builds it, not before. The plan is
 shade-workspace `plans/restructure-kernel-modules-flavours-2026-12-01.md`; the audit that maps every part of SHADE to
-its module and flavour, with the evaluation's performance items and gaps, the measured baseline and the open questions,
-is shade-workspace `plans/restructure-audit-2026-12-02.md`, kept there because the baseline is internal. Changes:
-[history](history/0019.md).
+its module and flavour, with the evaluation's performance items and gaps, the measured baseline and Dimitri's answers to
+its questions, is shade-workspace `plans/restructure-audit-2026-12-02.md`, kept there because the baseline is internal.
+Changes: [history](history/0019.md).
 
 ## Context
 SHADE is cut in horizontal layers today ([0003](0003-the-code-and-the-api.md) point 5: kernel, foundation, business,
@@ -25,10 +26,11 @@ touching every layer it crosses. Setting up a website today takes a key pair of 
 signing the website and forms packages, and installing them by hand.
 
 Dimitri asked on 1 December 2026 for one more change of shape before 0.1.0: a small kernel, everything else a module,
-instances described as flavours, and the security rules applied in one place so they hold the same way in every
-module and flavour. On 2 December he kept the official plugins out of the image: it stays minimal, and people install
-what they need by following the guide. Nothing is in production, so this needs no migration path from the old shape.
-It changes the shape only: the stack, the container roles and the features stay.
+instances described as flavours, and the security rules applied in one place so they hold the same way in every module
+and flavour. On 2 December he kept the official plugins out of the image: it stays minimal, and people install what they
+need by following the guide. He accepted the record that day, with his answers to the audit's questions. Nothing is in
+production, so this needs no migration path from the old shape. It changes the shape only: the stack, the container
+roles and the features stay.
 
 ## What it decides
 1. **A small kernel.** "Kernel" means this from now on; the layers of [0003](0003-the-code-and-the-api.md) point 5
@@ -36,6 +38,8 @@ It changes the shape only: the stack, the container roles and the features stay.
    1. It holds identity and sessions, the permission model ([0010](0010-permissions.md)), the event bus
       ([0014](0014-one-event-bus-and-realtime.md)), jobs (queue, schedules, leases, processes), configuration with the
       vault, the module loader with each module's switch and fault boundary, and the scoped data handle (point 8).
+      It also keeps the boundary rules every module obeys the same way: the outbound guard, internal networks,
+      breakers and the verification of incoming webhooks.
    2. Under it, a small runtime library every module may use: errors, logging, traces, metrics, time, ids.
    3. It knows nothing about content, commerce, email, search or the admin, and names no module.
 2. **Everything else in core is a first-party module, in the image.** Users see these modules as built in.
@@ -46,12 +50,17 @@ It changes the shape only: the stack, the container roles and the features stay.
    3. It reaches another module through its front door or the bus, never its tables (that record's point 20.2 holds).
    4. The image holds the kernel and these modules, and no plugin or package. Beyond them it knows the official
       catalogue's address, the public keys it trusts and the release's list of revocations (points 5 and 6).
-   5. Country rules (VAT rates, invoice numbering law, legal retention periods) become small swappable modules beside
-      the business layer: EU rules first, never EU only ([0001](0001-what-shade-is.md) point 25).
+   5. Country rules become a kind of module with one fixed contract: invoice numbering, the fields an invoice needs,
+      retention periods and VAT rules. Several may be on at once; Dutch rules come first and other countries when a
+      client needs them, while the EU's VAT rates are data for every member state ([0001](0001-what-shade-is.md)
+      point 25).
 3. **Always on, or switched per instance.** The modules every instance needs stay always on: team, settings, audit,
-   privacy and retention, errors, operations, backups, the export, content, media, delivery, email, the admin shell
-   and the business layer. Every other module can be switched off without a deploy, keeping its tables, as
+   privacy and retention, errors, operations, backups, the export, content, media, delivery, email and the admin
+   shell. Every other module can be switched off without a deploy, keeping its tables, as
    [0003](0003-the-code-and-the-api.md) point 20.5 does for features today.
+   1. The business layer is off in the website flavour and bare, and is switched on by the shop and bookings flavours
+      or by any plugin that needs it. It can't be switched off while it holds fiscal records within their retention
+      period.
 4. **Official plugins stay installed packages.**
    1. Website, forms, commerce, payments, appointments, editorial, import, analytics, error forwarding and the Dutch
       services keep their own repositories, records and release lines, and a fresh instance has none
@@ -61,8 +70,9 @@ It changes the shape only: the stack, the container roles and the features stay.
    3. Each package names the SHADE versions it works with, and installing refuses a mismatch, as today.
 5. **Flavours are signed data in the official catalogue.**
    1. A flavour is a manifest: the official packages it installs with their version ranges, the default language,
-      default settings (the switches of point 3 among them) and, optionally, sample content. The first are website,
-      shop and bookings; "bare" installs nothing.
+      default settings (the switches of point 3 among them) and, optionally, sample content: a few neutral pages,
+      products or a service, marked as samples and removed in one action. The first are website, shop and bookings;
+      "bare" installs nothing.
    2. The official catalogue is a static index of the official packages, with their hashes, and of the flavours,
       signed by the release key (point 6), published again with every release of an official package and of SHADE,
       so a plugin's fix never waits for an image. The image ships no package.
@@ -76,13 +86,18 @@ It changes the shape only: the stack, the container roles and the features stay.
       install is chosen, through the kernel's outbound path, sending nothing about the instance. Bare calls nothing.
    6. This replaces the first-run catalogue of [0011](0011-trusted-and-untrusted-plugins.md) point 10: its purposes
       become flavours, and the folder in the image becomes the mirror.
+   7. The catalogue's signed files, and no source, are published in a public repository of their own and served from
+      the project's own address in the EU by default, with GitHub as a fallback the owner can allow. Every plugin in
+      a public flavour has a public source repository before that flavour ships.
 6. **Trust by who signed, never by where a package lives.**
    1. **Official**: the project signs its packages, the catalogue and the flavours with a release key when it
-      releases them (where the key is kept: to be decided, in the audit). The image carries the public keys only, a
+      releases them, on the maintainer's own machine: the main key never on a server, the backup kept offline
+      ([0011](0011-trusted-and-untrusted-plugins.md) point 5). The image carries the public keys only, a
       main and a backup; a new key comes only with a new image. An official server package installs trusted with no
       key pair of the operator's and no approval; the consent screen still shows its capabilities.
    2. **The operator's**: keys the operator lists, or an admin's approval, as
-      [0011](0011-trusted-and-untrusted-plugins.md) points 5 and 6 decide, for the operator's own server plugins.
+      [0011](0011-trusted-and-untrusted-plugins.md) points 5 and 6 decide, for the operator's own server plugins. Such
+      a plugin runs trusted exactly as an official one does; only the signer's label differs.
    3. **Everything else** runs in the `workerd` sandbox only, through the capability-scoped host API. A signature on a
       sandbox package says who made it, never more.
    4. Each release ships a list of revoked keys and package hashes, signed by the release key; an instance that uses
@@ -96,8 +111,9 @@ It changes the shape only: the stack, the container roles and the features stay.
    point 2) run in containers, so the container isolates them, not `workerd`.
    1. An admin still approves and starts each one, and it reaches SHADE only with its program token on the
       capability-scoped API. The approval keeps its own ceremony, no longer borrowed from plugins.
-   2. Running a program in a plain container or under gVisor becomes an isolation setting of the program, never a
-      trust level; no program is called trusted. The host's records change with it.
+   2. A program runs in a plain container with its limits and confinement; gVisor goes, since a program may be in
+      any language and the admin who approves it knows what is added. No program is called trusted, and the host's
+      records change with it, as does the programs row of [0004](0004-an-instance.md)'s threat model.
 8. **Security at the data boundary.**
    1. No module gets the raw database client; the architecture test makes the import impossible. Every request and
       job gets a scoped data handle carrying the actor, their capabilities and a tenant (point 12).
@@ -121,8 +137,8 @@ It changes the shape only: the stack, the container roles and the features stay.
        references index, a personal-data index and counters, replacing the referrer scans, privacy's text scans and the
        counts on every write; references then hold data, not only questions ([0008](0008-content.md) point 9).
     4. Admin-defined content types stay closed: developers write declarations, admins don't.
-11. **Postgres-only small profile, Redis optional.** (to be decided: this step may move to after 0.1.0, since it
-    changes no public SDK name.)
+11. **Postgres-only small profile, Redis optional.** (after 0.1.0, unless a measurement before it shows Postgres close
+    to Valkey: Valkey stays required for 0.1.0, and this step changes no public SDK name.)
     1. Every port of [0007](0007-postgres-and-redis.md) point 3 gets a Postgres driver: the queue with `SKIP LOCKED`,
        messages and realtime fan-out with `LISTEN/NOTIFY`, the cache in unlogged tables, leases, counters and breakers
        in rows. Rate limits fail closed under both drivers.
@@ -197,5 +213,6 @@ It changes the shape only: the stack, the container roles and the features stay.
 - The release key has to be replaced, or the catalogue's host changes.
 - A client asks for a private catalogue of its own plugins.
 - A client asks for several businesses in one instance.
+- A client's program needs a stronger boundary than a plain container gives.
 - The scoped data handle's cost passes 10% on the content API or the site pages.
 - The host API can carry everything an official plugin needs, so official plugins could run in the sandbox.
