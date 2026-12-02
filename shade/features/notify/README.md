@@ -22,7 +22,7 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
   person and deleted with their account (`registerAccountData`). `notifyChoices` and `chooseNotificationMethods` read and
   write only the choice of the signed-in account of the plugin's account route (`requestAccountOf`), among the notification methods the
   plugin declares; another plugin's notification methods stay as chosen.
-- `shade/features/notify/server/notify.ts` (foundation): `routeFor` decides a message's notification methods when it goes (at
+- `shade/features/notify/server/notify.ts` (the `notify` module): `routeFor` decides a message's notification methods when it goes (at
   once, or when a planned one is due): the person's chosen notification methods (email when none), each declared by the plugin,
   ready and opted into; none of them falls back to email (written on the row), and nothing at all is a CONFLICT at
   once and `failed` when planned. Files go by email only. `notify`, `cancelNotification`, `notifyQueue`,

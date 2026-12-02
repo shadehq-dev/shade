@@ -12,7 +12,7 @@ import { pluginKvData } from './kv.sql.ts'
 
 /*
  * kv (decision 0013 point 14; decision 0007 point 4): every plugin's own key-value storage with atomic counters,
- * stored in Postgres (`plugin_kv`), behind the `kv` capability. A foundation provider, the same for both kinds of
+ * stored in Postgres (`plugin_kv`), behind the `kv` capability. A provider, the same for both kinds of
  * plugin: a trusted plugin calls `pluginKv(ctx)`, an untrusted one `shade.kv` in the sandbox, which the bridge answers
  * with this service (`sandboxCall`).
  *

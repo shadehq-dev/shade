@@ -26,7 +26,7 @@ export const LinkValue = z.discriminatedUnion('kind', [
 ])
 export type LinkValue = z.infer<typeof LinkValue>
 
-// Reference to a media item; in the kernel, so the settings (a lower layer) use it too.
+// Reference to a media item; in the kernel, so the settings use it without needing the fields.
 export { ImageValue } from '../kernel/common.ts'
 
 /**

@@ -10,7 +10,7 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
 
 ## Code
 
-- **Code:** `shade/features/instance-export/` (management layer; uses the plugin manager).
+- **Code:** `shade/features/instance-export/` (the `export` module; uses the plugin manager).
   - `server/export.ts` — `instanceDataProducer`, the kind `instance` of the one way a copy of the instance's data
     leaves it (the team's `server/take-data.ts`: signing in again, the ticket, one at a time and five a day, the audit
     entry `data.taken` and the email to every admin). It takes no options; it opens the snapshot and measures every

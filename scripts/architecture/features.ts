@@ -1,10 +1,10 @@
 import ts from 'typescript'
 import { partOf, pathInPart, type Graph } from './graph.ts'
 import { exportedTables, foreignKeys, tableOwners } from './tables.ts'
-import { FRONT_DOORS, OPEN_PARTS, PARTS, type Part } from './map.ts'
+import { ALWAYS_NEEDS_SWITCHED, ENTRY_POINTS, FRONT_DOORS, KERNEL, PARTS, type Part } from './map.ts'
 
 /*
- * The feature manifests (decision 0003, point 20.4): every part below the entry points, apart from the kernel, has a
+ * The feature manifests (decision 0003, point 20.4): every part apart from the kernel and the entry points has a
  * `feature.ts` at the root of its folder (`export default defineFeature({ needs, tables, … })`, see
  * `kernel/feature.ts`). It is read with the TypeScript parser, never imported, and held against the code:
  * - `needs` lists the parts whose front doors the feature imports, exactly (the kernel is every part's);
@@ -23,11 +23,13 @@ export interface FeatureManifest {
 }
 
 /** Whether the part has a manifest: every part but the kernel and the entry points (which assemble the others). */
-export const hasManifest = (name: string, parts: Record<string, Part> = PARTS) => !!parts[name] && parts[name].layer !== 'entry' && !OPEN_PARTS.includes(name)
+export const hasManifest = (name: string, parts: Record<string, Part> = PARTS) => !!parts[name] && name !== KERNEL && !ENTRY_POINTS.includes(name)
 
-/** Where a part's manifest is: `fields/feature.ts`, `features/<name>/feature.ts`, a business part's `business/<name>/feature.ts`. */
-export const manifestPath = (name: string, parts: Record<string, Part> = PARTS) =>
-  name === 'fields' ? 'fields/feature.ts' : parts[name]?.layer === 'business' ? `business/${name}/feature.ts` : `features/${name}/feature.ts`
+/** Where a part's manifest is: `features/<name>/feature.ts`, `business/<name>/feature.ts` or `<name>/feature.ts` (`fields`), by its folder. */
+export const manifestPath = (name: string, parts: Record<string, Part> = PARTS) => {
+  const folder = parts[name]?.folder ?? 'features'
+  return folder === 'root' ? `${name}/feature.ts` : `${folder}/${name}/feature.ts`
+}
 
 const strings = (node: ts.Expression): string[] | null =>
   ts.isArrayLiteralExpression(node) && node.elements.every(ts.isStringLiteral) ? node.elements.map(element => (element as ts.StringLiteral).text) : null
@@ -71,6 +73,12 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
   tableFindings(manifests, owners, parts, found)
   referenceableFindings(graph, read, manifests, owners, parts, found)
   return [...found].sort()
+}
+
+/** Each part's `needs` as its `feature.ts` lists them (none for a part without a readable one). */
+export function manifestNeeds(graph: Graph, read: (file: string) => string, parts: Record<string, Part> = PARTS): (part: string) => readonly string[] {
+  const manifests = readManifests(graph, read, parts, new Set())
+  return part => manifests.get(part)?.needs ?? []
 }
 
 type Manifests = Map<string, FeatureManifest>
@@ -182,5 +190,109 @@ export function featureListFindings(source: string, parts: Record<string, Part> 
     else if (listed.get(name) !== `../${manifestPath(name, parts)}`) found.add(`${FEATURE_LIST}: "${name}" must be imported from ../${manifestPath(name, parts)}`)
   }
   for (const name of listed.keys()) if (!hasManifest(name, parts)) found.add(`${FEATURE_LIST}: "${name}" is no feature`)
+  return [...found].sort()
+}
+
+/** The list of core's modules (decision 0019 points 2 and 3), `defineModule` from `kernel/module.ts`. */
+export const MODULE_LIST = 'exports/modules.ts'
+
+export interface ModuleManifest {
+  name: string
+  parts: string[]
+  always: boolean
+}
+
+/** Always-on modules that need switched ones: `{ from: { to: reason } }` (map.ts, ALWAYS_NEEDS_SWITCHED). */
+export type AlwaysNeedsSwitched = Readonly<Record<string, Readonly<Record<string, string>>>>
+
+/** How `exports/modules.ts` declares the list. */
+const MODULES_SHAPE = 'it must be `export const MODULES: readonly ModuleManifest[] = [defineModule({ … }), …]`'
+
+/**
+ * The modules `exports/modules.ts` lists (`export const MODULES: readonly ModuleManifest[] = [defineModule({ name,
+ * parts, always }), …]`), or why they can't be read. Only literals are understood: the check never runs the file.
+ */
+export function parseModules(source: string): ModuleManifest[] | string {
+  const sf = ts.createSourceFile(MODULE_LIST, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const statement = sf.statements.find((node): node is ts.VariableStatement => ts.isVariableStatement(node)
+    && node.declarationList.declarations.some(each => ts.isIdentifier(each.name) && each.name.text === 'MODULES'))
+  const declaration = statement?.declarationList.declarations.find(each => ts.isIdentifier(each.name) && each.name.text === 'MODULES')
+  const exported = !!statement?.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)
+  const constant = !!statement && (statement.declarationList.flags & ts.NodeFlags.Const) !== 0
+  const typed = declaration?.type?.getText(sf).replace(/\s+/g, ' ') === 'readonly ModuleManifest[]'
+  const list = declaration?.initializer
+  if (!exported || !constant || !typed || !list || !ts.isArrayLiteralExpression(list)) return MODULES_SHAPE
+  const modules: ModuleManifest[] = []
+  for (const element of list.elements) {
+    const object = ts.isCallExpression(element) && ts.isIdentifier(element.expression) && element.expression.text === 'defineModule' ? element.arguments[0] : undefined
+    if (!object || !ts.isObjectLiteralExpression(object)) return 'each module is `defineModule({ name, parts, always })`'
+    const module: Partial<ModuleManifest> = {}
+    const seen = new Set<string>()
+    for (const property of object.properties) {
+      if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) return 'defineModule takes plain properties (`parts: [...]`)'
+      const name = property.name.text, value = property.initializer
+      if (seen.has(name)) return `\`${name}\` is given twice in one module`
+      seen.add(name)
+      if (name === 'name' && ts.isStringLiteral(value)) module.name = value.text
+      else if (name === 'parts' && strings(value)) module.parts = strings(value)!
+      else if (name === 'always' && (value.kind === ts.SyntaxKind.TrueKeyword || value.kind === ts.SyntaxKind.FalseKeyword)) module.always = value.kind === ts.SyntaxKind.TrueKeyword
+      else return `\`${name}\` is not a module's \`name\` (a string), \`parts\` (an array of strings) or \`always\` (true or false)`
+    }
+    if (module.name === undefined || module.parts === undefined || module.always === undefined) return '`name`, `parts` and `always` are required'
+    modules.push(module as ModuleManifest)
+  }
+  return modules
+}
+
+/**
+ * Every way the code and the map break the module list, as readable lines, sorted (none is ever accepted):
+ * - every part but the kernel and the entry points is in exactly one module, and a module lists only such parts;
+ * - an always-on module needs a switched one (a part's `feature.ts` lists a part of it in `needs`) only where
+ *   `exceptions` names the pair with a reason, and every pair `exceptions` names is still needed (the list only shrinks).
+ * Which imports a part may make is the feature manifests' check (`featureFindings`): a module enters another only
+ * through the front doors its parts' `needs` name. `read` reads the files of `graph`.
+ */
+export function moduleFindings(graph: Graph, read: (file: string) => string, parts: Record<string, Part> = PARTS, exceptions: AlwaysNeedsSwitched = ALWAYS_NEEDS_SWITCHED): string[] {
+  if (!graph.files.includes(MODULE_LIST)) return [`${MODULE_LIST}: missing (core's modules are listed there with defineModule, kernel/module.ts)`]
+  const modules = parseModules(read(MODULE_LIST))
+  if (typeof modules === 'string') return [`${MODULE_LIST}: ${modules}`]
+  const found = new Set<string>()
+  const moduleOf = new Map<string, ModuleManifest>()
+  const names = new Set<string>()
+  for (const module of modules) {
+    if (names.has(module.name)) found.add(`${MODULE_LIST}: the module "${module.name}" is listed twice`)
+    names.add(module.name)
+    if (!module.parts.length) found.add(`${MODULE_LIST}: the module "${module.name}" has no parts`)
+    for (const part of module.parts) {
+      if (!hasManifest(part, parts)) found.add(`${MODULE_LIST}: the module "${module.name}" lists "${part}", which is no part of a module (the kernel and the entry points are in none)`)
+      else if (moduleOf.has(part)) found.add(`${MODULE_LIST}: "${part}" is in two modules, "${moduleOf.get(part)!.name}" and "${module.name}"`)
+      else moduleOf.set(part, module)
+    }
+  }
+  for (const part of Object.keys(parts)) if (hasManifest(part, parts) && !moduleOf.has(part)) found.add(`${MODULE_LIST}: "${part}" is in no module`)
+  const manifests = readManifests(graph, read, parts, new Set())
+  // Always-on to switched: the pairs the parts' needs make, with the parts that make them.
+  const needed = new Map<string, string[]>()
+  for (const [part, manifest] of manifests) {
+    const from = moduleOf.get(part)
+    if (!from?.always) continue
+    for (const need of manifest.needs) {
+      const to = moduleOf.get(need)
+      if (!to || to === from || to.always) continue
+      const key = `${from.name} -> ${to.name}`
+      needed.set(key, [...needed.get(key) ?? [], `${part} needs ${need}`])
+    }
+  }
+  for (const [key, why] of needed) {
+    const [from, to] = key.split(' -> ') as [string, string]
+    if (!exceptions[from]?.[to]) found.add(`${key}: the always-on module "${from}" needs the switched module "${to}" (${why.join(', ')}); invert it (a registration "${to}" makes, or an event on the bus): ALWAYS_NEEDS_SWITCHED only shrinks`)
+  }
+  for (const [from, targets] of Object.entries(exceptions)) {
+    for (const [to, reason] of Object.entries(targets)) {
+      const key = `${from} -> ${to}`
+      if (!needed.has(key)) found.add(`ALWAYS_NEEDS_SWITCHED: "${key}" is no longer an always-on module needing a switched one; take it out (the list only shrinks)`)
+      else if (!reason.trim()) found.add(`ALWAYS_NEEDS_SWITCHED: "${key}" gives no reason`)
+    }
+  }
   return [...found].sort()
 }

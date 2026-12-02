@@ -238,7 +238,7 @@ export interface ConnectionStatus {
 
 /*
  * The ports for work in flight (decision 0007 point 3): leases, the queue, messages between containers, counters and
- * the cache. The kernel declares them only; the providers in foundation use them, and the driver that implements them
+ * the cache. The kernel declares them only; the modules that provide a capability use them, and the driver that implements them
  * on Redis lives in `apps/api/src/redis/` (the only place a Redis client is imported).
  */
 

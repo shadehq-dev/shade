@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
+import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
-import { FEATURE_LIST, featureFindings, featureListFindings, parseManifest } from '../../../scripts/architecture/features.ts'
+import { FEATURE_LIST, featureFindings, featureListFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { LAYERS, PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
- * SHADE's architecture rules (decision 0003, scripts/architecture/map.ts) held against every import in `shade/`.
+ * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
  * What breaks them today is in baseline.json and may only shrink (imports past a front door and imports of another part's table: none, never; decision 0003 point 20):
  * - a new violation fails: fix it, or change the map in review;
  * - a fixed one that the baseline still lists fails too: run `pnpm architecture:baseline` to remove it.
@@ -19,19 +19,54 @@ const findings = check(graph, PARTS, fileReader(SHADE_ROOT))
 const list = (keys: readonly string[]) => keys.map(key => `  ${key}`).join('\n')
 
 describe('SHADE’s architecture', () => {
-  it('maps every part of the core to a layer', () => {
+  it('maps every part of the core', () => {
     expect(findings.unmapped, `Add these parts to scripts/architecture/map.ts:\n${list(findings.unmapped)}`).toEqual([])
   })
 
-  it('adds no import against the layer map, into another part’s internals or tables, or into a cycle', () => {
+  it('adds no import into another part’s internals or tables, or into a cycle', () => {
     const { added } = compare(findings, baseline)
     const message = [
-      added.layer.length ? `Imports the map doesn't allow (a higher layer, or a part of the same layer not in its \`uses\`):\n${list(added.layer)}` : '',
       added.door.length ? `Imports of another part's internals; use its front door (index.ts, shared/index.ts, server/index.ts):\n${list(added.door)}` : '',
       added.table.length ? `Imports of another part's table outside a *.sql.ts (ask its owner's services instead; a foreign key in a *.sql.ts is fine):\n${list(added.table)}` : '',
       added.cycle.length ? `New runtime import cycles:\n${list(added.cycle)}` : ''
     ].filter(Boolean).join('\n\n')
-    expect(added, message).toEqual({ layer: [], door: [], table: [], cycle: [] })
+    expect(added, message).toEqual({ door: [], table: [], cycle: [] })
+  })
+
+  // Decision 0019 point 1: the kernel names no module, its runtime library stands alone, and the entry points assemble.
+  it('keeps the kernel out of the modules, the runtime library to itself and the modules out of the entry points', () => {
+    const found = boundaryFindings(graph)
+    expect(found, `Imports across the kernel's boundaries (scripts/architecture/map.ts):\n${list(found)}`).toEqual([])
+  })
+
+  // Decision 0019 points 2 and 3: every part in one module; an always-on module needs a switched one only where listed.
+  it('puts every part in one module, and lets an always-on module need a switched one only where the map lists the pair', () => {
+    const found = moduleFindings(graph, fileReader(SHADE_ROOT))
+    expect(found, `Fix shade/${MODULE_LIST}, the part's feature.ts or ALWAYS_NEEDS_SWITCHED in scripts/architecture/map.ts:\n${list(found)}`).toEqual([])
+  })
+
+  // The list of always-on modules needing switched ones only shrinks (decision 0019 point 3): any change to it, an
+  // added pair, a swapped one or one taken out, changes this snapshot too, in review.
+  it('lists the pairs of an always-on module needing a switched one that are allowed today, and no other', () => {
+    const pairs = Object.entries(ALWAYS_NEEDS_SWITCHED).flatMap(([from, targets]) => Object.keys(targets).map(to => `${from} -> ${to}`)).sort()
+    expect(pairs).toEqual([
+      'backups -> files',
+      'contacts -> accounts',
+      'content -> business',
+      'content -> cache',
+      'delivery -> business',
+      'delivery -> consent',
+      'delivery -> webhooks',
+      'export -> accounts',
+      'media -> cache',
+      'plugins -> channels',
+      'plugins -> files',
+      'plugins -> kv',
+      'plugins -> notify',
+      'plugins -> realtime',
+      'plugins -> webhooks',
+      'settings -> cache'
+    ])
   })
 
   // Decision 0012: website editing is an official plugin; core keeps none of its parts and imports none.
@@ -43,8 +78,8 @@ describe('SHADE’s architecture', () => {
 
   // AC1b: the team and the accounts stand on two sides of a wall.
   it('has no import between the team part and the accounts part', () => {
-    const found = crossedSides(graph)
-    expect(found, `The team and the accounts never import each other (map.ts, SEPARATE_PARTS):
+    const found = crossedSides(graph, SEPARATE_PARTS, manifestNeeds(graph, fileReader(SHADE_ROOT)))
+    expect(found, `The team and the accounts never import each other nor need each other (map.ts, SEPARATE_PARTS):
 ${list(found)}`).toEqual([])
   })
 
@@ -88,7 +123,7 @@ ${list(found)}`).toEqual([])
 
   it('lists only what still breaks the rules in the baseline', () => {
     const { fixed } = compare(findings, baseline)
-    const count = fixed.layer.length + fixed.door.length + fixed.table.length + fixed.cycle.length
+    const count = fixed.door.length + fixed.table.length + fixed.cycle.length
     expect(count, `${count} baseline entries are fixed. Run \`pnpm architecture:baseline\` to take them out.`).toBe(0)
   })
 })
@@ -171,16 +206,21 @@ describe('the architecture checks', () => {
     expect(used('<script setup lang="ts">\nimport { useSession } from \'./mine\'\nuseSession()\n</script>')).toEqual([])
   })
 
-  it('holds the admin\'s auto-imports to the layers, not to the front doors', () => {
-    const found = check({
-      files: ['features/settings/admin/components/A.vue', 'features/plugin-manager/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue'],
-      imports: [
-        { from: 'features/settings/admin/components/A.vue', to: 'features/plugin-manager/admin/composables/useB.ts', typeOnly: false, auto: true },
-        { from: 'features/presence/admin/components/C.vue', to: 'features/entries/admin/pages/d.vue', typeOnly: false, auto: true }
-      ]
-    })
-    expect(found.layer).toEqual(['features/settings/admin/components/A.vue -> features/plugin-manager/admin/composables/useB.ts'])
-    expect(found.door).toEqual([])
+  it('holds the admin\'s auto-imports to the needs, not to the front doors', () => {
+    const files = ['features/settings/admin/components/A.vue', 'features/plugin-manager/admin/composables/useB.ts', 'features/presence/admin/components/C.vue', 'features/entries/admin/pages/d.vue']
+    const imports = [
+      { from: 'features/settings/admin/components/A.vue', to: 'features/plugin-manager/admin/composables/useB.ts', typeOnly: false, auto: true as const },
+      { from: 'features/presence/admin/components/C.vue', to: 'features/entries/admin/pages/d.vue', typeOnly: false, auto: true as const }
+    ]
+    expect(check({ files, imports }).door).toEqual([])
+    const sources: Record<string, string> = {
+      'features/settings/feature.ts': 'export default defineFeature({ needs: [], tables: [] })',
+      'features/presence/feature.ts': 'export default defineFeature({ needs: [\'entries\'], tables: [] })'
+    }
+    const parts = { 'settings': PARTS.settings!, 'plugin-manager': PARTS['plugin-manager']!, 'presence': PARTS.presence!, 'entries': PARTS.entries! }
+    expect(featureFindings({ files: [...files, ...Object.keys(sources)], imports }, file => sources[file] ?? '', parts)).toContain(
+      'features/settings/admin/components/A.vue -> features/plugin-manager/admin/composables/useB.ts: features/settings/feature.ts does not list "plugin-manager" in needs'
+    )
   })
 
   it('finds an export-map entry past a front door', () => {
@@ -199,24 +239,123 @@ describe('the architecture checks', () => {
     ])
   })
 
-  it('allows lower layers and listed parts of the same layer, nothing else', () => {
+  it('lets a part use the kernel, the kernel only itself, and only an entry point an entry point', () => {
     expect(mayUse(PARTS, 'entries', 'kernel')).toBe(true)
-    expect(mayUse(PARTS, 'data', 'entries')).toBe(true)
+    expect(mayUse(PARTS, 'entries', 'content-delivery')).toBe(true)
     expect(mayUse(PARTS, 'kernel', 'entries')).toBe(false)
-    expect(mayUse(PARTS, 'entries', 'content-delivery')).toBe(false)
-    expect(mayUse(PARTS, 'entries', 'data')).toBe(false)
+    expect(mayUse(PARTS, 'kernel', 'exports')).toBe(false)
+    expect(mayUse(PARTS, 'money', 'sdk')).toBe(false)
+    expect(mayUse(PARTS, 'plugin-sdk', 'exports')).toBe(true)
+    expect(mayUse(PARTS, 'exports', 'entries')).toBe(true)
+    expect(mayUse(PARTS, 'entries', 'nowhere')).toBe(false)
   })
 
-  it('puts the business layer between foundation and content (decision 0002)', () => {
-    expect(LAYERS.slice(1, 4)).toEqual(['foundation', 'business', 'content'])
-    const parts = { audit: { layer: 'foundation', role: 'a' }, money: { layer: 'business', role: 'm' }, entries: { layer: 'content', role: 'e' } } as const
-    expect(mayUse(parts, 'money', 'audit')).toBe(true)
-    expect(mayUse(parts, 'entries', 'money')).toBe(true)
-    expect(mayUse(parts, 'audit', 'money')).toBe(false)
-    expect(mayUse(parts, 'money', 'entries')).toBe(false)
+  // Decision 0019 point 1: canaries for the kernel's boundaries.
+  it('finds the kernel importing a module or an entry point, even for a type, a module importing an entry point, and the runtime library loading the kernel', () => {
+    expect(boundaryFindings(graph([
+      ['kernel/hooks.ts', 'features/search/server/index.ts'],
+      ['kernel/types.ts', 'features/entries/shared/index.ts', true],
+      ['kernel/plugins/loader.ts', 'exports/features.ts'],
+      ['features/entries/server/model.ts', 'sdk/index.ts'],
+      ['exports/core.ts', 'features/entries/server/index.ts'],
+      ['kernel/log.ts', 'kernel/context.ts'],
+      ['kernel/log-context.ts', 'kernel/context.ts', true],
+      ['kernel/scrub.ts', 'kernel/context.ts', true],
+      ['kernel/log.ts', 'kernel/scrub.ts'],
+      ['kernel/context.ts', 'kernel/log.ts']
+    ]), PARTS, ['kernel/log.ts', 'kernel/log-context.ts', 'kernel/scrub.ts'])).toEqual([
+      'features/entries/server/model.ts -> sdk/index.ts: a module imports no entry point',
+      'kernel/hooks.ts -> features/search/server/index.ts: the kernel imports no module (nor an entry point)',
+      'kernel/log.ts -> kernel/context.ts: the runtime library loads only the runtime library',
+      'kernel/plugins/loader.ts -> exports/features.ts: the kernel imports no module (nor an entry point)',
+      'kernel/scrub.ts -> kernel/context.ts: the runtime library loads only the runtime library',
+      'kernel/types.ts -> features/entries/shared/index.ts: the kernel imports no module (nor an entry point)'
+    ])
   })
 
-  it('finds an import across the wall, and a map line that joins the two sides', () => {
+  it('reads the module list from its literals and refuses anything else', () => {
+    const list = (modules: string) => `export const MODULES: readonly ModuleManifest[] = [${modules}]`
+    expect(parseModules(list('defineModule({ name: \'content\', parts: [\'entries\', \'fields\'], always: true }), defineModule({ name: \'search\', parts: [\'search\'], always: false })'))).toEqual([
+      { name: 'content', parts: ['entries', 'fields'], always: true },
+      { name: 'search', parts: ['search'], always: false }
+    ])
+    expect(parseModules(list('defineModule({ name: \'a\', parts: [] })'))).toMatch(/required/)
+    expect(parseModules(`const parts = []\n${list('defineModule({ name: \'a\', parts, always: true })')}`)).toMatch(/plain properties/)
+    expect(parseModules(list('defineModule({ name: \'a\', parts: [\'a\'], always: on })'))).toMatch(/`always`/)
+    expect(parseModules(list('defineModule({ name: \'a\', parts: [\'a\'], always: true, always: false })'))).toMatch(/`always` is given twice/)
+    expect(parseModules(list('{ name: \'a\' }'))).toMatch(/defineModule/)
+    // The list itself: exported, a constant, typed as the manifests it holds.
+    const shape = /export const MODULES: readonly ModuleManifest\[\]/
+    expect(parseModules('export default []')).toMatch(shape)
+    expect(parseModules('const MODULES: readonly ModuleManifest[] = []')).toMatch(shape)
+    expect(parseModules('export let MODULES: readonly ModuleManifest[] = []')).toMatch(shape)
+    expect(parseModules('export const MODULES = []')).toMatch(shape)
+    expect(parseModules('export const MODULES: ModuleManifest[] = []')).toMatch(shape)
+    expect(parseModules(list(''))).toEqual([])
+  })
+
+  // Decision 0019 points 2 and 3: canaries for the module list and the always-on modules' needs.
+  describe('the module list', () => {
+    const parts = { kernel: PARTS.kernel!, exports: PARTS.exports!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media!, cache: PARTS.cache!, search: PARTS.search!, money: PARTS.money! }
+    const feature = (needs: string[]) => `export default defineFeature({ needs: [${needs.map(need => `'${need}'`).join(', ')}], tables: [] })`
+    const world = (modules: string, needs: Record<string, string[]> = {}) => {
+      const sources: Record<string, string> = { [MODULE_LIST]: `export const MODULES: readonly ModuleManifest[] = [${modules}]` }
+      for (const [part, list] of Object.entries(needs)) sources[part === 'money' ? `business/${part}/feature.ts` : `features/${part}/feature.ts`] = feature(list)
+      const world: [Graph, (file: string) => string] = [{ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '']
+      return world
+    }
+    const module = (name: string, members: string[], always: boolean) => `defineModule({ name: '${name}', parts: [${members.map(part => `'${part}'`).join(', ')}], always: ${always} })`
+    const all = [module('audit', ['audit'], true), module('team', ['team'], true), module('media', ['media'], true), module('cache', ['cache'], false), module('search', ['search'], false), module('business', ['money'], false)]
+
+    it('passes a list that places every part once, with its listed exceptions', () => {
+      expect(moduleFindings(...world(all.join(', '), { media: ['cache', 'audit'], search: ['media'] }), parts, { media: { cache: 'clears the cache' } })).toEqual([])
+    })
+
+    it('finds a part in no module, a part in two, and a module listing the kernel, an entry point or an unknown part', () => {
+      expect(moduleFindings(...world([
+        module('audit', ['audit', 'team'], true), module('team', ['team', 'kernel'], true), module('media', ['media', 'exports', 'ghost'], true),
+        module('cache', ['cache'], false), module('search', ['search'], false)
+      ].join(', ')), parts, {})).toEqual([
+        'exports/modules.ts: "money" is in no module',
+        'exports/modules.ts: "team" is in two modules, "audit" and "team"',
+        'exports/modules.ts: the module "media" lists "exports", which is no part of a module (the kernel and the entry points are in none)',
+        'exports/modules.ts: the module "media" lists "ghost", which is no part of a module (the kernel and the entry points are in none)',
+        'exports/modules.ts: the module "team" lists "kernel", which is no part of a module (the kernel and the entry points are in none)'
+      ])
+      expect(moduleFindings(...world([...all, module('audit', [], true)].join(', ')), parts, {})).toEqual([
+        'exports/modules.ts: the module "audit" has no parts',
+        'exports/modules.ts: the module "audit" is listed twice'
+      ])
+    })
+
+    it('finds a new always-on module needing a switched one, a pair that is gone, and one without a reason', () => {
+      expect(moduleFindings(...world(all.join(', '), { media: ['cache', 'audit'], team: ['money', 'search'], search: ['media'] }), parts, { media: { cache: ' ' }, audit: { cache: 'it did once' } })).toEqual([
+        'ALWAYS_NEEDS_SWITCHED: "audit -> cache" is no longer an always-on module needing a switched one; take it out (the list only shrinks)',
+        'ALWAYS_NEEDS_SWITCHED: "media -> cache" gives no reason',
+        'team -> business: the always-on module "team" needs the switched module "business" (team needs money); invert it (a registration "business" makes, or an event on the bus): ALWAYS_NEEDS_SWITCHED only shrinks',
+        'team -> search: the always-on module "team" needs the switched module "search" (team needs search); invert it (a registration "search" makes, or an event on the bus): ALWAYS_NEEDS_SWITCHED only shrinks'
+      ])
+    })
+
+    it('refuses a missing or unreadable module list', () => {
+      expect(moduleFindings({ files: [], imports: [] }, () => '', parts, {})).toEqual(['exports/modules.ts: missing (core\'s modules are listed there with defineModule, kernel/module.ts)'])
+      expect(moduleFindings(...world('defineModule()'), parts, {})).toEqual(['exports/modules.ts: each module is `defineModule({ name, parts, always })`'])
+    })
+
+    it('finds a need between modules that the part does not declare', () => {
+      const sources: Record<string, string> = {
+        'features/media/feature.ts': feature([]),
+        'features/team/feature.ts': feature([]),
+        'features/media/server/media.ts': '',
+        'features/team/server/index.ts': ''
+      }
+      expect(featureFindings({ files: Object.keys(sources).sort(), imports: [{ from: 'features/media/server/media.ts', to: 'features/team/server/index.ts', typeOnly: false }] }, file => sources[file] ?? '', { kernel: PARTS.kernel!, media: PARTS.media!, team: PARTS.team! })).toEqual([
+        'features/media/server/media.ts -> features/team/server/index.ts: features/media/feature.ts does not list "team" in needs'
+      ])
+    })
+  })
+
+  it('finds an import across the wall, and a feature manifest that needs the other side', () => {
     expect(crossedSides(graph([
       ['features/accounts/server/auth.ts', 'features/team/server/index.ts'],
       ['features/team/server/team.ts', 'features/accounts/server/index.ts'],
@@ -225,7 +364,7 @@ describe('the architecture checks', () => {
       'features/accounts/server/auth.ts -> features/team/server/index.ts',
       'features/team/server/team.ts -> features/accounts/server/index.ts'
     ])
-    expect(crossedSides(graph([]), [['team', 'accounts']], { team: { layer: 'foundation', uses: ['accounts'], role: 'x' }, accounts: { layer: 'foundation', role: 'y' } })).toEqual(['map: team uses accounts'])
+    expect(crossedSides(graph([]), [['team', 'accounts']], part => part === 'team' ? ['audit', 'accounts'] : [])).toEqual(['feature.ts: team needs accounts'])
   })
 
   it('finds a website part in core and every import of one (decision 0012)', () => {
@@ -244,7 +383,7 @@ describe('the architecture checks', () => {
     ])
   })
 
-  it('finds an upward import, a deep import and a runtime cycle, and ignores type-only cycles', () => {
+  it('finds a deep import and a runtime cycle, and ignores type-only cycles', () => {
     const found = check(graph([
       ['kernel/hooks.ts', 'features/search/server/search.ts'],
       ['features/search/server/search.ts', 'features/entries/server/collections.ts'],
@@ -252,12 +391,6 @@ describe('the architecture checks', () => {
       ['features/data/server/index.ts', 'features/fields/shared/index.ts', true],
       ['features/fields/shared/index.ts', 'features/data/server/index.ts', true]
     ]))
-    // Type-only imports count for the direction (fields may not know data), not for cycles.
-    expect(found.layer).toEqual([
-      'features/entries/server/collections.ts -> features/search/server/search.ts',
-      'features/fields/shared/index.ts -> features/data/server/index.ts',
-      'kernel/hooks.ts -> features/search/server/search.ts'
-    ])
     expect(found.door).toContain('features/search/server/search.ts -> features/entries/server/collections.ts')
     expect(found.cycle).toEqual(['features/entries/server/collections.ts | features/search/server/search.ts'])
     expect(runtimeCycles(graph([['a/x.ts', 'b/y.ts', true], ['b/y.ts', 'a/x.ts', true]]))).toEqual([])
@@ -279,7 +412,7 @@ describe('the architecture checks', () => {
       'exports/tables.ts': 'export * from \'../features/media/server/media.sql.ts\''
     }
     const files = Object.keys(sources).sort()
-    // Own table, a foreign key in a *.sql.ts, the gatherer: allowed. The kernel using audit is the layer check's.
+    // Own table, a foreign key in a *.sql.ts, the gatherer: allowed. The kernel using audit is the boundary check's.
     expect(tableImports({ files, imports: [] }, file => sources[file] ?? '', PARTS, (from, to) => mayUse(PARTS, from, to))).toEqual([
       'features/media/server/media.ts -> auditLog (audit)',
       'features/media/server/media.ts -> tokens (team)'
@@ -358,7 +491,7 @@ describe('the architecture checks', () => {
   })
 
   it('reads the list of features and refuses a missing, misplaced or unknown one', () => {
-    const parts = { kernel: { layer: 'kernel', role: 'k' }, audit: { layer: 'foundation', role: 'a' }, search: { layer: 'content', role: 'f' }, fields: { layer: 'content', role: 'x' }, exports: { layer: 'entry', role: 'e' } } as const
+    const parts = { kernel: { folder: 'root', role: 'k' }, audit: { folder: 'features', role: 'a' }, search: { folder: 'features', role: 'f' }, fields: { folder: 'root', role: 'x' }, exports: { folder: 'root', role: 'e' } } as const
     const source = (...lines: string[]) => lines.join('\n')
     const imports = (...names: string[]) => names.map(name => (name === 'fields' ? 'import fields from \'../fields/feature.ts\'' : `import ${name} from '../features/${name}/feature.ts'`))
     expect(featureListFindings(source(...imports('audit', 'search', 'fields'), 'registerFeatures({ audit, search, fields })'), parts)).toEqual([])
@@ -371,12 +504,12 @@ describe('the architecture checks', () => {
   })
 
   it('lets the baseline only shrink: new findings fail, fixed ones must leave it, a shrunk cycle replaces the bigger one', () => {
-    const before: Baseline = { layer: ['a -> b', 'c -> d'], door: [], table: ['g -> t (p)', 'h -> u (q)'], cycle: ['x | y | z'] }
-    const now = { unmapped: [], layer: ['a -> b', 'e -> f'], door: [], table: ['g -> t (p)', 'i -> v (r)'], cycle: ['x | y'] }
+    const before: Baseline = { door: ['a -> b', 'c -> d'], table: ['g -> t (p)', 'h -> u (q)'], cycle: ['x | y | z'] }
+    const now = { unmapped: [], door: ['a -> b', 'e -> f'], table: ['g -> t (p)', 'i -> v (r)'], cycle: ['x | y'] }
     expect(compare(now, before)).toEqual({
-      added: { layer: ['e -> f'], door: [], table: ['i -> v (r)'], cycle: [] },
-      fixed: { layer: ['c -> d'], door: [], table: ['h -> u (q)'], cycle: ['x | y | z'] }
+      added: { door: ['e -> f'], table: ['i -> v (r)'], cycle: [] },
+      fixed: { door: ['c -> d'], table: ['h -> u (q)'], cycle: ['x | y | z'] }
     })
-    expect(shrink(now, before)).toEqual({ layer: ['a -> b'], door: [], table: ['g -> t (p)'], cycle: ['x | y'] })
+    expect(shrink(now, before)).toEqual({ door: ['a -> b'], table: ['g -> t (p)'], cycle: ['x | y'] })
   })
 })

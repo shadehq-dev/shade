@@ -7,8 +7,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
 
 ## Code
 
-- **Code:** `shade/features/errors/`, a foundation part (on the map in `scripts/architecture/map.ts`, using audit,
-  settings, services, email, privacy and retention).
+- **Code:** `shade/features/errors/`, the `errors` module, always on (`shade/exports/modules.ts`; what it
+  needs is in its `feature.ts`).
   - `server/errors.sql.ts` — tables `error_log` (one row per fingerprint: source, plugin, scope, `reported` —
     `server`, or `browser` for site errors and plugins' admin parts, whose text is never quoted (migration
     `0005_errors_error_log_reported`, decision 0012) —, the latest sample, version, `release` — the site build a site error's sample came from (migration

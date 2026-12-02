@@ -31,7 +31,7 @@ type ContactLanguages = (db: DbOrTx, emails: readonly string[]) => Promise<Map<s
 
 let contacts: ContactLanguages = async () => new Map()
 
-/** Contacts register how a contact's stored language is found (decision 0002 point 24), above email's layer. */
+/** Contacts register how a contact's stored language is found (decision 0002 point 24): email needs no contacts. */
 export function setContactLanguages(registered: ContactLanguages): void {
   contacts = registered
 }

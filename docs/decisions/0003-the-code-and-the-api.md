@@ -1,6 +1,6 @@
-# 0003 — The code: TypeScript, one core by feature, layers, locked boxes and the API app
+# 0003 — The code: TypeScript, one core by feature, kernel and modules, locked boxes and the API app
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except a rebuild request when a feature the site uses is switched off (point 20.5), counting the errors of a feature's listeners and routes with a threshold per feature (point 20.6), and hosting the admin's static files apart from the API (point 13). How it is built: `shade/ARCHITECTURE.md` (layout, layers, front doors, owners' services, every earlier name), `scripts/architecture/README.md` (the architecture test and its baseline), `apps/api/README.md` (the API's layout, addresses, versions, contract snapshot and OpenAPI document), `shade/kernel/README.md` (error messages by key), `shade/features/settings/README.md` (the feature switch) and `shade/features/health/README.md` (feature health). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 3, 5, 8 and 20; the body changes with the batch that builds each. Changes: [history](history/0003.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built, except a rebuild request when a feature the site uses is switched off (point 20.5), counting the errors of a feature's listeners and routes with a threshold per feature (point 20.6), and hosting the admin's static files apart from the API (point 13). How it is built: `shade/ARCHITECTURE.md` (layout, kernel and modules, front doors, owners' services, every earlier name), `scripts/architecture/README.md` (the architecture test and its baseline), `apps/api/README.md` (the API's layout, addresses, versions, contract snapshot and OpenAPI document), `shade/kernel/README.md` (error messages by key), `shade/features/settings/README.md` (the feature switch) and `shade/features/health/README.md` (feature health). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026): points 3, 5 to 9 and 20; the body changes with the batch that builds each. Points 5 to 9 and 20.4 follow it since 2 December 2026 (the kernel, the module manifests and the architecture test); point 3 and the rest of point 20 change with later batches. Changes: [history](history/0003.md).
 
 ## Context
 The code went through several shapes. The backend was ported to Go in phase 11 and the port reverted as a whole; only
@@ -36,36 +36,42 @@ like a plugin's health and alert (point 20).
    (no database code or secrets in the browser); a feature uses another only through its front door (point 6); core
    never imports a plugin, and plugins use core only through the plugin SDK
    ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)). Every package is linted.
-5. **Layers.** Core's parts sit in seven layers, lowest first: **kernel** (the service context, errors, permissions, the
-   database, the plugin loader, the vault, the background-work runners and the ports as interfaces only;
-   [0007](0007-postgres-and-redis.md), [0013](0013-capabilities-shade-gives-plugins.md) points 12 and 21),
-   **foundation** (people, records and providers, each behind its capability), **business** (its parts are in
-   `shade/business/`; [0002](0002-what-belongs-in-core.md) points 15 to 23: the facts several product plugins must agree
-   on), **content**, **content-delivery**, **management** (the plugin manager, AI, the dashboard, programs, backups, the
-   instance export) and **entry** (the packages' assembly). A part may use any part in a lower layer and the parts of
-   its own layer it lists; the kernel uses nothing. The layers say where code lives;
-   [0002](0002-what-belongs-in-core.md) point 1's four kinds say why it belongs in core, and the two cut across each
-   other. One map lists every part, its layer, what it may use and what it is for; changing it is a change in review,
-   with its reason in the pull request.
+5. **The kernel and the modules** (the layers went on 2 December 2026, [0019](0019-kernel-modules-and-flavours.md)
+   point 1). Core is the **kernel** (the service context, errors, permissions, the database, the plugin loader, the
+   vault, the background-work runners and the ports as interfaces only; [0007](0007-postgres-and-redis.md),
+   [0013](0013-capabilities-shade-gives-plugins.md) points 12 and 21) with its **runtime library** (errors, logging,
+   traces, metrics, time, ids and formats: kernel files that load only each other), the **modules**
+   ([0019](0019-kernel-modules-and-flavours.md) points 2 and 3), each made of one or more parts and either always on or
+   switched, and the **entry points** (the packages' assembly). The kernel imports no module. A part uses the kernel
+   and the front doors of the parts its feature manifest names (point 20.4), whatever their module; no module imports
+   an entry point. An always-on module needs a switched one only where the map names the pair with its reason, a list
+   that only shrinks as the pairs are inverted. [0002](0002-what-belongs-in-core.md) point 1's four kinds say why a
+   part belongs in core. One map lists the runtime library and every part with its folder and what it is for, and one
+   list of module manifests (pure data, read statically like the feature manifests) every module with its parts and
+   whether it is always on; changing either is a change in review, with its reason in the pull request.
 6. **Front doors.** A part is entered through its index files; its other files are internal. A front door exports only
-   the part's referenceable tables (point 20.2). The kernel's modules are all front doors, and the entry layer may
-   reach anywhere, since assembling the packages is its job. No runtime cycles apart from those the map lists as
+   the part's referenceable tables (point 20.2). The kernel's files are all front doors, and the entry points may
+   reach anywhere, since assembling the packages is their job. No runtime cycles apart from those the map lists as
    intended (none at present); type-only imports count for direction, not for cycles.
-7. **Inverting a dependency** is done one of three ways, the same everywhere: a **registry** in a lower layer that the
-   higher part registers into ("who uses this?" questions, the paths registry, save and publish checks, the provider
-   registry, the manifest's feature parts); an **event** the lower part sends and the higher part listens to; a
-   **port** on the service context, an interface the kernel declares, implemented by a **driver**. Types the kernel
-   must name are declared by the part that owns them, by module augmentation. A plugin manifest's parts are **core
-   parts**, which the kernel handles, and **feature parts**, each declared by its feature with how it is checked and
-   registered; a plugin manifest part is not the feature manifest of point 20.4.
-8. **The architecture test**, part of `pnpm test`, reads every import with the TypeScript compiler and fails on an
-   import the map doesn't allow, an import past a front door, an import of another part's table (point 20.2), a new
-   runtime cycle, a part missing from the map, code that breaks its feature manifest or a feature missing from the
-   switch's list (point 20.4), and any part of core named after the website's parts or an import of one. Canary cases
-   prove each check can fail.
+7. **Inverting a dependency** is done one of three ways, the same everywhere, wherever a part must not need the one
+   that has the answer: a **registry** the asking part keeps and the answering part registers into ("who uses this?"
+   questions, the paths registry, save and publish checks, the provider registry, the manifest's feature parts); an
+   **event** one part sends and others listen to; a **port** on the service context, an interface the kernel declares,
+   implemented by a **driver**. Types the kernel must name are declared by the part that owns them, by module
+   augmentation. A plugin manifest's parts are **core parts**, which the kernel handles, and **feature parts**, each
+   declared by its feature with how it is checked and registered; a plugin manifest part is not the feature manifest of
+   point 20.4.
+8. **The architecture test**, part of `pnpm test`, reads every import with the TypeScript compiler and fails on the
+   kernel importing a module, the runtime library loading the rest of the kernel, a module importing an entry point,
+   an import past a front door, an import of another part's table (point 20.2), a new runtime cycle between files, a
+   part missing from the map, code that breaks its feature manifest or a feature missing from the switch's list (point
+   20.4), a part in no module or in two, an always-on module needing a switched one the map does not list (and a listed
+   pair the code no longer has), and any part of core named after the website's parts or an import of one. It has no
+   rule on cycles between modules: modules start in one order the kernel sets, never in the order of their needs.
+   Canary cases prove each check can fail.
 9. **The baseline ratchet** lists what still breaks the rules, and has been empty since 11 November 2026. A new
    violation fails the test; a fixed one still listed fails too, until the baseline command takes it out. That command
-   only removes entries; rewriting the layer and cycle sections is for changes to the rules, in review. The door and
+   only removes entries; rewriting the cycle section is for changes to the rules, in review. The door and
    table sections may never list a line again, not even when it is rewritten (points 20.1 and 20.2): the test fails
    when they do, and the command refuses to run while the code has such a finding.
 10. **The API is its own Hono app, `apps/api`, laid out like Laravel**: one routes file per route group, thin
@@ -163,7 +169,7 @@ like a plugin's health and alert (point 20).
       event (written in its transaction and heard by subscribers, [0014](0014-one-event-bus-and-realtime.md)) instead
       of calling into them. A call stays a call where the caller needs the answer in its transaction (a publish check, a
       permission, a "who uses this?" question). This is how parts already talk; it needed no step of its own.
-    - 20.4. **A feature manifest.** Each part below the entry layer, apart from the kernel, declares itself in
+    - 20.4. **A feature manifest.** Each part of a module declares itself in
       `feature.ts`, pure data: the parts whose front doors it imports, the tables it owns, which of them a foreign key
       may point at, and whether it can be switched off (point 20.5). The kernel has none: it is the base every part
       plugs into. The check reads the manifests' literals, never imports them, has no baseline, and fails on any
@@ -239,7 +245,7 @@ like a plugin's health and alert (point 20).
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| An import against the layers, past a front door, or into a cycle | The architecture test, with canaries proving each check fails | `test/scripts/architecture/architecture.test.ts`: "adds no import against the layer map, into another part’s internals or tables, or into a cycle", "finds an upward import, a deep import and a runtime cycle, and ignores type-only cycles", "maps every part of the core to a layer" |
+| An import across the kernel's boundaries, outside a part's needs, past a front door, or into a cycle; a part outside the module list, or an always-on module needing a switched one the map doesn't list | The architecture test, with canaries proving each check fails | `test/scripts/architecture/architecture.test.ts`: "adds no import into another part’s internals or tables, or into a cycle", "keeps the kernel out of the modules, the runtime library to itself and the modules out of the entry points", "puts every part in one module, and lets an always-on module need a switched one only where the map lists the pair", "lists the pairs of an always-on module needing a switched one that are allowed today, and no other", "finds a deep import and a runtime cycle, and ignores type-only cycles", "maps every part of the core"; canaries "finds a part in no module, a part in two, and a module listing the kernel, an entry point or an unknown part", "finds a new always-on module needing a switched one, a pair that is gone, and one without a reason", "reads the module list from its literals and refuses anything else" |
 | The baseline hiding new violations | The ratchet only shrinks; the door and table sections may list nothing (points 9, 20.1) | `architecture.test.ts`: "lists only what still breaks the rules in the baseline", "lets the baseline only shrink: new findings fail, fixed ones must leave it, a shrunk cycle replaces the bigger one", "lists no import past a front door in the baseline", "lists no import of another part’s table in the baseline" |
 | A part of core growing a website part again | The test refuses the website's part names and imports of them | `architecture.test.ts`: "has none of the website’s parts and imports none", "finds a website part in core and every import of one (decision 0012)" |
 | A part reading another part's personal data around its owner's checks (a join on `team_members`, the audit log; point 20.2) | Tables read only by their owner's services, each caller checked first; the table check | `architecture.test.ts`: "finds an import of another part’s table through front doors and re-exports, and allows the owner, foreign keys and the gatherer", "counts the team’s tables, declared in the kernel, as the team’s" |
@@ -264,7 +270,7 @@ like a plugin's health and alert (point 20).
 - The admin must run on another registrable domain than the API, or its static files must come from a CDN (point 13),
   or a container role needs a runtime other than Node.
 - MCP traffic needs its own process (then a container role of the same image, point 14; old 0031).
-- The layers should become packages, or the rules outgrow the test (then dependency-cruiser or similar, whose
+- The modules should become packages, or the rules outgrow the test (then dependency-cruiser or similar, whose
   baselines work the same way). If core is split into packages, each feature manifest becomes its package's public API
   (point 20).
 - A feature needs another's table for a report that can't be answered through services without a measured cost, or a

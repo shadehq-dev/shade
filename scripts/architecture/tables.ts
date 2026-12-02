@@ -100,7 +100,7 @@ function resolver(graph: Graph, read: (file: string) => string) {
 
 /**
  * Imports of another part's table in a file that is no `*.sql.ts`, as `file -> table (owner)`, sorted. An import
- * that breaks the layer map already (the kernel importing a feature's table) is the layer check's, not repeated.
+ * that crosses the kernel's boundary already (the kernel importing a module's table) is the boundary check's, not repeated.
  */
 export function tableImports(graph: Graph, read: (file: string) => string, parts: Record<string, Part> = PARTS, mayUse: (from: string, to: string) => boolean = () => true): string[] {
   const { files, moduleOf, declaredIn } = resolver(graph, read)

@@ -9,7 +9,7 @@ How it works, and its rules: [Private files](https://docs.shadehq.dev/developers
 
 - `shade/features/files/server/files.sql.ts`: `plugin_files` (plugin, key, content type, size, `bytea` body, created
   and updated).
-- `shade/features/files/server/files.ts` (foundation): `pluginFiles(ctx)` (`put`, `get`, `delete`, `list` by prefix
+- `shade/features/files/server/files.ts` (the `files` module): `pluginFiles(ctx)` (`put`, `get`, `delete`, `list` by prefix
   with a cursor), `fileRowsOf` and `forgetFiles` (uninstalling, `features/plugin-manager/server/turn-off.ts`),
   `purgeFiles`.
 - `shade/features/files/server/purge.ts`: registers the files' purge with retention (`registerCapabilityPurge`): by the

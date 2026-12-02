@@ -1,4 +1,4 @@
-# Core: layout, layers, front doors and names
+# Core: layout, kernel and modules, front doors and names
 
 Where the shape of `@shadestack/core` (folder `shade/`) lives in the code. Keep it true in the same pull request as
 the code it describes. Decision 0003 says why core is built this way; this page holds the files, lists and names it
@@ -9,7 +9,7 @@ decides, as built. The architecture test that holds the code to it is described 
 - **Features**: one folder per core feature under `shade/features/` with up to three parts: `shared/` (types and input
   schemas, safe in the browser), `server/` (tables as `*.sql.ts`, the service), `admin/` (screens and components), and
   its feature manifest, `feature.ts`, at the root of the folder. The `site/` parts left core with the site.
-- **Business**: the business layer's parts in `shade/business/`, laid out as a feature is.
+- **Business**: the business module's parts in `shade/business/`, laid out as a feature is.
 - **Fields**: one folder per field kind under `shade/fields/`, holding everything that kind needs; entries look kinds
   up, never switch over them.
 - **Kernel**: `shade/kernel/` (was `shade/platform/`): the service context, errors, permissions, the database client,
@@ -28,9 +28,12 @@ Checked by lint (`eslint.config.mjs`, `no-restricted-imports`): `shared/` import
 `admin/` never imports `server/`; a feature uses another only through its front door; core never imports a plugin, and
 plugins use core only through the plugin SDK. Every package is linted.
 
-## Layers (decision 0003 point 5)
+## The kernel and the modules (decision 0003 point 5, decision 0019 points 1 to 3)
 
-`scripts/architecture/map.ts` is the map: every part, its layer, what it may use and what it is for. Lowest first:
+The layers went on 2 December 2026 (decision 0019 point 1). `scripts/architecture/map.ts` is the map: the kernel, its
+runtime library, every part with its folder and what it is for, and the entry points. `shade/exports/modules.ts` says
+which module each part belongs to (`defineModule({ name, parts, always })`, `kernel/module.ts`, pure data the
+architecture test reads statically, like `feature.ts`).
 
 - **kernel** (was platform): the service context, errors, permissions, the database client and migrations, the plugin
   loader and the manifest's core parts, the vault, and the ports (leases, queue, messages, counters, cache, files,
@@ -38,23 +41,28 @@ plugins use core only through the plugin SDK. Every package is linted.
   `Scheduler` (`kernel/schedules/scheduler.ts`), `ProcessSupervisor` (`kernel/processes/supervisor.ts`) and
   `QueueConsumer` (`kernel/queue/consumer.ts`). Thread tasks (`ThreadTasks`, `ctx.threadTasks`, `runThreadTask`) run
   trusted plugins' code in a worker thread with a budget, made by the API (`apps/api/src/threads/task-threads.ts`);
-  they replaced the thread checks.
-- **foundation**: people (the team, accounts, contacts, which moved here from the business layer on 2 December 2026); records
-  (audit, errors, health, settings, privacy, retention, consent, references, media, limits); providers (the provider registry `features/providers`, email, payments, kv, queue,
-  files, notify, realtime, webhooks), each behind its capability. Payments, calendars and users moved from management
-  to foundation on 24 October 2026.
-- **business** (`shade/business/`): money, locations, time rules, holds, lifecycle, tax, numbering, codes and
-  signed links, fiscal records, mailing lists, terms acceptance.
-- **content**: fields, entries, search, data, preview, paths, presence, trash.
-- **content-delivery**: delivery (the content API, rebuilds, frontends); rendering.
-- **management** (was the capabilities layer): the plugin manager, AI, the dashboard, programs, backups and the
-  instance export.
-- **entry**: `exports`, `plugin-sdk` and `sdk`.
+  they replaced the thread checks. The kernel imports no module.
+- **The runtime library**: the kernel's files every module may use and that load only each other, such as `errors.ts`,
+  `log.ts` and `time.ts` (`RUNTIME_LIBRARY` in `map.ts`). A list, not a folder: a move would rewrite hundreds of
+  imports and the plugin SDK's paths.
+- **The modules**: `shade/exports/modules.ts` lists each module, its parts and whether it is always on or switched;
+  `content`, for one, holds entries, fields, paths and the other content parts, and `business` the business parts.
+  The parts bound for the kernel (`queue`, `data-migrations`, `health`, `providers`, `events`) are always-on modules of
+  their own until they move. Switched means switchable per instance in the target shape; today's switch still covers
+  only the optional features (`features/settings/README.md`, "Feature switch").
+- **Always on needing switched**: `ALWAYS_NEEDS_SWITCHED` in `map.ts` lists each pair with its reason, such as
+  backups → files. A switched module stays loaded while off, so these are safe; each is inverted when its modules are
+  ported, and the list only shrinks.
+- **entry points**: `exports`, `plugin-sdk` and `sdk`, in no module; no module imports one.
+
+Modules may need each other both ways: the test keeps the rule against runtime cycles between files and has none
+between modules, since modules start in one order the kernel sets.
 
 ## Front doors (decision 0003 point 6)
 
-A part is entered through `index.ts`, `shared/index.ts` or `server/index.ts`. The kernel's modules are all front doors;
-the entry layer (`exports`, `plugin-sdk`) may reach anywhere. Runtime cycles the map allows are listed in
+A part is entered through `index.ts`, `shared/index.ts` or `server/index.ts`, and only one its `feature.ts` lists in
+`needs`. The kernel's files are all front doors; the entry points that assemble (`exports`, `plugin-sdk`) may reach
+anywhere. Runtime cycles the map allows are listed in
 `INTENDED_CYCLES` (none at present, since the Astro block renderer that rendered nested blocks left core). Front doors
 added to empty the door baseline: the fields' server half (`fields/server/index.ts`) and the textarea's `linesOf`
 exported from `fields/index.ts`; consent's `shared/index.ts` and `server/index.ts`; `updateMedia` from
@@ -122,7 +130,9 @@ below); the client services it held next are programs since 15 November 2026, `s
 is replaced by `SHADE_API_URL` and `SHADE_ADMIN_URL`. The other names: **manifest parts** with **core parts** and
 **feature parts** (was "slots" and "kernel parts"), **ports** and **drivers**, the **content API** (was "read API"),
 the **team** (was "editors"), **users** (was "visitor accounts", since renamed accounts, below), **container role** in
-full.
+full. On 2 December 2026 the layers (kernel, foundation, business, content, content-delivery, management, entry) gave
+way to the kernel, its runtime library and the modules (decision 0019 point 1): the map's `LAYERS` and each part's
+`layer` and `uses` are gone, and what a part may use is its `feature.ts` needs.
 
 ### The naming pull requests
 

@@ -7,7 +7,7 @@ import { fileReader, readGraph, SHADE_ROOT } from './graph.ts'
 /*
  * Keeps baseline.json in step with the code (decision 0003):
  *   pnpm architecture:baseline          → removes what was fixed; never adds anything
- *   pnpm architecture:baseline --init   → writes every current finding (only when the rules themselves change)
+ *   pnpm architecture:baseline --init   → writes every current cycle (only when the rules themselves change)
  * Imports past a front door (decision 0003, point 20.1) and imports of another part's table (point 2) are never written:
  * not even with --init, and the run refuses while there is one.
  * A new violation is not accepted by running this: fix it, or change the map (map.ts) in review.
@@ -27,7 +27,7 @@ if (findings.table.length) {
   process.exit(1)
 }
 const before = JSON.parse(readFileSync(file, 'utf8')) as Baseline
-const after: Baseline = process.argv.includes('--init') ? { layer: findings.layer, door: [], table: [], cycle: findings.cycle } : shrink(findings, before)
+const after: Baseline = process.argv.includes('--init') ? { door: [], table: [], cycle: findings.cycle } : shrink(findings, before)
 writeFileSync(file, `${JSON.stringify(after, null, 2)}\n`)
-const count = (b: Baseline) => b.layer.length + b.door.length + b.table.length + b.cycle.length
-console.info(`[architecture] baseline: ${count(before)} → ${count(after)} (layer ${after.layer.length}, door ${after.door.length}, table ${after.table.length}, cycle ${after.cycle.length})`)
+const count = (b: Baseline) => b.door.length + b.table.length + b.cycle.length
+console.info(`[architecture] baseline: ${count(before)} → ${count(after)} (door ${after.door.length}, table ${after.table.length}, cycle ${after.cycle.length})`)
