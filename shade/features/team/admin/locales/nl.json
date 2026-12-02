@@ -420,6 +420,7 @@
       "setUpEmail": "Stel eerst e-mail in",
       "memberInactive": "Teamlid is niet actief",
       "memberNotFound": "Teamlid niet gevonden",
+      "pinnedTwice": "Een pagina kan maar één keer worden vastgezet",
       "sameEmail": "Dit is al je e-mailadres",
       "linkInvalid": "Deze link klopt niet of is verlopen",
       "roleMissing": "Deze rol bestaat niet",

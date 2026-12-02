@@ -274,10 +274,11 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const base = [...sections, ...more]
   // Pinned pages: flat rows under the Inbox (right after Home when there is none), each the page's own link; a pin that
   // leads to no page this team member may open (a role changed, a plugin is off) is left out here, not an error.
-  const pinnable = [...new Map(flat(base)
+  const baseLinks = flat(base)
+  const pinnable = [...new Map(baseLinks
     .flatMap(({ to, label }) => typeof to === 'string' && !/[#?]/.test(to) && to !== INBOX_SCREEN ? [[to, { to, label: String(label) }] as const] : [])).values()]
   const pinnedRows = (input.pinned ?? []).flatMap((to) => {
-    const link = flat(base).find(item => item.to === to)
+    const link = baseLinks.find(item => item.to === to)
     return link && pinnable.some(page => page.to === to) ? [{ ...link, pinned: true }] : []
   })
   const afterInbox = base.findIndex(row => row.to === INBOX_SCREEN) + 1

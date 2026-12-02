@@ -420,6 +420,7 @@
       "setUpEmail": "Set up email first",
       "memberInactive": "Team member is inactive",
       "memberNotFound": "Team member not found",
+      "pinnedTwice": "A page can be pinned once",
       "sameEmail": "This is already your email address",
       "linkInvalid": "This link is invalid or has expired",
       "roleMissing": "This role does not exist",

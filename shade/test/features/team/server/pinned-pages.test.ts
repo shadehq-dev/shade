@@ -39,7 +39,7 @@ describe('a team member\'s pinned pages', () => {
     const many = Array.from({ length: MAX_PINNED_PAGES + 1 }, (_, index) => `/page-${index}`)
     await expectCode(setPinnedPages(editor, { paths: many }), 'VALIDATION')
     expect((await setPinnedPages(editor, { paths: many.slice(0, MAX_PINNED_PAGES) })).paths).toHaveLength(MAX_PINNED_PAGES)
-    for (const bad of ['orders', '//evil.example', 'https://evil.example', '/a/../b', '/orders?x=1', '/orders#top', '/', '']) {
+    for (const bad of ['orders', '//evil.example', 'https://evil.example', '/a/../b', '/a/./b', '/orders?x=1', '/orders#top', '/', '']) {
       await expectCode(setPinnedPages(editor, { paths: [bad] }), 'VALIDATION')
     }
   })

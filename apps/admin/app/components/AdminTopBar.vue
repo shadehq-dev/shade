@@ -48,11 +48,13 @@ async function togglePin() {
   const page = pinPage.value
   if (!page) return
   const unpinning = pinned.value
-  if (!unpinning && !pins.hasRoom.value) {
+  if (pins.busy.value) return
+  const pinnable = nav?.value.pinnable.map(item => item.to) ?? []
+  if (!unpinning && !pins.hasRoom(pinnable)) {
     toast.add({ title: t('app.pins.full', { count: MAX_PINNED_PAGES }), color: 'error' })
     return
   }
-  if (await pins.toggle(page.to)) announcement.value = t(unpinning ? 'app.pins.unpinned' : 'app.pins.pinned', { page: page.label })
+  if (await pins.toggle(page.to, pinnable)) announcement.value = t(unpinning ? 'app.pins.unpinned' : 'app.pins.pinned', { page: page.label })
 }
 
 const siteUrl = useSiteLink()
@@ -103,9 +105,9 @@ const PHONE_TARGETS = 'max-sm:[&_:is(button,a)]:min-h-11 max-sm:[&_:is(button,a)
         color="neutral"
         variant="ghost"
         square
-        :loading="pins.busy.value"
+        :aria-busy="pins.busy.value"
         :aria-pressed="pinned"
-        :aria-label="t(pinned ? 'app.pins.unpin' : 'app.pins.pin', { page: pinPage.label })"
+        :aria-label="t('app.pins.pin', { page: pinPage.label })"
         :title="t(pinned ? 'app.pins.unpin' : 'app.pins.pin', { page: pinPage.label })"
         data-testid="top-bar-pin"
         @click="togglePin"

@@ -807,8 +807,10 @@ test('a page is pinned from its top bar, shows under the Inbox, stays after a re
   await expect(pin).toHaveAttribute('aria-pressed', 'false')
   await pin.focus()
   await page.keyboard.press('Enter')
-  await expect(pin).toHaveAccessibleName('Unpin Organisations')
   await expect(pin).toHaveAttribute('aria-pressed', 'true')
+  // The name stays; the button keeps the focus, so Enter again unpins.
+  await expect(pin).toHaveAccessibleName('Pin Organisations')
+  await expect(pin).toBeFocused()
   await expect(page.getByTestId('top-bar-pin-status')).toHaveText('Organisations is pinned under the Inbox.')
   // The page keeps its place on the screen: the section's name, not the pinned row's.
   await expect(page.getByTestId('top-bar-breadcrumbs')).toContainText('Customers')
@@ -824,7 +826,7 @@ test('a page is pinned from its top bar, shows under the Inbox, stays after a re
   await expect(page).toHaveURL(/\/organisations$/)
 
   await page.getByTestId('top-bar-pin').click()
-  await expect(page.getByTestId('top-bar-pin')).toHaveAccessibleName('Pin Organisations')
+  await expect(page.getByTestId('top-bar-pin')).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByTestId('top-bar-pin-status')).toHaveText('Organisations is no longer pinned.')
   await page.goto('/')
   await expect(work.getByRole('button', { name: 'Customers', exact: true })).toBeVisible()
@@ -838,7 +840,7 @@ test('the pinned rows are in the phone menu and the rail too, and a page that ca
   await expect(page.getByTestId('top-bar-pin')).toHaveCount(0)
   await page.goto('/organisations')
   await page.getByTestId('top-bar-pin').click()
-  await expect(page.getByTestId('top-bar-pin')).toHaveAccessibleName('Unpin Organisations')
+  await expect(page.getByTestId('top-bar-pin')).toHaveAttribute('aria-pressed', 'true')
 
   await page.getByTestId('sidebar-collapse').click()
   await expect(page.getByTestId('work-nav').getByRole('link', { name: 'Organisations' })).toBeVisible()
