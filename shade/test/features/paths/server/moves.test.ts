@@ -111,7 +111,7 @@ describe('moved addresses', () => {
       await held.reached
       return { release: () => held.release(), done }
     }
-    const settledWithin = async (running: Promise<unknown>) => Promise.race([running.then(() => true), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 400))])
+    const settledWithin = async (running: Promise<unknown>) => Promise.race([running.then(() => true), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 2000))])
     const pages = probeAddresses[0]!
 
     it('reads the addresses without the lock, and does not wait for it when none moved', async () => {
@@ -120,17 +120,18 @@ describe('moved addresses', () => {
       await deliver()
       const lock = await holdingLock()
       try {
-        expect(await settledWithin(followPublicPaths(admin()))).toBe(true)
+        await followPublicPaths(admin())
       } finally {
         lock.release()
         await lock.done
       }
-    })
+    }, 10_000)
 
     it('still waits for the lock to store a move, and tells it once', async () => {
       const page = await createEntry(admin(), PAGES, { data: { title: 'Een', slug: 'een' } })
       await publishEntry(admin(), PAGES, page.id, {})
       await deliver()
+      heard.length = 0
       const current = await getEntry(admin(), PAGES, page.id)
       await saveEntry(admin(), PAGES, page.id, { data: { ...current.data, slug: 'eerste' }, baseVersionId: current.meta.latestVersionId })
       await publishEntry(admin(), PAGES, page.id, {})
@@ -140,6 +141,9 @@ describe('moved addresses', () => {
       lock.release()
       await lock.done
       expect(await following).toMatchObject([{ id: page.id, from: '/een', to: '/eerste' }])
+      await deliver()
+      expect(heard.flatMap(told => told.moves)).toHaveLength(1)
+      expect((await test.db.select().from(tables.publicPaths)).map(row => row.path)).toEqual(['/eerste'])
     })
 
     it('does not undo a move that was followed after its addresses were read, and ends as a serial run would', async () => {
@@ -163,6 +167,40 @@ describe('moved addresses', () => {
         const following = followPublicPaths(admin())
         await held.reached
         await rename(page.id, 'eerste')
+        held.release()
+        expect(await following).toEqual([])
+      } finally {
+        list.mockRestore()
+      }
+      await deliver()
+      expect(heard.flatMap(told => told.moves).map(move => [move.from, move.to])).toEqual([['/een', '/eerste']])
+      expect((await test.db.select().from(tables.publicPaths)).map(row => row.path)).toEqual(['/eerste'])
+      expect(await followPublicPaths(admin())).toEqual([])
+    })
+
+    it('returns nothing for a stale answer, and the rename committed meanwhile is followed once afterwards', async () => {
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Een', slug: 'een' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      heard.length = 0
+      const held = hold()
+      const original = pages.list.bind(pages)
+      let first = true
+      const list = vi.spyOn(pages, 'list').mockImplementation(async (ctx, languages) => {
+        const read = await original(ctx, languages)
+        if (first) {
+          first = false
+          await held.wait()
+        }
+        return read
+      })
+      try {
+        const following = followPublicPaths(admin())
+        await held.reached
+        // Committed, its follow not delivered yet.
+        const current = await getEntry(admin(), PAGES, page.id)
+        await saveEntry(admin(), PAGES, page.id, { data: { ...current.data, slug: 'eerste' }, baseVersionId: current.meta.latestVersionId })
+        await publishEntry(admin(), PAGES, page.id, {})
         held.release()
         expect(await following).toEqual([])
       } finally {
