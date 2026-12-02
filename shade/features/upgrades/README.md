@@ -10,6 +10,9 @@ backups](https://docs.shadehq.dev/run/updating-and-backups).
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the operations module’s actions
+  `maintenance.manage`, `upgrades.read` and `upgrades.preview` (`defineModulePermissions`), gathered in
+  `shade/exports/permissions.ts`.
 - **The release file** (`shared/release.ts`, `server/release-file.ts`): `ReleaseFile` (format 1: SHADE's version,
   core's migrations from the journal with each one's line from the migrations' README, and the operator steps of
   every release), at most `MAX_RELEASE_FILE_BYTES`. `buildReleaseFile` makes it from a migrations folder and the

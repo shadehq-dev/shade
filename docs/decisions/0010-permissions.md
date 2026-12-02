@@ -68,7 +68,8 @@ only because the email service checked no permission. Plugins had their own acto
    never `in-person`), MCP (the AI member's grants, on MCP) and a program's token (point 6). At run time a token holds what both its member's role and its own set allow, so every kind of a demoted
    member's tokens shrinks at once. A route asks for a surface, not for a kind.
 6. **Plugins, programs and the system hold grants directly.** A plugin's `uses` and a program's declared uses are their
-   grant sets, under their ceilings. The system holds its fixed set and reads every collection (point 16). A program
+   grant sets, under their ceilings. The system holds the set the modules declare as their `system` grants and reads
+   every collection (point 16). A program
    stays its own principal, not its approving admin's token ([0006](0006-programs-and-shade-desk.md) point 2); its
    token only carries the principal.
 7. **One decision function**, `decide(principal, action, target?)`, replaced the branches of `can()`. It answers
@@ -174,10 +175,11 @@ only because the email service checked no permission. Plugins had their own acto
     or nothing; an AI context without a token gets no tool.
 16. **A system actor for core's own work.** Work no person started acts as the system, never as a made-up admin or as
     nobody, so the audit log tells it from a person and a bug in it cannot do what an admin can.
-    - 16.1. A `system` role holds the actions core's background work needs, listed in one place (reading content,
+    - 16.1. A `system` role holds the actions core's background work needs, each declared by the module that owns it
+      as a `system` grant ([0019](0019-kernel-modules-and-flavours.md) point 1.3; reading content,
       media, settings, the error log and plugins; updating settings; managing plugins; sending core's email), and
       reads every collection, never writing, publishing or deleting one or holding a plugin's actions. A new
-      background job adds what it needs there in the same change. Anything else is refused like any actor, and
+      background job adds what it needs to its module's declaration in the same change. Anything else is refused like any actor, and
       nothing that needs a signed-in person accepts it.
     - 16.2. One function builds the system's context from the one it is given, so no context is built by hand. The
       audit log shows `system: <name>`. Made over a plugin's context it is no plugin's: the system's actions never mix
@@ -404,7 +406,7 @@ only because the email service checked no permission. Plugins had their own acto
 | An email link's token reaching the page, a binding, the state, analytics or the history | Read once by the island runtime, taken off the address bar at once (also an older `?token=`), kept in memory, given only to its step | `account.test.ts`: "takes an email link's token off the address bar at once, and gives it only to its own step"; the site's `e2e/site.spec.ts`: "the account pages keep the token of a link off the address bar, and out of the page" |
 | More of the visitor than their name and email in the page | The account state holds `name` and `email` only, whatever the session answers | `account.test.ts`: "reads who is signed in, their name and email only, with the visitor's cookie" |
 | Learning who has an account from the reset form | A reset request says the same either way | `account.test.ts`: "links emails back to this page, and says a reset link was sent whether the address has an account or not" |
-| A bug in background work doing what an admin can (point 16) | The `system` role holds only `SYSTEM_ACTIONS` and reads collections | `permissions.test.ts`: "holds exactly SYSTEM_ACTIONS of core's actions", "reads every collection but never writes, publishes or deletes, and gets no plugin's actions" |
+| A bug in background work doing what an admin can (point 16) | The `system` role holds only the modules' `system` grants and reads collections | `permissions.test.ts`: "holds exactly the modules' system grants of core's actions", "reads every collection but never writes, publishes or deletes, and gets no plugin's actions" |
 | Background work passing as a signed-in person (point 16) | `assertSignedIn` refuses the system actor | `permissions.test.ts`: "is nobody signed in" |
 | Core's own work started in a plugin's context passing as that plugin, or the plugin as the system (point 16) | `systemContext` records its context as no plugin's | `shade/test/kernel/context.test.ts`: "is no plugin’s: core’s own work never carries the plugin it was called in" |
 | Core's email sent by any caller (point 16) | `sendEmail` checks `email.send` for core's own mail | `shade/test/features/email/server/email.test.ts`: "sends core's own email only as the system or an admin, never as an editor or nobody" |
