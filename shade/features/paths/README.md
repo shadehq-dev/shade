@@ -47,11 +47,13 @@ registers, the part that asks reads through its front door).
     a full read that finds nothing to do ("a follow of every address" in the same test file).
   - It runs as a durable subscriber (`paths.moves`, decision 0014) of `entries.entry.published` and
     `entries.entry.unpublished` for a collection with addresses, and of `entries.entry.saved` for one without drafts
-    (live at once), on the worker. `entries.entry.deleted` removes the entry's rows, under the same lock. Entries
+    (live at once), on the worker; a follow of every address after `plugins.plugin.switched`. `entries.entry.deleted`
+    removes the entry's rows, under the same lock. Entries
     that went offline keep their last path, so republishing under a new slug is a move. Once the moves are written
     it asks for the publish's rebuild (when the collection has `publicApi`), so a build never comes before them.
   - Freshness: the index is what the last follow saw. A publish, unpublish, save without drafts or delete of an entry
-    with an address is in it once the worker has delivered that event (normally within seconds of the commit). Before
+    with an address is in it once the worker has delivered that event (normally within seconds of the commit), and so
+    is a plugin switched on or off. Before
     every rebuild builds, the rebuild trigger follows every address (`content-delivery/server/rebuild-trigger.ts`), so a
     build reads an index that says what the sources say after the changes the burst asked for (a language made public,
     a plugin switched, a template unpublished). Anything else (a deploy that changes a collection, a path a publish

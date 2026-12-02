@@ -224,6 +224,12 @@ subscribe('entries.entry.saved', 'paths.moves', async (ctx, event) => {
   if (hasAddresses(collection) && !resolveModel(collection).drafts) await followPublicPaths(ctx, { collection, id: event.subject.id })
 }, { claimsHere: rebuildsHere })
 
+// A plugin switched on or off brings its sources' addresses or takes them away: every address is followed again (the
+// list leaves a switched-off plugin's out at once; this brings a plugin's back once it is on).
+subscribe('plugins.plugin.switched', 'paths.moves', async (ctx) => {
+  await followPublicPaths(ctx)
+}, { claimsHere: rebuildsHere })
+
 /** How often every address is followed again, whatever happened: no change the events miss stays in the index longer. */
 export const FOLLOW_EVERY_MS = 15 * 60 * 1000
 
