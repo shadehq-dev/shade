@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { backupSchedules, isBackupDue } from '../../../../features/backups/server/schedules.ts'
-import { getBackupOverview, updateBackupSettings, type BackupEnvironment } from '../../../../features/backups/server/settings.ts'
+import { getBackupOverview, recordBackupTargetChange, updateBackupSettings, type BackupEnvironment } from '../../../../features/backups/server/settings.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -14,7 +14,8 @@ import { chunks, fakeTarget, stampedMigrations } from '../../../testing/backups.
 import { holdLock } from '../../../testing/locks.ts'
 
 const DEFAULTS = { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } }
-const ENVIRONMENT: BackupEnvironment = { enabled: true, rehearsalEnabled: false, defaults: DEFAULTS }
+const TARGET = { url: 's3://voorbeeld-backups/shade', endpoint: 'https://s3.nl-ams.scw.cloud', source: 'file' as const }
+const ENVIRONMENT: BackupEnvironment = { enabled: true, target: TARGET, rehearsalEnabled: false, defaults: DEFAULTS }
 
 describe('when a backup is due', () => {
   it('is when the cron has a time after the last backup began that is now past, in the time zone given', () => {
@@ -40,6 +41,19 @@ describe('what an admin sets about backups, and the worker reading it (decision 
   afterEach(async () => {
     vi.useRealTimers()
     await test.drop()
+  })
+
+  it('shows where backups go and where that is set, and audits the console\'s change of it without a key', async () => {
+    expect((await getBackupOverview(context(), ENVIRONMENT)).target).toEqual(TARGET)
+    expect((await getBackupOverview(context(), { ...ENVIRONMENT, enabled: false, target: null })).target).toBeNull()
+    await recordBackupTargetChange(context(), { target: TARGET.url, endpoint: TARGET.endpoint })
+    await recordBackupTargetChange(context(), { target: null, endpoint: null })
+    const entries = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, 'backup-target'))
+    expect(entries.map(entry => [entry.action, entry.targetType, entry.summary, entry.meta])).toEqual(expect.arrayContaining([
+      ['settings.update', 'backups', 'Set where backups go', { target: TARGET.url, endpoint: TARGET.endpoint }],
+      ['settings.update', 'backups', 'Removed where backups go', { target: null, endpoint: null }]
+    ]))
+    await expect(recordBackupTargetChange(context(editor), { target: null, endpoint: null })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('starts from the environment, saves an admin\'s values, audits the change and refuses what is not a cron or a count', async () => {

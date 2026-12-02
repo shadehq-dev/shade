@@ -462,6 +462,7 @@ export {
   parseBackupKey,
   readMediaKeys,
   restoreBackup,
+  recordBackupTargetChange,
   runBackup,
   updateBackupSettings,
   verifyRestored,

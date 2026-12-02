@@ -242,7 +242,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
       const readme = await readFile(join(folder, 'README.md'), 'utf8')
       expect(readme).toContain(`node console/restore.mjs restore ${id}`)
       for (const text of [...run.out, readme]) expect(text).not.toMatch(/BACKUPKEYVALUE|APPSECRETVALUE/)
-      expect(run.out.join('\n')).toContain('SHADE_BACKUP_KEY in the environment')
+      expect(run.out.join('\n')).toContain('SHADE_BACKUP_KEY of this instance\'s admin and worker containers')
     })
 
     it('prints the key and APP_SECRET only with --show-secrets', async () => {

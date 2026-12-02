@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createVault } from '@shadestack/core/services'
-import { backupKeyCheck, envCheck, keptCopyCheck, lastUpgradeCheck, migrationsCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
+import { BACKUP_TARGET_NAMES, type BackupTargetName, type BackupTargetOrigin, type BackupTargetSource } from '../../src/backup-target.ts'
+import { backupKeyCheck, backupTargetCheck, envCheck, keptCopyCheck, lastUpgradeCheck, migrationsCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
 
 /* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0007 point 13). */
 
@@ -194,6 +195,26 @@ describe('the backup-key check', () => {
   })
 })
 
+describe('the backup-target check', () => {
+  const ON = { ...ENV, SHADE_SECRETS_DIR: '/app/secrets', SHADE_BACKUP_URL: 's3://bucket/shade', SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'the-secret-key' }
+  const from = (origins: Partial<Record<BackupTargetName, BackupTargetOrigin>>): BackupTargetSource[] => BACKUP_TARGET_NAMES.map(name => ({ name, origin: origins[name] ?? 'unset' }))
+
+  it('says the target comes from the file, the environment, or both, by variable and never with a key', () => {
+    const file = backupTargetCheck(ON, from({ SHADE_BACKUP_URL: 'file', SHADE_BACKUP_S3_ACCESS_KEY_ID: 'file', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'file' }))
+    expect(file).toEqual({ name: 'backup-target', status: 'ok', message: `Backups go to s3://bucket/shade; from the backup-target command's file: SHADE_BACKUP_URL, SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY.` })
+    const both = backupTargetCheck(ON, from({ SHADE_BACKUP_URL: 'file', SHADE_BACKUP_S3_ACCESS_KEY_ID: 'environment', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'environment' }))
+    expect(both.message).toContain('set in the environment, which wins over the file: SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY')
+    expect(backupTargetCheck(ON).message).toBe('Backups go to s3://bucket/shade; set in the environment: SHADE_BACKUP_URL, SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY.')
+    for (const each of [file, both]) expect(each.message).not.toContain('the-secret-key')
+  })
+
+  it('tells how to set a target when there is none, and that the public role reads none', () => {
+    expect(backupTargetCheck(ENV)).toMatchObject({ status: 'ok', message: expect.stringContaining('node console/backup-target.mjs set') })
+    expect(backupTargetCheck({ ...ON, SHADE_API_ROLE: 'public' }).message).toContain('the public role reads no backup settings')
+    expect(backupKeyCheck({ ...ENV, SHADE_API_ROLE: 'public' })).toMatchObject({ status: 'ok', message: expect.stringContaining('the public role reads no backup settings') })
+  })
+})
+
 describe('the migrations and last-upgrade checks', () => {
   const upgraded = { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-1' }
 
@@ -243,6 +264,7 @@ describe('the doctor command', () => {
       'ok       redis: Redis answered.',
       'ok       sealed-values: APP_SECRET opened 2 of 2 sealed values tried.',
       'ok       backup-key: SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.',
+      'ok       backup-target: Backups go to s3://bucket; set in the environment: SHADE_BACKUP_URL, SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY.',
       'ok       migrations: Core\'s migrations are applied.',
       'ok       last-upgrade: SHADE 0.1.0, recorded 2026-11-20T09:30:00.000Z by admin@web-1.',
       'ok       kept-copy: The owner confirmed on 2026-11-21T10:00:00.000Z that a copy of APP_SECRET and SHADE_BACKUP_KEY is kept apart from this server.',
@@ -271,7 +293,7 @@ describe('the doctor command', () => {
     expect(run.out).toHaveLength(1)
     const report = JSON.parse(run.out[0]!)
     expect(report.ok).toBe(true)
-    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'migrations ok', 'last-upgrade ok', 'kept-copy ok'])
+    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'backup-target ok', 'migrations ok', 'last-upgrade ok', 'kept-copy ok'])
     expect(Object.keys(report.checks[0])).toEqual(['name', 'status', 'message'])
   })
 

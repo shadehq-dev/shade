@@ -10,7 +10,8 @@
  *   node console/restore.mjs handover <folder>            copies the latest backup, still encrypted, into a new folder for a client who leaves
  *
  * It reads the same settings as the API (SHADE_BACKUP_URL, SHADE_BACKUP_KEY, the bucket's keys, DATABASE_URL, REDIS_URL,
- * STORAGE_LOCAL_ROOT), so run it where the API runs, with the API stopped: `--replace` refuses while a worker wrote its
+ * STORAGE_LOCAL_ROOT; the target and its keys from the backup-target command's file where the environment does not set
+ * them, as the admin and the worker read them), so run it where the API runs, with the API stopped: `--replace` refuses while a worker wrote its
  * heartbeat in the last two minutes (decision 0004 point 14.5), and when Redis cannot be asked, unless `--worker-stopped`
  * says the operator stopped every worker by hand. `pg_restore` and `tar` must be on the path (the
  * image has them).
@@ -266,7 +267,7 @@ Keep the two apart from this folder: a copy of the folder together with the key 
 
 1. Run SHADE's image of version ${manifest.shadeVersion} or newer, and an empty Postgres database (version ${manifest.postgresVersion.split('.')[0]} or newer).
 2. Put this folder's \`${manifest.id}/\` in an S3-compatible bucket under a prefix of your own, such as \`s3://my-bucket/shade-backups/\`, so the files lie at \`shade-backups/${manifest.id}/\`. Any S3-compatible service will do, RustFS on your own machine included.
-3. Give the API's container: \`DATABASE_URL\` of the empty database, \`APP_SECRET\` of the old instance, \`SHADE_BACKUP_URL=s3://my-bucket/shade-backups\`, \`SHADE_BACKUP_KEY\`, and the bucket's keys (\`SHADE_BACKUP_S3_ACCESS_KEY_ID\`, \`SHADE_BACKUP_S3_SECRET_ACCESS_KEY\`, and \`SHADE_BACKUP_S3_ENDPOINT\` for a service that is not AWS).
+3. Give the API's container \`DATABASE_URL\` of the empty database, \`APP_SECRET\` of the old instance and \`SHADE_BACKUP_KEY\`. Then tell it where the bucket is. In the deployment template, run \`node console/backup-target.mjs set --url s3://my-bucket/shade-backups --access-key-id <id>\` in the admin container (add \`--endpoint <address>\` for a service that is not AWS; it asks for the secret access key). Anywhere else, set \`SHADE_BACKUP_URL=s3://my-bucket/shade-backups\` and the bucket's keys (\`SHADE_BACKUP_S3_ACCESS_KEY_ID\`, \`SHADE_BACKUP_S3_SECRET_ACCESS_KEY\`, and \`SHADE_BACKUP_S3_ENDPOINT\` for a service that is not AWS).
 4. With the API stopped, run in its container:
 
        node console/restore.mjs list
@@ -326,7 +327,7 @@ async function handover(folder: string, showSecrets: boolean, deps: RestoreDeps 
     return 1
   }
   out(`Done: ${manifest.parts.length + 1} files and a README.md in ${folder}. They are still encrypted.`)
-  out('The key is SHADE_BACKUP_KEY in the environment of this instance\'s admin and worker containers (in Coolify: the application\'s environment variables). APP_SECRET is beside it.')
+  out('The key is SHADE_BACKUP_KEY of this instance\'s admin and worker containers: set in their environment, or generated in their secrets-backup volume (/app/secrets/backup/SHADE_BACKUP_KEY). APP_SECRET is beside it (/app/secrets/app/APP_SECRET when generated).')
   out('Hand them over apart from the folder, not in the same message or place. Run again with --show-secrets to print them here.')
   if (showSecrets) {
     out('')

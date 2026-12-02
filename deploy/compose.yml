@@ -22,6 +22,14 @@
 # the key, and its sealed values not without APP_SECRET (`node console/doctor.mjs` in the admin container says which
 # secrets were generated, and whether the owner confirmed a copy).
 #
+# Where the built-in backups go and the bucket's keys are kept in the same `secrets-backup` volume, once an operator
+# sets them in the admin container: `node console/backup-target.mjs set --url s3://<bucket>/<prefix> --access-key-id
+# <id> [--endpoint <url>] [--region <region>] [--path-style]`, which asks for the secret access key without echo,
+# checks the bucket, writes `backup-target.json` whole (readable by the image's user only) and audits the change; then
+# restart the admin and the worker. So the public container never holds them, even where the host gives every container
+# every variable (Coolify does): the public role ignores every SHADE_BACKUP_* it is given. SHADE_BACKUP_URL and the
+# bucket's keys set in the environment still work, and win over the file, as a set secret does.
+#
 # What every instance keeps, held by scripts/deploy-template.test.ts and started exactly like this before a release
 # (scripts/deploy-smoke.mjs):
 # - no published ports: Postgres and Redis are reached only on this network, and the API only through the proxy (Coolify's
@@ -79,7 +87,8 @@ services:
   # (console/generate-secrets.mjs; it prints names, never a value). Each volume takes the image's empty folder under
   # /app/secrets on first use: owned by the image's `node` user and group (uid and gid 1000), mode 750. Each file is
   # readable by that user only, Redis's password by the group too, which Redis joins below; Postgres reads its passwords
-  # as root, before its entrypoint drops to its own user. Every other container mounts only the volumes it needs, read-only.
+  # as root, before its entrypoint drops to its own user. Every other container mounts only the volumes it needs,
+  # read-only, but for the admin's `secrets-backup`, where the backup-target command writes.
   secrets:
     image: ${SHADE_IMAGE:-shade:local}
     build:
@@ -249,19 +258,21 @@ services:
       MIGRATE_ON_START: 'true'
       STORAGE_DRIVER: local
       # Built-in backups (decision 0007 point 9): the admin takes the backup before it applies a new image's migrations (it migrates),
-      # so it needs the target too. Off until SHADE_BACKUP_URL is set.
+      # so it needs the target too. Off until there is a target: the backup-target command's file (see the top of this
+      # file) or these variables, which win over it.
       SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
       SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
-      SHADE_BACKUP_S3_REGION: ${SHADE_BACKUP_S3_REGION:-auto}
+      SHADE_BACKUP_S3_REGION: ${SHADE_BACKUP_S3_REGION:-}
       SHADE_BACKUP_S3_ENDPOINT: ${SHADE_BACKUP_S3_ENDPOINT:-}
       SHADE_BACKUP_S3_ACCESS_KEY_ID: ${SHADE_BACKUP_S3_ACCESS_KEY_ID:-}
       SHADE_BACKUP_S3_SECRET_ACCESS_KEY: ${SHADE_BACKUP_S3_SECRET_ACCESS_KEY:-}
-      SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-false}
+      SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-}
       SHADE_BACKUP_BEFORE_MIGRATE: ${SHADE_BACKUP_BEFORE_MIGRATE:-true}
     volumes:
       - data:/app/data
       - secrets:/app/secrets/app:ro
-      - secrets-backup:/app/secrets/backup:ro
+      # Writable here only: the backup-target command writes where backups go in it (see the top of this file).
+      - secrets-backup:/app/secrets/backup
 
   public:
     <<: *api
@@ -347,15 +358,16 @@ services:
       STORAGE_DRIVER: local
       # Its own copy of the server packages, unpacked at every start: never the admin's, which it would empty.
       PLUGIN_PACKAGES_DIR: /app/packages/plugin-packages
-      # Built-in backups (decision 0007 point 9), taken by this container: off until SHADE_BACKUP_URL is set. The database and the
-      # media on the data volume, encrypted with SHADE_BACKUP_KEY, to the bucket.
+      # Built-in backups (decision 0007 point 9), taken by this container: off until there is a target (the backup-target
+      # command's file, or SHADE_BACKUP_URL, which wins over it). The database and the media on the data volume,
+      # encrypted with SHADE_BACKUP_KEY, to the bucket.
       SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
       SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
-      SHADE_BACKUP_S3_REGION: ${SHADE_BACKUP_S3_REGION:-auto}
+      SHADE_BACKUP_S3_REGION: ${SHADE_BACKUP_S3_REGION:-}
       SHADE_BACKUP_S3_ENDPOINT: ${SHADE_BACKUP_S3_ENDPOINT:-}
       SHADE_BACKUP_S3_ACCESS_KEY_ID: ${SHADE_BACKUP_S3_ACCESS_KEY_ID:-}
       SHADE_BACKUP_S3_SECRET_ACCESS_KEY: ${SHADE_BACKUP_S3_SECRET_ACCESS_KEY:-}
-      SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-false}
+      SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-}
       SHADE_BACKUP_CRON: ${SHADE_BACKUP_CRON:-0 3 * * *}
       SHADE_BACKUP_TIME_ZONE: ${SHADE_BACKUP_TIME_ZONE:-}
       SHADE_BACKUP_KEEP_DAILY: ${SHADE_BACKUP_KEEP_DAILY:-7}

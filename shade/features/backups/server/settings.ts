@@ -6,7 +6,7 @@ import { parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { parseCron } from '../../../kernel/schedules/cron.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { UpdateBackupSettingsInput, type BackupSettings, type BackupOverview, type BackupRunRow } from '../shared/backups.ts'
+import { UpdateBackupSettingsInput, type BackupSettings, type BackupOverview, type BackupRunRow, type BackupTargetView } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'
 import { backupSettings } from './backup-settings.sql.ts'
 import { isBackupBusy } from './manual.ts'
@@ -15,7 +15,9 @@ import { getBackupStatus } from './status.ts'
 /*
  * What an admin may set about backups (decision 0007 points 9.1 and 9.4: "settable"): when they run and how many are kept.
  * The environment's values (`SHADE_BACKUP_CRON`, `SHADE_BACKUP_KEEP_*`) are where it starts; what an admin saves is read
- * by the worker at every run. The target, its keys and `SHADE_BACKUP_KEY` stay in the environment: they are secrets.
+ * by the worker at every run. The target, its keys and `SHADE_BACKUP_KEY` stay on the server, never in the database:
+ * they are secrets, in the environment or the instance's backup secrets folder (the API's `backup-target` command,
+ * which audits a change with `recordBackupTargetChange`).
  */
 
 /** The audit target of a change to the settings (`backup_settings`). */
@@ -26,6 +28,8 @@ const RUNS_SHOWN = 20
 /** What this container knows of the instance's backups: set by the environment. */
 export interface BackupEnvironment {
   enabled: boolean
+  /** Where the backups go and where that is set (never a key), or null without a target. */
+  target: BackupTargetView | null
   rehearsalEnabled: boolean
   defaults: BackupSettings
 }
@@ -55,7 +59,7 @@ export async function getBackupOverview(ctx: ServiceContext, environment: Backup
     readBackupSettings(ctx.db, environment.defaults),
     ctx.db.select().from(backupRuns).orderBy(desc(backupRuns.startedAt)).limit(RUNS_SHOWN)
   ])
-  return { status, busy: await isBackupBusy(ctx.db), rehearsalEnabled: environment.rehearsalEnabled, settings, defaults: environment.defaults, runs: runs.map(runRow) }
+  return { status, busy: await isBackupBusy(ctx.db), target: environment.target, rehearsalEnabled: environment.rehearsalEnabled, settings, defaults: environment.defaults, runs: runs.map(runRow) }
 }
 
 /** Saves when backups run and how many are kept. Needs `settings.update`; audited. The cron is checked here, as the worker will read it. */
@@ -78,4 +82,20 @@ export async function updateBackupSettings(ctx: ServiceContext, input: unknown, 
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: SETTINGS_TARGET, targetId: SETTINGS_TARGET, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
   })
   return getBackupOverview(ctx, environment)
+}
+
+/**
+ * Records that the console set or removed where backups go (`target`: the bucket's address, null when removed). The
+ * target lives on the server, not in the database, so this records only the change: its address and the service's
+ * (`endpoint`), never a key. Needs `settings.update`; audited.
+ */
+export async function recordBackupTargetChange(ctx: ServiceContext, change: { target: string | null, endpoint: string | null }): Promise<void> {
+  assertCan(ctx.actor, 'settings.update')
+  await ctx.db.transaction(tx => recordAudit(tx, ctx, {
+    action: 'settings.update',
+    targetType: SETTINGS_TARGET,
+    targetId: 'backup-target',
+    summary: change.target ? 'Set where backups go' : 'Removed where backups go',
+    meta: change
+  }))
 }

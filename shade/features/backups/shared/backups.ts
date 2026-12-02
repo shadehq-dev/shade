@@ -101,10 +101,23 @@ export interface BackupRunRow {
 }
 
 /** What the admin's Backups card shows. */
+/**
+ * Where the backups go, as the admin's card shows it: the bucket's address, the service's (null: AWS) and where they
+ * are set: the instance's backup secrets folder (`file`), the environment, or `both` (a variable set in the
+ * environment wins over its line in the file). Never a key.
+ */
+export interface BackupTargetView {
+  url: string
+  endpoint: string | null
+  source: 'file' | 'environment' | 'both'
+}
+
 export interface BackupOverview {
   status: BackupStatus
   /** A backup is running or asked for and not begun yet: "Back up now" waits. */
   busy: boolean
+  /** Where the backups go; null without a target. */
+  target: BackupTargetView | null
   /** Whether the weekly restore rehearsal has a scratch database. */
   rehearsalEnabled: boolean
   settings: BackupSettings
