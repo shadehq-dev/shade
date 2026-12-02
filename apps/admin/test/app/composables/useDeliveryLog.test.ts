@@ -19,6 +19,7 @@ beforeEach(async () => {
   vi.stubGlobal('ref', ref)
   vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }))
   vi.stubGlobal('apiFormErrors', () => [])
+  vi.stubGlobal('unshownIssueReasons', () => [])
   vi.stubGlobal('useApiAction', (await import('../../../app/composables/useApiAction.ts')).useApiAction)
   vi.stubGlobal('useConfirmedAction', (await import('../../../app/composables/useConfirmedAction.ts')).useConfirmedAction)
   vi.stubGlobal('useCopy', (await import('../../../app/composables/useCopy.ts')).useCopy)

@@ -21,6 +21,7 @@ beforeEach(async () => {
     return confirmed
   })
   vi.stubGlobal('apiFormErrors', () => [])
+  vi.stubGlobal('unshownIssueReasons', () => [])
   vi.stubGlobal('apiErrorMessage', (error: unknown) => (error instanceof Error ? error.message : 'failed'))
 })
 afterEach(() => vi.unstubAllGlobals())

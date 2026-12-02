@@ -52,3 +52,15 @@ test('says the settings could not be loaded instead of "not set up", and loads t
   await expect(page.getByLabel('Sender name')).toBeVisible()
   await expect(page.getByText('Ready', { exact: true })).toBeVisible()
 })
+
+test('a sender address that is only a domain says why under its field', async ({ page }) => {
+  await page.goto('/email')
+  await page.getByLabel('Sender name').fill('Voorbeeld')
+  await page.getByLabel('Sender address').fill('voorbeeld.test')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Enter a valid email address, such as name@example.org')).toBeVisible()
+  // Not left on the field once it is corrected and saved.
+  await page.getByLabel('Sender address').fill('info@voorbeeld.test')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Enter a valid email address, such as name@example.org')).toHaveCount(0)
+})

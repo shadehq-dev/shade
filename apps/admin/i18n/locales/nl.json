@@ -70,8 +70,24 @@
       "done": "Klaar"
     },
     "validation": {
+      "email": "Vul een geldig e-mailadres in, zoals naam{'@'}voorbeeld.nl",
+      "url": "Vul een geldig webadres in, beginnend met https://",
+      "tooShort": "Gebruik minstens {count} tekens",
+      "tooLong": "Gebruik hoogstens {count} tekens",
+      "tooLow": "Gebruik {count} of meer",
+      "tooHigh": "Gebruik {count} of minder",
       "required": "Verplicht",
       "invalid": "Geen geldige waarde"
+    },
+    "restart": {
+      "title": "SHADE herstart",
+      "help": "Deze pagina volgt de herstart en laadt zichzelf opnieuw zodra SHADE weer antwoordt.",
+      "stopping": "Stoppen",
+      "starting": "Starten",
+      "ready": "Klaar, pagina wordt herladen",
+      "failedTitle": "SHADE is niet teruggekomen",
+      "failedHelp": "Het antwoordde niet binnen twee minuten. Kijk op de pagina Fouten zodra het antwoordt, of herstart het vanaf de server.",
+      "errors": "Fouten openen"
     },
     "technicalDetails": "Technische details",
     "patterns": {

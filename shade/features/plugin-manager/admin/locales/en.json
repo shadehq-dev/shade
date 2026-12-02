@@ -125,10 +125,8 @@
         "contract": "SHADE left it out when it started: a background task of this plugin must be done first. Check Settings, Background tasks, or install the version you had before."
       },
       "restartPending": "Changes to trusted plugins are waiting for a restart",
-      "restartPendingHelp": "The API restarts in a few seconds; the website stays up. Reload this page afterwards.",
+      "restartPendingHelp": "The API restarts in a few seconds; the website stays up.",
       "restart": "Restart now",
-      "restarting": "Restarting",
-      "restartingHelp": "Reload this page in a few seconds.",
       "restartByHand": "Restart SHADE yourself",
       "restartByHandHelp": "This is a development setup: stop and start pnpm dev to load the packages.",
       "restartFailed": "Could not restart",

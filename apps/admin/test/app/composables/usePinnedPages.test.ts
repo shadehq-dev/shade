@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }))
   vi.stubGlobal('useToast', () => ({ add: (toast: unknown) => toasts.push(toast) }))
   vi.stubGlobal('apiFormErrors', () => [])
+  vi.stubGlobal('unshownIssueReasons', () => [])
   vi.stubGlobal('apiErrorMessage', () => 'failed')
   vi.stubGlobal('$fetch', async (url: string, options?: { method?: string, body?: { paths: string[] } }) => {
     const method = options?.method ?? 'GET'

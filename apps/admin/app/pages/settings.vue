@@ -124,7 +124,8 @@ async function saveCard(card: Card) {
     }
     const fieldErrors = apiFormErrors(error)
     if (fieldErrors.length) form.value?.setErrors(fieldErrors)
-    else toast.add({ title: t('settings.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+    const unshown = unshownIssueReasons(error, form.value)
+    if (!fieldErrors.length || unshown.length) toast.add({ title: t('settings.settings.saveFailed'), description: unshown.length ? unshown.join('; ') : apiErrorMessage(error), color: 'error' })
   } finally {
     savingCard.value = null
   }

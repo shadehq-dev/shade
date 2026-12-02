@@ -146,11 +146,12 @@ async function switchWithConsent(capabilities: Record<string, { on: boolean }>) 
   }
 }
 
+/** The restart is under way: the progress view follows it and reloads the admin. */
+const following = ref(false)
 const { busy: restarting, run: restart } = useApiAction(async () => {
   const { automatic } = await $fetch<{ automatic: boolean }>('/api/plugins/packages/restart', { method: 'POST' })
-  toast.add(automatic
-    ? { title: t('pluginManager.packages.restarting'), description: t('pluginManager.packages.restartingHelp'), color: 'success' }
-    : { title: t('pluginManager.packages.restartByHand'), description: t('pluginManager.packages.restartByHandHelp'), color: 'warning' })
+  if (automatic) following.value = true
+  else toast.add({ title: t('pluginManager.packages.restartByHand'), description: t('pluginManager.packages.restartByHandHelp'), color: 'warning' })
 }, { failed: 'pluginManager.packages.restartFailed' })
 </script>
 
@@ -199,6 +200,8 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
       data-testid="plugin-packages-restart"
       :actions="[{ label: t('pluginManager.packages.restart'), loading: restarting, onClick: restart }]"
     />
+
+    <RestartProgress v-model:open="following" />
 
     <ul v-if="data.packages.length" class="flex flex-col divide-y divide-default text-sm">
       <li
