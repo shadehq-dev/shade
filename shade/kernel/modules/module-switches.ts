@@ -3,6 +3,7 @@ import type { ServiceContext } from '../context.ts'
 import { announce } from '../coordination/follow.ts'
 import { advisoryLock, type DbOrTx } from '../db/index.ts'
 import { forbidden } from '../errors.ts'
+import { log } from '../log.ts'
 import { isSwitchableModule, knownModules, setModuleSwitch, type ModuleProblem } from '../module-switch.ts'
 import type { AuditWrite } from '../ports.ts'
 import { moduleSwitches } from './module-switches.sql.ts'
@@ -37,24 +38,31 @@ const rowOf = (row: typeof moduleSwitches.$inferSelect): ModuleSwitchRow => ({
 
 /**
  * Every stored row of a switchable module. A row of an always-on module, or of a module whose switch is not built yet,
- * is ignored, as the switch ignores it. A row whose name no module in `shade/exports/modules.ts` has is refused: it
- * throws, so an instance does not start with a switch it cannot place (a module renamed without its rows).
+ * is ignored, as the switch ignores it. A row whose name no module in `shade/exports/modules.ts` has (a module renamed
+ * without its rows) is refused at start (`unknown: 'refuse'`: it throws, so an instance does not start with a switch it
+ * cannot place). Everywhere else it is skipped with a warning naming it: during an update without a gap the old
+ * containers run beside the new release's rows (decision 0004 point 13.5), and must keep serving.
  */
-export async function moduleSwitchRows(db: DbOrTx): Promise<ModuleSwitchRow[]> {
+export async function moduleSwitchRows(db: DbOrTx, options: { unknown?: 'refuse' | 'skip' } = {}): Promise<ModuleSwitchRow[]> {
   const rows = await db.select().from(moduleSwitches)
   const known = new Set(knownModules())
   const unknown = rows.filter(row => !known.has(row.name)).map(row => row.name)
-  if (unknown.length) throw new Error(`The module switch has rows for ${unknown.map(name => `"${name}"`).join(', ')}, which no module in shade/exports/modules.ts has: rename or remove them in a migration`)
+  if (unknown.length) {
+    const names = unknown.map(name => `"${name}"`).join(', ')
+    if (options.unknown === 'refuse') throw new Error(`The module switch has rows for ${names}, which no module in shade/exports/modules.ts has: rename or remove them in a migration`)
+    log.warn(`the module switch skipped its rows for ${names}, which no module of this release has`, { modules: unknown })
+  }
   return rows.filter(row => isSwitchableModule(row.name)).map(rowOf)
 }
 
 /**
- * Reads which modules are off or paused and sets the module switch: at start (before anything is served), after each
- * change, when another container announces one (the `modules` message), at the 60-second safety re-read and after Redis
- * comes back (decision 0007 point 3). Refuses a row of an unknown module (`moduleSwitchRows`).
+ * Reads which modules are off or paused and sets the module switch: at start (before anything is served, `atStart`,
+ * which refuses a row of an unknown module), after each change, when another container announces one (the `modules`
+ * message), at the 60-second safety re-read and after Redis comes back (decision 0007 point 3), which skip such a row
+ * with a warning (`moduleSwitchRows`).
  */
-export async function refreshModuleSwitch(db: DbOrTx): Promise<void> {
-  const rows = await moduleSwitchRows(db)
+export async function refreshModuleSwitch(db: DbOrTx, options: { atStart?: boolean } = {}): Promise<void> {
+  const rows = await moduleSwitchRows(db, { unknown: options.atStart ? 'refuse' : 'skip' })
   setModuleSwitch(rows.filter(row => !row.enabled).map(row => row.name), rows.filter(row => row.enabled && row.pausedAt).map(row => row.name))
 }
 

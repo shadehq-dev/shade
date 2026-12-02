@@ -5,10 +5,14 @@ import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import * as tables from '../../../exports/tables-all.ts'
 import { isModuleOn, moduleState, offModules, pausedModules, setModuleSwitch } from '../../../kernel/module-switch.ts'
+import { measureModules } from '../../../kernel/modules/fault-boundary.ts'
 import { pauseModule, refreshModuleSwitch, setModuleSwitchAudit } from '../../../kernel/modules/module-switches.ts'
+import { configureLog } from '../../../kernel/log.ts'
 import { resetPermissions } from '../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../kernel/ports.ts'
 import { recordAudit } from '../../../features/audit/server/index.ts'
+// The errors part sets the fault boundary's ports when it loads.
+import '../../../features/errors/server/index.ts'
 import { listModules, listOffModules, setModule } from '../../../features/settings/server/module-switches.ts'
 import { testActor, testContext } from '../../testing/context.ts'
 
@@ -62,12 +66,31 @@ describe('the module switch in the kernel', () => {
     expect(isModuleOn('audit')).toBe(true)
   })
 
-  it('refuses a row whose name no module has, and leaves the switch as it was', async () => {
+  it('refuses a row whose name no module has at start, and leaves the switch as it was', async () => {
     await setModule(context(), 'webhooks', { enabled: false })
     // A part's name is no module's: the switch is keyed by module.
     await test.db.insert(tables.moduleSwitches).values([{ name: 'entries', enabled: false }, { name: 'ghost', enabled: false }])
-    await expect(refreshModuleSwitch(test.db)).rejects.toThrow('The module switch has rows for "entries", "ghost", which no module in shade/exports/modules.ts has')
+    await expect(refreshModuleSwitch(test.db, { atStart: true })).rejects.toThrow('The module switch has rows for "entries", "ghost", which no module in shade/exports/modules.ts has')
     expect(offModules()).toEqual(['webhooks'])
+  })
+
+  it('skips such a row with a warning after the start (an older container beside a newer release), in every read', async () => {
+    const lines: string[] = []
+    const undoLog = configureLog({ write: line => void lines.push(line) })
+    try {
+      await setModule(context(), 'webhooks', { enabled: false })
+      await test.db.insert(tables.moduleSwitches).values([{ name: 'ghost', enabled: false }])
+      setModuleSwitch([])
+      await refreshModuleSwitch(test.db)
+      expect(offModules()).toEqual(['webhooks'])
+      expect((await listModules(context())).map(each => each.name)).not.toContain('ghost')
+      expect((await measureModules(test.db, undefined, [], new Date())).map(each => each.module)).not.toContain('ghost')
+      const warnings = lines.map(line => JSON.parse(line) as { level: string, msg: string, modules?: string[] }).filter(line => line.level === 'warn')
+      expect(warnings).toHaveLength(3)
+      expect(warnings[0]).toMatchObject({ msg: 'the module switch skipped its rows for "ghost", which no module of this release has', modules: ['ghost'] })
+    } finally {
+      undoLog()
+    }
   })
 
   it('pauses a switchable module as the system: stored with why, audited, announced and followed by every container', async () => {

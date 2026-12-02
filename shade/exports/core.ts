@@ -156,7 +156,7 @@ export {
   touchProcessStatus
 } from '../features/plugin-manager/server/process-status.ts'
 export { listPluginHealth, pluginHealthSchedule } from '../features/plugin-manager/server/health.ts'
-// Core features' health and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
+// The modules' health (the kernel's fault boundary) and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
 export { recordScheduleRun } from '../kernel/modules/measures.ts'
 export { moduleHealthSchedule } from '../kernel/modules/fault-boundary.ts'
 export { listModuleHealth } from '../features/health/server/module-health.ts'

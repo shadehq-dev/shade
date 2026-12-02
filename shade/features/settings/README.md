@@ -85,8 +85,9 @@ What switching switchable modules off, pausing and resuming them is made of (dec
 
 - **The table and the switch are the kernel's** (decision 0019 point 1.1): `shade/kernel/modules/module-switches.sql.ts`
   (`module_switches`, one row per switchable module switched off or on again, with its pause; a module without a row
-  is on) and `shade/kernel/modules/module-switches.ts`: `moduleSwitchRows`, `refreshModuleSwitch` (at start, which
-  refuses a row whose name no module in `shade/exports/modules.ts` has, and on every re-read), the helpers this part
+  is on) and `shade/kernel/modules/module-switches.ts`: `moduleSwitchRows`, `refreshModuleSwitch` (at start, where a row whose
+  name no module in `shade/exports/modules.ts` has stops the start, and on every re-read, which skips such a row with a
+  warning, as `listModules` and the fault boundary's round do: an older container keeps serving beside a newer release), the helpers this part
   writes through (`lockModuleSwitch`, `moduleSwitchRow`, `writeModuleSwitch`), and `pauseModule` (the system only: the
   kernel's fault boundary, `kernel/modules/fault-boundary.ts`; audited as `modules.pause` through the audit part's
   writer).
@@ -126,7 +127,7 @@ What switching switchable modules off, pausing and resuming them is made of (dec
 - `shade/test/features/settings/server/module-switches.test.ts` (Postgres): switching off and on, audits and messages, admins
   only, resuming, and on again starting fresh.
 - `shade/test/kernel/modules/module-switches.test.ts` (Postgres): reading the switch again, refusing an unknown module's
-  row, pausing as the system and never unaudited.
+  row at start and skipping it with a warning afterwards, pausing as the system and never unaudited.
 - `shade/test/kernel/module-switch.test.ts`, `apps/api/test/routes/modules.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`,
   `shade/test/kernel/queue/consumer.test.ts`, `shade/test/kernel/events.test.ts`,
   `shade/test/kernel/queue/queue.test.ts`, `e2e/tests/modules.spec.ts`.

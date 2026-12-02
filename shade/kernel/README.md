@@ -352,7 +352,10 @@ of their names, so they are not confused with the worker container role or worke
 
 - **The module switch** (`kernel/modules/module-switches.sql.ts`, `module-switches.ts`; in memory `kernel/module-switch.ts`):
   the table `module_switches`, read into the switch at start, on a `modules` message, every 60 seconds and after Redis
-  comes back (`refreshModuleSwitch`). A row naming no module in `shade/exports/modules.ts` is refused, not skipped.
+  comes back (`refreshModuleSwitch`). A row naming no module in `shade/exports/modules.ts` stops the start
+  (`refreshModuleSwitch(db, { atStart: true })`, `apps/api/src/bootstrap/runtime.ts`); every later read (the re-reads,
+  a process thread's start, `listModules`, the fault boundary's round) skips it with a warning naming it, so an older
+  container keeps serving beside a newer release's rows during an update without a gap (decision 0004 point 13.5).
   `pauseModule` pauses as the system, audited through the writer the audit part installs (`setModuleSwitchAudit`,
   port `AuditWrite`); without it nothing is paused. The Settings screen, an admin's switch and resume stay the settings
   part's (`features/settings/server/module-switches.ts`).

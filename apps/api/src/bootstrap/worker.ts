@@ -79,8 +79,8 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
       if (await capabilityActive(ctx.db, plugin, 'schedule')) await schedule.run(ctx, signal)
     } }
   })
-  // Core's own (each feature registers its schedule where it lives, `registerCoreSchedule`), the plugins' health
-  // checks (decision 0013 point 19, the API's), then the plugins', and the features' health round (decision 0003 point 20.6).
+  // Core's own (each part registers its schedule where it lives, `registerCoreSchedule`), the plugins' health
+  // checks (decision 0013 point 19, the API's), then the plugins', and the modules' health round, the kernel's fault boundary (decision 0003 point 20.6).
   // The backups (decision 0007 point 9) only where an operator gave a target (SHADE_BACKUP_URL).
   const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...backupSchedulesFor(runtime.config, runtime.db, () => runtime.siteTimeZone()), ...gated]
   all.push(modulesHealthSchedule(runtime, all))
