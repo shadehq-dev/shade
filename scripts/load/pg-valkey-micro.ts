@@ -19,12 +19,12 @@ const log = (text: string) => console.error(`[pgvk] ${text}`)
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 const now = () => performance.now()
 
-interface Timing { ops: number, perSecond: number, p50: number, p95: number, p99: number, errors: number }
+interface Timing { ops: number, perSecond: number, p50: number, p95: number, p99: number, p999: number, max: number, errors: number, errorMax: number }
 
-function percentiles(samples: number[]): { p50: number, p95: number, p99: number } {
+function percentiles(samples: number[]): { p50: number, p95: number, p99: number, p999: number, max: number } {
   const sorted = Float64Array.from(samples).sort()
   const at = (share: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))]! : Number.NaN)
-  return { p50: at(0.5), p95: at(0.95), p99: at(0.99) }
+  return { p50: at(0.5), p95: at(0.95), p99: at(0.99), p999: at(0.999), max: sorted.length ? sorted[sorted.length - 1]! : Number.NaN }
 }
 const round = (value: number, digits = 2) => Math.round(value * 10 ** digits) / 10 ** digits
 
@@ -32,6 +32,7 @@ const round = (value: number, digits = 2) => Math.round(value * 10 ** digits) / 
 async function loop(concurrency: number, seconds: number, work: (worker: number, step: number) => Promise<void>): Promise<Timing> {
   const latencies: number[] = []
   let errors = 0
+  let errorMax = 0
   const stopAt = now() + seconds * 1000
   const started = now()
   await Promise.all(Array.from({ length: concurrency }, async (_, worker) => {
@@ -42,12 +43,13 @@ async function loop(concurrency: number, seconds: number, work: (worker: number,
         latencies.push(now() - from)
       } catch {
         errors++
+        errorMax = Math.max(errorMax, now() - from)
         await sleep(5)
       }
     }
   }))
   const elapsed = (now() - started) / 1000
-  return { ops: latencies.length, perSecond: round(latencies.length / elapsed, 0), ...Object.fromEntries(Object.entries(percentiles(latencies)).map(([key, value]) => [key, round(value)])) as { p50: number, p95: number, p99: number }, errors }
+  return { ops: latencies.length, perSecond: round(latencies.length / elapsed, 0), ...Object.fromEntries(Object.entries(percentiles(latencies)).map(([key, value]) => [key, round(value)])) as Omit<Timing, 'ops' | 'perSecond' | 'errors' | 'errorMax'>, errors, errorMax: round(errorMax) }
 }
 
 /** Raw RESP over a socket, for what the driver has no port for (killing connections in the failure case). */
@@ -118,8 +120,11 @@ const queueMakers: QueueMaker[] = [
   () => ({ queue: valkeyQueue(queuePorts), subscribe: wake => queuePorts.ports.messages.subscribe('plugins', wake) }),
   sql => ({ queue: outboxQueue(sql, queuePorts), subscribe: wake => queuePorts.ports.messages.subscribe('plugins', wake) }),
   sql => ({
-    queue: postgresQueue(sql, false),
-    subscribe: async () => async () => undefined
+    queue: postgresQueue(sql, 'recommended'),
+    async subscribe(wake) {
+      const listener = await sql.listen('queue', wake)
+      return () => listener.unlisten()
+    }
   }),
   sql => ({
     queue: postgresQueue(sql),
@@ -239,7 +244,7 @@ async function queueCases(make: QueueMaker): Promise<void> {
         while (!stopped) {
           const job = await queue.claim(`worker-${worker}`)
           if (!job) {
-            await wake.wait(queue.pollMs ?? 1000)
+            await wake.wait(1000)
             continue
           }
           const payload = job.payload as { sent?: number, data?: { sent?: number } }

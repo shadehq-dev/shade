@@ -94,7 +94,7 @@ if (backend) {
   await pool.sql.unsafe(SCHEMA)
   const ports = valkeyPorts(redisUrl, `pgvk-load-${randomBytes(3).toString('hex')}:`)
   await ports.ping()
-  const queue: Queue = backend === 'valkey' ? outboxQueue(pool.sql, ports) : postgresQueue(pool.sql)
+  const queue: Queue = backend === 'valkey' ? outboxQueue(pool.sql, ports) : postgresQueue(pool.sql, 'recommended')
   const cache: Cache = backend === 'valkey' ? valkeyCache(ports) : postgresCache(pool.sql, 'jsonb')
   const counter: Counter = backend === 'valkey' ? valkeyCounter(ports) : postgresCounter(pool.sql)
   const body = randomBytes(768).toString('base64')
@@ -123,10 +123,10 @@ if (backend) {
           continue
         }
         await queue.complete(job)
-        background++
       }
     })())
   }
+  // A job counts once, when it is added; the consumers' claims and completions are the same job's.
   const addJob = async (n: number) => {
     await queue.enqueue(jobPayload(n))
     await queue.wake?.()

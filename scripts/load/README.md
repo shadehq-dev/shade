@@ -105,14 +105,19 @@ choice of running without Valkey rests on numbers. It runs in the SHADE workspac
 (the test containers' images, started for the run and removed after, so no other check's load lands on them):
 
 ```sh
-SHADE_TEST_SLOT=8 pnpm perf:postgres-valkey --out <file>     # --no-load, --no-micro, --results <folder>, --keep, --seconds 4, --duration 30s, --scale 1
+SHADE_TEST_SLOT=8 pnpm perf:postgres-valkey --out <file>     # --no-load, --no-micro, --results <folder>, --keep, --runs 3, --seconds 4, --duration 30s, --scale 1
+QUICK=1 SHADE_TEST_SLOT=8 pnpm perf:postgres-valkey          # a smoke run: shorter cases, to check the harness works
 ```
+
+The measurements run `--runs` times (3) for each commit setting and the tables show the middle value, with the run-to-run
+spread underneath. The containers and the Postgres volume are removed when the run ends, fails or is interrupted, unless
+`--keep` is given.
 
 | File | What it does |
 | --- | --- |
 | `pg-valkey.mjs` | The entry: starts the servers and a container, runs the two scripts below, reads the servers' CPU from their containers and prints the tables (Markdown with `--out`). |
 | `pg-valkey-variants.ts` | The two sides of every case. Valkey is SHADE's own driver (`apps/api/src/redis/`); Postgres is a prototype that lives only here: a jobs table claimed with `for update skip locked`, an unlogged cache table (`jsonb` or `bytea`), a counter that is one upsert. The queue is also measured as it runs today: a row in the outbox with the change, a relay, then Valkey. |
-| `pg-valkey-micro.ts` | The queue (enqueue, claim and complete with 1, 4 and 16 workers, the latency from enqueue to claim), the cache (1 KB and 100 KB, reads and writes), the counters (many keys, one key, connections cut) and the messages, all twice: Postgres with its defaults and with `synchronous_commit` off. |
+| `pg-valkey-micro.ts` | The queue (enqueue, claim and complete with 1, 4 and 16 workers, the latency from enqueue to claim), the cache (1 KB and 100 KB, reads and writes), the counters (many keys, one key, connections cut) and the messages, all for Postgres with its defaults and with `synchronous_commit` off. The queue has the Postgres prototype twice: the plain one, and one "as recommended" (a durable enqueue in the change's transaction, the wake-up after the commit, claim and complete with `set local synchronous_commit = off`). |
 | `pg-valkey-load.ts` | The load on Postgres: seeds an instance (`seed.ts`), then runs k6's content API alone and beside the same background work on each side, paced and unpaced. |
 
 The prototypes leave out what a product driver would add (a job whose consumer died is not handed out again, no delayed

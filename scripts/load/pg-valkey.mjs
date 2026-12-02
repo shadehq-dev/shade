@@ -1,7 +1,7 @@
 // `pnpm perf:postgres-valkey`: Postgres against Valkey for the work SHADE gives Valkey today (scripts/load/README.md,
 // "Postgres against Valkey"). From SHADE's folder, inside the SHADE workspace:
 //
-//   node scripts/load/pg-valkey.mjs [--out <file>] [--no-load] [--no-micro] [--results <folder>] [--keep] [--seconds 4] [--scale 1] [--duration 30s]
+//   node scripts/load/pg-valkey.mjs [--out <file>] [--no-load] [--no-micro] [--results <folder>] [--keep] [--runs 3] [--seconds 4] [--scale 1] [--duration 30s]
 //
 // `--results` keeps the raw results in that folder, and `--no-micro` with it measures the load part again and prints the
 // tables from the earlier micro results there.
@@ -9,8 +9,9 @@
 // It starts a Postgres and a Valkey of its own (the compose project's images, a network shared with the test containers,
 // nothing published to the host), so that no other check's load lands on them, and a `node:26-alpine` container that
 // holds the workspace as `pnpm perf` does. Then:
-// 1. `pg-valkey-micro.ts` runs the queue, cache, counter and message cases twice on the same two servers: Postgres with
-//    its defaults (`synchronous_commit` on, `fsync` on, a disk volume), and with `synchronous_commit = off`;
+// 1. `pg-valkey-micro.ts` runs the queue, cache, counter and message cases, `--runs` times (3) for each of two settings of
+//    the same two servers: Postgres with its defaults (`synchronous_commit` on, `fsync` on, a disk volume), and with
+//    `synchronous_commit = off`; the tables show the middle value;
 // 2. unless `--no-load`, it seeds an instance at `--scale` on that Postgres (seed.ts) and runs k6's content API against
 //    the API: alone, and beside the same background work on Valkey and on Postgres, paced (about what one instance asks)
 //    and unpaced, with a run alone between each pair to show drift. Each phase reads the CPU of both servers from their containers' cgroups and samples
@@ -35,6 +36,7 @@ const duration = option('--duration', '30s')
 const withLoad = !args.includes('--no-load')
 const withMicro = !args.includes('--no-micro')
 const keep = args.includes('--keep')
+const runs = Number(option('--runs', '3'))
 
 if (!existsSync(join(workspace, 'pnpm-workspace.yaml')) || !existsSync(join(workspace, 'plugins', 'website', 'plugin.ts'))) {
   console.error('This runs inside the SHADE workspace: the load part installs the website, payments, commerce and appointments plugins, the neighbours of shade/ (plugins/).')
@@ -49,6 +51,14 @@ const NETWORK = 'shade_default'
 const PNPM = 'pnpm@12.18.0'
 const slot = testSlot()
 const names = { postgres: `shade-pgvk-postgres-${slot}`, valkey: `shade-pgvk-valkey-${slot}`, work: `shade-pgvk-work-${slot}` }
+/** Removes the containers and the Postgres volume, whatever ends the run (a failure, Ctrl-C, the end), unless `--keep`. */
+function cleanup() {
+  if (keep) return
+  for (const name of Object.values(names)) spawnSync('docker', ['rm', '-f', '-v', name], { stdio: 'ignore' })
+}
+process.on('exit', cleanup)
+process.on('SIGINT', () => process.exit(130))
+process.on('SIGTERM', () => process.exit(143))
 const PG_URL = `postgres://shade:shade@${names.postgres}:5432/postgres`
 const REDIS_URL = `redis://:shade@${names.valkey}:6379`
 const run = (command, commandArgs, options = {}) => spawnSync(command, commandArgs, { stdio: 'inherit', env: { ...process.env, MSYS_NO_PATHCONV: '1' }, ...options })
@@ -97,11 +107,13 @@ const cores = Number(capture('docker', ['info', '--format', '{{.NCPU}}']).stdout
 
 // 1. The queue, cache, counters and messages, on Postgres as it ships and with its commit made asynchronous.
 const settingsRuns = [['durable', 'synchronous_commit on'], ['async-commit', 'synchronous_commit off']]
-for (const [label, setting] of withMicro ? settingsRuns : []) {
-  psql(`alter system set ${setting.replace(' ', ' = ')}`)
-  psql('select pg_reload_conf()')
-  console.error(`\n[pgvk] micro run: Postgres with ${setting}`)
-  need(sh('node scripts/load/pg-valkey-micro.ts 2>&1 | grep "^\\[pgvk\\]\\|rror" >&2', { PGVK_LABEL: label, SECONDS: seconds, OUT: '/out', ...(process.env.QUICK ? { QUICK: process.env.QUICK } : {}) }), `The measurements (${label})`)
+for (let n = 1; n <= (withMicro ? runs : 0); n++) {
+  for (const [label, setting] of settingsRuns) {
+    psql(`alter system set ${setting.replace(' ', ' = ')}`)
+    psql('select pg_reload_conf()')
+    console.error(`\n[pgvk] micro run ${n} of ${runs}: Postgres with ${setting}`)
+    need(sh('node scripts/load/pg-valkey-micro.ts 2>&1 | grep "^\\[pgvk\\]\\|rror" >&2', { PGVK_LABEL: `${label}-${n}`, SECONDS: seconds, OUT: '/out', ...(process.env.QUICK ? { QUICK: process.env.QUICK } : {}) }), `The measurements (${label}, run ${n})`)
+  }
 }
 
 // 2. What the Postgres variants add to a Postgres serving the content API.
@@ -127,50 +139,79 @@ if (withLoad) {
     }
     // The servers' CPU between the two markers, read from their containers' cgroups (a read takes about a tenth of a second at each end).
     await wait(`${marker}.start`)
-    const before = { postgres: cpuOf(names.postgres), valkey: cpuOf(names.valkey), at: Date.now() }
+    const before = { postgres: cpuOf(names.postgres), valkey: cpuOf(names.valkey), work: cpuOf(names.work), at: Date.now() }
     await wait(`${marker}.end`)
-    const after = { postgres: cpuOf(names.postgres), valkey: cpuOf(names.valkey), at: Date.now() }
+    const after = { postgres: cpuOf(names.postgres), valkey: cpuOf(names.valkey), work: cpuOf(names.work), at: Date.now() }
     if (await exited !== 0) {
       console.error(`The phase ${phase} failed`)
       process.exit(1)
     }
-    phases.push({ phase, wall: (after.at - before.at) / 1000, postgresCpu: after.postgres - before.postgres, valkeyCpu: after.valkey - before.valkey })
+    phases.push({ phase, wall: (after.at - before.at) / 1000, postgresCpu: after.postgres - before.postgres, valkeyCpu: after.valkey - before.valkey, workCpu: after.work - before.work })
   }
 }
 
 const machine = `${cores} CPUs in Docker's VM; ${capture('docker', ['exec', names.postgres, 'postgres', '--version']).stdout.trim()}; ${capture('docker', ['exec', names.valkey, 'valkey-server', '--version']).stdout.trim().replace(/ malloc.*/, '')}`
-if (!keep) for (const name of Object.values(names)) run('docker', ['rm', '-f', '-v', name], { stdio: 'ignore' })
 
 // ── The tables ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const read = name => (existsSync(join(results, name)) ? JSON.parse(readFileSync(join(results, name), 'utf8')) : null)
-const micro = Object.fromEntries(settingsRuns.map(([label]) => [label, read(`micro-${label}.json`)]))
+const median = (values) => {
+  const sorted = values.filter(value => typeof value === 'number' && !Number.isNaN(value)).sort((a, b) => a - b)
+  return sorted.length ? sorted[Math.floor(sorted.length / 2)] : Number.NaN
+}
+/** The runs of one setting as one: rows matched by what they measure (test, variant, workers, size, clients), every number its median over the runs. Also each row's spread in `perSecond` (highest over lowest), for the noise line. */
+const spreads = []
+function merge(runs) {
+  const sets = runs.filter(Boolean)
+  if (!sets.length) return null
+  const combine = (rows) => {
+    const first = rows[0]
+    const merged = {}
+    for (const key of Object.keys(first)) {
+      merged[key] = typeof first[key] === 'number' ? median(rows.map(row => row[key])) : (first[key] && typeof first[key] === 'object' ? combine(rows.map(row => row[key])) : first[key])
+    }
+    if (rows.length > 1 && typeof first.perSecond === 'number' && rows.every(row => row.perSecond > 0)) spreads.push(Math.max(...rows.map(row => row.perSecond)) / Math.min(...rows.map(row => row.perSecond)))
+    return merged
+  }
+  const out = { settings: sets[0].settings, commit: combine(sets.map(set => set.commit)), runs: sets.length }
+  for (const list of ['queue', 'cache', 'counters', 'messages']) {
+    const rows = new Map()
+    for (const set of sets) {
+      for (const row of set[list]) {
+        const key = [row.test, row.variant, row.workers, row.size, row.concurrency].join('|')
+        rows.set(key, [...rows.get(key) ?? [], row])
+      }
+    }
+    out[list] = [...rows.values()].map(combine)
+  }
+  return out
+}
+const micro = Object.fromEntries(settingsRuns.map(([label]) => [label, merge(Array.from({ length: runs }, (_, n) => read(`micro-${label}-${n + 1}.json`)))]))
 const f = (value, digits = 0) => (value === undefined || value === null || Number.isNaN(value) ? '-' : value >= 100 || digits === 0 ? String(Math.round(value)) : String(Math.round(value * 10 ** digits) / 10 ** digits))
 const lat = row => (row ? `${f(row.p50, 1)} / ${f(row.p95, 1)}` : '-')
+const lat3 = row => (row ? `${f(row.p50, 1)} / ${f(row.p95, 1)} / ${f(row.p99, 1)}` : '-')
 const out = []
 const find = (run, list, test, variant, extra = {}) => micro[run]?.[list].find(row => row.test === test && row.variant === variant && Object.entries(extra).every(([key, value]) => row[key] === value))
 
-const queueVariants = ['Valkey', 'Valkey with the outbox', 'Postgres', 'Postgres without NOTIFY']
-out.push('### Queue: throughput', '', 'Jobs a second, with median and 95th percentile of one claim and complete (ms) in the drain. The "Postgres" columns are the prototype on a Postgres with `synchronous_commit` on (as it ships) and off.', '')
-out.push('| Case | Workers | Valkey | Valkey with the outbox | Postgres (commit on) | Postgres (commit off) | No NOTIFY (commit on) | No NOTIFY (commit off) |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
-const cell = (run, test, variant, workers, key = 'perSecond') => f(find(run, 'queue', test, variant, workers ? { workers } : {})?.[key])
-for (const [test, label] of [['enqueue', 'Enqueue (with a business row in one transaction, except Valkey alone)'], ['drain', 'Claim and complete a backlog'], ['cycle', 'Enqueue, claim and complete in one loop']]) {
+// The queue's columns: Valkey (no commit setting of its own), then each Postgres shape with commit on and off. The outbox is
+// Postgres too (its row and its finished record), so it has both.
+const columns = [['Valkey', 'Valkey', 'durable'], ['Valkey with the outbox, commit on', 'Valkey with the outbox', 'durable'], ['Valkey with the outbox, commit off', 'Valkey with the outbox', 'async-commit'], ['Postgres, commit on', 'Postgres', 'durable'], ['Postgres, commit off', 'Postgres', 'async-commit'], ['Postgres as recommended, commit on', 'Postgres, as recommended', 'durable'], ['Postgres as recommended, commit off', 'Postgres, as recommended', 'async-commit']]
+const heads = columns.map(([title]) => title)
+out.push('### Queue: throughput', '', 'Jobs a second (the middle of the runs). "Commit on" and "commit off" are the Postgres setting `synchronous_commit` for the whole database, which the change that adds a job shares; "as recommended" claims and completes with `set local synchronous_commit = off` in every setting. Every column but Valkey\'s alone writes a durable (or not, with commit off) row with the change.', '')
+out.push(`| Case | Workers | ${heads.join(' | ')} |`, `| --- | ---: | ${heads.map(() => '---:').join(' | ')} |`)
+for (const [test, label] of [['enqueue', 'Enqueue with a business row in one transaction (Valkey alone: the add only)'], ['drain', 'Claim and complete a backlog'], ['cycle', 'Enqueue, claim and complete in one loop']]) {
   for (const workers of test === 'enqueue' ? [16] : [1, 4, 16]) {
-    out.push(`| ${label} | ${workers} | ${cell('durable', test, 'Valkey', workers)} | ${cell('durable', test, 'Valkey with the outbox', workers)} | ${cell('durable', test, 'Postgres', workers)} | ${cell('async-commit', test, 'Postgres', workers)} | ${cell('durable', test, 'Postgres without NOTIFY', workers)} | ${cell('async-commit', test, 'Postgres without NOTIFY', workers)} |`)
+    out.push(`| ${label} | ${workers} | ${columns.map(([, variant, run]) => f(find(run, 'queue', test, variant, { workers })?.perSecond)).join(' | ')} |`)
   }
 }
 const relay = find('durable', 'queue', 'relay', 'Valkey with the outbox')
-if (relay) out.push('', `The outbox's relay (its rows to Valkey, in batches of 100, one add each) moved ${f(relay.perSecond)} jobs a second.`)
-out.push('', '### Queue: latency from enqueue to claim (ms, p50 / p95 / p99)', '', 'Jobs arrive at 200 a second, workers are woken by the variant\'s own message (a publish; NOTIFY inside the transaction).', '')
-out.push('| Workers | Valkey | Valkey with the outbox | Postgres (commit on) | Postgres (commit off) | No NOTIFY, polling every 20 ms (commit on) | No NOTIFY, polling (commit off) |', '| ---: | --- | --- | --- | --- | --- | --- |')
-const lat3 = row => (row ? `${f(row.p50, 1)} / ${f(row.p95, 1)} / ${f(row.p99, 1)}` : '-')
-for (const workers of [1, 4, 16]) {
-  const one = (run, variant) => lat3(find(run, 'queue', 'latency at 200 a second', variant, { workers }))
-  out.push(`| ${workers} | ${one('durable', 'Valkey')} | ${one('durable', 'Valkey with the outbox')} | ${one('durable', 'Postgres')} | ${one('async-commit', 'Postgres')} | ${one('durable', 'Postgres without NOTIFY')} | ${one('async-commit', 'Postgres without NOTIFY')} |`)
-}
-const rollback = queueVariants.map(variant => `${variant} ${find('durable', 'queue', 'after 20 rolled-back changes', variant)?.jobsLeft ?? '-'}`).join(', ')
+if (relay) out.push('', `The outbox's relay (its rows to Valkey, in batches of 100, one add each) moved ${f(relay.perSecond)} jobs a second. It commits once per batch, so a job today commits twice (its row with the change, and its finished record); the Postgres prototype commits three times (row, claim, complete), of which "as recommended" makes two without waiting for the disk.`)
+out.push('', '### Queue: latency from enqueue to claim (ms, p50 / p95 / p99)', '', 'Jobs arrive at 200 a second without waiting for each other; workers are woken by the variant\'s own message (a publish; NOTIFY in the transaction, or after the commit for "as recommended"). The jobs take 5 seconds to be counted, so a variant that cannot keep up shows as a latency in seconds.', '')
+out.push(`| Workers | ${heads.join(' | ')} |`, `| ---: | ${heads.map(() => '---').join(' | ')} |`)
+for (const workers of [1, 4, 16]) out.push(`| ${workers} | ${columns.map(([, variant, run]) => lat3(find(run, 'queue', 'latency at 200 a second', variant, { workers }))).join(' | ')} |`)
+const rollback = ['Valkey', 'Valkey with the outbox', 'Postgres', 'Postgres, as recommended'].map(variant => `${variant} ${f(find('durable', 'queue', 'after 20 rolled-back changes', variant)?.jobsLeft)}`).join(', ')
 out.push('', `Jobs left over from 20 changes that rolled back after adding their job (0 is right): ${rollback}.`, '')
 
-out.push('### Cache: read and write', '', 'Operations a second, then p50 / p95 in ms. Postgres: an unlogged table keyed by text.', '')
+out.push('### Cache: read and write', '', 'Operations a second, then p50 / p95 in ms (the middle of the runs). Postgres: an unlogged table keyed by text.', '')
 out.push('| Size | Case | Clients | Valkey | Postgres jsonb (commit on) | Postgres bytea (commit on) | Postgres jsonb (commit off) |', '| --- | --- | ---: | --- | --- | --- | --- |')
 for (const size of ['1 KB', '100 KB']) {
   for (const test of ['read (hit)', 'write']) {
@@ -184,36 +225,39 @@ for (const size of ['1 KB', '100 KB']) {
   }
 }
 
-out.push('', '### Rate-limit counter: increment with an expiry', '', 'Hits a second, then p50 / p95 / p99 in ms; for one key the number of hits allowed and the number that errored.', '')
+out.push('', '### Rate-limit counter: increment with an expiry', '', 'Hits a second, then p50 / p95 / p99 in ms (the middle of the runs); for one key the number of hits allowed and the number that errored. In the last row, "slowest hit" is the longest a hit that went through waited (Valkey\'s client reconnects and waits; Postgres\'s fails at once), and "slowest failure" the longest a failing hit took to fail.', '')
 out.push('| Case | Valkey | Postgres (commit on) | Postgres (commit off) |', '| --- | --- | --- | --- |')
 const counterTests = [...new Set((micro.durable?.counters ?? []).map(row => row.test))]
 for (const test of counterTests) {
   const one = (run, variant) => {
     const row = find(run, 'counters', test, variant)
     if (!row) return '-'
-    return `${f(row.perSecond)} (${lat3(row)})${row.allowed === undefined ? '' : `; allowed ${row.allowed}, errors ${row.errors}`}`
+    const stall = row.errors > 0 || test.includes('cut') ? `; slowest hit ${f(row.max, 1)} ms (p99.9 ${f(row.p999, 1)}), slowest failure ${f(row.errorMax, 1)} ms` : ''
+    return `${f(row.perSecond)} (${lat3(row)})${row.allowed === undefined ? '' : `; allowed ${row.allowed}, errors ${row.errors}`}${stall}`
   }
   out.push(`| ${test} | ${one('durable', 'Valkey')} | ${one('durable', 'Postgres')} | ${one('async-commit', 'Postgres')} |`)
 }
 
 out.push('', '### Messages between containers', '', 'Publish and subscribe against NOTIFY and LISTEN: median and 95th percentile of the round trip (ms) from one sender, and what 16 senders achieve, with how many of those messages arrived.', '')
 out.push('| Variant | Round trip p50 / p95 (ms) | 16 senders: sent a second | Received of sent |', '| --- | --- | ---: | --- |')
-for (const row of micro.durable?.messages ?? []) out.push(`| ${row.variant} | ${f(row.roundTrip.p50, 2)} / ${f(row.roundTrip.p95, 2)} | ${f(row.sentPerSecond)} | ${row.received} of ${row.sent} |`)
+for (const row of micro.durable?.messages ?? []) out.push(`| ${row.variant} | ${f(row.roundTrip.p50, 2)} / ${f(row.roundTrip.p95, 2)} | ${f(row.sentPerSecond)} | ${f(row.received)} of ${f(row.sent)} |`)
 
 if (phases.length) {
   out.push('', '### The extra load on Postgres while the content API runs', '')
-  out.push('k6 at 20 virtual users for ' + duration + ' against one `all` container on the full-size instance, its Postgres and Valkey in containers of their own. The background work is one process: queue (enqueue with a business row, claim and complete, 4 workers), cache (1 KB, nine reads to one write) and counter hits. Paced: 100 jobs, 800 cache operations and 400 counter hits a second (about one counter hit and two cache reads for each of the content API\'s requests, and a job for every few). Unpaced: 8 clients each on queue, cache and counters, as fast as they go.', '')
-  out.push('| Phase | Content API req/s | Content API p50 / p95 / p99 (ms) | Background ops a second | Postgres CPU (cores) | Valkey CPU (cores) | Postgres connections (mean / max) | Transactions a second |', '| --- | ---: | --- | ---: | ---: | ---: | --- | ---: |')
+  out.push(`k6 at 20 virtual users for ${duration} against one \`all\` container on the full-size instance, its Postgres and Valkey in containers of their own. The background work is one process on a pool of 10 connections: a queue (enqueue with a business row, 4 consumers), a cache (1 KB, nine reads to one write) and counter hits, on Valkey (the queue as it runs today, with its outbox) or on Postgres (the queue as recommended). Paced: 100 jobs, 800 cache operations and 400 counter hits a second (about one counter hit and two cache reads for each of the content API's requests, and a job for every few). Unpaced: each of 8 clients on queue, cache and counters, as fast as they go. A job counts once (when it is added). The container CPU is the API, k6 and the load generator together.`, '')
+  out.push('| Phase | Content API req/s | Content API p50 / p95 / p99 (ms) | Background ops a second | Postgres CPU (cores) | Valkey CPU (cores) | Container CPU (cores) | Postgres connections (mean / max) | Transactions a second |', '| --- | ---: | --- | ---: | ---: | ---: | ---: | --- | ---: |')
   for (const entry of phases) {
     const data = read(`phase-${entry.phase.replace(/[^a-z]+/gi, '-')}.json`)
     const k6 = data?.k6
-    out.push(`| ${entry.phase} | ${f(k6?.rate)} | ${f(k6?.p50, 1)} / ${f(k6?.p95, 1)} / ${f(k6?.p99, 1)} | ${f(data?.backgroundPerSecond)} | ${f(entry.postgresCpu / entry.wall, 2)} | ${f(entry.valkeyCpu / entry.wall, 2)} | ${f(data?.connections?.mean, 1)} / ${f(data?.connections?.max)} | ${f(data?.transactionsPerSecond)} |`)
+    out.push(`| ${entry.phase} | ${f(k6?.rate)} | ${f(k6?.p50, 1)} / ${f(k6?.p95, 1)} / ${f(k6?.p99, 1)} | ${f(data?.backgroundPerSecond)} | ${f(entry.postgresCpu / entry.wall, 2)} | ${f(entry.valkeyCpu / entry.wall, 2)} | ${f(entry.workCpu / entry.wall, 2)} | ${f(data?.connections?.mean, 1)} / ${f(data?.connections?.max)} | ${f(data?.transactionsPerSecond)} |`)
   }
 }
 
 const settings = micro.durable?.settings ?? {}
 const commitOf = run => (micro[run]?.commit ? `${f(micro[run].commit.p50, 2)} ms (p95 ${f(micro[run].commit.p95, 2)})` : '-')
-const markdown = `${out.join('\n')}\n\nMachine and servers: ${machine}. Postgres settings (commit on): ${Object.entries(settings).map(([key, value]) => `${key} ${value}`).join(', ')}; one insert with its commit takes ${commitOf('durable')} on this disk (${commitOf('async-commit')} with the second setting); the second run changes only \`synchronous_commit\` to off. Valkey: password, noeviction, no persistence, as the deploy template. ${seconds} seconds a case.\n`
+const ordered = [...spreads].sort((a, b) => a - b)
+const noise = ordered.length ? `Between the ${runs} runs, a cell's highest result over its lowest was ${f(ordered[Math.floor(ordered.length / 2)], 2)}x at the median and ${f(ordered[Math.floor(ordered.length * 0.9)], 2)}x at the 90th percentile (${ordered.length} cells); the single largest was ${f(ordered[ordered.length - 1], 1)}x.` : ''
+const markdown = `${out.join('\n')}\n\nMachine and servers: ${machine}. Postgres settings (commit on): ${Object.entries(settings).map(([key, value]) => `${key} ${value}`).join(', ')}; one insert with its commit takes ${commitOf('durable')} on this disk (${commitOf('async-commit')} with \`synchronous_commit\` off); the second setting changes only that. Valkey: password, noeviction, no persistence, as the deploy template. ${seconds} seconds a case, each micro run made ${runs} times and the middle value kept. ${noise}\n`
 console.log(markdown)
 if (outFile) {
   mkdirSync(resolve(outFile, '..'), { recursive: true })

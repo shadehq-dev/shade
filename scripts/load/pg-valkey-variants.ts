@@ -20,8 +20,6 @@ export interface Queue {
   /** One job for `consumer`, or null. */
   claim(consumer: string): Promise<Job | null>
   complete(job: Job): Promise<void>
-  /** How long a worker waits between looks when nothing wakes it (default 1000 ms): the variant with no wake-up polls fast. */
-  pollMs?: number
   /** Called once the last job is in (the outbox variant's relay runs here and while draining). */
   relay?(): Promise<number>
   /** Whether a wake-up message should follow an enqueue (the variant brings its own: NOTIFY in the transaction, a publish after the add). */
@@ -152,28 +150,51 @@ export function outboxQueue(sql: Sql, ports: RedisPorts): Queue {
   }
 }
 
-/** The Postgres prototype: the job row is inserted with the change, claimed with `for update skip locked`, completed by an update. */
-export function postgresQueue(sql: Sql, notify = true): Queue {
+/**
+ * The Postgres prototype: the job row is inserted with the change, claimed with `for update skip locked`, completed by an update.
+ * - `'naive'`: NOTIFY inside the enqueue's transaction, claim and complete as plain statements (as the database is set).
+ * - `'recommended'`: the enqueue is as durable as the change it belongs to (the database's own commit setting) and NOTIFY
+ *   goes out after the commit (the caller's `wake`); claim and complete are transactions with `set local
+ *   synchronous_commit = off` (a job may run twice after a crash, which the handlers already allow).
+ */
+export function postgresQueue(sql: Sql, mode: 'naive' | 'recommended' = 'naive'): Queue {
+  const recommended = mode === 'recommended'
   return {
-    name: notify ? 'Postgres' : 'Postgres without NOTIFY',
-    ...(notify ? {} : { pollMs: 20 }),
+    name: recommended ? 'Postgres, as recommended' : 'Postgres',
     async enqueue(payload) {
       await sql.begin(async (tx) => {
         await tx`insert into orders (total) values (100)`
         await tx`insert into pg_jobs (queue, payload) values (${QUEUE}, ${tx.json(payload as never)})`
         // The wake-up rides on the commit: listeners hear of it exactly when the row is visible.
-        if (notify) await tx`select pg_notify('queue', ${QUEUE})`
+        if (!recommended) await tx`select pg_notify('queue', ${QUEUE})`
       })
     },
+    ...(recommended ? { wake: async () => { await sql`select pg_notify('queue', ${QUEUE})` } } : {}),
     async claim(consumer) {
-      const [row] = await sql<{ id: string, payload: unknown }[]>`
-        update pg_jobs set state = 'claimed', claimed_by = ${consumer}, claimed_at = now(), attempts = attempts + 1
-        where id = (select id from pg_jobs where queue = ${QUEUE} and state = 'ready' and run_at <= now() order by run_at, id for update skip locked limit 1)
-        returning id, payload`
+      const run = async (on: typeof sql): Promise<{ id: string, payload: unknown } | undefined> => {
+        const [row] = await on<{ id: string, payload: unknown }[]>`
+          update pg_jobs set state = 'claimed', claimed_by = ${consumer}, claimed_at = now(), attempts = attempts + 1
+          where id = (select id from pg_jobs where queue = ${QUEUE} and state = 'ready' and run_at <= now() order by run_at, id for update skip locked limit 1)
+          returning id, payload`
+        return row
+      }
+      const row = recommended
+        ? await sql.begin(async (tx) => {
+            await tx`set local synchronous_commit = off`
+            return await run(tx as unknown as typeof sql)
+          })
+        : await run(sql)
       return row ? { id: row.id, payload: row.payload } : null
     },
     async complete(job) {
-      await sql`update pg_jobs set state = 'done', payload = '{}'::jsonb where id = ${job.id}`
+      if (!recommended) {
+        await sql`update pg_jobs set state = 'done', payload = '{}'::jsonb where id = ${job.id}`
+        return
+      }
+      await sql.begin(async (tx) => {
+        await tx`set local synchronous_commit = off`
+        await tx`update pg_jobs set state = 'done', payload = '{}'::jsonb where id = ${job.id}`
+      })
     }
   }
 }
