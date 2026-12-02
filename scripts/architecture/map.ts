@@ -54,7 +54,7 @@ export const PARTS: Record<string, Part> = {
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'limits', 'events'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0007 point 4, 0013): plugins' key-value storage, in Postgres.
   // Core's queues (decision 0013 point 15): jobs written with their change (the outbox) and run on the worker.
-  'queue': { layer: 'foundation', uses: ['retention', 'limits'], role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
+  'queue': { layer: 'foundation', uses: ['audit', 'retention', 'limits'], role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
   // Background data migrations (decision 0004 point 6.1): core's and trusted plugins' work on stored data, a batch per job.
   'data-migrations': { layer: 'foundation', uses: ['audit', 'queue'], role: 'background data migrations: work on stored data done once on the worker, a batch at a time, with its progress' },
   // One event bus (decision 0014): the catalog of events, each written in its change's transaction.

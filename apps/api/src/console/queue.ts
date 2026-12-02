@@ -1,30 +1,36 @@
 /**
  * The queue's jobs (decision 0013 point 15), for an operator or Shade Desk's queue page, read from the outbox in
- * Postgres: per queue the jobs waiting, in flight, failed and finished in the last days, and the newest that failed.
- * A job's data is never printed: it may hold a person's details, and a finished job keeps none.
+ * Postgres: per queue the jobs waiting, in flight, failed, finished and cancelled in the last days, the newest not
+ * finished and the newest that failed. A job's data is never printed: it may hold a person's details, and a finished
+ * job keeps none.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/queue.mjs`):
  *   queue [--days <1–30>] [--limit <1–500>] [--json]
  *   queue --run-again <job id> [--json]
+ *   queue --cancel <job id> [--json]
  *
- * The report: one line per queue and one per failed job, or with `--json` one object on stdout: `{ since, queues:
- * [{ queue, waiting, inFlight, failed, finished }], failed: [{ id, queue, attempts, error, failedAt, runAgain }] }`.
- * `--days` (7 by default, the outbox's retention) is how far back finished jobs count; `--limit` (50) caps the
- * failed ones listed.
+ * The report: one line per queue, per job not finished and per failed job, or with `--json` one object on stdout:
+ * `{ since, queues: [{ queue, waiting, inFlight, failed, finished, cancelled }], pending: [{ id, queue, createdAt,
+ * runAt, sentAt }], failed: [{ id, queue, attempts, error, failedAt, runAgain }] }`. `--days` (7 by default, the
+ * outbox's retention) is how far back finished jobs count; `--limit` (50) caps the jobs listed, each list on its own.
  *
  * `--run-again`: a failed job whose `runAgain` is true delivers an event, and is sent again to its subscriber, as the
  * admin's Errors page does (audited as the console's). Any other job's work cannot be repeated: its data is gone.
- * With `--json`: `{ ok: true, id }`, or `{ ok: false, message }`.
+ *
+ * `--cancel`: takes back a job not finished, waiting or in flight (one in flight is skipped at its next try, though a
+ * try running now still ends). It is kept as `cancelled`, without its data, and audited as the console's.
+ *
+ * With `--run-again` or `--cancel` and `--json`: `{ ok: true, id }`, or `{ ok: false, message }`.
  *
  * Errors are printed as the jobs recorded them, with any of this environment's secrets replaced by `***`. The log goes
  * to stderr.
  *
- * Exit code: 0 reported or sent again, 1 the job cannot run again, or the usage was wrong.
+ * Exit code: 0 reported, sent again or cancelled, 1 the job cannot run again or be cancelled, or the usage was wrong.
  */
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb } from '@shadestack/core/db'
-import { configureLog, isShadeError, readQueueReport, resendFailedEventDelivery, type QueueReport } from '@shadestack/core/services'
+import { cancelQueuedJob, configureLog, isShadeError, readQueueReport, resendFailedEventDelivery, type QueueReport } from '@shadestack/core/services'
 import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { createRedisPorts } from '../redis/driver.ts'
@@ -32,13 +38,15 @@ import { consoleContext } from './context.ts'
 import { loadConsolePlugins } from './plugins.ts'
 import { hideSecrets, secretsOf } from './secrets.ts'
 
-const USAGE = 'usage: queue [--days <1-30>] [--limit <1-500>] [--json] | queue --run-again <job id> [--json]'
+const USAGE = 'usage: queue [--days <1-30>] [--limit <1-500>] [--json] | queue --run-again <job id> [--json] | queue --cancel <job id> [--json]'
 const DAY_MS = 86_400_000
 
 export interface QueueDeps {
   report: (options: { since: Date, limit: number }) => Promise<QueueReport>
   /** Sends a failed event delivery again; throws a ShadeError when it cannot. */
   runAgain: (id: string) => Promise<void>
+  /** Takes back a job not finished; throws a ShadeError when it cannot. */
+  cancel: (id: string) => Promise<void>
   now: () => Date
   /** The values no line may show. */
   secrets: readonly string[]
@@ -56,29 +64,34 @@ const whole = (value: string | undefined, fallback: number, min: number, max: nu
 export async function runQueue(argv: string[], deps: QueueDeps): Promise<number> {
   let values
   try {
-    ({ values } = parseArgs({ args: argv, options: { 'json': { type: 'boolean', default: false }, 'days': { type: 'string' }, 'limit': { type: 'string' }, 'run-again': { type: 'string' } }, strict: true, allowPositionals: false }))
+    ({ values } = parseArgs({ args: argv, options: { 'json': { type: 'boolean', default: false }, 'days': { type: 'string' }, 'limit': { type: 'string' }, 'run-again': { type: 'string' }, 'cancel': { type: 'string' } }, strict: true, allowPositionals: false }))
   } catch (error) {
     deps.err(`${(error as Error).message}\n${USAGE}`)
     return 1
   }
   const out = (line: string) => deps.out(hideSecrets(line, deps.secrets))
-  const id = values['run-again']
-  if (id !== undefined) {
-    if (values.days !== undefined || values.limit !== undefined) {
+  const runAgain = values['run-again']
+  const cancel = values.cancel
+  if (runAgain !== undefined || cancel !== undefined) {
+    if (values.days !== undefined || values.limit !== undefined || (runAgain !== undefined && cancel !== undefined)) {
       deps.err(USAGE)
       return 1
     }
+    const id = (runAgain ?? cancel)!
     try {
-      await deps.runAgain(id)
+      if (runAgain !== undefined) await deps.runAgain(id)
+      else await deps.cancel(id)
     } catch (error) {
       if (!isShadeError(error)) throw error
-      const message = `${error.message}. Only a failed job whose runAgain is true (an event's delivery) can run again: any other job keeps no data once it finished.`
+      const message = runAgain !== undefined
+        ? `${error.message}. Only a failed job whose runAgain is true (an event's delivery) can run again: any other job keeps no data once it finished.`
+        : `${error.message}.`
       if (values.json) out(JSON.stringify({ ok: false, message }))
       else deps.err(hideSecrets(message, deps.secrets))
       return 1
     }
     if (values.json) out(JSON.stringify({ ok: true, id }))
-    else out(`Job ${id} is queued again.`)
+    else out(runAgain !== undefined ? `Job ${id} is queued again.` : `Job ${id} is cancelled.`)
     return 0
   }
   const days = whole(values.days, 7, 1, 30)
@@ -93,7 +106,8 @@ export async function runQueue(argv: string[], deps: QueueDeps): Promise<number>
     return 0
   }
   if (!report.queues.length) out(`No jobs since ${report.since}.`)
-  for (const each of report.queues) out(`${each.queue}: ${each.waiting} waiting, ${each.inFlight} in flight, ${each.failed} failed, ${each.finished} finished`)
+  for (const each of report.queues) out(`${each.queue}: ${each.waiting} waiting, ${each.inFlight} in flight, ${each.failed} failed, ${each.finished} finished, ${each.cancelled} cancelled`)
+  for (const job of report.pending) out(job.sentAt ? `in flight ${job.id} ${job.queue} since ${job.sentAt}` : `waiting  ${job.id} ${job.queue} until ${job.runAt}`)
   for (const job of report.failed) out(`failed   ${job.id} ${job.queue} at ${job.failedAt} after ${job.attempts} tries${job.runAgain ? ' (can run again)' : ''}: ${job.error ?? 'no error recorded'}`)
   return 0
 }
@@ -115,6 +129,7 @@ async function main(argv: string[]): Promise<number> {
         await loadConsolePlugins(config, db)
         await resendFailedEventDelivery(ctx, id)
       },
+      cancel: id => cancelQueuedJob(ctx, id),
       now: () => new Date(),
       secrets: secretsOf(process.env),
       out: line => console.log(line),

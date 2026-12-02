@@ -416,6 +416,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listFailedEventDeliveries: checks(),
   resendFailedEventDelivery: checks('00000000-0000-4000-8000-000000000001'),
   readQueueReport: checks(),
+  cancelQueuedJob: checks('00000000-0000-4000-8000-000000000001'),
   callPlugin: open(`${PLUGIN_CONTEXT}; FORBIDDEN unless the caller requires the plugin it calls, and the offering plugin checks what is its own (decision 0012 point 25)`),
   emit: open(`${PLUGIN_CONTEXT}; FORBIDDEN outside one, and it writes only the plugin's own declared events, in its change's transaction (decision 0014)`),
   sendChannelMessage: open(`${PLUGIN_CONTEXT}; FORBIDDEN outside one, and it checks the plugin's channels capability and the kind declared in it; it writes in its change's transaction (decision 0013)`),

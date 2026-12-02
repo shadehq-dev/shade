@@ -25,7 +25,7 @@ export const queueOutbox = pgTable('queue_outbox', {
   sentAt: timestamp('sent_at', { withTimezone: true }),
   /** When it was done or given up; null while it waits or runs. */
   finishedAt: timestamp('finished_at', { withTimezone: true }),
-  /** How it ended: `done`, `gave-up`, `replaced`, or `retried` (gave up, then an admin tried its work again). */
+  /** How it ended: `done`, `gave-up`, `replaced`, `retried` (gave up, then an admin tried its work again), or `cancelled` (taken back by an operator, `cancelQueuedJob`). */
   outcome: text('outcome'),
   /** The tries it took, and the last error of one that gave up. */
   attempts: integer('attempts'),
