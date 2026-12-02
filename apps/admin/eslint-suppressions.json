@@ -4,7 +4,7 @@
       "count": 1
     }
   },
-  "app/composables/useDashboardModules.ts": {
+  "app/composables/useDashboardCards.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 2
     }

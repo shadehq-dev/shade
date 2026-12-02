@@ -148,18 +148,18 @@ export const SEARCH_SOURCE_LIMIT = 5
 export const SEARCH_SOURCE_TIMEOUT_MS = 1500
 
 /**
- * How wide a dashboard module is on a 12-column grid (decision 0012 point 22): `small` 4 columns, `medium` 6, `wide` 12; on
- * narrow screens every module takes the full width.
+ * How wide a dashboard card is on a 12-column grid (decision 0012 point 22): `small` 4 columns, `medium` 6, `wide` 12; on
+ * narrow screens every card takes the full width.
  */
 export const WIDGET_SIZES = ['small', 'medium', 'wide'] as const
 export type PluginWidgetSize = (typeof WIDGET_SIZES)[number]
 
 /**
- * A dashboard module (decision 0012 point 22; decision 0012's widget). Shown to editors who may perform `requires`, while the
+ * A dashboard card (decision 0012 point 22; decision 0012's widget). Shown to editors who may perform `requires`, while the
  * plugin is on, where their dashboard's layout places it.
  */
 export interface PluginWidget<N extends string = string> {
-  /** kebab-case, unique among the plugin's widgets; the module's id is `<plugin>:<id>`. */
+  /** kebab-case, unique among the plugin's widgets; the card's id is `<plugin>:<id>`. */
   id: string
   /** The card's heading: a translation key from the plugin's admin texts, or plain text. */
   label: string

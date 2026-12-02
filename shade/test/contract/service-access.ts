@@ -274,7 +274,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   revokeProgram: checks('x'),
   runAsReader: checks(),
   runMcpTool: refuses('UNAUTHORIZED', 'FORBIDDEN', 'an MCP tool call: the MCP token of an AI team member, or nothing (decision 0010 point 15)', [listDataSourcesTool, {}]),
-  saveDashboardLayout: signedIn({ scope: 'own', modules: [] }),
+  saveDashboardLayout: signedIn({ scope: 'own', cards: [] }),
   saveEntry: checks(PROBE_COLLECTION, ID),
   saveUntrustedPluginPage: checks(),
   sendInvitation: checks(),

@@ -2,7 +2,7 @@
   "dashboard": {
     "errors": {
       "membersOnly": "Only a signed-in team member has a dashboard.",
-      "noSettings": "This module has no settings."
+      "noSettings": "This card has no settings."
     }
   }
 }

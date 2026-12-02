@@ -5,12 +5,12 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../../../../features/dashboard/server/dashboard.ts'
-import type { DashboardModule } from '../../../../features/dashboard/shared/dashboard.ts'
+import type { DashboardCard } from '../../../../features/dashboard/shared/dashboard.ts'
 import { loadEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { testContext } from '../../../testing/context.ts'
 
-const module = (id: string, extra: Partial<DashboardModule> = {}): DashboardModule => ({ module: id, size: 'small', ...extra })
+const card = (id: string, extra: Partial<DashboardCard> = {}): DashboardCard => ({ card: id, size: 'small', ...extra })
 
 describe('dashboard layouts', () => {
   let test: TestDatabase
@@ -57,89 +57,89 @@ describe('dashboard layouts', () => {
   const editor = () => as(editorId, 'editor')
 
   it('gives the built-in layout when nothing is stored', async () => {
-    expect(await getDashboardLayout(editor())).toEqual({ modules: [], source: 'built-in', hasDefault: false })
+    expect(await getDashboardLayout(editor())).toEqual({ cards: [], source: 'built-in', hasDefault: false })
   })
 
   it('saves a member\'s own layout and reads it back, audited', async () => {
-    const modules = [module('core:greeting', { size: 'wide' }), module('shop:orders', { size: 'medium', settings: { any: 1 } })]
-    expect(await saveDashboardLayout(editor(), { modules, scope: 'own' })).toEqual({ modules, source: 'own', hasDefault: false })
-    expect(await getDashboardLayout(editor())).toMatchObject({ modules, source: 'own' })
+    const cards = [card('core:greeting', { size: 'wide' }), card('shop:orders', { size: 'medium', settings: { any: 1 } })]
+    expect(await saveDashboardLayout(editor(), { cards, scope: 'own' })).toEqual({ cards, source: 'own', hasDefault: false })
+    expect(await getDashboardLayout(editor())).toMatchObject({ cards, source: 'own' })
     const { items } = await listAudit(admin(), {})
     expect(items).toEqual([expect.objectContaining({ action: 'dashboard.update', targetType: 'dashboard', targetId: editorId })])
   })
 
   it('saving again replaces the layout', async () => {
-    await saveDashboardLayout(editor(), { modules: [module('core:greeting')], scope: 'own' })
-    await saveDashboardLayout(editor(), { modules: [module('core:inbox')], scope: 'own' })
-    expect((await getDashboardLayout(editor())).modules).toEqual([module('core:inbox')])
+    await saveDashboardLayout(editor(), { cards: [card('core:greeting')], scope: 'own' })
+    await saveDashboardLayout(editor(), { cards: [card('core:inbox')], scope: 'own' })
+    expect((await getDashboardLayout(editor())).cards).toEqual([card('core:inbox')])
     expect(await test.db.select().from(tables.dashboardLayouts)).toHaveLength(1)
   })
 
   it('saves two first layouts at once one after the other, never a database error (concurrency pass)', async () => {
     // The first save inserted its row and is held before its audit entry; the second, from another tab, starts then.
     const held = hold()
-    const first = saveDashboardLayout(contextBeforeQuery(editor(), 'insert', tables.auditLog, held.wait), { modules: [module('core:greeting')], scope: 'own' })
+    const first = saveDashboardLayout(contextBeforeQuery(editor(), 'insert', tables.auditLog, held.wait), { cards: [card('core:greeting')], scope: 'own' })
     await held.reached
-    const second = saveDashboardLayout(editor(), { modules: [module('core:inbox')], scope: 'own' })
+    const second = saveDashboardLayout(editor(), { cards: [card('core:inbox')], scope: 'own' })
     await waitingOrSettled(test.db, second)
     held.release()
     await first
-    expect((await second).modules).toEqual([module('core:inbox')])
+    expect((await second).cards).toEqual([card('core:inbox')])
     expect(await test.db.select().from(tables.dashboardLayouts)).toHaveLength(1)
   })
 
   it('needs settings.update for the default, which editors without a layout of their own then see', async () => {
-    await expect(saveDashboardLayout(editor(), { modules: [module('core:greeting')], scope: 'default' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await saveDashboardLayout(admin(), { modules: [module('core:greeting')], scope: 'default' })
-    await saveDashboardLayout(admin(), { modules: [module('core:inbox')], scope: 'default' })
+    await expect(saveDashboardLayout(editor(), { cards: [card('core:greeting')], scope: 'default' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await saveDashboardLayout(admin(), { cards: [card('core:greeting')], scope: 'default' })
+    await saveDashboardLayout(admin(), { cards: [card('core:inbox')], scope: 'default' })
     expect(await test.db.select().from(tables.dashboardLayouts)).toHaveLength(1)
-    expect(await getDashboardLayout(editor())).toEqual({ modules: [module('core:inbox')], source: 'default', hasDefault: true })
+    expect(await getDashboardLayout(editor())).toEqual({ cards: [card('core:inbox')], source: 'default', hasDefault: true })
     await expect(resetDashboardLayout(editor(), 'default')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('lets a member\'s own layout win over the default, and reset own falls back to it', async () => {
-    await saveDashboardLayout(admin(), { modules: [module('core:greeting')], scope: 'default' })
-    await saveDashboardLayout(editor(), { modules: [module('core:inbox')], scope: 'own' })
-    expect(await getDashboardLayout(editor())).toMatchObject({ source: 'own', hasDefault: true, modules: [module('core:inbox')] })
-    expect(await resetDashboardLayout(editor(), 'own')).toEqual({ modules: [module('core:greeting')], source: 'default', hasDefault: true })
+    await saveDashboardLayout(admin(), { cards: [card('core:greeting')], scope: 'default' })
+    await saveDashboardLayout(editor(), { cards: [card('core:inbox')], scope: 'own' })
+    expect(await getDashboardLayout(editor())).toMatchObject({ source: 'own', hasDefault: true, cards: [card('core:inbox')] })
+    expect(await resetDashboardLayout(editor(), 'own')).toEqual({ cards: [card('core:greeting')], source: 'default', hasDefault: true })
   })
 
   it('resets the default, audited', async () => {
-    await saveDashboardLayout(admin(), { modules: [module('core:greeting')], scope: 'default' })
-    expect(await resetDashboardLayout(admin(), 'default')).toEqual({ modules: [], source: 'built-in', hasDefault: false })
+    await saveDashboardLayout(admin(), { cards: [card('core:greeting')], scope: 'default' })
+    expect(await resetDashboardLayout(admin(), 'default')).toEqual({ cards: [], source: 'built-in', hasDefault: false })
     const { items } = await listAudit(admin(), { action: 'dashboard.reset' })
     expect(items).toEqual([expect.objectContaining({ targetType: 'dashboard', targetId: 'default' })])
   })
 
   it('never shows another member\'s layout', async () => {
-    await saveDashboardLayout(editor(), { modules: [module('core:inbox')], scope: 'own' })
-    expect(await getDashboardLayout(as(otherId, 'editor'))).toMatchObject({ source: 'built-in', modules: [] })
+    await saveDashboardLayout(editor(), { cards: [card('core:inbox')], scope: 'own' })
+    expect(await getDashboardLayout(as(otherId, 'editor'))).toMatchObject({ source: 'built-in', cards: [] })
     await resetDashboardLayout(as(otherId, 'editor'), 'own')
     expect((await getDashboardLayout(editor())).source).toBe('own')
   })
 
-  it('refuses more than 24 modules and bad module ids', async () => {
-    const many = Array.from({ length: 25 }, (_, index) => module(`core:m${index}`))
-    await expect(saveDashboardLayout(editor(), { modules: many, scope: 'own' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await saveDashboardLayout(editor(), { modules: many.slice(0, 24), scope: 'own' })
+  it('refuses more than 24 cards and bad card ids', async () => {
+    const many = Array.from({ length: 25 }, (_, index) => card(`core:m${index}`))
+    await expect(saveDashboardLayout(editor(), { cards: many, scope: 'own' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await saveDashboardLayout(editor(), { cards: many.slice(0, 24), scope: 'own' })
     for (const bad of ['greeting', 'Core:greeting', 'core:', ':x', 'a:b:c']) {
-      await expect(saveDashboardLayout(editor(), { modules: [module(bad)], scope: 'own' })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(saveDashboardLayout(editor(), { cards: [card(bad)], scope: 'own' })).rejects.toMatchObject({ code: 'VALIDATION' })
     }
   })
 
-  it('refuses settings on a core module', async () => {
-    await expect(saveDashboardLayout(editor(), { modules: [module('core:greeting', { settings: { a: 1 } })], scope: 'own' }))
-      .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'modules.0.settings' })] })
+  it('refuses settings on a core card', async () => {
+    await expect(saveDashboardLayout(editor(), { cards: [card('core:greeting', { settings: { a: 1 } })], scope: 'own' }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'cards.0.settings' })] })
   })
 
   it('checks an installed plugin widget\'s settings against its fields, and keeps those of plugins that are not installed', async () => {
-    await expect(saveDashboardLayout(editor(), { modules: [module('entry-probe:recent', { settings: { limit: 50 } })], scope: 'own' }))
-      .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'modules.0.settings.limit' })] })
+    await expect(saveDashboardLayout(editor(), { cards: [card('entry-probe:recent', { settings: { limit: 50 } })], scope: 'own' }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'cards.0.settings.limit' })] })
     const saved = await saveDashboardLayout(editor(), {
-      modules: [module('entry-probe:recent', { settings: { limit: 5 } }), module('gone:thing', { settings: { x: 'kept' } })],
+      cards: [card('entry-probe:recent', { settings: { limit: 5 } }), card('gone:thing', { settings: { x: 'kept' } })],
       scope: 'own'
     })
-    expect(saved.modules).toEqual([module('entry-probe:recent', { settings: { limit: 5 } }), module('gone:thing', { settings: { x: 'kept' } })])
+    expect(saved.cards).toEqual([card('entry-probe:recent', { settings: { limit: 5 } }), card('gone:thing', { settings: { x: 'kept' } })])
   })
 
   it('is for team members in person only', async () => {
@@ -147,7 +147,7 @@ describe('dashboard layouts', () => {
     await expect(getDashboardLayout(withActor({ id: adminId, role: 'plugin', name: 'plugin:x', plugin: 'x' }))).rejects.toMatchObject(forbidden)
     await expect(getDashboardLayout(withActor({ id: adminId, role: 'admin', name: 'token', token: { kind: 'read', actions: [] } }))).rejects.toMatchObject(forbidden)
     await expect(getDashboardLayout(withActor({ id: adminId, role: 'admin', name: 'auto', token: { kind: 'automation', actions: ['content.read'] } }))).rejects.toMatchObject(forbidden)
-    await expect(saveDashboardLayout(withActor({ id: '00000000-0000-0000-0000-000000000000', role: 'system', name: 'system' }), { modules: [], scope: 'own' })).rejects.toMatchObject(forbidden)
+    await expect(saveDashboardLayout(withActor({ id: '00000000-0000-0000-0000-000000000000', role: 'system', name: 'system' }), { cards: [], scope: 'own' })).rejects.toMatchObject(forbidden)
     await expect(getDashboardLayout(withActor(null))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 })

@@ -2,7 +2,7 @@
   "dashboard": {
     "errors": {
       "membersOnly": "Alleen een ingelogd teamlid heeft een dashboard.",
-      "noSettings": "Deze module heeft geen instellingen."
+      "noSettings": "Deze kaart heeft geen instellingen."
     }
   }
 }

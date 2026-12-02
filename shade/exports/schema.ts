@@ -102,7 +102,7 @@ export { ChannelInput, UpdateChannelInput } from '../features/channels/shared/ch
 export { EventDeliveriesQuery } from '../features/events/shared/events.ts'
 export { ApproveProgramInput, RegisterProgramInput } from '../features/programs/shared/programs.ts'
 export { UpdateRetentionInput } from '../features/retention/shared/retention.ts'
-export { type DashboardLayoutView, DashboardModule, DashboardScope, type EditedEntry, SaveDashboardLayoutInput } from '../features/dashboard/shared/dashboard.ts'
+export { type DashboardLayoutView, DashboardCard, DashboardScope, type EditedEntry, SaveDashboardLayoutInput } from '../features/dashboard/shared/dashboard.ts'
 export { ConsentReceiptInput, ConsentReceiptLookup, PublishedConsentCategory } from '../features/consent/shared/consent.ts'
 export { PersonQuery } from '../features/privacy/shared/privacy.ts'
 // Errors, backups, limits, tax and ids.

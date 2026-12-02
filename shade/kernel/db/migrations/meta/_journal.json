@@ -288,6 +288,13 @@
       "when": 1796197166402,
       "tag": "0040_paths_address_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796283000000,
+      "tag": "0041_dashboard_modules_become_cards",
+      "breakpoints": true
     }
   ]
 }
