@@ -5,8 +5,8 @@ code it describes.
 
 What [Personal data per person](https://docs.shadehq.dev/guide/people-and-security/privacy) and the plugin SDK's
 [contacts](https://docs.shadehq.dev/developers/plugins/background-and-services) in the docs are made of in the code
-(decision 0002 point 24, batch C12b), and its tests. A part of the business layer (`shade/business/`, decision 0002
-point 21.1): always on, used by foundation's parts never, by the mailing lists and everything above.
+(decision 0002 point 24, batch C12b), and its tests. A foundation part (decision 0002 point 24, moved out of the
+business layer on 2 December 2026): always on, used by foundation's parts never, by the mailing lists and everything above.
 
 ## Code
 
@@ -41,7 +41,7 @@ point 21.1): always on, used by foundation's parts never, by the mailing lists a
 
 ## Tests
 
-- `shade/test/business/contacts/server/contacts.test.ts` (Postgres): one contact per address, the same id either way;
+- `shade/test/features/contacts/server/contacts.test.ts` (Postgres): one contact per address, the same id either way;
   a typed address links no account, a confirmation link confirms without linking, signing in confirms and links; the
   list and a contact are for admins only; privacy finds and erases by contact, keeping a contact that kept rows refer
   to; the contacts linked to an account are found by the account's address.

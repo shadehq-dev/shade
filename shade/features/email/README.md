@@ -147,7 +147,7 @@ Facts the guide used to give, kept here for developers.
 - Language per recipient, a tag: `languageGroups` in `shade/features/email/server/email.ts` takes a team member's
   admin language from `team.locale` (saved when they switch, or when they first open the admin; `EditorLanguages`,
   registered by the team), else the language a contact with that address last used (`setContactLanguages`, registered
-  by `business/contacts`), else the site's default language. User-account mails use the language of the page the user
+  by `features/contacts`), else the site's default language. User-account mails use the language of the page the user
   came from (`linkLanguage`). Either way the email's language that fits it, else the site's default, in the wording an
   admin edited for it (decision 0013 point 23), else the default from the locale files. The admin's own texts in an
   alert (its title and lines, `errors/server/alerts.ts`, `plugin-manager/server/turn-off.ts`) stay English or Dutch

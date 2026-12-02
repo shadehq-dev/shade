@@ -39,11 +39,11 @@ plugins use core only through the plugin SDK. Every package is linted.
   `QueueConsumer` (`kernel/queue/consumer.ts`). Thread tasks (`ThreadTasks`, `ctx.threadTasks`, `runThreadTask`) run
   trusted plugins' code in a worker thread with a budget, made by the API (`apps/api/src/threads/task-threads.ts`);
   they replaced the thread checks.
-- **foundation**: people (the team, accounts); records (audit, errors, health, settings, privacy, retention, consent,
+- **foundation**: people (the team, accounts, contacts, which moved here from the business layer on 2 December 2026); records (audit, errors, health, settings, privacy, retention, consent,
   references, media, limits); providers (the provider registry `features/providers`, email, payments, kv, queue,
   files, notify, realtime, webhooks), each behind its capability. Payments, calendars and users moved from management
   to foundation on 24 October 2026.
-- **business** (`shade/business/`): contacts, money, locations, time rules, holds, tax, numbering, codes and signed
+- **business** (`shade/business/`): money, locations, time rules, holds, tax, numbering, codes and signed
   links, fiscal records, terms acceptance.
 - **content**: fields, entries, search, data, preview, paths, presence, trash.
 - **content-delivery**: delivery (the content API, rebuilds, frontends); rendering.

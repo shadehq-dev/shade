@@ -223,7 +223,7 @@ export function ownedBy(column: PgColumn, account: Pick<PluginAccount, 'id'> | P
 }
 // Contacts (decision 0002 point 24), experimental until a second, different plugin's data refers to them: one contact per
 // email address, kept by core, which a plugin's rows refer to instead of keeping a bare address.
-export { confirmContact, findOrAddContact } from '../business/contacts/server/contacts.ts'
+export { confirmContact, findOrAddContact } from '../features/contacts/server/contacts.ts'
 // Codes and signed links (decision 0002 point 21.8), experimental until a second, different plugin uses them: a secret for
 // one purpose, expiring, kept as a hash, redeemed atomically under a use limit; and the page a link opens.
 export { issueCode, issueLink, peekCode, redeemCode, releaseCode } from '../business/codes/server/index.ts'
@@ -275,9 +275,9 @@ export const contactReference = (name: string) => uuid(name).references(() => co
  * The address of the contact a `contactReference` column refers to, as an SQL expression to select or filter on
  * (`email: contactEmail(orders.contactId)`, `ilike(contactEmail(orders.contactId), pattern)`). Experimental.
  */
-export { contactEmail } from '../business/contacts/server/contacts.ts'
+export { contactEmail } from '../features/contacts/server/contacts.ts'
 /** Whether the contact a `contactReference` column refers to confirmed its address, as an SQL expression. Experimental. */
-export { contactConfirmed } from '../business/contacts/server/contacts.ts'
+export { contactConfirmed } from '../features/contacts/server/contacts.ts'
 /**
  * The where-clause for "only this account's rows" on a `contactReference` column (decision 0002 point 24): the rows of the
  * contacts linked to the account's account or of their address, which is confirmed (`request.account`). Without an account it

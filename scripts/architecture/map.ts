@@ -76,10 +76,10 @@ export const PARTS: Record<string, Part> = {
   'cache': { layer: 'foundation', role: 'the cache of plugins, in Redis, cleared when content changes (cache)' },
   // Providers and people (decision 0003 point 5): accounts beside the team.
   'accounts': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'accounts: accounts on the frontends and their user roles' },
+  'contacts': { layer: 'foundation', uses: ['accounts', 'email', 'privacy'], role: 'contacts: one per email address a plugin met, with or without an account (decisions 0002 point 24)' },
 
   // The business layer (decision 0002): facts several product plugins must agree on, in `business/<name>/`, always on.
   'codes': { layer: 'business', uses: ['contacts'], role: 'codes and signed links: purpose-bound, expiring, kept as hashes, redeemed atomically under a use limit, and the page a link opens (decision 0002 point 21.8)' },
-  'contacts': { layer: 'business', role: 'contacts: one per email address a plugin met, with or without an account (decisions 0002 point 24, 0002 point 21.1)' },
   'mailing-lists': { layer: 'business', uses: ['contacts'], role: 'mailing lists: the bulk mail lists of plugins with double opt-in and the proof of consent, keyed to contacts (decisions 0013 point 24, 0002 point 21.12)' },
   'money': { layer: 'business', role: 'money: the amount type and its arithmetic, browser-safe (decision 0002 point 21.2)' },
   // Fiscal records (0002 point 21.9): issued documents the law keeps, numbered by numbering, with their end date.

@@ -529,7 +529,7 @@ export {
   takeAccountRole,
   accountRolesFor
 } from '../features/accounts/server/roles.ts'
-export { getContact, listContacts } from '../business/contacts/server/contacts.ts'
+export { getContact, listContacts } from '../features/contacts/server/contacts.ts'
 export { invalidView, linkPage, linkTheme, useLink, viewLink } from '../business/codes/server/index.ts'
 // Locations (decision 0002 point 21.3): the Locations screen's services.
 export { createLocation, deleteLocation, listLocations, updateLocation } from '../business/locations/server/locations.ts'

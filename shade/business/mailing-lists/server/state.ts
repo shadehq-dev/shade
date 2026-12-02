@@ -1,6 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { contactIdOf, contactIdsByEmail } from '../../contacts/server/index.ts'
+import { contactIdOf, contactIdsByEmail } from '../../../features/contacts/server/index.ts'
 import { registerBulkLists } from '../../../features/email/server/index.ts'
 import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
 

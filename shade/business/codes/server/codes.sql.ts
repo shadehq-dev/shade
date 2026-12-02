@@ -1,6 +1,6 @@
 import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, markSecret } from '../../../kernel/db/columns.ts'
-import { contacts } from '../../contacts/server/index.ts'
+import { contacts } from '../../../features/contacts/server/index.ts'
 
 /**
  * Codes and signed links (decision 0002 point 21.8): a secret bound to one purpose of one owner (a plugin, or `core`)

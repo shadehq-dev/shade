@@ -1,8 +1,8 @@
 // Contacts and accounts register where people's data is found, as the API loads them.
 import '../../../../features/accounts/server/kept-data.ts'
-import '../../../../business/contacts/server/kept-data.ts'
+import '../../../../features/contacts/server/kept-data.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { findOrAddContact } from '../../../../business/contacts/server/contacts.ts'
+import { findOrAddContact } from '../../../../features/contacts/server/contacts.ts'
 import { fiscalRecordFile, issueFiscalRecord, purgeFiscalRecords } from '../../../../business/fiscal-records/server/fiscal-records.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import * as tables from '../../../../exports/tables-all.ts'

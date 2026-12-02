@@ -5,7 +5,7 @@ import { pluginOfContext } from '../../../kernel/context.ts'
 import { forbidden, notFound, parseInput } from '../../../kernel/errors.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
-import { confirmContact, contactEmail, contactIdOf, findOrAddContacts } from '../../contacts/server/index.ts'
+import { confirmContact, contactEmail, contactIdOf, findOrAddContacts } from '../../../features/contacts/server/index.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { bulkSentPerPlugin, deliverEmail, liftObjection, objectedAmong, suppressedAmong } from '../../../features/email/server/index.ts'
 import {

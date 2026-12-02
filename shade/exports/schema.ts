@@ -95,7 +95,7 @@ export { AccountListQuery, AccountNewPasswordInput, AccountPasswordInput, Accoun
 export { type AccountRoleGrant, GiveAccountRoleInput } from '../features/accounts/shared/roles.ts'
 export { ChangeMembershipInput, ChangeOrganisationRoleInput, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, OrganisationListQuery, OrganisationRoles, RenameOrganisationInput, TeamCreateOrganisationInput } from '../features/accounts/shared/organisations.ts'
 export { LinkInput, LinkView, RedeemLinkInput } from '../business/codes/shared/codes.ts'
-export { ContactListQuery } from '../business/contacts/shared/contacts.ts'
+export { ContactListQuery } from '../features/contacts/shared/contacts.ts'
 export { UpdateWebhookEndpointInput, WebhookEndpointInput } from '../features/webhooks/shared/webhooks.ts'
 // Channels, events, programs, retention, dashboard, consent and privacy.
 export { ChannelInput, UpdateChannelInput } from '../features/channels/shared/channels.ts'

@@ -1,6 +1,6 @@
 import { customType, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns.ts'
-import { contacts } from '../../contacts/server/index.ts'
+import { contacts } from '../../../features/contacts/server/index.ts'
 
 /** Bytes as Postgres keeps them (`bytea`); the driver gives a Buffer, the service a Uint8Array. */
 const bytea = customType<{ data: Uint8Array, driverData: Buffer }>({
