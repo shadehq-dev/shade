@@ -70,13 +70,15 @@ build one from a checkout of the SHADE workspace (git clone --recurse-submodules
 }
 
 # Waits until a service's container reports healthy (SHADE's check is /health), or runs when it has no check (Caddy);
-# stops with what it said when it doesn't.
+# stops with what it said when it doesn't. $3 names one container (an id) when the service has two.
 wait_healthy() {
   service=$1
   limit=$2
+  fixed=${3:-}
   waited=0
   while :; do
-    id=$(compose ps -q "$service" 2>/dev/null | head -n 1)
+    id=$fixed
+    [ -n "$id" ] || id=$(compose ps -q "$service" 2>/dev/null | head -n 1)
     status=missing
     [ -n "$id" ] && status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unchecked-{{.State.Status}}{{end}}' "$id" 2>/dev/null || echo missing)
     case $status in
@@ -89,7 +91,7 @@ wait_healthy() {
     if [ "$status" = exited ] || [ "$status" = dead ] || [ "$waited" -ge "$limit" ]; then
       say "failed   $why. Its last health checks and log lines:" >&2
       [ -n "$id" ] && docker inspect -f '{{if .State.Health}}{{range .State.Health.Log}}{{.Output}}{{end}}{{end}}' "$id" 2>/dev/null | tail -n 3 >&2
-      compose logs --no-color --tail 30 "$service" >&2 || true
+      if [ -n "$fixed" ]; then docker logs --tail 30 "$fixed" >&2 || true; else compose logs --no-color --tail 30 "$service" >&2 || true; fi
       return 1
     fi
     sleep 5
@@ -126,6 +128,156 @@ published_only_by_caddy() {
 running_image() {
   id=$(compose ps -q "$1" 2>/dev/null | head -n 1)
   [ -n "$id" ] && docker inspect -f '{{.Config.Image}}' "$id" 2>/dev/null || say none
+}
+
+# The id of the image named $1 on this server (empty when there is none), and of the image container $1 was made from.
+image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
+container_image_id() { docker inspect -f '{{.Image}}' "$1" 2>/dev/null || true; }
+
+# Whether container $1 of service $2 is what Compose would make now: the same settings (Compose's config hash, which
+# names the image but is no proof of it) and the same image (a tag pushed or built again names a new image).
+container_current() {
+  want=$(compose config --hash "$2" 2>/dev/null | awk '{ print $2 }')
+  have=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$1" 2>/dev/null || true)
+  [ -n "$want" ] && [ "$have" = "$want" ] || return 1
+  ref=$(compose config --images "$2" 2>/dev/null | head -n 1)
+  [ -n "$ref" ] || return 0
+  wanted=$(image_id "$ref")
+  [ -z "$wanted" ] || [ "$(container_image_id "$1")" = "$wanted" ]
+}
+
+# The services among $1 with no container, or a container that is not what Compose would make now (a new image, a new
+# pinned digest, a tag that names another image).
+changed_services() {
+  for service in $1; do
+    ids=$(compose ps -a -q "$service" 2>/dev/null)
+    if [ -z "$ids" ]; then say "$service"; continue; fi
+    for id in $ids; do
+      if ! container_current "$id" "$service"; then say "$service"; break; fi
+    done
+  done
+}
+
+# What restarting one of the containers beside SHADE's costs, said before the update starts.
+restart_cost() {
+  case $1 in
+    postgres) say 'a few seconds in which every request that needs the database fails' ;;
+    redis) say 'a few seconds of errors, and it forgets what it holds: leases, queued work in flight and caches' ;;
+    caddy) say 'every open connection drops while it starts again' ;;
+    *) say 'a restart' ;;
+  esac
+}
+
+# Whether the free memory (MemAvailable) holds a second container of the size container $1 may grow to (its limit, or
+# 512 MB with none). Sets need_mb and free_mb for the message; free memory that cannot be read counts as too little.
+second_container_fits() {
+  bytes=$(docker inspect -f '{{.HostConfig.Memory}}' "$1" 2>/dev/null || echo 0)
+  case $bytes in ''|*[!0-9]*) bytes=0 ;; esac
+  [ "$bytes" -gt 0 ] || bytes=536870912
+  need_mb=$((bytes / 1048576))
+  free=$(awk '/^MemAvailable:/ { printf "%d", $2 / 1024 }' "${SHADE_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
+  case $free in ''|*[!0-9]*) free_mb=''; return 1 ;; esac
+  free_mb=$free
+  [ "$free_mb" -ge "$need_mb" ]
+}
+
+# Stops and removes the container $1 of service $2, each step with its own failure.
+retire_container() {
+  docker stop "$1" >/dev/null || fail "Docker could not stop the old $2 container ($1); the new one runs beside it. Stop it by hand (docker stop $1), then run shade update again."
+  docker rm "$1" >/dev/null || fail "Docker could not remove the old $2 container ($1): docker rm $1, then run shade update again."
+}
+
+# The second half of a roll: the container $4 of service $1 must be healthy, and not have restarted, before the containers
+# $5 (the old ones) are stopped; a container that is not is removed and the old ones keep serving. $2 the seconds to wait,
+# $3 what to say when it fails.
+finish_roll() {
+  if ! wait_healthy "$1" "$2" "$4"; then
+    docker rm -f "$4" >/dev/null 2>&1 || true
+    trap - HUP INT TERM
+    fail "$3"
+  fi
+  restarts_seen=$(docker inspect -f '{{.RestartCount}}' "$4" 2>/dev/null || echo unknown)
+  if [ "$restarts_seen" != 0 ]; then
+    docker rm -f "$4" >/dev/null 2>&1 || true
+    trap - HUP INT TERM
+    fail "The new $1 container restarted ($restarts_seen times) since it started, so it was removed and the old one keeps serving. $3"
+  fi
+  trap - HUP INT TERM
+  say "Stopping the old $1 container..."
+  for old_id in $5; do retire_container "$old_id" "$1"; done
+  # Docker hands a removed container's address to the next container it creates, and Caddy looks a role's containers up
+  # again every second (refresh in apps/api/src/deploy/caddy.ts): until it has, it may still send this role's requests to
+  # that address, where the next role's container would answer. Two seconds cover the refresh with a margin; they narrow
+  # the window and do not close it for a Caddy that is slow to look up.
+  sleep 2
+  wait_healthy "$1" 60 "$4" || fail "$3"
+}
+
+# Updates one SHADE container role without a gap: a second container on the new image starts beside the old one (the
+# proxy finds both through Docker's DNS), and the old one is stopped, with its own grace period, once the new one is
+# healthy. With too little memory for two, or without a container to keep, it is recreated in place. A stopped container
+# an earlier update left is removed first, and of two running ones the one that is already current is kept.
+# $1 the service, $2 the seconds to wait, $3 what to say when it fails.
+roll_service() {
+  service=$1
+  wait_s=$2
+  failure=$3
+  running=''
+  for id in $(compose ps -a -q "$service" 2>/dev/null); do
+    if [ "$(docker inspect -f '{{.State.Running}}' "$id" 2>/dev/null)" = true ]; then
+      running="$running $id"
+    else
+      warn "Removing a stopped $service container an earlier update left ($id)."
+      docker rm -f "$id" >/dev/null || fail "Docker could not remove the stopped $service container $id: docker rm -f $id, then run shade update again."
+    fi
+  done
+  count=$(printf '%s\n' $running | grep -c . || true)
+  inplace=''
+  if [ "$count" = 0 ]; then
+    say "Updating $service (it was not running)..."
+    inplace=1
+  else
+    keeper=''
+    for id in $running; do
+      if container_current "$id" "$service"; then keeper=$id; break; fi
+    done
+    if [ "$count" -gt 1 ]; then
+      if [ -z "$keeper" ]; then
+        warn "$service has $count containers and none is current (an earlier update stopped halfway): recreating it in place, with a gap of a few seconds."
+        say "Updating $service in place..."
+        inplace=1
+      else
+        say "$service has $count containers (an earlier update stopped halfway): keeping the one that is current once it is healthy, and then stopping the others..."
+        finish_roll "$service" "$wait_s" "$failure" "$keeper" "$(printf '%s\n' $running | grep -vxF "$keeper")"
+        return 0
+      fi
+    elif [ -n "$keeper" ]; then
+      say "ok       $service already runs the new settings"
+      wait_healthy "$service" "$wait_s" "$keeper" || fail "$failure"
+      return 0
+    elif ! second_container_fits "${running# }"; then
+      if [ -n "$free_mb" ]; then
+        warn "Not enough free memory for a second $service container (about $need_mb MB needed, $free_mb MB free): recreating it in place instead, with a gap from a few seconds to a minute."
+      else
+        warn "The free memory could not be read (no MemAvailable in /proc/meminfo), so a second $service container is not risked: recreating it in place instead, with a gap from a few seconds to a minute."
+      fi
+      say "Updating $service in place..."
+      inplace=1
+    fi
+  fi
+  if [ -n "$inplace" ]; then
+    compose up -d --no-deps "$service"
+    wait_healthy "$service" "$wait_s" || fail "$failure"
+    return 0
+  fi
+  old=${running# }
+  # From before the second container exists until it is healthy, an interrupted update takes it away again.
+  trap 'for c in $(compose ps -a -q "$service" | grep -vxF "$old"); do docker rm -f "$c" >/dev/null 2>&1; done; exit 130' HUP INT TERM
+  say "Updating $service: starting the new container beside the old one..."
+  compose up -d --no-deps --no-recreate --scale "$service=2" "$service"
+  new=$(compose ps -a -q "$service" | grep -vxF "$old" | head -n 1)
+  [ -n "$new" ] || fail "$service did not get a second container (docker compose logs $service, in $SHADE_DIR); the old one still serves. $failure"
+  finish_roll "$service" "$wait_s" "$failure" "$new" "$old"
 }
 
 # What SHADE's containers ($1: their services) run, grouped by image: "admin runs X; public, worker run Y".
@@ -275,11 +427,18 @@ cmd_install() {
   old_ca=$(acme_of "$SHADE_DIR/caddy/Caddyfile")
   run_installer "$image" "$@" || exit 1
   say 'Starting SHADE...'
-  compose up -d
-  [ -z "$old_ca" ] || reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" ''
-  for service in $(compose config --services); do
+  # Caddy last: the first request after the domains point here never meets an admin that is still starting.
+  behind=$(compose config --services | grep -vx caddy || true)
+  # shellcheck disable=SC2086
+  compose up -d $behind
+  for service in $behind; do
     wait_healthy "$service" 600 || fail "SHADE did not start: see above. Fix it, then run: cd $SHADE_DIR && docker compose up -d"
   done
+  if compose config --services | grep -qx caddy; then
+    compose up -d caddy
+    [ -z "$old_ca" ] || reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" ''
+    wait_healthy caddy 600 || fail "SHADE did not start: see above. Fix it, then run: cd $SHADE_DIR && docker compose up -d"
+  fi
   check_restarts
   service=$(admin_service)
   if [ "$admin" = 1 ]; then
@@ -351,23 +510,50 @@ cmd_update() {
   fi
   old_ca=$(acme_of "$SHADE_DIR/caddy/Caddyfile")
   mv "$SHADE_DIR/caddy/Caddyfile.new" "$SHADE_DIR/caddy/Caddyfile"
-  # shellcheck disable=SC2086
-  compose up -d --no-deps $others
-  reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" "; fix it, then roll forward with: shade update --image $image"
-  # SHADE's containers one at a time: the admin first (it migrates), each healthy before the next.
+  # Postgres, Valkey and Caddy cannot be updated without a gap on one server: say which this release restarts, and do it
+  # after SHADE's containers (Caddy last). That means they restart after the new admin has migrated the database, so a
+  # release whose migrations need a newer Postgres must say so in its notes.
+  restarts=$(changed_services "$others" | tr '\n' ' ')
+  for service in $restarts; do
+    say "This release also restarts $service, after SHADE's containers: $(restart_cost "$service")."
+  done
+  # A Caddy that is recreated at the end starts with the new Caddyfile (and, for a new ACME directory, fetches its
+  # certificates from it): the old one, which may not know a directive the new file uses, is left alone until then.
+  case " $restarts " in
+    *' caddy '*) ;;
+    *) reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" "; fix it, then roll forward with: shade update --image $image" ;;
+  esac
+  # SHADE's containers one at a time: the admin first (it migrates), each healthy before the next. Each gets a second
+  # container on the new image beside the old one, which is stopped once the new one is healthy.
   if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
   for service in $order; do
-    say "Restarting $service..."
-    compose up -d --no-deps "$service"
-    wait_healthy "$service" "$timeout" || fail "$service is not healthy on $image, so the update stopped here; the containers after it still run $current.
+    roll_service "$service" "$timeout" "$service is not healthy on $image, so the update stopped here; the containers after it still run $current.
 Fix what its log says, then roll forward with: shade update --image $image
 To go back: shade update --image $current. If the new admin already migrated the database, the old image does not undo that:
 restore the backup taken before the update first (docs: Updating and backups). .env keeps naming $current until an update succeeds."
   done
+  for service in $restarts; do
+    case $service in caddy) ;; *)
+      say "Restarting $service..."
+      compose up -d --no-deps "$service"
+      wait_healthy "$service" 120 || fail "$service did not come back after the update of SHADE's containers (see above); SHADE runs $image. Run: shade update --image $image"
+    esac
+  done
+  case " $restarts " in *' caddy '*)
+    say 'Restarting caddy...'
+    compose up -d --no-deps caddy
+    wait_healthy caddy 60 || fail "Caddy did not come back (docker compose logs caddy, in $SHADE_DIR); SHADE runs $image. Run: shade update --image $image"
+  esac
+  # SHADE's containers must be healthy again after their database and cache came back, before the update counts as done.
+  if [ -n "$restarts" ]; then
+    for service in $order; do
+      wait_healthy "$service" "$timeout" || fail "$service is not healthy after the restarts of this update (see above). Run: shade update --image $image"
+    done
+  fi
   check_restarts
   # Success is what runs, not what the steps above said: every SHADE container must run the target image.
   for service in $order; do
-    [ "$(running_image "$service")" = "$image" ] || fail "The update did not take effect: $(running_summary "$order"), not $image. .env still names $current.
+    [ "$(running_image "$service")" = "$image" ] && [ "$(container_image_id "$(compose ps -q "$service" | head -n 1)")" = "$(image_id "$image")" ] || fail "The update did not take effect: $(running_summary "$order"), not $image. .env still names $current.
 Run shade update --image $image again once the cause is fixed (docker compose logs, in $SHADE_DIR)."
   done
   mv "$SHADE_DIR/.env.new" "$SHADE_DIR/.env"

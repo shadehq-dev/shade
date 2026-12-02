@@ -118,10 +118,11 @@ describe('problems', () => {
   })
 
   it('fails an upload whose timing is unknown or that did not start before the restart, when the upload is required', () => {
-    const upload = (startedBeforeRestartMs: number | null) => ({ finished: true, status: 201, ms: 1, bytes: 20_000_000, startedAt: 0, startedBeforeRestartMs })
+    const upload = (startedBeforeRestartMs: number | null) => ({ finished: true, status: 201, ms: 40_000, bytes: 20_000_000, startedAt: 0, startedBeforeRestartMs })
     expect(problems(report({ upload: upload(null) }), { requireUpload: true })).toEqual(['the upload\'s timing is unknown: the admin\'s restart was not seen in the update\'s output'])
-    expect(problems(report({ upload: upload(-5) }), { requireUpload: true })).toEqual(['the upload did not start before the admin restarted'])
+    expect(problems(report({ upload: upload(-5) }), { requireUpload: true })).toEqual(['the upload did not start before the old admin was told to stop'])
     expect(problems(report({ upload: upload(250) }), { requireUpload: true })).toEqual([])
+    expect(problems(report({ upload: { ...upload(50_000) } }), { requireUpload: true })).toEqual(['the upload finished before the old admin was told to stop (raise --upload-seconds)'])
     // A run that only reports does not fail on it.
     expect(problems(report({ upload: upload(null) }))).toEqual([])
   })
@@ -146,7 +147,7 @@ describe('formatReport', () => {
     expect(text).toContain('shade update took 6.0 s and succeeded')
     expect(text).toMatch(/admin page\s+50\s+9\s+5 x 502, 4 x 503\s+2\.0 s/)
     expect(text).toContain('stream: 2 connection(s), 1 reconnect(s), longest 2.5 s')
-    expect(text).toContain('upload: finished (20 MB, status 201, 11.0 s, started 400 ms before the admin restarted)')
+    expect(text).toContain('upload: finished (20 MB, status 201, 11.0 s, started 400 ms before the old admin was told to stop)')
   })
 
   it('warns in the report and the data that the stream was skipped, under --expect-zero only', () => {
