@@ -30,19 +30,18 @@ function remoteAddress(c: Context<AppEnv>): string | undefined {
 let warnedProxySecret = false
 
 /**
- * Client IP and user agent. The IP is the one a static host's proxy vouches for with `SHADE_PROXY_SECRET`
+ * The client IP: the one a static host's proxy vouches for with `SHADE_PROXY_SECRET`
  * (`proxiedClientIp`), else `clientIp`'s: read from the right of `X-Forwarded-For`, past our own proxies. A wrong
  * secret does not refuse the request; it only falls back, with one warning per process.
  */
-export function requestMeta(c: Context<AppEnv>): { ip: string | null, userAgent: string | null } {
+export function requestMeta(c: Context<AppEnv>): { ip: string | null } {
   const proxied = proxiedClientIp(c.var.runtime.config.SHADE_PROXY_SECRET, c.req.header(PROXY_SECRET_HEADER), c.req.header(PROXY_CLIENT_HEADER))
   if (proxied.verdict === 'refused' && !warnedProxySecret) {
     warnedProxySecret = true
     log.warn('a request carried X-Shade-Proxy-Secret that does not match SHADE_PROXY_SECRET (or SHADE_PROXY_SECRET is not set): its visitor is counted by the connecting address. Set the same secret on SHADE and on the static host.')
   }
   return {
-    ip: proxied.ip ?? clientIp(c.req.header('x-forwarded-for'), remoteAddress(c)),
-    userAgent: c.req.header('account-agent') ?? null
+    ip: proxied.ip ?? clientIp(c.req.header('x-forwarded-for'), remoteAddress(c))
   }
 }
 
