@@ -96,3 +96,24 @@ read after a worker has drained the backlog the seed leaves (queued mail, addres
 **grows** more than three times slower at full size than at a tenth (and over 20 ms, below which the clock decides),
 **fine** under 50 ms; between 50 and 200 ms without growth is "over 50 ms". The numbers are for one machine and one
 Postgres in memory (`postgres-test`), and compare paths and runs, not servers.
+
+## Postgres against Valkey (`pnpm perf:postgres-valkey`)
+
+Valkey does the instance's work in flight: the queue, the cache, the rate-limit counters and the messages between
+containers (decision 0007 point 3). `pnpm perf:postgres-valkey` measures what the same work costs on Postgres, so a
+choice of running without Valkey rests on numbers. It runs in the SHADE workspace, on a Postgres and a Valkey of its own
+(the test containers' images, started for the run and removed after, so no other check's load lands on them):
+
+```sh
+SHADE_TEST_SLOT=8 pnpm perf:postgres-valkey --out <file>     # --no-load, --no-micro, --results <folder>, --keep, --seconds 4, --duration 30s, --scale 1
+```
+
+| File | What it does |
+| --- | --- |
+| `pg-valkey.mjs` | The entry: starts the servers and a container, runs the two scripts below, reads the servers' CPU from their containers and prints the tables (Markdown with `--out`). |
+| `pg-valkey-variants.ts` | The two sides of every case. Valkey is SHADE's own driver (`apps/api/src/redis/`); Postgres is a prototype that lives only here: a jobs table claimed with `for update skip locked`, an unlogged cache table (`jsonb` or `bytea`), a counter that is one upsert. The queue is also measured as it runs today: a row in the outbox with the change, a relay, then Valkey. |
+| `pg-valkey-micro.ts` | The queue (enqueue, claim and complete with 1, 4 and 16 workers, the latency from enqueue to claim), the cache (1 KB and 100 KB, reads and writes), the counters (many keys, one key, connections cut) and the messages, all twice: Postgres with its defaults and with `synchronous_commit` off. |
+| `pg-valkey-load.ts` | The load on Postgres: seeds an instance (`seed.ts`), then runs k6's content API alone and beside the same background work on each side, paced and unpaced. |
+
+The prototypes leave out what a product driver would add (a job whose consumer died is not handed out again, no delayed
+jobs, no dedupe key, no cache groups), so the Postgres numbers are a little better than a built driver's would be.
