@@ -20,8 +20,9 @@ export const sharedModuleFile = (specifier: string) => specifier.replace(/^@shad
 
 /**
  * The folder holding `shared-modules/`: src/plugins/ in the source, dist/ in the built API (/app in the image). Code
- * splitting may put this file's code in dist/chunks/, and each console command is a bundle of its own in dist/console/
- * (not split, so the code is inlined there): both are one level down.
+ * splitting puts this file's code in dist/chunks/, one level down. The console commands that load plugins are built
+ * with the server and import it from there; `console/` is a safeguard, should a plugin-loading command ever be built
+ * on its own (its code inlined in dist/console/<name>.mjs): also one level down.
  */
 function apiFolder(base: string): URL {
   const folder = new URL('./', base)
