@@ -20,7 +20,7 @@
 services:
   # The instance's secrets, generated on the first start, as in compose.yml.
   secrets:
-    image: ${SHADE_IMAGE:-shade:local}
+    image: ${SHADE_IMAGE}
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
@@ -120,7 +120,7 @@ services:
   # SHADE in one container: the admin, the visitor routes and the background work (`all`). It migrates, takes the
   # backups and runs every schedule; the admin never says background work is not running, since this process runs it.
   shade:
-    image: ${SHADE_IMAGE:-shade:local}
+    image: ${SHADE_IMAGE}
     build:
       context: ..
       dockerfile: apps/api/Dockerfile

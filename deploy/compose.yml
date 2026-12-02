@@ -6,9 +6,12 @@
 # schedules itself, and says on every screen when no worker answers. More `public` or `worker` copies may run
 # (`docker compose up -d --scale worker=2`): a schedule runs on one worker per due time, holding a Redis lease. The
 # small profile, compose.small.yml, runs the three roles in one `all` container instead, with what that gives up.
-# Coolify can deploy this file as a Docker Compose resource; `docker compose` runs it on a server of your own. It needs
-# only SHADE_API_URL; set the other variables below in Coolify's environment (or a `.env` next to this file, never
-# committed) when you want them.
+# Coolify can deploy this file as a Docker Compose resource; `docker compose` runs it on a server of your own. On Coolify
+# it needs SHADE_IMAGE (the release to run) and one domain, given to the `router` service: SHADE_API_URL and
+# SHADE_ADMIN_URL default to it. Elsewhere set SHADE_IMAGE and SHADE_API_URL. Set the other variables below in
+# Coolify's environment (or a `.env` next to this file, never committed) when you want them. No variable here is
+# written in Compose's required form, a colon and a question mark (Coolify would store the message as the value), and the defaults the template needs are
+# written out in it, since Coolify can blank a `${VAR:-default}`.
 #
 # The secrets are generated on the first start (decision 0004 point 17): `secrets` runs once before anything else and
 # writes APP_SECRET, SHADE_BACKUP_KEY and the passwords of Postgres, the rehearsal's Postgres and Redis, one file each,
@@ -33,8 +36,8 @@
 # What every instance keeps, held by scripts/deploy-template.test.ts and started exactly like this before a release
 # (scripts/deploy-smoke.mjs):
 # - no published ports: Postgres and Redis are reached only on this network, and the API only through the proxy (Coolify's
-#   Traefik: give `admin` the admin's domain, and `public` the path `/api/v1/account` on it, or a domain of its own; the
-#   worker gets no domain at all). A server-rendered frontend reads the content API from `public`'s own domain with a
+#   Traefik reaches the `router` below, the one service with a domain: it sends `/api/v1/account/*` to `public` and the
+#   rest to `admin`; `admin`, `public` and the worker get no domain). A server-rendered frontend reads the content API from `public`'s own domain with a
 #   read token; builds (build tokens, `/api/v1/content/plugin-sites`) and programs keep the admin's domain, so never
 #   route `/api/v1/content` on the admin's domain to `public`. The metrics port (SHADE_METRICS_PORT, decision 0018
 #   point 11) is internal only too: never publish it or give it a domain; Prometheus reaches it on this network;
@@ -55,7 +58,7 @@
 # it, `docker compose build` builds it from this repository.
 
 x-api: &api
-  image: ${SHADE_IMAGE:-shade:local}
+  image: ${SHADE_IMAGE}
   build:
     context: ..
     dockerfile: apps/api/Dockerfile
@@ -90,7 +93,7 @@ services:
   # as root, before its entrypoint drops to its own user. Every other container mounts only the volumes it needs,
   # read-only, but for the admin's `secrets-backup`, where the backup-target command writes.
   secrets:
-    image: ${SHADE_IMAGE:-shade:local}
+    image: ${SHADE_IMAGE}
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
@@ -235,12 +238,12 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
-      SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
-      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-}
+      SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_URL_ROUTER_8080}}
+      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SERVICE_URL_ROUTER_8080}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
-      SHADE_PLUGIN_APPROVAL: ${SHADE_PLUGIN_APPROVAL:-false}
+      SHADE_PLUGIN_APPROVAL: 'false'
       SHADE_UPDATE_FEED_URL: ${SHADE_UPDATE_FEED_URL:-}
       SHADE_OIDC_MICROSOFT_TENANT_ID: ${SHADE_OIDC_MICROSOFT_TENANT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_ID: ${SHADE_OIDC_MICROSOFT_CLIENT_ID:-}
@@ -251,7 +254,7 @@ services:
       SHADE_OIDC_KEYCLOAK_CLIENT_ID: ${SHADE_OIDC_KEYCLOAK_CLIENT_ID:-}
       SHADE_OIDC_KEYCLOAK_CLIENT_SECRET: ${SHADE_OIDC_KEYCLOAK_CLIENT_SECRET:-}
       SHADE_OIDC_DOMAINS: ${SHADE_OIDC_DOMAINS:-}
-      SHADE_OIDC_REQUIRED: ${SHADE_OIDC_REQUIRED:-false}
+      SHADE_OIDC_REQUIRED: 'false'
       SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
       SHADE_PROGRAMS_URL: ${SHADE_PROGRAMS_URL:-}
       SHADE_PROGRAMS_TOKEN: ${SHADE_PROGRAMS_TOKEN:-}
@@ -267,7 +270,7 @@ services:
       SHADE_BACKUP_S3_ACCESS_KEY_ID: ${SHADE_BACKUP_S3_ACCESS_KEY_ID:-}
       SHADE_BACKUP_S3_SECRET_ACCESS_KEY: ${SHADE_BACKUP_S3_SECRET_ACCESS_KEY:-}
       SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-}
-      SHADE_BACKUP_BEFORE_MIGRATE: ${SHADE_BACKUP_BEFORE_MIGRATE:-true}
+      SHADE_BACKUP_BEFORE_MIGRATE: 'true'
     volumes:
       - data:/app/data
       - secrets:/app/secrets/app:ro
@@ -286,12 +289,12 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
-      SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
-      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-}
+      SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_URL_ROUTER_8080}}
+      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SERVICE_URL_ROUTER_8080}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
-      SHADE_PLUGIN_APPROVAL: ${SHADE_PLUGIN_APPROVAL:-false}
+      SHADE_PLUGIN_APPROVAL: 'false'
       SHADE_OIDC_MICROSOFT_TENANT_ID: ${SHADE_OIDC_MICROSOFT_TENANT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_ID: ${SHADE_OIDC_MICROSOFT_CLIENT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_SECRET: ${SHADE_OIDC_MICROSOFT_CLIENT_SECRET:-}
@@ -301,7 +304,7 @@ services:
       SHADE_OIDC_KEYCLOAK_CLIENT_ID: ${SHADE_OIDC_KEYCLOAK_CLIENT_ID:-}
       SHADE_OIDC_KEYCLOAK_CLIENT_SECRET: ${SHADE_OIDC_KEYCLOAK_CLIENT_SECRET:-}
       SHADE_OIDC_DOMAINS: ${SHADE_OIDC_DOMAINS:-}
-      SHADE_OIDC_REQUIRED: ${SHADE_OIDC_REQUIRED:-false}
+      SHADE_OIDC_REQUIRED: 'false'
       SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
       SHADE_PROGRAMS_URL: ${SHADE_PROGRAMS_URL:-}
       SHADE_PROGRAMS_TOKEN: ${SHADE_PROGRAMS_TOKEN:-}
@@ -335,12 +338,12 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       APP_SECRET: ${APP_SECRET:-}
       APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
-      SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
-      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-}
+      SHADE_API_URL: ${SHADE_API_URL:-${SERVICE_URL_ROUTER_8080}}
+      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-${SERVICE_URL_ROUTER_8080}}
       SHADE_ACCOUNT_URL: ${SHADE_ACCOUNT_URL:-}
       SHADE_ACCOUNT_COOKIE_DOMAIN: ${SHADE_ACCOUNT_COOKIE_DOMAIN:-}
       SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
-      SHADE_PLUGIN_APPROVAL: ${SHADE_PLUGIN_APPROVAL:-false}
+      SHADE_PLUGIN_APPROVAL: 'false'
       SHADE_OIDC_MICROSOFT_TENANT_ID: ${SHADE_OIDC_MICROSOFT_TENANT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_ID: ${SHADE_OIDC_MICROSOFT_CLIENT_ID:-}
       SHADE_OIDC_MICROSOFT_CLIENT_SECRET: ${SHADE_OIDC_MICROSOFT_CLIENT_SECRET:-}
@@ -350,7 +353,7 @@ services:
       SHADE_OIDC_KEYCLOAK_CLIENT_ID: ${SHADE_OIDC_KEYCLOAK_CLIENT_ID:-}
       SHADE_OIDC_KEYCLOAK_CLIENT_SECRET: ${SHADE_OIDC_KEYCLOAK_CLIENT_SECRET:-}
       SHADE_OIDC_DOMAINS: ${SHADE_OIDC_DOMAINS:-}
-      SHADE_OIDC_REQUIRED: ${SHADE_OIDC_REQUIRED:-false}
+      SHADE_OIDC_REQUIRED: 'false'
       SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
       SHADE_PROGRAMS_URL: ${SHADE_PROGRAMS_URL:-}
       SHADE_PROGRAMS_TOKEN: ${SHADE_PROGRAMS_TOKEN:-}
@@ -368,14 +371,14 @@ services:
       SHADE_BACKUP_S3_ACCESS_KEY_ID: ${SHADE_BACKUP_S3_ACCESS_KEY_ID:-}
       SHADE_BACKUP_S3_SECRET_ACCESS_KEY: ${SHADE_BACKUP_S3_SECRET_ACCESS_KEY:-}
       SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-}
-      SHADE_BACKUP_CRON: ${SHADE_BACKUP_CRON:-0 3 * * *}
+      SHADE_BACKUP_CRON: '0 3 * * *'
       SHADE_BACKUP_TIME_ZONE: ${SHADE_BACKUP_TIME_ZONE:-}
-      SHADE_BACKUP_KEEP_DAILY: ${SHADE_BACKUP_KEEP_DAILY:-7}
-      SHADE_BACKUP_KEEP_WEEKLY: ${SHADE_BACKUP_KEEP_WEEKLY:-4}
-      SHADE_BACKUP_KEEP_MONTHLY: ${SHADE_BACKUP_KEEP_MONTHLY:-6}
+      SHADE_BACKUP_KEEP_DAILY: '7'
+      SHADE_BACKUP_KEEP_WEEKLY: '4'
+      SHADE_BACKUP_KEEP_MONTHLY: '6'
       # The weekly restore rehearsal (decision 0007 point 9.7) restores the latest backup here and empties it again.
       # Its password is the rehearsal Postgres's, set or generated.
-      SHADE_BACKUP_REHEARSAL_DATABASE_URL: ${SHADE_BACKUP_REHEARSAL_DATABASE_URL:-postgres://rehearsal@postgres-rehearsal:5432/rehearsal}
+      SHADE_BACKUP_REHEARSAL_DATABASE_URL: postgres://rehearsal@postgres-rehearsal:5432/rehearsal
       REHEARSAL_POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-}
     # The admin's data volume: the media its schedules clean up (left-behind files, retention).
     volumes:
@@ -396,9 +399,107 @@ services:
       admin:
         condition: service_healthy
 
-# The init script of the instance's database (see `postgres`): runs once, as the bootstrap superuser, on an empty volume.
-# `$$` is Compose's escape for a `$` that belongs to the shell. Needs Docker Compose 2.23.1 or newer (`content:`).
+  # The one address in front of SHADE: Coolify's proxy gives the domain to this service alone (SERVICE_URL_ROUTER_8080
+  # below is that domain, with the port Coolify sends to), and this Caddy sends `/api/v1/account/*` to `public` and
+  # everything else to `admin`, from the same routes `shade install` writes for an own server (apps/api/src/deploy/caddy.ts,
+  # copied into the `router-caddyfile` config below). HTTP only: Coolify's proxy holds the certificate. Neither `admin` nor
+  # `public` gets a domain, so nothing needs a path, a port or a "strip prefix" setting. During an update it also
+  # retries reads and answers "starting" instead of a bare 502. It has no secret, no volume and no published port.
+  router:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0  # released 2026-11-05
+    restart: unless-stopped
+    user: '1001:1001'
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /config:size=8m,uid=1001,gid=1001,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
+    environment:
+      SERVICE_URL_ROUTER_8080: ''
+    configs:
+      - source: router-caddyfile
+        target: /etc/caddy/Caddyfile
+    healthcheck:
+      test: ['CMD-SHELL', 'nc -z 127.0.0.1 8080']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 configs:
+  # The router's Caddyfile, behindProxyCaddyfile() of apps/api/src/deploy/caddy.ts: test/scripts/deploy-template.test.ts
+  # fails when this copy and the generator differ, and prints the text that belongs here (every line indented six spaces).
+  router-caddyfile:
+    content: |
+      # Written from SHADE's routes (apps/api/src/deploy/caddy.ts, behindProxyCaddyfile) for the template's router. Do not edit:
+      # deploy/compose.yml holds a copy, which the deployment template test keeps equal to it.
+      {
+      	auto_https off
+      	admin off
+      	servers {
+      		trusted_proxies static private_ranges
+      		timeouts {
+      			read_header 30s
+      			read_body 600s
+      			idle 5m
+      		}
+      	}
+      	log {
+      		level WARN
+      	}
+      }
+
+      :8080 {
+      	encode zstd gzip
+      	handle_errors {
+      		@starting0 expression `{err.status_code} in [502, 503] && {http.request.method} in ["GET", "HEAD", "OPTIONS"]`
+      		handle @starting0 {
+      			header Retry-After 5
+      			header Content-Type "application/json"
+      			respond `{"error":{"code":"UNAVAILABLE","message":"SHADE is starting up. Try again in a moment.","key":"api.errors.starting"}}` 503
+      		}
+      		@unanswered0 expression `{err.status_code} in [502, 503]`
+      		handle @unanswered0 {
+      			header Content-Type "application/json"
+      			respond `{"error":{"code":"BAD_GATEWAY","message":"The server didn't answer. Check before trying again."}}` 502
+      		}
+      	}
+      	handle /api/v1/account/* {
+      		reverse_proxy {
+      			dynamic a public 4000 {
+      				refresh 1s
+      			}
+      			lb_try_duration 15s
+      			lb_try_interval 50ms
+      			lb_retry_match {
+      				method GET HEAD OPTIONS
+      			}
+      			fail_duration 1s
+      			stream_close_delay 5m
+      		}
+      	}
+      	handle {
+      		reverse_proxy {
+      			dynamic a admin 4000 {
+      				refresh 1s
+      			}
+      			lb_try_duration 15s
+      			lb_try_interval 50ms
+      			lb_retry_match {
+      				method GET HEAD OPTIONS
+      			}
+      			fail_duration 1s
+      			stream_close_delay 5m
+      		}
+      	}
+      }
+  # The init script of the instance's database (see `postgres`): runs once, as the bootstrap superuser, on an empty volume.
+  # `$$` is Compose's escape for a `$` that belongs to the shell. Needs Docker Compose 2.23.1 or newer (`content:`).
   postgres-init:
     content: |
       #!/bin/sh

@@ -5,7 +5,7 @@ import { docsCheckout } from '../../../../scripts/doc-links.mjs'
 import { createApp } from '../../src/bootstrap/app.ts'
 import { openApiJson } from '../../src/console/openapi.ts'
 import { PROXY_HEALTH_PATH, PROXY_ROUTES, routesFor, upstreamAddresses, type ProxyUpstream } from '../../src/deploy/routes.ts'
-import { caddyfile, ACME_SERVER, LETS_ENCRYPT } from '../../src/deploy/caddy.ts'
+import { behindProxyCaddyfile, caddyfile, ACME_SERVER, LETS_ENCRYPT, ROUTER_PORT } from '../../src/deploy/caddy.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
@@ -180,5 +180,33 @@ describe('the proxy\'s routes', () => {
     const page = readFileSync(join(docsCheckout()!, 'content', '2.run', '2.own-server.md'), 'utf8')
     const blocks = [...page.matchAll(/```caddyfile\n([\s\S]*?)```/g)].map(match => match[1]!)
     expect(blocks).toContain(caddyfile(SETTINGS, EXAMPLE, 'split'))
+  })
+})
+
+describe('the router\'s Caddyfile behind Coolify\'s proxy', () => {
+  const file = behindProxyCaddyfile()
+
+  it('listens on one HTTP port for any host, with no certificates, no admin API and no Alt-Svc', () => {
+    expect(file).toMatch(/^\tauto_https off$/m)
+    expect(file).toMatch(/^\tadmin off$/m)
+    // One site, whatever the host; the only other block is the global options.
+    expect(file.split('\n').filter(line => /^[^\s#{].* \{$/.test(line))).toEqual([`:${ROUTER_PORT} {`])
+    expect(file).not.toMatch(/Alt-Svc|acme|email|https_port|Caddyfile\.local|lb-cookie/)
+  })
+
+  it('sends the account API to public and everything else to admin, from the same routes and upstream settings as the own server\'s', () => {
+    expect(file.indexOf('handle /api/v1/account/* {')).toBeLessThan(file.indexOf('\thandle {'))
+    expect(file).toMatch(/handle \/api\/v1\/account\/\* \{\n\t\treverse_proxy \{\n\t\t\tdynamic a public 4000 \{/)
+    expect(file).toMatch(/\thandle \{\n\t\treverse_proxy \{\n\t\t\tdynamic a admin 4000 \{/)
+    // The retries and "starting" answers of an update come with them.
+    expect(file.match(/lb_retry_match/g)).toHaveLength(2)
+    expect(file).toContain('Retry-After 5')
+    const own = caddyfile(SETTINGS, { api: 'api.example.com' }, 'split')
+    for (const line of own.split('\n').filter(line => /dynamic a |lb_try_duration|fail_duration|stream_close_delay/.test(line))) expect(file).toContain(line)
+  })
+
+  it('trusts the forwarding proxy\'s headers from private addresses only, and takes the small profile\'s one container', () => {
+    expect(file).toMatch(/trusted_proxies static private_ranges/)
+    expect(behindProxyCaddyfile('small')).toMatch(/dynamic a shade 4000/)
   })
 })
