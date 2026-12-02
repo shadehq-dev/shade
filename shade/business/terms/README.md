@@ -17,7 +17,7 @@ of.
 - Table (`server/terms.sql.ts`): `terms_acceptances`: the owner plugin, which terms, the version (the text's SHA-256,
   16 hex), the text, the contact (on delete restrict), what it was for (`subject_type`, `subject_id`), the kind of sale
   and when. Written once. Kept here rather than in consent's receipts (0002 point 21.11 said "on consent's receipt
-  store"): consent is foundation and may not refer to contacts, which are business.
+  store"): an acceptance is tied to a contact and a subject, which a consent receipt isn't.
 - Service (`server/terms.ts`): `acceptTerms(ctx, { terms, text, contactId, subject, withdrawal, at? })` for the
   context SHADE made for a plugin, in the caller's transaction; `termsVersion(text)`. Privacy: the source
   `terms-acceptances` finds by contact and keeps them (proof of a contract or consent). Retention:

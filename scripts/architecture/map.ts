@@ -76,7 +76,7 @@ export const PARTS: Record<string, Part> = {
   'cache': { layer: 'foundation', role: 'the cache of plugins, in Redis, cleared when content changes (cache)' },
   // Providers and people (decision 0003 point 5): accounts beside the team.
   'accounts': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'accounts: accounts on the frontends and their user roles' },
-  'contacts': { layer: 'foundation', uses: ['accounts', 'email', 'privacy'], role: 'contacts: one per email address a plugin met, with or without an account (decisions 0002 point 24)' },
+  'contacts': { layer: 'foundation', uses: ['accounts', 'email', 'privacy'], role: 'contacts: one per email address a plugin met, with or without an account (decision 0002 point 24)' },
 
   // The business layer (decision 0002): facts several product plugins must agree on, in `business/<name>/`, always on.
   'codes': { layer: 'business', uses: ['contacts'], role: 'codes and signed links: purpose-bound, expiring, kept as hashes, redeemed atomically under a use limit, and the page a link opens (decision 0002 point 21.8)' },

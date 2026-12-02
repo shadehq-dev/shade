@@ -1,6 +1,6 @@
 # 0019 — A small kernel, first-party modules and flavours
 
-**Status: Accepted** (2 December 2026, Dimitri). Nothing of it is built yet; it is built in steps (point 14). It amends
+**Status: Accepted** (2 December 2026, Dimitri). Only point 3.1's move is built (contacts are in their own folder, a foundation part, and become always on in data in a later step); the rest is built in steps (point 14). It amends
 [0001](0001-what-shade-is.md) points 3 and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12, 19 and 24;
 [0003](0003-the-code-and-the-api.md) points 3, 5, 8 and 20; [0004](0004-an-instance.md) points 1, 3, 4, 10 and 12 and
 its programs threat row; [0005](0005-releases-docs-and-the-native-flake.md) point 1;

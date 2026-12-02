@@ -5,8 +5,8 @@ code it describes.
 
 What [Personal data per person](https://docs.shadehq.dev/guide/people-and-security/privacy) and the plugin SDK's
 [contacts](https://docs.shadehq.dev/developers/plugins/background-and-services) in the docs are made of in the code
-(decision 0002 point 24, batch C12b), and its tests. A foundation part (decision 0002 point 24, moved out of the
-business layer on 2 December 2026): always on, used by foundation's parts never, by the mailing lists and everything above.
+(decision 0002 point 24), and its tests. A foundation part (decision 0002 point 24, moved out of the business layer
+on 2 December 2026): always on, used by foundation's parts never, by the mailing lists and everything above.
 
 ## Code
 
@@ -31,11 +31,11 @@ business layer on 2 December 2026): always on, used by foundation's parts never,
   refer to (`contactReference` is on delete restrict) stays, counted as kept.
 - SDK (`shade/plugin-sdk/server.ts`, experimental): `contactReference(name)`, `contactEmail(column)` (the address as
   an SQL expression), `contactConfirmed(column)` (whether it proved its address, as an SQL expression: the forms
-  plugin leaves its confirm link out for one that did, batch FO1), `ownedByContact(column, user)` (a user route's own
+  plugin leaves its confirm link out for one that did), `ownedByContact(column, user)` (a user route's own
   rows), `findOrAddContact`, `confirmContact`.
 - API: `GET /api/contacts` (`page`, `perPage`, `search`) and `GET /api/contacts/:id`, session only
   (`apps/api/src/http/controllers/contacts.ts`).
-- Admin: `admin/pages/people/index.vue` (the list, in Settings → People) and `admin/pages/people/[id].vue` (a contact
+- Admin: `admin/pages/contacts/index.vue` (the list, in Settings → People) and `admin/pages/contacts/[id].vue` (a contact
   with every plugin's panel: the `admin` part's `contactPanels`, `PluginContactPanelProps`, each shown to who may
   perform its `requires`).
 
