@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import type { BackupTargetChange } from '@shadestack/core/services'
 import { backupTargetPath, readBackupTargetFile, resolveBackupTarget, writeBackupTargetFile, type BackupTargetSource } from '../../src/backup-target.ts'
 import { parseBackupTargetArgs, runBackupTarget, type BackupTargetDeps } from '../../src/console/backup-target.ts'
 
@@ -16,7 +17,7 @@ const SET = ['set', '--url', 's3://voorbeeld-backups/shade', '--access-key-id', 
 let dir = ''
 const out: string[] = []
 const err: string[] = []
-const audits: { target: string | null, endpoint: string | null }[] = []
+const audits: BackupTargetChange[] = []
 const listed: string[] = []
 
 /** An admin container of the template: its secrets read, and what readEnvFiles found of the target. */
@@ -59,18 +60,22 @@ beforeEach(() => {
 describe('parseBackupTargetArgs', () => {
   it('reads show, clear and set, never taking the secret from a flag', () => {
     expect(parseBackupTargetArgs(['show'])).toEqual({ command: 'show' })
-    expect(parseBackupTargetArgs(['clear'])).toEqual({ command: 'clear' })
+    expect(parseBackupTargetArgs(['clear'])).toEqual({ command: 'clear', noAudit: false })
+    expect(parseBackupTargetArgs(['clear', '--no-audit'])).toEqual({ command: 'clear', noAudit: true })
     expect(parseBackupTargetArgs([...SET, '--secret-stdin'])).toEqual({
       command: 'set',
       values: { SHADE_BACKUP_URL: 's3://voorbeeld-backups/shade', SHADE_BACKUP_S3_ACCESS_KEY_ID: 'key-id', SHADE_BACKUP_S3_ENDPOINT: 'http://minio:9000', SHADE_BACKUP_S3_REGION: '', SHADE_BACKUP_S3_FORCE_PATH_STYLE: 'true' },
       secretStdin: true,
-      skipCheck: false
+      skipCheck: false,
+      noAudit: false
     })
+    expect(parseBackupTargetArgs([...SET, '--no-audit'])).toMatchObject({ command: 'set', noAudit: true })
   })
 
   it.each([
     [['list'], /usage/],
     [['show', 'extra'], /usage/],
+    [['clear', '--skip-check'], /usage/],
     [['set', '--url', 's3://voorbeeld-backups'], /required/],
     [[...SET, '--secret-access-key', 'visible-in-history'], /usage/]
   ])('refuses %j', (argv, message) => {
@@ -163,11 +168,43 @@ describe('the backup-target command', () => {
     expect(out.at(-1)).toBe('Restart the admin and the worker: backups stop then.')
   })
 
-  it('saves even when the audit log cannot be written, and says so', async () => {
+  it('records the change before it saves anything, and saves nothing when the audit log cannot be written', async () => {
+    const seen: boolean[] = []
     expect(await runBackupTarget(SET, deps(admin(), { audit: async () => {
-      throw new Error('connection refused')
+      seen.push(existsSync(backupTargetPath(dir)))
     } }))).toBe(0)
-    expect(err).toEqual(['Warning: the change could not be recorded in the audit log (connection refused).'])
+    expect(seen).toEqual([false])
+    const refused = { audit: async () => {
+      throw new Error('connection refused')
+    } }
+    expect(await runBackupTarget([...SET.slice(0, 3), '--access-key-id', 'other-key-id'], deps(admin(), refused))).toBe(1)
+    expect(err).toEqual(['The change could not be recorded in the audit log (connection refused), so nothing was saved. For recovery only, when the database is not up, --no-audit saves without it.'])
+    expect(readBackupTargetFile(dir)).toMatchObject({ SHADE_BACKUP_S3_ACCESS_KEY_ID: 'key-id' })
+    err.length = 0
+    expect(await runBackupTarget(['clear'], deps(admin(), refused))).toBe(1)
+    expect(existsSync(backupTargetPath(dir))).toBe(true)
+    expect(err.join('\n')).not.toContain(SECRET)
+  })
+
+  it('saves and removes without the audit log only with --no-audit, warning that the change is not recorded', async () => {
+    const refused = { audit: async () => {
+      throw new Error('connection refused')
+    } }
+    expect(await runBackupTarget([...SET, '--no-audit'], deps(admin(), refused))).toBe(0)
+    expect(readBackupTargetFile(dir)).toMatchObject({ SHADE_BACKUP_URL: 's3://voorbeeld-backups/shade' })
+    expect(err).toEqual(['Warning: --no-audit: this change is not recorded in the audit log. Use it for recovery only, when the database is not up.'])
+    expect(await runBackupTarget(['clear', '--no-audit'], deps(admin(), refused))).toBe(0)
+    expect(existsSync(backupTargetPath(dir))).toBe(false)
+    expect(audits).toEqual([])
+  })
+
+  it('records a save that fails after its change was recorded as failed, in a second row', async () => {
+    rmSync(join(dir, 'backup'), { recursive: true })
+    expect(await runBackupTarget(SET, deps())).toBe(1)
+    expect(audits).toEqual([
+      { target: 's3://voorbeeld-backups/shade', endpoint: 'http://minio:9000' },
+      { target: 's3://voorbeeld-backups/shade', endpoint: 'http://minio:9000', failed: true }
+    ])
   })
 
   it('refuses in the public container and without a secrets folder', async () => {

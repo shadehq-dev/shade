@@ -85,17 +85,27 @@ export async function updateBackupSettings(ctx: ServiceContext, input: unknown, 
 }
 
 /**
- * Records that the console set or removed where backups go (`target`: the bucket's address, null when removed). The
+ * Records that the console sets or removes where backups go (`target`: the bucket's address, null when removed). The
  * target lives on the server, not in the database, so this records only the change: its address and the service's
- * (`endpoint`), never a key. Needs `settings.update`; audited.
+ * (`endpoint`), never a key. The console records it before it saves the file, and refuses when it cannot; a save that
+ * then fails is recorded as a second row with `failed`. Needs `settings.update`; audited.
  */
-export async function recordBackupTargetChange(ctx: ServiceContext, change: { target: string | null, endpoint: string | null }): Promise<void> {
+export async function recordBackupTargetChange(ctx: ServiceContext, change: BackupTargetChange): Promise<void> {
   assertCan(ctx.actor, 'settings.update')
+  const done = change.target ? 'Set where backups go' : 'Removed where backups go'
+  const failed = change.target ? 'Could not save where backups go' : 'Could not remove where backups go'
   await ctx.db.transaction(tx => recordAudit(tx, ctx, {
     action: 'settings.update',
     targetType: SETTINGS_TARGET,
     targetId: 'backup-target',
-    summary: change.target ? 'Set where backups go' : 'Removed where backups go',
-    meta: change
+    summary: change.failed ? failed : done,
+    meta: { ...change }
   }))
+}
+
+/** A change to where backups go, as the audit log keeps it: the addresses only, and `failed` for a save that failed after it was recorded. */
+export interface BackupTargetChange {
+  target: string | null
+  endpoint: string | null
+  failed?: true
 }

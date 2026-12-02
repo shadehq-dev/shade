@@ -469,6 +469,7 @@ export {
   type BackupEnvironment,
   type BackupOptions,
   type BackupTarget,
+  type BackupTargetChange,
   type RehearsalOptions,
   type RestoredChecks,
   type RestoreSource

@@ -6,23 +6,26 @@
  * Usage (in the admin container: `node console/backup-target.mjs`):
  *   backup-target show                  where the target comes from, by variable; never a key
  *   backup-target set --url s3://<bucket>[/<prefix>] --access-key-id <id> [--endpoint <https address>] [--region <region>]
- *     [--path-style] [--secret-stdin] [--skip-check]
- *   backup-target clear                 removes the file: backups stop unless the environment sets a target
+ *     [--path-style] [--secret-stdin] [--skip-check] [--no-audit]
+ *   backup-target clear [--no-audit]    removes the file: backups stop unless the environment sets a target
  *
  * The secret access key is asked on the terminal without echo, or read from the first line of stdin with
  * `--secret-stdin`; never from a flag, which a shell's history and the process list keep. Before saving, the target is
  * checked with the API's own rules and the bucket asked for its backups (`--skip-check` saves without asking it). The
  * file is written whole, readable by the image's user only (backup-target.ts), and the change is audited as the console
- * (`CLI`): the bucket's address and the service's, never a key. A variable set in the environment wins over its line in
+ * (`CLI`) before it is saved: the bucket's address and the service's, never a key. Without the audit log nothing is
+ * saved; `--no-audit` saves without it, for recovery only (a restore before the database is up), and says so. A save
+ * that fails after the change was recorded is recorded as failed in a second row. A variable set in the environment wins over its line in
  * the file, as with the generated secrets: the command says which do. The admin and the worker read the file when they
  * start, so restart both afterwards.
  *
  * Exit code: 0 done, 1 refused or failed.
  */
+import { existsSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb } from '@shadestack/core/db'
-import { listBackups, recordBackupTargetChange, type RestoreSource } from '@shadestack/core/services'
+import { listBackups, recordBackupTargetChange, type BackupTargetChange, type RestoreSource } from '@shadestack/core/services'
 import { backupTargetPath, backupTargetProblem, backupTargetSources, removeBackupTargetFile, resolveBackupTarget, writeBackupTargetFile, type BackupTargetSource, type BackupTargetValues } from '../backup-target.ts'
 import { restoreSourceFor } from '../bootstrap/backups.ts'
 import { readConfig, readDatabaseUrl, SECRET_ENV_NAME, type Config } from '../config.ts'
@@ -32,14 +35,15 @@ import { consoleContext } from './context.ts'
 import { hideSecrets, secretsOf } from './secrets.ts'
 import { readFirstLine, readHidden } from './terminal.ts'
 
-const USAGE = 'usage: backup-target show | set --url s3://<bucket>[/<prefix>] --access-key-id <id> [--endpoint <url>] [--region <region>] [--path-style] [--secret-stdin] [--skip-check] | clear'
+const USAGE = 'usage: backup-target show | set --url s3://<bucket>[/<prefix>] --access-key-id <id> [--endpoint <url>] [--region <region>] [--path-style] [--secret-stdin] [--skip-check] [--no-audit] | clear [--no-audit]'
 
-export type BackupTargetArgs = { command: 'show' } | { command: 'clear' } | { command: 'set', values: BackupTargetValues, secretStdin: boolean, skipCheck: boolean }
+export type BackupTargetArgs = { command: 'show' } | { command: 'clear', noAudit: boolean } | { command: 'set', values: BackupTargetValues, secretStdin: boolean, skipCheck: boolean, noAudit: boolean }
 
 /** Parses the arguments; the values are checked again with the API's rules before anything is saved. */
 export function parseBackupTargetArgs(argv: string[]): BackupTargetArgs {
   const [command, ...rest] = argv
-  if ((command === 'show' || command === 'clear') && !rest.length) return { command }
+  if (command === 'show' && !rest.length) return { command }
+  if (command === 'clear' && rest.length <= 1 && rest.every(arg => arg === '--no-audit')) return { command, noAudit: rest.length === 1 }
   if (command !== 'set') throw new Error(USAGE)
   let values
   try {
@@ -52,7 +56,8 @@ export function parseBackupTargetArgs(argv: string[]): BackupTargetArgs {
         'region': { type: 'string', default: '' },
         'path-style': { type: 'boolean', default: false },
         'secret-stdin': { type: 'boolean', default: false },
-        'skip-check': { type: 'boolean', default: false }
+        'skip-check': { type: 'boolean', default: false },
+        'no-audit': { type: 'boolean', default: false }
       },
       strict: true,
       allowPositionals: false
@@ -73,7 +78,8 @@ export function parseBackupTargetArgs(argv: string[]): BackupTargetArgs {
       SHADE_BACKUP_S3_FORCE_PATH_STYLE: values['path-style'] ? 'true' : ''
     },
     secretStdin: values['secret-stdin'],
-    skipCheck: values['skip-check']
+    skipCheck: values['skip-check'],
+    noAudit: values['no-audit']
   }
 }
 
@@ -88,7 +94,7 @@ export interface BackupTargetDeps {
   /** The backups the bucket lists, to check that it answers with these keys. */
   list: (source: RestoreSource) => Promise<number>
   /** Records the change in the audit log as the console. */
-  audit: (change: { target: string | null, endpoint: string | null }) => Promise<void>
+  audit: (change: BackupTargetChange) => Promise<void>
   out: (line: string) => void
   err: (line: string) => void
 }
@@ -134,17 +140,20 @@ export async function runBackupTarget(argv: string[], deps: BackupTargetDeps): P
   }
   const host = hostEnvironment(deps.env, deps.sources)
   if (args.command === 'clear') {
+    if (!existsSync(backupTargetPath(dir))) {
+      deps.out('There is no backup target file: nothing to remove.')
+      return 0
+    }
+    const change: BackupTargetChange = { target: null, endpoint: null }
+    if (!await recordedFirst(deps, change, args.noAudit)) return 1
     try {
-      if (!removeBackupTargetFile(dir)) {
-        deps.out('There is no backup target file: nothing to remove.')
-        return 0
-      }
+      removeBackupTargetFile(dir)
     } catch (error) {
       deps.err((error as Error).message)
+      await recordFailure(deps, change, args.noAudit)
       return 1
     }
     deps.out(`Removed ${backupTargetPath(dir)}.`)
-    await audited(deps, { target: null, endpoint: null })
     deps.out(host.SHADE_BACKUP_URL ? 'SHADE_BACKUP_URL is still set in the environment, so backups go on there after a restart.' : 'Restart the admin and the worker: backups stop then.')
     return 0
   }
@@ -185,26 +194,47 @@ export async function runBackupTarget(argv: string[], deps: BackupTargetDeps): P
       return 1
     }
   }
+  const change: BackupTargetChange = { target: config.SHADE_BACKUP_URL, endpoint: config.SHADE_BACKUP_S3_ENDPOINT || null }
+  if (!await recordedFirst(deps, change, args.noAudit, hidden)) return 1
   try {
     writeBackupTargetFile(dir, values)
   } catch (error) {
     deps.err((error as Error).message)
+    await recordFailure(deps, change, args.noAudit)
     return 1
   }
   deps.out(`Saved where backups go (${config.SHADE_BACKUP_URL}) in ${backupTargetPath(dir)}.`)
-  await audited(deps, { target: config.SHADE_BACKUP_URL, endpoint: config.SHADE_BACKUP_S3_ENDPOINT || null })
   const overridden = sources.filter(each => each.origin === 'environment').map(each => each.name)
   if (overridden.length) deps.out(`Set in the environment, which wins over the file: ${overridden.join(', ')}.`)
   deps.out('Restart the admin and the worker so they read it.')
   return 0
 }
 
-/** Audits the change; a database that does not answer is said, not hidden: the file is saved all the same. */
-async function audited(deps: BackupTargetDeps, change: { target: string | null, endpoint: string | null }): Promise<void> {
+/**
+ * Records the change in the audit log before anything is saved; false (refused, with why) when it cannot be. With
+ * `--no-audit` nothing is recorded and a warning says so.
+ */
+async function recordedFirst(deps: BackupTargetDeps, change: BackupTargetChange, noAudit: boolean, hidden: string[] = []): Promise<boolean> {
+  if (noAudit) {
+    deps.err('Warning: --no-audit: this change is not recorded in the audit log. Use it for recovery only, when the database is not up.')
+    return true
+  }
   try {
     await deps.audit(change)
+    return true
   } catch (error) {
-    deps.err(`Warning: the change could not be recorded in the audit log (${(error as Error).message}).`)
+    deps.err(`The change could not be recorded in the audit log (${hideSecrets((error as Error).message, hidden)}), so nothing was saved. For recovery only, when the database is not up, --no-audit saves without it.`)
+    return false
+  }
+}
+
+/** A save that failed after its change was recorded: a second row says so (a failure to write it is only said). */
+async function recordFailure(deps: BackupTargetDeps, change: BackupTargetChange, noAudit: boolean): Promise<void> {
+  if (noAudit) return
+  try {
+    await deps.audit({ ...change, failed: true })
+  } catch (error) {
+    deps.err(`Warning: the audit log records the change, and the failure could not be added to it (${(error as Error).message}).`)
   }
 }
 

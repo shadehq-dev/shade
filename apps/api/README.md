@@ -57,7 +57,8 @@ webhook signature checks as middleware (`http/middleware/`).
 - `backup-target.ts`: where backups go and the bucket's keys, in `backup/backup-target.json` of `SHADE_SECRETS_DIR`
   (JSON of `SHADE_BACKUP_URL` and `SHADE_BACKUP_S3_*`, nothing else), written whole by `console/backup-target.ts`
   (`show`, `set`, `clear`; the secret access key asked without echo or read from stdin, the target checked with
-  `readConfig` and by listing the bucket, the change audited as the console with the address only) and read by
+  `readConfig` and by listing the bucket, the change audited as the console with the address only before anything is
+  saved, refused without the audit log but for `--no-audit`, a save that then fails recorded as failed) and read by
   `env-file.ts` in `admin`, `worker` and `all`, where a variable set in the environment wins over its line. The public
   role drops every `SHADE_BACKUP_*` (`env-file.ts`, and `readConfig` with `withoutBackupSettings`): it takes no backups
   and holds none of their settings, whatever its host gives it. The doctor's `backup-target` check and the Backups card

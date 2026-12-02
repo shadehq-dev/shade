@@ -43,15 +43,17 @@ describe('what an admin sets about backups, and the worker reading it (decision 
     await test.drop()
   })
 
-  it('shows where backups go and where that is set, and audits the console\'s change of it without a key', async () => {
+  it('shows where backups go and where that is set, and audits the console\'s change of it, and a save that failed, without a key', async () => {
     expect((await getBackupOverview(context(), ENVIRONMENT)).target).toEqual(TARGET)
     expect((await getBackupOverview(context(), { ...ENVIRONMENT, enabled: false, target: null })).target).toBeNull()
     await recordBackupTargetChange(context(), { target: TARGET.url, endpoint: TARGET.endpoint })
     await recordBackupTargetChange(context(), { target: null, endpoint: null })
+    await recordBackupTargetChange(context(), { target: TARGET.url, endpoint: TARGET.endpoint, failed: true })
     const entries = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, 'backup-target'))
     expect(entries.map(entry => [entry.action, entry.targetType, entry.summary, entry.meta])).toEqual(expect.arrayContaining([
       ['settings.update', 'backups', 'Set where backups go', { target: TARGET.url, endpoint: TARGET.endpoint }],
-      ['settings.update', 'backups', 'Removed where backups go', { target: null, endpoint: null }]
+      ['settings.update', 'backups', 'Removed where backups go', { target: null, endpoint: null }],
+      ['settings.update', 'backups', 'Could not save where backups go', { target: TARGET.url, endpoint: TARGET.endpoint, failed: true }]
     ]))
     await expect(recordBackupTargetChange(context(editor), { target: null, endpoint: null })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })

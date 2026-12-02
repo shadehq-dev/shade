@@ -76,7 +76,7 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   deployment template these come from the backup secrets folder instead, where `node console/backup-target.mjs set`
   writes them (`apps/api/src/backup-target.ts`; a set variable wins), so the public container never holds them, and
   `recordBackupTargetChange` (`server/settings.ts`, `settings.update`) audits the change on the target `backup-target`
-  with the bucket's address only. `getBackupOverview` gives the card the address and where it is set (`target`).
+  with the bucket's address only, before the file is saved (a save that then fails is a second row with `failed`). `getBackupOverview` gives the card the address and where it is set (`target`).
   `SHADE_BACKUP_KEY`, `SHADE_BACKUP_TIME_ZONE` (else the site's time zone), and the defaults an admin may change,
   `SHADE_BACKUP_CRON` (daily at 03:00) and `SHADE_BACKUP_KEEP_*`. A key without a target, a target without the key or
   the bucket's keys, and a cron or time zone that is none are refused at start. The daily run is the system actor's, on

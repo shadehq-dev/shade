@@ -7,7 +7,7 @@ export { applyRetention, runBackup, type BackupOptions, type BackupTarget } from
 export { backupSchedules, isBackupDue, BACKUPS_CHECK_EVERY_MS, BACKUPS_DUE_EVERY_MS, REHEARSAL_EVERY_MS, type BackupScheduleOptions } from './schedules.ts'
 export { checkBackups, getBackupStatus, readBackupStatus, savedBackupStaleAfterMs } from './status.ts'
 export { provideManualBackup, requestBackupNow } from './manual.ts'
-export { getBackupOverview, readBackupSettings, recordBackupTargetChange, updateBackupSettings, type BackupEnvironment } from './settings.ts'
+export { getBackupOverview, readBackupSettings, recordBackupTargetChange, updateBackupSettings, type BackupEnvironment, type BackupTargetChange } from './settings.ts'
 export { runRehearsal, type RehearsalOptions } from './rehearsal.ts'
 export { confirmKeptSecretsCopy, readKeptSecretsCopy } from './kept-secrets.ts'
 export { backupDataProducer, downloadReadme, listDownloadableBackups } from './download.ts'
