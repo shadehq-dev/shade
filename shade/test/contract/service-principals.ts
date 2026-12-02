@@ -1,4 +1,4 @@
-import type { CoreStep } from '../../kernel/actions.ts'
+import type { CoreStep } from '../../exports/permissions.ts'
 
 /*
  * The services that refuse someone `decide()` lets through (decision 0010 point 7), and the rule they refuse by.
@@ -6,7 +6,7 @@ import type { CoreStep } from '../../kernel/actions.ts'
  * a refusal that is not `decide()`'s permission refusal must be one of the rules its line here names, and each rule
  * named must still refuse someone, so a role checked by hand beside the one model shows up here, decided on purpose.
  *
- * - `{ step }`: one of core's steps (`CORE_STEPS`), which `decide()` refuses by its ceiling (decision 0010 point 4).
+ * - `{ step }`: one of the modules' steps (`ModulePermissions.steps`), which `decide()` refuses by its ceiling (decision 0010 point 4).
  * - `signed-in`: anyone signed in (`assertSignedIn`): no plugin acting as itself, program or core's own work.
  * - `in-person`: a person (`assertInPerson`): `signed-in`, and no automation token.
  * - `team-member`: a team member's own id (`teamMemberIdOf`), never the system's: no console, plugin, program or core's

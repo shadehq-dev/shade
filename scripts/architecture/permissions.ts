@@ -1,0 +1,150 @@
+import ts from 'typescript'
+import { parseModules, MODULE_LIST } from './features.ts'
+import { partOf, pathInPart, type Graph } from './graph.ts'
+import { KERNEL, KERNEL_NAMES_MODULE_ACTION } from './map.ts'
+
+/*
+ * The modules' permissions (decision 0010, decision 0019 point 1.3): each module declares its own actions and steps
+ * in a `shared/permissions.ts` of one of its parts (`defineModulePermissions('<module>', { namespaces, actions, steps,
+ * … })`), and the kernel keeps the mechanism and names none of them. Read with the TypeScript parser, never imported:
+ * - the module a declaration names is the module of the part it sits in, and declares once;
+ * - every action and step it declares starts with one of its own namespaces, and no namespace has two declarers (the
+ *   kernel's own, `KERNEL_ACTIONS` in `kernel/actions.ts`, counts as one);
+ * - no file of the kernel writes a module's action or step as a string, except where `KERNEL_NAMES_MODULE_ACTION`
+ *   (`map.ts`) names the file with its reason, a list that only shrinks.
+ */
+
+/** Where a module declares its permissions, inside one of its parts. */
+export const DECLARATION_FILE = 'shared/permissions.ts'
+/** Where the kernel declares its own actions (`KERNEL_ACTIONS`). */
+export const KERNEL_ACTIONS_FILE = 'kernel/actions.ts'
+
+export interface PermissionDeclaration {
+  module: string
+  namespaces: string[]
+  /** Its actions' and steps' names. */
+  names: string[]
+}
+
+const keysOf = (node: ts.Expression): string[] | null => {
+  if (!ts.isObjectLiteralExpression(node)) return null
+  const keys: string[] = []
+  for (const property of node.properties) {
+    if (!ts.isPropertyAssignment(property) || !(ts.isStringLiteral(property.name) || ts.isIdentifier(property.name))) return null
+    keys.push(property.name.text)
+  }
+  return keys
+}
+
+/** The declaration a `shared/permissions.ts` makes, or why it can't be read. Only literals are understood. */
+export function parseDeclaration(source: string): PermissionDeclaration | string {
+  const sf = ts.createSourceFile(DECLARATION_FILE, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const calls: ts.CallExpression[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'defineModulePermissions') calls.push(node)
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  if (calls.length !== 1) return 'it declares one module\'s permissions: `defineModulePermissions(\'<module>\', { namespaces, actions, … })`'
+  const [name, object] = calls[0]!.arguments
+  if (!name || !ts.isStringLiteral(name) || !object || !ts.isObjectLiteralExpression(object)) return 'defineModulePermissions takes the module\'s name as a string and an object literal'
+  const declaration: PermissionDeclaration = { module: name.text, namespaces: [], names: [] }
+  for (const property of object.properties) {
+    if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) return 'defineModulePermissions takes plain properties (`actions: { … }`)'
+    const key = property.name.text, value = property.initializer
+    if (key === 'namespaces') {
+      if (!ts.isArrayLiteralExpression(value) || !value.elements.every(ts.isStringLiteral)) return '`namespaces` is an array of string literals'
+      declaration.namespaces = value.elements.map(element => (element as ts.StringLiteral).text)
+    } else if (key === 'actions' || key === 'steps') {
+      const keys = keysOf(value)
+      if (!keys) return `\`${key}\` is an object literal with plain keys`
+      declaration.names.push(...keys)
+    }
+  }
+  return declaration
+}
+
+/** The kernel's own action names (`KERNEL_ACTIONS` in `kernel/actions.ts`). */
+function kernelActions(source: string): string[] {
+  const sf = ts.createSourceFile(KERNEL_ACTIONS_FILE, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  for (const statement of sf.statements) {
+    if (!ts.isVariableStatement(statement)) continue
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || declaration.name.text !== 'KERNEL_ACTIONS' || !declaration.initializer) continue
+      let value: ts.Expression = declaration.initializer
+      while (ts.isSatisfiesExpression(value) || ts.isAsExpression(value)) value = value.expression
+      return keysOf(value) ?? []
+    }
+  }
+  return []
+}
+
+/** Every string literal in a file, with its line. */
+function stringsIn(file: string, source: string): { text: string, line: number }[] {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const found: { text: string, line: number }[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) found.push({ text: node.text, line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1 })
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return found
+}
+
+/** Exceptions to "the kernel names no module's action": `{ action: { file: reason } }` (map.ts, KERNEL_NAMES_MODULE_ACTION). */
+export type KernelNamesModuleAction = Readonly<Record<string, Readonly<Record<string, string>>>>
+
+/** Every way the code breaks the modules' permission declarations, as readable lines, sorted (none is ever accepted). */
+export function permissionFindings(graph: Graph, read: (file: string) => string, exceptions: KernelNamesModuleAction = KERNEL_NAMES_MODULE_ACTION): string[] {
+  const found = new Set<string>()
+  const modules = graph.files.includes(MODULE_LIST) ? parseModules(read(MODULE_LIST)) : []
+  const moduleOf = new Map<string, string>()
+  if (typeof modules !== 'string') for (const module of modules) for (const part of module.parts) moduleOf.set(part, module.name)
+
+  const owners = new Map<string, string>()
+  const claim = (namespace: string, by: string, where: string) => {
+    const owner = owners.get(namespace)
+    if (owner !== undefined && owner !== by) found.add(`${where}: the namespace "${namespace}" is declared by ${owner} too (no namespace has two declarers)`)
+    else owners.set(namespace, by)
+  }
+  if (graph.files.includes(KERNEL_ACTIONS_FILE)) for (const action of kernelActions(read(KERNEL_ACTIONS_FILE))) claim(action.split('.')[0]!, 'the kernel', KERNEL_ACTIONS_FILE)
+
+  const declared = new Map<string, string>()
+  const declaredBy = new Map<string, string>()
+  for (const file of graph.files) {
+    if (pathInPart(file) !== DECLARATION_FILE || partOf(file) === KERNEL) continue
+    const declaration = parseDeclaration(read(file))
+    if (typeof declaration === 'string') {
+      found.add(`${file}: ${declaration}`)
+      continue
+    }
+    const own = moduleOf.get(partOf(file))
+    if (declaration.module !== own) found.add(`${file}: declares the permissions of "${declaration.module}", but the part "${partOf(file)}" is in ${own ? `the module "${own}"` : 'no module'}`)
+    if (declaredBy.has(declaration.module)) found.add(`${file}: the module "${declaration.module}" declares its permissions in ${declaredBy.get(declaration.module)} too`)
+    declaredBy.set(declaration.module, file)
+    if (!declaration.namespaces.length) found.add(`${file}: declares no namespace`)
+    for (const namespace of declaration.namespaces) claim(namespace, `the module "${declaration.module}"`, file)
+    for (const name of declaration.names) {
+      if (!declaration.namespaces.some(namespace => name.startsWith(`${namespace}.`))) found.add(`${file}: "${name}" starts with none of the module's namespaces (${declaration.namespaces.join(', ')})`)
+      declared.set(name, declaration.module)
+    }
+  }
+
+  const used = new Set<string>()
+  for (const file of graph.files) {
+    if (partOf(file) !== KERNEL || !file.endsWith('.ts')) continue
+    for (const { text, line } of stringsIn(file, read(file))) {
+      const module = declared.get(text)
+      if (!module) continue
+      if (exceptions[text]?.[file]) used.add(`${text} ${file}`)
+      else found.add(`${file}:${line}: names "${text}", an action of the module "${module}"; the kernel names no module's action (decision 0019 point 1.3): let the module declare what the kernel needs`)
+    }
+  }
+  for (const [action, files] of Object.entries(exceptions)) {
+    for (const [file, reason] of Object.entries(files)) {
+      if (!used.has(`${action} ${file}`)) found.add(`KERNEL_NAMES_MODULE_ACTION: "${file}" no longer names "${action}"; take it out (the list only shrinks)`)
+      else if (!reason.trim()) found.add(`KERNEL_NAMES_MODULE_ACTION: "${action}" in "${file}" gives no reason`)
+    }
+  }
+  return [...found].sort()
+}

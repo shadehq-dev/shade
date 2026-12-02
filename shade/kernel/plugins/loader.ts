@@ -3,13 +3,12 @@ import { isVersionRange, satisfiesVersion } from './compat.ts'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getTableName } from 'drizzle-orm'
-import { CORE_ACTIONS } from '../actions.ts'
 import { forPlugin, type ServiceContext } from '../context.ts'
 import { forbidden, notFound, serviceUnavailable } from '../errors.ts'
 import type { Database } from '../db/index.ts'
 import { runMigrations } from '../db/migrate.ts'
 import { teamRoleProblems } from './team-roles.ts'
-import { actionClassesProblem, clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions.ts'
+import { actionClassesProblem, clearPluginGrants, declaredNamespaces, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions.ts'
 import { CORE_PARTS, declaredActionsOf, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeRealtimeProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define.ts'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names.ts'
 import { manifestParts } from './manifest-parts.ts'
@@ -17,6 +16,7 @@ import { capabilityProblems, settingsOfCapabilities, untrustedPartProblems } fro
 import { trustClaimProblems, TRUST_CLAIM_KEYS, type PluginTrustLevel } from './trust.ts'
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires.ts'
 import { isPluginOn, setPluginRequirements, setPluginCapabilityNeeds } from './switch.ts'
+import { knownModules, knownParts } from '../module-switch.ts'
 import { ContentSources, mergeContentSources } from '../content-sources.ts'
 import { isPlainObject, abilityRef } from './account-roles.ts'
 import { parseCron, timeZoneProblem } from '../schedules/cron.ts'
@@ -298,13 +298,12 @@ export function pluginMigrationSources(plugins: readonly AnyPlugin[], options: P
 }
 
 /**
- * Names a plugin may not take: core action namespaces, core's parts, built-in collections, the API's URL prefixes, and
- * the first word of every core table (`reserved-names.test.ts` holds this list to `exports/tables-all.ts`), since a
- * plugin's tables start with its own name.
+ * Names a plugin may not take besides the modules' own words (`reservedNames`): built-in collections, the API's URL
+ * prefixes, and the first word of every core table (`reserved-names.test.ts` holds this list to
+ * `exports/tables-all.ts`), since a plugin's tables start with its own name.
  */
-export const RESERVED_NAMES: ReadonlySet<string> = new Set([
-  ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'account', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'dashboard',
+const RESERVED_WORDS: readonly string[] = [
+  'collections', 'account', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin',
   // The account API's sign-in routes (decision 0010), beside the plugins' account routes under `/api/v1/account/<name>`.
   'session', 'sign-in', 'sign-up', 'sign-out', 'password-reset', 'delete', 'confirm', 'consent-receipt',
   // Organisations (decision 0009): core's tables and the account API's `/organisations` routes.
@@ -314,12 +313,20 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   // `untrusted`, the untrusted plugins' own area (decisions 0003 point 18 and 0011); `oauth`, plugins' OAuth2
   // connections (decision 0002 point 9.9); `setup`, the first-run plugin step (decision 0011 point 10).
   'catalog', 'setup', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
-  'backup', 'email', 'team', 'accounts', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
-  'audit', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media', 'module',
+  'audit', 'backup', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media', 'module',
   'notification', 'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'search', 'security', 'settings', 'tax', 'terms', 'time',
   'untrusted', 'upgrade', 'vat', 'webhook'
-])
+]
+
+/**
+ * Names a plugin may not take: every module's name and part (`exports/modules.ts`), every declared action namespace
+ * (the kernel's and the modules', `declaredNamespaces`), and `RESERVED_WORDS`. Read when asked, from what the modules
+ * registered at start.
+ */
+export function reservedNames(): ReadonlySet<string> {
+  return new Set([...RESERVED_WORDS, ...knownModules(), ...knownParts(), ...declaredNamespaces()])
+}
 
 /** Core's own table names (`registerCoreTables`, from `exports/plugins-all.ts`): a plugin's tables never reach into them. */
 const coreTables = new Set<string>()
@@ -343,7 +350,7 @@ const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value
  * Checks a manifest before anything is registered. Throws an Error listing every problem:
  * - Every key is a core part (`CORE_PARTS`) or the key of a registered feature part (`manifest-parts.ts`): a part whose feature
  *   isn't loaded is refused, never ignored.
- * - `name` is kebab-case, not reserved (`RESERVED_NAMES`), and its table prefix starts no core table (`registerCoreTables`).
+ * - `name` is kebab-case, not reserved (`reservedNames`), and its table prefix starts no core table (`registerCoreTables`).
  * - No `trust`, `trusted` or `approval` key (`trustClaimProblems`): SHADE works trust out itself (decision 0011). No
  *   `sandbox` either unless `trust` is untrusted: only the code that builds a sandbox package's plugin sets it.
  * - `capabilities` (decision 0011) names capabilities and parameters SHADE knows, and asks for no required one the
@@ -404,7 +411,7 @@ function nameProblems(plugin: ShadePlugin): string[] {
   const { name } = plugin
   const problems: string[] = []
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`name "${name}" must be kebab-case`)
-  if (RESERVED_NAMES.has(name)) problems.push(`name "${name}" is reserved by core`)
+  if (reservedNames().has(name)) problems.push(`name "${name}" is reserved by core`)
   else {
     const table = coreTableUnder(name)
     if (table) problems.push(`name "${name}" is reserved by core: its tables would start like core's ${table}`)

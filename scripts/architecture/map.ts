@@ -171,6 +171,22 @@ export const RUNTIME_LIBRARY: readonly string[] = [
 export const RUNTIME_LIBRARY_TYPE_IMPORTS: readonly string[] = ['kernel/log-context.ts']
 
 /**
+ * Where a file of the kernel still writes a module's action as a string (decision 0019 point 1.3: the kernel names no
+ * module), by action and file: `{ action: { file: reason } }`. Each goes when the module declares what the kernel needs
+ * of it. The list may only shrink, like `ALWAYS_NEEDS_SWITCHED`: an entry the code no longer has fails the test until it
+ * is taken out (`scripts/architecture/permissions.ts`).
+ */
+export const KERNEL_NAMES_MODULE_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'team.roles.give': {
+    'kernel/permissions.ts': 'the `roles` condition of a grant (`TEAM_ROLES_GIVE`, `givableRolesOf`) and the helpers of the Roles screen, which go to the team with the rules of collections',
+    'kernel/plugins/team-roles.ts': 'the team roles of a plugin, a core part of the manifest, may give their own roles through it'
+  },
+  'content.read': {
+    'kernel/plugins/loader.ts': 'the reader of an untrusted plugin reads published content behind its `content` capability (`untrustedUses`)'
+  }
+}
+
+/**
  * Where an always-on module needs a switched one (decision 0019 point 3), by module: `{ from: { to: reason } }`. It is
  * safe today because a switched module stays loaded while off (only its routes and background work stop), and each
  * pair is inverted (a registration the switched module makes, or an event on the bus) when its modules are ported. The

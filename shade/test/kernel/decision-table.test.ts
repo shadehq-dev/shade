@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { CORE_STEPS } from '../../kernel/actions.ts'
 import { pluginActor, pluginReader, programActor, systemActor, type Actor, type ApiTokenKind } from '../../kernel/actor.ts'
-import { classesOf, decide, listActions, registerActions, registerCollectionActions, resetPermissions, setCustomRoles, setPluginGrants, type DecideTarget, type Decision } from '../../kernel/permissions.ts'
+import { classesOf, decide, listActions, listSteps, registerActions, registerCollectionActions, resetPermissions, setCustomRoles, setPluginGrants, type DecideTarget, type Decision } from '../../kernel/permissions.ts'
 import { setPluginSwitch } from '../../kernel/plugins/switch.ts'
 
 /*
@@ -72,7 +71,7 @@ const answer = (decision: Decision): string => (decision.allowed ? 'allowed' : d
 
 /** Every action and step, A–Z, with an unknown one. */
 function actions(): string[] {
-  return [...new Set([...listActions(), ...Object.keys(CORE_STEPS), 'unknown.thing'])].sort()
+  return [...new Set([...listActions(), ...listSteps(), 'unknown.thing'])].sort()
 }
 
 function table(target?: DecideTarget, only?: (action: string) => boolean): Record<string, Record<string, Record<string, string>>> {

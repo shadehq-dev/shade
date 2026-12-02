@@ -1,66 +1,22 @@
 // Pure configuration: browser-safe imports only, so the admin SPA can use it (`useCan`)
 // without pulling database code into the browser bundle.
 import type { Actor, ApiTokenKind, GrantableRole, Role } from './actor.ts'
-import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, CORE_STEPS, isStep, type Action, type ActionClass, type CoreAction, type PluginActionName } from './actions.ts'
+import { ACTION_CLASSES, KERNEL_ACTIONS, type Action, type ActionClass, type PluginActionName } from './actions.ts'
 import { forbidden, permissionRefused, unauthorized } from './errors.ts'
+import type { ModulePermissions } from './module.ts'
 import { isAvailable } from './plugins/switch.ts'
 
-const read = ['content.read', 'media.read'] as const satisfies readonly CoreAction[]
-
 /**
- * What each role may do with core actions. Deny by default: an action missing here is refused.
- * Modules extend this at runtime with `registerActions` (admin always gets every registered action).
+ * What each role holds before any declaration. Deny by default: an action no grant names is refused.
  *
- * - admin: everything.
- * - editor: content, publishing, media and rebuilds. No user, token or settings management, no audit log. A plugin's
- *   own actions (a website's theme and redirects) are granted to editors by the plugin.
- * - ai: reads plus drafts. Never publishes, deletes, uploads or touches site configuration.
- *   `media.update` is further limited to alt text inside the media service.
+ * - admin: every registered action, the kernel's, the modules', the collections' and the plugins'.
+ * - editor and ai: nothing here. The modules grant them their defaults in their declarations
+ *   (`defineModulePermissions`, gathered in `shade/exports/permissions.ts`), collections and plugins theirs.
  * - plugin: nothing. A plugin actor holds only what its manifest lists in `uses` (decision 0011, `setPluginGrants`).
- * - system: `SYSTEM_ACTIONS`, core's own work that no person started (decision 0010 point 16).
+ * - system: nothing by role. Core's own work holds what the modules declare as `system` (decision 0010 point 16).
  * - program: nothing. A program's actor holds only what its approved declaration lists in `uses` (decision 0006 point 2).
  */
-export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
-  admin: CORE_ACTIONS,
-  editor: [
-    ...read,
-    'media.upload',
-    'media.update',
-    'media.delete',
-    'rebuild.read',
-    'rebuild.trigger',
-    'build.report'
-  ],
-  ai: [
-    ...read,
-    'media.update'
-  ],
-  plugin: [],
-  system: [],
-  program: []
-}
-
-/**
- * What core's own background work may do (decision 0010 point 16), and nothing more: the `system` actor's actions, each with
- * the work that needs it. A new background job adds what it needs here, in the same pull request. Collections'
- * actions are granted by `SYSTEM_COLLECTION_VERBS`.
- * - `settings.read`, `settings.update`: retention's purge, kv's purge, notify's sending, email's retries.
- * - `errors.read`: the alert rules' checks (`checkAlerts`, `raiseAlert`).
- * - `plugins.read`: the plugins' health checks.
- * - `plugins.manage`: switching off an untrusted plugin the sandbox's watchdog stopped.
- * - `email.send`: core's own email.
- * - `content.read`, `media.read`: reading the site's public addresses and their titles.
- */
-export const SYSTEM_ACTIONS = [
-  'content.read',
-  'media.read',
-  'settings.read',
-  'settings.update',
-  'errors.read',
-  'plugins.read',
-  'plugins.manage',
-  'email.send'
-] as const satisfies readonly CoreAction[]
+export const ROLE_PERMISSIONS = { admin: 'all', plugin: [], system: [], program: [] } as const satisfies Readonly<Record<Exclude<Role, GrantableRole>, 'all' | readonly []>>
 
 /** The verbs the system holds on every collection (decision 0010 point 16): reading the site's public addresses. */
 const SYSTEM_COLLECTION_VERBS = new Set(['read'])
@@ -75,7 +31,7 @@ export type Holder = 'admin' | 'member' | 'ai' | 'token' | 'plugin' | 'program' 
 /**
  * The classes each holder may never hold (decision 0010 point 4), whatever its grants say: the one table that replaced
  * the admin-only, plugin-forbidden, MCP-forbidden and automation-forbidden lists. A token is checked as itself and as
- * its member's role. Core's own work has no ceiling: it holds exactly `SYSTEM_ACTIONS` and reading collections.
+ * its member's role. Core's own work has no ceiling: it holds exactly the modules' `system` grants and reading collections.
  */
 export const CEILINGS: Readonly<Record<Holder, readonly ActionClass[]>> = {
   admin: [],
@@ -114,20 +70,61 @@ function liftedOverMcp(holder: Holder, action: string, cls: ActionClass): boolea
   return !!collection && collection[2] === 'delete' && aiDeletable.has(collection[1]!)
 }
 
-/** The classes of the registered plugins' actions (`permissions.actions`), by action. */
-const pluginClasses = new Map<string, readonly ActionClass[]>()
+/** The classes of the declared actions, the kernel's, the modules' and the plugins' (`permissions.actions`), by action. */
+const declaredClasses = new Map<string, readonly ActionClass[]>()
+/** The modules' steps with their classes (`ModulePermissions.steps`). */
+const steps = new Map<string, readonly ActionClass[]>()
+/** The kernel's and the modules' actions: what a plugin's `uses` may name besides collections' and its own. */
+const coreActions = new Set<string>()
+/** What core's own work holds of them (`ModulePermissions.system`, decision 0010 point 16). */
+const systemGrants = new Set<string>()
+/** Actions only a token of one kind holds (`ModulePermissions.tokenOnly`): a build token's report. */
+const tokenOnly = new Map<string, ApiTokenKind>()
+/** Who declared each namespace, the first word of an action: a module (`module team`) or a plugin, by name. */
+const namespaceOwners = new Map<string, string>()
+/** The modules' declarations as registered (`registerModulePermissions`), which `resetPermissions` registers again. */
+const moduleDeclarations: ModulePermissions[] = []
+
+/** Whether `action` is one of the modules' steps (`ModulePermissions.steps`). */
+export const isStep = (action: string): boolean => steps.has(action)
+
+/** Every step the modules declare, in registration order. */
+export function listSteps(): string[] {
+  return [...steps.keys()]
+}
+
+/** What core's own work holds besides reading collections (decision 0010 point 16), in registration order. */
+export function systemActions(): string[] {
+  return [...systemGrants]
+}
+
+/** Whether `action` is a core action: the kernel's or a module's (`registerModulePermissions`), not a collection's or a plugin's. */
+export const isCoreAction = (action: string): boolean => coreActions.has(action)
+
+/** The core actions, the kernel's and the modules', in registration order. */
+export function listCoreActions(): string[] {
+  return [...coreActions]
+}
+
+/** Whether a namespace's declarer is core: the kernel or a module, not a plugin. */
+const isCoreDeclarer = (declarer: string): boolean => declarer === 'the kernel' || declarer.startsWith('module ')
+
+/** The namespaces core declares, the kernel's and the modules' (`ModulePermissions.namespaces`), A–Z; no plugin's. */
+export function declaredNamespaces(): string[] {
+  return [...namespaceOwners].filter(([, declarer]) => isCoreDeclarer(declarer)).map(([namespace]) => namespace).sort()
+}
 
 /**
- * The classes of an action: core's (`CORE_ACTION_CLASSES`), a plugin's as its manifest declares them, or a
- * collection's: its verb's, and those its definition adds once it is registered; a step's (`CORE_STEPS`). An unknown
- * action has none, and is refused for being unknown (`decide`).
+ * The classes of an action: a declared one's (the kernel's, a module's, a plugin's), a step's, or a collection's: its
+ * verb's, and those its definition adds once it is registered. An unknown action has none, and is refused for being
+ * unknown (`decide`).
  */
 export function classesOf(action: string): readonly ActionClass[] {
-  if (Object.hasOwn(CORE_ACTION_CLASSES, action)) return CORE_ACTION_CLASSES[action as CoreAction]
-  if (isStep(action)) return CORE_STEPS[action]
+  const declared = declaredClasses.get(action) ?? steps.get(action)
+  if (declared) return declared
   const collection = COLLECTION_ACTION.exec(action)
   if (collection) return [...COLLECTION_VERB_CLASSES[collection[2]!] ?? [], ...collectionClasses.get(collection[1]!) ?? []]
-  return pluginClasses.get(action) ?? []
+  return []
 }
 
 /** The class that keeps `action` from `holder` (`CEILINGS`), or null when the ceiling allows it. */
@@ -152,24 +149,22 @@ export function actionClassesProblem(action: string, classes: unknown): string |
 }
 
 /**
- * What is wrong with an action a plugin lists in `uses` (decision 0011), or null: it must be a core action, a
- * collection's (`collections.<slug>.<verb>`) or one of the plugin's own, and never one a plugin may not hold
+ * What is wrong with an action a plugin lists in `uses` (decision 0011), or null: it must be a core action (the
+ * kernel's or a module's), a collection's (`collections.<slug>.<verb>`) or one of the plugin's own, and never one a plugin may not hold
  * (`CEILINGS.plugin`). Whether a collection's action exists, and the classes its definition adds, are only known once
  * the catalog is registered (`setPluginGrants` checks again then).
  */
 export function pluginUseProblem(plugin: string, action: string): string | null {
   if (typeof action !== 'string' || !action) return 'uses must list action names'
   if (!mayHold('plugin', action)) return `"${action}" can never be granted to a plugin`
-  if ((CORE_ACTIONS as readonly string[]).includes(action) || COLLECTION_ACTION.test(action) || action.startsWith(`${plugin}.`)) return null
+  if (coreActions.has(action) || COLLECTION_ACTION.test(action) || action.startsWith(`${plugin}.`)) return null
   return `"${action}" in uses is not a core action, a collection's or one of the plugin's own`
 }
 
-/** Every known action (core + registered module actions). */
-const registered = new Set<string>(CORE_ACTIONS)
-/** Effective grants per role. */
-const grants = new Map<Role, Set<string>>(
-  Object.entries(ROLE_PERMISSIONS).map(([role, actions]) => [role as Role, new Set<string>(actions)])
-)
+/** Every known action: the kernel's, then the modules', collections' and plugins' in registration order. */
+const registered = new Set<string>()
+/** Effective grants per role: admin every registered action, the editor and AI roles what declarations grant them. */
+const grants = new Map<Role, Set<string>>()
 
 /**
  * What each plugin's actor may do (decision 0011): exactly its manifest's `uses`, set by the plugin loader. A grant
@@ -214,7 +209,7 @@ const GRANTABLE_HOLDER: Readonly<Record<GrantableRole, Holder>> = { editor: 'mem
  * Registers a plugin's actions with their classes, and its default role grants. Called by the plugin loader at
  * startup, in SHADE (server and — for `useCan` — the client, from the same module manifests).
  * - Every action must be namespaced `<pluginName>.…`, not registered yet, and declared with its classes (decision
- *   0010 point 4: a list, empty for none). Throws otherwise.
+ *   0010 point 4: a list, empty for none). Throws otherwise, and for a namespace another declarer holds.
  * - admin is granted every registered action automatically; `grants.admin` is ignored.
  * - Granting a module action to `ai` is the module author's explicit decision (MCP exposure is separate).
  * - A default grant above the role's ceiling (an `admin` action to editors, a `never-ai` one to `ai`) throws.
@@ -225,18 +220,31 @@ export function registerActions<N extends string>(
   actions: Readonly<Partial<Record<NoInfer<Extract<Action, PluginActionName<N>>>, readonly ActionClass[]>>>,
   roleGrants: Partial<Record<GrantableRole, readonly NoInfer<Extract<Action, PluginActionName<N>>>[]>> = {}
 ): void {
-  const declared = Object.entries(actions) as [string, unknown][]
+  declareActions(pluginName, [pluginName], actions, roleGrants)
+}
+
+/**
+ * Registers what `declarer` declares in `namespaces`, all or nothing: every action starts with one of them, which no
+ * other declarer holds, is not registered yet and has its classes; every default grant names a registered or
+ * declared action the role's ceiling allows. Throws otherwise, before anything is registered.
+ */
+function declareActions(declarer: string, namespaces: readonly string[], actions: Readonly<Record<string, unknown>>, roleGrants: Readonly<Partial<Record<string, readonly string[]>>>, stepClasses: Readonly<Record<string, unknown>> = {}): void {
+  for (const namespace of namespaces) {
+    const owner = namespaceOwners.get(namespace)
+    if (owner !== undefined && owner !== declarer) throw new Error(`Namespace "${namespace}" is already declared by ${owner}`)
+  }
+  const declared = [...Object.entries(actions), ...Object.entries(stepClasses)]
   for (const [action, classes] of declared) {
-    if (!action.startsWith(`${pluginName}.`)) throw new Error(`Action "${action}" must start with "${pluginName}."`)
-    if (registered.has(action)) throw new Error(`Action "${action}" is already registered`)
+    if (!namespaces.some(namespace => action.startsWith(`${namespace}.`))) throw new Error(`Action "${action}" must start with ${namespaces.map(namespace => `"${namespace}."`).join(' or ')}`)
+    if (registered.has(action) || steps.has(action)) throw new Error(`Action "${action}" is already registered`)
     const problem = actionClassesProblem(action, classes)
     if (problem) throw new Error(problem)
   }
   for (const role of Object.keys(roleGrants)) {
-    if (role !== 'admin' && (role === 'plugin' || role === 'system' || role === 'program' || !grants.has(role as Role))) throw new Error(`Cannot grant actions to the ${role} role`)
+    if (role !== 'admin' && (role === 'plugin' || role === 'system' || role === 'program' || !Object.hasOwn(GRANTABLE_HOLDER, role))) throw new Error(`Cannot grant actions to the ${role} role`)
   }
   // The grants are checked before anything is registered, so a refused one leaves nothing half done.
-  const own = new Map(declared as [string, readonly ActionClass[]][])
+  const own = new Map(Object.entries(actions) as [string, readonly ActionClass[]][])
   for (const [role, list] of Object.entries(roleGrants) as [GrantableRole | 'admin', readonly string[]][]) {
     if (role === 'admin') continue
     for (const action of list) {
@@ -247,9 +255,11 @@ export function registerActions<N extends string>(
       if (refused) throw new Error(`Cannot grant "${action}" to the ${role} role: it is ${refused}`)
     }
   }
+  for (const namespace of namespaces) namespaceOwners.set(namespace, declarer)
+  for (const [action, classes] of Object.entries(stepClasses) as [string, readonly ActionClass[]][]) steps.set(action, [...classes])
   for (const [action, classes] of own) {
     registered.add(action)
-    if (!action.startsWith('collections.')) pluginClasses.set(action, [...classes])
+    if (!action.startsWith('collections.')) declaredClasses.set(action, [...classes])
     grants.get('admin')!.add(action)
   }
   for (const [role, list] of Object.entries(roleGrants) as [Role, readonly string[]][]) {
@@ -258,16 +268,59 @@ export function registerActions<N extends string>(
   }
 }
 
+/**
+ * Registers the modules' permissions (`shade/exports/permissions.ts`, decision 0019 point 1.3): their actions with
+ * their classes, default grants, system grants, steps and token-only actions, in the order given. The server does it at
+ * start before any plugin loads (`register-modules.ts`), the admin before the plugins' (`plugin-permissions.ts`). A
+ * module registered already is skipped when it is the same declaration and refused when it is another; anything wrong
+ * throws before that module registers anything.
+ */
+export function registerModulePermissions(declarations: readonly ModulePermissions[]): void {
+  for (const declaration of declarations) {
+    const known = moduleDeclarations.find(kept => kept.module === declaration.module)
+    if (known === declaration) continue
+    if (known) throw new Error(`Module "${declaration.module}" has declared its permissions already`)
+    applyModule(declaration)
+    moduleDeclarations.push(declaration)
+  }
+}
+
+function applyModule(declaration: ModulePermissions): void {
+  const { module, namespaces, actions, grants: roleGrants = {}, system = [], steps: stepClasses = {}, tokenOnly: onlyFor = {} } = declaration
+  if (!namespaces.length) throw new Error(`Module "${module}" declares no namespace`)
+  const own = (action: string) => Object.hasOwn(actions, action)
+  const strays = [...system, ...Object.keys(onlyFor)].filter(action => !own(action))
+  if (strays.length) throw new Error(`Module "${module}" names actions it does not declare: ${strays.join(', ')}`)
+  declareActions(`module ${module}`, namespaces, actions, roleGrants, stepClasses)
+  for (const action of Object.keys(actions)) coreActions.add(action)
+  for (const action of system) systemGrants.add(action)
+  for (const [action, kind] of Object.entries(onlyFor) as [string, ApiTokenKind][]) tokenOnly.set(action, kind)
+}
+
+/** The kernel's own actions (`KERNEL_ACTIONS`): registered first, and again by every reset. */
+function registerKernelActions(): void {
+  for (const [action, classes] of Object.entries(KERNEL_ACTIONS)) {
+    namespaceOwners.set(action.split('.')[0]!, 'the kernel')
+    registered.add(action)
+    declaredClasses.set(action, classes)
+    coreActions.add(action)
+    grants.get('admin')!.add(action)
+  }
+}
+
 /** Forgets actions a plugin registered, and their grants (the plugin loader, before the catalog loads again). */
 export function unregisterActions(actions: readonly string[]): void {
   for (const action of actions) {
+    const namespace = action.split('.')[0]!
+    const declarer = namespaceOwners.get(namespace)
+    if (declarer !== undefined && !isCoreDeclarer(declarer)) namespaceOwners.delete(namespace)
     registered.delete(action)
-    pluginClasses.delete(action)
+    declaredClasses.delete(action)
     for (const granted of grants.values()) granted.delete(action)
   }
 }
 
-/** Every registered action (core first, then modules in registration order). */
+/** Every registered action: the kernel's first, then the modules', collections' and plugins' in registration order. */
 export function listActions(): string[] {
   return [...registered]
 }
@@ -546,14 +599,14 @@ type ActorToken = NonNullable<Actor['token']>
 
 /**
  * Each token kind as a preset (decision 0010 point 5): the surfaces it is accepted on, and its own set, what it may
- * hold whatever its member may: a read token every `….read` action; a build token those and `build.report` (which
- * nothing else ever holds); a data token its collections' actions (`dataTokenActions`, decision 0010); an automation
+ * hold whatever its member may: a read token every `….read` action; a build token those and what a module declares
+ * only a build token holds (`tokenOnly`: the delivery's build report); a data token its collections' actions (`dataTokenActions`, decision 0010); an automation
  * token the actions chosen for it (`api_tokens.actions`, decision 0010 point 14); an MCP token whatever its `ai`
  * member may. A program's token carries the program, its own principal (decision 0006 point 2), never a team member.
  */
 export const TOKEN_PRESETS: Readonly<Record<ApiTokenKind, { surfaces: readonly TokenSurface[], holds: (action: string, token: ActorToken) => boolean }>> = {
   read: { surfaces: ['content'], holds: action => action.endsWith('.read') },
-  build: { surfaces: ['content'], holds: action => action.endsWith('.read') || action === 'build.report' },
+  build: { surfaces: ['content'], holds: action => action.endsWith('.read') || tokenOnly.get(action) === 'build' },
   data: { surfaces: ['data'], holds: (action, token) => token.actions.includes(action) },
   automation: { surfaces: ['admin'], holds: (action, token) => token.actions.includes(action) },
   mcp: { surfaces: ['mcp'], holds: () => true },
@@ -593,18 +646,18 @@ export function holdersOf(actor: DecidingActor): Holder[] {
 }
 
 /**
- * Whether the actor's grants hold `action`: core's own work `SYSTEM_ACTIONS` and reading collections (decision 0010
- * point 16); a plugin's actor its manifest's `uses` (decision 0011), reading only for its read models (decision 0012); a
- * program its declaration's `uses` (decision 0006 point 2); a token its own set (`TOKEN_PRESETS`; `build.report` only
- * a build token's, which nothing else ever holds) and then its member's role; a team member their role's: a custom
+ * Whether the actor's grants hold `action`: core's own work the modules' `system` grants and reading collections
+ * (decision 0010 point 16); a plugin's actor its manifest's `uses` (decision 0011), reading only for its read models (decision 0012); a
+ * program its declaration's `uses` (decision 0006 point 2); a token its own set (`TOKEN_PRESETS`; a token-only action
+ * only that kind's, which nothing else ever holds) and then its member's role; a team member their role's: a custom
  * role's exactly (an unknown one none), else the built-in role's. Every principal but core's own work holds a step
- * (`CORE_STEPS`), whatever its token's own set: only the step's ceiling limits it.
+ * (`ModulePermissions.steps`), whatever its token's own set: only the step's ceiling limits it.
  */
 function holds(actor: DecidingActor, action: string): boolean {
   if (isStep(action)) return actor.role !== 'system'
   if (actor.role === 'system') {
     const collection = COLLECTION_ACTION.exec(action)
-    return collection ? SYSTEM_COLLECTION_VERBS.has(collection[2]!) : (SYSTEM_ACTIONS as readonly string[]).includes(action)
+    return collection ? SYSTEM_COLLECTION_VERBS.has(collection[2]!) : systemGrants.has(action)
   }
   if (actor.role === 'plugin') {
     if (actor.readOnly && !action.endsWith('.read')) return false
@@ -612,7 +665,8 @@ function holds(actor: DecidingActor, action: string): boolean {
   }
   if (actor.role === 'program') return actor.uses?.includes(action) ?? false
   if (actor.token && !TOKEN_PRESETS[actor.token.kind].holds(action, actor.token)) return false
-  if (action === 'build.report' && actor.token?.kind !== 'build') return false
+  const onlyFor = tokenOnly.get(action)
+  if (onlyFor && actor.token?.kind !== onlyFor) return false
   if (actor.customRole && actor.role === 'editor') return customGrants.get(actor.customRole)?.has(action) ?? false
   return grants.get(actor.role)?.has(action) ?? false
 }
@@ -625,6 +679,8 @@ function holds(actor: DecidingActor, action: string): boolean {
  * point 19, for editing, deleting and publishing). Maintenance is checked per request, before any service.
  */
 export function decide(actor: DecidingActor, action: string, target?: DecideTarget): Decision {
+  // Deny by default would hide a start that skipped the modules' declarations: every core action refused, silently.
+  if (!moduleDeclarations.length) throw new Error('No module has declared its permissions: register them at start (registerModulePermissions)')
   if (!isAvailable(action)) return { allowed: false, reason: 'switched-off' }
   if (!registered.has(action) && !isStep(action)) return { allowed: false, reason: 'not-granted' }
   // The AI's MCP token is where an `aiDeletes` collection's delete is lifted (decision 0010 point 4).
@@ -667,7 +723,7 @@ export function assertCan(actor: Actor | null | undefined, action: Action, targe
   if (!decision.allowed) {
     const { reason } = decision
     if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, { plugin: actor.plugin, reason })
-    if (actor.role === 'system') throw permissionRefused(action, `Core's own work (${actor.name}) may not perform "${action}": it is not in SYSTEM_ACTIONS`, { reason })
+    if (actor.role === 'system') throw permissionRefused(action, `Core's own work (${actor.name}) may not perform "${action}": it is not among the modules' system grants`, { reason })
     if (actor.role === 'program') throw permissionRefused(action, `Program "${actor.program ?? ''}" may not perform "${action}": it is not in its declaration's uses`, { reason })
     if (actor.token?.kind === 'automation') throw permissionRefused(action, `This automation token may not perform "${action}": it is not among its actions, or its owner may no longer do it`, { reason })
     throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`, { reason })
@@ -697,11 +753,18 @@ export function assertInPerson(actor: Actor | null | undefined): asserts actor i
   if (actor.token?.kind === 'automation') throw forbidden({ key: 'common.errors.automationNotOwnAccount' }, 'An automation token never acts on its owner\'s own account')
 }
 
-/** Test helper: restores the core-only permission state. */
+/** Test helper: restores the core-only permission state: the kernel's actions and the modules' declarations. */
 export function resetPermissions(): void {
   registered.clear()
-  for (const action of CORE_ACTIONS) registered.add(action)
-  for (const [role, actions] of Object.entries(ROLE_PERMISSIONS)) grants.set(role as Role, new Set(actions))
+  for (const role of ['admin', 'editor', 'ai', 'plugin', 'system', 'program'] as const) grants.set(role, new Set())
+  declaredClasses.clear()
+  steps.clear()
+  coreActions.clear()
+  systemGrants.clear()
+  tokenOnly.clear()
+  namespaceOwners.clear()
+  registerKernelActions()
+  for (const declaration of moduleDeclarations) applyModule(declaration)
   customGrants.clear()
   customNames.clear()
   customPlugins.clear()
@@ -710,9 +773,10 @@ export function resetPermissions(): void {
   collectionTitles.clear()
   collectionClasses.clear()
   aiDeletable.clear()
-  pluginClasses.clear()
   pluginGrants.clear()
 }
+
+resetPermissions()
 
 /**
  * Registers `collections.<slug>.<verb>` for every collection with its default grants (API at startup, admin

@@ -6,7 +6,8 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as z from 'zod'
-import { CORE_ACTIONS } from '../../../../../kernel/actions.ts'
+import type { Action } from '../../../../../kernel/actions.ts'
+import { listCoreActions } from '../../../../../kernel/permissions.ts'
 import { pluginOfContext, type ServiceContext } from '../../../../../kernel/context.ts'
 import * as tables from '../../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
@@ -83,12 +84,12 @@ describe('MCP tool surface (static)', () => {
   })
 
   it('never uses a forbidden action', () => {
-    for (const action of CORE_ACTIONS.filter(isMcpForbidden)) expect(MCP_ALLOWED_ACTIONS.has(action)).toBe(false)
+    for (const action of (listCoreActions() as Action[]).filter(isMcpForbidden)) expect(MCP_ALLOWED_ACTIONS.has(action)).toBe(false)
   })
 
   it('classifies every action as allowed or forbidden (new actions must be decided explicitly)', () => {
     const readOnlyExtras = ['content.read', 'media.read'] // read-only, may be unused
-    for (const action of CORE_ACTIONS) {
+    for (const action of listCoreActions() as Action[]) {
       const classified = MCP_ALLOWED_ACTIONS.has(action) || isMcpForbidden(action) || readOnlyExtras.includes(action)
       expect(classified, action).toBe(true)
     }

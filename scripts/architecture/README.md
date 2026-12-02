@@ -10,7 +10,7 @@ in `shade/ARCHITECTURE.md`.
 - **The map**: `map.ts`: the kernel (`KERNEL`), its runtime library (`RUNTIME_LIBRARY`, a list of the kernel's files,
   not a folder), every part with its folder and what it is for (`PARTS`), the entry points (`ENTRY_POINTS`), the
   always-on modules that need switched ones (`ALWAYS_NEEDS_SWITCHED`, with a reason per pair), and `FRONT_DOORS`,
-  `OPEN_PARTS`, `ASSEMBLERS`, `INTENDED_CYCLES`, `SEPARATE_PARTS`, `TABLE_OWNERS`. Changing it is a change in review,
+  `OPEN_PARTS`, `ASSEMBLERS`, `INTENDED_CYCLES`, `SEPARATE_PARTS`, `TABLE_OWNERS`, `KERNEL_NAMES_MODULE_ACTION`. Changing it is a change in review,
   with its reason in the pull request.
 - **The modules**: `shade/exports/modules.ts` lists core's modules, `defineModule({ name, parts, always })`
   (`shade/kernel/module.ts`), each with the parts it is made of by folder name. Until modules get folders of their own
@@ -35,6 +35,12 @@ in `shade/ARCHITECTURE.md`.
   or in two, a module listing the kernel, an entry point or no part, and an always-on module needing a switched one
   (a part's `needs` naming a part of it) where `ALWAYS_NEEDS_SWITCHED` doesn't list the pair. That list only shrinks:
   a pair the code no longer has fails until it is taken out, and the test caps its length.
+- **The modules' permissions**: `permissions.ts` reads each module's `shared/permissions.ts`
+  (`defineModulePermissions`) and the kernel's `KERNEL_ACTIONS` with the TypeScript parser, never imports them, and has
+  no baseline. It fails on a declaration whose module is not the module of its part, a module declaring twice, an
+  action or step outside the module's own namespaces, a namespace with two declarers (the kernel counts as one), and a
+  file of the kernel writing a module's action or step as a string unless `KERNEL_NAMES_MODULE_ACTION` (`map.ts`) names
+  the file with its reason. That list only shrinks: an entry the code no longer needs fails until it is taken out.
 - **The baseline ratchet**: `baseline.json` lists what still breaks the rules; it has been empty since 11 November
   2026 (no imports past a front door, no imports of another part's table, no cycles). A new violation fails the test;
   a fixed one still listed fails too, until `pnpm architecture:baseline` (`baseline.ts`) takes it out. That command
