@@ -15,7 +15,8 @@ backups](https://docs.shadehq.dev/run/updating-and-backups).
   every release), at most `MAX_RELEASE_FILE_BYTES`. `buildReleaseFile` makes it from a migrations folder and the
   operator steps file (`docs/releases/operator-steps.json`, schema `OperatorSteps`); `readReleaseFile` reads an
   upload as untrusted data (size, JSON, the strict schema; VALIDATION `upgrades.errors.*`); `migrationNotes` reads the
-  README's rows.
+  README's rows. A release's operator-steps entry may carry `needsMaintenance: true` (a breaking release): `shade update`
+  reads it from the new image's copy of the steps file and refuses without `--maintenance` (`deploy/README.md`).
 - **The preview** (`server/preview.ts`): `upgradeState(db)` reads the instance (core's applied stamps, the installed
   server packages through the plugin manager's `installedPackagesForPlan`, the data migrations' rows);
   `planUpdate(db, file, current)` hands both to the kernel's `upgradePlan` and adds the operator steps of the releases

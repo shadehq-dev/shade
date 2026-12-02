@@ -67,6 +67,13 @@ Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to
 - What `db:generate` can't express (an extension, a function, a trigger, seed rows) is written by hand at the end of
   the generated file, as the baseline's `search_normalize` is.
 - Just before 0.1.0 the history is squashed again into one baseline.
+- From the first migration after the 0.1.0 tag, `pnpm migrations:add-only` (`scripts/migration-add-only.mjs`, run in
+  CI on pull requests) fails a migration added since the last `vX.Y.Z` tag that drops or renames a table, column or type,
+  changes a column's type, adds `NOT NULL` without a default or a constraint or unique index old code's writes would
+  break: the previous release's containers still serve while the new admin migrates (decision 0004 point 6 and 13.5).
+  With no release tag it passes and says so. A contract step that is meant, the release after the code stopped using the
+  thing, says `-- contract: <that release>` in a comment and is let through; a release that cannot wait is marked
+  "needs maintenance" in its release file (`deploy/README.md`).
 
 From 0.1.0 on, the full rules hold: a migration that renames or converts stored data is written by hand
 (`drizzle-kit generate --custom`), changes rows before it locks a table, is tested on a database holding data under the

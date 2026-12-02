@@ -63,6 +63,11 @@ jobs:
 
       - run: pnpm lint
 
+      # New migrations since the last release tag only add (decision 0004 point 6); needs the history and its tags.
+      - name: Migrations only add
+        if: github.event_name == 'pull_request'
+        run: pnpm migrations:add-only
+
       - name: Test (the pull request's packages and their dependents)
         if: github.event_name == 'pull_request'
         run: pnpm test:affected --base "origin/$BASE"

@@ -21,9 +21,13 @@ export const OperatorStep = z.object({
 }).strict()
 export type OperatorStep = z.infer<typeof OperatorStep>
 
-/** The operator steps of every release (`docs/releases/operator-steps.json`), one entry per version that has any. */
+/**
+ * The operator steps of every release (`docs/releases/operator-steps.json`), one entry per version that has any or needs
+ * maintenance: `needsMaintenance` marks a breaking release, whose migrations the previous release's code cannot run
+ * beside; `shade update` refuses it without `--maintenance` and then runs it under maintenance (decision 0004 point 6).
+ */
 export const OperatorSteps = z.object({
-  releases: z.array(z.object({ version: Version, steps: z.array(OperatorStep).max(100) }).strict()).max(1000)
+  releases: z.array(z.object({ version: Version, steps: z.array(OperatorStep).max(100), needsMaintenance: z.literal(true).optional() }).strict()).max(1000)
 }).strict()
 export type OperatorSteps = z.infer<typeof OperatorSteps>
 
