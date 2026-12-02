@@ -66,7 +66,7 @@ export function readBackupTargetFile(dir: string): BackupTargetValues | null {
   const values: BackupTargetValues = {}
   for (const [name, value] of Object.entries(parsed)) {
     if (!isTargetName(name)) throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR holds ${name}, which it may not: only ${BACKUP_TARGET_NAMES.join(', ')}: set the target again with node console/backup-target.mjs set, or remove it with clear`)
-    if (typeof value !== 'string') throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR holds ${name} as something other than text`)
+    if (typeof value !== 'string') throw new Error(`${BACKUP_TARGET_FILE} in SHADE_SECRETS_DIR holds ${name} as something other than text: set the target again with node console/backup-target.mjs set, or remove it with clear`)
     if (value) values[name] = value
   }
   return values
