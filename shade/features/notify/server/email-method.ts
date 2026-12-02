@@ -1,5 +1,4 @@
-import { systemActor } from '../../../kernel/actor.ts'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { rootContext, type ServiceContext } from '../../../kernel/context.ts'
 import { sendEmail } from '../../email/server/index.ts'
 import { registerNotificationMethod } from './methods.ts'
 
@@ -13,13 +12,11 @@ import { registerNotificationMethod } from './methods.ts'
  * for the email service's secrets and the test driver. The notify capability covers its notification methods, so the plugin needs
  * no `email` of its own.
  */
-const methodContext = (ctx: ServiceContext): ServiceContext => ({
-  db: ctx.db,
-  actor: systemActor('notify'),
+const methodContext = (ctx: ServiceContext): ServiceContext => rootContext(ctx.db, 'notify', {
   via: ctx.via,
   ...(ctx.vault ? { vault: ctx.vault } : {}),
   ...(ctx.mail ? { mail: ctx.mail } : {})
-}) as ServiceContext
+})
 
 registerNotificationMethod({
   name: 'email',

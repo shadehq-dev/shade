@@ -10,7 +10,7 @@ import {
   withProcessConnections,
   refreshModuleSwitch,
   refreshPluginSwitch,
-  systemActor,
+  rootContext,
   type ConnectionStatus,
   type Follower,
   type Messages,
@@ -24,7 +24,7 @@ import { connectWebSocket } from './websocket-client.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
 import type { PluginEntry } from '../bootstrap/runtime.ts'
 import { createFilesFor } from '../bootstrap/files.ts'
-import { configureCoreLocales, configureLog, log, newRequestId, trace, runWithRequestId } from '@shadestack/core/services'
+import { configureCoreLocales, configureLog, log, newRequestId, runWithRequestId } from '@shadestack/core/services'
 
 /*
  * The worker thread entry of a plugin's process (decision 0013 point 12; plugin platform design §4.4), built next to
@@ -148,12 +148,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
 
     const vault = createVault(config.APP_SECRET, 'shade:plugin-settings', config.APP_SECRET_PREVIOUS)
     let files: ServiceContext['files'] | undefined
-    const system: ServiceContext = {
-      db,
-      actor: systemActor(`process ${data.plugin}:${data.process}`),
-      via: 'cli',
-      log,
-      trace,
+    const system: ServiceContext = rootContext(db, `process ${data.plugin}:${data.process}`, {
       requestId,
       get files() {
         files ??= createFilesFor(config)
@@ -188,7 +183,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
         return redisPorts().cache
       },
       ...(data.leaseToken === null ? {} : { leaseToken: data.leaseToken })
-    }
+    })
     // The plugin's own actor: what its `uses` lists, nothing more (decision 0011).
     // Only this context has connections (decision 0014 point 13): they are the plugin's own, never inherited by other plugins' subscriptions.
     const withConnections = withProcessConnections(asPlugin(system, data.plugin), {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
+import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
@@ -159,6 +160,12 @@ ${list(found)}`).toEqual([])
   it('gives every auto-imported name in the admin from one file only', () => {
     const found = autoImportClashes(autoImportsOf(graph.files, fileReader(SHADE_ROOT)))
     expect(found, `Two parts give the admin the same name; rename one:\n${list(found)}`).toEqual([])
+  })
+
+  // Decision 0010 point 16.2: the kernel builds contexts; nothing else makes one with an actor by hand.
+  it('builds no context by hand outside the kernel', () => {
+    const found = contextFindings(graph)
+    expect(found, `${NO_HAND_BUILT_CONTEXTS}\n${list(found)}`).toEqual([])
   })
 
   it('points every entry of the package\'s export map at a front door, an entry point or the kernel', () => {
@@ -449,6 +456,29 @@ describe('the architecture checks', () => {
       'features/plugin-manager/server/plugins.ts -> features/redirects/server/index.ts',
       'features/redirects/server/index.ts'
     ])
+  })
+
+  describe('the hand-built context rule', () => {
+    const found = (text: string) => handBuiltContexts('x.ts', text)
+
+    it('finds a context made with each of the actor makers', () => {
+      expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: pluginActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: programActor(\'x\', []), via: \'api\' }')).toEqual(['x.ts:1'])
+    })
+
+    it('finds a context with only an actor and a way in, one copied from another, and one in a nested call', () => {
+      expect(found('const upkeep = { actor: systemActor(\'x\'), via: \'cli\' as const }')).toEqual(['x.ts:1'])
+      expect(found('const a = { ...ctx, actor: systemActor(\'x\') }')).toEqual(['x.ts:1'])
+      expect(found('run(() => ({ db, actor: systemActor(\'x\') }))')).toEqual(['x.ts:1'])
+    })
+
+    it('lets audit data, a made actor kept for later and a context from the kernel through', () => {
+      expect(found('audit({ action: \'a.b\', via: \'api\', actor: pluginActor(\'x\'), windowMs: null })')).toEqual([])
+      expect(found('return { actor: programActor(row.name, row.actions), tokenId: row.id }')).toEqual([])
+      expect(found('const a = { db, actor: { id, role, name }, via: ctx.via }')).toEqual([])
+      expect(found('const a = systemContext(ctx, \'x\'), b = rootContext(db, \'y\')')).toEqual([])
+    })
   })
 
   it('finds a deep import and a runtime cycle, and ignores type-only cycles', () => {

@@ -26,6 +26,11 @@ in `shade/ARCHITECTURE.md`.
   reached (the name is followed through `export … from`, `export *` and import-then-export); a foreign key, the owner
   itself and the gatherer (`shade/exports/tables-all.ts`) are allowed. There is no rule on cycles between modules:
   modules start in one order the kernel sets, never in the order of their needs.
+- **The contexts**: `contexts.ts` fails on a context built by hand (decision 0010 point 16.2): an object literal in core
+  or in `apps/api/src` that sets `actor` with `systemActor(…)`, `pluginActor(…)` or `programActor(…)` and also holds `via` or
+  `db`, or spreads another object. Contexts come from the kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`;
+  `kernel/context.ts`, the one file exempt). An audit entry (`actor` beside `action`) is data and passes; tests are
+  exempt. No baseline: every finding is fixed.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with
   the TypeScript parser (literals only), never imports them, and has no baseline: every finding is fixed. It fails on a
   front door imported of a part not in `needs`, or one in `needs` not imported (so a module enters another only

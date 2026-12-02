@@ -3,7 +3,7 @@ import { pluginActor, systemActor, teamMemberIdOf, type Actor, type Via } from '
 import type { Database, DbOrTx } from './db/index.ts'
 import { tracedDb } from './db/traced.ts'
 import { log, loggerFor, type Logger } from './log.ts'
-import { span, traceFor, type TraceFn } from './trace.ts'
+import { span, trace, traceFor, type TraceFn } from './trace.ts'
 import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
 import type { Vault } from './vault.ts'
 
@@ -368,4 +368,27 @@ export function systemContext<C extends ServiceContext>(ctx: C, name: string, vi
   // (its email, its capabilities) would mix two identities.
   pluginContexts.set(system, null)
   return system
+}
+
+/**
+ * The context for core's own work that starts from no context (decision 0010 point 16.2): a trigger with no request
+ * behind it, a worker thread's first context. Acting as the system actor (`systemActor`), audited as `system: <name>`,
+ * holding exactly what the system holds, with the kernel's logger and tracer (so its lines carry the request id of the
+ * work they run in). `ports` are the rest of what the work needs (files, vault, mail, queue…), copied with their getters
+ * so a lazy port stays lazy; `db`, `actor`, `plugin` and `via` (`'cli'` unless `ports` gives one) are never taken from it.
+ * Where there is a context to start from, use `systemContext` instead.
+ */
+export function rootContext(db: Database, name: string, ports: Partial<Omit<ServiceContext, 'db' | 'actor' | 'plugin'>> = {}): ServiceContext {
+  const kept = Object.getOwnPropertyDescriptors(ports) as PropertyDescriptorMap
+  delete kept.plugin
+  const context = Object.defineProperties({}, {
+    log: { value: log, enumerable: true },
+    trace: { value: trace, enumerable: true },
+    via: { value: 'cli', enumerable: true },
+    ...kept,
+    db: { value: db, enumerable: true },
+    actor: { value: systemActor(name), enumerable: true }
+  }) as ServiceContext
+  pluginContexts.set(context, null)
+  return context
 }

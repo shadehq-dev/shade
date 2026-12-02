@@ -1,7 +1,11 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, requirePluginOfContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
+import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, requirePluginOfContext, rootContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
+import { can, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { systemActor } from '../../kernel/actor.ts'
+import { log } from '../../kernel/log.ts'
+import { trace } from '../../kernel/trace.ts'
 
 describe('a context on a transaction', () => {
   let test: TestDatabase
@@ -120,5 +124,63 @@ describe('requirePluginOfContext', () => {
     expect(() => requirePluginOfContext(base, 'nextNumber')).toThrow(message('nextNumber'))
     expect(() => requirePluginOfContext({ ...base, plugin: 'shop' }, 'lockKey')).toThrow(message('lockKey'))
     expect(() => requirePluginOfContext(systemContext(asPlugin(base, 'shop'), 'sweep'), 'hold')).toThrow(message('hold'))
+  })
+})
+
+describe('rootContext', () => {
+  const db = {} as never
+
+  it('acts as the system, named for the work, with the kernel’s logger and tracer and no plugin', () => {
+    const ctx = rootContext(db, 'rebuild')
+    expect(ctx.db).toBe(db)
+    expect(ctx.actor).toEqual(systemActor('rebuild'))
+    expect(ctx.actor?.name).toBe('system: rebuild')
+    expect(ctx.via).toBe('cli')
+    expect(ctx.log).toBe(log)
+    expect(ctx.trace).toBe(trace)
+    expect(pluginOfContext(ctx)).toBeNull()
+    expect(ctx.plugin).toBeUndefined()
+  })
+
+  it('holds what the system holds and nothing a plugin or a person would', () => {
+    const ctx = rootContext(db, 'plugin roles')
+    for (const action of SYSTEM_ACTIONS) expect(can(ctx.actor, action)).toBe(true)
+    expect(can(ctx.actor, 'team.manage')).toBe(false)
+    // The same answers as the actor the hand-built contexts held.
+    for (const action of ['content.read', 'email.send', 'plugins.manage', 'team.manage', 'media.delete'] as const) {
+      expect(can(ctx.actor, action)).toBe(can(systemActor('plugin roles'), action))
+    }
+  })
+
+  it('takes the other ports given, with a lazy one staying lazy, and the way in when one is given', () => {
+    let opened = 0
+    const ctx = rootContext(db, 'process shop:sync', {
+      requestId: 'req-1',
+      via: 'api',
+      get files() {
+        opened++
+        return {} as ServiceContext['files']
+      }
+    })
+    expect(ctx.requestId).toBe('req-1')
+    expect(ctx.via).toBe('api')
+    expect(opened).toBe(0)
+    void ctx.files
+    expect(opened).toBe(1)
+    // What derives from it keeps the lazy part lazy and is still no plugin's.
+    const derived = withDb(ctx, db)
+    expect(opened).toBe(1)
+    expect(pluginOfContext(derived)).toBeNull()
+  })
+
+  it('never takes the actor, the database or a plugin from the ports', () => {
+    const ctx = rootContext(db, 'x', { actor: { id: 'a', role: 'admin', name: 'Admin' }, db: {}, plugin: 'shop' } as never)
+    expect(ctx.actor?.role).toBe('system')
+    expect(ctx.db).toBe(db)
+    expect(pluginOfContext(ctx)).toBeNull()
+  })
+
+  it('is built by the kernel as a context core made: it asks nothing of a plugin', () => {
+    expect(() => requirePluginOfContext(rootContext(db, 'x'), 'hold')).toThrow('hold needs the context SHADE gave')
   })
 })

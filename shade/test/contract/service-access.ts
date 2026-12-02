@@ -473,6 +473,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   afterCommit: open('not a service: runs a step of the caller\'s own once its transaction committed; reads nothing'),
   withDb: open('not a service: puts the same context on another database handle (a transaction); reads nothing'),
   systemContext: open('not a service: the same context acting as the system (decision 0010 point 16), which holds only SYSTEM_ACTIONS; reads nothing'),
+  rootContext: internal('not a service: a context acting as the system built from a database alone (decision 0010 point 16.2), which holds only SYSTEM_ACTIONS; reads nothing'),
   sessionRouteContext: open('not a service: binds the team member of a session route to the context, for tests; reads nothing'),
   accountRouteContext: open('not a service: binds the user of a user route to the context; reads nothing'),
 
