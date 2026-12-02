@@ -91,10 +91,11 @@ if (backend) {
   const bench = await benchDatabase(server, `pgvk_load_${slug}`.toLowerCase().slice(0, 60))
   // The pool the product's own default has (createDb: 10), so what Postgres sees is what an instance would open.
   const pool = open(bench.url, 10)
+  const workerPool = open(bench.url, 10, true)
   await pool.sql.unsafe(SCHEMA)
   const ports = valkeyPorts(redisUrl, `pgvk-load-${randomBytes(3).toString('hex')}:`)
   await ports.ping()
-  const queue: Queue = backend === 'valkey' ? outboxQueue(pool.sql, ports) : postgresQueue(pool.sql, 'recommended')
+  const queue: Queue = backend === 'valkey' ? outboxQueue(pool.sql, ports) : postgresQueue(pool.sql, 'recommended', workerPool.sql)
   const cache: Cache = backend === 'valkey' ? valkeyCache(ports) : postgresCache(pool.sql, 'jsonb')
   const counter: Counter = backend === 'valkey' ? valkeyCounter(ports) : postgresCounter(pool.sql)
   const body = randomBytes(768).toString('base64')
@@ -180,6 +181,7 @@ if (backend) {
     await Promise.all(workers)
     await unsubscribe()
     await pool.close()
+    await workerPool.close()
     await ports.close()
     await bench.drop()
   }

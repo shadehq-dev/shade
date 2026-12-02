@@ -35,8 +35,9 @@ export interface Counter {
   hit(key: string, window: { limit: number, windowMs: number }): Promise<{ count: number, allowed: boolean }>
 }
 
-export const open = (url: string, max: number): { sql: Sql, close(): Promise<void> } => {
-  const db = createDb(url, { max })
+/** `asyncCommit`: every connection of the pool runs with `synchronous_commit = off` (a session setting, as a worker pool of its own would have). */
+export const open = (url: string, max: number, asyncCommit = false): { sql: Sql, close(): Promise<void> } => {
+  const db = createDb(asyncCommit ? `${url}${url.includes('?') ? '&' : '?'}options=-c%20synchronous_commit%3Doff` : url, { max })
   return { sql: db.$client, close: () => db.$client.end() }
 }
 
@@ -154,10 +155,10 @@ export function outboxQueue(sql: Sql, ports: RedisPorts): Queue {
  * The Postgres prototype: the job row is inserted with the change, claimed with `for update skip locked`, completed by an update.
  * - `'naive'`: NOTIFY inside the enqueue's transaction, claim and complete as plain statements (as the database is set).
  * - `'recommended'`: the enqueue is as durable as the change it belongs to (the database's own commit setting) and NOTIFY
- *   goes out after the commit (the caller's `wake`); claim and complete are transactions with `set local
- *   synchronous_commit = off` (a job may run twice after a crash, which the handlers already allow).
+ *   goes out after the commit (the caller's `wake`); claim and complete are single statements on `workers`, a pool whose
+ *   connections have `synchronous_commit = off` (a job may run twice after a crash, which the handlers already allow).
  */
-export function postgresQueue(sql: Sql, mode: 'naive' | 'recommended' = 'naive'): Queue {
+export function postgresQueue(sql: Sql, mode: 'naive' | 'recommended' = 'naive', workers: Sql = sql): Queue {
   const recommended = mode === 'recommended'
   return {
     name: recommended ? 'Postgres, as recommended' : 'Postgres',
@@ -171,30 +172,14 @@ export function postgresQueue(sql: Sql, mode: 'naive' | 'recommended' = 'naive')
     },
     ...(recommended ? { wake: async () => { await sql`select pg_notify('queue', ${QUEUE})` } } : {}),
     async claim(consumer) {
-      const run = async (on: typeof sql): Promise<{ id: string, payload: unknown } | undefined> => {
-        const [row] = await on<{ id: string, payload: unknown }[]>`
-          update pg_jobs set state = 'claimed', claimed_by = ${consumer}, claimed_at = now(), attempts = attempts + 1
-          where id = (select id from pg_jobs where queue = ${QUEUE} and state = 'ready' and run_at <= now() order by run_at, id for update skip locked limit 1)
-          returning id, payload`
-        return row
-      }
-      const row = recommended
-        ? await sql.begin(async (tx) => {
-            await tx`set local synchronous_commit = off`
-            return await run(tx as unknown as typeof sql)
-          })
-        : await run(sql)
+      const [row] = await (recommended ? workers : sql)<{ id: string, payload: unknown }[]>`
+        update pg_jobs set state = 'claimed', claimed_by = ${consumer}, claimed_at = now(), attempts = attempts + 1
+        where id = (select id from pg_jobs where queue = ${QUEUE} and state = 'ready' and run_at <= now() order by run_at, id for update skip locked limit 1)
+        returning id, payload`
       return row ? { id: row.id, payload: row.payload } : null
     },
     async complete(job) {
-      if (!recommended) {
-        await sql`update pg_jobs set state = 'done', payload = '{}'::jsonb where id = ${job.id}`
-        return
-      }
-      await sql.begin(async (tx) => {
-        await tx`set local synchronous_commit = off`
-        await tx`update pg_jobs set state = 'done', payload = '{}'::jsonb where id = ${job.id}`
-      })
+      await (recommended ? workers : sql)`update pg_jobs set state = 'done', payload = '{}'::jsonb where id = ${job.id}`
     }
   }
 }

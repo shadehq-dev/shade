@@ -1,7 +1,7 @@
 // `pnpm perf:postgres-valkey`: Postgres against Valkey for the work SHADE gives Valkey today (scripts/load/README.md,
 // "Postgres against Valkey"). From SHADE's folder, inside the SHADE workspace:
 //
-//   node scripts/load/pg-valkey.mjs [--out <file>] [--no-load] [--no-micro] [--results <folder>] [--keep] [--runs 3] [--seconds 4] [--scale 1] [--duration 30s]
+//   node scripts/load/pg-valkey.mjs [--out <file>] [--no-load] [--no-micro] [--results <folder>] [--keep] [--runs 3] [--queue-only] [--seconds 4] [--scale 1] [--duration 30s]
 //
 // `--results` keeps the raw results in that folder, and `--no-micro` with it measures the load part again and prints the
 // tables from the earlier micro results there.
@@ -37,6 +37,7 @@ const withLoad = !args.includes('--no-load')
 const withMicro = !args.includes('--no-micro')
 const keep = args.includes('--keep')
 const runs = Number(option('--runs', '3'))
+const queueOnly = args.includes('--queue-only')
 
 if (!existsSync(join(workspace, 'pnpm-workspace.yaml')) || !existsSync(join(workspace, 'plugins', 'website', 'plugin.ts'))) {
   console.error('This runs inside the SHADE workspace: the load part installs the website, payments, commerce and appointments plugins, the neighbours of shade/ (plugins/).')
@@ -112,7 +113,7 @@ for (let n = 1; n <= (withMicro ? runs : 0); n++) {
     psql(`alter system set ${setting.replace(' ', ' = ')}`)
     psql('select pg_reload_conf()')
     console.error(`\n[pgvk] micro run ${n} of ${runs}: Postgres with ${setting}`)
-    need(sh('node scripts/load/pg-valkey-micro.ts 2>&1 | grep "^\\[pgvk\\]\\|rror" >&2', { PGVK_LABEL: `${label}-${n}`, SECONDS: seconds, OUT: '/out', ...(process.env.QUICK ? { QUICK: process.env.QUICK } : {}) }), `The measurements (${label}, run ${n})`)
+    need(sh('node scripts/load/pg-valkey-micro.ts 2>&1 | grep "^\\[pgvk\\]\\|rror" >&2', { PGVK_LABEL: `${label}-${n}`, SECONDS: seconds, OUT: '/out', ...(process.env.QUICK ? { QUICK: process.env.QUICK } : {}), ...(queueOnly ? { ONLY: 'queue' } : {}) }), `The measurements (${label}, run ${n})`)
   }
 }
 
@@ -196,7 +197,7 @@ const find = (run, list, test, variant, extra = {}) => micro[run]?.[list].find(r
 // Postgres too (its row and its finished record), so it has both.
 const columns = [['Valkey', 'Valkey', 'durable'], ['Valkey with the outbox, commit on', 'Valkey with the outbox', 'durable'], ['Valkey with the outbox, commit off', 'Valkey with the outbox', 'async-commit'], ['Postgres, commit on', 'Postgres', 'durable'], ['Postgres, commit off', 'Postgres', 'async-commit'], ['Postgres as recommended, commit on', 'Postgres, as recommended', 'durable'], ['Postgres as recommended, commit off', 'Postgres, as recommended', 'async-commit']]
 const heads = columns.map(([title]) => title)
-out.push('### Queue: throughput', '', 'Jobs a second (the middle of the runs). "Commit on" and "commit off" are the Postgres setting `synchronous_commit` for the whole database, which the change that adds a job shares; "as recommended" claims and completes with `set local synchronous_commit = off` in every setting. Every column but Valkey\'s alone writes a durable (or not, with commit off) row with the change.', '')
+out.push('### Queue: throughput', '', 'Jobs a second (the middle of the runs). "Commit on" and "commit off" are the Postgres setting `synchronous_commit` for the whole database, which the change that adds a job shares; "as recommended" claims and completes as single statements on a pool whose connections have `synchronous_commit = off`, in every setting. Every column but Valkey\'s alone writes a durable (or not, with commit off) row with the change.', '')
 out.push(`| Case | Workers | ${heads.join(' | ')} |`, `| --- | ---: | ${heads.map(() => '---:').join(' | ')} |`)
 for (const [test, label] of [['enqueue', 'Enqueue with a business row in one transaction (Valkey alone: the add only)'], ['drain', 'Claim and complete a backlog'], ['cycle', 'Enqueue, claim and complete in one loop']]) {
   for (const workers of test === 'enqueue' ? [16] : [1, 4, 16]) {
@@ -204,7 +205,7 @@ for (const [test, label] of [['enqueue', 'Enqueue with a business row in one tra
   }
 }
 const relay = find('durable', 'queue', 'relay', 'Valkey with the outbox')
-if (relay) out.push('', `The outbox's relay (its rows to Valkey, in batches of 100, one add each) moved ${f(relay.perSecond)} jobs a second. It commits once per batch, so a job today commits twice (its row with the change, and its finished record); the Postgres prototype commits three times (row, claim, complete), of which "as recommended" makes two without waiting for the disk.`)
+if (relay) out.push('', `The outbox's relay (its rows to Valkey, in batches of 100, one add each) moved ${f(relay.perSecond)} jobs a second. It commits once per batch, so a job today commits twice (its row with the change, and its finished record); the Postgres prototype commits three times (row, claim, complete), of which "as recommended" makes two without waiting for the disk (on a worker pool with synchronous_commit off).`)
 out.push('', '### Queue: latency from enqueue to claim (ms, p50 / p95 / p99)', '', 'Jobs arrive at 200 a second without waiting for each other; workers are woken by the variant\'s own message (a publish; NOTIFY in the transaction, or after the commit for "as recommended"). The jobs take 5 seconds to be counted, so a variant that cannot keep up shows as a latency in seconds.', '')
 out.push(`| Workers | ${heads.join(' | ')} |`, `| ---: | ${heads.map(() => '---').join(' | ')} |`)
 for (const workers of [1, 4, 16]) out.push(`| ${workers} | ${columns.map(([, variant, run]) => lat3(find(run, 'queue', 'latency at 200 a second', variant, { workers }))).join(' | ')} |`)
@@ -244,7 +245,7 @@ for (const row of micro.durable?.messages ?? []) out.push(`| ${row.variant} | ${
 
 if (phases.length) {
   out.push('', '### The extra load on Postgres while the content API runs', '')
-  out.push(`k6 at 20 virtual users for ${duration} against one \`all\` container on the full-size instance, its Postgres and Valkey in containers of their own. The background work is one process on a pool of 10 connections: a queue (enqueue with a business row, 4 consumers), a cache (1 KB, nine reads to one write) and counter hits, on Valkey (the queue as it runs today, with its outbox) or on Postgres (the queue as recommended). Paced: 100 jobs, 800 cache operations and 400 counter hits a second (about one counter hit and two cache reads for each of the content API's requests, and a job for every few). Unpaced: each of 8 clients on queue, cache and counters, as fast as they go. A job counts once (when it is added). The container CPU is the API, k6 and the load generator together.`, '')
+  out.push(`k6 at 20 virtual users for ${duration} against one \`all\` container on the full-size instance, its Postgres and Valkey in containers of their own. The background work is one process on a pool of 10 connections: a queue (enqueue with a business row, 4 consumers), a cache (1 KB, nine reads to one write) and counter hits, on Valkey (the queue as it runs today, with its outbox) or on Postgres (the queue as recommended, its workers on a second pool of 10 connections). Paced: 100 jobs, 800 cache operations and 400 counter hits a second (about one counter hit and two cache reads for each of the content API's requests, and a job for every few). Unpaced: each of 8 clients on queue, cache and counters, as fast as they go. A job counts once (when it is added). The container CPU is the API, k6 and the load generator together.`, '')
   out.push('| Phase | Content API req/s | Content API p50 / p95 / p99 (ms) | Background ops a second | Postgres CPU (cores) | Valkey CPU (cores) | Container CPU (cores) | Postgres connections (mean / max) | Transactions a second |', '| --- | ---: | --- | ---: | ---: | ---: | ---: | --- | ---: |')
   for (const entry of phases) {
     const data = read(`phase-${entry.phase.replace(/[^a-z]+/gi, '-')}.json`)

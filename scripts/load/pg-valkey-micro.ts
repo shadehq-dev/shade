@@ -3,7 +3,7 @@
 // are in `pg-valkey-variants.ts`. Results go to `$OUT/micro-<label>.json`; progress lines start with `[pgvk]`.
 import { randomBytes } from 'node:crypto'
 import { connect } from 'node:net'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { benchDatabase, Waker, jobPayload, open, outboxQueue, postgresCache, postgresCounter, postgresQueue, SCHEMA, valkeyCache, valkeyCounter, valkeyPorts, valkeyQueue, type Cache, type Counter, type Queue, type Sql } from './pg-valkey-variants.ts'
 
 const server = process.env.PGVK_PG_URL!
@@ -115,12 +115,12 @@ async function freshValkey(): Promise<void> {
   await queuePorts.ping()
 }
 
-type QueueMaker = (sql: Sql) => { queue: Queue, subscribe(wake: () => void): Promise<() => Promise<void>> }
+type QueueMaker = (sql: Sql, workers: Sql) => { queue: Queue, subscribe(wake: () => void): Promise<() => Promise<void>> }
 const queueMakers: QueueMaker[] = [
   () => ({ queue: valkeyQueue(queuePorts), subscribe: wake => queuePorts.ports.messages.subscribe('plugins', wake) }),
   sql => ({ queue: outboxQueue(sql, queuePorts), subscribe: wake => queuePorts.ports.messages.subscribe('plugins', wake) }),
-  sql => ({
-    queue: postgresQueue(sql, 'recommended'),
+  (sql, workers) => ({
+    queue: postgresQueue(sql, 'recommended', workers),
     async subscribe(wake) {
       const listener = await sql.listen('queue', wake)
       return () => listener.unlisten()
@@ -135,21 +135,32 @@ const queueMakers: QueueMaker[] = [
   })
 ]
 
+/** A pool for the queue's enqueues, and one beside it for its workers, whose commits do not wait for the disk. */
+function openQueue(max: number) {
+  const main = open(database.url, max)
+  const workers = open(database.url, max, true)
+  return { sql: main.sql, workers: workers.sql, close: async () => {
+    await main.close()
+    await workers.close()
+  }
+  }
+}
+
 async function queueCases(make: QueueMaker): Promise<void> {
   const reset = open(database.url, 1)
   const fresh = async () => {
     await reset.sql.unsafe('truncate orders, queue_outbox, pg_jobs')
     await freshValkey()
   }
-  const sample = make(reset.sql).queue
+  const sample = make(reset.sql, reset.sql).queue
   const name = sample.name
   log(`queue: ${name}`)
 
   // Enqueue alone: 16 producers, each adds a job (with a business row in one transaction where the variant has one).
   {
     await fresh()
-    const pool = open(database.url, 16)
-    const { queue } = make(pool.sql)
+    const pool = openQueue(16)
+    const { queue } = make(pool.sql, pool.workers)
     let n = 0
     const timing = await loop(16, SECONDS, async () => {
       await queue.enqueue(jobPayload(n++))
@@ -168,8 +179,8 @@ async function queueCases(make: QueueMaker): Promise<void> {
     // Drain: a backlog claimed and completed by `workers` workers until none is left.
     {
       await fresh()
-      const pool = open(database.url, workers + 4)
-      const { queue } = make(pool.sql)
+      const pool = openQueue(workers + 4)
+      const { queue } = make(pool.sql, pool.workers)
       await Promise.all(Array.from({ length: 8 }, async (_, producer) => {
         for (let n = producer; n < DRAIN_JOBS; n += 8) await queue.enqueue(jobPayload(n))
       }))
@@ -195,8 +206,8 @@ async function queueCases(make: QueueMaker): Promise<void> {
     // Cycle: each worker adds a job, claims one and completes it, over and over (enqueue, claim and complete together).
     {
       await fresh()
-      const pool = open(database.url, workers + 2)
-      const { queue } = make(pool.sql)
+      const pool = openQueue(workers + 2)
+      const { queue } = make(pool.sql, pool.workers)
       const relaying = { on: true }
       const relay = (async () => {
         while (relaying.on) {
@@ -222,8 +233,8 @@ async function queueCases(make: QueueMaker): Promise<void> {
     // (Postgres: NOTIFY in the transaction; Valkey: a publish after the add, as the outbox's relay and consumer are woken).
     {
       await fresh()
-      const pool = open(database.url, workers + 8)
-      const { queue, subscribe } = make(pool.sql)
+      const pool = openQueue(workers + 8)
+      const { queue, subscribe } = make(pool.sql, pool.workers)
       const wake = new Waker()
       const relayWake = new Waker()
       let stopped = false
@@ -277,8 +288,8 @@ async function queueCases(make: QueueMaker): Promise<void> {
   // Valkey add made before the rollback stays.)
   {
     await fresh()
-    const pool = open(database.url, 2)
-    const { queue } = make(pool.sql)
+    const pool = openQueue(2)
+    const { queue } = make(pool.sql, pool.workers)
     let survived = 0
     for (let n = 0; n < 20; n++) {
       try {
@@ -306,6 +317,15 @@ async function queueCases(make: QueueMaker): Promise<void> {
   await reset.close()
 }
 for (const make of queueMakers) await queueCases(make)
+
+// `ONLY=queue`: a re-run of the queue cases alone, written into the earlier run's file in place of its queue rows.
+if (process.env.ONLY === 'queue') {
+  const file = `${OUT}/micro-${label}.json`
+  const earlier = JSON.parse(readFileSync(file, 'utf8'))
+  writeFileSync(file, JSON.stringify({ ...earlier, queue: result.queue }, null, 2))
+  log('done')
+  process.exit(0)
+}
 
 // ── Cache ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Values that do not compress (random text), so a TOASTed jsonb is not helped by its compression, and Valkey holds the same bytes.
