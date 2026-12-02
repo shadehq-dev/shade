@@ -1,4 +1,4 @@
-import { and, asc, count, eq, getTableColumns, inArray, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, getTableColumns, inArray, sql, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import { columnName, listCollections, propertyName, publishedDataSchema } from '../shared/index.ts'
@@ -265,6 +265,9 @@ export function publicCollectionSchemas(ctx: ServiceContext): { slug: string, en
     .map(collection => ({ slug: collection.slug, entry: publishedEntrySchema(collection.slug, publishedDataSchema(collection)) }))
 }
 
+/** A timestamp as ISO text in UTC with milliseconds, the way `Date.toISOString` writes it. */
+const isoText = (value: PgColumn): SQL => sql`to_char(${value} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
+
 /** A plain field of `model` by its path (`seo.noindex`, through groups), or null. */
 function plainField(model: Model, path: string): { field: FieldDescriptor, column: string } | null {
   const names = path.split('.')
@@ -310,10 +313,12 @@ export async function listPublishedSummaries(ctx: ServiceContext, slug: string, 
     ...asked.map(field => ({ key: `field:${field.path}`, column: field.column, translatable: isTranslatable(field.field) }))
   ]
   const locales: PgTable | undefined = locale ? side.locales[''] : undefined
-  const select: Record<string, PgColumn> = {
+  // The two dates come as the ISO text `toISOString` gives (UTC, milliseconds, cut not rounded), so 20,000 rows need no
+  // Date made and formatted again.
+  const select: Record<string, PgColumn | SQL> = {
     id: idColumn(model),
-    publishedAt: model.versions ? column(model.main.table, 'published_at') : column(table, 'updated_at'),
-    updatedAt: model.versions ? column(table, 'version_created_at') : column(table, 'updated_at')
+    publishedAt: isoText(model.versions ? column(model.main.table, 'published_at') : column(table, 'updated_at')),
+    updatedAt: isoText(model.versions ? column(table, 'version_created_at') : column(table, 'updated_at'))
   }
   for (const value of wanted) {
     select[value.key] = column(table, value.column)
@@ -335,8 +340,8 @@ export async function listPublishedSummaries(ctx: ServiceContext, slug: string, 
     id: String(row.id),
     slug: slugField ? (valueOf(row, 'slug') as string | null) : null,
     title: visible.titleField ? (valueOf(row, 'title') as string | null) : null,
-    publishedAt: toIso((row.publishedAt ?? row.updatedAt) as Date),
-    updatedAt: toIso(row.updatedAt as Date),
+    publishedAt: (row.publishedAt ?? row.updatedAt) as string,
+    updatedAt: row.updatedAt as string,
     fields: Object.fromEntries(asked.map(field => [field.path, valueOf(row, `field:${field.path}`)]))
   }))
 }
