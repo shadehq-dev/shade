@@ -5,7 +5,7 @@ import { toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { announceJobs, cancelJob, markJobsRetried } from '../../../kernel/queue/queue.ts'
 import type { DataMigrationState, DataMigrationView } from '../shared/index.ts'
-import { dataMigrationKey, dataMigrationQueue, dataMigrationRows, lockDataMigration, queueBatch, updateDataMigration, type DataMigrationRow } from '../../../kernel/upgrades/data-migration-runner.ts'
+import { dataMigrationKey, dataMigrationQueue, dataMigrationRows, lockDataMigration, queueBatch, updateDataMigration, type DataMigrationChange, type DataMigrationRow } from '../../../kernel/upgrades/data-migration-runner.ts'
 
 /*
  * The background data migrations on Settings (decision 0004 point 6.1): each task's state, how far it got and its last error,
@@ -18,7 +18,7 @@ type Row = DataMigrationRow
 const viewOf = (row: Row): DataMigrationView => ({
   id: row.id,
   version: row.version,
-  state: row.state as DataMigrationState,
+  state: row.state,
   processed: row.processed,
   total: row.total,
   attempts: row.attempts,
@@ -37,12 +37,12 @@ export async function listDataMigrations(ctx: ServiceContext): Promise<DataMigra
  * Changes a task in `from` to what `change` gives, in a transaction with its row locked (a batch running now ends first),
  * audited as `data-migrations.<verb>`; refused (CONFLICT) in any other state.
  */
-async function changeTask(ctx: ServiceContext, id: string, verb: 'pause' | 'resume' | 'retry', from: readonly DataMigrationState[], change: (row: Row) => Partial<Row>, after: (tx: ServiceContext, row: Row) => Promise<void>): Promise<DataMigrationView> {
+async function changeTask(ctx: ServiceContext, id: string, verb: 'pause' | 'resume' | 'retry', from: readonly DataMigrationState[], change: (row: Row) => DataMigrationChange, after: (tx: ServiceContext, row: Row) => Promise<void>): Promise<DataMigrationView> {
   assertCan(ctx.actor, 'modules.manage')
   const view = await inTransaction(ctx, async (tx) => {
     const row = await lockDataMigration(tx.db, id)
     if (!row) throw notFound({ key: 'dataMigrations.errors.notFound' }, `There is no background task "${id}"`)
-    if (!from.includes(row.state as DataMigrationState)) throw conflict({ key: `dataMigrations.errors.${verb}` }, `The task can't be ${verb === 'pause' ? 'paused' : verb === 'resume' ? 'resumed' : 'retried'} while it is ${row.state}`)
+    if (!from.includes(row.state)) throw conflict({ key: `dataMigrations.errors.${verb}` }, `The task can't be ${verb === 'pause' ? 'paused' : verb === 'resume' ? 'resumed' : 'retried'} while it is ${row.state}`)
     const changed = await updateDataMigration(tx.db, id, change(row))
     await after(tx, changed)
     await recordAudit(tx.db, ctx, { action: `data-migrations.${verb}`, targetType: 'data-migration', targetId: id, summary: `${verb === 'pause' ? 'Paused' : verb === 'resume' ? 'Resumed' : 'Retried'} the background task ${id}`, meta: { version: row.version, batches: row.batches } })

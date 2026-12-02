@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm'
+import type { DataMigrationState } from './data-migrations.ts'
 import { check, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 /**
@@ -13,7 +14,7 @@ export const dataMigrationsTable = pgTable('data_migrations', {
   /** The version this row is for: a registered version above it starts the task again. */
   version: integer('version').notNull(),
   /** `pending` (no batch done yet), `running`, `done`, `failed` or `paused`. */
-  state: text('state').notNull().default('pending'),
+  state: text('state').$type<DataMigrationState>().notNull().default('pending'),
   /** Where the last batch ended, as the task returned it; null before the first. */
   cursor: jsonb('cursor'),
   /** Batches done at this version: a queued batch for another number is stale and skipped. */

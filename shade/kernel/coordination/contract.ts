@@ -25,8 +25,8 @@ interface CoordinationHarness {
   close?(): Promise<void>
 }
 
-/** The base time to live of the cases: long enough for a loaded machine, short enough to wait for. */
-const TTL = 400
+/** The base time to live of the cases when an implementation names none (the memory ports, whose clock is the test's). */
+const DEFAULT_TTL_MS = 400
 
 /** Waits (in real time) until `check` passes, for what arrives asynchronously (messages). */
 async function eventually(check: () => void | Promise<void>, timeoutMs = 3000): Promise<void> {
@@ -42,8 +42,13 @@ async function eventually(check: () => void | Promise<void>, timeoutMs = 3000): 
   }
 }
 
-/** Registers the contract's cases for one implementation; `make` gives a fresh one for each case. */
-export function coordinationContract(name: string, make: () => CoordinationHarness | Promise<CoordinationHarness>): void {
+/**
+ * Registers the contract's cases for one implementation; `make` gives a fresh one for each case. `TTL` is the cases'
+ * base time to live, and every wait scales with it. An implementation on a real clock names a long one: a stall of the
+ * event loop or of its server longer than a third of it would expire a lease between two renewals, and the case would
+ * fail for a reason that is not the contract's.
+ */
+export function coordinationContract(name: string, make: () => CoordinationHarness | Promise<CoordinationHarness>, TTL = DEFAULT_TTL_MS): void {
   const run = (test: (harness: CoordinationHarness) => Promise<void>) => async () => {
     const harness = await make()
     try {

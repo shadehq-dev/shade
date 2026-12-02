@@ -1,6 +1,6 @@
-/** A background data migration's state (decision 0004 point 6.1). */
-export const DATA_MIGRATION_STATES = ['pending', 'running', 'done', 'failed', 'paused'] as const
-export type DataMigrationState = (typeof DATA_MIGRATION_STATES)[number]
+import { DATA_MIGRATION_STATES, type DataMigrationState } from '../../../kernel/upgrades/data-migrations.ts'
+
+export { DATA_MIGRATION_STATES, type DataMigrationState }
 
 /** A task as Settings shows it: where it is, how far it got and how its last try failed. */
 export interface DataMigrationView {
