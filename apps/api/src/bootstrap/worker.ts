@@ -243,8 +243,9 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   scheduler.start(schedules)
   log.info(`${holder}: running ${schedules.length} schedule${schedules.length === 1 ? '' : 's'}`)
   // Every address once at start, before the schedule's first run: a deploy may have changed a collection or a plugin's
-  // sources, and the address list reads core's index (paths README, "Freshness").
-  await followEveryAddress(system(runtime, 'paths.follow')).catch((error: unknown) => log.error('could not follow the addresses at start', { error }))
+  // sources, and the address list reads core's index (paths README, "Freshness"). Not awaited, so a busy lock or the
+  // first big follow after a migration never holds up the queues.
+  void followEveryAddress(system(runtime, 'paths.follow')).catch((error: unknown) => log.error('could not follow the addresses at start', { error }))
   const unfollow = followUntrustedSchedules(runtime, scheduler, untrusted, options.include)
   const queues = await startQueues(runtime, { holder, clock })
   // Plugins' processes (decision 0013 point 12): on the worker container role only, each in a worker thread.
