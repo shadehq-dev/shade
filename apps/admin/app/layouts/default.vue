@@ -15,12 +15,32 @@ const appearance = useAppearance()
 await appearance.load().catch(() => null)
 const themeAttribute = (name: string) => computed(() => appearance.properties.value?.attributes[name])
 
-// The Rail theme collapses the sidebar until the member collapses or expands it themselves: the dashboard group
-// remembers that in a cookie, read here before the sidebar creates it.
-const sidebarChosen = document.cookie.split('; ').some(cookie => cookie.startsWith('dashboard-sidebar-default='))
-const railed = ref(false)
-onMounted(() => {
-  if (!sidebarChosen && appearance.properties.value?.attributes['data-sidebar'] === 'rail') railed.value = true
+// The sidebar's state at the start: the member's own choice (kept per browser and member, set only by collapsing or
+// expanding it, as the colour mode's is) else the theme's (Rail collapses it). The dashboard group keeps its own copy in
+// a cookie, which would make the theme's choice the member's after one load, so it is set to this state before the
+// sidebar reads it.
+const { teamMember } = useSession()
+const sidebarChoiceKey = `shade:sidebar-chosen:${teamMember.value?.id ?? ''}`
+const sidebarChoice = (() => {
+  try {
+    return localStorage.getItem(sidebarChoiceKey)
+  } catch {
+    return null
+  }
+})()
+const railed = ref(sidebarChoice ? sidebarChoice === 'collapsed' : appearance.properties.value?.attributes['data-sidebar'] === 'rail')
+const sidebarCookie = useCookie<{ size: number, collapsed: boolean } | null>('dashboard-sidebar-default')
+sidebarCookie.value = { size: 15, ...sidebarCookie.value, collapsed: railed.value }
+let sidebarAppliedState = railed.value
+watch(railed, (collapsed) => {
+  // The sidebar reading its own cookie at the start is the state set above; anything else is the member's doing.
+  if (collapsed === sidebarAppliedState) return
+  sidebarAppliedState = collapsed
+  try {
+    localStorage.setItem(sidebarChoiceKey, collapsed ? 'collapsed' : 'expanded')
+  } catch {
+    // Storage is blocked: the theme's choice applies at the next start.
+  }
 })
 useHead({
   htmlAttrs: {

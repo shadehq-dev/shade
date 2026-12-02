@@ -66,7 +66,7 @@
       "modeHelp": "Light or dark chosen in your account menu wins over this.",
       "accentHelp": "A colour as #rrggbb, or empty for the neutral default.",
       "accentInvalid": "Write a colour as #rrggbb, for example #1d4ed8.",
-      "sidebarHelp": "The rail applies when you open the admin, until you collapse or expand the sidebar yourself.",
+      "sidebarHelp": "The rail applies when you open the admin, until you collapse or expand the sidebar yourself in this browser.",
       "mode": { "system": "System", "light": "Light", "dark": "Dark" },
       "density": { "roomy": "Roomy", "standard": "Standard", "compact": "Compact" },
       "labels": { "sans": "Sans", "mono": "Mono" },

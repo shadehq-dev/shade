@@ -47,7 +47,13 @@ const serverError = ref('')
 const failure = ref('')
 const accentError = computed(() => accentSyntaxError.value || serverError.value || contrastError.value || undefined)
 
+/** Set when the page itself puts a theme in `draft` (after a save or a reset): the admin already shows it, nothing to preview. */
+let adopted = false
 watch(draft, (theme) => {
+  if (adopted) {
+    adopted = false
+    return
+  }
   serverError.value = ''
   failure.value = ''
   // A half-typed number is not a theme yet.
@@ -79,6 +85,7 @@ const sidebarOptions = computed(() => options('sidebar', ['expanded', 'rail']))
 async function send(path: string, theme: Theme | null) {
   const answer = await $fetch<Parameters<typeof appearance.use>[0]>(path, { method: 'PUT', body: { theme } })
   appearance.use(answer)
+  adopted = true
   draft.value = { ...answer.theme }
 }
 const { busy, run: saveOwn } = useApiAction(async () => {
@@ -170,6 +177,16 @@ const { run: reset } = useApiAction(async () => {
             </AdminFormGrid>
           </section>
 
+          <!-- The field's own error is only read when it has focus: this says it when it appears. -->
+          <p
+            class="sr-only"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            data-testid="appearance-error"
+          >
+            {{ accentError }}
+          </p>
           <UAlert
             v-if="failure"
             color="error"

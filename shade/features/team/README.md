@@ -734,8 +734,8 @@ What [Appearance](https://docs.shadehq.dev/guide/people-and-security/appearance)
 - **The data attributes** (`data-density`, `data-labels`, `data-cards`, `data-active-section`, `data-sidebar`) are styled
   in `apps/admin/app/assets/css/main.css`, as CSS on the shell with no rebuild per theme. Density scales the space
   between things (`--shade-space`), never the size of a button or field. Cards carry the class `shade-card` (card app
-  config). The rail collapses the sidebar in `layouts/default.vue` only while the member has no remembered collapse
-  choice (the dashboard group's cookie).
+  config). The sidebar's start state in `layouts/default.vue` is the member's own choice (localStorage `shade:sidebar-chosen:<id>`, set only by collapsing or expanding it)
+  else the theme's (Rail collapses it); the dashboard group's own cookie is set to that state before the sidebar reads it.
 - **Errors**: a contrast failure comes back as an issue on `theme.accent` (ground failures too, as the screen has no
   ground field); the screen shows it on the accent field, and the same check runs in the browser as the colour is typed.
 - **Tests**: `test/features/team/shared/appearance.test.ts` (contrast, presets, precedence); `e2e/tests/appearance.spec.ts`

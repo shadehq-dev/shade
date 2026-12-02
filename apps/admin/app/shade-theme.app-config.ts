@@ -55,8 +55,8 @@ export const shadeUi = {
       { variant: ['outline' as const, 'subtle' as const], to: true, highlight: false, class: { root: 'has-[>a:focus-visible]:border-inverted' } }
     ]
   },
-  // Table headers in the label style: mono, uppercase, spaced, muted.
-  table: { slots: { th: 'font-mono text-xs uppercase tracking-[0.06em] font-medium text-muted' } },
+  // A form field's label carries a class the theme's mono labels style (main.css).
+  formField: { slots: { label: 'shade-field-label' } },
   alert: {
     slots: { root: panel },
     // The outline and subtle variants' ring is in the colour at 25 %: the border takes it. The compound variants come

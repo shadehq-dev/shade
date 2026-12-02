@@ -66,7 +66,7 @@
       "modeHelp": "Licht of donker gekozen in je accountmenu gaat hier voor.",
       "accentHelp": "Een kleur als #rrggbb, of leeg voor de neutrale standaard.",
       "accentInvalid": "Schrijf een kleur als #rrggbb, bijvoorbeeld #1d4ed8.",
-      "sidebarHelp": "De iconenbalk geldt bij het openen van het beheer, totdat je de zijbalk zelf in- of uitklapt.",
+      "sidebarHelp": "De iconenbalk geldt bij het openen van het beheer, totdat je de zijbalk zelf in deze browser in- of uitklapt.",
       "mode": { "system": "Systeem", "light": "Licht", "dark": "Donker" },
       "density": { "roomy": "Ruim", "standard": "Standaard", "compact": "Compact" },
       "labels": { "sans": "Sans", "mono": "Mono" },
@@ -80,7 +80,7 @@
       "savedTeam": "Het standaardthema van het team is bewaard",
       "resetDone": "Je eigen thema is verwijderd",
       "saveFailed": "Het thema kon niet worden bewaard",
-      "contrastNote": "Bij het bewaren wordt gecontroleerd of tekst en knoppen leesbaar blijven (4.5:1) in licht en donker."
+      "contrastNote": "Bij het bewaren wordt gecontroleerd of tekst en knoppen leesbaar blijven (4,5:1) in licht en donker."
     },
     "account": {
       "title": "Mijn profiel",

@@ -23,6 +23,9 @@ test('picks a preset, shows it at once, and keeps it once saved for you', async 
   await page.getByRole('radio', { name: /Console/ }).check({ force: true })
   await expect(html).toHaveAttribute('data-density', 'compact')
   await expect(html).toHaveAttribute('data-labels', 'mono')
+  // Mono labels are for form fields' labels: buttons keep their own text.
+  await expect(page.getByRole('button', { name: 'Save for me' })).toHaveCSS('text-transform', 'none')
+  await expect(page.getByText('Accent colour', { exact: true })).toHaveCSS('text-transform', 'uppercase')
 
   // Leaving without saving puts the saved theme back.
   await page.goto('/settings-home')
@@ -50,7 +53,9 @@ test('names the failing pair next to the accent when a colour is too faint', asy
   const { context, page } = await memberPage(browser, request, 'editor')
   await page.goto('/appearance')
   await page.getByLabel('Accent colour').fill('#f5f5a0')
-  await expect(page.getByText(/Too little contrast: accent on the page \(light\)/)).toBeVisible()
+  await expect(page.getByTestId('appearance-error')).toHaveText(/Too little contrast: accent on the page/)
+  await expect(page.getByTestId('appearance-error')).toHaveAttribute('aria-live', 'polite')
+  await expect(page.getByRole('status').filter({ hasText: 'Too little contrast' })).toHaveCount(1)
   // The server refuses it too, with the same pair on the same field.
   await page.getByRole('button', { name: 'Save for me' }).click()
   await expect(page.getByLabel('Accent colour')).toHaveAttribute('aria-describedby', /.+/)
@@ -68,4 +73,28 @@ test('offers the team default only to those who may change settings', async ({ b
   await admin.goto('/appearance')
   await expect(admin.getByRole('button', { name: 'Make it the team\'s default' })).toBeVisible()
   await expectAccessible(admin)
+})
+
+test('the Rail theme collapses the sidebar until the member chooses, and then their choice stays', async ({ browser, request }) => {
+  const { context, page } = await memberPage(browser, request, 'editor')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/appearance')
+  const sidebar = page.locator('#dashboard-sidebar-default')
+  await expect(sidebar).toHaveAttribute('data-collapsed', 'false')
+  await page.getByRole('radio', { name: /Rail/ }).check({ force: true })
+  await page.getByRole('button', { name: 'Save for me' }).click()
+  await expect(page.getByText('Your theme is saved').first()).toBeVisible()
+
+  // The next start collapses it; the theme's choice is not the member's own.
+  await page.reload()
+  await expect(sidebar).toHaveAttribute('data-collapsed', 'true')
+  await page.reload()
+  await expect(sidebar).toHaveAttribute('data-collapsed', 'true')
+
+  // Their own toggle wins from then on.
+  await page.getByTestId('sidebar-collapse').click()
+  await expect(sidebar).toHaveAttribute('data-collapsed', 'false')
+  await page.reload()
+  await expect(sidebar).toHaveAttribute('data-collapsed', 'false')
+  await context.close()
 })
