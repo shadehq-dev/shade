@@ -1,5 +1,6 @@
 import { openBreakerIn } from '../../../kernel/breaker.ts'
 import { count, desc, eq } from 'drizzle-orm'
+import { PgTransaction } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
 import { afterCommit, pluginOfContext, systemContext, type ServiceContext } from '../../../kernel/context.ts'
@@ -202,6 +203,8 @@ export interface SendEmailOptions {
 const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation', 'password-reset', 'email-change', 'accounts', 'backups', 'plugins'])
 
 export async function deliverEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}, bulk?: BulkDelivery): Promise<SendEmailResult> {
+  // Mail leaves at once and cannot be called back: sent from inside a transaction that then rolls back, it would go out for a change that never happened.
+  if (ctx.db instanceof PgTransaction) throw new Error('Email is sent outside a transaction: send it from afterCommit, or after the transaction')
   const plugin = await assertMaySend(ctx, options)
   const source = plugin ?? options.source
   if (!source) throw new Error('Core\'s own email names its source')

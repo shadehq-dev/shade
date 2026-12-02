@@ -39,6 +39,11 @@ async function indexTar(path: string): Promise<Map<string, Entry>> {
   }
 }
 
+async function* rangeOf(path: string, entry: Entry): AsyncIterable<Uint8Array> {
+  if (!entry.size) return
+  for await (const chunk of createReadStream(path, { start: entry.offset, end: entry.offset + entry.size - 1 })) yield chunk as Uint8Array
+}
+
 async function readEntry(path: string, entry: Entry): Promise<Uint8Array> {
   const file = await open(path, 'r')
   try {
@@ -61,7 +66,8 @@ export async function tarFileSource(path: string): Promise<ContentImportSource> 
   return {
     paths: [...entries.keys()],
     size: name => entryOf(name).size,
-    read: name => readEntry(path, entryOf(name))
+    read: name => readEntry(path, entryOf(name)),
+    stream: name => rangeOf(path, entryOf(name))
   }
 }
 
@@ -72,10 +78,6 @@ const readOnly = () => {
 /** The `.tar` at `path` as a backup target that only reads. */
 export async function tarFileTarget(path: string): Promise<BackupTarget> {
   const entries = await indexTar(path)
-  async function* range(entry: Entry): AsyncIterable<Uint8Array> {
-    if (!entry.size) return
-    for await (const chunk of createReadStream(path, { start: entry.offset, end: entry.offset + entry.size - 1 })) yield chunk as Uint8Array
-  }
   return {
     put: readOnly,
     delete: readOnly,
@@ -85,7 +87,7 @@ export async function tarFileTarget(path: string): Promise<BackupTarget> {
     },
     async getStream(key) {
       const entry = entries.get(key)
-      return entry ? range(entry) : null
+      return entry ? rangeOf(path, entry) : null
     },
     async list(prefix) {
       return [...entries].filter(([key]) => key.startsWith(prefix)).map(([key, entry]) => ({ key, size: entry.size, lastModified: new Date(0) }))
