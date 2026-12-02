@@ -310,7 +310,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
         { label: t('contentDelivery.frontends.title'), icon: 'i-lucide-monitor-smartphone', to: '/settings#frontends' },
         { label: t('retention.title'), icon: 'i-lucide-calendar-clock', to: '/settings#retention' },
         ...(input.can('errors.read') ? [{ label: t('errors.alerts.settings.title'), icon: 'i-lucide-bell', to: '/settings#security-alerts' }] : []),
-        ...(input.can('features.manage') ? [{ label: t('settings.modules.title'), icon: 'i-lucide-toggle-right', to: '/settings#modules' }] : []),
+        ...(input.can('modules.manage') ? [{ label: t('settings.modules.title'), icon: 'i-lucide-toggle-right', to: '/settings#modules' }] : []),
         ...(input.can('maintenance.manage') ? [{ label: t('settings.maintenance.title'), icon: 'i-lucide-construction', to: '/settings#maintenance' }] : []),
         { label: t('limits.title'), icon: 'i-lucide-gauge', to: '/settings#usage' }
       ]

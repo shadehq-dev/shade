@@ -51,7 +51,7 @@ export function isSwitchableModule(name: string): boolean {
   return !!module && !module.always && module.switch === true
 }
 
-/** Sets the features that are off and those that are paused. No names resets it: nothing is off (as tests do between runs). */
+/** Sets the modules that are off and those that are paused. No names resets it: nothing is off (as tests do between runs). */
 export function setModuleSwitch(offNames: Iterable<string>, pausedNames: Iterable<string> = []): void {
   off = new Set(offNames)
   paused = new Set(pausedNames)
@@ -88,4 +88,22 @@ export function assertModuleOn(name: string): void {
   const state = moduleState(name)
   if (state === 'paused') throw serviceUnavailable({ key: 'settings.errors.modulePaused', params: { module: name } }, `The ${name} module is paused after repeated failures; try again later`)
   if (state === 'off') throw notFound({ key: 'settings.errors.moduleOff', params: { module: name } }, `The ${name} module is switched off`)
+}
+
+/** The module a part belongs to, by the part's folder name (`presence` is a part of `content`); nothing for a name that is no part. */
+export function moduleOfPart(part: string): string | undefined {
+  for (const module of manifests.values()) if (module.parts.includes(part)) return module.name
+  return undefined
+}
+
+/** `isModuleOn` for the part a schedule, queue, listener or capability names: on while its module is on. A name that is no part is on. */
+export function isPartOn(part: string): boolean {
+  const module = moduleOfPart(part)
+  return module === undefined || isModuleOn(module)
+}
+
+/** `assertModuleOn` for the part a capability names. */
+export function assertPartOn(part: string): void {
+  const module = moduleOfPart(part)
+  if (module !== undefined) assertModuleOn(module)
 }

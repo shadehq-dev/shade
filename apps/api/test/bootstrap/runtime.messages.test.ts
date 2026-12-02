@@ -177,7 +177,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     expect(isModuleOn('webhooks')).toBe(true)
     const { ctx, held, send } = holdingMessages(adminOn(a))
     await setModule(ctx, 'webhooks', { enabled: false })
-    expect(held).toContainEqual(['features', { kind: 'disabled' }])
+    expect(held).toContainEqual(['modules', { kind: 'disabled' }])
     // As if B still had the switch from before.
     setModuleSwitch([])
     expect(isModuleOn('webhooks')).toBe(true)

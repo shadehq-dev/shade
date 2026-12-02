@@ -29,7 +29,7 @@ for plugin authors.
   processed and total, the failed tries of the batch under way with the last error, and when it started and finished.
 - **Settings** (`server/manage.ts`): `listDataMigrations`, `pauseDataMigration` (takes back the waiting batch), `resumeDataMigration`
   and `retryDataMigration` (which marks the batch that gave up `retried`, so the feature's health no longer counts it),
-  `features.manage`, audited as `data-migrations.<verb>`; the API's `GET /api/data-migrations` and
+  `modules.manage`, audited as `data-migrations.<verb>`; the API's `GET /api/data-migrations` and
   `POST /api/data-migrations/:id/{pause,resume,retry}` (`apps/api/src/http/controllers/data-migrations.ts`); the card
   `admin/components/DataMigrationsCard.vue`, which looks again every 2 seconds while a task is pending or running.
 - **Uninstalling a plugin** forgets its tasks' rows (`registerPluginOwnedData`, key `data-migrations`).

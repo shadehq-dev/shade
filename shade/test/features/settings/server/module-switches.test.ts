@@ -38,7 +38,7 @@ describe('switching switchable modules', () => {
     messages
   })
   const auditOf = () => test.db.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })
-    .from(tables.auditLog).where(eq(tables.auditLog.targetType, 'feature'))
+    .from(tables.auditLog).where(eq(tables.auditLog.targetType, 'module'))
 
   it('lists the eight switchable modules, all on at first', async () => {
     const list = await listModules(context())
@@ -53,16 +53,16 @@ describe('switching switchable modules', () => {
     expect(off.find(each => each.name === 'webhooks')?.enabled).toBe(false)
     expect(isModuleOn('webhooks')).toBe(false)
     expect(offModules()).toEqual(['webhooks'])
-    expect(published).toEqual([['features', { kind: 'disabled' }]])
+    expect(published).toEqual([['modules', { kind: 'disabled' }]])
     expect(await listOffModules(ctx)).toEqual(['webhooks'])
     expect(await test.db.select().from(tables.moduleSwitches)).toMatchObject([{ name: 'webhooks', enabled: false }])
 
     await setModule(ctx, 'webhooks', { enabled: true })
     expect(isModuleOn('webhooks')).toBe(true)
-    expect(published.at(-1)).toEqual(['features', { kind: 'enabled' }])
+    expect(published.at(-1)).toEqual(['modules', { kind: 'enabled' }])
     expect(await auditOf()).toEqual([
-      { action: 'features.disable', targetType: 'feature', targetId: 'webhooks' },
-      { action: 'features.enable', targetType: 'feature', targetId: 'webhooks' }
+      { action: 'modules.disable', targetType: 'module', targetId: 'webhooks' },
+      { action: 'modules.enable', targetType: 'module', targetId: 'webhooks' }
     ])
   })
 
@@ -120,16 +120,16 @@ describe('switching switchable modules', () => {
     const reason = [{ kind: 'errors' as const, count: 12 }]
     const system = () => systemContext(context(), 'features.health')
 
-    it('pauses an switchable module as the system: stored with why, audited, announced and followed by every container', async () => {
+    it('pauses a switchable module as the system: stored with why, audited, announced and followed by every container', async () => {
       expect(await pauseModule(system(), 'webhooks', reason)).toBe(true)
       expect(moduleState('webhooks')).toBe('paused')
       expect(pausedModules()).toEqual(['webhooks'])
-      expect(published).toEqual([['features', { kind: 'paused' }]])
+      expect(published).toEqual([['modules', { kind: 'paused' }]])
       expect(await test.db.select().from(tables.moduleSwitches)).toMatchObject([{ name: 'webhooks', enabled: true, pausedReason: reason }])
       const listed = (await listModules(context())).find(each => each.name === 'webhooks')
       expect(listed).toMatchObject({ enabled: true, state: 'paused', pausedReason: reason })
       expect(listed?.pausedAt).toEqual(expect.any(String))
-      expect(await auditOf()).toEqual([{ action: 'features.pause', targetType: 'feature', targetId: 'webhooks' }])
+      expect(await auditOf()).toEqual([{ action: 'modules.pause', targetType: 'module', targetId: 'webhooks' }])
       // The admin keeps the screens of a paused module (it only hides those that are off).
       expect(await listOffModules(context())).toEqual([])
       // Another container reads it from Postgres.
@@ -146,7 +146,7 @@ describe('switching switchable modules', () => {
       expect(await pauseModule(system(), 'entries', reason)).toBe(false)
       await expect(pauseModule(context(), 'realtime', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(pauseModule(context('editor'), 'realtime', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      expect((await auditOf()).filter(entry => entry.action === 'features.pause')).toHaveLength(1)
+      expect((await auditOf()).filter(entry => entry.action === 'modules.pause')).toHaveLength(1)
       expect(published.filter(([, message]) => message.kind === 'paused')).toHaveLength(1)
     })
 
@@ -159,8 +159,8 @@ describe('switching switchable modules', () => {
       const [row] = await test.db.select().from(tables.moduleSwitches)
       expect(row).toMatchObject({ name: 'webhooks', pausedAt: null, pausedReason: null })
       expect(row!.resumedAt!.getTime()).toBeGreaterThanOrEqual(before - 1000)
-      expect(published.at(-1)).toEqual(['features', { kind: 'resumed' }])
-      expect((await auditOf()).at(-1)).toEqual({ action: 'features.resume', targetType: 'feature', targetId: 'webhooks' })
+      expect(published.at(-1)).toEqual(['modules', { kind: 'resumed' }])
+      expect((await auditOf()).at(-1)).toEqual({ action: 'modules.resume', targetType: 'module', targetId: 'webhooks' })
     })
 
     it('says nothing when it is not paused, and refuses a module that cannot be paused, an unknown one and anyone but an admin', async () => {

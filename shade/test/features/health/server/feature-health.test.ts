@@ -20,7 +20,7 @@ import { resumeModule, setModule } from '../../../../features/settings/server/mo
 
 /*
  * The fault boundary per feature (decision 0003, point 20.6): a feature's schedules, queued jobs and errors are counted as a
- * plugin's are; an switchable module that keeps failing is paused (stored, audited, announced), a required one is only
+ * plugin's are; a switchable module that keeps failing is paused (stored, audited, announced), a required one is only
  * reported; an admin resumes it, and what failed before is not counted against it again.
  */
 describe('feature health (decision 0003 point 20.6)', () => {
@@ -75,7 +75,7 @@ describe('feature health (decision 0003 point 20.6)', () => {
   }
   const healthOf = async (feature: string, now = new Date()) => (await listFeatureHealth(context(), schedules, now)).find(row => row.feature === feature)!
   const stored = (feature: string) => test.db.select().from(tables.moduleSwitches).where(eq(tables.moduleSwitches.name, feature))
-  const auditActions = async () => (await test.db.select({ action: tables.auditLog.action }).from(tables.auditLog).where(eq(tables.auditLog.targetType, 'feature'))).map(row => row.action)
+  const auditActions = async () => (await test.db.select({ action: tables.auditLog.action }).from(tables.auditLog).where(eq(tables.auditLog.targetType, 'module'))).map(row => row.action)
 
   it('lists every feature with its state, healthy while nothing fails, for those who may read the plugins\' health', async () => {
     const list = await listFeatureHealth(context(), schedules)
@@ -88,7 +88,7 @@ describe('feature health (decision 0003 point 20.6)', () => {
     await expect(listFeatureHealth(context(null), schedules)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
-  it('pauses an switchable module at 10 errors in the hour, not at 9: stored, audited, announced, alerted', async () => {
+  it('pauses a switchable module at 10 errors in the hour, not at 9: stored, audited, announced, alerted', async () => {
     await fail('webhooks', PLUGIN_ERRORS_UNHEALTHY - 1)
     expect(await runFeatureHealth(host())).toEqual([])
     expect(moduleState('webhooks')).toBe('on')
@@ -98,8 +98,8 @@ describe('feature health (decision 0003 point 20.6)', () => {
     expect(await runFeatureHealth(host())).toEqual(['webhooks'])
     expect(moduleState('webhooks')).toBe('paused')
     expect(await stored('webhooks')).toMatchObject([{ enabled: true, pausedReason: [{ kind: 'errors', count: PLUGIN_ERRORS_UNHEALTHY }] }])
-    expect(await auditActions()).toEqual(['features.pause'])
-    expect(published).toEqual([['features', { kind: 'paused' }]])
+    expect(await auditActions()).toEqual(['modules.pause'])
+    expect(published).toEqual([['modules', { kind: 'paused' }]])
     const [alert] = (await listAlerts(context())).filter(row => row.rule === 'feature-health')
     expect(alert!.items[0]).toContain('The webhooks feature was paused: 10 errors in its tasks and jobs in the last two hours')
     expect(await healthOf('webhooks')).toMatchObject({ state: 'paused', healthy: false, pausedReason: [{ kind: 'errors', count: PLUGIN_ERRORS_UNHEALTHY }] })
@@ -127,7 +127,7 @@ describe('feature health (decision 0003 point 20.6)', () => {
     const later = new Date(Date.now() + 3 * 3_600_000)
     await runFeatureHealth(host(), later)
     expect(moduleState('webhooks')).toBe('paused')
-    expect(await auditActions()).toEqual(['features.pause'])
+    expect(await auditActions()).toEqual(['modules.pause'])
     expect(published).toHaveLength(1)
     expect((await listAlerts(context())).filter(row => row.rule === 'feature-health')).toHaveLength(1)
   })
@@ -138,7 +138,7 @@ describe('feature health (decision 0003 point 20.6)', () => {
     await runFeatureHealth(host())
     await resumeModule(context(), 'webhooks')
     expect(moduleState('webhooks')).toBe('on')
-    expect(await auditActions()).toEqual(['features.pause', 'features.resume'])
+    expect(await auditActions()).toEqual(['modules.pause', 'modules.resume'])
     // Still in the log, still the last run, but before the resume.
     expect(await healthOf('webhooks')).toMatchObject({ healthy: true, measured: { errors: 0 } })
     expect(await runFeatureHealth(host())).toEqual([])

@@ -30,7 +30,7 @@ import { FAILED_JOBS_WINDOW_MS, HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTH
  *
  * Who pauses: the worker's round (`featureHealthSchedule`, every 5 minutes, one worker per due time on the scheduler's
  * lease), as the system; `pauseModule` takes the advisory lock and does nothing twice, so two workers could not pause it
- * twice either. An switchable module with a problem is paused and stays paused (no flapping) until an admin resumes it. A
+ * twice either. A switchable module with a problem is paused and stays paused (no flapping) until an admin resumes it. A
  * required feature is never paused: it is listed with its problems, and the `feature-health` alert names it after 10
  * minutes, once per stretch, as a plugin's is.
  */

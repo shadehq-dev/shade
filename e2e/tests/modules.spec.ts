@@ -20,6 +20,7 @@ test('switches webhooks off and on from the Settings screen: the screen goes, /a
     await page.goto('/settings')
     await expect(entry).toBeVisible()
     await page.goto('/settings#modules')
+    await expect(page.locator('#modules')).toBeAttached()
     const card = page.getByTestId('module-switches')
     await expect(card.getByRole('switch')).toHaveCount(6)
     await expectAccessible(page)
@@ -56,21 +57,21 @@ test('switches webhooks off and on from the Settings screen: the screen goes, /a
     await page.goto('/webhooks')
     await expect(page.getByText(`Switch ${stamp}`).first()).toBeVisible()
   } finally {
-    await page.request.put('/api/settings/features/webhooks', { data: { enabled: true } })
+    await page.request.put('/api/settings/modules/webhooks', { data: { enabled: true } })
     await page.request.delete(`/api/webhooks/${endpoint.id}`)
   }
 })
 
 test('refuses to switch off a module SHADE needs, and keeps the audit of a switch', async ({ page }) => {
-  const refused = await page.request.put('/api/settings/features/audit', { data: { enabled: false } })
+  const refused = await page.request.put('/api/settings/modules/audit', { data: { enabled: false } })
   expect(refused.status()).toBe(422)
-  expect((await page.request.put('/api/settings/features/nothing', { data: { enabled: false } })).status()).toBe(404)
+  expect((await page.request.put('/api/settings/modules/nothing', { data: { enabled: false } })).status()).toBe(404)
   try {
-    expect((await page.request.put('/api/settings/features/realtime', { data: { enabled: false } })).ok()).toBe(true)
-    const audit = await (await page.request.get('/api/audit?action=features.disable')).json() as { items: { action: string, targetId: string }[] }
-    expect(audit.items.some(entry => entry.action === 'features.disable' && entry.targetId === 'realtime')).toBe(true)
+    expect((await page.request.put('/api/settings/modules/realtime', { data: { enabled: false } })).ok()).toBe(true)
+    const audit = await (await page.request.get('/api/audit?action=modules.disable')).json() as { items: { action: string, targetId: string }[] }
+    expect(audit.items.some(entry => entry.action === 'modules.disable' && entry.targetId === 'realtime')).toBe(true)
   } finally {
-    await page.request.put('/api/settings/features/realtime', { data: { enabled: true } })
+    await page.request.put('/api/settings/modules/realtime', { data: { enabled: true } })
   }
 })
 
@@ -117,11 +118,11 @@ test('shows a paused module with its reason and Resume on the Settings card, and
 
     const resumed = await (await page.request.get('/api/features/health')).json() as { feature: string, state: string }[]
     expect(resumed.find(row => row.feature === 'webhooks')?.state).toBe('on')
-    const audit = await (await page.request.get('/api/audit?action=features.resume')).json() as { items: { action: string, targetId: string }[] }
-    expect(audit.items.some(entry => entry.action === 'features.resume' && entry.targetId === 'webhooks')).toBe(true)
+    const audit = await (await page.request.get('/api/audit?action=modules.resume')).json() as { items: { action: string, targetId: string }[] }
+    expect(audit.items.some(entry => entry.action === 'modules.resume' && entry.targetId === 'webhooks')).toBe(true)
     // Resuming what is not paused changes nothing.
-    expect((await page.request.post('/api/settings/features/webhooks/resume')).ok()).toBe(true)
-    expect((await page.request.post('/api/settings/features/audit/resume')).status()).toBe(422)
+    expect((await page.request.post('/api/settings/modules/webhooks/resume')).ok()).toBe(true)
+    expect((await page.request.post('/api/settings/modules/audit/resume')).status()).toBe(422)
   } finally {
     await onDatabase(sql => sql.unsafe('update module_switches set paused_at = null, paused_reason = null where name = \'webhooks\''))
   }

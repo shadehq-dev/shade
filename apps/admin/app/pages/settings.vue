@@ -330,11 +330,11 @@ async function reloadCard(card: Card) {
         <!-- The whole instance as one readable .tar, beside the backup (decision 0007 point 11); admins only. -->
         <InstanceExportCard v-if="can('instance.export')" id="export" class="scroll-mt-4" />
         <!-- Saved on its own: which switchable modules are on (decision 0003 point 20.5); admins only. -->
-        <ModuleSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
+        <ModuleSwitches v-if="can('modules.manage')" id="modules" class="scroll-mt-4" />
         <!-- Building the search index again (decision 0008 point 12.4); admins only, while search is on. -->
         <SearchIndexCard v-if="can('settings.update') && !offModules.includes('search')" id="search-index" class="scroll-mt-4" />
         <!-- The background data migrations, with Pause, Resume and Retry (decision 0004 point 6.1); admins only. -->
-        <DataMigrationsCard v-if="can('features.manage')" id="data-migrations" class="scroll-mt-4" />
+        <DataMigrationsCard v-if="can('modules.manage')" id="data-migrations" class="scroll-mt-4" />
         <!-- The update preview from a release file and the update history (decision 0004 point 6); admins only. -->
         <UpdatesCard v-if="can('upgrades.read')" id="updates" class="scroll-mt-4" />
         <!-- Saved on its own: maintenance mode (decision 0004 point 14); admins only. -->

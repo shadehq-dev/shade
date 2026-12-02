@@ -5,7 +5,7 @@ import type { DataMigrationState, DataMigrationView } from '../../shared'
  * Settings card: the background data migrations (decision 0004 point 6.1), the work on stored data a release or a plugin
  * needs done once, which the worker runs a batch at a time. Each task's state, how far it got and its last error, with
  * Pause and Resume, and Retry for a failed one (POST /api/data-migrations/:id/<verb>, audited). Admins only
- * (`features.manage`). Looks again every 2 seconds while a task is pending or running.
+ * (`modules.manage`). Looks again every 2 seconds while a task is pending or running.
  */
 const { t } = useI18n()
 const toast = useToast()

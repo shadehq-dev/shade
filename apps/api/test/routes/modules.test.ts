@@ -5,7 +5,7 @@ import type { AppEnv } from '../../src/http/env.ts'
 import { onError } from '../../src/http/errors.ts'
 import { moduleOn } from '../../src/http/middleware/modules.ts'
 
-/* The routes of an switchable module answer 404 while an admin has it switched off (decision 0003 point 20.5). */
+/* The routes of a switchable module answer 404 while an admin has it switched off (decision 0003 point 20.5). */
 describe('moduleOn', () => {
   afterEach(() => setModuleSwitch([]))
 

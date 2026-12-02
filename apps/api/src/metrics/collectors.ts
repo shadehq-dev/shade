@@ -1,6 +1,6 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { countErrorGroupsOpenedSince, listPluginHealth, metrics, usageForMetrics, queueBacklog, queueNames, systemContext, type MetricsRegistry } from '@shadestack/core/services'
-import { moduleState, installedPlugins, knownParts } from '@shadestack/core/plugins'
+import { moduleOfPart, moduleState, installedPlugins, knownParts } from '@shadestack/core/plugins'
 import { baseContext } from '../http/context.ts'
 import type { Runtime } from '../bootstrap/runtime.ts'
 
@@ -148,7 +148,7 @@ export function registerCollectors(runtime: Runtime, registry: MetricsRegistry =
         gauges: [featureStates],
         collect: async (set) => {
           for (const feature of knownParts()) {
-            for (const state of ['on', 'off', 'paused'] as const) set(featureStates, { feature, state }, moduleState(feature) === state ? 1 : 0)
+            for (const state of ['on', 'off', 'paused'] as const) set(featureStates, { feature, state }, moduleState(moduleOfPart(feature) ?? feature) === state ? 1 : 0)
           }
         }
       }),

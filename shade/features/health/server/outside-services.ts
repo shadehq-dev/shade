@@ -29,12 +29,12 @@ export async function listOutsideServices(ctx: ServiceContext): Promise<OutsideS
 
 /**
  * "Try now": the breaker goes half-open, so the next call to the service is its probe (decision 0018 point 13.10).
- * Permission: `features.manage`, as resuming a feature. NOT_FOUND for a breaker that is not open (it closed meanwhile).
+ * Permission: `modules.manage`, as resuming a feature. NOT_FOUND for a breaker that is not open (it closed meanwhile).
  * Audited as `breakers.reset`, and announced, so every container asks the shared breaker again at its next call to the
  * service. Returns the list as it is now.
  */
 export async function retryOutsideService(ctx: ServiceContext, input: RetryOutsideServiceInput): Promise<OutsideService[]> {
-  assertCan(ctx.actor, 'features.manage')
+  assertCan(ctx.actor, 'modules.manage')
   const { key } = parseInput(RetryOutsideServiceInput, input)
   const breaker = (await listBreakers()).find(found => found.key === key)
   if (!breaker || !await resetBreaker(key)) throw notFound({ key: 'health.outsideServices.errors.notOpen' }, 'SHADE is calling that service again already')

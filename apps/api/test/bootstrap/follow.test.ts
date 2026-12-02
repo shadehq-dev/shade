@@ -96,7 +96,7 @@ describe('followChanges', () => {
 
     it('re-reads the module switch on the features channel only', async () => {
       await start()
-      await announce('features')
+      await announce('modules')
       expect(reads.refreshModuleSwitch).toHaveBeenCalledExactlyOnceWith(db)
       expect(reload).not.toHaveBeenCalled()
       expect(reads.refreshMaintenance).not.toHaveBeenCalled()
@@ -213,10 +213,10 @@ describe('followChanges', () => {
       await start()
       reads.refreshModuleSwitch.mockRejectedValueOnce(new Error('features down'))
       reads.loadCustomRoles.mockRejectedValueOnce(new Error('roles down'))
-      await announce('features')
+      await announce('modules')
       await announce('roles')
-      expect(log.lines.map(line => line.msg)).toEqual(expect.arrayContaining(['could not re-read which features are off', 'could not re-read the custom roles']))
-      await announce('features')
+      expect(log.lines.map(line => line.msg)).toEqual(expect.arrayContaining(['could not re-read which modules are off', 'could not re-read the custom roles']))
+      await announce('modules')
       expect(reads.refreshModuleSwitch).toHaveBeenCalledTimes(2)
     } finally {
       log.restore()
@@ -227,7 +227,7 @@ describe('followChanges', () => {
     await start()
     await Promise.all(followers.map(follower => follower.stop()))
     await announce('plugins')
-    await announce('features')
+    await announce('modules')
     ports.reconnect()
     await clock.advance(SAFETY_REREAD_MS * 2)
     for (const mock of everything()) expect(mock).not.toHaveBeenCalled()

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
@@ -43,6 +43,45 @@ describe('SHADE’s architecture', () => {
   it('puts every part in one module, and lets an always-on module need a switched one only where the map lists the pair', () => {
     const found = moduleFindings(graph, fileReader(SHADE_ROOT))
     expect(found, `Fix shade/${MODULE_LIST}, the part's feature.ts or ALWAYS_NEEDS_SWITCHED in scripts/architecture/map.ts:\n${list(found)}`).toEqual([])
+  })
+
+  // `isModuleOn('x')`, `assertModuleOn('x')` and `moduleOn('x')` take a module's name: one that is no switchable module
+  // is never off, so the gate would do nothing.
+  it('gates only on modules that have a switch', () => {
+    const modules = parseModules(readFileSync(new URL(`../../../shade/${MODULE_LIST}`, import.meta.url), 'utf8'))
+    if (typeof modules === 'string') throw new Error(modules)
+    const switched = new Set(modules.filter(module => module.switch && !module.always).map(module => module.name))
+    const apiRoot = new URL('../../../apps/api/src/', import.meta.url)
+    const sources = [
+      ...graph.files.filter(file => file.endsWith('.ts')).map(file => ({ file: `shade/${file}`, text: fileReader(SHADE_ROOT)(file) })),
+      ...readdirSync(apiRoot, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.ts')).map(file => ({ file: `apps/api/src/${file.replaceAll('\\', '/')}`, text: readFileSync(new URL(file, apiRoot), 'utf8') }))
+    ]
+    const wrong: string[] = []
+    let seen = 0
+    for (const { file, text } of sources) {
+      for (const match of text.matchAll(/\b(?:isModuleOn|assertModuleOn|moduleOn)\(\s*'([^']+)'\s*\)/g)) {
+        seen++
+        if (!switched.has(match[1]!)) wrong.push(`${file}: gates on "${match[1]}", which is not a module with \`switch: true\` in ${MODULE_LIST}`)
+      }
+    }
+    expect(seen, 'the pattern found no gate: it has drifted from the code').toBeGreaterThan(5)
+    expect(wrong, 'Name a module with a switch, or give the module its switch').toEqual([])
+  })
+
+  // A capability, a schedule, a queue and a listener name the part they belong to (`feature: 'search'`); the switch finds
+  // its module through `moduleOfPart`, so a tag that is no part would never be gated.
+  it('tags schedules, queues, listeners and capabilities only with parts that exist', () => {
+    const parts = new Set(Object.keys(PARTS))
+    const wrong: string[] = []
+    let seen = 0
+    for (const file of graph.files.filter(name => name.endsWith('.ts'))) {
+      for (const match of fileReader(SHADE_ROOT)(file).matchAll(/\bfeature: '([^']+)'/g)) {
+        seen++
+        if (!parts.has(match[1]!)) wrong.push(`shade/${file}: tags "${match[1]}", which is no part`)
+      }
+    }
+    expect(seen, 'the pattern found no tag: it has drifted from the code').toBeGreaterThan(5)
+    expect(wrong, 'Use a part\'s folder name').toEqual([])
   })
 
   // The list of always-on modules needing switched ones only shrinks (decision 0019 point 3): any change to it, an

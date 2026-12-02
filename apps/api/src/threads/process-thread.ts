@@ -135,7 +135,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     // `features` messages, and the 60-second safety re-read), so hooks fired here stop reaching a plugin switched off.
     switches = follow({
       messages: given.messages ?? redisPorts().messages,
-      channels: ['plugins', 'features'],
+      channels: ['plugins', 'modules'],
       reread: async () => {
         await refreshPluginSwitch(db)
         await refreshModuleSwitch(db)

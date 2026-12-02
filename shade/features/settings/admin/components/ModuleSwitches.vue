@@ -4,16 +4,16 @@ import type { ModuleInfo } from '../../shared/module-switches'
 /**
  * Settings card: which optional core modules are on (decision 0003 point 20.5). Every module is on until an admin switches
  * it off; switching off asks first (what stops, and that the data stays), each switch saves at once
- * (PUT /api/settings/features/:name, audited) and the admin hides the screens of a module that is off. Admins only
- * (`features.manage`). A module SHADE paused after repeated failures (point 6) shows why, with a Resume button that asks
- * first (POST /api/settings/features/:name/resume, audited).
+ * (PUT /api/settings/modules/:name, audited) and the admin hides the screens of a module that is off. Admins only
+ * (`modules.manage`). A module SHADE paused after repeated failures (point 6) shows why, with a Resume button that asks
+ * first (POST /api/settings/modules/:name/resume, audited).
  */
 const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 const moduleSwitch = useModuleSwitch()
 
-const { data, refresh } = await useFetch<ModuleInfo[]>('/api/settings/features', { default: () => [] })
+const { data, refresh } = await useFetch<ModuleInfo[]>('/api/settings/modules', { default: () => [] })
 const saving = ref<string | null>(null)
 
 async function resume(item: ModuleInfo) {
@@ -26,7 +26,7 @@ async function resume(item: ModuleInfo) {
   if (!sure) return
   saving.value = item.name
   try {
-    data.value = await $fetch<ModuleInfo[]>(`/api/settings/features/${item.name}/resume`, { method: 'POST' })
+    data.value = await $fetch<ModuleInfo[]>(`/api/settings/modules/${item.name}/resume`, { method: 'POST' })
     toast.add({ title: t('settings.modules.resumed', { module: title }), color: 'success' })
   } catch (error) {
     toast.add({ title: t('settings.modules.resumeFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -56,7 +56,7 @@ async function toggle(item: ModuleInfo, on: boolean) {
   }
   saving.value = item.name
   try {
-    data.value = await $fetch<ModuleInfo[]>(`/api/settings/features/${item.name}`, { method: 'PUT', body: { enabled: on } })
+    data.value = await $fetch<ModuleInfo[]>(`/api/settings/modules/${item.name}`, { method: 'PUT', body: { enabled: on } })
     // The sidebar and the screens of the module follow at once.
     moduleSwitch.set(data.value.filter(each => each.state === 'off').map(each => each.name))
     toast.add({ title: t(on ? 'settings.modules.switchedOn' : 'settings.modules.switchedOff', { module: title }), color: 'success' })

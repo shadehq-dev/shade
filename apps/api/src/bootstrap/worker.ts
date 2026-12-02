@@ -152,7 +152,7 @@ function healthChecksSchedule(runtime: Runtime): BackgroundSchedule {
 }
 
 /**
- * The core features' health round (decision 0003 point 20.6): pauses an switchable module that keeps failing and raises the
+ * The core features' health round (decision 0003 point 20.6): pauses a switchable module that keeps failing and raises the
  * `feature-health` alert, as the system, counting the schedules tagged with a feature among `schedules`.
  */
 function featuresHealthSchedule(runtime: Runtime, schedules: readonly BackgroundSchedule[]): BackgroundSchedule {

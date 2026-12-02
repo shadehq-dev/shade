@@ -151,9 +151,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .patch('/settings', settings.update)
     .put('/settings/appearance', settings.saveTeamAppearance)
     .get('/settings/usage', settings.usage)
-    .get('/settings/features', settings.features)
-    .put('/settings/features/:name', settings.switchModule)
-    .post('/settings/features/:name/resume', settings.resumeModule)
+    .get('/settings/modules', settings.modules)
+    .put('/settings/modules/:name', settings.switchModule)
+    .post('/settings/modules/:name/resume', settings.resumeModule)
     .get('/languages', settings.languages)
   // The places of the business (decision 0002 point 21.3): read with settings.read, changed with settings.update.
   api.group({ prefix: '/locations' }, group => group

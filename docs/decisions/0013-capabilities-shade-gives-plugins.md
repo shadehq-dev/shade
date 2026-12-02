@@ -6,7 +6,7 @@
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
 and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
 again, differently, and each copy would be a new place for a security mistake. So core offers them, and a plugin calls
-one small interface. Each is a **capability** with a **provider** in foundation; the words, and what each replaced,
+one small interface. Each is a **capability** with a **provider** in the kernel or a module; the words, and what each replaced,
 are the glossary's (shade-docs `content/1.start/3.glossary.md`). Some of old 0012's services left core: redirects to the
 website plugin ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md)), analytics to its official plugin and consent to
 [0017](0017-privacy-and-the-european-market.md), site search to Pagefind in a frontend's build

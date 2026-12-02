@@ -1,6 +1,6 @@
 import { openBreakerIn } from '../breaker.ts'
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
-import { isModuleOn } from '../module-switch.ts'
+import { isPartOn } from '../module-switch.ts'
 import { isMaintenanceOn } from '../maintenance.ts'
 import { BACKOFF_JITTER, backoffDelay } from '../backoff.ts'
 import { metrics } from '../metrics.ts'
@@ -194,7 +194,7 @@ export class QueueConsumer {
       const free = state.queue.concurrency - state.running.size
       // A queue of a feature that is off waits (decision 0003 point 20.5), and every queue in maintenance (decision 0004 point 14
       // point 8): its jobs stay where they are.
-      const paused = isMaintenanceOn() || (!!state.queue.feature && !isModuleOn(state.queue.feature))
+      const paused = isMaintenanceOn() || (!!state.queue.feature && !isPartOn(state.queue.feature))
       if (free > 0 && !paused && (await state.queue.claimsHere?.() ?? true)) {
         const jobs = await this.#options.queue.claim(name, this.#options.consumer, { max: free, visibilityMs: QUEUE_VISIBILITY_MS })
         full = jobs.length === free

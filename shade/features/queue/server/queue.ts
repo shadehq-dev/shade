@@ -5,7 +5,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../../../kernel/log-context.ts'
 import { currentTraceParent, span } from '../../../kernel/trace.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
-import { isModuleOn } from '../../../kernel/module-switch.ts'
+import { isPartOn } from '../../../kernel/module-switch.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { QueueHandBack, type ConsumedQueue, type QueueSettings } from '../../../kernel/queue/consumer.ts'
@@ -64,7 +64,7 @@ export interface QueueDefinition<T> extends QueueSettings {
 
 /** Whether a queue's jobs may go now: its feature and its plugin, if it has one, are on. */
 const mayRun = (definition: { feature?: string | undefined, plugin?: string | undefined }) =>
-  (!definition.feature || isModuleOn(definition.feature)) && (!definition.plugin || isPluginOn(definition.plugin))
+  (!definition.feature || isPartOn(definition.feature)) && (!definition.plugin || isPluginOn(definition.plugin))
 
 const queues = createRegistry<QueueDefinition<never>>('queue', 'refuse')
 

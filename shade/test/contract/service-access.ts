@@ -624,7 +624,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   relayOutbox: internal(`${CORE_WORK}: the worker's relay sends the outbox's jobs to the queue (decision 0013 point 15)`),
   featureErrorHours: internal('the errors of the schedules and jobs of each feature, for their measured health, read by the health service after its own check (decision 0003 point 20.6)'),
   featureHealthSchedule: internal(`${CORE_WORK}: the features' health round as a schedule on the worker (decision 0003 point 20.6)`),
-  runFeatureHealth: internal(`${CORE_WORK}: pauses an switchable module that keeps failing as the system and raises the alert (decision 0003 point 20.6)`),
+  runFeatureHealth: internal(`${CORE_WORK}: pauses a switchable module that keeps failing as the system and raises the alert (decision 0003 point 20.6)`),
   runHealthChecks: internal(`${CORE_WORK}: calls each plugin's own health check as the plugin's own actor, and raises the alert as the system (decision 0013 point 19)`),
   sandboxCall: internal('the sandbox bridge, authenticated by its per-start secret; each method checks the plugin\'s consented capabilities, and content is read as the most limited role'),
   settleJob: internal(`${CORE_WORK}: the worker's consumer removes a done job from the outbox (decision 0013 point 15)`),

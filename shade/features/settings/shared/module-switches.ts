@@ -11,7 +11,7 @@ export type ModuleProblem
 
 /** One switchable module and whether it is on (decision 0003, point 20.5), or paused (point 6). */
 export interface ModuleInfo {
-  /** The feature's folder name: `payments`, `data`, `webhooks`, `live`, `notify`, `files`. */
+  /** The module's name: `data`, `files`, `notify`, `realtime`, `search` or `webhooks`. */
   name: string
   /** False when an admin switched it off. A paused feature is still enabled. */
   enabled: boolean

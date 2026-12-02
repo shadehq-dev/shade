@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import * as tables from '../../../../exports/tables-all.ts'
-import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
+import { defineModule } from '../../../../kernel/module.ts'
+import { registerModules, setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../kernel/actor.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
@@ -14,6 +15,9 @@ import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
 import { cancelJob, consumedQueues, defineQueue, enqueue, enqueueMany, failedJobsOfFeature, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
 import '../../../../features/queue/server/kept-data.ts'
+
+// The parts these tests tag are the parts of switchable modules of the same name.
+registerModules([defineModule({ name: 'forms', parts: ['forms'], always: false, switch: true })])
 
 /*
  * Core's queues (decision 0013 point 15, decision 0007 point 8): a job is written with its change (the outbox), exists only when
@@ -54,7 +58,7 @@ const probe = defineQueue<{ text: string }>({
   giveUp: async (_ctx, { text }) => void seen.push(`gave up ${text}`)
 })
 
-/** A queue of an switchable module (decision 0003 point 20.5). */
+/** A queue of a switchable module (decision 0003 point 20.5). */
 const ofForms = defineQueue<{ text: string }>({
   name: 'test.of-forms',
   feature: 'forms',

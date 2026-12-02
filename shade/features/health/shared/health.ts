@@ -13,7 +13,7 @@ import type { ModuleProblem, ModuleState } from '../../settings/shared/index.ts'
 /** One core feature's health. */
 export interface FeatureHealth {
   feature: string
-  /** Only an switchable module is paused; a required one is reported. */
+  /** Only a switchable module is paused; a required one is reported. */
   optional: boolean
   /** `paused` after repeated failures, until an admin resumes it (Settings, Modules); `off` when an admin switched it off. */
   state: ModuleState

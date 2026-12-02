@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { setModuleSwitch } from '../../../kernel/module-switch.ts'
+import { defineModule } from '../../../kernel/module.ts'
+import { registerModules, setModuleSwitch } from '../../../kernel/module-switch.ts'
 import { setMaintenance } from '../../../kernel/maintenance.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { QueuedJob } from '../../../kernel/ports.ts'
 import { QUEUE_POLL_MS, QUEUE_POSTPONE_MAX_MS, QUEUE_VISIBILITY_MS, QueueConsumer, QueueHandBack, retryDelay, type ConsumedQueue } from '../../../kernel/queue/consumer.ts'
 import { OutboundFailure } from '../../../kernel/outbound-errors.ts'
+
+// The parts these tests tag are the parts of switchable modules of the same name.
+registerModules([defineModule({ name: 'forms', parts: ['forms'], always: false, switch: true })])
 
 /*
  * The queue consumer (decision 0013 point 15) on the memory queue and a test clock: jobs run and are acked, a failing

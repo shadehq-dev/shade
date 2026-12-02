@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { isModuleOn } from '../../../kernel/module-switch.ts'
+import { isPartOn } from '../../../kernel/module-switch.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import { defineQueue, unregisterQueue, type QueueDefinition } from '../../queue/server/index.ts'
 import type { EventView, ShadeEvent } from '../shared/events.ts'
@@ -166,4 +166,4 @@ export function subscribersOf(name: string): Subscription[] {
 }
 
 /** Whether a subscriber runs now: an immediate one is skipped while its feature is off (a durable one waits instead). */
-export const isHeard = (subscription: Subscription): boolean => !subscription.feature || isModuleOn(subscription.feature)
+export const isHeard = (subscription: Subscription): boolean => !subscription.feature || isPartOn(subscription.feature)

@@ -20,7 +20,7 @@ export { isPluginOn } from '../kernel/plugins/switch.ts'
 export { type BackgroundSchedule, folderProblems, installedPlugins, type LoadedPlugins, loadPlugins, matchPluginRoute, pluginContentSources, pluginMigrationSources, pluginProblems, RESERVED_NAMES, setUntrustedPlugins, threadTaskOf, untrustedSchedules } from '../kernel/plugins/loader.ts'
 export { type DevPlugin, devPluginFolders, devPluginsRefusal, loadDevPlugins, withDevPlugins } from '../kernel/plugins/dev.ts'
 // Which core features are on (decision 0003 point 20.5): the API's route guards and followers read it.
-export { assertModuleOn, moduleState, isModuleOn, knownModules, knownParts } from '../kernel/module-switch.ts'
+export { assertModuleOn, moduleState, isModuleOn, moduleOfPart, knownModules, knownParts } from '../kernel/module-switch.ts'
 export { isMaintenanceForced, isMaintenanceOn, isMaintenanceRefusal, MAINTENANCE_RETRY_AFTER_S, maintenanceRefusal, onMaintenanceChange, setMaintenanceForced } from '../kernel/maintenance.ts'
 export { readTarHeader, TAR_BLOCK } from '../kernel/tar.ts'
 export { activeMcpTools } from '../features/ai/server/index.ts'

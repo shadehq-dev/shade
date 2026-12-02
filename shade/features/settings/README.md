@@ -85,21 +85,21 @@ What switching switchable modules off, pausing and resuming them is made of (dec
 
 - **The table**: `server/module-switches.sql.ts` (`module_switches`, one row per switchable module switched off or on again,
   with its pause). A module without a row is on.
-- **Services**: `server/module-switches.ts`. `listModules` and `setModule` (`features.manage`: admins; one switch at a time on
-  an advisory lock, audited as `features.enable` and `features.disable`; switching off clears a pause, switching on
+- **Services**: `server/module-switches.ts`. `listModules` and `setModule` (`modules.manage`: admins; one switch at a time on
+  an advisory lock, audited as `modules.enable` and `modules.disable`; switching off clears a pause, switching on
   again sets `resumedAt`, so the health round counts only what fails from then on), `listOffModules`
   (any signed-in team member), `pauseModule` (the system only: the worker's health round,
-  `features/health/server/feature-health.ts`; audited as `features.pause`), `resumeModule` (admins;
-  `features.resume`), `refreshModuleSwitch` and `moduleSwitchRows`. Every change is announced on the `features`
+  `features/health/server/feature-health.ts`; audited as `modules.pause`), `resumeModule` (admins;
+  `modules.resume`), `refreshModuleSwitch` and `moduleSwitchRows`. Every change is announced on the `features`
   channel.
 - **What each container keeps**: `shade/kernel/module-switch.ts` (`setModuleSwitch`, `moduleState`, `isModuleOn`,
   `assertModuleOn`), re-read on the `features` channel and every 60 seconds (`apps/api/src/bootstrap/follow.ts`).
 - **Admin**: `admin/components/ModuleSwitches.vue` (the Settings card, `/settings#modules`, admins: a switch per
   module, asking before switching off, saying what stops and that the data stays).
-- **Who may switch**: `features.manage` is never part of a custom role, a plugin's, an automation token's or MCP's.
+- **Who may switch**: `modules.manage` is never part of a custom role, a plugin's, an automation token's or MCP's.
   VALIDATION for a module that has no switch, NOT_FOUND for an unknown name; a row for a module that has no
   switch is ignored, and asking for the state a module already has does nothing. Resuming:
-  `POST /api/settings/features/:name/resume`.
+  `POST /api/settings/modules/:name/resume`.
 - **What off does** (each gate asks `isModuleOn`):
   - routes: `moduleOn(name)` (`apps/api/src/http/middleware/modules.ts`) at the head of the module's routes
     answers NOT_FOUND (`/api/webhooks`, `/api/payments` and the provider's webhook, the content API's data sources and

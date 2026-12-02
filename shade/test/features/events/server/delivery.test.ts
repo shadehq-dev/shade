@@ -3,13 +3,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
+import { defineModule } from '../../../../kernel/module.ts'
+import { registerModules, setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { log } from '../../../../kernel/log.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { defineEvent, DELIVERY_RETRIES, emitEvent, listFailedEventDeliveries, resendFailedEventDelivery, subscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { setLimits } from '../../../../features/limits/server/index.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
+
+// The parts these tests tag are the parts of switchable modules of the same name.
+registerModules([defineModule({ name: 'search', parts: ['search'], always: false, switch: true })])
 
 /*
  * Delivery (decision 0014 point 4): a durable subscriber's delivery is a job written with the event, run after the

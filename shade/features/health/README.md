@@ -23,13 +23,13 @@ with this feature's thresholds. The module switches stay in settings (`features/
   jobs (`failedJobsOfFeature`: any that gave up this week) and `featureErrorHours` (10 or more in this hour and the hour
   before) exactly as a plugin's are counted, only from the last resume on (`module_switches.resumed_at`), and pauses an
   switchable module past them (`pauseModule` in the settings part: stored in `module_switches`, audited
-  `features.pause`, announced on `features`); a required feature is only listed, and raises the `feature-health` alert
+  `modules.pause`, announced on `features`); a required feature is only listed, and raises the `feature-health` alert
   (registered in `server/alerts.ts`) after 10 minutes unhealthy. Routes' errors are not counted; a durable subscriber's delivery that gave up counts as a job of its feature's.
   Errors are attributed where they are recorded: the worker sets `error_log.feature` for a feature's schedules and
   queues. Browsers' reports are not counted either. The gauge `shade_feature_state{feature,state}` reports each
   feature's state.
 - **Outside services** (`server/outside-services.ts`): `listOutsideServices` (`plugins.read`, `GET
-  /api/outside-services`) and `retryOutsideService` (`features.manage`, `POST /api/outside-services/retry`, audited
+  /api/outside-services`) and `retryOutsideService` (`modules.manage`, `POST /api/outside-services/retry`, audited
   `breakers.reset`, announced on `breakers` so every container calls `forgetOpenBreakers`; NOT_FOUND
   `health.outsideServices.errors.notOpen` for a breaker that closed meanwhile), on the kernel's `listBreakers` and
   `resetBreaker`.
@@ -42,7 +42,7 @@ with this feature's thresholds. The module switches stay in settings (`features/
 ## Tests
 
 - `shade/test/features/health/server/feature-health.test.ts` (Postgres, the ports in memory): the list and its
-  permission, pausing an switchable module on errors, a failed schedule run or failed jobs, counting only after a resume,
+  permission, pausing a switchable module on errors, a failed schedule run or failed jobs, counting only after a resume,
   a required feature reported and alerted once per stretch, the schedule.
 - `shade/test/features/health/server/outside-services.test.ts`: the list, Try now, the permissions, NOT_FOUND.
 - `shade/test/features/errors/server/alerts.test.ts`: the `feature-health` alert throttled, emailed and switchable.
