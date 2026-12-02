@@ -13,6 +13,7 @@ describe('the plugin names rule', () => {
   const keyword = [...PATH_ONLY_WORDS][0]!
   // The one that is a language code too.
   const dutch = [...PATH_ONLY_WORDS].find(only => only.length === 2)!
+  const pathOnlyHere = ['discord', 'project'].filter(each => pluginNames().includes(each))
 
   // A plugin's name in strings, template strings and names is flagged; in comments it is not.
   RuleTester.describe = describe
@@ -30,7 +31,16 @@ describe('the plugin names rule', () => {
       `const key = '${keyword}.errors.empty'`,
       // `nl` is also the Dutch language code and sits inside everyday words: only its folder is flagged.
       `const locale = 'nl-NL'`,
-      `const text = 'only online, nl.json'`
+      `const text = 'only online, nl.json'`,
+      // `project` is a word of Docker Compose and of CDNs (a Pages project's id), in English and Dutch.
+      `const env = 'COMPOSE_PROJECT_NAME=shade'`,
+      `const label = 'com.docker.compose.project.working_dir'`,
+      `const field = 'Project-ID'`,
+      // `discord` is one of core's own channel kinds (decision 0013), by the service's name.
+      `const kind = 'discord'`,
+      `const body = discordBody(message)`,
+      `const host = 'https://discord.com/api/webhooks/1'`,
+      `const nl = 'een Slack- of Discord-kanaal'`
     ],
     invalid: [
       { code: `const source = '${name}'`, errors: [{ messageId: 'named' }] },
@@ -44,8 +54,14 @@ describe('the plugin names rule', () => {
       // Its paths: its folder, its API and its admin pages.
       { code: `const dir = '../plugins/${keyword}'`, errors: [{ messageId: 'named' }] },
       { code: `const dir = '../plugins/${dutch}'`, errors: [{ messageId: 'named' }] },
-      { code: `const url = '/api/plugins/${keyword}/check'`, errors: [{ messageId: 'named' }] }
+      { code: `const url = '/api/plugins/${keyword}/check'`, errors: [{ messageId: 'named' }] },
+      // The workspace's own plugins that are words too, when they are beside it.
+      ...pathOnlyHere.map(each => ({ code: `const dir = '../plugins/${each}'`, errors: [{ messageId: 'named' }] }))
     ]
+  })
+
+  it('treats the workspace plugins whose names are words of core\'s as path-only names', () => {
+    expect([...PATH_ONLY_WORDS]).toEqual(expect.arrayContaining(['discord', 'project']))
   })
 
   it('finds no plugin’s name in core’s other files', () => {
