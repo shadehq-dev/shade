@@ -102,14 +102,20 @@ Coolify keeps deploying `deploy/compose.yml`, which has a `router` of its own in
 - `shade update` (`deploy/server/shade`, `roll_service`) updates each SHADE role, and the small profile's `shade`, without a
   gap: `docker compose up -d --no-deps --no-recreate --scale <role>=2 <role>` starts a second container on the new image
   beside the old one (the proxy finds both through Docker's DNS), and once that one is healthy the old one is stopped, with
-  the container's own grace period, and removed. A container whose settings did not change (Compose's config hash) is left
-  alone. Before it doubles a container it reads `MemAvailable` (`SHADE_MEMINFO` names another file, for tests) and wants the
-  container's memory limit free (512 MB without one); with less, with the figure unreadable, or with two containers
-  already there (an earlier update stopped halfway), it warns and recreates the container in place. A new container
-  that does not get healthy is removed and the old one keeps serving. Postgres, Redis and Caddy are named before the
-  update starts when their settings changed (`changed_services`, `restart_cost`), restarted after SHADE's containers, Caddy
-  at the very end; `shade install` starts Caddy after every other container is healthy.
-- Tests: `test/scripts/server-script.test.ts` (the script's order of steps, against a stand-in `docker`), `apps/api/test/deploy/` (the Caddyfile against the real routes and the docs' example),
+  the container's own grace period, and removed; two seconds later the next role starts (Docker reuses the removed
+  container's address and Caddy looks upstreams up every second). A container counts as current when Compose's config hash
+  and its image id both match, so a tag pushed or built again is replaced too; a current one is left alone. Containers an
+  earlier update left are dealt with first: stopped ones are removed, and of two running ones the current one is kept (none
+  current: recreated in place). Before it doubles a container it reads `MemAvailable` (`SHADE_MEMINFO` names another file,
+  for tests) and wants the container's memory limit free (512 MB without one); with less, or with the figure unreadable, it
+  warns and recreates the container in place. A new container that does not get healthy, or restarts, is removed (also on
+  Ctrl-C) and the old one keeps serving. Postgres, Redis and Caddy are named before the update starts when their
+  settings changed (`changed_services`, `restart_cost`), restarted after SHADE's containers (so after the new admin
+  migrated: a release whose migrations need a newer Postgres must say so), Caddy at the very end; when Caddy is among
+  them the old Caddy is not reloaded with the new Caddyfile, the recreated one reads it. `shade install` starts Caddy
+  after every other container is healthy.
+- Tests: `test/scripts/server-script.test.ts` (the script's order of steps, against a stand-in `docker`),
+  `apps/api/test/deploy/` (the Caddyfile against the real routes and the docs' example),
   `apps/api/test/console/install.test.ts` and `test/scripts/deploy-template.test.ts` (the hardening).
 
 ## Tests

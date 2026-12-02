@@ -19,21 +19,50 @@ const STAGING = 'https://acme-staging-v02.api.letsencrypt.org/directory'
 const LIVE = 'https://acme-v02.api.letsencrypt.org/directory'
 const caddyfile = (ca: string) => `{\n\temail ops@example.com\n\tacme_ca ${ca}\n}\n`
 
-// The stand-in docker. STUB_SAME lists the services whose container already has the settings Compose would give it (none by default, so every container is to be replaced). STUB_UNHEALTHY names a service whose container never gets healthy, STUB_PORTS what `docker ps`
-// lists; the `console/install.mjs` run writes the files the real installer would.
+// The stand-in docker. Containers are `id-<service>`, plus `id-<service>-new` once Compose was asked to scale the service,
+// and any named in STUB_EXTRA (`admin-b`). STUB_SAME lists the containers that already have the settings Compose would
+// give them (none by default, so every container is to be replaced), STUB_STALE_IMAGE those made from another image than
+// the tag names now, STUB_STOPPED those that are not running, STUB_RESTARTS those that restarted, STUB_NO_SECOND makes a
+// scale-up create nothing. STUB_UNHEALTHY names a container that never gets healthy, STUB_PORTS what `docker ps` lists;
+// the `console/install.mjs` run writes the files the real installer would. `docker rm` takes a container off the listing.
 const DOCKER = `#!/bin/sh
 echo "docker $*" >> "$STUB_LOG"
 if [ "$1" = compose ] && [ "$2" = --env-file ]; then first=$1; shift 3; set -- "$first" "$@"; fi
+last=$(echo "$*" | awk '{ print $NF }')
+full=$(echo "$*" | sed 's/.*id-//')
+base=\${full%%-*}
+listed() { for c in $(echo "$STUB_EXTRA" | tr ',' ' '); do [ "\${c%%-*}" != "$1" ] || echo "id-$c"; done; }
+in_list() { case ",$2," in *",$1,"*) return 0 ;; esac; return 1; }
 case "$1 $2" in
   'compose version') echo 2.30.0 ;;
-  'compose config') case "$*" in *--hash*) last=$(echo "$*" | awk '{ print $NF }'); echo "$last want-$last" ;; *--services*) printf 'caddy\\npostgres\\nredis\\nadmin\\npublic\\nworker\\n' ;; esac ;;
-  'compose ps') case "$*" in *--services*) echo caddy ;; *' -q'*) eval "svc=\\$$#"; echo "id-$svc"; ! grep -q -- "--scale $svc=2" "$STUB_LOG" || echo "id-$svc-new" ;; esac ;;
+  'compose config') case "$*" in *--hash*) echo "$last want-$last" ;; *--images*) echo "ref-$last" ;; *--services*) printf 'caddy\\npostgres\\nredis\\nadmin\\npublic\\nworker\\n' ;; esac ;;
+  'compose ps') case "$*" in
+    *--services*) echo caddy ;;
+    *' -q'*)
+      { echo "id-$last"; ! grep -q -- "--scale $last=2" "$STUB_LOG" || [ -n "$STUB_NO_SECOND" ] || echo "id-$last-new"; listed "$last"; } | while read -r c; do
+        grep -qxF "$c" "$STUB_LOG.rm" 2>/dev/null && continue
+        case "$*" in *' -a '*) ;; *) ! in_list "\${c#id-}" "$STUB_STOPPED" || continue ;; esac
+        echo "$c"
+      done ;;
+  esac ;;
+  'compose up') case "$*" in *--scale*) [ ! -f "$STUB_LOG.rm" ] || sed -i "/^id-$last-new$/d" "$STUB_LOG.rm" ;; esac ;;
   'compose pull') [ -z "$STUB_PULL_FAIL" ] || exit 1 ;;
   'compose run') ;;
   'compose exec') ;;
   'compose logs') ;;
+  'image inspect') echo sha-new ;;
+  'rm -f') echo "$last" >> "$STUB_LOG.rm" ;;
+  'rm id-'*) echo "$last" >> "$STUB_LOG.rm" ;;
   'inspect -f') case "$*" in
-    *Config.Image*) svc=$(echo "$*" | sed 's/.*id-//'); image=$(echo "$STUB_RUNNING" | tr ',' ' ' | tr ' ' '\n' | sed -n "s/^$svc=//p"); echo "\${image:-$STUB_IMAGE}" ;; *Health.Status*) [ "$STUB_UNHEALTHY" = "$(echo "$*" | sed 's/.*id-//')" ] && echo starting || echo healthy ;; *config-hash*) svc=$(echo "$*" | sed 's/.*id-//'); case ",$STUB_SAME," in *",$svc,"*) echo "want-$svc" ;; *) echo old ;; esac ;; *RestartCount*) echo 0 ;; *HostConfig.Memory*) echo 805306368 ;; *) echo '/x unless-stopped' ;; esac ;;
+    *State.Running*) if in_list "$full" "$STUB_STOPPED"; then echo false; else echo true; fi ;;
+    *'{{.Image}}'*) if in_list "$full" "$STUB_STALE_IMAGE"; then echo sha-old; else echo sha-new; fi ;;
+    *Config.Image*) image=$(echo "$STUB_RUNNING" | tr ',' ' ' | tr ' ' '\\n' | sed -n "s/^$base=//p"); echo "\${image:-$STUB_IMAGE}" ;;
+    *Health.Status*) [ "$STUB_UNHEALTHY" = "$full" ] && echo starting || echo healthy ;;
+    *config-hash*) if in_list "$full" "$STUB_SAME"; then echo "want-$base"; else echo old; fi ;;
+    *RestartCount*) if in_list "$full" "$STUB_RESTARTS"; then echo 2; else echo 0; fi ;;
+    *HostConfig.Memory*) if [ "$base" = shade ]; then echo 805306368; else echo 536870912; fi ;;
+    *) echo '/x unless-stopped' ;;
+  esac ;;
   'ps --format') [ -z "$STUB_PS_FAIL" ] || exit 1; printf '%s' "$STUB_PORTS" ;;
   'run --rm')
     case "$*" in
@@ -92,7 +121,7 @@ const env = (file = '.env') => readFileSync(at(dir, 'etc', file), 'utf8')
 describe.skipIf(!hasShell)('shade update', { timeout: 30_000 }, () => {
   it('reloads Caddy when the ACME directory is the same, and moves .env over only after every container runs the new image', () => {
     server(LIVE)
-    const result = run(['update', '--image', NEW])
+    const result = run(['update', '--image', NEW], { STUB_SAME: 'caddy' })
     expect(result.status, result.out).toBe(0)
     expect(result.calls).toContain('caddy reload')
     expect(result.calls).not.toContain('compose restart')
@@ -105,7 +134,7 @@ describe.skipIf(!hasShell)('shade update', { timeout: 30_000 }, () => {
 
   it('restarts Caddy instead of reloading it when the ACME directory changed', () => {
     server(STAGING)
-    const result = run(['update', '--image', NEW], { STUB_CA: LIVE })
+    const result = run(['update', '--image', NEW], { STUB_CA: LIVE, STUB_SAME: 'caddy' })
     expect(result.status, result.out).toBe(0)
     expect(result.calls).toContain('docker compose --env-file .env.new restart caddy')
     expect(result.calls).not.toContain('caddy reload')
@@ -202,22 +231,34 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 30_000 }, (
     expect(result.calls.indexOf('docker stop id-public\n')).toBeLessThan(result.calls.indexOf('--scale worker=2'))
   })
 
-  it('recreates the container in place, with a warning, when the server lacks the memory for two', () => {
+  it('recreates the container in place, with a warning, when the server lacks the memory for the role', () => {
     server(LIVE)
     writeFileSync(at(dir, 'meminfo'), meminfo(400 * 1024))
     const result = run(['update', '--image', NEW])
     expect(result.status, result.out).toBe(0)
-    expect(result.out).toContain('Not enough free memory for a second admin container (about 768 MB needed, 400 MB free)')
+    expect(result.out).toContain('Not enough free memory for a second admin container (about 512 MB needed, 400 MB free)')
     expect(result.calls).toContain('docker compose --env-file .env.new up -d --no-deps admin\n')
     expect(result.calls).not.toContain('--scale')
     expect(result.calls).not.toContain('docker stop')
   })
 
-  it('recreates in place when free memory cannot be read', () => {
+  it('wants the limit of the role: 600 MB free is enough beside the split roles and too little for the small profile', () => {
+    server(LIVE)
+    writeFileSync(at(dir, 'meminfo'), meminfo(600 * 1024))
+    const split = run(['update', '--image', NEW])
+    expect(split.status, split.out).toBe(0)
+    expect(split.calls).toContain('--scale admin=2 admin')
+    const small = run(['update', '--image', NEW], { STUB_PROFILE: 'small' })
+    expect(small.status, small.out).toBe(0)
+    expect(small.out).toContain('Not enough free memory for a second shade container (about 768 MB needed, 600 MB free)')
+  })
+
+  it('recreates in place, saying so, when free memory cannot be read', () => {
     server(LIVE)
     const result = run(['update', '--image', NEW], { SHADE_MEMINFO: at(dir, 'missing') })
     expect(result.status, result.out).toBe(0)
-    expect(result.out).toContain('unknown MB free')
+    expect(result.out).toContain('The free memory could not be read')
+    expect(result.out).not.toContain('unknown MB')
     expect(result.calls).not.toContain('--scale')
   })
 
@@ -258,6 +299,80 @@ describe.skipIf(!hasShell)('shade update, without a gap', { timeout: 30_000 }, (
     expect(result.out).not.toContain('This release also restarts')
     expect(result.calls).not.toContain('up -d --no-deps postgres')
     expect(result.calls).not.toContain('up -d --no-deps caddy')
+  })
+})
+
+describe.skipIf(!hasShell)('shade update, after an update that stopped halfway', { timeout: 30_000 }, () => {
+  it('removes a stopped container an earlier update left, and takes the second container as the new one', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'admin-left', STUB_STOPPED: 'admin-left' })
+    expect(result.status, result.out).toBe(0)
+    expect(result.calls).toContain('docker rm -f id-admin-left')
+    expect(result.out).toContain('Removing a stopped admin container an earlier update left')
+    expect(result.calls.indexOf('docker rm -f id-admin-left')).toBeLessThan(result.calls.indexOf('--scale admin=2'))
+    expect(result.calls).toContain('docker stop id-admin\n')
+    expect(result.calls).not.toContain('docker stop id-admin-left')
+  })
+
+  it('keeps the container that is current of two running ones, and stops the other', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'admin-b', STUB_SAME: 'admin-b' })
+    expect(result.status, result.out).toBe(0)
+    expect(result.out).toContain('admin has 2 containers')
+    expect(result.calls).toContain('docker stop id-admin\n')
+    expect(result.calls).not.toContain('docker stop id-admin-b')
+    expect(result.calls).not.toContain('--scale admin=2')
+  })
+
+  it('recreates in place when two containers run and none is current', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW], { STUB_EXTRA: 'admin-b' })
+    expect(result.status, result.out).toBe(0)
+    expect(result.out).toContain('admin has 2 containers and none is current')
+    expect(result.calls).toContain('up -d --no-deps admin\n')
+    expect(result.calls).not.toContain('--scale admin=2')
+  })
+})
+
+describe.skipIf(!hasShell)('shade update, a tag that names another image', { timeout: 30_000 }, () => {
+  it('leaves a container alone when its settings and its image are the ones the tag names', () => {
+    server(LIVE)
+    const same = run(['update', '--image', NEW], { STUB_SAME: 'admin' })
+    expect(same.out).toContain('admin already runs the new settings')
+    expect(same.calls).not.toContain('--scale admin=2')
+  })
+
+  it('replaces a container whose settings match but whose image is not the one the tag names now', () => {
+    server(LIVE)
+    const rebuilt = run(['update', '--image', NEW], { STUB_SAME: 'admin', STUB_STALE_IMAGE: 'admin' })
+    expect(rebuilt.status, rebuilt.out).toBe(0)
+    expect(rebuilt.calls).toContain('--scale admin=2 admin')
+  })
+
+  it('does not claim success when a container runs another image than the tag names', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW], { STUB_STALE_IMAGE: 'admin-new,public-new,worker-new' })
+    expect(result.status).toBe(1)
+    expect(result.out).toContain('The update did not take effect')
+    expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
+  })
+})
+
+describe.skipIf(!hasShell)('shade update, a new container that goes wrong', { timeout: 30_000 }, () => {
+  it('stops, with the old container kept, when the new one restarted', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW], { STUB_RESTARTS: 'admin-new' })
+    expect(result.status).toBe(1)
+    expect(result.out).toContain('The new admin container restarted (2 times)')
+    expect(env()).toContain(`SHADE_IMAGE=${OLD}`)
+  })
+
+  it('stops when Compose makes no second container, leaving the old one serving', () => {
+    server(LIVE)
+    const result = run(['update', '--image', NEW], { STUB_NO_SECOND: '1' })
+    expect(result.status).toBe(1)
+    expect(result.out).toContain('admin did not get a second container')
+    expect(result.calls).not.toContain('docker stop')
   })
 })
 
