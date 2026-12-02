@@ -13,7 +13,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   `ProgramView`, `RegisterProgramInput`, `ApproveProgramInput` (the typed name, the password, and a code or a passkey
   assertion, exactly one) and `ApprovedProgram` (the view, and the raw token only without a host), `ProgramLogsQuery` (`lines`, 1 to 1000,
   200 by default), `ProgramMetricsQuery` (`since`, an ISO time), `ProgramLogs` and `ProgramMetrics`.
-- `shade/features/programs/server/programs.ts` (management layer, `scripts/architecture/map.ts`):
+- `shade/features/programs/server/programs.ts` (module `programs`, `shade/exports/modules.ts`):
   - `listPrograms` (`programs.read`).
   - `registerProgram` (`programs.manage`): VALIDATION for a declaration that doesn't parse (one issue per problem), a
     port listed twice (`programs.errors.portTwice`) or a use a plugin may never hold (`mayHold('plugin', …)`,

@@ -1,17 +1,15 @@
 import { partOf, pathInPart, type Graph } from './graph.ts'
 import { tableImports } from './tables.ts'
-import { ASSEMBLERS, FRONT_DOORS, INTENDED_CYCLES, LAYERS, OPEN_PARTS, PARTS, MOVED_PARTS, SEPARATE_PARTS, type Part } from './map.ts'
+import { ASSEMBLERS, ENTRY_POINTS, FRONT_DOORS, INTENDED_CYCLES, KERNEL, OPEN_PARTS, PARTS, MOVED_PARTS, RUNTIME_LIBRARY, SEPARATE_PARTS, type Part } from './map.ts'
 
 /*
- * The architecture rules (decision 0003) as checks on an import graph. Each finding has a stable key, so the
+ * The architecture rules (decisions 0003 and 0019) as checks on an import graph. Each finding has a stable key, so the
  * baseline (baseline.json) can list what breaks the rules today and the test can see what is new or fixed.
  */
 
 export interface Findings {
   /** Files in a part the map doesn't know: never accepted, add the part to map.ts. */
   unmapped: string[]
-  /** `from -> to`: an import of a part the map doesn't allow (higher layer, or same layer not in `uses`). */
-  layer: string[]
   /** `from -> to`: an import of another part's internal file instead of its front door. */
   door: string[]
   /** `file -> table (owner)`: an import of another part's table (by name, through any path) outside a `*.sql.ts` (decision 0003, point 20.2). */
@@ -22,14 +20,15 @@ export interface Findings {
 
 export type Baseline = Omit<Findings, 'unmapped'>
 
-const rank = (part: Part) => LAYERS.indexOf(part.layer)
-
-/** Whether part `from` may use part `to` (different parts). */
+/**
+ * Whether part `from` may import part `to` at all (different parts): the kernel imports only the kernel, and nothing but
+ * an entry point imports an entry point. Which module parts may import each other is their `feature.ts` needs'
+ * (features.ts).
+ */
 export function mayUse(parts: Record<string, Part>, from: string, to: string): boolean {
-  const a = parts[from], b = parts[to]
-  if (!a || !b) return false
-  if (rank(b) < rank(a)) return true
-  return rank(b) === rank(a) && (a.uses ?? []).includes(to)
+  if (!parts[from] || !parts[to]) return false
+  if (from === KERNEL) return to === KERNEL
+  return !ENTRY_POINTS.includes(to) || ENTRY_POINTS.includes(from)
 }
 
 /** The runtime import cycles (strongly connected components of two or more files), as sorted file lists. */
@@ -90,21 +89,40 @@ export function runtimeCycles(graph: Graph): string[][] {
  * the files with `read` (the graph holds imports only); without it, there are none.
  */
 export function check(graph: Graph, parts: Record<string, Part> = PARTS, read?: (file: string) => string): Findings {
-  const unmapped = new Set<string>(), layer = new Set<string>(), door = new Set<string>()
+  const unmapped = new Set<string>(), door = new Set<string>()
   for (const file of graph.files) if (!parts[partOf(file)]) unmapped.add(file)
   for (const edge of graph.imports) {
     const from = partOf(edge.from), to = partOf(edge.to)
     if (from === to || !parts[from] || !parts[to]) continue
     const key = `${edge.from} -> ${edge.to}`
-    if (!mayUse(parts, from, to)) layer.add(key)
-    // The admin's auto-imports are its way into a part's admin screens: held to the layers, not to the front doors.
+    // The admin's auto-imports are its way into a part's admin screens: held to `needs`, not to the front doors.
     if (!edge.auto && !ASSEMBLERS.includes(from) && !OPEN_PARTS.includes(to) && !(FRONT_DOORS as readonly string[]).includes(pathInPart(edge.to))) door.add(key)
   }
   const cycle = runtimeCycles(graph)
     .filter(files => !INTENDED_CYCLES.some(intended => intended(files)))
     .map(files => files.join(' | '))
   const table = read ? tableImports(graph, read, parts, (from, to) => mayUse(parts, from, to)) : []
-  return { unmapped: [...unmapped].sort(), layer: [...layer].sort(), door: [...door].sort(), table, cycle: cycle.sort() }
+  return { unmapped: [...unmapped].sort(), door: [...door].sort(), table, cycle: cycle.sort() }
+}
+
+/**
+ * Imports across the kernel's boundaries (decision 0019 point 1), as readable lines, sorted. Never accepted, never in
+ * the baseline:
+ * - the kernel imports nothing outside the kernel, not even a type: it names no module;
+ * - the runtime library (`RUNTIME_LIBRARY`) loads only the runtime library: a type-only import of the kernel is allowed;
+ * - no module imports an entry point (the entry points assemble the modules, never the other way).
+ */
+export function boundaryFindings(graph: Graph, parts: Record<string, Part> = PARTS, library: readonly string[] = RUNTIME_LIBRARY): string[] {
+  const found = new Set<string>()
+  for (const edge of graph.imports) {
+    const from = partOf(edge.from), to = partOf(edge.to)
+    const key = `${edge.from} -> ${edge.to}`
+    if (from !== to && parts[from] && parts[to] && !mayUse(parts, from, to)) {
+      found.add(from === KERNEL ? `${key}: the kernel imports no module (nor an entry point)` : `${key}: a module imports no entry point`)
+    }
+    if (library.includes(edge.from) && !library.includes(edge.to) && !edge.typeOnly) found.add(`${key}: the runtime library loads only the runtime library`)
+  }
+  return [...found].sort()
 }
 
 /**
@@ -137,16 +155,17 @@ export function movedParts(graph: Graph, parts: readonly string[] = MOVED_PARTS)
 
 /**
  * Imports between two parts that stand on opposite sides of the wall (`SEPARATE_PARTS`: the team and the accounts), in
- * either direction, and a `uses` line in the map joining them: `from -> to`. Never accepted, never in the baseline.
+ * either direction, and a `feature.ts` that lists the other side in `needs` (`needsOf`): `from -> to`. Never accepted,
+ * never in the baseline.
  */
-export function crossedSides(graph: Graph, pairs: readonly (readonly [string, string])[] = SEPARATE_PARTS, parts: Readonly<Record<string, Part>> = PARTS): string[] {
+export function crossedSides(graph: Graph, pairs: readonly (readonly [string, string])[] = SEPARATE_PARTS, needsOf: (part: string) => readonly string[] = () => []): string[] {
   const found = new Set<string>()
   for (const [a, b] of pairs) {
     for (const edge of graph.imports) {
       const from = partOf(edge.from), to = partOf(edge.to)
       if ((from === a && to === b) || (from === b && to === a)) found.add(`${edge.from} -> ${edge.to}`)
     }
-    for (const [x, y] of [[a, b], [b, a]] as const) if (parts[x]?.uses?.includes(y)) found.add(`map: ${x} uses ${y}`)
+    for (const [x, y] of [[a, b], [b, a]] as const) if (needsOf(x).includes(y)) found.add(`feature.ts: ${x} needs ${y}`)
   }
   return [...found].sort()
 }
@@ -159,8 +178,8 @@ const coveringCycle = (baseline: readonly string[], current: string) => {
 
 /** What is new against the baseline (fails the test) and what the baseline still lists but is gone (also fails). */
 export function compare(findings: Findings, baseline: Baseline): { added: Baseline, fixed: Baseline } {
-  const added: Baseline = { layer: [], door: [], table: [], cycle: [] }, fixed: Baseline = { layer: [], door: [], table: [], cycle: [] }
-  for (const kind of ['layer', 'door', 'table'] as const) {
+  const added: Baseline = { door: [], table: [], cycle: [] }, fixed: Baseline = { door: [], table: [], cycle: [] }
+  for (const kind of ['door', 'table'] as const) {
     const listed = new Set(baseline[kind]), now = new Set(findings[kind])
     added[kind] = findings[kind].filter(key => !listed.has(key))
     fixed[kind] = baseline[kind].filter(key => !now.has(key))
@@ -173,9 +192,9 @@ export function compare(findings: Findings, baseline: Baseline): { added: Baseli
 
 /** The baseline after fixes: what is gone leaves it, a shrunk cycle replaces the bigger one; nothing new is added. */
 export function shrink(findings: Findings, baseline: Baseline): Baseline {
-  const keep = (kind: 'layer' | 'door' | 'table') => baseline[kind].filter(key => findings[kind].includes(key))
+  const keep = (kind: 'door' | 'table') => baseline[kind].filter(key => findings[kind].includes(key))
   const cycle = findings.cycle.filter(current => coveringCycle(baseline.cycle, current))
-  return { layer: keep('layer'), door: keep('door'), table: keep('table'), cycle: cycle.sort() }
+  return { door: keep('door'), table: keep('table'), cycle: cycle.sort() }
 }
 
 /** Why the baseline may not list an import past a front door (decision 0003 point 20.1): fix the import instead. */

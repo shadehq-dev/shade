@@ -1,50 +1,46 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { check, type Baseline } from './check.ts'
-import { PART_FOLDERS, partOf as corePartOf, readGraph } from './graph.ts'
-import { LAYERS, PARTS, type Layer } from './map.ts'
+import { boundaryFindings, check, type Baseline } from './check.ts'
+import { manifestNeeds, MODULE_LIST, parseModules } from './features.ts'
+import { fileReader, partOf as corePartOf, readGraph } from './graph.ts'
+import { ENTRY_POINTS, KERNEL, PARTS } from './map.ts'
 
 /*
- * SHADE's layer map for Haunt (razerghost/haunt), which draws the code by layer and part and shows the
- * imports between parts. haunt.config.json at the root names this file; Haunt runs it only once its user trusts
- * the folder. It returns the map's layers and parts (map.ts), which part a file is in, and every import between parts
- * as the architecture test sees it (graph.ts, check.ts), with the breaks baseline.json accepts for now marked `known`.
- * Paths are relative to the repository. Files outside `shade/` (the apps, the packages) are left to Haunt, which
- * draws them by workspace package.
+ * SHADE's module map for Haunt (razerghost/haunt), which draws the code in bands of parts and shows the imports between
+ * parts. haunt.config.json at the root names this file; Haunt runs it only once its user trusts the folder. Its bands
+ * are the entry points, each module of `shade/exports/modules.ts` and the kernel; it returns which part a file is in,
+ * each part's needs (its `feature.ts`), and every import between parts as the architecture test sees it (graph.ts,
+ * check.ts), with the breaks baseline.json accepts for now marked `known`. Paths are relative to the repository. Files
+ * outside `shade/` (the apps, the packages) are left to Haunt, which draws them by workspace package.
  */
 
-/** What each layer holds, for Haunt's bands. */
-const NOTES: Record<Layer, string> = {
-  'entry': 'the package\'s entry points and the SDKs',
-  'management': 'plugins, AI, bookings, visitors',
-  'content-delivery': 'delivery and rendering',
-  'business': 'facts several plugins must agree on: money, time, tax, numbering',
-  'content': 'collections, fields, trees, data sources',
-  'foundation': 'audit, settings, team, contacts, email, media, privacy',
-  'kernel': 'database, context, errors, permissions, plugins'
-}
-
-type Rule = 'layer' | 'door'
+type Rule = 'boundary' | 'door'
 
 export default function architecture({ root }: { root: string, files: string[] }) {
   const core = join(root, 'shade')
   const graph = readGraph(core)
+  const read = fileReader(core)
   const findings = check(graph)
+  const modules = parseModules(read(MODULE_LIST))
+  if (typeof modules === 'string') throw new Error(`shade/${MODULE_LIST}: ${modules}`)
+  const needsOf = manifestNeeds(graph, read)
   const baseline = JSON.parse(readFileSync(join(root, 'scripts/architecture/baseline.json'), 'utf8')) as Partial<Baseline>
-  const known = new Set([...baseline.layer ?? [], ...baseline.door ?? []])
+  const known = new Set(baseline.door ?? [])
   const breaks = new Map<string, Rule[]>()
-  for (const rule of ['layer', 'door'] as const) {
-    for (const key of findings[rule]) breaks.set(key, [...breaks.get(key) ?? [], rule])
-  }
-  const folderOf = (part: string) => {
-    const folder = PART_FOLDERS.find(folder => existsSync(join(core, folder, part)))
-    return folder ? `shade/${folder}/${part}` : `shade/${part}`
-  }
+  const add = (key: string, rule: Rule) => breaks.set(key, [...breaks.get(key) ?? [], rule])
+  for (const line of boundaryFindings(graph)) add(line.slice(0, line.indexOf(': ')), 'boundary')
+  for (const key of findings.door) add(key, 'door')
+  const bandOf = (part: string) => part === KERNEL ? KERNEL : ENTRY_POINTS.includes(part) ? 'entry' : modules.find(module => module.parts.includes(part))?.name ?? 'entry'
+  const folderOf = (part: string) => PARTS[part]!.folder === 'root' ? `shade/${part}` : `shade/${PARTS[part]!.folder}/${part}`
 
   return {
-    // Top to bottom, as Haunt draws them: map.ts lists the kernel first.
-    layers: [...LAYERS].reverse().map(id => ({ id, note: NOTES[id] })),
-    parts: Object.entries(PARTS).map(([name, part]) => ({ name, layer: part.layer, role: part.role, uses: [...part.uses ?? []], folder: folderOf(name) })),
+    // Top to bottom, as Haunt draws them: the entry points, the modules as modules.ts lists them, the kernel.
+    layers: [
+      { id: 'entry', note: 'the package\'s entry points and the SDKs' },
+      ...modules.map(module => ({ id: module.name, note: `${module.always ? 'always on' : 'switched'}: ${module.parts.join(', ')}` })),
+      { id: KERNEL, note: 'the kernel and its runtime library' }
+    ],
+    parts: Object.entries(PARTS).map(([name, part]) => ({ name, layer: bandOf(name), role: part.role, uses: [...needsOf(name)], folder: folderOf(name) })),
     partOf(path: string): string | null {
       if (!path.startsWith('shade/')) return null
       const part = corePartOf(path.slice('shade/'.length))

@@ -15,7 +15,7 @@ Then read the diff you were given, and for each changed file the surrounding cod
 Check, in this order:
 1. **Correctness**: logic errors, unhandled cases, races, wrong transactions, errors swallowed (Fail Fast).
 2. **Architecture rules** (AGENTS.md): thin routes; services take a `ServiceContext`, check permission first, validate,
-   write in a transaction, record an audit entry; `ShadeError` only; layers and front doors; no import of another
+   write in a transaction, record an audit entry; `ShadeError` only; the kernel's boundaries, modules and front doors; no import of another
    part's tables; `feature.ts` updated; manifest parts registered; nothing added to
    `scripts/architecture/baseline.json`; core names no plugin.
 3. **Safety**: input validated at the boundary, least privilege, no `any`, no unchecked casts, no disabled lint rule.
