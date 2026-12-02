@@ -1,12 +1,12 @@
 import { eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { createVault, type Vault } from '../../../../kernel/vault.ts'
-import { providerSettings } from '../../../../features/providers/server/providers.sql.ts'
-import { readCoreSettings, readProviderSecrets, readProviderSettings, writeCoreSettings, writeProviderSettings } from '../../../../features/providers/server/settings.ts'
-import { testContext } from '../../../testing/context.ts'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { createVault, type Vault } from '../../../kernel/vault.ts'
+import { providerSettings } from '../../../kernel/providers/providers.sql.ts'
+import { readCoreSettings, readProviderSecrets, readProviderSettings, writeCoreSettings, writeProviderSettings } from '../../../kernel/providers/settings.ts'
+import { testContext } from '../../testing/context.ts'
 
 /*
  * The store of providers' settings (decision 0013 point 1): settings in the clear, secrets sealed with the vault and

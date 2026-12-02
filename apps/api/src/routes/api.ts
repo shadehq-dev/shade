@@ -28,7 +28,7 @@ import * as untrustedPlugins from '../http/controllers/untrusted-plugins.ts'
 import * as pluginCapabilities from '../http/controllers/plugin-capabilities.ts'
 import * as pluginTrust from '../http/controllers/plugin-trust.ts'
 import * as pluginHealth from '../http/controllers/plugin-health.ts'
-import * as featureHealth from '../http/controllers/feature-health.ts'
+import * as moduleHealth from '../http/controllers/module-health.ts'
 import * as outsideServices from '../http/controllers/outside-services.ts'
 import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
 import * as backups from '../http/controllers/backups.ts'
@@ -341,8 +341,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('', outboundCalls.index)
     .put('', outboundCalls.update))
 
-  // The core features' health and pausing (decision 0003 point 20.6).
-  api.get('/features/health', featureHealth.index)
+  // The modules' health and pausing (decision 0003 point 20.6).
+  api.get('/modules/health', moduleHealth.index)
   // The background data migrations (decision 0004 point 6.1): their progress on Settings, with Pause, Resume and Retry.
   api.get('/data-migrations', dataMigrations.index)
     .post('/data-migrations/:id/pause', dataMigrations.pause)

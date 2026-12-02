@@ -11,7 +11,7 @@ import { collectionSchemaOf, entryIdsPage, importEntryContent, importEntryShell,
 import { exportedMedia, importMedia } from '../../media/server/index.ts'
 import { followPublicPaths } from '../../paths/server/index.ts'
 import { exportedPlugins, updatePluginSettings } from '../../plugin-manager/server/index.ts'
-import { listProviders } from '../../providers/server/index.ts'
+import { listProviders } from '../../../kernel/providers/index.ts'
 import { updateSettings } from '../../settings/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
 import { mediaFileName } from './layout.ts'

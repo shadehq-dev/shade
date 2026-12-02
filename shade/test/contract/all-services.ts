@@ -102,16 +102,17 @@ export {
   runHealthChecks,
   type HealthCheckHost
 } from '../../features/plugin-manager/server/health.ts'
-// Core features' health and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
-export { HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../../features/health/server/measures.ts'
-export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../../features/health/server/feature-health.ts'
+// The modules' health, the kernel's fault boundary, and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
+export { HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../../kernel/modules/measures.ts'
+export { moduleHealthSchedule, runModuleHealth, type ModuleHealthHost } from '../../kernel/modules/fault-boundary.ts'
+export { listModuleHealth } from '../../features/health/server/module-health.ts'
 // The OAuth2 client (decision 0002 point 9.9, batch C2): the admin's connect, callback and disconnect.
 export { disconnectOAuth, finishOAuth, listOAuthAccounts, oauthAccessToken, oauthAccounts, oauthFetch, oauthRedirectUri, startOAuth, OAUTH_CALLBACK_PATH, type OAuthCallback, type OAuthRefusalReason } from '../../features/plugin-manager/server/oauth.ts'
 export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../../features/plugin-manager/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../../features/health/server/outside-services.ts'
 export type { HealthProblem, PluginHealth } from '../../features/plugin-manager/shared/health.ts'
-export type { FeatureHealth } from '../../features/health/shared/health.ts'
+export type { ModuleHealth } from '../../features/health/shared/health.ts'
 export * from '../../features/ai/server/ai-changes.ts'
 // An MCP tool call with every check, which the MCP server runs for each call (decision 0010 point 15).
 export { runMcpTool } from '../../features/ai/server/mcp/server.ts'
@@ -158,7 +159,8 @@ export * from '../../features/content-delivery/server/read-api.ts'
 export * from '../../features/content-delivery/server/rebuild.ts'
 export * from '../../features/paths/server/index.ts'
 export * from '../../features/settings/server/settings.ts'
-export { listModules, listOffModules, refreshModuleSwitch, resumeModule, setModule } from '../../features/settings/server/module-switches.ts'
+export { listModules, listOffModules, resumeModule, setModule } from '../../features/settings/server/module-switches.ts'
+export { refreshModuleSwitch } from '../../kernel/modules/module-switches.ts'
 export { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode, switchMaintenanceAsSystem } from '../../features/settings/server/maintenance.ts'
 export { aboutShade, type AboutFiles } from '../../features/settings/server/about.ts'
 export * from '../../features/team/server/team.ts'

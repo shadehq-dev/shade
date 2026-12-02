@@ -6,7 +6,7 @@ import { log } from '../../../kernel/log.ts'
 import { EmailRateLimitedError, type EmailEvent } from '../../../kernel/ports.ts'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import { announceJobs, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
-import { readProviderSecrets } from '../../providers/server/index.ts'
+import { readProviderSecrets } from '../../../kernel/providers/index.ts'
 import { driverFor, isConfigured, PROVIDER, stored, WEBHOOK_SECRET } from './drivers/chosen.ts'
 import { markLogEntry, noteEmailEvent, recordSuppression } from './suppressions.ts'
 

@@ -26,7 +26,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
     `verify`, `reset` and `exists`), `linkLanguage` (a Better Auth link's `callbackURL`, or a confirmation or reset
     link's own path when its fragment holds `confirm` or `reset`). The
     on/off setting is stored as provider settings under
-    `accounts` (`shade/features/providers/server/settings.ts`).
+    `accounts` (`shade/kernel/providers/settings.ts`).
   - `server/sign-in.ts`: `onAccountSignIn(listener)`, what other parts do after an account signed in with a confirmed
     address (Better Auth's `session.create.after` in `server/auth.ts` calls `accountSignedIn`): contacts confirms the
     contact of the address and links it to the account (decision 0002 point 24.3).

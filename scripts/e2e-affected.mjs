@@ -74,7 +74,6 @@ export const FEATURE_SPECS = {
   'presence': ['presence'],
   'preview': ['frontends', 'previews'],
   'privacy': ['privacy'],
-  'providers': ['email', 'settings'],
   'content-delivery': ['frontends', 'history', 'purge-targets', 'previews'],
   'queue': ['webhooks', 'channels'],
   'realtime': ['visitor-account-routes', 'presence'],
@@ -102,9 +101,9 @@ export const FEATURE_SPECS = {
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'take-data'], 'collections': ['entries', 'lists', 'entry-limits'],
-  'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'errors': ['errors'], 'feature-health': ['modules', 'health'],
+  'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'errors': ['errors'],
   'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
-  'organisations': ['organisations'], 'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'plugin-approvals': ['plugins-approvals'],
+  'module-health': ['modules', 'health'], 'organisations': ['organisations'], 'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'], 'plugin-setup': ['plugin-setup'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'retention': ['retention'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'search': ['search'], 'take-data': ['take-data', 'audit-export'],

@@ -3,6 +3,7 @@
  * implemented by the parts that own them (storage by media, email drivers by email,
  * the rebuild trigger by publishing). Services depend on these shapes, never on an implementation.
  */
+import type { ServiceContext } from './context.ts'
 import type { DbOrTx } from './db/index.ts'
 
 /**
@@ -243,6 +244,26 @@ export interface ConnectionStatus {
  * (`setRoomCheck` in `kernel/queue/plugin-jobs.ts`), so the kernel names no module (decision 0019 point 1.3).
  */
 export type RoomCheck = (db: DbOrTx, limit: 'queued-jobs') => Promise<void>
+
+/*
+ * What the kernel's fault boundary (`kernel/modules/fault-boundary.ts`, decision 0003 point 20.6) asks of the modules,
+ * so the kernel names none (decision 0019 point 1.3). The errors part sets the first two (`setModuleFaultPorts`), the
+ * audit part the third (`setModuleSwitchAudit` in `kernel/modules/module-switches.ts`), each when it loads. With one
+ * missing, the round and a pause refuse to run rather than pause unseen or count nothing.
+ */
+
+/** The errors recorded for each part's schedules and jobs, per hour, from the hour of `from` on (`error_log.feature`). */
+export type PartErrorHours = (db: DbOrTx, from: Date) => Promise<{ part: string, hour: Date, count: number }[]>
+
+/** Raises the `module-health` alert as the system: one line per module it names (throttled, emailed and switchable like every alert). */
+export type ModuleAlert = (ctx: ServiceContext, finding: { count: number, items: string[] }, now: Date) => Promise<void>
+
+/** One audit entry, written in the transaction (`tx`) of the change it records: a module paused by SHADE. */
+export type AuditWrite = (
+  tx: DbOrTx,
+  ctx: Pick<ServiceContext, 'actor' | 'via'>,
+  entry: { action: string, targetType: string, targetId?: string | null, summary: string, meta?: Record<string, unknown> }
+) => Promise<void>
 
 /*
  * The ports for work in flight (decision 0007 point 3): leases, the queue, messages between containers, counters and

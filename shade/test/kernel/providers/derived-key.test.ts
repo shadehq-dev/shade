@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { createVault } from '../../../../kernel/vault.ts'
-import { derivedKey, storedDerivedKey } from '../../../../features/providers/server/index.ts'
-import { testContext } from '../../../testing/context.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { createVault } from '../../../kernel/vault.ts'
+import { derivedKey, storedDerivedKey } from '../../../kernel/providers/index.ts'
+import { testContext } from '../../testing/context.ts'
 
 /* A key derived from the vault and kept sealed in one settings row, under each caller's purpose and messages. */
 

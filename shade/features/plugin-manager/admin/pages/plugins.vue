@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FeatureHealth, OutsideService } from '../../../health/shared'
+import type { ModuleHealth, OutsideService } from '../../../health/shared'
 import type { PluginHealth } from '../../shared/health'
 import type { OutboundCalls } from '../../shared/outbound'
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
@@ -35,8 +35,8 @@ const { data: processes, refresh: refreshProcesses } = await useFetch<ProcessSta
 const processesOf = (plugin: PluginInfo) => processes.value.filter(row => row.plugin === plugin.name)
 // Each plugin's health (decision 0013 point 19): what SHADE measured beside the plugin's own check.
 const { data: health, refresh: refreshHealth } = await useFetch<PluginHealth[]>('/api/plugins/health', { default: () => [] })
-// The core features' health beside it (decision 0003 point 20.6): a paused or failing feature shows on top of the list.
-const { data: featureHealth, refresh: refreshFeatureHealth } = await useFetch<FeatureHealth[]>('/api/features/health', { default: () => [] })
+// The modules' health beside it (decision 0003 point 20.6): a paused or failing module shows on top of the list.
+const { data: moduleHealth, refresh: refreshModuleHealth } = await useFetch<ModuleHealth[]>('/api/modules/health', { default: () => [] })
 const healthOf = (plugin: PluginInfo) => health.value.find(row => row.plugin === plugin.name)
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10): on top, and a plugin's on its card.
 const { data: outsideServices, refresh: refreshOutsideServices } = await useFetch<OutsideService[]>('/api/outside-services', { default: () => [] })
@@ -45,11 +45,11 @@ const outsideOf = (plugin: PluginInfo) => outsideServices.value.filter(service =
 const { data: outbound, refresh: refreshOutbound } = await useFetch<OutboundCalls>('/api/plugins/outbound', { default: () => ({ defaultLimit: 120, calls: [], limits: [] }) })
 let processTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth(), refreshFeatureHealth(), refreshOutsideServices(), refreshOutbound()]), 10_000)
+  processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth(), refreshModuleHealth(), refreshOutsideServices(), refreshOutbound()]), 10_000)
 })
 onBeforeUnmount(() => clearInterval(processTimer))
 /** The plugins, the counts and switch of the trust card, and the health of the plugins that are on change together. */
-const refresh = () => Promise.all([refreshPlugins(), refreshTrust(), refreshHealth(), refreshFeatureHealth()])
+const refresh = () => Promise.all([refreshPlugins(), refreshTrust(), refreshHealth(), refreshModuleHealth()])
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
 /** A plugin's settings sections (`admin.settings`) are on its settings page too (navigation rework N1). */
@@ -142,7 +142,7 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
 
     <template #body>
       <AdminPage :intro="t('pluginManager.intro')">
-        <FeatureHealthCard :features="featureHealth" />
+        <ModuleHealthCard :modules="moduleHealth" />
         <OutsideServicesCard :services="outsideServices" @changed="services => (outsideServices = services)" />
         <OutboundCallsCard :outbound="outbound" @changed="value => (outbound = value)" />
         <InstanceTrustCard v-if="trust" :trust="trust" />

@@ -43,11 +43,10 @@ export const KERNEL = 'kernel'
 export const ENTRY_POINTS: readonly string[] = ['exports', 'plugin-sdk', 'sdk']
 
 export const PARTS: Record<string, Part> = {
-  'kernel': root('the kernel: database, context, errors, permissions, jobs, vault, registries, identity'),
+  'kernel': root('the kernel: database, context, errors, permissions, jobs, the module switch and fault boundary, provider readiness, vault, registries, identity'),
 
   'audit': feature('the audit log'),
   'settings': feature('site settings and languages'),
-  'providers': feature('the provider registry: which providers (email, accounts) are set up and which plugins need them, and their settings and secrets'),
   'team': feature('the team: team members, roles, tokens, sign-in'),
   'email': feature('sending email and its log'),
   'media': feature('the media library'),
@@ -71,8 +70,8 @@ export const PARTS: Record<string, Part> = {
   'channels': feature('the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log'),
   // Outgoing signed webhooks (decision 0013 point 16): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': feature('outgoing signed webhooks: the addresses, the events plugins send and the delivery log'),
-  // Core features' health and fault boundary (decision 0003 point 20.6) and the outside services SHADE stopped calling (decision 0018 point 13.10); the plugins' health shares its measures.
-  'health': feature('health: the health round of each core feature, pausing a failing switchable module, and the outside services SHADE stopped calling for a while'),
+  // The modules' health on the Plugins page (the round itself is the kernel's fault boundary, `kernel/modules/`, decision 0003 point 20.6) and the outside services SHADE stopped calling (decision 0018 point 13.10).
+  'health': feature('health: the health of each module for an admin, and the outside services SHADE stopped calling for a while'),
   // Realtime (decision 0002 point 9.1): updates (decision 0014 point 11, a plugin tells the pages that keep a route's answer that it changed) and sockets (decision 0014 point 15).
   'realtime': feature('realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors'),
   // Notifications of plugins (decision 0013 point 20): at once or at a set time, by email so far.

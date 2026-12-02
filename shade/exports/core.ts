@@ -6,7 +6,6 @@ import '../features/team/server/alerts.ts'
 // Work a member starts in a trusted plugin (decision 0010 point 11): its uninstall forgets the plugin's runs.
 import '../features/team/server/member-runs.ts'
 import '../features/accounts/server/alerts.ts'
-import '../features/health/server/alerts.ts'
 
 /*
  * `@shadestack/core/services`: exactly the names something outside core imports through this entry point (step 4 of the
@@ -158,8 +157,9 @@ export {
 } from '../features/plugin-manager/server/process-status.ts'
 export { listPluginHealth, pluginHealthSchedule } from '../features/plugin-manager/server/health.ts'
 // Core features' health and the outside services (decision 0003 point 20.6, decision 0018 point 13.10).
-export { recordScheduleRun } from '../features/health/server/measures.ts'
-export { featureHealthSchedule, listFeatureHealth } from '../features/health/server/feature-health.ts'
+export { recordScheduleRun } from '../kernel/modules/measures.ts'
+export { moduleHealthSchedule } from '../kernel/modules/fault-boundary.ts'
+export { listModuleHealth } from '../features/health/server/module-health.ts'
 // The OAuth2 client (decision 0002 point 9.9, batch C2): the admin's connect, callback and disconnect.
 export { disconnectOAuth, finishOAuth, listOAuthAccounts, startOAuth } from '../features/plugin-manager/server/oauth.ts'
 export {
@@ -259,7 +259,8 @@ export {
   withSettingsRead
 } from '../features/settings/server/settings.ts'
 export { getPinnedPages, setPinnedPages } from '../features/team/server/pinned-pages.ts'
-export { listModules, refreshModuleSwitch, resumeModule, setModule } from '../features/settings/server/module-switches.ts'
+export { listModules, resumeModule, setModule } from '../features/settings/server/module-switches.ts'
+export { refreshModuleSwitch } from '../kernel/modules/module-switches.ts'
 export {
   getMaintenance,
   refreshMaintenance,

@@ -6,9 +6,9 @@ import {
   capabilityActive,
   consumedQueues,
   coreSchedules,
-  featureHealthSchedule,
   featureOfQueue,
   followEveryAddress,
+  moduleHealthSchedule,
   OUTBOX_RELAY_EVERY_MS,
   parseCron,
   pluginOfJobQueue,
@@ -83,7 +83,7 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   // checks (decision 0013 point 19, the API's), then the plugins', and the features' health round (decision 0003 point 20.6).
   // The backups (decision 0007 point 9) only where an operator gave a target (SHADE_BACKUP_URL).
   const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...backupSchedulesFor(runtime.config, runtime.db, () => runtime.siteTimeZone()), ...gated]
-  all.push(featuresHealthSchedule(runtime, all))
+  all.push(modulesHealthSchedule(runtime, all))
   return all.map(scheduledWorkOf)
 }
 
@@ -152,15 +152,15 @@ function healthChecksSchedule(runtime: Runtime): BackgroundSchedule {
 }
 
 /**
- * The core features' health round (decision 0003 point 20.6): pauses a switchable module that keeps failing and raises the
- * `feature-health` alert, as the system, counting the schedules tagged with a feature among `schedules`.
+ * The kernel's fault boundary (decision 0003 point 20.6): pauses a switchable module that keeps failing and raises the
+ * `module-health` alert, as the system, counting the schedules tagged with a part among `schedules`.
  */
-function featuresHealthSchedule(runtime: Runtime, schedules: readonly BackgroundSchedule[]): BackgroundSchedule {
-  return featureHealthSchedule({
+function modulesHealthSchedule(runtime: Runtime, schedules: readonly BackgroundSchedule[]): BackgroundSchedule {
+  return moduleHealthSchedule({
     db: runtime.db,
     cache: runtime.redis.ports.cache,
     schedules: () => schedules,
-    system: system(runtime, 'features.health')
+    system: system(runtime, 'modules.health')
   })
 }
 

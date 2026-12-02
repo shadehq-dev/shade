@@ -13,7 +13,7 @@ import { recordSpans } from '../../testing/trace.ts'
 import { recordError } from '../../../features/errors/server/errors.ts'
 import { QueueConsumer } from '../../../kernel/queue/consumer.ts'
 import { purgeExpired } from '../../../features/retention/server/retention.ts'
-import { cancelJob, consumedQueues, defineQueue, enqueue, enqueueMany, failedJobsOfFeature, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../kernel/queue/queue.ts'
+import { cancelJob, consumedQueues, defineQueue, enqueue, enqueueMany, failedJobsOfParts, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../kernel/queue/queue.ts'
 import '../../../features/queue/server/kept-data.ts'
 
 // The parts these tests tag are the parts of switchable modules of the same name.
@@ -205,10 +205,12 @@ describe('core\'s queues (decision 0013 point 15)', () => {
       setModuleSwitch([])
     }
     const since = new Date(Date.now() - 60_000)
-    expect(await failedJobsOfFeature(test.db, 'forms', since)).toBe(0)
+    const failed = (from = since) => failedJobsOfParts(test.db, new Map([['forms', from], ['realtime', from]]))
+    expect(await failed()).toEqual(new Map())
     await test.db.update(tables.queueOutbox).set({ finishedAt: new Date(), outcome: 'gave-up', attempts: 3 }).where(eq(tables.queueOutbox.queue, 'test.of-forms'))
-    expect(await failedJobsOfFeature(test.db, 'forms', since)).toBe(1)
-    expect(await failedJobsOfFeature(test.db, 'realtime', since)).toBe(0)
+    expect(await failed()).toEqual(new Map([['forms', 1]]))
+    // Each part counts from its own time (its module's last resume): a job that gave up before is not counted.
+    expect(await failed(new Date(Date.now() + 60_000))).toEqual(new Map())
     expect(featureOfQueue('test.of-forms')).toBe('forms')
     expect(featureOfQueue('test.probe')).toBeNull()
   })

@@ -25,7 +25,7 @@ import { followEveryAddress } from '../../paths/server/index.ts'
 import { buildsHere } from '../../../kernel/rebuild-lease.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
-import { readPluginsOnWith, readyProviders, withProviderLock } from '../../providers/server/index.ts'
+import { readPluginsOnWith, readyProviders, withProviderLock } from '../../../kernel/providers/index.ts'
 import { listOffModules } from '../../settings/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { pluginApprovals } from './approvals.sql.ts'

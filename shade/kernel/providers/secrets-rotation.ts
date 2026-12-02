@@ -1,6 +1,6 @@
 import { and, eq, gt, sql } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { countOldSealed, resealRows, type SealedCount, type Vault } from '../../../kernel/vault.ts'
+import type { DbOrTx } from '../db/index.ts'
+import { countOldSealed, resealRows, type SealedCount, type Vault } from '../vault.ts'
 import { providerSettings } from './providers.sql.ts'
 
 /*

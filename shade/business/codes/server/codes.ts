@@ -6,7 +6,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { pluginOfContext } from '../../../kernel/context.ts'
 import { conflict, parseInput } from '../../../kernel/errors.ts'
 import { confirmContact } from '../../../features/contacts/server/index.ts'
-import { derivedKey, storedDerivedKey } from '../../../features/providers/server/index.ts'
+import { derivedKey, storedDerivedKey } from '../../../kernel/providers/index.ts'
 import { registerRetention } from '../../../features/retention/server/index.ts'
 import {
   CODE_ALPHABET, IssueCodeInput, IssueTypedCodeInput, normalizeChosenCode, normalizeCode, RedeemCodeInput, ReleaseCodeInput,

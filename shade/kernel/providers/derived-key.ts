@@ -1,5 +1,5 @@
-import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { ServiceContext } from '../context.ts'
+import type { DbOrTx } from '../db/index.ts'
 import { lockProviderSettings, readProviderSecrets, readProviderSettings, writeProviderSettings } from './settings.ts'
 
 /*

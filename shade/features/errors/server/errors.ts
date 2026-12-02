@@ -332,18 +332,18 @@ export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Dat
 }
 
 /**
- * The errors SHADE recorded for switchable modules' schedules and queued jobs (`ErrorReport.feature`), per feature and
- * hour, from the hour of `from` on (the log counts per hour): for the features' measured health (decision 0003 point 20
- * point 6), as `pluginErrorCount` is a plugin's. One query for every feature; browsers' reports and warnings are left
- * out. Every caller checks first.
+ * The errors SHADE recorded for core's schedules and queued jobs (`ErrorReport.feature`, the part they came from), per
+ * part and hour, from the hour of `from` on (the log counts per hour): for the modules' measured health, the kernel's
+ * fault boundary (decision 0003 point 20.6, through the port set in `module-health.ts`), as `pluginErrorCount` is a
+ * plugin's. One query for every part; browsers' reports and warnings are left out.
  */
-export async function featureErrorHours(db: DbOrTx, from: Date): Promise<{ feature: string, hour: Date, count: number }[]> {
+export async function partErrorHours(db: DbOrTx, from: Date): Promise<{ part: string, hour: Date, count: number }[]> {
   const rows = await db.select({ feature: errorLog.feature, hour: errorLogHours.hour, count: sql<number>`sum(${errorLogHours.count})`.mapWith(Number) })
     .from(errorLogHours)
     .innerJoin(errorLog, eq(errorLog.id, errorLogHours.groupId))
     .where(and(isNotNull(errorLog.feature), eq(errorLog.level, 'error'), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, hourOf(from))))
     .groupBy(errorLog.feature, errorLogHours.hour)
-  return rows.flatMap(row => (row.feature ? [{ feature: row.feature, hour: row.hour, count: row.count }] : []))
+  return rows.flatMap(row => (row.feature ? [{ part: row.feature, hour: row.hour, count: row.count }] : []))
 }
 
 /** Occurrences per group per day for the last DAYS_SHOWN days (UTC), oldest first. */

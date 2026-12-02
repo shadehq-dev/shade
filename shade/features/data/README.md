@@ -45,7 +45,7 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
 
 ## The switch
 
-Switchable (`switch: true` in `shade/exports/modules.ts`): an admin switches it off under Settings, Modules (decision 0003 point 20.5, `features/settings/server/module-switches.ts`, `kernel/module-switch.ts`). Off: `moduleOn('data')` on the content API's `/data/:name` route answers 404, so the site cannot read data sources. Tables and rows stay. Tested in `test/features/settings/server/module-switches.test.ts` and `e2e/tests/modules.spec.ts`. Paused (decision 0003 point 20.6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `moduleOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
+Switchable (`switch: true` in `shade/exports/modules.ts`): an admin switches it off under Settings, Modules (decision 0003 point 20.5, `features/settings/server/module-switches.ts`, `kernel/module-switch.ts`). Off: `moduleOn('data')` on the content API's `/data/:name` route answers 404, so the site cannot read data sources. Tables and rows stay. Tested in `test/features/settings/server/module-switches.test.ts` and `e2e/tests/modules.spec.ts`. Paused (decision 0003 point 20.6, `kernel/modules/fault-boundary.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `moduleOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 

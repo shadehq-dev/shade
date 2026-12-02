@@ -83,17 +83,21 @@ What switching switchable modules off, pausing and resuming them is made of (dec
 
 ### Code
 
-- **The table**: `server/module-switches.sql.ts` (`module_switches`, one row per switchable module switched off or on again,
-  with its pause). A module without a row is on.
+- **The table and the switch are the kernel's** (decision 0019 point 1.1): `shade/kernel/modules/module-switches.sql.ts`
+  (`module_switches`, one row per switchable module switched off or on again, with its pause; a module without a row
+  is on) and `shade/kernel/modules/module-switches.ts`: `moduleSwitchRows`, `refreshModuleSwitch` (at start, which
+  refuses a row whose name no module in `shade/exports/modules.ts` has, and on every re-read), the helpers this part
+  writes through (`lockModuleSwitch`, `moduleSwitchRow`, `writeModuleSwitch`), and `pauseModule` (the system only: the
+  kernel's fault boundary, `kernel/modules/fault-boundary.ts`; audited as `modules.pause` through the audit part's
+  writer).
 - **Services**: `server/module-switches.ts`. `listModules` and `setModule` (`modules.manage`: admins; one switch at a time on
   an advisory lock, audited as `modules.enable` and `modules.disable`; switching off clears a pause, switching on
-  again sets `resumedAt`, so the health round counts only what fails from then on), `listOffModules`
-  (any signed-in team member), `pauseModule` (the system only: the worker's health round,
-  `features/health/server/feature-health.ts`; audited as `modules.pause`), `resumeModule` (admins;
-  `modules.resume`), `refreshModuleSwitch` and `moduleSwitchRows`. Every change is announced on the `features`
-  channel.
+  again sets `resumedAt`, so the fault boundary counts only what fails from then on), `listOffModules`
+  (any signed-in team member) and `resumeModule` (admins; `modules.resume`). Every change is announced on the
+  `modules` channel.
 - **What each container keeps**: `shade/kernel/module-switch.ts` (`setModuleSwitch`, `moduleState`, `isModuleOn`,
-  `assertModuleOn`), re-read on the `features` channel and every 60 seconds (`apps/api/src/bootstrap/follow.ts`).
+  `assertModuleOn`), re-read on the `modules` channel, every 60 seconds and after Redis comes back
+  (`apps/api/src/bootstrap/follow.ts`).
 - **Admin**: `admin/components/ModuleSwitches.vue` (the Settings card, `/settings#modules`, admins: a switch per
   module, asking before switching off, saying what stops and that the data stays).
 - **Who may switch**: `modules.manage` is never part of a custom role, a plugin's, an automation token's or MCP's.
@@ -115,12 +119,14 @@ What switching switchable modules off, pausing and resuming them is made of (dec
   - a plugin's call through a capability that names the module (`CapabilityDefinition.feature`) is refused by
     `requireCapability` with NOT_FOUND.
 - **What paused does**: the same gates stop, but the routes and plugin calls answer UNAVAILABLE (503, key
-  `settings.errors.modulePaused`), and the admin keeps the feature's screens so an admin can resume it.
+  `settings.errors.modulePaused`), and the admin keeps the module's screens so an admin can resume it.
 
 ### Tests
 
 - `shade/test/features/settings/server/module-switches.test.ts` (Postgres): switching off and on, audits and messages, admins
-  only, reading the switch again, pausing and resuming, and on again starting fresh.
+  only, resuming, and on again starting fresh.
+- `shade/test/kernel/modules/module-switches.test.ts` (Postgres): reading the switch again, refusing an unknown module's
+  row, pausing as the system and never unaudited.
 - `shade/test/kernel/module-switch.test.ts`, `apps/api/test/routes/modules.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`,
   `shade/test/kernel/queue/consumer.test.ts`, `shade/test/kernel/events.test.ts`,
   `shade/test/kernel/queue/queue.test.ts`, `e2e/tests/modules.spec.ts`.

@@ -1,7 +1,7 @@
-import type { ServiceContext } from '../../../kernel/context.ts'
-import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
-import { isCapabilityNeeded } from '../../../kernel/plugins/switch.ts'
-import { createRegistry } from '../../../kernel/registry.ts'
+import type { ServiceContext } from '../context.ts'
+import { advisoryLock, type DbOrTx } from '../db/index.ts'
+import { isCapabilityNeeded } from '../plugins/switch.ts'
+import { createRegistry } from '../registry.ts'
 
 /*
  * The provider registry (decision 0002 point 13; was the services registry, then the capability registry): the providers whose settings must be

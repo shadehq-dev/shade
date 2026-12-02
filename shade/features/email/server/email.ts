@@ -12,7 +12,7 @@ import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts
 import { pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
-import { lockProviderSettings, readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
+import { lockProviderSettings, readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup, withProviderLock } from '../../../kernel/providers/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { EmailLogQuery, EmailMessage, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettings, type EmailSettingsView, type SendEmailResult } from '../shared/email.ts'
 import { EmailRejectedError, type SentEmail } from '../../../kernel/ports.ts'

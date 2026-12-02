@@ -32,8 +32,9 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     too for a reported plugin refusal: a job or hook that failed on one),
     `permissionRefusalSurges(db, since, now, atLeast)` and `pluginRefusalSurges(...)` (the counts the team's and the
     plugin manager's surge rules read),
-    `featureErrorHours(db, from)` (the errors recorded with an `ErrorReport.feature` (`error_log.feature`, set by the worker's
-    schedule and queue capture points), per feature and hour, one query, for the features' health, decision 0003 point 20.6),
+    `partErrorHours(db, from)` (the errors recorded with an `ErrorReport.feature` (`error_log.feature`, set by the worker's
+    schedule and queue capture points), per part and hour, one query; `server/module-health.ts` hands it to the kernel's
+    fault boundary as its `PartErrorHours` port when the part loads (`setModuleFaults`), decision 0019 point 1.1),
     `pluginErrorCount(db, plugin, now)` (a plugin's errors from SHADE's own capture points in this hour and the hour
     before, for its health, decision 0013 point 19; the API records a plugin route's error with its plugin),
     `listErrors(ctx, query)` (`errors.read`) and
@@ -52,8 +53,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     `roles.update`) and `permission-refusals` (`REFUSAL_SURGE`) in `features/team/server/alerts.ts`; `account-roles` in
     `features/accounts/server/alerts.ts`; `plugins`, `plugin-health` (raised) and `plugin-refusals` (one plugin acting as
     itself refused `PLUGIN_REFUSAL_SURGE` (10) times in the hour, named, about no account, decision 0011) in
-    `features/plugin-manager/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `feature-health`
-    (raised) in `features/health/server/alerts.ts`; `backups` (raised) in `features/backups/server/alerts.ts`;
+    `features/plugin-manager/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `module-health`
+    (raised through the fault boundary's `ModuleAlert` port) in `features/errors/server/module-health.ts`; `backups` (raised) in `features/backups/server/alerts.ts`;
     `rate-limited` (`RATE_LIMITED_REPEAT`) in `apps/api/src/http/middleware/protection.ts`, where the refusals are
     recorded. A part that raises a rule imports its registration. Also
     `checkAlerts(ctx, now)` (`errors.read`; one transaction, each rule in its own savepoint, the mark of the last check

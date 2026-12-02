@@ -1,15 +1,16 @@
 # Providers
 
-Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+Where this part of the kernel lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
 A provider is what SHADE's own parts set up behind a capability (decisions 0002 point 13 and 0013 point 1): email, payments and user
-accounts. A plugin that needs one in its capabilities can only be switched on once that provider is ready. A capability
-itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part never decides that.
+accounts. Which providers are ready, and their settings, are the kernel's configuration (decision 0019 point 1.1); the
+screens that set them up stay with the parts that own each provider (email's and the accounts' settings). A plugin that needs one in its capabilities can only be switched on once that provider is ready. A capability
+itself is only what a plugin may do (`kernel/plugins/capabilities/`); the registry never decides that.
 
 ## Code
 
-- **The registry**: `server/registry.ts`, on the kernel's `createRegistry` (a name registered again replaces it). Each
+- **The registry**: `registry.ts`, on the kernel's `createRegistry` (a name registered again replaces it). Each
   provider registers itself when its part loads (`registerProviderSetup`:
   its `name`, whether it is `configured` and `enabled`, the providers it `dependsOn`, and `importSettings`, its own
   update service for a content export's import, decision 0007 point 11.12): `email`
@@ -25,7 +26,7 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
   it): every switch of a provider, every save that can leave one unusable and every plugin switch takes
   `withProviderLock` in its transaction (a plugin switch after its own `plugins` lock), then checks and writes in that
   same transaction.
-- **The settings store**: `server/providers.sql.ts` (`provider_settings`, one row per name; no row means not set up) and `server/settings.ts`. `readProviderSettings` gives the settings and
+- **The settings store**: `providers.sql.ts` (`provider_settings`, one row per name; no row means not set up) and `settings.ts`. `readProviderSettings` gives the settings and
   which secrets are stored, never their values. `readProviderSecrets` opens the sealed secrets for the provider's own
   server code (missing or unreadable: null). `writeProviderSettings` saves in the caller's transaction, one save of a
   provider at a time (lock `provider:<name>`): a secret string replaces the stored one (trimmed), `null` removes it and
@@ -41,9 +42,9 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
 
 ## Tests
 
-- `shade/test/features/providers/server/registry.test.ts`: status of a known and an unknown provider, missing
+- `shade/test/kernel/providers/registry.test.ts`: status of a known and an unknown provider, missing
   dependencies, what still needs a provider.
-- `shade/test/features/providers/server/settings.test.ts` (Postgres): sealing, replacing, removing and keeping secrets,
+- `shade/test/kernel/providers/settings.test.ts` (Postgres): sealing, replacing, removing and keeping secrets,
   a blank secret and one without a vault refused, two saves at once keeping each other's secret, core's rows read
   through their schema.
 - The settings store through its accounts: `shade/test/features/email/server/email.test.ts`,

@@ -22,7 +22,7 @@ import { createEntry, publishEntry, saveEntry } from '../../../../features/entri
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { uploadMedia } from '../../../../features/media/server/media.ts'
 import type { ExportedPlugin } from '../../../../features/plugin-manager/server/export-data.ts'
-import { writeProviderSettings } from '../../../../features/providers/server/settings.ts'
+import { writeProviderSettings } from '../../../../kernel/providers/settings.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'

@@ -16,7 +16,7 @@ import { createEntry, getEntry, getSingleton, publishEntry, saveEntry } from '..
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { updateMedia, uploadMedia } from '../../../../features/media/server/media.ts'
 import { updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
-import { writeProviderSettings } from '../../../../features/providers/server/settings.ts'
+import { writeProviderSettings } from '../../../../kernel/providers/settings.ts'
 import { updateEmailTemplate } from '../../../../features/email/server/templates.ts'
 import { readSiteSettings, updateSettings } from '../../../../features/settings/server/index.ts'
 import { startContentExport } from '../../../../features/instance-export/server/content.ts'

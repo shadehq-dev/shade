@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { count, eq, inArray } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { derivedKey, storedDerivedKey } from '../../providers/server/index.ts'
+import { derivedKey, storedDerivedKey } from '../../../kernel/providers/index.ts'
 import { emailObjections } from './email.sql.ts'
 
 /*

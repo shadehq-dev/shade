@@ -408,15 +408,26 @@ export function featureOfQueue(queue: string): string | null {
 }
 
 /**
- * How many jobs of a core feature's queues gave up since `since`: its health (decision 0003 point 20.6, as
- * `failedJobsOf` is a plugin's). Bounded by the outbox's retention.
+ * How many jobs of each part's queues gave up, each part counted from its own `since` (the fault boundary's window, or
+ * its module's last resume): its health (decision 0003 point 20.6, as `failedJobsOf` is a plugin's). One query for every
+ * part, bounded by the outbox's retention. A part with no queue, or no job that gave up, is left out.
  */
-export async function failedJobsOfFeature(db: DbOrTx, feature: string, since: Date): Promise<number> {
-  const names = queues.entries().filter(([, definition]) => definition.feature === feature).map(([name]) => name)
-  if (!names.length) return 0
-  const [row] = await db.select({ value: count() }).from(queueOutbox)
-    .where(and(inArray(queueOutbox.queue, names), eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
-  return row?.value ?? 0
+export async function failedJobsOfParts(db: DbOrTx, since: ReadonlyMap<string, Date>): Promise<Map<string, number>> {
+  const byQueue = new Map(queues.entries().flatMap(([name, definition]) => {
+    const part = definition.feature
+    const from = part === undefined ? undefined : since.get(part)
+    return part !== undefined && from ? [[name, { part, from }] as const] : []
+  }))
+  const counts = new Map<string, number>()
+  if (!byQueue.size) return counts
+  const rows = await db.select({ queue: queueOutbox.queue, failed: count() }).from(queueOutbox)
+    .where(and(eq(queueOutbox.outcome, 'gave-up'), or(...[...byQueue].map(([queue, { from }]) => and(eq(queueOutbox.queue, queue), gte(queueOutbox.finishedAt, from))))))
+    .groupBy(queueOutbox.queue)
+  for (const row of rows) {
+    const part = byQueue.get(row.queue)?.part
+    if (part !== undefined) counts.set(part, (counts.get(part) ?? 0) + row.failed)
+  }
+  return counts
 }
 
 /**
