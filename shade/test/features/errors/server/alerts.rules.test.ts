@@ -8,7 +8,7 @@ import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 /* The security alerts' rules register themselves, with their texts (review foundation 9, plan F2c). */
 describe('the security alerts\' rules', () => {
   it('are what core\'s parts register: the API adds rate-limited', () => {
-    expect(alertRuleNames().sort()).toEqual(['account-roles', 'admins', 'backups', 'email-suppressed', 'failed-sign-ins', 'feature-health', 'limits', 'new-error', 'new-token', 'outside-service', 'permission-refusals', 'plugin-health', 'plugin-refusals', 'plugins', 'programs'])
+    expect(alertRuleNames().sort()).toEqual(['account-roles', 'admins', 'backups', 'email-suppressed', 'failed-sign-ins', 'limits', 'module-health', 'new-error', 'new-token', 'outside-service', 'permission-refusals', 'plugin-health', 'plugin-refusals', 'plugins', 'programs'])
   })
 
   it('refuse a name registered twice, and a name that is not lowercase words and hyphens', () => {

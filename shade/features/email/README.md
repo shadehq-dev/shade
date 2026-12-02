@@ -30,7 +30,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   (`email.send`) throws the open failure without counting the try on its log entry, and the consumer waits.
 - `shade/features/email/server/email.sql.ts`: table `email_log` (id, to, subject, source, status, error,
   created_at; index on created_at).
-- `shade/features/providers/server/`: table `provider_settings` (one row per provider: settings, sealed
+- `shade/kernel/providers/`: table `provider_settings` (one row per provider: settings, sealed
   secrets, updated_by) and `readProviderSettings`, `readProviderSecrets`, `writeProviderSettings`, shared with
   payments.
 - API (`apps/api/src/http/controllers/email.ts`, mounted at `/api/email`):

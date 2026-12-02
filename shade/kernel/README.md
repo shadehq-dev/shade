@@ -348,6 +348,28 @@ of their names, so they are not confused with the worker container role or worke
   - They replaced core's own accessibility check in a worker thread (`ThreadChecks`, `checkAccessibilityOnServer`); the
     website plugin runs that check as a thread task of its own.
 
+## The module switch, the fault boundary and provider readiness (decision 0019 point 1.1)
+
+- **The module switch** (`kernel/modules/module-switches.sql.ts`, `module-switches.ts`; in memory `kernel/module-switch.ts`):
+  the table `module_switches`, read into the switch at start, on a `modules` message, every 60 seconds and after Redis
+  comes back (`refreshModuleSwitch`). A row naming no module in `shade/exports/modules.ts` stops the start
+  (`refreshModuleSwitch(db, { atStart: true })`, `apps/api/src/bootstrap/runtime.ts`); every later read (the re-reads,
+  a process thread's start, `listModules`, the fault boundary's round) skips it with a warning naming it, so an older
+  container keeps serving beside a newer release's rows during an update without a gap (decision 0004 point 13.5).
+  `pauseModule` pauses as the system, audited through the writer the audit part installs (`setModuleSwitchAudit`,
+  port `AuditWrite`); without it nothing is paused. The Settings screen, an admin's switch and resume stay the settings
+  part's (`features/settings/server/module-switches.ts`).
+- **The fault boundary** (`kernel/modules/fault-boundary.ts`, thresholds in `measures.ts`): the worker's round
+  (`moduleHealthSchedule`, `modules.health`, every 5 minutes) measures every module from its parts (`moduleOfPart`)
+  in three queries (the switch's rows, the errors and the failed jobs, `failedJobsOfParts`) and pauses a switchable
+  one that fails. The error counts and the alert come through two ports the errors part sets when it loads
+  (`PartErrorHours`, `ModuleAlert`, `setModuleFaultPorts`); without them the round refuses to run. The health screens
+  and the outside services stay in the `operations` module's `health` part.
+- **Provider readiness** (`kernel/providers/`, its `README.md`): `registerProviderSetup`, `providerStatus`,
+  `readyProviders` and the table `provider_settings`; the settings screens stay in settings.
+- Tests: `shade/test/kernel/modules/module-switches.test.ts`, `shade/test/kernel/modules/fault-boundary.test.ts`,
+  `shade/test/kernel/providers/`.
+
 ## Names in code and at runtime (decision 0001 point 27)
 
 - **Packages:** `@shadestack/core`, with the entry points `@shadestack/core/services` and `@shadestack/core/permissions`

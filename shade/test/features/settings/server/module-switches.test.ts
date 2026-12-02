@@ -4,16 +4,19 @@ import '../../../../exports/register-modules.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { moduleState, isModuleOn, offModules, switchableModules, pausedModules, setModuleSwitch } from '../../../../kernel/module-switch.ts'
+import { moduleState, isModuleOn, offModules, switchableModules, setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../../kernel/ports.ts'
 import { systemContext } from '../../../../kernel/context.ts'
-import { listModules, listOffModules, pauseModule, refreshModuleSwitch, resumeModule, setModule } from '../../../../features/settings/server/module-switches.ts'
+import { pauseModule } from '../../../../kernel/modules/module-switches.ts'
+import { listModules, listOffModules, resumeModule, setModule } from '../../../../features/settings/server/module-switches.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * The switch per switchable module (decision 0003, point 20.5): off is a row in `module_switches`, audited, announced to
- * the other containers, and read again into the kernel's switch (kernel/module-switch.ts).
+ * The Settings screen's switch per switchable module (decision 0003, point 20.5): off is a row in the kernel's
+ * `module_switches`, audited, announced to the other containers, and read again into the kernel's switch
+ * (kernel/module-switch.ts); resuming a paused module (point 20.6). Pausing and reading the rows are the kernel's
+ * (`shade/test/kernel/modules/module-switches.test.ts`).
  */
 describe('switching switchable modules', () => {
   let test: TestDatabase
@@ -102,53 +105,9 @@ describe('switching switchable modules', () => {
     expect(await listOffModules(context('editor'))).toEqual(['realtime'])
   })
 
-  it('reads the switch again from Postgres, as a container does at start, on a message and every 60 seconds', async () => {
-    await setModule(context(), 'webhooks', { enabled: false })
-    setModuleSwitch([])
-    expect(isModuleOn('webhooks')).toBe(true)
-    await refreshModuleSwitch(test.db)
-    expect(isModuleOn('webhooks')).toBe(false)
-  })
-
-  it('ignores a stored row for a module that cannot be switched off', async () => {
-    await test.db.insert(tables.moduleSwitches).values([{ name: 'audit', enabled: false }, { name: 'files', enabled: false }])
-    await refreshModuleSwitch(test.db)
-    expect(offModules()).toEqual(['files'])
-    expect(isModuleOn('audit')).toBe(true)
-  })
   describe('pausing and resuming (decision 0003, point 20.6)', () => {
     const reason = [{ kind: 'errors' as const, count: 12 }]
-    const system = () => systemContext(context(), 'features.health')
-
-    it('pauses a switchable module as the system: stored with why, audited, announced and followed by every container', async () => {
-      expect(await pauseModule(system(), 'webhooks', reason)).toBe(true)
-      expect(moduleState('webhooks')).toBe('paused')
-      expect(pausedModules()).toEqual(['webhooks'])
-      expect(published).toEqual([['modules', { kind: 'paused' }]])
-      expect(await test.db.select().from(tables.moduleSwitches)).toMatchObject([{ name: 'webhooks', enabled: true, pausedReason: reason }])
-      const listed = (await listModules(context())).find(each => each.name === 'webhooks')
-      expect(listed).toMatchObject({ enabled: true, state: 'paused', pausedReason: reason })
-      expect(listed?.pausedAt).toEqual(expect.any(String))
-      expect(await auditOf()).toEqual([{ action: 'modules.pause', targetType: 'module', targetId: 'webhooks' }])
-      // The admin keeps the screens of a paused module (it only hides those that are off).
-      expect(await listOffModules(context())).toEqual([])
-      // Another container reads it from Postgres.
-      setModuleSwitch([])
-      await refreshModuleSwitch(test.db)
-      expect(moduleState('webhooks')).toBe('paused')
-    })
-
-    it('does not pause twice, a module that is off, or one that is required, and refuses anyone but the system', async () => {
-      await pauseModule(system(), 'webhooks', reason)
-      expect(await pauseModule(system(), 'webhooks', reason)).toBe(false)
-      await setModule(context(), 'realtime', { enabled: false })
-      expect(await pauseModule(system(), 'realtime', reason)).toBe(false)
-      expect(await pauseModule(system(), 'entries', reason)).toBe(false)
-      await expect(pauseModule(context(), 'realtime', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      await expect(pauseModule(context('editor'), 'realtime', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      expect((await auditOf()).filter(entry => entry.action === 'modules.pause')).toHaveLength(1)
-      expect(published.filter(([, message]) => message.kind === 'paused')).toHaveLength(1)
-    })
+    const system = () => systemContext(context(), 'modules.health')
 
     it('resumes it for an admin: cleared, remembered, audited and announced', async () => {
       await pauseModule(system(), 'webhooks', reason)
@@ -181,14 +140,8 @@ describe('switching switchable modules', () => {
       expect(moduleState('webhooks')).toBe('off')
       await setModule(context(), 'webhooks', { enabled: true })
       expect(moduleState('webhooks')).toBe('on')
-      // On again starts fresh: the health round counts from now on, as after a resume.
+      // On again starts fresh: the fault boundary counts from now on, as after a resume.
       expect(await test.db.select().from(tables.moduleSwitches)).toMatchObject([{ pausedAt: null, pausedReason: null, resumedAt: expect.any(Date) }])
-    })
-
-    it('ignores a stored pause for a module that cannot be paused', async () => {
-      await test.db.insert(tables.moduleSwitches).values({ name: 'audit', pausedAt: new Date(), pausedReason: reason })
-      await refreshModuleSwitch(test.db)
-      expect(pausedModules()).toEqual([])
     })
   })
 })

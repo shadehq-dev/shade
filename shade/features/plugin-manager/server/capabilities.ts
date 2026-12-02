@@ -26,7 +26,7 @@ import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import type { PluginTrustLevel } from '../../../kernel/plugins/trust.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { recordPermissionRefusal } from '../../errors/server/index.ts'
-import { providerStatus } from '../../providers/server/index.ts'
+import { providerStatus } from '../../../kernel/providers/index.ts'
 import {
   CapabilityNameSchema,
   isCapabilityData,

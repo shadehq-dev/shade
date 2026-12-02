@@ -21,7 +21,7 @@ import { erasePersonalData, findPersonalData } from '../../../../features/privac
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { cancelNotification, forgetNotifications, notify, notifyQueue, scheduledNotifications, sendDueNotifications } from '../../../../features/notify/server/notify.ts'
 import { registerNotificationMethod, unregisterNotificationMethod, type MethodDelivery } from '../../../../features/notify/server/methods.ts'
-import { registerProviderSetup } from '../../../../features/providers/server/index.ts'
+import { registerProviderSetup } from '../../../../kernel/providers/index.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*

@@ -1,9 +1,9 @@
-import { teamMemberIdOf } from '../../../kernel/actor.ts'
+import { teamMemberIdOf } from '../actor.ts'
 import type * as z from 'zod'
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context.ts'
-import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
-import { openSealed } from '../../../kernel/vault.ts'
+import type { ServiceContext } from '../context.ts'
+import { advisoryLock, type DbOrTx } from '../db/index.ts'
+import { openSealed } from '../vault.ts'
 import { providerSettings } from './providers.sql.ts'
 
 /*

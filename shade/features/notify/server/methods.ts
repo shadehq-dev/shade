@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import type { EmailMessage } from '../../email/server/index.ts'
-import { providerStatus } from '../../providers/server/index.ts'
+import { providerStatus } from '../../../kernel/providers/index.ts'
 
 /*
  * Notify's notification methods (decision 0002 point 9.6): the ways a notification reaches a person. Each notification method names the

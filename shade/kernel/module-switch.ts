@@ -14,12 +14,41 @@ import { notFound, serviceUnavailable } from './errors.ts'
  * background work stops the same way, so every gate that asks `isModuleOn` covers both.
  *
  * Browser-safe (no imports of other parts): the server sets it from the `module_switches` table
- * (`features/settings/server/module-switches.ts`), the admin from `/api/plugins/catalog/switches`. Until it is set, nothing is
+ * (`kernel/modules/module-switches.ts`), the admin from `/api/plugins/catalog/switches`. Until it is set, nothing is
  * off (tests, scripts).
  */
 
 /** `off`: an admin switched it off. `paused`: SHADE paused it after repeated failures; an admin resumes it. */
 export type ModuleState = 'on' | 'off' | 'paused'
+
+/** Why a module is failing, as the fault boundary measured it (decision 0003, point 20.6); the admin shows each in its own words. */
+export type ModuleProblem
+  = | { kind: 'schedule', schedule: string }
+    | { kind: 'errors', count: number }
+    | { kind: 'jobs', count: number }
+
+/** One module's health (decision 0003, point 20.6), from `GET /api/modules/health`: measured as a plugin's is, from its parts' schedules, queued jobs and errors. */
+export interface ModuleHealth {
+  module: string
+  /** Only a module with a switch is paused; one without is reported. */
+  optional: boolean
+  /** `paused` after repeated failures, until an admin resumes it (Settings, Modules); `off` when an admin switched it off. */
+  state: ModuleState
+  /** False while it is paused, or on with a problem. A module that is off is not measured as failing. */
+  healthy: boolean
+  /** What is failing now (counted from the last resume); for a paused module, what it was paused for is in `pausedReason`. */
+  problems: ModuleProblem[]
+  measured: {
+    /** Its parts' schedules, with how their last run on any worker ended; `null` before one ran (or Redis forgot it). */
+    schedules: { schedule: string, lastRun: { ok: boolean, waited?: true, at: string } | null }[]
+    /** Errors SHADE recorded for its parts' schedules and jobs in this hour and the hour before. */
+    errors: number
+    /** Its parts' queued jobs that gave up after all their tries in the last 7 days. */
+    failedJobs: number
+  }
+  pausedAt: string | null
+  pausedReason: ModuleProblem[]
+}
 
 let manifests = new Map<string, ModuleManifest>()
 let off = new Set<string>()
@@ -35,7 +64,7 @@ export function knownModules(): string[] {
   return [...manifests.keys()]
 }
 
-/** Every part of every module, by folder name: what the health round measures, since a schedule and an error name the part they came from. */
+/** Every part of every module, by folder name. */
 export function knownParts(): string[] {
   return [...manifests.values()].flatMap(module => module.parts)
 }

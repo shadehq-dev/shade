@@ -45,6 +45,20 @@ describe('SHADE’s architecture', () => {
     expect(found, `Fix shade/${MODULE_LIST}, the part's feature.ts or ALWAYS_NEEDS_SWITCHED in scripts/architecture/map.ts:\n${list(found)}`).toEqual([])
   })
 
+  // Decision 0019 point 1.1: the module switch, the fault boundary and provider readiness are the kernel's.
+  it('keeps the module switch, the fault boundary and provider readiness in the kernel, with their tables', () => {
+    const modules = parseModules(readFileSync(new URL(`../../../shade/${MODULE_LIST}`, import.meta.url), 'utf8'))
+    if (typeof modules === 'string') throw new Error(modules)
+    expect(modules.map(module => module.name)).not.toContain('health')
+    expect(modules.map(module => module.name)).not.toContain('providers')
+    expect(Object.keys(PARTS)).not.toContain('providers')
+    // The modules' health screens and the outside services stay, in operations.
+    expect(modules.find(module => module.parts.includes('health'))?.name).toBe('operations')
+    const declaring = (table: string) => graph.files.filter(file => file.endsWith('.sql.ts') && fileReader(SHADE_ROOT)(file).includes(`pgTable('${table}'`))
+    expect(declaring('module_switches')).toEqual(['kernel/modules/module-switches.sql.ts'])
+    expect(declaring('provider_settings')).toEqual(['kernel/providers/providers.sql.ts'])
+  })
+
   // `isModuleOn('x')`, `assertModuleOn('x')` and `moduleOn('x')` take a module's name: one that is no switchable module
   // is never off, so the gate would do nothing.
   it('gates only on modules that have a switch', () => {
@@ -302,6 +316,20 @@ describe('the architecture checks', () => {
       'kernel/plugins/loader.ts -> exports/modules.ts: the kernel imports no module (nor an entry point)',
       'kernel/scrub.ts -> kernel/context.ts: the runtime library loads only the runtime library',
       'kernel/types.ts -> features/entries/shared/index.ts: the kernel imports no module (nor an entry point)'
+    ])
+  })
+
+  // The fault boundary and the switch ask errors, audit and settings through ports; the kernel never imports them, nor the team.
+  it('finds the kernel importing errors, settings or the team, even for a type', () => {
+    expect(boundaryFindings(graph([
+      ['kernel/modules/fault-boundary.ts', 'features/errors/server/index.ts'],
+      ['kernel/modules/module-switches.ts', 'features/settings/shared/index.ts', true],
+      ['kernel/providers/providers.sql.ts', 'features/team/server/index.ts'],
+      ['kernel/providers/providers.sql.ts', 'kernel/identity/identity.sql.ts']
+    ]), PARTS, [])).toEqual([
+      'kernel/modules/fault-boundary.ts -> features/errors/server/index.ts: the kernel imports no module (nor an entry point)',
+      'kernel/modules/module-switches.ts -> features/settings/shared/index.ts: the kernel imports no module (nor an entry point)',
+      'kernel/providers/providers.sql.ts -> features/team/server/index.ts: the kernel imports no module (nor an entry point)'
     ])
   })
 

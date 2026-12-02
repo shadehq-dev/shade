@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
 import { conflict } from '../../../../kernel/errors.ts'
-import { readProviderSecrets, readProviderSettings } from '../../../providers/server/index.ts'
+import { readProviderSecrets, readProviderSettings } from '../../../../kernel/providers/index.ts'
 import { EmailSettings, type EmailSettingsView } from '../../shared/email.ts'
 import { createBrevoDriver } from './brevo.ts'
 import { createSmtpDriver } from './smtp.ts'

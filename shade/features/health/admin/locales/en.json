@@ -1,7 +1,7 @@
 {
   "health": {
-    "featureHealth": {
-      "title": "Features that need attention",
+    "moduleHealth": {
+      "title": "Modules that need attention",
       "paused": "paused after repeated failures; its background work has stopped and its addresses answer \"try again later\". What was failing:",
       "failing": "keeps failing, but SHADE needs it, so it keeps running. What is failing:",
       "resume": "Resume it under Settings",

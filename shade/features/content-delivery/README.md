@@ -199,7 +199,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - **The purge webhook**: signed with Standard Webhooks headers as outgoing webhooks are; its body
     `{ type: 'cache.purge', timestamp, data: { hosts, tags, urls } }`, at most 500 URLs a message; SHADE makes its
     signing secret and shows it once, as the Webhooks screen does, so it has no token field.
-  - **The token** is sealed with the vault as provider secrets are (`shade/features/providers/server/settings.ts`),
+  - **The token** is sealed with the vault as provider secrets are (`shade/kernel/providers/settings.ts`),
     set only with `settings.update`, shown masked, never returned, never in a plugin's context or a log line; changes
     are audited as `settings.update`.
   - **Merging and the limit**: what waits is kept on the target (`pending`: everything, tags, URLs; past 2,000 URLs

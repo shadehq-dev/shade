@@ -78,7 +78,7 @@ test('refuses to switch off a module SHADE needs, and keeps the audit of a switc
 /*
  * A module SHADE paused after repeated failures (decision 0003 point 20.6): the Settings card says so with the reason and a
  * Resume button that asks first; the Plugins page lists it beside the plugins' health; resuming brings it back, audited.
- * The pause is set in the database, as the worker's health round would (that round, and what it counts, is tested on the
+ * The pause is set in the database, as the kernel's fault boundary would (that round, and what it counts, is tested on the
  * service).
  */
 test('shows a paused module with its reason and Resume on the Settings card, and resuming brings it back', async ({ page }) => {
@@ -88,13 +88,13 @@ test('shows a paused module with its reason and Resume on the Settings card, and
     [JSON.stringify([{ kind: 'errors', count: 12 }])]
   ))
   try {
-    const health = await (await page.request.get('/api/features/health')).json() as { feature: string, state: string, healthy: boolean }[]
-    expect(health.find(row => row.feature === 'webhooks')).toMatchObject({ state: 'paused', healthy: false })
-    expect(health.find(row => row.feature === 'realtime')).toMatchObject({ state: 'on', healthy: true })
+    const health = await (await page.request.get('/api/modules/health')).json() as { module: string, state: string, healthy: boolean }[]
+    expect(health.find(row => row.module === 'webhooks')).toMatchObject({ state: 'paused', healthy: false })
+    expect(health.find(row => row.module === 'realtime')).toMatchObject({ state: 'on', healthy: true })
 
     await page.goto('/plugins')
-    await expect(page.getByTestId('feature-health-webhooks')).toContainText('Webhooks')
-    await expect(page.getByTestId('feature-health-webhooks')).toContainText('paused after repeated failures')
+    await expect(page.getByTestId('module-health-webhooks')).toContainText('Webhooks')
+    await expect(page.getByTestId('module-health-webhooks')).toContainText('paused after repeated failures')
 
     await page.goto('/settings#modules')
     const alert = page.getByTestId('module-paused-webhooks')
@@ -116,8 +116,8 @@ test('shows a paused module with its reason and Resume on the Settings card, and
     await expect(alert).toHaveCount(0)
     await expect(page.getByTestId('module-switches').getByRole('switch', { name: 'Webhooks' })).toBeChecked()
 
-    const resumed = await (await page.request.get('/api/features/health')).json() as { feature: string, state: string }[]
-    expect(resumed.find(row => row.feature === 'webhooks')?.state).toBe('on')
+    const resumed = await (await page.request.get('/api/modules/health')).json() as { module: string, state: string }[]
+    expect(resumed.find(row => row.module === 'webhooks')?.state).toBe('on')
     const audit = await (await page.request.get('/api/audit?action=modules.resume')).json() as { items: { action: string, targetId: string }[] }
     expect(audit.items.some(entry => entry.action === 'modules.resume' && entry.targetId === 'webhooks')).toBe(true)
     // Resuming what is not paused changes nothing.

@@ -4,7 +4,7 @@ import '../../../../features/team/server/kept-data.ts'
 // team's and the plugin manager's through their thresholds, imported below).
 import '../../../../features/accounts/server/alerts.ts'
 import '../../../../features/programs/server/alerts.ts'
-import '../../../../features/health/server/alerts.ts'
+import '../../../../features/errors/server/module-health.ts'
 import { eq, sql } from 'drizzle-orm'
 import { captureLog } from '../../../testing/log.ts'
 import { holdLock } from '../../../testing/locks.ts'
@@ -259,7 +259,7 @@ describe('security alerts (decision 0018)', () => {
 
   /**
    * What makes each rule fire once, at a given minute (a second call within the hour makes it fire again).
-   * `plugin-health`, `feature-health` and `backups` are raised from outside the rules (`raiseAlert`): tested below, in the
+   * `plugin-health`, `module-health` and `backups` are raised from outside the rules (`raiseAlert`): tested below, in the
    * plugin manager and in the backups' tests. `limits` raises once per limit and level a day: tested with the limits.
    * `rate-limited` is the API's: tested with its protection.
    */
@@ -310,7 +310,7 @@ describe('security alerts (decision 0018)', () => {
   })
 
   it('has a trigger for every checked rule core registers, but limits', () => {
-    expect(alertRuleNames().filter(rule => !['plugin-health', 'feature-health', 'backups', 'limits'].includes(rule)).sort()).toEqual(Object.keys(triggers).sort())
+    expect(alertRuleNames().filter(rule => !['plugin-health', 'module-health', 'backups', 'limits'].includes(rule)).sort()).toEqual(Object.keys(triggers).sort())
   })
 
   it.each(Object.keys(triggers))('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
@@ -336,17 +336,17 @@ describe('security alerts (decision 0018)', () => {
     expect((await listAlerts(context())).filter(alert => alert.rule === rule)).toHaveLength(2)
   })
 
-  it('raises the feature-health alert from the features health round: throttled, emailed and switchable like the others (decision 0003 point 20.6)', async () => {
+  it('raises the module-health alert from the fault boundary of the modules: throttled, emailed and switchable like the others (decision 0003 point 20.6)', async () => {
     const finding = { count: 1, items: ['The webhooks feature was paused: its task webhooks.sweep, which runs at set times, failed the last time'], actorIds: [] }
-    expect(await raiseAlert(context(), 'feature-health', finding, at(1))).toBe(true)
+    expect(await raiseAlert(context(), 'module-health', finding, at(1))).toBe(true)
     expect(sent).toHaveLength(2)
     expect(sent[0]!.text).toContain('- The webhooks feature was paused')
-    expect(await raiseAlert(context(), 'feature-health', finding, at(20))).toBe(false)
+    expect(await raiseAlert(context(), 'module-health', finding, at(20))).toBe(false)
     expect(sent).toHaveLength(2)
     const admin = await user('bob@example.org')
-    await updateAlertRules(context({ id: admin.id, role: 'admin', name: 'Bob' }), { rules: { 'feature-health': false } })
+    await updateAlertRules(context({ id: admin.id, role: 'admin', name: 'Bob' }), { rules: { 'module-health': false } })
     sent.length = 0
-    expect(await raiseAlert(context(), 'feature-health', finding, at(90))).toBe(false)
+    expect(await raiseAlert(context(), 'module-health', finding, at(90))).toBe(false)
     expect(sent).toEqual([])
     expect(await checkAlerts(context(), at(91))).toEqual([])
   })

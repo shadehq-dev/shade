@@ -6,6 +6,7 @@ import { PgTransaction } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { parseInput } from '../../../kernel/errors.ts'
+import { setModuleSwitchAudit } from '../../../kernel/modules/module-switches.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { likePattern, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { auditLog } from './audit.sql.ts'
@@ -56,6 +57,9 @@ export async function recordAudit(
     via: ctx.via
   })
 }
+
+// The kernel's module switch records a pause through this writer (decision 0019 point 1.3: the kernel names no module).
+setModuleSwitchAudit(recordAudit)
 
 /**
  * The one exception to `recordAudit`'s rule: an entry that is the only thing SHADE writes, in a short transaction of its

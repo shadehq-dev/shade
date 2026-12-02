@@ -1,37 +1,12 @@
 /*
- * The health feature's shapes (decision 0003 point 20.6, decision 0018 point 13.10), browser-safe: each core feature's
+ * The health part's shapes (decision 0003 point 20.6, decision 0018 point 13.10), browser-safe: each module's
  * health and the outside services SHADE stopped calling for a while, on the Plugins page beside the plugins' health.
  */
 import * as z from 'zod'
-import type { ModuleProblem, ModuleState } from '../../settings/shared/index.ts'
+import type { ModuleHealth } from '../../../kernel/module-switch.ts'
 
-/*
- * Each core feature's health, beside the plugins' (decision 0003, point 20.6): from `GET /api/features/health`. Measured the
- * same way as a plugin's, from the feature's schedules, queued jobs and the errors SHADE recorded for them.
- */
-
-/** One core feature's health. */
-export interface FeatureHealth {
-  feature: string
-  /** Only a switchable module is paused; a required one is reported. */
-  optional: boolean
-  /** `paused` after repeated failures, until an admin resumes it (Settings, Modules); `off` when an admin switched it off. */
-  state: ModuleState
-  /** False while it is paused, or on with a problem. A feature that is off is not measured as failing. */
-  healthy: boolean
-  /** What is failing now (counted from the last resume); for a paused feature, what it was paused for is in `pausedReason`. */
-  problems: ModuleProblem[]
-  measured: {
-    /** Its schedules, with how their last run on any worker ended; `null` before one ran (or Redis forgot it). */
-    schedules: { schedule: string, lastRun: { ok: boolean, waited?: true, at: string } | null }[]
-    /** Errors SHADE recorded for its schedules and jobs in this hour and the hour before. */
-    errors: number
-    /** Its queued jobs that gave up after all their tries in the last 7 days. */
-    failedJobs: number
-  }
-  pausedAt: string | null
-  pausedReason: ModuleProblem[]
-}
+/** Each module's health, beside the plugins' (decision 0003, point 20.6): from `GET /api/modules/health`, measured by the kernel's fault boundary. */
+export type { ModuleHealth }
 
 /**
  * An outside service SHADE has stopped calling for a while (decision 0018 point 13.10): a breaker that is not closed. The

@@ -7,7 +7,7 @@ import { createVault, type Vault } from '../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { rotateSecrets, secretsRotationStatus } from '../../../../features/plugin-manager/server/secrets-rotation.ts'
 import { plugins as pluginsTable } from '../../../../features/plugin-manager/server/plugins.sql.ts'
-import { providerSettings } from '../../../../features/providers/server/providers.sql.ts'
+import { providerSettings } from '../../../../kernel/providers/providers.sql.ts'
 import { webhookEndpoints } from '../../../../features/webhooks/server/webhooks.sql.ts'
 import { testContext } from '../../../testing/context.ts'
 

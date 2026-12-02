@@ -56,7 +56,7 @@ module, `shade/features/queue/README.md`.
 - `shade/kernel/queue/queue.ts`: `defineQueue`, `enqueue`, `enqueueMany` (keyed jobs together, in
   two statements: an event's deliveries when several are emitted at once), `cancelJob`, `jobUnfinished`,
   `markJobsRetried` (gave-up jobs an admin tried again, no longer counted in health), `announceJobs`, `relayOutbox`, `consumedQueues`, `settleJob`, `runQueuedJobs` (tests), `queueBacklog` (metrics),
-  `failedJobsOfFeature` (health), `failedJobsByQueue` (the System status page); for the event bus (decision 0014) `EnqueueOptions.eventId`, `eventDeliveryUnfinished`,
+  `failedJobsOfParts` (the fault boundary: every part's gave-up jobs in one query), `failedJobsByQueue` (the System status page); for the event bus (decision 0014) `EnqueueOptions.eventId`, `eventDeliveryUnfinished`,
   `failedEventDeliveries` and `resendEventDelivery`. A queue's `plugin`: while that plugin is off its jobs are neither
   sent nor run (`mayRun`), as a switched-off feature's.
 - `shade/kernel/queue/plugin-jobs.ts`: `enqueueJob`, `cancelPluginJob`, `failedJobsOf`, registering and

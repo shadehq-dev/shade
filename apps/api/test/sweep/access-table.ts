@@ -110,7 +110,7 @@ GET /api/errors                                                    401       401
 GET /api/errors/alert-rules                                        401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/alerts                                             401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/deliveries                                         401       401  403    403    401  401   401  401       401         401 401       403        200
-GET /api/features/health                                           401       401  403    403    401  401   401  401       401         401 401       200        200
+GET /api/modules/health                                            401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/frontends                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/health/backups                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/health/secrets                                            401       401  403    403    401  401   401  401       401         401 401       403        200

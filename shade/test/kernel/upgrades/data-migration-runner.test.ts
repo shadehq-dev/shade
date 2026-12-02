@@ -7,7 +7,7 @@ import { SYSTEM_ACTOR_ID } from '../../../features/audit/server/audit.ts'
 import { DATA_MIGRATION_HAND_BACK_MS, DATA_MIGRATION_RETRIES, queueDataMigrations, runDataMigrationBatch } from '../../../kernel/upgrades/data-migration-runner.ts'
 import { dataMigrationIds, registerDataMigration, unregisterDataMigration, type DataMigration } from '../../../kernel/upgrades/data-migrations.ts'
 import { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../../../features/data-migrations/server/index.ts'
-import { consumedQueues, failedJobsOfFeature, relayOutbox, runQueuedJobs, settleJob } from '../../../kernel/queue/queue.ts'
+import { consumedQueues, failedJobsOfParts, relayOutbox, runQueuedJobs, settleJob } from '../../../kernel/queue/queue.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import { QueueConsumer } from '../../../kernel/queue/consumer.ts'
 import { createProbeRows, fillTask, probeRowsFilled } from '../../testing/fixtures/data-migrations.ts'
@@ -162,16 +162,16 @@ describe('background data migrations (decision 0004 point 6.1)', () => {
     expect(await row()).toMatchObject({ state: 'failed', attempts: DATA_MIGRATION_RETRIES + 1, lastError: 'The price list is not there yet', processed: 0 })
     expect((await row())!.finishedAt).not.toBeNull()
     expect(await runBatches()).toBe(0)
-    // A failed task shows in its feature's health (decision 0003 point 20.6) until an admin retries it.
-    const since = new Date(Date.now() - 60_000)
-    expect(await failedJobsOfFeature(test.db, 'data-migrations', since)).toBe(1)
+    // A failed task shows in its module's health (decision 0003 point 20.6) until an admin retries it.
+    const since = new Map([['data-migrations', new Date(Date.now() - 60_000)]])
+    expect((await failedJobsOfParts(test.db, since)).get('data-migrations')).toBe(1)
 
     // Only an admin retries, and only a failed task.
     await expect(retryDataMigration(context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Eva' }), ID)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     failing = false
     expect(await retryDataMigration(context(), ID)).toMatchObject({ id: ID, state: 'pending', attempts: 0, lastError: null, finishedAt: null })
     await expect(retryDataMigration(context(), ID)).rejects.toMatchObject({ code: 'CONFLICT' })
-    expect(await failedJobsOfFeature(test.db, 'data-migrations', since)).toBe(0)
+    expect((await failedJobsOfParts(test.db, since)).get('data-migrations')).toBeUndefined()
     await runBatches()
     expect(await row()).toMatchObject({ state: 'done', processed: 25 })
     const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'data-migrations.retry'))
