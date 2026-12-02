@@ -37,6 +37,14 @@ describe('the release file', () => {
     expect(OperatorSteps.safeParse(JSON.parse(await readFile(STEPS, 'utf8'))).success).toBe(true)
   })
 
+  it('carries the needs-maintenance mark of a release, and takes no other value for it', () => {
+    const marked = release({ steps: [{ version: '0.2.0', steps: [], needsMaintenance: true }, { version: '0.3.0', steps: [{ text: 'Set X.' }] }] })
+    expect(readReleaseFile(JSON.stringify(marked))).toEqual(marked)
+    for (const needsMaintenance of [false, 'yes', 1]) {
+      expect(() => readReleaseFile(JSON.stringify(release({ steps: [{ version: '0.2.0', steps: [], needsMaintenance } as never] })))).toThrow()
+    }
+  })
+
   it('takes the second cell of a README row as the note', () => {
     const notes = migrationNotes('| Migration | What | Why |\n| --- | --- | --- |\n| `0001_x` | A column `a` | Because |\n| `0002_y` | Drops `b` |\nnot a row')
     expect([...notes]).toEqual([['0001_x', 'A column `a`'], ['0002_y', 'Drops `b`']])

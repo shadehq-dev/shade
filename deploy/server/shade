@@ -3,8 +3,11 @@
 #
 #   shade install --api-domain <domain> --email <address> (--version <version> | --image <ref>)
 #                 [--admin-domain <domain>] [--site-domain <domain>] [--small] [--staging] [--programs] [--no-admin] [--force]
-#   shade update  [--version <version> | --image <ref>] [--timeout <seconds>]
+#   shade update  [--version <version> | --image <ref>] [--timeout <seconds>] [--maintenance]
 #   shade doctor  [--json]
+#
+#   --maintenance  updates a release marked "needs maintenance" (a breaking migration): maintenance mode goes on before
+#                  the update and off after it, always, even if it was on before.
 #
 # It needs Docker with its Compose plugin, and root. Everything SHADE-specific runs inside SHADE's image
 # (console/install.mjs writes /etc/shade, console/doctor.mjs checks the instance); this script only checks the server,
@@ -21,7 +24,7 @@ warn() { printf 'warning  %s\n' "$*" >&2; }
 fail() { printf 'shade: %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '4,7p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '4,10p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-1}"
 }
 
@@ -158,6 +161,45 @@ changed_services() {
   done
 }
 
+# The releases an image's operator steps mark "needs maintenance" (a breaking migration: the previous release's code cannot
+# run against the new schema), one version per line. Fails when the image cannot be run (never pulled here: it names an
+# image on this server, by tag or by id) or its file cannot be read, so no answer is taken for "none".
+marked_releases() {
+  marks_out=$(docker run --rm --pull never --network none "$1" node -p "['ok'].concat(JSON.parse(require('fs').readFileSync(process.env.OPERATOR_STEPS_FILE, 'utf8')).releases.filter(r => r.needsMaintenance).map(r => r.version)).join('\n')" 2>/dev/null) || return 1
+  [ "$(printf '%s\n' "$marks_out" | head -n 1)" = ok ] || return 1
+  printf '%s\n' "$marks_out" | sed 1d
+}
+
+# The image ids the running SHADE containers ($1: their services) were made from, one per line; none when none runs. A
+# tag says nothing about this: `shade:local` built again, or a moving tag, names the new image while the old one runs.
+running_image_ids() {
+  for service in $1; do
+    id=$(compose ps -q "$service" 2>/dev/null | head -n 1)
+    [ -z "$id" ] || container_image_id "$id"
+  done | sort -u
+}
+
+# The marked releases of image $1 that every running image in $2 (ids, or the tag when no container runs) does not carry
+# marked: the ones this update crosses. Prints ? alone when the marks of either cannot be read, which asks for the flag
+# rather than risking a break.
+crossed_marks() {
+  wanted=$(marked_releases "$1") || { say '?'; return 0; }
+  carried=''
+  first=1
+  for ref in $2; do
+    mine=$(marked_releases "$ref") || { say '?'; return 0; }
+    if [ "$first" = 1 ]; then
+      carried=$mine
+      first=0
+    else
+      carried=$(for version in $carried; do printf '%s\n' "$mine" | grep -qxF "$version" && say "$version"; done)
+    fi
+  done
+  for version in $wanted; do
+    printf '%s\n' "$carried" | grep -qxF "$version" || say "$version"
+  done
+}
+
 # What restarting one of the containers beside SHADE's costs, said before the update starts.
 restart_cost() {
   case $1 in
@@ -189,14 +231,17 @@ retire_container() {
 
 # The second half of a roll: the container $4 of service $1 must be healthy, and not have restarted, before the containers
 # $5 (the old ones) are stopped; a container that is not is removed and the old ones keep serving. $2 the seconds to wait,
-# $3 what to say when it fails.
+# $3 what to say when it fails. $6 is 'kept' when $4 is a container an earlier update left, current and already serving:
+# its RestartCount says nothing about a start that just happened (a container that crashed once last week is healthy now),
+# so only its health counts; removing it would leave the stale ones to serve.
 finish_roll() {
   if ! wait_healthy "$1" "$2" "$4"; then
     docker rm -f "$4" >/dev/null 2>&1 || true
     trap - HUP INT TERM
     fail "$3"
   fi
-  restarts_seen=$(docker inspect -f '{{.RestartCount}}' "$4" 2>/dev/null || echo unknown)
+  restarts_seen=0
+  [ "${6:-}" = kept ] || restarts_seen=$(docker inspect -f '{{.RestartCount}}' "$4" 2>/dev/null || echo unknown)
   if [ "$restarts_seen" != 0 ]; then
     docker rm -f "$4" >/dev/null 2>&1 || true
     trap - HUP INT TERM
@@ -215,8 +260,10 @@ finish_roll() {
 
 # Updates one SHADE container role without a gap: a second container on the new image starts beside the old one (the
 # proxy finds both through Docker's DNS), and the old one is stopped, with its own grace period, once the new one is
-# healthy. With too little memory for two, or without a container to keep, it is recreated in place. A stopped container
-# an earlier update left is removed first, and of two running ones the one that is already current is kept.
+# healthy. With too little memory for two, without a container to keep, or with maintenance on for the update
+# (in_maintenance: the new code's migrations may break the old, so the old must not serve beside it), it is recreated in
+# place. A stopped container an earlier update left is removed first, and of two running ones the one that is already
+# current is kept.
 # $1 the service, $2 the seconds to wait, $3 what to say when it fails.
 roll_service() {
   service=$1
@@ -227,7 +274,7 @@ roll_service() {
     if [ "$(docker inspect -f '{{.State.Running}}' "$id" 2>/dev/null)" = true ]; then
       running="$running $id"
     else
-      warn "Removing a stopped $service container an earlier update left ($id)."
+      [ -n "${in_maintenance:-}" ] || warn "Removing a stopped $service container an earlier update left ($id)."
       docker rm -f "$id" >/dev/null || fail "Docker could not remove the stopped $service container $id: docker rm -f $id, then run shade update again."
     fi
   done
@@ -235,6 +282,9 @@ roll_service() {
   inplace=''
   if [ "$count" = 0 ]; then
     say "Updating $service (it was not running)..."
+    inplace=1
+  elif [ -n "${in_maintenance:-}" ]; then
+    say "Updating $service in place (maintenance is on)..."
     inplace=1
   else
     keeper=''
@@ -248,7 +298,7 @@ roll_service() {
         inplace=1
       else
         say "$service has $count containers (an earlier update stopped halfway): keeping the one that is current once it is healthy, and then stopping the others..."
-        finish_roll "$service" "$wait_s" "$failure" "$keeper" "$(printf '%s\n' $running | grep -vxF "$keeper")"
+        finish_roll "$service" "$wait_s" "$failure" "$keeper" "$(printf '%s\n' $running | grep -vxF "$keeper")" kept
         return 0
       fi
     elif [ -n "$keeper" ]; then
@@ -454,9 +504,10 @@ cmd_install() {
 }
 
 cmd_update() {
-  image='' timeout=900
+  image='' timeout=900 in_maintenance=''
   while [ $# -gt 0 ]; do
     case $1 in
+      --maintenance) in_maintenance=1; shift ;;
       --version) [ $# -gt 1 ] || usage; image="$REGISTRY:$2"; shift 2 ;;
       --image) [ $# -gt 1 ] || usage; image=$2; shift 2 ;;
       --timeout) [ $# -gt 1 ] || usage; timeout=$2; shift 2 ;;
@@ -473,6 +524,23 @@ cmd_update() {
   pending=''
   [ ! -f "$SHADE_DIR/.env.new" ] || pending=$(sed -n 's/^SHADE_IMAGE=//p' "$SHADE_DIR/.env.new")
   image=$(resolve_image "${image:-${pending:-$current}}" update)
+  # A release marked "needs maintenance" is not rolled beside the old one: the operator says so with --maintenance, and
+  # `shade update` then switches maintenance on and off itself. Refused before anything changes.
+  if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
+  # What runs is what counts, not what its tag names now: the image ids of the running containers.
+  running=$(running_image_ids "$order")
+  marks=$(crossed_marks "$image" "${running:-$current}" | tr '\n' ' ')
+  if [ -n "${marks% }" ] && [ -z "$in_maintenance" ]; then
+    case $marks in
+      '? ') why='the maintenance marks of the new image or of the one that runs could not be read, so it asks for the flag to be safe' ;;
+      *) why="the release notes mark ${marks% } as breaking (its migrations cannot run while the old version serves)" ;;
+    esac
+    fail "This update needs maintenance: $why. No running container was changed.
+Run it again with --maintenance: shade update --image $image --maintenance
+SHADE then switches maintenance on (visitors see \"back soon\", static pages stay up), updates each container in place, and switches maintenance off once every one is healthy; it is always off at the end, even if it was on before."
+  fi
+  flag=''
+  [ -z "$in_maintenance" ] || flag=' --maintenance'
   if [ -n "$pending" ]; then
     # An update stopped halfway: .env still names the old image, so say what the containers run.
     if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
@@ -491,6 +559,8 @@ cmd_update() {
     rm -f "$SHADE_DIR/.env.new" "$SHADE_DIR/caddy/Caddyfile.new"
     fail "The new compose file does not load (see above); nothing was changed. Go back with: shade update --image $current"
   fi
+  # The roles to roll are those of the new settings (the profile may change); what runs now was looked at with the old.
+  if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
   # The images this release pins (Caddy, Postgres, Valkey), then those containers, recreated where they changed.
   others=''
   for service in $(compose config --services); do
@@ -521,45 +591,66 @@ cmd_update() {
   # certificates from it): the old one, which may not know a directive the new file uses, is left alone until then.
   case " $restarts " in
     *' caddy '*) ;;
-    *) reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" "; fix it, then roll forward with: shade update --image $image" ;;
+    *) reload_proxy "$old_ca" "$(acme_of "$SHADE_DIR/caddy/Caddyfile")" "; fix it, then roll forward with: shade update --image $image$flag" ;;
   esac
+  # A marked release: maintenance goes on while the old admin still runs (it writes the switch every container reads within
+  # 5 seconds), before the new admin starts and migrates.
+  if [ -n "$in_maintenance" ]; then
+    say 'Switching maintenance on: visitors get "back soon" until every container is healthy again...'
+    compose exec -T "$(admin_service)" node console/maintenance.mjs on --message 'SHADE is being updated. Back soon.' || fail "Maintenance could not be switched on (see above), so no container was updated (the new Caddyfile is already live; the old containers serve with it unchanged). Is the admin running? Start it, then run: shade update --image $image --maintenance"
+    # The worker would run old code against a schema the new admin is about to change: stop it now, and it is recreated in its
+    # turn. `public` keeps serving (static pages, and "back soon" for what writes).
+    case " $order " in
+      *' worker '*) compose stop worker >/dev/null || warn "The worker did not stop (see above); it is recreated in its turn all the same." ;;
+    esac
+  fi
   # SHADE's containers one at a time: the admin first (it migrates), each healthy before the next. Each gets a second
   # container on the new image beside the old one, which is stopped once the new one is healthy.
-  if [ "$(setting SHADE_PROFILE)" = small ]; then order=shade; else order='admin public worker'; fi
   for service in $order; do
     roll_service "$service" "$timeout" "$service is not healthy on $image, so the update stopped here; the containers after it still run $current.
-Fix what its log says, then roll forward with: shade update --image $image
-To go back: shade update --image $current. If the new admin already migrated the database, the old image does not undo that:
+Fix what its log says, then roll forward with: shade update --image $image$flag
+${in_maintenance:+Maintenance stays on until then: the roll-forward switches it off once every container is healthy.
+}To go back: shade update --image $current. If the new admin already migrated the database, the old image does not undo that:
 restore the backup taken before the update first (docs: Updating and backups). .env keeps naming $current until an update succeeds."
   done
   for service in $restarts; do
     case $service in caddy) ;; *)
       say "Restarting $service..."
       compose up -d --no-deps "$service"
-      wait_healthy "$service" 120 || fail "$service did not come back after the update of SHADE's containers (see above); SHADE runs $image. Run: shade update --image $image"
+      wait_healthy "$service" 120 || fail "$service did not come back after the update of SHADE's containers (see above); SHADE runs $image. Run: shade update --image $image$flag"
     esac
   done
   case " $restarts " in *' caddy '*)
     say 'Restarting caddy...'
     compose up -d --no-deps caddy
-    wait_healthy caddy 60 || fail "Caddy did not come back (docker compose logs caddy, in $SHADE_DIR); SHADE runs $image. Run: shade update --image $image"
+    wait_healthy caddy 60 || fail "Caddy did not come back (docker compose logs caddy, in $SHADE_DIR); SHADE runs $image. Run: shade update --image $image$flag"
   esac
   # SHADE's containers must be healthy again after their database and cache came back, before the update counts as done.
   if [ -n "$restarts" ]; then
     for service in $order; do
-      wait_healthy "$service" "$timeout" || fail "$service is not healthy after the restarts of this update (see above). Run: shade update --image $image"
+      wait_healthy "$service" "$timeout" || fail "$service is not healthy after the restarts of this update (see above). Run: shade update --image $image$flag"
     done
   fi
   check_restarts
   # Success is what runs, not what the steps above said: every SHADE container must run the target image.
   for service in $order; do
     [ "$(running_image "$service")" = "$image" ] && [ "$(container_image_id "$(compose ps -q "$service" | head -n 1)")" = "$(image_id "$image")" ] || fail "The update did not take effect: $(running_summary "$order"), not $image. .env still names $current.
-Run shade update --image $image again once the cause is fixed (docker compose logs, in $SHADE_DIR)."
+Run shade update --image $image$flag again once the cause is fixed (docker compose logs, in $SHADE_DIR)."
   done
   mv "$SHADE_DIR/.env.new" "$SHADE_DIR/.env"
   COMPOSE_ENV=''
+  still_closed=''
+  if [ -n "$in_maintenance" ]; then
+    if compose exec -T "$(admin_service)" node console/maintenance.mjs off; then
+      say 'ok       maintenance is off'
+    else
+      still_closed=1
+      warn "SHADE runs $image, but maintenance could not be switched off (see above): visitors still get the \"back soon\" page. Switch it off with: cd $SHADE_DIR && docker compose exec $(admin_service) node console/maintenance.mjs off"
+    fi
+  fi
   replace_script "$image"
   say "SHADE runs $image."
+  [ -z "$still_closed" ] || exit 1
 }
 
 cmd_doctor() {

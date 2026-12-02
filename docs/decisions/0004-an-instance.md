@@ -78,7 +78,16 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
 6. **Database changes across every client:**
    - a backup is taken before migrations run, one per start, and the last few are kept;
    - releases only add tables and columns; removals come a release later, so the previous image still runs on the new
-     database and rolling back is safe;
+     database and rolling back is safe. A check enforces it on every pull request, from the first migration after the 0.1.0
+     tag: over the migrations added since the last release tag, in core and in each plugin the workspace holds next to it
+     (a plugin's own repository does not run it yet), it flags a dropped or renamed table or column, a changed type,
+     `NOT NULL` without a default, a dropped constraint or unique index, and a constraint or unique index on an existing
+     column the previous release's writes would break; a released migration that is edited, deleted or renamed is flagged
+     too. A contract step that is meant names the release that stopped using the thing in a comment the check
+     reads. Before the first tag it passes and says why. A release that cannot wait (an in-place conversion) is marked
+     "needs maintenance" in its release file: `shade update` refuses it unless the operator passes the maintenance flag,
+     and then switches maintenance on before the admin starts, updates in place and switches it off once every role is
+     healthy (point 14); on Coolify the release notes tell the operator to do the same by hand;
    - every migration runs in the workspace's check against a full instance with every official plugin and realistic
      content, and core's run from an empty database before every database test;
    - only the `admin` container role (or `all`) migrates on start; the others wait for it (point 13.2);
@@ -205,8 +214,12 @@ on. SHADE's OpenAPI document is the contract for those services, so its stabilit
       it does not stop a container while the only other one is still starting. An upload that outlasts the admin's deadline fails, and the admin says
       so and asks the person to try again.
     - **13.5 Rolling updates where the host offers them**: with two or more `public` containers, the admin first, then
-      the others. Where the host does not roll (Docker Compose, Coolify's compose resources), an update is a restart of
-      seconds that points 13.1 to 13.3 keep clean; the docs say how to get rolling updates. No host-specific code.
+      the others. On a server of one's own, `shade update` starts a second container of each role on the new image beside
+      the old one and stops the old one once the new one is healthy (the admin first, then `public` and `worker`); the
+      small profile does the same for its one container when the memory holds two, and recreates it in place when it
+      does not. Postgres, Valkey and Caddy cannot be updated without a gap there: the update names them first and
+      restarts them last. Where the host does not roll (Coolify's compose resources), an update is a restart of seconds
+      that points 13.1 to 13.3 keep clean; the docs say how to get rolling updates. No host-specific code.
 14. **Maintenance mode**: closing an instance on purpose, for a data conversion, a large import or the check after a
     restore, so visitors get a clear "back soon" instead of a proxy's error page and admins can still work. It reuses
     the module switch's gates ([0003](0003-the-code-and-the-api.md) point 20.5).

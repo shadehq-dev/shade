@@ -58,8 +58,8 @@ pnpm test:e2e     # builds the admin and the API when they changed (scripts/e2e-
 
 A change to what the decision records say also runs `node scripts/decisions.mjs`.
 A change to Markdown also runs `pnpm docs:links` (every link leads to a file, the docs' too when they are checked out
-next to SHADE), and a new migration `pnpm migrations:notes` (its header comment, its README row, a rename's test);
-`pnpm test` runs both.
+next to SHADE), and a new migration `pnpm migrations:notes` (its header comment, its README row, a rename's test) and,
+after the first release tag, `pnpm migrations:add-only` (it only adds); `pnpm test` runs all of these checks.
 
 ### How a change is put together
 

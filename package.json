@@ -38,6 +38,7 @@
     "architecture:baseline": "node scripts/architecture/baseline.ts",
     "docs:links": "node scripts/doc-links.mjs",
     "migrations:notes": "node scripts/migration-notes.mjs",
+    "migrations:add-only": "node scripts/migration-add-only.mjs",
     "advisories:better-auth": "node scripts/better-auth-advisories.mjs",
     "sdk:changelog": "pnpm --filter @shadestack/plugin-sdk changelog",
     "data:countries": "node scripts/ip-countries.ts",
