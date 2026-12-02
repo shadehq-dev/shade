@@ -37,6 +37,8 @@ export interface AdminNavInput {
   inboxSources: readonly InboxSource[]
   /** What waits in each source, by its `key`. */
   inboxCounts: Readonly<Record<string, number>>
+  /** The pages the team member pinned (admin paths), in order: the ones that no longer lead to a page they may open are left out. */
+  pinned?: readonly string[]
   can: (action: Action) => boolean
   /** The team member's role manages others (plugin roles): they see the Team screen too. */
   managesTeam: boolean
@@ -118,6 +120,8 @@ export interface AdminNav {
    * found by its name and its keywords; then Create, the screens that make something new.
    */
   search: CommandPaletteGroup[]
+  /** The pages that can be pinned (links of the sections and of More, not the Inbox), by path with the page's name. */
+  pinnable: { to: string, label: string }[]
   /** Core's entries that are on, in order: their keyboard shortcuts and badges. */
   core: AdminNavEntry[]
   /** The Inbox's sources this team member may see, with their names in the admin's language and their counts. */
@@ -254,6 +258,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     ? [{ label: t('app.nav.sections.inbox'), icon: 'i-lucide-inbox', to: INBOX_SCREEN, ...(total ? { badge: String(total) } : {}), onSelect: input.onSelect }]
     : []
   const content = linksIn('content')
+  const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
   const sections = NAV_SECTIONS.flatMap((section) => {
     if (section === 'inbox') return inboxRow
     const links = section === 'content' ? content : linksIn(section)
@@ -265,11 +270,20 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const waiting: WaitingItem[] = inbox
     .filter(source => source.waiting > 0)
     .map(source => ({ label: source.name, icon: source.icon, to: `${INBOX_SCREEN}?source=${encodeURIComponent(source.key)}`, count: source.waiting }))
-  const work = markWaiting([
-    ...visible([{ label: t('app.nav.home'), icon: 'i-lucide-house', to: '/', exact: true }]),
-    ...sections,
-    ...more
-  ])
+  const home = visible([{ label: t('app.nav.home'), icon: 'i-lucide-house', to: '/', exact: true }])
+  const base = [...sections, ...more]
+  // Pinned pages: flat rows under the Inbox (right after Home when there is none), each the page's own link; a pin that
+  // leads to no page this team member may open (a role changed, a plugin is off) is left out here, not an error.
+  const pinnable = [...new Map(flat(base)
+    .flatMap(({ to, label }) => typeof to === 'string' && !/[#?]/.test(to) && to !== INBOX_SCREEN ? [[to, { to, label: String(label) }] as const] : [])).values()]
+  const pinnedRows = (input.pinned ?? []).flatMap((to) => {
+    const link = flat(base).find(item => item.to === to)
+    return link && pinnable.some(page => page.to === to) ? [{ ...link, pinned: true }] : []
+  })
+  const afterInbox = base.findIndex(row => row.to === INBOX_SCREEN) + 1
+  const work = markWaiting([...home, ...base.slice(0, afterInbox), ...pinnedRows, ...base.slice(afterInbox)])
+  // Search lists each page once: the pinned rows are copies.
+  const worked = markWaiting([...home, ...base])
 
   // The settings area: core's entries per group; Plugins also lists the settings of each plugin that is on, untrusted
   // plugins' pages and plugins' settings entries.
@@ -318,7 +332,6 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     ...settingsGroups.flatMap(group => [label(t(`app.nav.groups.${group.group}`)), ...group.links])
   ]
 
-  const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
   const searchItems = (items: NavigationMenuItem[]) => items.map(({ label, icon, to }) => ({
     label,
     icon: typeof icon === 'string' ? icon : undefined,
@@ -335,7 +348,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     ...(input.can('media.upload') && !input.offFeatures.includes('media') ? [{ label: t('app.search.uploadMedia'), icon: 'i-lucide-upload', to: '/media' }] : [])
   ]
   const search: CommandPaletteGroup[] = [
-    { id: 'work', label: t('app.nav.content'), items: searchItems([...flat(work), ...trash, ...visible(core.filter(entry => entry.section && entry.inSidebar === false).map(coreLink))]) },
+    { id: 'work', label: t('app.nav.content'), items: searchItems([...flat(worked), ...trash, ...visible(core.filter(entry => entry.section && entry.inSidebar === false).map(coreLink))]) },
     ...settingsGroups.map(group => ({
       id: `settings-${group.group}`,
       label: `${t('app.nav.settingsArea')}: ${t(`app.nav.groups.${group.group}`)}`,
@@ -344,7 +357,7 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
     { id: 'create', label: t('app.search.create'), items: create }
   ].filter(group => group.items.length > 0)
 
-  return { work, content, foot, settingsGroups, settingsMenu, settingsHome, search, core, inbox, waiting }
+  return { work, content, foot, settingsGroups, settingsMenu, settingsHome, search, pinnable, core, inbox, waiting }
 }
 
 /** Whether a path is in the settings area: its home, one of its entries' screens or under one, a plugin's settings or page. */
@@ -368,7 +381,8 @@ export function placeOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu
     for (const item of items) {
       if (item.type === 'label') current = String(item.label)
       else if (item.children?.length) walk(item.children, String(item.label))
-      else {
+      // A pinned row is a copy of a page that has its place in a section.
+      else if (!('pinned' in item)) {
         const to = typeof item.to === 'string' ? item.to.split('#')[0]! : ''
         // A plugin's own pages (/plugins/<name>/…) are not items of core's Plugins screen (/plugins).
         const above = path.startsWith(`${to}/`) && to !== PLUGINS_SCREEN

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MAX_PINNED_PAGES } from '@shadestack/core/schema'
 import type { AdminScreen } from '~/utils/build-admin-nav'
 
 /*
@@ -35,6 +36,24 @@ const waiting = computed(() => nav?.value.waiting ?? [])
 /** Whether this team member has an Inbox at all: a source they may see. */
 const hasInbox = computed(() => !!nav?.value.inbox.length)
 const waitingCount = computed(() => waiting.value.reduce((sum, item) => sum + item.count, 0))
+
+/** The pin button: on a page that can be pinned (its own link in a section), pins it under the Inbox or takes it off. */
+const pins = usePinnedPages()
+const pinPage = computed(() => nav?.value.pinnable.find(page => page.to === route.path))
+const pinned = computed(() => !!pinPage.value && pins.isPinned(pinPage.value.to))
+/** What the screen reader hears after pinning or unpinning (a polite live region). */
+const announcement = ref('')
+const toast = useToast()
+async function togglePin() {
+  const page = pinPage.value
+  if (!page) return
+  const unpinning = pinned.value
+  if (!unpinning && !pins.hasRoom.value) {
+    toast.add({ title: t('app.pins.full', { count: MAX_PINNED_PAGES }), color: 'error' })
+    return
+  }
+  if (await pins.toggle(page.to)) announcement.value = t(unpinning ? 'app.pins.unpinned' : 'app.pins.pinned', { page: page.label })
+}
 
 const siteUrl = useSiteLink()
 const PHONE_TARGETS = 'max-sm:[&_:is(button,a)]:min-h-11 max-sm:[&_:is(button,a)]:min-w-11 max-sm:[&_:is(button,a)]:justify-center'
@@ -78,6 +97,27 @@ const PHONE_TARGETS = 'max-sm:[&_:is(button,a)]:min-h-11 max-sm:[&_:is(button,a)
 
     <template #right>
       <slot name="right" />
+      <UButton
+        v-if="pinPage"
+        :icon="pinned ? 'i-lucide-pin-off' : 'i-lucide-pin'"
+        color="neutral"
+        variant="ghost"
+        square
+        :loading="pins.busy.value"
+        :aria-pressed="pinned"
+        :aria-label="t(pinned ? 'app.pins.unpin' : 'app.pins.pin', { page: pinPage.label })"
+        :title="t(pinned ? 'app.pins.unpin' : 'app.pins.pin', { page: pinPage.label })"
+        data-testid="top-bar-pin"
+        @click="togglePin"
+      />
+      <p
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        data-testid="top-bar-pin-status"
+      >
+        {{ announcement }}
+      </p>
       <!-- On a phone the menu has search, and the bar keeps its room for the screen's title and actions. -->
       <UDashboardSearchButton
         collapsed

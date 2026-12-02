@@ -13,6 +13,8 @@ await usePluginSwitch().load().catch(() => null)
 // The theme (own, else the team's, else the preset) as variables and data attributes on the page: no rebuild.
 const appearance = useAppearance()
 await appearance.load().catch(() => null)
+const pins = usePinnedPages()
+await pins.load().catch(() => null)
 const themeAttribute = (name: string) => computed(() => appearance.properties.value?.attributes[name])
 
 // The sidebar's state: the member's own choice (kept per browser and member, set only by collapsing or expanding it,
@@ -127,6 +129,7 @@ const nav = computed(() => buildAdminNav({
   badges: badges.value,
   inboxSources: inboxSources.value,
   inboxCounts: inboxCounts.value,
+  pinned: pins.paths.value,
   can,
   managesTeam: managesTeam.value,
   texts: { t, has: te },

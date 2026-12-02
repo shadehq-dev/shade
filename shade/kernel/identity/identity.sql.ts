@@ -63,6 +63,8 @@ export const teamMembers = pgTable('team_members', {
   locale: text('locale'),
   /** The theme they chose for their admin (`Theme`, features/team/shared/appearance.ts); null until they save one. */
   appearance: jsonb('appearance').$type<Record<string, unknown>>(),
+  /** The admin pages they pinned under the Inbox, in order (paths; `features/team/shared/pinned-pages.ts`); empty until they pin one. */
+  pinnedPages: jsonb('pinned_pages').$type<string[]>().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })

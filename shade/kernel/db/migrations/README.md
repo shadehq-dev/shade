@@ -50,6 +50,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0036_plugin_manager_setup` | `plugin_setup`: one row once the first-run plugin step was gone through or skipped | The first-run step asks what the site is for once (decision 0007 point 10, batch RL1, 24 November 2026) |
 | `0037_backup_secrets_copy` | `backup_secrets_copy`: one row, the owner's confirmation of a kept copy of APP_SECRET and the backup key, as a hash of both | Generated secrets are kept only on the server, so the owner confirms a copy apart from it (decision 0004 point 17, 28 November 2026) |
 | `0038_team_member_appearance` | `team_members.appearance`: the theme a member chose for their own admin, null until saved | Themes as data (decision 0012 point 12, 1 December 2026) |
+| `0039_team_member_pinned_pages` | `team_members.pinned_pages`: the admin pages a member pinned under the Inbox, in order, empty until pinned | Pinned pages in the admin sidebar (2 December 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

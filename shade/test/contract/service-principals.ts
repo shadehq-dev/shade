@@ -91,6 +91,8 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   setOwnLocale: IN_PERSON,
   getAppearance: SIGNED_IN,
   setOwnAppearance: IN_PERSON,
+  getPinnedPages: SIGNED_IN,
+  setPinnedPages: IN_PERSON,
   startContentExport: CONSOLE,
   startOAuth: beyond('connecting a plugin\'s account is a person\'s, in the admin (decision 0002 point 9.9)', 'in-person'),
   startTwoFactor: IN_PERSON,

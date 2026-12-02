@@ -792,3 +792,74 @@ test('following a link from the popover in the top bar does not move the focus t
   // The focus guard acts a tick after the screen changes: looked at after two frames.
   await expect.poll(() => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelectorAll('#dashboard-sidebar-default :focus').length)))))).toBe(0)
 })
+
+/** Takes every pin off the signed-in team member, so the next test starts without any. */
+const clearPins = (page: Page) => page.request.put('/api/me/pinned-pages', { data: { paths: [] } })
+
+// A page's top bar pins it under the Inbox as a flat row; the pin is the member's own and survives a reload.
+test('a page is pinned from its top bar, shows under the Inbox, stays after a reload and is unpinned again', async ({ page }) => {
+  await clearPins(page)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/organisations')
+  const work = page.getByTestId('work-nav')
+  const pin = page.getByTestId('top-bar-pin')
+  await expect(pin).toHaveAccessibleName('Pin Organisations')
+  await expect(pin).toHaveAttribute('aria-pressed', 'false')
+  await pin.focus()
+  await page.keyboard.press('Enter')
+  await expect(pin).toHaveAccessibleName('Unpin Organisations')
+  await expect(pin).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('top-bar-pin-status')).toHaveText('Organisations is pinned under the Inbox.')
+  // The page keeps its place on the screen: the section's name, not the pinned row's.
+  await expect(page.getByTestId('top-bar-breadcrumbs')).toContainText('Customers')
+  await expectAccessible(page)
+
+  // At the sidebar's top level: Home, the Inbox, then the pinned page, before the sections.
+  await page.goto('/')
+  await expect(work.getByRole('link').nth(2)).toHaveAccessibleName(/^Organisations/)
+  await page.reload()
+  await expect(work.getByRole('link').nth(2)).toHaveAccessibleName(/^Organisations/)
+  await expectAccessible(page)
+  await work.getByRole('link', { name: /^Organisations/ }).click()
+  await expect(page).toHaveURL(/\/organisations$/)
+
+  await page.getByTestId('top-bar-pin').click()
+  await expect(page.getByTestId('top-bar-pin')).toHaveAccessibleName('Pin Organisations')
+  await expect(page.getByTestId('top-bar-pin-status')).toHaveText('Organisations is no longer pinned.')
+  await page.goto('/')
+  await expect(work.getByRole('button', { name: 'Customers', exact: true })).toBeVisible()
+  await expect(work.getByRole('link', { name: /^Organisations/ })).toHaveCount(0)
+})
+
+test('the pinned rows are in the phone menu and the rail too, and a page that cannot be pinned has no pin button', async ({ page }) => {
+  await clearPins(page)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  await expect(page.getByTestId('top-bar-pin')).toHaveCount(0)
+  await page.goto('/organisations')
+  await page.getByTestId('top-bar-pin').click()
+  await expect(page.getByTestId('top-bar-pin')).toHaveAccessibleName('Unpin Organisations')
+
+  await page.getByTestId('sidebar-collapse').click()
+  await expect(page.getByTestId('work-nav').getByRole('link', { name: 'Organisations' })).toBeVisible()
+
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await page.getByTestId('bottom-bar-menu').click()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  await expect(menu.getByTestId('work-nav').getByRole('link', { name: /^Organisations/ })).toBeVisible()
+  await clearPins(page)
+})
+
+test('a pin to a page the member can no longer open is dropped from the sidebar, and no more than eight are kept', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  expect((await page.request.put('/api/me/pinned-pages', { data: { paths: ['/organisations', '/no-such-page'] } })).status()).toBe(200)
+  await page.goto('/')
+  const work = page.getByTestId('work-nav')
+  await expect(work.getByRole('link', { name: /^Organisations/ })).toBeVisible()
+  await expect(work.getByRole('link')).toHaveCount(3)
+  const tooMany = Array.from({ length: 9 }, (_, index) => `/page-${index}`)
+  expect((await page.request.put('/api/me/pinned-pages', { data: { paths: tooMany } })).status()).toBe(422)
+  expect((await page.request.put('/api/me/pinned-pages', { data: { paths: ['/organisations', '/organisations'] } })).status()).toBe(422)
+  await clearPins(page)
+})

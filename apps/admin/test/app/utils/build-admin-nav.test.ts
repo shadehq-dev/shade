@@ -421,3 +421,36 @@ describe('the phone’s bottom bar', () => {
     expect(bottomTabOf('/plugins/shop/orders/7', nested)).toBeUndefined()
   })
 })
+
+describe('the admin’s pinned pages', () => {
+  const rows = (nav: ReturnType<typeof buildAdminNav>) => nav.work.map(item => item.to ?? item.value)
+
+  it('shows each pinned page as a flat row under the Inbox, in the order pinned', () => {
+    const nav = buildAdminNav(input({ pinned: ['/organisations', '/collections/posts', '/media'] }))
+    expect(rows(nav)).toEqual(['/', INBOX_SCREEN, '/organisations', '/collections/posts', '/media', 'section:content', 'section:customers', 'section:more'])
+    expect(nav.work.find(item => item.to === '/organisations')).toMatchObject({ label: '«nav.organisations»', icon: 'i-lucide-dot' })
+    // The page keeps its place in its section, and its place on the screen is the section's, not the pinned row's.
+    expect(labels(nav.work)).toContainEqual(['«app.nav.sections.customers»', ['«nav.contacts»', '«nav.organisations»']])
+    expect(placeOf('/organisations', nav).place).toBe('«app.nav.sections.customers»')
+  })
+
+  it('leaves out a pin to a page that does not exist, that this team member may not open or that is switched off', () => {
+    const pinned = ['/nowhere', '/contacts', '/media', '/plugins/greeter/inbox', INBOX_SCREEN, '/settings#site', '/']
+    expect(rows(buildAdminNav(input({ pinned, can: allBut('private.read') })))).toEqual(['/', INBOX_SCREEN, '/media', '/plugins/greeter/inbox', 'section:content', 'section:customers', 'section:more'])
+    expect(rows(buildAdminNav(input({ pinned, can: allBut('private.read', 'greeter.read'), offFeatures: ['media'] })))).toEqual(['/', INBOX_SCREEN, 'section:content', 'section:customers'])
+  })
+
+  it('puts the pins right after Home when there is no Inbox, and lists each page once in search', () => {
+    const nav = buildAdminNav(input({ pinned: ['/media'], inboxSources: [] }))
+    expect(rows(nav).slice(0, 3)).toEqual(['/', '/media', 'section:content'])
+    expect(nav.search.find(group => group.id === 'work')!.items!.filter(item => item.to === '/media')).toHaveLength(1)
+  })
+
+  it('lists the pages that can be pinned, and not the Inbox, Home or a section', () => {
+    const nav = buildAdminNav(input())
+    expect(nav.pinnable.map(page => page.to)).toEqual(expect.arrayContaining(['/media', '/organisations', '/collections/posts', '/plugins/greeter/inbox']))
+    expect(nav.pinnable.map(page => page.to)).not.toContain(INBOX_SCREEN)
+    expect(nav.pinnable.map(page => page.to)).not.toContain('/')
+    expect(nav.pinnable.map(page => page.to)).not.toContain('/settings')
+  })
+})

@@ -498,6 +498,14 @@
       "search": "Zoeken",
       "inboxCount": "Inbox, wat wacht: {count}"
     },
+    "pins": {
+      "pin": "{page} vastzetten",
+      "unpin": "{page} losmaken",
+      "pinned": "{page} staat vast onder de Inbox.",
+      "unpinned": "{page} staat niet meer vast.",
+      "full": "Je kunt tot {count} pagina's vastzetten. Maak er eerst een los.",
+      "failed": "Je vastgezette pagina's konden niet worden opgeslagen"
+    },
     "topBar": {
       "breadcrumbs": "Waar je bent",
       "back": "Terug naar {screen}",

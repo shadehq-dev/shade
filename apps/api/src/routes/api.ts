@@ -94,6 +94,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/me/locale', auth.setLocale)
     .get('/me/appearance', settings.appearance)
     .put('/me/appearance', settings.saveOwnAppearance)
+    .get('/me/pinned-pages', team.pinnedPages)
+    .put('/me/pinned-pages', team.savePinnedPages)
     .put('/me/profile', auth.updateProfile)
     .post('/me/email', auth.changeEmail)
     .post('/me/password', auth.updatePassword)
