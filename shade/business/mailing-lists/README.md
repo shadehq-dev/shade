@@ -5,7 +5,7 @@ code it describes.
 
 Plugins' bulk mail lists (decision 0013 point 24, batch C4), a part of the business layer keyed to contacts (decision
 0002 point 21.12): double opt-in with the proof of consent, one-click unsubscribe and suppression per list. Experimental
-in the plugin SDK until a second, different plugin uses them. Email (foundation) sends the mail, keeps the blocked
+in the plugin SDK until a second, different plugin uses them. The email module sends the mail, keeps the blocked
 addresses and erased people's objections; the lists plug into it through email's `registerBulkLists`.
 
 ## Code

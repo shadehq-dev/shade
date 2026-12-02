@@ -13,7 +13,7 @@ import './limit-counts.ts'
 
 /*
  * Private files (decision 0013 point 17): every trusted plugin's own files, kept in Postgres (`plugin_files`) behind
- * the `files` capability, never served by SHADE. A foundation provider: a plugin calls `pluginFiles(ctx)`.
+ * the `files` capability, never served by SHADE. A provider: a plugin calls `pluginFiles(ctx)`.
  *
  * - The plugin is the one core made the context for (`pluginOfContext`): a plugin can't name another's files.
  * - Every call checks the capability first (`requireCapability`); the declared `maxBytes` is the plugin's total.

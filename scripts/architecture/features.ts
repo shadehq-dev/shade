@@ -205,24 +205,34 @@ export interface ModuleManifest {
 /** Always-on modules that need switched ones: `{ from: { to: reason } }` (map.ts, ALWAYS_NEEDS_SWITCHED). */
 export type AlwaysNeedsSwitched = Readonly<Record<string, Readonly<Record<string, string>>>>
 
+/** How `exports/modules.ts` declares the list. */
+const MODULES_SHAPE = 'it must be `export const MODULES: readonly ModuleManifest[] = [defineModule({ … }), …]`'
+
 /**
- * The modules `exports/modules.ts` lists (`export const MODULES = [defineModule({ name, parts, always }), …]`), or why
- * they can't be read. Only literals are understood: the check never runs the file.
+ * The modules `exports/modules.ts` lists (`export const MODULES: readonly ModuleManifest[] = [defineModule({ name,
+ * parts, always }), …]`), or why they can't be read. Only literals are understood: the check never runs the file.
  */
 export function parseModules(source: string): ModuleManifest[] | string {
-  const sf = ts.createSourceFile(MODULE_LIST, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
-  const declaration = sf.statements.flatMap(node => ts.isVariableStatement(node) ? [...node.declarationList.declarations] : [])
-    .find(node => ts.isIdentifier(node.name) && node.name.text === 'MODULES')
+  const sf = ts.createSourceFile(MODULE_LIST, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const statement = sf.statements.find((node): node is ts.VariableStatement => ts.isVariableStatement(node)
+    && node.declarationList.declarations.some(each => ts.isIdentifier(each.name) && each.name.text === 'MODULES'))
+  const declaration = statement?.declarationList.declarations.find(each => ts.isIdentifier(each.name) && each.name.text === 'MODULES')
+  const exported = !!statement?.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)
+  const constant = !!statement && (statement.declarationList.flags & ts.NodeFlags.Const) !== 0
+  const typed = declaration?.type?.getText(sf).replace(/\s+/g, ' ') === 'readonly ModuleManifest[]'
   const list = declaration?.initializer
-  if (!list || !ts.isArrayLiteralExpression(list)) return 'it must be `export const MODULES = [defineModule({ … }), …]`'
+  if (!exported || !constant || !typed || !list || !ts.isArrayLiteralExpression(list)) return MODULES_SHAPE
   const modules: ModuleManifest[] = []
   for (const element of list.elements) {
     const object = ts.isCallExpression(element) && ts.isIdentifier(element.expression) && element.expression.text === 'defineModule' ? element.arguments[0] : undefined
     if (!object || !ts.isObjectLiteralExpression(object)) return 'each module is `defineModule({ name, parts, always })`'
     const module: Partial<ModuleManifest> = {}
+    const seen = new Set<string>()
     for (const property of object.properties) {
       if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) return 'defineModule takes plain properties (`parts: [...]`)'
       const name = property.name.text, value = property.initializer
+      if (seen.has(name)) return `\`${name}\` is given twice in one module`
+      seen.add(name)
       if (name === 'name' && ts.isStringLiteral(value)) module.name = value.text
       else if (name === 'parts' && strings(value)) module.parts = strings(value)!
       else if (name === 'always' && (value.kind === ts.SyntaxKind.TrueKeyword || value.kind === ts.SyntaxKind.FalseKeyword)) module.always = value.kind === ts.SyntaxKind.TrueKeyword

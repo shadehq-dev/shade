@@ -14,7 +14,7 @@ let capabilityCheck: CapabilityCheck | null = null
 
 /**
  * Sets the run-time check (the plugin manager's `activeCapabilityParams`, which reads each plugin's states and
- * declaration). The providers behind a capability sit in lower layers than the plugin manager, so they call
+ * declaration). The providers behind a capability don't need the plugin manager, so they call
  * `requireCapability` here.
  */
 export function setCapabilityCheck(check: CapabilityCheck | null): void {

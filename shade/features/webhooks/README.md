@@ -10,7 +10,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
 - `shade/features/webhooks/shared/webhooks.ts`: `WebhookEndpointInput` (an https `url`, 1 to 100 `events` as
   `<plugin>.<event>`, `description`, `enabled`) and the types `WebhookEvent`, `WebhookEndpoint`,
   `WebhookEndpointCreated` (with the `secret`, once), `WebhookDelivery`, `WebhookDeliveryPage`.
-- `shade/features/webhooks/server/webhooks.ts` (foundation, decision 0013 point 16):
+- `shade/features/webhooks/server/webhooks.ts` (the `webhooks` module, decision 0013 point 16):
   - `listWebhookEvents`, `listWebhookEndpoints`, `createWebhookEndpoint` (a new `whsec_…` secret sealed with the
     vault, given back once), `updateWebhookEndpoint` (locks the row; `baseUpdatedAt`, the `updatedAt` the form
     loaded, refuses a change over a newer one with CONFLICT `common.errors.changedMeanwhile`; NOT_FOUND once it is

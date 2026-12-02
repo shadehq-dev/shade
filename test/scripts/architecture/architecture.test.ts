@@ -45,10 +45,28 @@ describe('SHADE’s architecture', () => {
     expect(found, `Fix shade/${MODULE_LIST}, the part's feature.ts or ALWAYS_NEEDS_SWITCHED in scripts/architecture/map.ts:\n${list(found)}`).toEqual([])
   })
 
-  // The list of always-on modules needing switched ones only shrinks (decision 0019 point 3): growing it means changing this number in review.
-  it('lists at most 16 pairs of an always-on module needing a switched one', () => {
-    const pairs = Object.values(ALWAYS_NEEDS_SWITCHED).flatMap(targets => Object.keys(targets))
-    expect(pairs.length).toBeLessThanOrEqual(16)
+  // The list of always-on modules needing switched ones only shrinks (decision 0019 point 3): any change to it, an
+  // added pair, a swapped one or one taken out, changes this snapshot too, in review.
+  it('lists the pairs of an always-on module needing a switched one that are allowed today, and no other', () => {
+    const pairs = Object.entries(ALWAYS_NEEDS_SWITCHED).flatMap(([from, targets]) => Object.keys(targets).map(to => `${from} -> ${to}`)).sort()
+    expect(pairs).toEqual([
+      'backups -> files',
+      'contacts -> accounts',
+      'content -> business',
+      'content -> cache',
+      'delivery -> business',
+      'delivery -> consent',
+      'delivery -> webhooks',
+      'export -> accounts',
+      'media -> cache',
+      'plugins -> channels',
+      'plugins -> files',
+      'plugins -> kv',
+      'plugins -> notify',
+      'plugins -> realtime',
+      'plugins -> webhooks',
+      'settings -> cache'
+    ])
   })
 
   // Decision 0012: website editing is an official plugin; core keeps none of its parts and imports none.
@@ -242,6 +260,7 @@ describe('the architecture checks', () => {
       ['exports/core.ts', 'features/entries/server/index.ts'],
       ['kernel/log.ts', 'kernel/context.ts'],
       ['kernel/log-context.ts', 'kernel/context.ts', true],
+      ['kernel/scrub.ts', 'kernel/context.ts', true],
       ['kernel/log.ts', 'kernel/scrub.ts'],
       ['kernel/context.ts', 'kernel/log.ts']
     ]), PARTS, ['kernel/log.ts', 'kernel/log-context.ts', 'kernel/scrub.ts'])).toEqual([
@@ -249,20 +268,30 @@ describe('the architecture checks', () => {
       'kernel/hooks.ts -> features/search/server/index.ts: the kernel imports no module (nor an entry point)',
       'kernel/log.ts -> kernel/context.ts: the runtime library loads only the runtime library',
       'kernel/plugins/loader.ts -> exports/features.ts: the kernel imports no module (nor an entry point)',
+      'kernel/scrub.ts -> kernel/context.ts: the runtime library loads only the runtime library',
       'kernel/types.ts -> features/entries/shared/index.ts: the kernel imports no module (nor an entry point)'
     ])
   })
 
   it('reads the module list from its literals and refuses anything else', () => {
-    expect(parseModules('export const MODULES = [defineModule({ name: \'content\', parts: [\'entries\', \'fields\'], always: true }), defineModule({ name: \'search\', parts: [\'search\'], always: false })]')).toEqual([
+    const list = (modules: string) => `export const MODULES: readonly ModuleManifest[] = [${modules}]`
+    expect(parseModules(list('defineModule({ name: \'content\', parts: [\'entries\', \'fields\'], always: true }), defineModule({ name: \'search\', parts: [\'search\'], always: false })'))).toEqual([
       { name: 'content', parts: ['entries', 'fields'], always: true },
       { name: 'search', parts: ['search'], always: false }
     ])
-    expect(parseModules('export const MODULES = [defineModule({ name: \'a\', parts: [] })]')).toMatch(/required/)
-    expect(parseModules('const parts = []\nexport const MODULES = [defineModule({ name: \'a\', parts, always: true })]')).toMatch(/plain properties/)
-    expect(parseModules('export const MODULES = [defineModule({ name: \'a\', parts: [\'a\'], always: on })]')).toMatch(/`always`/)
-    expect(parseModules('export const MODULES = [{ name: \'a\' }]')).toMatch(/defineModule/)
-    expect(parseModules('export default []')).toMatch(/MODULES/)
+    expect(parseModules(list('defineModule({ name: \'a\', parts: [] })'))).toMatch(/required/)
+    expect(parseModules(`const parts = []\n${list('defineModule({ name: \'a\', parts, always: true })')}`)).toMatch(/plain properties/)
+    expect(parseModules(list('defineModule({ name: \'a\', parts: [\'a\'], always: on })'))).toMatch(/`always`/)
+    expect(parseModules(list('defineModule({ name: \'a\', parts: [\'a\'], always: true, always: false })'))).toMatch(/`always` is given twice/)
+    expect(parseModules(list('{ name: \'a\' }'))).toMatch(/defineModule/)
+    // The list itself: exported, a constant, typed as the manifests it holds.
+    const shape = /export const MODULES: readonly ModuleManifest\[\]/
+    expect(parseModules('export default []')).toMatch(shape)
+    expect(parseModules('const MODULES: readonly ModuleManifest[] = []')).toMatch(shape)
+    expect(parseModules('export let MODULES: readonly ModuleManifest[] = []')).toMatch(shape)
+    expect(parseModules('export const MODULES = []')).toMatch(shape)
+    expect(parseModules('export const MODULES: ModuleManifest[] = []')).toMatch(shape)
+    expect(parseModules(list(''))).toEqual([])
   })
 
   // Decision 0019 points 2 and 3: canaries for the module list and the always-on modules' needs.
@@ -270,7 +299,7 @@ describe('the architecture checks', () => {
     const parts = { kernel: PARTS.kernel!, exports: PARTS.exports!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media!, cache: PARTS.cache!, search: PARTS.search!, money: PARTS.money! }
     const feature = (needs: string[]) => `export default defineFeature({ needs: [${needs.map(need => `'${need}'`).join(', ')}], tables: [] })`
     const world = (modules: string, needs: Record<string, string[]> = {}) => {
-      const sources: Record<string, string> = { [MODULE_LIST]: `export const MODULES = [${modules}]` }
+      const sources: Record<string, string> = { [MODULE_LIST]: `export const MODULES: readonly ModuleManifest[] = [${modules}]` }
       for (const [part, list] of Object.entries(needs)) sources[part === 'money' ? `business/${part}/feature.ts` : `features/${part}/feature.ts`] = feature(list)
       const world: [Graph, (file: string) => string] = [{ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '']
       return world

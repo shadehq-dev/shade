@@ -65,8 +65,8 @@ export const PARTS: Record<string, Part> = {
   'queue': feature('the queues of core: the outbox, its relay and the definitions of the queues'),
   // Background data migrations (decision 0004 point 6.1): core's and trusted plugins' work on stored data, a batch per job.
   'data-migrations': feature('background data migrations: work on stored data done once on the worker, a batch at a time, with its progress'),
-  // One event bus (decision 0014): the catalog of events, each written in its change's transaction.
-  'events': feature('the event bus: the catalog of events, emitting one in the transaction of its change, subscriptions and their delivery'),
+  // One event bus (decision 0014): the catalogue of events, each written in its change's transaction.
+  'events': feature('the event bus: the catalogue of events, emitting one in the transaction of its change, subscriptions and their delivery'),
   // Channels (decision 0013): the team's chats plugins' messages go to, drawn for each chat, on the queue.
   'channels': feature('the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log'),
   // Outgoing signed webhooks (decision 0013 point 16): addresses, events from plugins, the delivery log, on the queue.
@@ -145,9 +145,8 @@ export const PARTS: Record<string, Part> = {
 
 /**
  * The runtime library (decision 0019 point 1.2): the kernel's files every module may use for errors, logging, traces,
- * metrics, time, ids and formats. It loads nothing but itself, so any of it can run without the rest of the kernel; a
- * type-only import of the kernel stays allowed (`log-context.ts` names the `ServiceContext` it derives). It is a list,
- * not a folder: a move would rewrite hundreds of imports and the plugin SDK's paths for no gain.
+ * metrics, time, ids and formats. It loads nothing but itself, so any of it can run without the rest of the kernel. It
+ * is a list, not a folder: a move would rewrite hundreds of imports and the plugin SDK's paths for no gain.
  */
 export const RUNTIME_LIBRARY: readonly string[] = [
   'kernel/canonical-json.ts',
@@ -165,6 +164,12 @@ export const RUNTIME_LIBRARY: readonly string[] = [
   'kernel/trace.ts',
   'kernel/version.ts'
 ]
+
+/**
+ * Type-only imports from the runtime library into the rest of the kernel, by importing file: `log-context.ts` names the
+ * `ServiceContext` it derives a context from (`withRequestId`). Erased at build time, so the library still loads alone.
+ */
+export const RUNTIME_LIBRARY_TYPE_IMPORTS: readonly string[] = ['kernel/log-context.ts']
 
 /**
  * Where an always-on module needs a switched one (decision 0019 point 3), by module: `{ from: { to: reason } }`. It is

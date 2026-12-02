@@ -46,7 +46,7 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 ## Code
 
 - `shade/features/queue/server/queue.sql.ts`: `queue_outbox`, with `event_id` (the event a job delivers, decision 0014).
-- `shade/features/queue/server/queue.ts` (foundation): `defineQueue`, `enqueue`, `enqueueMany` (keyed jobs together, in
+- `shade/features/queue/server/queue.ts` (the `queue` module): `defineQueue`, `enqueue`, `enqueueMany` (keyed jobs together, in
   two statements: an event's deliveries when several are emitted at once), `cancelJob`, `jobUnfinished`,
   `markJobsRetried` (gave-up jobs an admin tried again, no longer counted in health), `announceJobs`, `relayOutbox`, `consumedQueues`, `settleJob`, `runQueuedJobs` (tests), `queueBacklog` (metrics),
   `failedJobsOfFeature` (health), `failedJobsByQueue` (the System status page); for the event bus (decision 0014) `EnqueueOptions.eventId`, `eventDeliveryUnfinished`,

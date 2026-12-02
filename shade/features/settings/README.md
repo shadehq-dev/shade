@@ -44,7 +44,7 @@ code it describes.
   where the site's Caddy forwards them; `.env.example` and the deployment guide say which is which.
 - The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `features/references`).
 - **Admin**: the Settings screen is the admin app's (`apps/admin/app/pages/settings.vue`): it puts together the cards of
-  several parts above settings, so it lives in the app, the layer that assembles; settings keeps its own cards
+  several parts above settings, so it lives in the app, which assembles them; settings keeps its own cards
   (`admin/components/`), the About page (`admin/pages/about.vue`) and the texts (`settings.*`).
 
 ### Tests

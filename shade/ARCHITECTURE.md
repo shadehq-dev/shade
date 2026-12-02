@@ -42,23 +42,17 @@ architecture test reads statically, like `feature.ts`).
   `QueueConsumer` (`kernel/queue/consumer.ts`). Thread tasks (`ThreadTasks`, `ctx.threadTasks`, `runThreadTask`) run
   trusted plugins' code in a worker thread with a budget, made by the API (`apps/api/src/threads/task-threads.ts`);
   they replaced the thread checks. The kernel imports no module.
-- **The runtime library**: the kernel's files every module may use and that load only each other (`RUNTIME_LIBRARY` in
-  `map.ts`): `errors.ts`, `log.ts`, `log-context.ts`, `trace.ts`, `metrics.ts`, `time.ts`, `canonical-json.ts`,
-  `common.ts`, `scrub.ts`, `csv.ts`, `tar.ts`, `languages.ts`, `spam.ts` and `version.ts`. A list, not a folder: a move
-  would rewrite hundreds of imports and the plugin SDK's paths.
-- **The modules**, always on: `team`; `settings`; `audit`; `privacy` (privacy, retention); `errors`; `operations`
-  (limits, status, upgrades); `backups`; `export` (instance-export); `content` (entries, fields, paths, preview,
-  presence, references, trash); `media`; `delivery` (content-delivery); `email`; `admin-shell` (dashboard); `plugins`
-  (plugin-manager); `contacts`. Switched: `accounts`, `consent`, `data` (on in every flavour), `search`, `notify`,
-  `channels`, `webhooks`, `realtime`, `kv`, `files`, `cache`, `ai`, `programs`, and `business` (codes, fiscal records,
-  holds, lifecycle, locations, mailing lists, money, numbering, tax, terms, time rules). Bound for the kernel and
-  modules of their own until they move, always on: `queue`, `data-migrations`, `health`, `providers` and `events`.
-  Switched means switchable per instance in the target shape; today's switch still covers only the optional features
-  (`features/settings/README.md`, "Feature switch").
-- **Always on needing switched**: `ALWAYS_NEEDS_SWITCHED` in `map.ts` lists each pair with its reason (backups → files;
-  contacts → accounts; content → business and cache; delivery → business, consent and webhooks; export → accounts;
-  media → cache; plugins → channels, files, kv, notify, realtime and webhooks; settings → cache). A switched module
-  stays loaded while off, so these are safe; each is inverted when its modules are ported, and the list only shrinks.
+- **The runtime library**: the kernel's files every module may use and that load only each other, such as `errors.ts`,
+  `log.ts` and `time.ts` (`RUNTIME_LIBRARY` in `map.ts`). A list, not a folder: a move would rewrite hundreds of
+  imports and the plugin SDK's paths.
+- **The modules**: `shade/exports/modules.ts` lists each module, its parts and whether it is always on or switched;
+  `content`, for one, holds entries, fields, paths and the other content parts, and `business` the business parts.
+  The parts bound for the kernel (`queue`, `data-migrations`, `health`, `providers`, `events`) are always-on modules of
+  their own until they move. Switched means switchable per instance in the target shape; today's switch still covers
+  only the optional features (`features/settings/README.md`, "Feature switch").
+- **Always on needing switched**: `ALWAYS_NEEDS_SWITCHED` in `map.ts` lists each pair with its reason, such as
+  backups → files. A switched module stays loaded while off, so these are safe; each is inverted when its modules are
+  ported, and the list only shrinks.
 - **entry points**: `exports`, `plugin-sdk` and `sdk`, in no module; no module imports one.
 
 Modules may need each other both ways: the test keeps the rule against runtime cycles between files and has none

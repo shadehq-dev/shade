@@ -4,9 +4,9 @@
  * architecture test reads this file statically (`scripts/architecture/features.ts`) and holds the code to it; a new
  * part joins a module here.
  */
-import { defineModule } from '../kernel/module.ts'
+import { defineModule, type ModuleManifest } from '../kernel/module.ts'
 
-export const MODULES = [
+export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'team', parts: ['team'], always: true }),
   defineModule({ name: 'accounts', parts: ['accounts'], always: false }),
   defineModule({ name: 'settings', parts: ['settings'], always: true }),

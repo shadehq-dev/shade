@@ -15,7 +15,7 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   `features/realtime/server/manifest.ts` registers it, for both kinds of plugin (decision 0011 point 21), may be optional. An
   untrusted plugin's public GET route names its topic (`realtime: 'order:{id}'`) and it
   sends updates through the bridge (`realtime.send`; the `shade` module's `shade.realtime.send`); the controller streams a route that answers a whole Response, as the sandbox's do.
-- `shade/features/realtime/server/updates.ts` (foundation): `sendRealtimeUpdate(ctx, topic)`: only from the context SHADE gave
+- `shade/features/realtime/server/updates.ts` (the `realtime` module): `sendRealtimeUpdate(ctx, topic)`: only from the context SHADE gave
   the plugin's code (FORBIDDEN otherwise), with the `realtime` capability, a topic of the allowed letters (VALIDATION
   otherwise); fire and forget through `announce`. `realtimeChannel(plugin, topic)` names the channel.
 - `apps/api/src/http/realtime.ts`: `wantsRealtimeUpdates` and `realtimeStream` (Hono's `streamSSE`: a `ready` event with

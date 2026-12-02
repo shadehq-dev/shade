@@ -11,7 +11,7 @@ points 9 and 14.
 - `shade/features/kv/server/kv.sql.ts`: `plugin_kv`, every plugin's keys, trusted and untrusted (one row per key; a
   counter's count in `counter`; an account's keys under `account_id`). Untrusted plugins' keys moved here from
   `uploaded_plugin_data` in one migration.
-- `shade/features/kv/server/kv.ts` (foundation): `pluginKv(ctx)` (`get`, `set` with an optional `ttlMs`, `delete`,
+- `shade/features/kv/server/kv.ts` (the `kv` module): `pluginKv(ctx)` (`get`, `set` with an optional `ttlMs`, `delete`,
   `list` by prefix with a cursor, `increment`, `forAccount(id)`). The plugin is the one core made the context for
   (`pluginOfContext`), never `ctx.plugin`. Every call checks the `kv` capability first through the kernel's
   `requireCapability`, which gives the quotas the admin agreed to: `maxKeys` (`KV_DEFAULT_MAX_KEYS` 10 000, at most

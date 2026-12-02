@@ -1,6 +1,6 @@
 import { partOf, pathInPart, type Graph } from './graph.ts'
 import { tableImports } from './tables.ts'
-import { ASSEMBLERS, ENTRY_POINTS, FRONT_DOORS, INTENDED_CYCLES, KERNEL, OPEN_PARTS, PARTS, MOVED_PARTS, RUNTIME_LIBRARY, SEPARATE_PARTS, type Part } from './map.ts'
+import { ASSEMBLERS, ENTRY_POINTS, FRONT_DOORS, INTENDED_CYCLES, KERNEL, OPEN_PARTS, PARTS, MOVED_PARTS, RUNTIME_LIBRARY, RUNTIME_LIBRARY_TYPE_IMPORTS, SEPARATE_PARTS, type Part } from './map.ts'
 
 /*
  * The architecture rules (decisions 0003 and 0019) as checks on an import graph. Each finding has a stable key, so the
@@ -109,10 +109,11 @@ export function check(graph: Graph, parts: Record<string, Part> = PARTS, read?: 
  * Imports across the kernel's boundaries (decision 0019 point 1), as readable lines, sorted. Never accepted, never in
  * the baseline:
  * - the kernel imports nothing outside the kernel, not even a type: it names no module;
- * - the runtime library (`RUNTIME_LIBRARY`) loads only the runtime library: a type-only import of the kernel is allowed;
+ * - the runtime library (`RUNTIME_LIBRARY`) imports only the runtime library, apart from the type-only imports of the
+ *   files `RUNTIME_LIBRARY_TYPE_IMPORTS` names;
  * - no module imports an entry point (the entry points assemble the modules, never the other way).
  */
-export function boundaryFindings(graph: Graph, parts: Record<string, Part> = PARTS, library: readonly string[] = RUNTIME_LIBRARY): string[] {
+export function boundaryFindings(graph: Graph, parts: Record<string, Part> = PARTS, library: readonly string[] = RUNTIME_LIBRARY, typeImports: readonly string[] = RUNTIME_LIBRARY_TYPE_IMPORTS): string[] {
   const found = new Set<string>()
   for (const edge of graph.imports) {
     const from = partOf(edge.from), to = partOf(edge.to)
@@ -120,7 +121,7 @@ export function boundaryFindings(graph: Graph, parts: Record<string, Part> = PAR
     if (from !== to && parts[from] && parts[to] && !mayUse(parts, from, to)) {
       found.add(from === KERNEL ? `${key}: the kernel imports no module (nor an entry point)` : `${key}: a module imports no entry point`)
     }
-    if (library.includes(edge.from) && !library.includes(edge.to) && !edge.typeOnly) found.add(`${key}: the runtime library loads only the runtime library`)
+    if (library.includes(edge.from) && !library.includes(edge.to) && !(edge.typeOnly && typeImports.includes(edge.from))) found.add(`${key}: the runtime library loads only the runtime library`)
   }
   return [...found].sort()
 }

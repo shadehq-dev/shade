@@ -590,7 +590,7 @@ export async function reportError(ctx: ServiceContext, error: unknown, scope?: s
 export { findEntryLinks, findMediaReferences } from '../fields/references.ts'
 export { isAvailable } from '../kernel/plugins/switch.ts'
 
-// Capabilities with a provider in foundation (decision 0013).
+// Capabilities with a provider in core's modules (decision 0013).
 export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/email/server/email.ts'
 export type { SendEmailResult } from '../features/email/shared/email.ts'
 // A plugin's emails an admin may edit (decision 0013 point 25, batch C8): declared in the manifest's `emailTemplates`, written with `composePluginEmail`. Experimental.

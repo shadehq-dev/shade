@@ -8,7 +8,7 @@ docs; the decision is 0007 point 3.
 
 ## Code
 
-- `shade/features/cache/server/cache.ts` (foundation): `pluginCache(ctx)` (`get`, `set` with `ttlMs` and `tags`,
+- `shade/features/cache/server/cache.ts` (the `cache` module): `pluginCache(ctx)` (`get`, `set` with `ttlMs` and `tags`,
   `delete`, `clearTag`, `wrap`), and for core `clearContentTags(ctx, tags)` and `entryTags(collection, id)`. Values,
   tag versions and the plugin's group live on the kernel's cache port (`ctx.cache`): `cache:plugin:<plugin>:<key>`,
   `cache:plugin-tag:<plugin>:<tag>`, `cache:content-tag:<tag>` and `cache-group:plugin:<plugin>`. No tables.

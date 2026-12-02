@@ -4,8 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 Why, and the rules: decision [0018 point 11.8](../../../docs/decisions/0018-errors-alerts-and-security-testing.md). For the
-team: the System status page in the guide. A part of its own in the management layer, beside backups, whose last run it
-reads; it has no tables and writes nothing. It asks each number of the part that owns it.
+team: the System status page in the guide. A part of the `operations` module, which asks backups for its last run; it has no tables and writes nothing. It asks each number of the part that owns it.
 
 ## Code
 

@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-A feature of its own since 15 November 2026 (it was in entries; decision 0002, batch S1), in the content layer above
+A feature of its own since 15 November 2026 (it was in entries; decision 0002, batch S1), in the `content` module beside
 entries, which it asks whether the member may have the entry open and who saved it last (`entryLastSave`). It has no
 tables: who is there lives in the cache (Redis) only. It follows the realtime feature's switch.
 

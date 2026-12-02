@@ -15,7 +15,7 @@ Why, and the rules: decision [0004 point 15](../../../docs/decisions/0004-an-ins
   and period). Period `''` is the worker's snapshot of a limit, an hour
   (`2026-11-11T14`, UTC) is that hour's API requests (kept 62 days), `alert` the levels alerted on the last day of
   alerts (`2026-11-11:80,100`).
-- `shade/features/limits/server/limits.ts` (foundation):
+- `shade/features/limits/server/limits.ts` (the `operations` module):
   - `setLimits` (from `apps/api/src/config.ts` at start; no argument clears them, for tests) and `limitMax` (bytes for
     storage and the database);
   - `registerUsageCount(limit, part, count, periodStart?)`: each owning part's count, in its `server/limit-counts.ts`

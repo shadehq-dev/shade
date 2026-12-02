@@ -80,8 +80,8 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   refuses writes instead of dropping a lease) and no persistence (`--appendonly no --save ""`), on the instance's
   network only, no port published. The development and test compose files have it too, and the test suites a Redis for
   the tests that need one. "Redis" names the role in code, settings and docs.
-- **Ports and drivers.** The kernel declares the ports as interfaces only (`shade/kernel/ports.ts`); foundation's
-  providers use them; the client (`ioredis`, a dependency of `apps/api` alone) and the drivers live in
+- **Ports and drivers.** The kernel declares the ports as interfaces only (`shade/kernel/ports.ts`); the modules
+  that provide capabilities use them; the client (`ioredis`, a dependency of `apps/api` alone) and the drivers live in
   `apps/api/src/redis/` (`driver.ts`, `leases.ts`, `queue.ts`, `messages.ts`, `counters.ts`, `cache.ts`,
   `breakers.ts`, the Lua scripts in `scripts.ts`, key names in `keys.ts`). The memory ports
   (`shade/kernel/coordination/memory.ts`) and the Redis drivers pass one contract (`shade/kernel/coordination/contract.ts`).
