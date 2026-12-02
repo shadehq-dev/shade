@@ -1,15 +1,19 @@
+import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { SiteSettings } from '../../settings/shared/index.ts'
 import type { PublishedPageSummary } from '../shared/index.ts'
+import { publicPaths } from './paths.sql.ts'
 
 /*
  * Public addresses (decision 0003, cleanup step 4; plugins' since decision 0012): the one place that says where
  * entries live on the site. A source per kind of address registers here, from the plugin that gives them (the website
  * plugin: pages by their slug, items through their collection's template, decision 0012); the read models, redirects,
- * plugins and the sitemap read them all through `publicAddresses`. Languages (decision 0008): the default language
- * lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
+ * plugins and the sitemap read them all through `publicAddresses`. Only the follow (`moves.ts`) asks the sources for
+ * every address (`sourceAddresses`): it keeps what they say in the address index (`public_paths`), and
+ * `publicAddresses` reads that in one query. Languages (decision 0008): the default language lives at `/<slug>`, every
+ * visible other language at `/<code>/<slug>`.
  */
 
 /** The public languages: the default and the visible others. */
@@ -37,7 +41,10 @@ export interface AddressSource {
   name: string
   /** Whether it gives the entries of `collection` addresses. */
   covers: (collection: string) => boolean
-  /** The addresses of every entry it covers, in every public language. Reads as the caller (`ctx`). */
+  /**
+   * The addresses of every entry it covers, in every public language. Read by the follow as the system (`ctx`), which
+   * keeps them in the address index; nothing else calls it for every address.
+   */
   list: (ctx: ServiceContext, languages: PublishedLanguages) => Promise<PublishedAddress[]>
   /**
    * The paths of some of the entries it covers in one language, by id, for links (a page's links, an entry's link
@@ -89,10 +96,45 @@ export function hasAddresses(collection: string): boolean {
   return [...sources.values()].some(entry => live(entry) && entry.source.covers(collection))
 }
 
-/** Every public address of every source, in every public language, sorted by path. */
+/** Sorted by path, then language: the order every address list is given in. */
+const byPath = (a: PublishedAddress, b: PublishedAddress) => a.path.localeCompare(b.path) || a.locale.localeCompare(b.locale)
+
+/**
+ * Every public address in every public language, sorted by path, as the address index holds them: one query, not a
+ * read of every source. The index is what the last follow saw (`followPublicPaths`; how far behind it can be is in
+ * the paths README, "Freshness"). A source whose plugin is off, and a language no longer public, count at once.
+ */
 export async function publicAddresses(ctx: ServiceContext, languages: PublishedLanguages): Promise<PublishedAddress[]> {
+  const locales = new Set([languages.default, ...languages.visible])
+  const covered = new Map<string, boolean>()
+  const rows = await ctx.db.select({
+    key: publicPaths.key,
+    path: publicPaths.path,
+    collection: publicPaths.collection,
+    slug: publicPaths.slug,
+    title: publicPaths.title,
+    noindex: publicPaths.noindex,
+    publishedAt: publicPaths.entryPublishedAt,
+    updatedAt: publicPaths.entryUpdatedAt
+  }).from(publicPaths).where(eq(publicPaths.live, true))
+  const out: PublishedAddress[] = []
+  for (const row of rows) {
+    const at = row.key.lastIndexOf(':')
+    const locale = row.key.slice(at + 1)
+    if (!locales.has(locale)) continue
+    let on = covered.get(row.collection)
+    if (on === undefined) covered.set(row.collection, on = hasAddresses(row.collection))
+    if (!on) continue
+    // The sources' own key order, so the answer is the one they gave.
+    out.push({ collection: row.collection, id: row.key.slice(0, at), locale, slug: row.slug, path: row.path, title: row.title, noindex: row.noindex, publishedAt: row.publishedAt, updatedAt: row.updatedAt })
+  }
+  return out.sort(byPath)
+}
+
+/** Every address every source gives now, in every public language, sorted by path: what the follow keeps in the index. */
+export async function sourceAddresses(ctx: ServiceContext, languages: PublishedLanguages): Promise<PublishedAddress[]> {
   const out = await claimed(ctx, languages, source => source.list(ctx, languages))
-  return out!.sort((a, b) => a.path.localeCompare(b.path) || a.locale.localeCompare(b.locale))
+  return out!.sort(byPath)
 }
 
 /**

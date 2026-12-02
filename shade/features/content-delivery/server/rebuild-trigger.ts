@@ -10,6 +10,7 @@ import { recordError } from '../../errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
 import { keepRebuildLease, type RebuildLeaseOptions } from '../../../kernel/rebuild-lease.ts'
 import { deliveriesUnfinished } from '../../events/server/index.ts'
+import { followPublicPaths } from '../../paths/server/index.ts'
 // What asks for a rebuild on the worker: the entries' events (decision 0014).
 import './rebuild-events.ts'
 import { log } from '../../../kernel/log.ts'
@@ -67,8 +68,11 @@ export interface RebuildTriggerOptions {
  * - The timer must not keep the process alive (`timer.unref?.()`).
  * - In maintenance (decision 0004 point 14.2) no build hook is called: what was asked is kept, and asked once when this
  *   container leaves maintenance.
- * - Before a burst builds, it waits while a delivery of the path moves is under way (`pending`), at most `maxWaitMs`:
- *   a publish's redirects are written before the site builds (decision 0014).
+ * - Before a burst builds, it follows every address (`followPublicPaths`), so the build reads an address index that says
+ *   what the sources say after every change the burst asked for (a language made public, a plugin switched, an
+ *   unpublish); a failed follow goes to `onError` and the build goes on. Then it waits while a delivery of the path
+ *   moves is under way (`pending`), at most `maxWaitMs`: a publish's redirects are written before the site builds
+ *   (decision 0014).
  * - With `lease`, the entries' events reach only the worker that holds the rebuild lease (`kernel/rebuild-lease.ts`), so
  *   two workers don't each build part of a burst.
  */
@@ -136,6 +140,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
     actorId = null
     firstAt = 0
     running = running.then(async () => {
+      await followPublicPaths(systemContext()).catch(onError)
       await untilSettled()
       await call(burst, requestedById)
     }).catch(onError)

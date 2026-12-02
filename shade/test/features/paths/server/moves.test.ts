@@ -6,10 +6,14 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { entryProbeNotes } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { probeAddresses } from '../../../testing/fixtures/plugins/entry-probe/server/addresses.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
-import { followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
+import { FOLLOW_EVERY_MS, followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
+import { languagesOf, pathOf, publicAddresses, sourceAddresses, type PublishedAddress, type PublishedLanguages } from '../../../../features/paths/server/addresses.ts'
+import { readSiteSettings } from '../../../../features/settings/server/index.ts'
+import { coreSchedules } from '../../../../kernel/schedules/registry.ts'
 import { purgeEntry } from '../../../../features/entries/server/trash.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { hasAddresses, hasPublicAddress, isSitePath } from '../../../../features/paths/server/index.ts'
@@ -33,6 +37,19 @@ const listener = definePlugin({
   on: { 'paths.addresses.moved': async (_ctx, event) => void heard.push(event.data as never) }
 })
 
+/** A second plugin's source: its things at `/dingen/<slug>`, and one at `/gedeeld`, a path the pages may claim too. */
+const things: PublishedAddress[] = []
+const other = definePlugin({
+  name: 'other',
+  version: '0.1.0',
+  shade: '*',
+  description: 'Test only: gives addresses of its own',
+  paths: { addresses: [{ name: 'other.things', covers: collection => collection === 'other-things', list: async (_ctx, languages) => things.filter(thing => [languages.default, ...languages.visible].includes(thing.locale)) }] }
+})
+const thing = (id: string, slug: string, locale = 'nl', languages: PublishedLanguages = { default: 'nl', visible: [] }): PublishedAddress => ({
+  collection: 'other-things', id, locale, slug, path: pathOf(languages, locale, slug), title: `Ding ${id}`, noindex: true, publishedAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-02T10:00:00.000Z'
+})
+
 describe('the paths slot (static)', () => {
   const plugin = (paths: unknown) => definePlugin({ name: 'mapper', version: '0.1.0', shade: '*', description: 'Test only', paths: paths as never })
   const source = (name: string) => ({ name, covers: () => true, list: async () => [] })
@@ -45,6 +62,23 @@ describe('the paths slot (static)', () => {
     expect(() => validatePlugin(plugin({ redirects: [] }))).toThrow('paths.redirects is not a part SHADE knows')
     expect(() => validatePlugin(plugin({ itemPaths: 'posts' }))).toThrow(/itemPaths must be a function/)
   })
+})
+
+/** A third plugin's source over the probe's notes, which have no drafts: each note at `/notities/<id>`. */
+const noted = definePlugin({
+  name: 'noted',
+  version: '0.1.0',
+  shade: '*',
+  description: 'Test only: gives the notes addresses',
+  paths: {
+    addresses: [{
+      name: 'noted.notes',
+      covers: collection => collection === NOTES,
+      list: async (ctx, languages) => (await ctx.db.select().from(entryProbeNotes)).map(row => ({
+        collection: NOTES, id: row.id, locale: languages.default, slug: `notities/${row.id}`, path: pathOf(languages, languages.default, `notities/${row.id}`), title: row.title, noindex: false, publishedAt: (row.createdAt ?? new Date(0)).toISOString(), updatedAt: (row.updatedAt ?? new Date(0)).toISOString()
+      }))
+    }]
+  }
 })
 
 describe('moved addresses', () => {
@@ -389,6 +423,125 @@ describe('moved addresses', () => {
         list.mockRestore()
       }
       await settled()
+    })
+  })
+
+  // The address index: each address's summary is kept by the follow, and `publicAddresses` reads it in one query.
+  describe('the address index', () => {
+    const languages = async () => languagesOf(await readSiteSettings(test.db))
+    const listed = async () => publicAddresses(admin(), await languages())
+    /** The index answers what the sources answer. */
+    const asSources = async () => expect(await listed()).toEqual(await sourceAddresses(admin(), await languages()))
+
+    it('keeps a title changed on the same path, without telling a move', async () => {
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      heard.length = 0
+      const current = await getEntry(admin(), PAGES, page.id)
+      await saveEntry(admin(), PAGES, page.id, { data: { ...current.data, title: 'Wie we zijn' }, baseVersionId: current.meta.latestVersionId })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      expect((await listed()).map(address => [address.path, address.title])).toEqual([['/over-ons', 'Wie we zijn']])
+      expect(heard).toEqual([])
+      await asSources()
+    })
+
+    it('leaves an unpublished entry out at once, keeping its last path for a later move', async () => {
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Weg', slug: 'weg' } })
+      const stays = await createEntry(admin(), PAGES, { data: { title: 'Blijft', slug: 'blijft' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await publishEntry(admin(), PAGES, stays.id, {})
+      await deliver()
+      await unpublishEntry(admin(), PAGES, page.id)
+      await deliver()
+      expect((await listed()).map(address => address.path)).toEqual(['/blijft'])
+      expect(await isSitePath(test.db, '/weg')).toBe(true)
+      await asSources()
+      // Published again where it was: listed again, still no move.
+      heard.length = 0
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      expect((await listed()).map(address => address.path)).toEqual(['/blijft', '/weg'])
+      expect(heard).toEqual([])
+    })
+
+    it('keeps noindex and the dates as the source gives them', async () => {
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Verborgen', slug: 'verborgen' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      const pages = probeAddresses[0]!
+      const original = pages.list.bind(pages)
+      const list = vi.spyOn(pages, 'list').mockImplementation(async (ctx, languages) => (await original(ctx, languages)).map(address => ({ ...address, noindex: true })))
+      try {
+        await followPublicPaths(admin())
+        const [address] = await listed()
+        expect(address).toMatchObject({ noindex: true })
+        expect(address!.updatedAt).toBe((await sourceAddresses(admin(), await languages()))[0]!.updatedAt)
+        await asSources()
+      } finally {
+        list.mockRestore()
+      }
+      await followPublicPaths(admin())
+      expect((await listed())[0]).toMatchObject({ noindex: false })
+    })
+
+    it('lists every public language, and leaves a language out once it is no longer public', async () => {
+      await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
+        .onConflictDoUpdate({ target: tables.settings.id, set: { values: sql`excluded.values` } })
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      expect((await listed()).map(address => `${address.locale} ${address.path}`)).toEqual(['en /en/over-ons', 'nl /over-ons'])
+      await asSources()
+      expect((await publicAddresses(admin(), { default: 'nl', visible: [] })).map(address => address.path)).toEqual(['/over-ons'])
+    })
+
+    it('holds two plugins\' sources, the earlier one keeping a path both claim, and counts a plugin\'s only while it is on', async () => {
+      await loadEntryProbe(test.db, { plugins: [listener, other] })
+      things.length = 0
+      things.push(thing('t1', 'dingen/een'), thing('t2', 'gedeeld'))
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Gedeeld', slug: 'gedeeld' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      expect((await listed()).map(address => `${address.path} ${address.collection}`)).toEqual(['/dingen/een other-things', '/gedeeld entry-probe-pages'])
+      expect((await listed())[0]).toMatchObject({ id: 't1', title: 'Ding t1', noindex: true, publishedAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-02T10:00:00.000Z' })
+      await asSources()
+      // Switched off, its addresses leave the list at once; the next full follow takes them offline.
+      setPluginSwitch(['entry-probe', 'listener', 'other'], ['entry-probe', 'listener'])
+      expect((await listed()).map(address => address.path)).toEqual(['/gedeeld'])
+      await followPublicPaths(admin())
+      expect(await test.db.$count(tables.publicPaths, sql`${tables.publicPaths.live}`)).toBe(1)
+      await asSources()
+    })
+
+    it('follows a save of a collection without drafts, which is live at once', async () => {
+      await loadEntryProbe(test.db, { plugins: [listener, noted] })
+      const note = await createEntry(admin(), NOTES, { data: { title: 'Eerste notitie' } })
+      await deliver()
+      expect((await listed()).map(address => address.title)).toEqual(['Eerste notitie'])
+      const current = await getEntry(admin(), NOTES, note.id)
+      await saveEntry(admin(), NOTES, note.id, { data: { ...current.data, title: 'Andere notitie' }, baseVersionId: current.meta.latestVersionId })
+      // The save's follow runs on the worker, after the commit.
+      expect((await listed()).map(address => address.title)).toEqual(['Eerste notitie'])
+      await deliver()
+      expect((await listed()).map(address => address.title)).toEqual(['Andere notitie'])
+      await asSources()
+    })
+
+    it('can lag behind a change no event follows until the next full follow, which the worker runs every quarter of an hour', async () => {
+      await loadEntryProbe(test.db, { plugins: [listener, other] })
+      things.length = 0
+      things.push(thing('t1', 'dingen/een'))
+      await followPublicPaths(admin())
+      // A source's answer changes with no publish (a deploy, a setting): the index still says what it said.
+      things[0] = { ...things[0]!, title: 'Ander ding' }
+      expect((await listed())[0]!.title).toBe('Ding t1')
+      await followPublicPaths(admin())
+      expect((await listed())[0]!.title).toBe('Ander ding')
+      await asSources()
+      expect(coreSchedules({ db: test.db }).find(schedule => schedule.name === 'paths.follow')).toMatchObject({ intervalMs: FOLLOW_EVERY_MS })
+      expect(FOLLOW_EVERY_MS).toBe(15 * 60 * 1000)
     })
   })
 

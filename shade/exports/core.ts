@@ -53,6 +53,7 @@ export {
 } from '../features/team/server/auth-loader.ts'
 export { limitPasswordHashing } from '../kernel/passwords.ts'
 export { createRebuildTrigger, type RebuildTrigger } from '../features/content-delivery/server/rebuild-trigger.ts'
+export { followEveryAddress } from '../features/paths/server/index.ts'
 export { releaseRebuildLease } from '../kernel/rebuild-lease.ts'
 export {
   conflict,

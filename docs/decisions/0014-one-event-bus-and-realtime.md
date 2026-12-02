@@ -61,7 +61,8 @@ webhooks at all.
    - **Realtime**: a plugin may map events to realtime topics in its `realtime` part (an immediate subscription); a
      plugin's direct realtime updates and socket messages stay for what is not an event.
    - **The rebuild trigger**: a durable subscriber to the publishing events with its debounce, so a request that dies
-     after publishing still rebuilds. With more than one worker, only the one that holds the rebuild lease claims its
+     after publishing still rebuilds. It follows every address before a burst builds, so a build never reads an address
+     list behind its sources. With more than one worker, only the one that holds the rebuild lease claims its
      deliveries and the path moves', so a burst of changes builds once. A worker gives the lease back as it stops;
      one that stops answering loses it 30 seconds after its last renewal, and another takes it.
      - A worker asks Redis who holds the lease before each claim. Between that answer and the claim the lease may
@@ -283,6 +284,7 @@ webhooks at all.
 | --- | --- | --- |
 | An event leaks personal data to a webhook or the sandbox | Views per audience; `external` only with a declared shape and consent; `ids` for untrusted | `emit.test.ts`: "offers each audience its view: full as declared, ids without data, external in its public shape"; entries' `events.test.ts`: the external view without the fields' data (the consent per address: to be built) |
 | An untrusted plugin learning what it may not read through an event | Its `on` list gets the ids view only (no data), an entry's only for a collection with a public API; never an immediate-only event; each event a consent line | `shade/test/features/plugin-manager/server/untrusted.test.ts`: "hears the events of its on list in their ids view…" |
+| A build reads an address list behind its sources | A full follow of every address before the burst builds | `rebuild-trigger.test.ts`: "follows every address before the targets build, so they read an index that says what the sources say" |
 | A build starts before the redirects of the publish it is for | The publish's rebuild is asked for after the path moves, and the trigger waits while their deliveries are under way | `rebuild-events.test.ts`: "builds a publish with addresses only once its moves' redirects are written" |
 | Two workers each build part of one burst of changes | The rebuild lease: only its holder's worker claims the rebuild's and the path moves' deliveries; it is given back on stopping, and another takes over when it stops answering | `rebuild-workers.test.ts`: "builds a burst shared out between the workers once", "builds on the other worker once the holder stops and gives the lease back"; `rebuild-lease.test.ts`: "goes to another worker once its holder stops renewing and the lease runs out" |
 | A crash after commit loses an event | Events are written in the transaction; durable delivery from the outbox | `delivery.test.ts`: "delivers after a crash between the commit and the delivery: the job waits in the outbox, and runs once" |

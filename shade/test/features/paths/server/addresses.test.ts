@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { addressTitles, entryPaths, hasAddresses, pathOf, publicAddresses, registerAddressSource, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
+import { createTestDatabase } from '../../../../kernel/db/testing.ts'
+import { addressTitles, entryPaths, hasAddresses, pathOf, registerAddressSource, sourceAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
+import { publicPaths } from '../../../../features/paths/server/paths.sql.ts'
 
 const languages = { default: 'nl', visible: ['en'] }
 const at = (collection: string, id: string, locale: string, slug: string): PublishedAddress => ({
@@ -18,7 +20,7 @@ describe('public addresses (decision 0003, cleanup step 4)', () => {
   it('gathers every source, the earlier one winning an address two of them claim, sorted by path', async () => {
     registerAddressSource({ name: 'test-pages', covers: collection => collection === 'test-pages', list: async () => [at('test-pages', 'p1', 'nl', 'nieuws'), at('test-pages', 'p2', 'nl', 'agenda')] })
     registerAddressSource({ name: 'test-items', covers: collection => collection === 'test-posts', list: async () => [at('test-posts', 'i1', 'nl', 'nieuws'), at('test-posts', 'i2', 'en', 'nieuws/open-day')] })
-    const addresses = await publicAddresses({} as ServiceContext, languages)
+    const addresses = await sourceAddresses({} as ServiceContext, languages)
     expect(addresses.map(address => `${address.path} ${address.id}`)).toEqual(['/agenda p2', '/en/nieuws/open-day i2', '/nieuws p1'])
     expect(hasAddresses('test-posts')).toBe(true)
     expect(hasAddresses('test-forms')).toBe(false)
@@ -33,9 +35,17 @@ describe('public addresses (decision 0003, cleanup step 4)', () => {
     expect([...await ask([{ collection: 'links-b', id: 'b1' }], 'nl')]).toEqual([['b1', '/een']])
   })
 
-  it('gives titles by id in the default language only, and none for entries without an address', async () => {
-    registerAddressSource({ name: 'titles', covers: collection => collection === 'titles-a', list: async () => [at('titles-a', 't1', 'nl', 'titel'), at('titles-a', 't1', 'en', 'title')] })
-    expect([...await addressTitles({} as ServiceContext, languages, ['t1', 'missing'])]).toEqual([['t1', 't1']])
-    expect((await addressTitles({} as ServiceContext, languages, [])).size).toBe(0)
+  it('gives titles by id in the default language only, from the address index, and none for entries without an address', async () => {
+    registerAddressSource({ name: 'titles', covers: collection => collection === 'titles-a', list: async () => [] })
+    const test = await createTestDatabase()
+    try {
+      const row = (address: PublishedAddress, live = true) => ({ key: `${address.id}:${address.locale}`, path: address.path, live, collection: address.collection, slug: address.slug, title: address.title, noindex: address.noindex, entryPublishedAt: address.publishedAt, entryUpdatedAt: address.updatedAt })
+      await test.db.insert(publicPaths).values([row(at('titles-a', 't1', 'nl', 'titel')), row(at('titles-a', 't1', 'en', 'title')), row(at('titles-a', 't2', 'nl', 'offline'), false)])
+      const ctx = { db: test.db } as ServiceContext
+      expect([...await addressTitles(ctx, languages, ['t1', 't2', 'missing'])]).toEqual([['t1', 't1']])
+      expect((await addressTitles(ctx, languages, [])).size).toBe(0)
+    } finally {
+      await test.drop()
+    }
   })
 })

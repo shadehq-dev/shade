@@ -1,10 +1,12 @@
+import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { loadEntryProbe, NOTES, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { createEntry, listPublicEntries, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { resolveModel } from '../../../../features/entries/server/model.ts'
 import { listPublishedSummaries } from '../../../../features/entries/server/published.ts'
 import { testContext } from '../../../testing/context.ts'
 
@@ -48,6 +50,17 @@ describe('listPublishedSummaries', () => {
     expect(typeof summaries[0]!.publishedAt).toBe('string')
     expect(typeof summaries[0]!.updatedAt).toBe('string')
     expect(summaries.map(summary => summary.id)).not.toContain(draft.id)
+  })
+
+  it('writes its dates as the full read does, with microseconds in the database and an offset other than UTC', async () => {
+    const about = await page('Over ons', 'over-ons')
+    const model = resolveModel(PAGES)
+    await test.db.execute(sql`update ${model.main.table} set published_at = '2026-11-01 10:11:12.123987+02'::timestamptz`)
+    await test.db.execute(sql`update ${model.versions!.table} set version_created_at = '2026-11-03 00:00:00.9996+05:30'::timestamptz`)
+    const [summary] = await listPublishedSummaries(admin(), PAGES, {})
+    const full = (await listPublicEntries(admin(), PAGES, {})).items.find(item => item.id === about.id)!
+    expect(summary).toMatchObject({ id: about.id, publishedAt: '2026-11-01T08:11:12.123Z', updatedAt: '2026-11-02T18:30:00.999Z' })
+    expect({ publishedAt: summary!.publishedAt, updatedAt: summary!.updatedAt }).toEqual({ publishedAt: full.publishedAt, updatedAt: full.updatedAt })
   })
 
   it('reads a language with its translated slug and title, falling back where they are missing', async () => {
