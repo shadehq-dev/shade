@@ -4,7 +4,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { Actor } from '../../../../kernel/actor.ts'
 import { pluginActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { dataTokenActions, setCustomRoles, setPluginGrants, type EntryLimit } from '../../../../kernel/permissions.ts'
+import { dataTokenActions, forgetPluginGrants, setCustomRoles, setPluginGrants, type EntryLimit } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
   createEntry,
@@ -49,6 +49,7 @@ describe('entry limits and entry groups (decision 0010 point 19)', () => {
     limit(null)
   })
   afterEach(async () => {
+    forgetPluginGrants('entry-probe')
     await test.drop()
   })
 

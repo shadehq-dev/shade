@@ -54,10 +54,11 @@ function pgTools(): { local: boolean, command: PgCommand } | null {
 }
 
 const pg = pgTools()
-// Skippable on a developer machine, but never quietly: the skip says why, and on CI a missing tool fails the run.
+// Skippable on a developer machine, but never quietly: the skip says why, and where SHADE_TEST_REQUIRE_PG_TOOLS is set (CI's
+// jobs with the test container) a missing tool fails the run.
 const MISSING = 'needs a test database with pg_dump on the path, or the test container on port 5433'
 if (!pg) console.warn(`[restore drill] skipped: ${MISSING}`)
-it.runIf(!pg && !!process.env.CI)('the restore drill has what it needs on CI', () => {
+it.runIf(!pg && !!process.env.SHADE_TEST_REQUIRE_PG_TOOLS)('the restore drill has what it needs where it is required', () => {
   throw new Error(`The restore drill cannot run: ${MISSING}`)
 })
 const ADMIN = 'https://admin.example.test'

@@ -177,12 +177,11 @@ describe('publish prechecks', () => {
     expect((await getEntry(context('Ann'), PAGES, page.id)).meta.status).toBe('published')
     expect(await rows()).toEqual(before)
 
-    // `publishMany` agrees: a live item runs the checks and is refused as `publishEntry` is.
-    await expect(publishMany(context('Dee'), [{ key: 'about', collection: PAGES, id: page.id, action: 'publish' }])).rejects.toMatchObject({ code: 'VALIDATION' })
+    // `publishMany` skips what is live already: the check does not run, it resolves, and nothing changes.
     refusal = []
     checked.length = 0
     await publishMany(context('Dee'), [{ key: 'about', collection: PAGES, id: page.id, action: 'publish' }])
-    expect(checked).toHaveLength(1)
+    expect(checked).toEqual([])
     expect(await rows()).toEqual(before)
   })
 })

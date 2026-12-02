@@ -3,7 +3,7 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Entry } from '../../../../features/entries/shared/entries.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { CARDS, loadEntryProbe, MENU, NOTES, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -361,6 +361,24 @@ describe('collection service', () => {
     await publishEntry(admin(), PAGES, page.id, {})
     // The database backstop: media in use cannot be deleted.
     await expect(test.db.delete(tables.media).where(eq(tables.media.id, image!.id))).rejects.toThrow()
+  })
+
+  it('republishing a live version runs only the collection checks: a deleted media row changes nothing', async () => {
+    const [image] = await test.db.insert(tables.media).values({
+      filename: 'team.jpg', storageKey: 'media/2026/10/team.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'The team'
+    }).returning()
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Team', slug: 'team', seo: { image: { mediaId: image!.id } } } })
+    const first = await publishEntry(admin(), PAGES, page.id, {})
+    // The row goes behind the entry's back (the database refuses it while a page uses it, so its checks are off for the delete).
+    await test.db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx.delete(tables.media).where(eq(tables.media.id, image!.id))
+    })
+    const audits = async () => (await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'collections.pages.publish'))).length
+    const before = await audits()
+    const again = await publishEntry(admin(), PAGES, page.id, {})
+    expect(again.meta.publishedAt).toBe(first.meta.publishedAt)
+    expect(await audits()).toBe(before)
   })
 
   it('checks that media is the kind its field takes; a json field\'s check decides for its value', async () => {
