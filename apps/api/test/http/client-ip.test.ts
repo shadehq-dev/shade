@@ -119,3 +119,18 @@ describe('a static host\'s proxy (SHADE_PROXY_SECRET)', () => {
     expect(String(logged.lines[0]!.msg)).toContain('SHADE_PROXY_SECRET')
   })
 })
+
+describe('requestMeta user agent', () => {
+  it('records the browser\'s User-Agent header, and null without one', async () => {
+    const runtime = { config: { SHADE_PROXY_SECRET: '' } } as unknown as Runtime
+    const app = new Hono<AppEnv>()
+      .use(async (c, next) => {
+        c.set('runtime', runtime)
+        await next()
+      })
+      .get('/', c => c.json({ userAgent: requestMeta(c).userAgent }))
+    const agent = async (headers: Record<string, string>) => ((await (await app.request('/', { headers })).json()) as { userAgent: string | null }).userAgent
+    expect(await agent({ 'user-agent': 'Mozilla/5.0 Firefox/131.0' })).toBe('Mozilla/5.0 Firefox/131.0')
+    expect(await agent({})).toBeNull()
+  })
+})
