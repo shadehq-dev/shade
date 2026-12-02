@@ -203,6 +203,12 @@
         "readOnlyHelp": "Elke actie die alleen iets bekijkt",
         "search": "Acties zoeken"
       },
+      "leave": {
+        "title": "Weggaan zonder het token te kopiëren?",
+        "description": "Het token wordt maar één keer getoond. Als je nu weggaat is het weg en moet je een nieuw maken.",
+        "confirm": "Weggaan",
+        "stay": "Blijven en kopiëren"
+      },
       "summary": {
         "title": "Wat dit token krijgt",
         "none": "Nog geen actie gekozen."
@@ -363,6 +369,11 @@
       "deleteFailed": "Kon de rol niet verwijderen",
       "deleted": "{name} verwijderd",
       "noActionsFound": "Geen actie komt overeen.",
+      "kinds": {
+        "collection": "collectie",
+        "area": "ingebouwd",
+        "plugin": "plugin"
+      },
       "requiredAction": "Altijd: de plugin heeft dit nodig",
       "gives": "Teamleden met deze rol beheren: {roles}",
       "givesFixed": "Teamleden met deze rol nodigen de teamleden van deze rollen uit, verwijderen ze en geven ze een andere van deze rollen op het scherm Team: {roles}. De plugin bepaalt dit.",

@@ -203,6 +203,12 @@
         "clear": "Clear",
         "search": "Search actions"
       },
+      "leave": {
+        "title": "Leave without copying the token?",
+        "description": "The token is shown only once. If you leave now it is gone, and you would have to make a new one.",
+        "confirm": "Leave",
+        "stay": "Stay and copy it"
+      },
       "summary": {
         "title": "What this token gets",
         "none": "No action picked yet."
@@ -364,6 +370,11 @@
       "deleted": "{name} deleted",
       "requiredAction": "Always held: the plugin needs it",
       "noActionsFound": "No action matches.",
+      "kinds": {
+        "collection": "collection",
+        "area": "built in",
+        "plugin": "plugin"
+      },
       "gives": "Its team members manage: {roles}",
       "givesFixed": "Team members with this role invite, remove and move the team members of these roles on the Team screen: {roles}. The plugin sets this.",
       "pluginOnly": "A plugin’s role holds only that plugin’s own actions.",

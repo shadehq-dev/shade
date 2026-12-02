@@ -95,6 +95,27 @@ const { busy: creating, run: create } = useApiAction(async (event: FormSubmitEve
   created.value = await $fetch<CreatedApiToken>('/api/tokens', { method: 'POST', body })
 }, { failed: 'team.tokens.createFailed' })
 
+/** The value is shown once: leaving the page by any way but Done asks first, and so does closing or reloading the tab. */
+const finished = ref(false)
+const confirm = useConfirm()
+onBeforeRouteLeave(async () => {
+  if (!created.value || finished.value) return true
+  return await confirm({
+    title: t('team.tokens.leave.title'),
+    description: t('team.tokens.leave.description'),
+    confirmLabel: t('team.tokens.leave.confirm'),
+    cancelLabel: t('team.tokens.leave.stay'),
+    danger: true
+  })
+})
+useEventListener(window, 'beforeunload', (event: BeforeUnloadEvent) => {
+  if (created.value && !finished.value) event.preventDefault()
+})
+function done() {
+  finished.value = true
+  return navigateTo('/tokens')
+}
+
 async function copyToken() {
   await navigator.clipboard.writeText(created.value!.raw)
   toast.add({ title: t('team.tokens.copied'), color: 'success' })
@@ -140,7 +161,7 @@ async function copyToken() {
             />
           </template>
         </UInput>
-        <UButton :label="t('team.tokens.done')" class="w-fit self-end" @click="navigateTo('/tokens')" />
+        <UButton :label="t('team.tokens.done')" class="w-fit self-end" @click="done" />
       </div>
 
       <UForm

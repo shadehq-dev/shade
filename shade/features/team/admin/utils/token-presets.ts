@@ -17,7 +17,7 @@ export const TOKEN_PRESETS: readonly TokenPreset[] = [
     matches: action => ((inArea(action, 'collections') || inArea(action, 'media')) && verbOf(action) !== 'delete')
       || action === 'settings.read' || action === 'settings.update' || action === 'plugins.read'
   },
-  { key: 'build', matches: action => action === 'rebuild.read' || action === 'rebuild.trigger' || action === 'build.read' },
+  { key: 'build', matches: action => action === 'rebuild.read' || action === 'rebuild.trigger' },
   { key: 'readOnly', matches: action => verbOf(action) === 'read' }
 ]
 

@@ -230,7 +230,7 @@
       "new": "New",
       "refused": "It cannot be installed here",
       "optionalHelp": "Optional: it works without it, and stays off unless you switch it on.",
-      "allow": "Allow this",
+      "allow": "Allow {name}",
       "allowed": "Allowed",
       "notAllowed": "Not allowed",
       "skippedBefore": "Skipped: {reason}",

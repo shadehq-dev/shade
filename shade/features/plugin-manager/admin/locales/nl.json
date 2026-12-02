@@ -230,7 +230,7 @@
       "new": "Nieuw",
       "refused": "Hij kan hier niet worden geïnstalleerd",
       "optionalHelp": "Optioneel: hij werkt ook zonder, en het blijft uit tot je het aanzet.",
-      "allow": "Dit toestaan",
+      "allow": "{name} toestaan",
       "allowed": "Toegestaan",
       "notAllowed": "Niet toegestaan",
       "skippedBefore": "Overgeslagen: {reason}",

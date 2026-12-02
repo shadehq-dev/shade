@@ -85,7 +85,7 @@ const isNew = (item: CapabilityConsentItem, line: string) => props.update && ite
         >
           <span class="flex min-w-0 flex-col gap-0.5">
             <span class="flex items-center gap-2 font-medium text-highlighted">
-              {{ t('pluginManager.capabilities.allow') }}
+              {{ t('pluginManager.capabilities.allow', { name: item.name }) }}
               <UBadge
                 :color="on[item.name] ? 'success' : 'neutral'"
                 :variant="on[item.name] ? 'subtle' : 'outline'"
@@ -97,7 +97,7 @@ const isNew = (item: CapabilityConsentItem, line: string) => props.update && ite
           </span>
           <USwitch
             v-model="on[item.name]"
-            :aria-label="t('pluginManager.capabilities.switchLabel', { name: item.name })"
+            :aria-label="t('pluginManager.capabilities.allow', { name: item.name })"
             :data-testid="`${testPrefix}-switch-${item.name}`"
           />
         </label>
