@@ -41,6 +41,8 @@ describe('installed plugin packages run on the API\'s own modules (decision 0011
     expect(sharedModuleFile('drizzle-orm/pg-core')).toBe('drizzle-orm-pg-core')
     expect(Object.values(sharedModuleUrls('file:///app/dist/server.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')
     expect(Object.values(sharedModuleUrls('file:///app/dist/chunks/chunk-ABC.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')
+    // A console command is a bundle in dist/console/, as /app/console/status.mjs in the image.
+    expect(Object.values(sharedModuleUrls('file:///app/console/status.mjs'))).toContain('file:///app/shared-modules/zod.mjs')
     expect(Object.values(sharedModuleUrls('file:///repo/apps/api/src/plugins/plugin-modules.ts'))).toContain('file:///repo/apps/api/src/plugins/shared-modules/plugin-sdk-server.ts')
   })
 

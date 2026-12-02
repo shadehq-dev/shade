@@ -19,12 +19,13 @@ import { SHARED_MODULES } from '@shadestack/core/schema'
 export const sharedModuleFile = (specifier: string) => specifier.replace(/^@shadestack\//, '').replaceAll('/', '-')
 
 /**
- * The folder holding `shared-modules/`: src/plugins/ in the source, dist/ in the built API. Code splitting may put this
- * file's code in dist/chunks/, one level down.
+ * The folder holding `shared-modules/`: src/plugins/ in the source, dist/ in the built API (/app in the image). Code
+ * splitting may put this file's code in dist/chunks/, and each console command is a bundle of its own in dist/console/
+ * (not split, so the code is inlined there): both are one level down.
  */
 function apiFolder(base: string): URL {
   const folder = new URL('./', base)
-  return folder.pathname.endsWith('/chunks/') ? new URL('../', folder) : folder
+  return /\/(?:chunks|console)\/$/.test(folder.pathname) ? new URL('../', folder) : folder
 }
 
 /** Specifier → URL of the API's own module, in the source (.ts) or the built API (.mjs). */
