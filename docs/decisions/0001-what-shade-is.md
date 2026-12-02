@@ -1,6 +1,6 @@
 # 0001 — What SHADE is, and an open project for the business
 
-**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built: wording, repositories and the principles, with no code of its own. Not built: a default-empty trusted key pinned by a test, and a check for the old framing (Threat model). The names in code are listed in `shade/kernel/README.md`, the licence's checks in the `README.md` at the repository's root. Changes: [history](history/0001.md).
+**Status: Accepted** (points accepted from 21 October 2026; renumbered 26 November 2026). Built: wording, repositories and the principles, with no code of its own. Not built: a default-empty trusted key pinned by a test, and a check for the old framing (Threat model). The names in code are listed in `shade/kernel/README.md`, the licence's checks in the `README.md` at the repository's root. Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 3 and 10; the body changes with the batch that builds each. Changes: [history](history/0001.md).
 
 ## Start here
 The records describe SHADE as it is and as it is going. Read these first:
