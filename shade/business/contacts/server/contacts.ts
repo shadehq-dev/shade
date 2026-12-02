@@ -99,9 +99,12 @@ export function contactEmail(column: PgColumn): SQL<string> {
 
 /**
  * Every contact's id and address as a subquery to join once (`contactAddresses(db).address`), for the queries that
- * read the address of many rows: one pass instead of `contactEmail`'s look-up per row.
+ * read the address of many rows: one pass instead of `contactEmail`'s look-up per row. One row per contact (the id is
+ * unique), so joining it never repeats a row.
  */
-export const contactAddresses = (db: DbOrTx) => db.select({ id: contacts.id, address: contacts.email }).from(contacts).as('contact_addresses')
+export function contactAddresses(db: DbOrTx) {
+  return db.select({ id: contacts.id, address: contacts.email }).from(contacts).as('contact_addresses')
+}
 
 /**
  * Whether the contact a column refers to proved its address (0002 point 24.3), as an SQL expression to select

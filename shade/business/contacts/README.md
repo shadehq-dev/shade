@@ -20,7 +20,8 @@ point 21.1): always on, used by foundation's parts never, by the mailing lists a
   - `confirmAccountContact(db, account)`: registered with the accounts part's `onAccountSignIn`, so signing in with a
     confirmed address confirms the contact of that address and links it to the account (0002 point 24.3).
   - `findOrAddContacts(db, emails)`, `contactIdOf(db, email)`, `contactIdsByEmail(db, emails)` and
-    `contactEmail(column)` (the address as an SQL expression): for the business parts whose tables refer to a contact
+    `contactEmail(column)` (the address as an SQL expression) and `contactAddresses(db)` (every contact's id and address
+    as a subquery to join once, for counts over many rows): for the business parts whose tables refer to a contact
     (the mailing lists), through the front door `server/index.ts`.
   - `listContacts` and `getContact` for the People screen: permission `private.read`.
 - Privacy: `server/kept-data.ts` registers the table (`registerContactTable`: a plugin table referring to it must be

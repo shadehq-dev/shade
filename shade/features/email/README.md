@@ -239,7 +239,8 @@ keyed to contacts; email sends their mail, blocks addresses and keeps erased peo
   emails-per-day. The queue's retry asks the lists again who is still confirmed.
 - `server/bulk-lists.ts`: the registry the lists plug into (`registerBulkLists`: `confirmedAmong` for the queue's retry,
   `endSubscriptions` for a hard bounce or a complaint, called by `recordSuppression`), `addressBlockedNow` (a block that
-  stands now, as SQL for the Lists screen's counts) and `bulkSentPerPlugin` (the last 24 hours' bulk mail, for the cap).
+  stands now, as SQL, for one list's subscriber page), `blockedAddressesNow` (the addresses blocked now, a subquery the
+  Lists screen's counts join once) and `bulkSentPerPlugin` (the last 24 hours' bulk mail, for the cap).
 - `server/objections.ts`: an erased person's objection to list mail (GDPR Art. 21(3), decision 0013 point 24.6). Erasing
   someone who unsubscribed or complained keeps an HMAC-SHA256 of the normalised address in `email_objections`, nothing else.
   The key is derived once from APP_SECRET (the vault's HKDF hash key, purpose `shade:email-objections`) and kept sealed in

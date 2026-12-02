@@ -46,11 +46,14 @@ export const addressBlockedNow = (address: SQL, now: Date): SQL<boolean> => sql<
   where ${emailSuppressions.address} = ${address} and (${emailSuppressions.reason} <> 'soft' or ${emailSuppressions.until} > ${now}))`
 
 /**
- * The addresses a block stands on now, as a subquery to join once (`blocked.address`), for the queries that count
- * many rows: one pass over the blocks instead of one look-up per row. Same rule as `addressBlockedNow`.
+ * The addresses a block stands on now, as a subquery to join once (`blocked_addresses.address`), for the queries that
+ * count many rows: one pass over the blocks instead of one look-up per row. Same rule as `addressBlockedNow`. One row
+ * per address (unique), so joining it never repeats a row.
  */
-export const blockedAddressesNow = (db: DbOrTx, now: Date) => db.select({ address: emailSuppressions.address }).from(emailSuppressions)
-  .where(or(ne(emailSuppressions.reason, 'soft'), gt(emailSuppressions.until, now))).as('blocked')
+export function blockedAddressesNow(db: DbOrTx, now: Date) {
+  return db.select({ address: emailSuppressions.address }).from(emailSuppressions)
+    .where(or(ne(emailSuppressions.reason, 'soft'), gt(emailSuppressions.until, now))).as('blocked_addresses')
+}
 
 /**
  * Bulk mail sent in the 24 hours before `now`, per plugin, counted as its cap counts it: a send refused for a block is no
