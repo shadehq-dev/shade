@@ -4,10 +4,11 @@ import { inTransaction, systemContext, withDb, type ServiceContext } from '../..
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
 import { buildsHere } from '../../../kernel/rebuild-lease.ts'
+import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import { defineEvent, emitEvents, extendExternalView, subscribe } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { rebuildReason, resolveModel } from '../../entries/server/index.ts'
-import { entryPaths, hasAddresses, languagesOf, movedAddresses, publicAddresses, type PublishedAddress } from './addresses.ts'
+import { entryPaths, hasAddresses, languagesOf, movedAddresses, publicAddresses, sourceAddresses, type PublishedAddress } from './addresses.ts'
 import { publicPaths } from './paths.sql.ts'
 
 /*
@@ -17,6 +18,10 @@ import { publicPaths } from './paths.sql.ts'
  * path that is an address again. Entries that went offline keep their last path, so republishing them under a new
  * slug is a move too. After a publish only what it may have moved is read, where the sources can say (`moved`, read and
  * publish speed RP3); otherwise, and for a follow that names no entry, every address.
+ *
+ * The same follow keeps each address's summary in the index (title, noindex, dates) and whether it is public now, so
+ * `publicAddresses` reads the index instead of every source. A row is written when anything of it changed, a title on
+ * the same path included; only a changed path is a move. When it runs is the README's "Freshness".
  */
 
 /** The moves one `paths.addresses.moved` carries: a template's slug may move thousands, and an event is at most 64 KB. */
@@ -39,7 +44,7 @@ defineEvent({
   description: 'Pages or items with an address moved: each from where it was to where it is now',
   data: z.strictObject({ moves: z.array(AddressMoveData).max(MOVES_PER_EVENT) }),
   full: async (ctx, event) => {
-    // Read as the system, as the follow read them: every address that is public now.
+    // Every address that is public now, as the follow stored them.
     const addresses = await publicAddresses(systemContext(ctx, 'paths.moves', ctx.via), languagesOf(await readSiteSettings(ctx.db)))
     return { ...(event.data as object), live: [...new Set(addresses.map(address => address.path))] }
   },
@@ -56,16 +61,55 @@ export interface AddressMove {
   to: string
 }
 
+/** An address as the index keeps it. */
+type Stored = Omit<typeof publicPaths.$inferSelect, 'key' | 'updatedAt'>
+
+const keyOf = (address: PublishedAddress) => `${address.id}:${address.locale}`
+
+/** The index's row of a public address. */
+const rowOf = (address: PublishedAddress): Stored & { key: string } => ({
+  key: keyOf(address),
+  path: address.path,
+  live: true,
+  collection: address.collection,
+  slug: address.slug,
+  title: address.title,
+  noindex: address.noindex,
+  entryPublishedAt: address.publishedAt,
+  entryUpdatedAt: address.updatedAt
+})
+
+/** Whether the stored row says what the source says now (a row of an address that went offline never does). */
+function storedAs(row: Stored | undefined, address: PublishedAddress): boolean {
+  return !!row && row.live && row.path === address.path && row.collection === address.collection && row.slug === address.slug
+    && row.title === address.title && row.noindex === address.noindex && row.entryPublishedAt === address.publishedAt && row.entryUpdatedAt === address.updatedAt
+}
+
+const storedColumns = {
+  key: publicPaths.key,
+  path: publicPaths.path,
+  live: publicPaths.live,
+  collection: publicPaths.collection,
+  slug: publicPaths.slug,
+  title: publicPaths.title,
+  noindex: publicPaths.noindex,
+  entryPublishedAt: publicPaths.entryPublishedAt,
+  entryUpdatedAt: publicPaths.entryUpdatedAt
+}
+
 /**
- * Compares where every entry with an address is with where it was, remembers where it is now, and emits
- * `paths.addresses.moved` with what changed, in the same transaction (`MOVES_PER_EVENT` moves an event). Reads as the system (every public address).
+ * Compares where every entry with an address is with where it was, remembers where it is now with its summary, and
+ * emits `paths.addresses.moved` with what moved, in the same transaction (`MOVES_PER_EVENT` moves an event). Reads as
+ * the system (every public address).
  * One at a time (an advisory lock), reading the addresses inside it (a follow of every address first reads them without
- * the lock, and returns at once when none moved, `allStored`): two publishes finishing together (two editors, a
- * release's items) tell each move once, and the second finds what the first stored.
- * `published`: the entry whose publish this follows. Then only the addresses it may have moved are read and compared
- * (`movedAddresses`), and only their rows and the rows at their paths are read from `public_paths`; every address is
- * read when a source can't say, or when another entry's row holds one of those paths in that language (who keeps a path
- * two entries claim is the full read's to decide).
+ * the lock, and returns at once when the index already says what they say, `allStored`): two publishes finishing
+ * together (two editors, a release's items) tell each move once, and the second finds what the first stored.
+ * `published`: the entry whose publish or unpublish this follows. Then only the addresses it may have moved are read
+ * and compared (`movedAddresses`), and only their rows, the entry's own rows and the rows at their paths are read from
+ * `public_paths`; every address is read when a source can't say, or when another entry's row holds one of those paths
+ * in that language (who keeps a path two entries claim is the full read's to decide).
+ * A stored public address the read no longer gives goes offline (`live` false, its last path kept): any such row after
+ * a full read, the entry's own after a read of what it moved.
  */
 export async function followPublicPaths(ctx: ServiceContext, published?: { collection: string, id: string }): Promise<AddressMove[]> {
   const moves: AddressMove[] = []
@@ -77,19 +121,27 @@ export async function followPublicPaths(ctx: ServiceContext, published?: { colle
     const system = systemContext(here, 'paths.moves', ctx.via)
     const languages = languagesOf(await readSiteSettings(tx))
     const some = published ? await movedAddresses(system, languages, published) : null
-    const partial = some ? await storedAt(tx, some) : null
-    const addresses = partial ? some! : await publicAddresses(system, languages)
-    const stored = partial ?? new Map((await tx.select().from(publicPaths)).map(row => [row.key, row.path]))
+    const partial = some ? await storedAt(tx, some, published!.id) : null
+    const addresses = partial ? some! : await sourceAddresses(system, languages)
+    const stored = partial ?? new Map((await tx.select(storedColumns).from(publicPaths)).map(row => [row.key, row]))
     for (const address of addresses) {
-      const before = stored.get(`${address.id}:${address.locale}`)
+      const before = stored.get(keyOf(address))?.path
       if (before === address.path) continue
       moves.push({ collection: address.collection, id: address.id, locale: address.locale, title: address.title, from: before ?? null, to: address.path })
     }
     // Only what changed is written: the rest are stored as they are, and rewriting them all made every publish slow.
-    const rows = addresses.map(address => ({ key: `${address.id}:${address.locale}`, path: address.path })).filter(row => stored.get(row.key) !== row.path)
+    const rows = addresses.filter(address => !storedAs(stored.get(keyOf(address)), address)).map(rowOf)
     for (let at = 0; at < rows.length; at += 500) {
-      await tx.insert(publicPaths).values(rows.slice(at, at + 500))
-        .onConflictDoUpdate({ target: publicPaths.key, set: { path: sql`excluded.path`, updatedAt: new Date() } })
+      await tx.insert(publicPaths).values(rows.slice(at, at + 500)).onConflictDoUpdate({
+        target: publicPaths.key,
+        set: { path: sql`excluded.path`, live: true, collection: sql`excluded.collection`, slug: sql`excluded.slug`, title: sql`excluded.title`, noindex: sql`excluded.noindex`, entryPublishedAt: sql`excluded.entry_published_at`, entryUpdatedAt: sql`excluded.entry_updated_at`, updatedAt: new Date() }
+      })
+    }
+    // What is public no more: a full read knows of every row, a read of what one entry moved only of that entry's.
+    const now = new Set(addresses.map(keyOf))
+    const gone = [...stored].filter(([key, row]) => row.live && !now.has(key) && (!partial || key.startsWith(`${published!.id}:`))).map(([key]) => key)
+    for (let at = 0; at < gone.length; at += 500) {
+      await tx.update(publicPaths).set({ live: false, updatedAt: new Date() }).where(inArray(publicPaths.key, gone.slice(at, at + 500)))
     }
     // Together (`emitEvents`, read and publish speed RP4): a template's move writes dozens of them.
     const parts: { moves: AddressMove[] }[] = []
@@ -100,32 +152,36 @@ export async function followPublicPaths(ctx: ServiceContext, published?: { colle
 }
 
 /**
- * Whether every address is stored where it is now, read without the lock. Then a follow of every address has nothing to
- * store or tell, and does not wait for another follow or hold the others up while the addresses are read (the full
- * read is the slow part). Only that answer is trusted outside the lock: any difference, a stale read included, goes on
- * to the locked read, which decides. An address that changed after it was read has its own publish's follow to say so.
+ * Whether the index says what every source says now (every address stored with its summary, and no other row public),
+ * read without the lock. Then a follow of every address has nothing to store or tell, and does not wait for another
+ * follow or hold the others up while the addresses are read (the full read is the slow part). Only that answer is
+ * trusted outside the lock: any difference, a stale read included, goes on to the locked read, which decides. An
+ * address that changed after it was read has its own publish's follow to say so.
  */
 async function allStored(ctx: ServiceContext): Promise<boolean> {
   const system = systemContext(ctx, 'paths.moves', ctx.via)
-  const addresses = await publicAddresses(system, languagesOf(await readSiteSettings(ctx.db)))
-  const stored = new Map((await ctx.db.select().from(publicPaths)).map(row => [row.key, row.path]))
-  return addresses.every(address => stored.get(`${address.id}:${address.locale}`) === address.path)
+  const addresses = await sourceAddresses(system, languagesOf(await readSiteSettings(ctx.db)))
+  const rows = await ctx.db.select(storedColumns).from(publicPaths)
+  const stored = new Map(rows.map(row => [row.key, row]))
+  if (!addresses.every(address => storedAs(stored.get(keyOf(address)), address))) return false
+  const now = new Set(addresses.map(keyOf))
+  return rows.every(row => !row.live || now.has(row.key))
 }
 
 /**
- * The stored rows of `addresses` and the rows at their paths, by key; null when another entry's row holds one of those
- * paths in that language (only a full read can say who keeps it).
+ * The stored rows of `addresses`, of the entry `id` in every language, and the rows at their paths, by key; null when
+ * another entry's row holds one of those paths in that language (only a full read can say who keeps it).
  */
-async function storedAt(tx: DbOrTx, addresses: readonly PublishedAddress[]): Promise<Map<string, string> | null> {
-  if (!addresses.length) return new Map()
-  const keys = new Set(addresses.map(address => `${address.id}:${address.locale}`))
-  const rows = await tx.select({ key: publicPaths.key, path: publicPaths.path }).from(publicPaths)
-    .where(or(inArray(publicPaths.key, [...keys]), inArray(publicPaths.path, [...new Set(addresses.map(address => address.path))])))
+async function storedAt(tx: DbOrTx, addresses: readonly PublishedAddress[], id: string): Promise<Map<string, Stored> | null> {
+  const keys = new Set(addresses.map(keyOf))
+  const own = like(publicPaths.key, `${id}:%`)
+  const rows = await tx.select(storedColumns).from(publicPaths)
+    .where(addresses.length ? or(own, inArray(publicPaths.key, [...keys]), inArray(publicPaths.path, [...new Set(addresses.map(address => address.path))])) : own)
   const claims = new Set(addresses.map(address => `${address.locale} ${address.path}`))
   for (const row of rows) {
     if (!keys.has(row.key) && claims.has(`${row.key.slice(row.key.lastIndexOf(':') + 1)} ${row.path}`)) return null
   }
-  return new Map(rows.map(row => [row.key, row.path]))
+  return new Map(rows.map(row => [row.key, row]))
 }
 
 /** The path moves (one queue) run on the worker whose trigger builds what they ask for. */
@@ -155,6 +211,32 @@ subscribe('entries.entry.published', 'paths.moves', async (ctx, event) => {
   const model = resolveModel(collection)
   if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), event.causedBy?.kind === 'member' ? event.causedBy.id : null)
 }, { claimsHere: rebuildsHere })
+
+// An entry taken offline leaves the address list (its rows go offline, their paths kept), and a save of a collection
+// without drafts is live at once, so its summary may have changed (a title). Neither moves an address: the rebuild is
+// asked by the rebuild trigger's own subscriber, which follows every address again before it builds.
+subscribe('entries.entry.unpublished', 'paths.moves', async (ctx, event) => {
+  const { collection } = event.data as { collection: string }
+  if (hasAddresses(collection)) await followPublicPaths(ctx, { collection, id: event.subject.id })
+}, { claimsHere: rebuildsHere })
+subscribe('entries.entry.saved', 'paths.moves', async (ctx, event) => {
+  const { collection } = event.data as { collection: string }
+  if (hasAddresses(collection) && !resolveModel(collection).drafts) await followPublicPaths(ctx, { collection, id: event.subject.id })
+}, { claimsHere: rebuildsHere })
+
+/** How often every address is followed again, whatever happened: no change the events miss stays in the index longer. */
+export const FOLLOW_EVERY_MS = 15 * 60 * 1000
+
+// The index can't drift for good (a language made public, a plugin switched, a deploy that changed a collection, a
+// path a publish freed for another entry): every quarter of an hour the worker follows every address, which costs one
+// read of the sources when nothing changed (`allStored`).
+registerCoreSchedule({
+  name: 'paths.follow',
+  intervalMs: FOLLOW_EVERY_MS,
+  run: async (ctx: ServiceContext): Promise<void> => {
+    await followPublicPaths(ctx)
+  }
+})
 
 // What webhooks get of an entry event names its address (decision 0014; Dimitri, 16 November 2026): where it is (or was
 // last) public in the event's language, or null for an entry without one.

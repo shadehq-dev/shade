@@ -81,9 +81,11 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 - The entries' rebuilds (decision 0014): `server/rebuild-events.ts`, a durable subscriber of the entries' events
   (`content-delivery.rebuild`), asks for them on the worker: unpublish, delete of a live entry, a save without drafts, and a
   publish of a collection without addresses. A publish with addresses is asked for by paths once its moves are written
-  (`paths/server/moves.ts`), and the trigger waits while a `paths.addresses.moved` delivery is under way (`pending`,
-  at most its max wait), so a build never starts before the website's redirects of that publish
-  (`test/features/content-delivery/server/rebuild-events.test.ts`).
+  (`paths/server/moves.ts`). Before a burst builds, the trigger follows every address (`followPublicPaths`), so the
+  build reads an address index that says what the sources say after the burst's changes (a failed follow goes to
+  `onError`; `test/features/content-delivery/server/rebuild-trigger.test.ts`), then waits while a
+  `paths.addresses.moved` delivery is under way (`pending`, at most its max wait), so a build never starts before the
+  website's redirects of that publish (`test/features/content-delivery/server/rebuild-events.test.ts`).
 - With more than one worker (`--scale worker=2`), each has a trigger of its own and the deliveries are shared out between
   them, so a burst would build once on each. The API's trigger takes the rebuild lease (`lease`, `kernel/rebuild-lease.ts`):
   only the worker that holds it claims the `content-delivery.rebuild` and `paths.moves` deliveries (the queues'

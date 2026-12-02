@@ -5,6 +5,13 @@ import { setMaintenance } from '../../../../kernel/maintenance.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
 import { clearRebuildTargets, registerRebuildTarget, type RebuildBurst } from '../../../../features/content-delivery/server/rebuild.ts'
+import * as tables from '../../../../exports/tables-all.ts'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { createEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
+import { followPublicPaths } from '../../../../features/paths/server/moves.ts'
+import { languagesOf, publicAddresses } from '../../../../features/paths/server/addresses.ts'
+import { readSiteSettings } from '../../../../features/settings/server/index.ts'
+import { testContext } from '../../../testing/context.ts'
 
 /* Rebuilds are held in maintenance mode and asked for once when it ends (decision 0004 point 14.2). */
 describe('the rebuild trigger in maintenance mode', () => {
@@ -114,5 +121,37 @@ describe('the rebuild trigger in maintenance mode', () => {
     await trigger.flush()
     expect(seen).toEqual(['asker Published a page', 'last Published a page'])
     expect(errors).toHaveLength(1)
+  })
+})
+
+/* A build reads the address index (`/pages`): before a burst builds, the trigger follows every address. */
+describe('the rebuild trigger and the address index', () => {
+  let test: TestDatabase
+  beforeAll(async () => {
+    test = await createTestDatabase()
+    await loadEntryProbe(test.db)
+  })
+  afterAll(async () => {
+    resetEntryProbe()
+    clearRebuildTargets()
+    await test.drop()
+  })
+
+  it('follows every address before the targets build, so they read an index that says what the sources say', async () => {
+    const ctx = testContext(test.db)
+    const page = await createEntry(ctx, PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
+    await publishEntry(ctx, PAGES, page.id, {})
+    await followPublicPaths(ctx)
+    // As if something the events miss changed what the sources say: the index no longer holds the page.
+    await test.db.delete(tables.publicPaths)
+    const seen: string[][] = []
+    setPluginSwitch(['entry-probe', 'site-builder'], ['entry-probe', 'site-builder'])
+    registerRebuildTarget('site-builder', async () => void seen.push((await publicAddresses(ctx, languagesOf(await readSiteSettings(test.db)))).map(address => address.path)))
+    const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, context: () => ctx, onError: (error) => {
+      throw error
+    } })
+    trigger.request('Published a page', null)
+    await trigger.flush()
+    expect(seen).toEqual([['/over-ons']])
   })
 })
