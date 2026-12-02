@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -41,6 +41,8 @@ describe('installed plugin packages run on the API\'s own modules (decision 0011
     expect(sharedModuleFile('drizzle-orm/pg-core')).toBe('drizzle-orm-pg-core')
     expect(Object.values(sharedModuleUrls('file:///app/dist/server.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')
     expect(Object.values(sharedModuleUrls('file:///app/dist/chunks/chunk-ABC.mjs'))).toContain('file:///app/dist/shared-modules/zod.mjs')
+    // A console command is a bundle in dist/console/, as /app/console/status.mjs in the image.
+    expect(Object.values(sharedModuleUrls('file:///app/console/status.mjs'))).toContain('file:///app/shared-modules/zod.mjs')
     expect(Object.values(sharedModuleUrls('file:///repo/apps/api/src/plugins/plugin-modules.ts'))).toContain('file:///repo/apps/api/src/plugins/shared-modules/plugin-sdk-server.ts')
   })
 
@@ -54,6 +56,10 @@ describe('installed plugin packages run on the API\'s own modules (decision 0011
     // @ts-expect-error: a JavaScript build script without types
     const { buildApi } = await import('../../scripts/build.mjs') as { buildApi: (options: object) => Promise<void> }
     await buildApi({ outdir, extraEntries: { check: join(api, 'test/testing/fixtures/check-plugin-modules.ts') } })
+    // The console commands that load the plugins are part of that build: one copy of the kernel and the shared modules.
+    for (const command of ['status', 'create-token', 'export', 'import', 'queue', 'schema', 'rotate-secrets']) {
+      expect(readFileSync(join(outdir, 'console', `${command}.mjs`), 'utf8'), command).toMatch(/from "\.\.\/chunks\//)
+    }
     expect(run([join(outdir, 'check.mjs'), packages])).toEqual({ sdkServer: true, sdkShared: true, zod: true, drizzle: true, pgCore: true })
   }, 120_000)
 

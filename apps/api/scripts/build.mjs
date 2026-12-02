@@ -12,8 +12,10 @@
 //                               third-party-licences.json, which the About screen reads (src/http/controllers/about.ts)
 // Server packages (decision 0011) run on the API's own SDK, zod and drizzle: the server is built together with
 // one file per shared module (`shared-modules/<name>.mjs`, src/plugins/plugin-modules.ts), with code
-// splitting, so those files and the server share one copy of everything (`chunks/`). `rotate-secrets` loads the
-// trusted plugins to run their `onSecretsRotated`, so it is built with the server too and shares that copy.
+// splitting, so those files and the server share one copy of everything (`chunks/`). Every console command that loads
+// the plugins (`PLUGIN_COMMANDS`: `rotate-secrets` runs their `onSecretsRotated`, the others read what they declare)
+// is built with the server too and shares that copy: a plugin's imports of the SDK, zod and drizzle resolve to the
+// files in `shared-modules/`, and module state in the kernel (the plugin switch) stays one copy.
 import { build } from 'esbuild'
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
@@ -36,6 +38,9 @@ const common = {
   banner: { js: 'import { createRequire as shadeCreateRequire } from \'node:module\'; const require = shadeCreateRequire(import.meta.url);' }
 }
 
+/** The console commands that load the plugins, built with the server (code splitting) rather than on their own. */
+const PLUGIN_COMMANDS = ['rotate-secrets', 'create-token', 'export', 'import', 'queue', 'schema', 'status']
+
 /** The shared modules' entries: `shared-modules/<name>` → src/plugins/shared-modules/<name>.ts. */
 const sharedModules = () => Object.fromEntries(readdirSync(`${root}src/plugins/shared-modules`)
   .filter(file => file.endsWith('.ts'))
@@ -50,10 +55,10 @@ export async function buildApi({ outdir = `${root}dist`, extraEntries = {} } = {
     ...common,
     splitting: true,
     chunkNames: 'chunks/[name]-[hash]',
-    entryPoints: { 'server': `${root}src/server.ts`, 'console/rotate-secrets': `${root}src/console/rotate-secrets.ts`, 'task-thread': `${root}src/threads/task-thread.ts`, 'process-thread': `${root}src/threads/process-thread.ts`, ...sharedModules(), ...extraEntries },
+    entryPoints: { 'server': `${root}src/server.ts`, ...Object.fromEntries(PLUGIN_COMMANDS.map(name => [`console/${name}`, `${root}src/console/${name}.ts`])), 'task-thread': `${root}src/threads/task-thread.ts`, 'process-thread': `${root}src/threads/process-thread.ts`, ...sharedModules(), ...extraEntries },
     outdir
   })
-  await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'new-env-file': `${root}src/console/new-env-file.ts`, 'restore': `${root}src/console/restore.ts`, 'export': `${root}src/console/export.ts`, 'import': `${root}src/console/import.ts`, 'maintenance': `${root}src/console/maintenance.ts`, 'create-member': `${root}src/console/create-member.ts`, 'create-token': `${root}src/console/create-token.ts`, 'settings': `${root}src/console/settings.ts`, 'doctor': `${root}src/console/doctor.ts`, 'update-preview': `${root}src/console/update-preview.ts`, 'install': `${root}src/console/install.ts`, 'migrate': `${root}src/console/migrate.ts`, 'status': `${root}src/console/status.ts`, 'schema': `${root}src/console/schema.ts`, 'env': `${root}src/console/env.ts`, 'plugin': `${root}src/console/plugin.ts`, 'queue': `${root}src/console/queue.ts`, 'generate-secrets': `${root}src/console/generate-secrets.ts` }, outdir: `${outdir}/console` })
+  await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'new-env-file': `${root}src/console/new-env-file.ts`, 'restore': `${root}src/console/restore.ts`, 'maintenance': `${root}src/console/maintenance.ts`, 'create-member': `${root}src/console/create-member.ts`, 'settings': `${root}src/console/settings.ts`, 'doctor': `${root}src/console/doctor.ts`, 'update-preview': `${root}src/console/update-preview.ts`, 'install': `${root}src/console/install.ts`, 'migrate': `${root}src/console/migrate.ts`, 'env': `${root}src/console/env.ts`, 'plugin': `${root}src/console/plugin.ts`, 'generate-secrets': `${root}src/console/generate-secrets.ts` }, outdir: `${outdir}/console` })
 }
 
 /**
