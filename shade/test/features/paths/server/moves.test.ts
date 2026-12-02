@@ -13,6 +13,7 @@ import { followPublicPaths, type AddressMove } from '../../../../features/paths/
 import { purgeEntry } from '../../../../features/entries/server/trash.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { hasAddresses, hasPublicAddress, isSitePath } from '../../../../features/paths/server/index.ts'
+import { advisoryLock } from '../../../../kernel/db/locks.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { testContext } from '../../../testing/context.ts'
 
@@ -97,6 +98,95 @@ describe('moved addresses', () => {
     await deliver()
     expect(heard.flatMap(told => told.moves)).toHaveLength(2)
     expect(await test.db.$count(tables.publicPaths)).toBe(2)
+  })
+
+  describe('a follow of every address', () => {
+    /** Holds `paths.moves` as another follow would, until `release()`. */
+    const holdingLock = async () => {
+      const held = hold()
+      const done = test.db.transaction(async (tx) => {
+        await advisoryLock(tx, 'paths.moves')
+        await held.wait()
+      })
+      await held.reached
+      return { release: () => held.release(), done }
+    }
+    const settledWithin = async (running: Promise<unknown>) => Promise.race([running.then(() => true), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 400))])
+    const pages = probeAddresses[0]!
+
+    it('reads the addresses without the lock, and does not wait for it when none moved', async () => {
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Een', slug: 'een' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      const lock = await holdingLock()
+      try {
+        expect(await settledWithin(followPublicPaths(admin()))).toBe(true)
+      } finally {
+        lock.release()
+        await lock.done
+      }
+    })
+
+    it('still waits for the lock to store a move, and tells it once', async () => {
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Een', slug: 'een' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      const current = await getEntry(admin(), PAGES, page.id)
+      await saveEntry(admin(), PAGES, page.id, { data: { ...current.data, slug: 'eerste' }, baseVersionId: current.meta.latestVersionId })
+      await publishEntry(admin(), PAGES, page.id, {})
+      const lock = await holdingLock()
+      const following = followPublicPaths(admin())
+      expect(await settledWithin(following)).toBe(false)
+      lock.release()
+      await lock.done
+      expect(await following).toMatchObject([{ id: page.id, from: '/een', to: '/eerste' }])
+    })
+
+    it('does not undo a move that was followed after its addresses were read, and ends as a serial run would', async () => {
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Een', slug: 'een' } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      await deliver()
+      heard.length = 0
+      // The full follow reads the addresses (the page still at /een) and is held there; the page is renamed and followed.
+      const held = hold()
+      const original = pages.list.bind(pages)
+      let first = true
+      const list = vi.spyOn(pages, 'list').mockImplementation(async (ctx, languages) => {
+        const read = await original(ctx, languages)
+        if (first) {
+          first = false
+          await held.wait()
+        }
+        return read
+      })
+      try {
+        const following = followPublicPaths(admin())
+        await held.reached
+        await rename(page.id, 'eerste')
+        held.release()
+        expect(await following).toEqual([])
+      } finally {
+        list.mockRestore()
+      }
+      await deliver()
+      expect(heard.flatMap(told => told.moves).map(move => [move.from, move.to])).toEqual([['/een', '/eerste']])
+      expect((await test.db.select().from(tables.publicPaths)).map(row => row.path)).toEqual(['/eerste'])
+      expect(await followPublicPaths(admin())).toEqual([])
+    })
+
+    it('tells each move once when two follow every address together', async () => {
+      for (const slug of ['een', 'twee']) {
+        const page = await createEntry(admin(), PAGES, { data: { title: slug, slug } })
+        await publishEntry(admin(), PAGES, page.id, {})
+      }
+      await test.db.delete(tables.publicPaths)
+      heard.length = 0
+      const runs = await Promise.all([followPublicPaths(admin()), followPublicPaths(admin())])
+      expect(runs.flat().map(move => move.to).sort()).toEqual(['/een', '/twee'])
+      await deliver()
+      expect(heard.flatMap(told => told.moves)).toHaveLength(2)
+      expect(await test.db.$count(tables.publicPaths)).toBe(2)
+    })
   })
 
   it('forgets a deleted entry\'s address also while a publish follows the addresses (concurrency pass)', async () => {
