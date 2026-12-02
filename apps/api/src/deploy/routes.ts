@@ -56,12 +56,6 @@ export function upstreamAddresses(profile: ServerProfile): Record<ProxyUpstream,
     : { admin: { host: 'admin', port: 4000 }, public: { host: 'public', port: 4000 }, site: { host: 'site', port: 8080 } }
 }
 
-/** The upstreams as URLs, for a proxy that takes them whole. */
-export function upstreamUrls(profile: ServerProfile): Record<ProxyUpstream, string> {
-  const addresses = upstreamAddresses(profile)
-  return { admin: `http://${addresses.admin.host}:${addresses.admin.port}`, public: `http://${addresses.public.host}:${addresses.public.port}`, site: `http://${addresses.site.host}:${addresses.site.port}` }
-}
-
 /** The instance's domains: the API's always, the admin's and the site's when they have their own. */
 export interface ServerDomains {
   api: string

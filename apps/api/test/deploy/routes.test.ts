@@ -73,27 +73,58 @@ describe('the proxy\'s routes', () => {
 
   it('retries a refused connection on another container for up to 15 seconds, and a reset only on requests that do no harm twice', () => {
     const file = caddyfile(SETTINGS, EXAMPLE, 'split')
-    expect(file.match(/lb_try_duration 15s\n\t+lb_try_interval 250ms\n\t+lb_retry_match \{\n\t+method GET HEAD OPTIONS\n\t+\}\n\t+fail_duration 1s/g)).toHaveLength(4)
+    expect(file.match(/lb_try_duration 15s\n\t+lb_try_interval 50ms\n\t+lb_retry_match \{\n\t+method GET HEAD OPTIONS\n\t+\}\n\t+fail_duration 1s/g)).toHaveLength(4)
   })
 
-  it('keeps a browser on one admin with a cookie, and the public role on none', () => {
+  /** The block of one host, up to the next. */
+  const block = (file: string, host: string) => file.slice(file.indexOf(`\n${host} {`)).split('\n}\n')[0]!
+
+  it('keeps a browser on one admin with a signed cookie on the admin domain only, never on uploads, the content API or MCP of the API domain', () => {
     const file = caddyfile(SETTINGS, EXAMPLE, 'split')
-    const proxies = file.split('reverse_proxy {').slice(1).map(block => block.slice(0, block.indexOf('\n\t\t}')))
-    expect(proxies).toHaveLength(4)
-    for (const proxy of proxies) expect(proxy.includes('lb_policy cookie'), proxy).toBe(proxy.includes('dynamic a admin 4000'))
-    expect(proxies.filter(proxy => proxy.includes('lb_policy cookie'))).toHaveLength(2)
+    expect(file.match(/lb_policy cookie/g)).toHaveLength(1)
+    expect(block(file, 'admin.example.com')).toContain('lb_policy cookie shade_admin {file./etc/caddy/lb-secret}')
+    expect(block(file, 'api.example.com')).not.toContain('lb_policy')
+    expect(block(file, 'www.example.com')).not.toContain('lb_policy')
+    // The secret is in a file Caddy reads, never in the Caddyfile.
+    expect(file).not.toMatch(/lb_policy cookie shade_admin [0-9a-f]{20}/)
+    // With no domain of its own for the admin there is none.
+    expect(caddyfile(SETTINGS, { api: 'api.example.com' }, 'split')).not.toContain('lb_policy')
   })
 
   it('keeps sockets and streams open for five minutes past a reload of the file', () => {
     expect(caddyfile(SETTINGS, EXAMPLE, 'split').match(/stream_close_delay 5m/g)).toHaveLength(4)
   })
 
-  it('answers a short "starting" with Retry-After when no container does, on every host', () => {
+  it('answers when no container does: "starting" with Retry-After to a request that does no harm twice, a plain 502 to any other', () => {
     const file = caddyfile(SETTINGS, EXAMPLE, 'split')
+    const api = block(file, 'api.example.com')
+    expect(api).toContain('@starting0 expression `{err.status_code} in [502, 503] && {http.request.method} in ["GET", "HEAD", "OPTIONS"]`')
+    expect(api).toContain('@unanswered0 expression `{err.status_code} in [502, 503]`')
+    const starting = api.slice(api.indexOf('handle @starting0'), api.indexOf('@unanswered0'))
+    expect(starting).toContain('header Retry-After 5')
+    expect(starting).toContain('respond')
+    expect(starting).toContain('503')
+    const unanswered = api.slice(api.indexOf('handle @unanswered0'))
+    expect(unanswered).not.toContain('Retry-After')
+    expect(unanswered).toContain(`The server didn't answer. Check before trying again.`)
+    expect(unanswered).toMatch(/ 502\n/)
+  })
+
+  it('speaks the API error shape on the API domain and the admin API, text on the admin screens, and nothing on the operator site', () => {
+    const file = caddyfile(SETTINGS, EXAMPLE, 'split')
+    const key = '"key":"api.errors.starting"'
+    expect(block(file, 'api.example.com')).toContain(key)
+    expect(block(file, 'api.example.com')).toContain('"code":"BAD_GATEWAY"')
+    const admin = block(file, 'admin.example.com')
+    expect(admin).toContain(`path('/api/*')`)
+    expect(admin.indexOf(key)).toBeLessThan(admin.indexOf('respond "Starting, back in a moment." 503'))
+    expect(admin).toContain('respond "Starting, back in a moment." 503')
+    // The site's domain: only its account API (SHADE's), so a site container that is down says nothing of "starting".
+    const site = block(file, 'www.example.com')
+    expect(site).toContain(`(path('/api/v1/account/*'))`)
+    expect(site).toContain(key)
+    expect(site).not.toContain('Starting, back in a moment.')
     expect(file.split('handle_errors {')).toHaveLength(4)
-    expect(file.split('@unavailable expression `{err.status_code} in [502, 503]`')).toHaveLength(4)
-    expect(file.split('header Retry-After 5')).toHaveLength(4)
-    expect(file.split('respond "Starting, back in a moment." 503')).toHaveLength(4)
   })
 
   it('leaves out the routes of a domain the instance does not have, and sends the small profile to its one container', () => {

@@ -100,10 +100,10 @@ Coolify keeps deploying `deploy/compose.yml`, which has no proxy of its own.
 
 - `test/scripts/deploy-template.test.ts` holds both files' settings (a worker always there, the limits, the hardening).
 - `pnpm deploy:smoke` (`scripts/deploy-smoke.mjs`, `--small` for the small profile; `test/scripts/deploy-smoke.test.ts`)
-  starts the template exactly as an instance would before a release. To be built: stopping an API container under
-  load and checking that no request failed (decision 0004 point 13.4).
+  starts the template exactly as an instance would before a release. Stopping a container under load is
+  covered by the update-check below (decision 0004 point 13.4).
 - `pnpm deploy:update-check --image <image>` (`scripts/deploy-update-check.mjs`, the report in
-  `scripts/deploy-update-check/report.mjs`; `--small` for the small profile; `--scenario two-public` leaves the update out: it scales `public` to two
+  `scripts/deploy-update-check/report.mjs`; `--small` for the small profile; `--scenario two-public` (which implies `--expect-zero`) leaves the update out: it scales `public` to two
   containers and, under the probe, stops the first, starts a new one beside the second and stops the second, which
   must fail nothing (`--expect-zero`); `test/scripts/deploy-update-check*`) shows
   what `shade update` does to requests on a server of your own. It starts a Docker host of its own (`docker:dind`,

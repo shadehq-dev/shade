@@ -94,7 +94,7 @@ if (rate < MIN_RATE) {
   process.exit(2)
 }
 const optional = (flag, scale = 1) => values[flag] === undefined ? undefined : number(flag, values[flag]) * scale
-const zero = values['expect-zero']
+const zero = values['expect-zero'] || twoPublic
 if (values['no-upload'] && values['require-upload']) {
   console.error('--no-upload and --require-upload cannot be used together')
   process.exit(2)

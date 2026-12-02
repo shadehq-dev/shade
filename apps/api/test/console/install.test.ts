@@ -57,13 +57,14 @@ describe('shade install\'s files', () => {
       'shade-db-password': OWNERS.postgres,
       'rehearsal-password': OWNERS.postgres,
       'redis.conf': OWNERS.valkey,
+      'caddy/lb-secret': OWNERS.caddy,
       '.env': OWNERS.root,
       'compose.yml': OWNERS.root,
       'caddy/Caddyfile': OWNERS.root
     })
     // The mode bits are Linux's and macOS's; SHADE checks them when it reads its env file.
     if (process.platform !== 'win32') {
-      for (const secret of ['shade.env', 'postgres-password', 'shade-db-password', 'rehearsal-password', 'redis.conf']) expect(statSync(join(dir, secret)).mode & 0o777, secret).toBe(0o600)
+      for (const secret of ['shade.env', 'postgres-password', 'shade-db-password', 'rehearsal-password', 'redis.conf', 'caddy/lb-secret']) expect(statSync(join(dir, secret)).mode & 0o777, secret).toBe(0o600)
       expect(statSync(join(dir, 'caddy-data')).mode & 0o777).toBe(0o700)
       const stat = statSync(join(dir, 'shade.env'))
       expect(envFileProblem(join(dir, 'shade.env'), { isFile: stat.isFile(), mode: stat.mode })).toBeNull()
@@ -77,7 +78,8 @@ describe('shade install\'s files', () => {
     expect(read('caddy/Caddyfile')).toContain(`acme_ca ${LETS_ENCRYPT}`)
     const settings = parseEnv(read('.env'))
     expect(settings).toMatchObject({ COMPOSE_PROJECT_NAME: 'shade', COMPOSE_PROFILES: 'proxy', SHADE_IMAGE: IMAGE, SHADE_PROFILE: 'split', SHADE_API_DOMAIN: 'api.example.com' })
-    for (const secret of ['shade-db-password', 'postgres-password', 'rehearsal-password']) {
+    expect(read('caddy/lb-secret')).toMatch(/^[0-9a-f]{64}$/)
+    for (const secret of ['shade-db-password', 'postgres-password', 'rehearsal-password', 'caddy/lb-secret']) {
       for (const file of ['.env', 'compose.yml', 'caddy/Caddyfile']) expect(read(file), `${secret} in ${file}`).not.toContain(read(secret))
     }
     expect(read('compose.override.yml')).toContain('services: {}')
@@ -94,7 +96,7 @@ describe('shade install\'s files', () => {
 
   it('refuses a folder that has a server, writing nothing; --force writes the generated files again but keeps every secret', () => {
     run(...installArgs)
-    const secrets = ['shade.env', 'postgres-password', 'shade-db-password', 'rehearsal-password', 'redis.conf'].map(file => [file, read(file)])
+    const secrets = ['shade.env', 'postgres-password', 'shade-db-password', 'rehearsal-password', 'redis.conf', 'caddy/lb-secret'].map(file => [file, read(file)])
     writeFileSync(join(dir, 'compose.override.yml'), 'services:\n  site:\n    image: site\n')
     writeFileSync(join(dir, 'caddy', 'Caddyfile.local'), 'mine')
     writeFileSync(join(dir, 'caddy', 'Caddyfile'), 'edited')
@@ -135,6 +137,18 @@ describe('shade update\'s files', () => {
     expect(parseEnv(read('.env.new')).SHADE_ADMIN_DOMAIN).toBe('admin.example.com')
     expect(read('caddy/Caddyfile.new')).toContain(LETS_ENCRYPT_STAGING)
     expect(read('shade.env')).toBe(env)
+  })
+
+  it('keeps the stickiness secret, and makes one for a server that has none yet', () => {
+    run(...installArgs)
+    const secret = read('caddy/lb-secret')
+    expect(run('--refresh', '--image', IMAGE)).toBe(0)
+    expect(read('caddy/lb-secret')).toBe(secret)
+    rmSync(join(dir, 'caddy', 'lb-secret'))
+    expect(run('--refresh', '--image', IMAGE)).toBe(0)
+    expect(read('caddy/lb-secret')).toMatch(/^[0-9a-f]{64}$/)
+    expect(read('caddy/lb-secret')).not.toBe(secret)
+    expect(owners.get('caddy/lb-secret')).toEqual(OWNERS.caddy)
   })
 
   it('refuses a folder `shade install` did not set up', () => {

@@ -1,10 +1,9 @@
-import type { Server } from 'node:http'
 import { createApp } from './bootstrap/app.ts'
 import { onUnhandledRejection } from './bootstrap/capture.ts'
 import { followRestartRequests } from './bootstrap/restart.ts'
 import { createShutdown } from './bootstrap/shutdown.ts'
 import { createRuntime } from './bootstrap/runtime.ts'
-import { createHttpServer, listenOn } from './bootstrap/listen.ts'
+import { createListeners } from './bootstrap/listen.ts'
 import { start } from './bootstrap/start.ts'
 import { startUp } from './bootstrap/start-up.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
@@ -13,7 +12,6 @@ import { attachSockets, endSockets } from './http/sockets.ts'
 import { configureCoreLocales, configureLog, latestRestartRequest, log, metrics, setLimits } from '@shadestack/core/services'
 import { onMaintenanceChange, setMaintenanceForced } from '@shadestack/core/plugins'
 import { loadConfig } from './config.ts'
-import { HEALTH_PATH } from './routes/web.ts'
 import { loadEnvFiles } from './env-file.ts'
 import { registerCollectors } from './metrics/collectors.ts'
 import { startMetricsServer, type MetricsServer } from './metrics/server.ts'
@@ -53,28 +51,20 @@ async function main(): Promise<void> {
   runtime.lifecycle.starting = true
   const app = createApp(runtime)
 
-  // Every container role listens here, with keep-alive and headers timeouts above a proxy's (bootstrap/listen.ts). While
-  // the container stops its answers carry `Connection: close`, so a proxy holds no connection when the listener closes.
-  const server = createHttpServer(app.fetch, { port: config.PORT, hostname: config.HOST, keepAliveTimeoutMs: config.KEEP_ALIVE_TIMEOUT_MS, draining: () => runtime.lifecycle.stopping })
-  const openRoutedPort = () => {
-    if (runtime.lifecycle.stopping || server.listening) return
-    listenOn(server, { port: config.PORT, hostname: config.HOST }, info => log.info('listening', { port: info.port }))
-  }
-  // With SHADE_HEALTH_PORT the health checks have a port of their own from the start and the API's port opens only when
-  // the container is ready (decision 0004 point 13.4): a proxy that finds containers by name gets a refused connection,
-  // which it retries on another, from one that is starting or migrating. Without it, the one port listens at once.
-  let healthServer: Server | undefined
-  if (config.healthPort) {
-    const onlyHealth: typeof app.fetch = (request, ...rest) => {
-      const path = new URL(request.url).pathname
-      return path === HEALTH_PATH || path === `${HEALTH_PATH}/live` ? app.fetch(request, ...rest) : new Response('Not found', { status: 404 })
-    }
-    healthServer = listenOn(
-      createHttpServer(onlyHealth, { port: config.healthPort, hostname: config.HOST, keepAliveTimeoutMs: config.KEEP_ALIVE_TIMEOUT_MS }),
-      { port: config.healthPort, hostname: config.HOST },
-      info => log.info('health checks listening', { port: info.port })
-    )
-  } else openRoutedPort()
+  // Every container role listens here, with keep-alive and headers timeouts above a proxy's. While the container stops
+  // its answers carry `Connection: close`, so a proxy holds no connection when the listener closes. With
+  // SHADE_HEALTH_PORT the health checks have a port of their own from the start and the API's port opens only when the
+  // container is ready (bootstrap/listen.ts; decision 0004 point 13.4).
+  const listeners = createListeners(app.fetch, {
+    port: config.PORT,
+    hostname: config.HOST,
+    keepAliveTimeoutMs: config.KEEP_ALIVE_TIMEOUT_MS,
+    healthPort: config.healthPort,
+    draining: () => runtime.lifecycle.stopping,
+    stopping: () => runtime.lifecycle.stopping,
+    onListening: (name, info) => log.info(name === 'api' ? 'listening' : 'health checks listening', { port: info.port })
+  })
+  const { server } = listeners
 
   // Plugins' two-way connections with visitors (decision 0014 point 15), where visitors are served.
   if (config.servePublic) attachSockets(server, app, runtime)
@@ -114,8 +104,7 @@ async function main(): Promise<void> {
       await runtime.close()
       await telemetry?.stop()
       // The health port answers (503) to the end.
-      healthServer?.closeAllConnections()
-      healthServer?.close()
+      listeners.closeHealth()
     },
     graceMs: config.stopGraceMs,
     drainMs: config.drainDelayMs,
@@ -135,7 +124,7 @@ async function main(): Promise<void> {
   // answer and everything else is refused, until the container starts again without it.
   if (config.SHADE_MAINTENANCE) {
     runtime.lifecycle.starting = false
-    openRoutedPort()
+    listeners.open()
     log.warn('SHADE_MAINTENANCE is set: start-up is skipped and every request but the health checks answers 503. Start the container again without it to serve.')
     return
   }
@@ -152,7 +141,7 @@ async function main(): Promise<void> {
     startRoleWork: () => startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) }),
     started: () => {
       runtime.lifecycle.starting = false
-      openRoutedPort()
+      listeners.open()
       // Better Auth is imported on first use, not before listening (core's auth-loader.ts); the roles that sign people
       // in load it now, so the first sign-in doesn't wait for it. A failure shows on that request instead.
       if (config.serveAdmin) runtime.auth.catch(() => {})
