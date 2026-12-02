@@ -6,7 +6,8 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { entryProbeNotes } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { probeAddresses } from '../../../testing/fixtures/plugins/entry-probe/server/addresses.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { FOLLOW_EVERY_MS, followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
@@ -61,6 +62,23 @@ describe('the paths slot (static)', () => {
     expect(() => validatePlugin(plugin({ redirects: [] }))).toThrow('paths.redirects is not a part SHADE knows')
     expect(() => validatePlugin(plugin({ itemPaths: 'posts' }))).toThrow(/itemPaths must be a function/)
   })
+})
+
+/** A third plugin's source over the probe's notes, which have no drafts: each note at `/notities/<id>`. */
+const noted = definePlugin({
+  name: 'noted',
+  version: '0.1.0',
+  shade: '*',
+  description: 'Test only: gives the notes addresses',
+  paths: {
+    addresses: [{
+      name: 'noted.notes',
+      covers: collection => collection === NOTES,
+      list: async (ctx, languages) => (await ctx.db.select().from(entryProbeNotes)).map(row => ({
+        collection: NOTES, id: row.id, locale: languages.default, slug: `notities/${row.id}`, path: pathOf(languages, languages.default, `notities/${row.id}`), title: row.title, noindex: false, publishedAt: (row.createdAt ?? new Date(0)).toISOString(), updatedAt: (row.updatedAt ?? new Date(0)).toISOString()
+      }))
+    }]
+  }
 })
 
 describe('moved addresses', () => {
@@ -494,6 +512,20 @@ describe('moved addresses', () => {
       expect((await listed()).map(address => address.path)).toEqual(['/gedeeld'])
       await followPublicPaths(admin())
       expect(await test.db.$count(tables.publicPaths, sql`${tables.publicPaths.live}`)).toBe(1)
+      await asSources()
+    })
+
+    it('follows a save of a collection without drafts, which is live at once', async () => {
+      await loadEntryProbe(test.db, { plugins: [listener, noted] })
+      const note = await createEntry(admin(), NOTES, { data: { title: 'Eerste notitie' } })
+      await deliver()
+      expect((await listed()).map(address => address.title)).toEqual(['Eerste notitie'])
+      const current = await getEntry(admin(), NOTES, note.id)
+      await saveEntry(admin(), NOTES, note.id, { data: { ...current.data, title: 'Andere notitie' }, baseVersionId: current.meta.latestVersionId })
+      // The save's follow runs on the worker, after the commit.
+      expect((await listed()).map(address => address.title)).toEqual(['Eerste notitie'])
+      await deliver()
+      expect((await listed()).map(address => address.title)).toEqual(['Andere notitie'])
       await asSources()
     })
 

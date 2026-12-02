@@ -20,7 +20,9 @@ import { settingsSchema } from './settings-schema.ts'
 import { resolveModel } from '../../entries/server/index.ts'
 import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins.ts'
 import type { UntrustedPluginInfo } from '../shared/untrusted.ts'
-import { defineEvent, emitEvent, emitEvents } from '../../events/server/index.ts'
+import { defineEvent, emitEvent, emitEvents, subscribe } from '../../events/server/index.ts'
+import { followEveryAddress } from '../../paths/server/index.ts'
+import { buildsHere } from '../../../kernel/rebuild-lease.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import { readPluginsOnWith, readyProviders, withProviderLock } from '../../providers/server/index.ts'
@@ -104,6 +106,15 @@ export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
   const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
   setCatalogSwitch(installedPlugins().map(plugin => plugin.name), enabled)
 }
+
+// A plugin switched on or off brings its sources' addresses or takes them away: every address is followed again (the
+// address list leaves a switched-off plugin's out at once; this brings a plugin's back once it is on). The switch is
+// read first, since the worker that delivers this may not have heard of the change yet. On the worker that builds, like
+// the path moves (`kernel/rebuild-lease.ts`).
+subscribe('plugins.plugin.switched', 'plugins.addresses', async (ctx) => {
+  await refreshPluginSwitch(ctx.db)
+  await followEveryAddress(ctx)
+}, { claimsHere: ctx => buildsHere(ctx.rebuild) })
 
 /**
  * What the admin switches on and off: the installed plugins and the ones that are on, and the optional core features

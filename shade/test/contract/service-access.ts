@@ -387,6 +387,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   deleteOrphanedFiles: open(CORE_WORK),
   entryPaths: open('the paths of published entries only, which the site shows anyway'),
   followPublicPaths: open('runs inside a service that checked already, as the system'),
+  followEveryAddress: open(`${CORE_WORK}: the worker follows every address when it starts, on its schedule and after a plugin switch`),
   handleEmailWebhook: open('Brevo\'s webhook: a random token in the address, and every event confirmed with Brevo before it changes anything (decision 0013 point 22)'),
   hasCapability: open('a plugin asks whether it has a capability now (decision 0011): a yes or no about itself'),
   pluginSiteParts: open('runs inside getPublicSite, after its content.read check'),

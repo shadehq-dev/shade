@@ -8,6 +8,7 @@ import {
   coreSchedules,
   featureHealthSchedule,
   featureOfQueue,
+  followEveryAddress,
   OUTBOX_RELAY_EVERY_MS,
   parseCron,
   pluginOfJobQueue,
@@ -241,6 +242,9 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   const schedules = allSchedules.filter(options.include ?? (() => true))
   scheduler.start(schedules)
   log.info(`${holder}: running ${schedules.length} schedule${schedules.length === 1 ? '' : 's'}`)
+  // Every address once at start, before the schedule's first run: a deploy may have changed a collection or a plugin's
+  // sources, and the address list reads core's index (paths README, "Freshness").
+  await followEveryAddress(system(runtime, 'paths.follow')).catch((error: unknown) => log.error('could not follow the addresses at start', { error }))
   const unfollow = followUntrustedSchedules(runtime, scheduler, untrusted, options.include)
   const queues = await startQueues(runtime, { holder, clock })
   // Plugins' processes (decision 0013 point 12): on the worker container role only, each in a worker thread.

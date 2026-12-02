@@ -1,6 +1,7 @@
 // Every feature's manifest part, as the API loads them (decision 0003).
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
@@ -17,6 +18,7 @@ import { setPluginEnabled, turnOffPlugin } from '../../../../features/plugin-man
 import '../../../../features/plugin-manager/server/capabilities.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { testContext } from '../../../testing/context.ts'
+import { publicAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
 
 /*
  * The plugin switch as an event (decisions 0012 and 0014: `plugins.plugin.switched`): the plugins
@@ -138,5 +140,49 @@ describe('the plugin switch as an event', () => {
     await updatePluginSettings(admin(), 'shop', { values: { hours: 2 } })
     await deliver()
     expect(settingsHeard).toEqual([])
+  })
+})
+
+describe('the plugin switch and the address list', () => {
+  let test: TestDatabase
+  const things: PublishedAddress[] = [{ collection: 'mapper-things', id: 't1', locale: 'nl', slug: 'dingen/een', path: '/dingen/een', title: 'Ding', noindex: false, publishedAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z' }]
+  const mapper = definePlugin({
+    name: 'mapper',
+    version: '1.0.0',
+    description: 'Test only: gives addresses of its own',
+    paths: { addresses: [{ name: 'mapper.things', covers: collection => collection === 'mapper-things', list: async () => things }] }
+  })
+
+  beforeAll(async () => {
+    test = await createTestDatabase()
+    await loadPlugins([mapper], { db: test.db, migrate: false, pluginsDir: '.' })
+    await refreshPluginSwitch(test.db)
+  })
+  afterAll(async () => {
+    setPluginSwitch([], [])
+    await test.drop()
+  })
+
+  const admin = (): ServiceContext => testContext(test.db)
+  const listed = async () => (await publicAddresses(admin(), { default: 'nl', visible: [] })).map(address => address.path)
+
+  it('follows every address after a switch, reading the switch first, and asks for a rebuild when one moved', async () => {
+    const requests: string[] = []
+    const worker = testContext(test.db, { rebuild: { request: (reason: string) => void requests.push(reason), flush: async () => {} } })
+    await setPluginEnabled(admin(), 'mapper', { enabled: true })
+    // The worker that delivers the switch has not heard of it yet.
+    setPluginSwitch(['mapper'], [])
+    await runQueuedJobs(worker)
+    expect(isPluginOn('mapper')).toBe(true)
+    expect(await listed()).toEqual(['/dingen/een'])
+    expect(requests).toEqual(['Addresses moved'])
+
+    // Off again: its addresses leave the list, with nothing moved and no rebuild asked here.
+    requests.length = 0
+    await setPluginEnabled(admin(), 'mapper', { enabled: false })
+    await runQueuedJobs(worker)
+    expect(await listed()).toEqual([])
+    expect(await test.db.$count(tables.publicPaths, sql`${tables.publicPaths.live}`)).toBe(0)
+    expect(requests).toEqual([])
   })
 })

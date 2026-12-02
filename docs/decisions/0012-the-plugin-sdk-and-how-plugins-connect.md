@@ -313,7 +313,8 @@ owning a part of another.
     - **paths**: a plugin's address sources and item paths, counted while it is on; after a publish core compares where entries are with
       where they were and states that addresses moved, reading only what the publish may have moved. The same follow
       keeps each address's summary in core's address index, which every plugin's address list reads in one query; a
-      full follow before each rebuild and every 15 minutes keeps it from drifting.
+      full follow before each rebuild and every 15 minutes keeps it from drifting. The address list answers what the
+      system reads (published content of collections with a public API only), whoever asks, so it checks no permission.
     - **preview tokens per plugin**, signed with the API's secret and read back only by the plugin that made them, in code SHADE called as it.
     - **core's previews of entries and releases** (16 November 2026): a link to a frontend's preview address for an
       entry's version or a release, 10 minutes, or 1 hour to 7 days as a share link, kept (never its token), listed and revocable; checked every time as its

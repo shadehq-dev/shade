@@ -85,6 +85,9 @@ function storedAs(row: Stored | undefined, address: PublishedAddress): boolean {
     && row.title === address.title && row.noindex === address.noindex && row.entryPublishedAt === address.publishedAt && row.entryUpdatedAt === address.updatedAt
 }
 
+/** A row gone offline keeps only its key and its last path (where the entry was last public); the summary goes. */
+const OFFLINE = { live: false, collection: '', slug: '', title: '', noindex: false, entryPublishedAt: '', entryUpdatedAt: '' }
+
 const storedColumns = {
   key: publicPaths.key,
   path: publicPaths.path,
@@ -141,13 +144,24 @@ export async function followPublicPaths(ctx: ServiceContext, published?: { colle
     const now = new Set(addresses.map(keyOf))
     const gone = [...stored].filter(([key, row]) => row.live && !now.has(key) && (!partial || key.startsWith(`${published!.id}:`))).map(([key]) => key)
     for (let at = 0; at < gone.length; at += 500) {
-      await tx.update(publicPaths).set({ live: false, updatedAt: new Date() }).where(inArray(publicPaths.key, gone.slice(at, at + 500)))
+      await tx.update(publicPaths).set({ ...OFFLINE, updatedAt: new Date() }).where(inArray(publicPaths.key, gone.slice(at, at + 500)))
     }
     // Together (`emitEvents`, read and publish speed RP4): a template's move writes dozens of them.
     const parts: { moves: AddressMove[] }[] = []
     for (let at = 0; at < moves.length; at += MOVES_PER_EVENT) parts.push({ moves: moves.slice(at, at + MOVES_PER_EVENT) })
     await emitEvents(here, parts.map(data => ({ name: 'paths.addresses.moved', subject: { type: 'paths', id: 'addresses' }, data })))
   })
+  return moves
+}
+
+/**
+ * Follows every address (`followPublicPaths` without an entry): when the worker starts, on the schedule, after a plugin
+ * switch. A move found here is on no publish's rebuild, so it asks for one; the rebuild trigger's own follow before a
+ * burst calls `followPublicPaths` itself and never asks.
+ */
+export async function followEveryAddress(ctx: ServiceContext): Promise<AddressMove[]> {
+  const moves = await followPublicPaths(ctx)
+  if (moves.length) ctx.rebuild.request('Addresses moved', null)
   return moves
 }
 
@@ -224,12 +238,6 @@ subscribe('entries.entry.saved', 'paths.moves', async (ctx, event) => {
   if (hasAddresses(collection) && !resolveModel(collection).drafts) await followPublicPaths(ctx, { collection, id: event.subject.id })
 }, { claimsHere: rebuildsHere })
 
-// A plugin switched on or off brings its sources' addresses or takes them away: every address is followed again (the
-// list leaves a switched-off plugin's out at once; this brings a plugin's back once it is on).
-subscribe('plugins.plugin.switched', 'paths.moves', async (ctx) => {
-  await followPublicPaths(ctx)
-}, { claimsHere: rebuildsHere })
-
 /** How often every address is followed again, whatever happened: no change the events miss stays in the index longer. */
 export const FOLLOW_EVERY_MS = 15 * 60 * 1000
 
@@ -240,7 +248,7 @@ registerCoreSchedule({
   name: 'paths.follow',
   intervalMs: FOLLOW_EVERY_MS,
   run: async (ctx: ServiceContext): Promise<void> => {
-    await followPublicPaths(ctx)
+    await followEveryAddress(ctx)
   }
 })
 

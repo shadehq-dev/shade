@@ -47,13 +47,18 @@ registers, the part that asks reads through its front door).
     a full read that finds nothing to do ("a follow of every address" in the same test file).
   - It runs as a durable subscriber (`paths.moves`, decision 0014) of `entries.entry.published` and
     `entries.entry.unpublished` for a collection with addresses, and of `entries.entry.saved` for one without drafts
-    (live at once), on the worker; a follow of every address after `plugins.plugin.switched`. `entries.entry.deleted`
-    removes the entry's rows, under the same lock. Entries
-    that went offline keep their last path, so republishing under a new slug is a move. Once the moves are written
+    (live at once), on the worker. `entries.entry.deleted` removes the entry's rows, under the same lock. A save of a
+    collection without drafts follows that entry's addresses, about 17 ms each, so a bulk import of 10,000 such entries
+    adds a few minutes of follows on the worker after it. Entries that went offline keep their last path (their
+    summary is cleared), so republishing under a new slug is a move.
+  - `followEveryAddress` follows every address and asks for a rebuild when that found a move (no publish asked for one):
+    once when the worker starts (`apps/api/src/bootstrap/worker.ts`), on the core schedule `paths.follow`, and after
+    `plugins.plugin.switched` (the plugin manager's durable subscriber `plugins.addresses`, which reads the plugin
+    switch first). The rebuild trigger's own follow before a burst calls `followPublicPaths` and asks for nothing. Once the moves are written
     it asks for the publish's rebuild (when the collection has `publicApi`), so a build never comes before them.
   - Freshness: the index is what the last follow saw. A publish, unpublish, save without drafts or delete of an entry
     with an address is in it once the worker has delivered that event (normally within seconds of the commit), and so
-    is a plugin switched on or off. Before
+    is a plugin switched on or off. A worker follows every address when it starts. Before
     every rebuild builds, the rebuild trigger follows every address (`content-delivery/server/rebuild-trigger.ts`), so a
     build reads an index that says what the sources say after the changes the burst asked for (a language made public,
     a plugin switched, a template unpublished). Anything else (a deploy that changes a collection, a path a publish
@@ -77,7 +82,9 @@ registers, the part that asks reads through its front door).
   plugins and remembered; only changed addresses rewritten; two publishes at once tell each move once; a plugin's sources count only while it is on;
   `isSitePath` and `hasPublicAddress`; the `entry.deleted` clean-up; the address index ("the address index": a title
   changed on the same path, an unpublish, noindex and the dates, languages, two plugins' sources and a plugin switched
-  off, and the lag until the next full follow).
+  off, a save without drafts, and the lag until the next full follow).
+- `shade/test/features/plugin-manager/server/turn-off.test.ts`, "the plugin switch and the address list": a switch is
+  followed in full, the switch read first, and a move asks for a rebuild.
 - `shade/test/features/content-delivery/server/rebuild-trigger.test.ts`, "the rebuild trigger and the address index":
   every address is followed before a burst builds.
 - The redirects that follow the moves are tested in the website plugin (`redirects.test.ts`).
