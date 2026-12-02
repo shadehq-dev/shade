@@ -38,6 +38,10 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/account/data` for the visitor
   (`apps/api/src/routes/account.ts`, `http/controllers/privacy.ts`), with the button on the account page (shade-frontend's `packages/render/src/account.ts`, `downloadData`).
 - Admin: `shade/features/privacy/admin/pages/privacy.vue`.
+- Addresses inside stored JSON (events, webhook and channel deliveries, plugin backups): `mentionsAddress(column, email)`
+  (`server/mentions.ts`) finds a whole address in any string value or object key. It scans the column's JSON text for
+  the address first (`~*`) and walks the values and keys only of the rows that hold it, so a look-up no longer walks
+  every row (about 15 seconds over 140,000 rows, measured 2 December 2026).
 
 ## Tests
 
@@ -50,6 +54,9 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   `shade/test/features/accounts/server/accounts.test.ts`: a user deleting their own account deletes their kv keys, and keeps
   the account when that erase fails; `privacy.test.ts`: a plugin's erase still finds the account, and a failing source
   is recorded, with no personal data deleted when it is the first.
+- `shade/test/features/privacy/server/mentions.test.ts` (Postgres): the whole-address rule in values and keys, and the
+  text scan finding exactly what the walk alone finds (case, escaped quotes, backslashes and line breaks, `\u` escapes,
+  nested and scalar JSON, and addresses JSON text would escape, which skip the scan).
 - `site/e2e/site.spec.ts`: a user downloads their data from the account page.
 - Plugin service tests: contact messages found and deleted; appointments deleted and the time freed again;
   orders found and kept.
