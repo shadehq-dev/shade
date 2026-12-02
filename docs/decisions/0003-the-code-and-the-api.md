@@ -177,8 +177,7 @@ like a plugin's health and alert (point 20).
       it, and a hand-kept copy would be noise the test cannot check cheaply.
     - 20.5. **A switch per module.** A module that is not always on can be off for an instance, once it has its switch (`switch: true` in its entry in `shade/exports/modules.ts`, which a module that is always on never has). Six have it today: data, files, notify, realtime, search
       ([0008](0008-content.md) point 12) and webhooks; the other modules that are not always on get theirs as they are
-      ported. Never the kernel or an always-on module: team, settings, audit, privacy, errors, operations, backups,
-      export, content, media, delivery, email, the admin shell, plugins and contacts. Off is a setting, not a build option; its tables and rows stay.
+      ported. Never the kernel or any always-on module (`always: true`). Off is a setting, not a build option; its tables and rows stay.
       Only admins switch, never a custom role, a plugin, an automation token or MCP; switching a module that has no switch
       is refused and a stored row for it ignored. One switch runs at a time, does nothing when the state already is the
       asked one, is audited and announced, and every container follows it as it follows the plugin switch

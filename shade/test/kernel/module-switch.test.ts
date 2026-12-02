@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as z from 'zod'
 import type { ServiceContext } from '../../kernel/context.ts'
 import { defineModule } from '../../kernel/module.ts'
-import { assertModuleOn, moduleState, isModuleOn, isSwitchableModule, knownModules, knownParts, offModules, switchableModules, pausedModules, registerModules, setModuleSwitch } from '../../kernel/module-switch.ts'
+import { assertModuleOn, assertPartOn, isPartOn, moduleOfPart, moduleState, isModuleOn, isSwitchableModule, knownModules, knownParts, offModules, switchableModules, pausedModules, registerModules, setModuleSwitch } from '../../kernel/module-switch.ts'
 import { registerCapability, requireCapability } from '../../kernel/plugins/capabilities/index.ts'
 
 /* The kernel's module switch (decision 0003, point 20.5): what can be switched, what is off, and what a plugin's call meets. */
@@ -65,5 +65,27 @@ describe('the module switch', () => {
     // Paused: the same refusal, but try again later.
     setModuleSwitch([], ['realtime'])
     await expect(requireCapability(ctx, 'realtime')).rejects.toMatchObject({ code: 'UNAVAILABLE' })
+  })
+  it('switches a part with its module, whatever the part is called', () => {
+    registerModules([
+      defineModule({ name: 'm', parts: ['a', 'b'], always: false, switch: true }),
+      defineModule({ name: 'core', parts: ['c'], always: true })
+    ])
+    expect(moduleOfPart('b')).toBe('m')
+    expect(moduleOfPart('c')).toBe('core')
+    setModuleSwitch(['m'])
+    expect(isPartOn('b')).toBe(false)
+    expect(() => assertPartOn('a')).toThrowError(expect.objectContaining({ code: 'NOT_FOUND', params: { module: 'm' } }))
+    // Paused: the same module, the other refusal.
+    setModuleSwitch([], ['m'])
+    expect(isPartOn('a')).toBe(false)
+    expect(() => assertPartOn('a')).toThrowError(expect.objectContaining({ code: 'UNAVAILABLE', params: { module: 'm' } }))
+    // A part of an always-on module is on: nothing switches it.
+    expect(isPartOn('c')).toBe(true)
+    expect(() => assertPartOn('c')).not.toThrow()
+    // An unknown part is on, on purpose (fail open): a name that is no part has no module to be off, and the architecture test holds every tag to a real part.
+    expect(moduleOfPart('nothing')).toBeUndefined()
+    expect(isPartOn('nothing')).toBe(true)
+    expect(() => assertPartOn('nothing')).not.toThrow()
   })
 })
