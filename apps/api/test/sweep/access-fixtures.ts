@@ -179,7 +179,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/consent/receipts/erase': { body: { receiptId: '00000000-0000-4000-8000-000000000001' } },
   'POST /api/consent/receipts/find': { body: { receiptId: '00000000-0000-4000-8000-000000000001' } },
   'POST /api/privacy/find': { body: { email: 'nobody@example.test' } },
-  'PUT /api/dashboard/layout': { body: { modules: [], scope: 'own' } },
+  'PUT /api/dashboard/layout': { body: { cards: [], scope: 'own' } },
   'DELETE /api/dashboard/layout': { query: { scope: 'own' } },
   'PATCH /api/retention': { body: { days: {} } },
   'PATCH /api/backups': { body: { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } } },

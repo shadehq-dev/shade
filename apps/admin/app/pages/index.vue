@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DashboardLayoutView, DashboardModule } from '@shadestack/core/schema'
+import type { DashboardLayoutView, DashboardCard } from '@shadestack/core/schema'
 
 const { t } = useI18n()
 const can = useCan()
@@ -19,18 +19,18 @@ if (can('plugins.manage')) {
 }
 
 /**
- * The dashboard (decision 0012 point 22): the editor's layout of modules (their own, else the instance's default, else the
- * built-in one: the greeting, then every module in the default layout), on a 12-column grid. Customize (step D2)
+ * The dashboard (decision 0012 point 22): the editor's layout of cards (their own, else the instance's default, else the
+ * built-in one: the greeting, then every card in the default layout), on a 12-column grid. Customize (step D2)
  * arranges a draft of it: Save keeps it as theirs, Save as default for everyone (admins) as the instance's, and Reset
  * brings back the default.
  */
 const { data: layout, error: layoutError, refresh } = await useFetch<DashboardLayoutView>('/api/dashboard/layout', { key: 'dashboard:layout' })
-const { modules, byId, builtIn, resolve } = useDashboardModules()
-const current = computed<DashboardModule[]>(() => (layout.value && layout.value.source !== 'built-in' ? layout.value.modules : builtIn.value))
+const { cards, byId, builtIn, resolve } = useDashboardCards()
+const current = computed<DashboardCard[]>(() => (layout.value && layout.value.source !== 'built-in' ? layout.value.cards : builtIn.value))
 const items = computed(() => resolve(current.value))
 
 const customizing = ref(false)
-const draft = ref<DashboardModule[]>([])
+const draft = ref<DashboardCard[]>([])
 const dirty = computed(() => customizing.value && JSON.stringify(draft.value) !== JSON.stringify(current.value))
 useUnsavedGuard(dirty)
 const busy = ref(false)
@@ -39,17 +39,17 @@ const mayDefault = computed(() => can('settings.update'))
 function customize() {
   // Not while the layout did not load: the built-in one shown instead would be saved over the editor's own.
   if (!layout.value) return
-  // Only the modules this editor has: one of a plugin that is off is left out of the draft, and kept when saving.
+  // Only the cards this editor has: one of a plugin that is off is left out of the draft, and kept when saving.
   draft.value = structuredClone(toRaw(current.value))
   customizing.value = true
 }
-/** What the saved layout keeps of the modules this editor can't see now (a plugin off), after the draft's. */
-const kept = () => current.value.filter(entry => !byId.value.has(entry.module) && !draft.value.some(item => item.module === entry.module))
+/** What the saved layout keeps of the cards this editor can't see now (a plugin off), after the draft's. */
+const kept = () => current.value.filter(entry => !byId.value.has(entry.card) && !draft.value.some(item => item.card === entry.card))
 
 async function save(scope: 'own' | 'default') {
   busy.value = true
   try {
-    layout.value = await $fetch<DashboardLayoutView>('/api/dashboard/layout', { method: 'PUT', body: { scope, modules: [...draft.value, ...kept()] } })
+    layout.value = await $fetch<DashboardLayoutView>('/api/dashboard/layout', { method: 'PUT', body: { scope, cards: [...draft.value, ...kept()] } })
     if (scope === 'default') await refresh()
     customizing.value = false
     toast.add({ title: t(scope === 'own' ? 'app.dashboard.customize.saved' : 'app.dashboard.customize.savedDefault'), color: 'success' })
@@ -135,11 +135,11 @@ async function reset() {
           <p class="text-sm text-muted">
             {{ t('app.dashboard.customize.intro') }}
           </p>
-          <DashboardEditor v-model="draft" :modules="modules" :by-id="byId" />
+          <DashboardEditor v-model="draft" :cards="cards" :by-id="byId" />
           <USeparator :label="t('app.dashboard.customize.preview')" />
-          <DashboardModules :items="resolve(draft)" />
+          <DashboardCards :items="resolve(draft)" />
         </template>
-        <DashboardModules v-else :items="items" />
+        <DashboardCards v-else :items="items" />
       </AdminPage>
     </template>
   </UDashboardPanel>

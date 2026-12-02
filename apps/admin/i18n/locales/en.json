@@ -204,7 +204,7 @@
       "actions": {
         "mediaLibrary": "Media library"
       },
-      "modules": {
+      "cards": {
         "greeting": {
           "label": "Greeting",
           "description": "A greeting and your quick actions: the media library."
@@ -219,10 +219,10 @@
       },
       "customize": {
         "open": "Customize",
-        "intro": "Arrange your dashboard: add modules, move them, choose their size and settings. Save keeps it for you; an admin can make it everyone's default.",
-        "add": "Add a module",
-        "addTitle": "Add a module",
-        "empty": "No modules yet: add one.",
+        "intro": "Arrange your dashboard: add cards, move them, choose their size and settings. Save keeps it for you; an admin can make it everyone's default.",
+        "add": "Add a card",
+        "addTitle": "Add a card",
+        "empty": "No cards yet: add one.",
         "size": "Size of {name}",
         "settings": "Settings of {name}",
         "settingsTitle": "{name} settings",

@@ -2,7 +2,7 @@
 import type { EditedEntry } from '@shadestack/core/schema'
 
 /**
- * Core's module "Edited lately" (decision 0012 point 22.1): the ten entries changed last, everyone's, that this team member
+ * Core's card "Edited lately" (decision 0012 point 22.1): the ten entries changed last, everyone's, that this team member
  * may open (the server leaves out the rest, and what is in the trash), each linked to its editor with its collection, who
  * changed it and when.
  */
@@ -21,10 +21,10 @@ function titleOf(entry: EditedEntry): string {
 <template>
   <div class="flex flex-col gap-3" data-testid="dashboard-edited-lately">
     <p v-if="error" class="text-sm text-muted">
-      {{ t('app.dashboard.modules.editedLately.failed') }}
+      {{ t('app.dashboard.cards.editedLately.failed') }}
     </p>
     <p v-else-if="!data.length" class="text-sm text-muted">
-      {{ t('app.dashboard.modules.editedLately.none') }}
+      {{ t('app.dashboard.cards.editedLately.none') }}
     </p>
     <ul v-else class="flex flex-col gap-1">
       <li v-for="entry in data" :key="`${entry.collection}:${entry.id}`" class="flex flex-wrap items-baseline gap-x-2">
@@ -33,7 +33,7 @@ function titleOf(entry: EditedEntry): string {
         </ULink>
         <span class="text-sm text-muted">
           {{ bySlug.get(entry.collection)?.labels.singular ?? entry.collection }} ·
-          {{ entry.updatedBy?.name ?? t('app.dashboard.modules.editedLately.someone') }} ·
+          {{ entry.updatedBy?.name ?? t('app.dashboard.cards.editedLately.someone') }} ·
           <RelativeTime :value="entry.updatedAt" />
         </span>
       </li>

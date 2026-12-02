@@ -10,7 +10,7 @@ import { createPage, loadEntryProbe, POSTS, PAGES, resetEntryProbe } from '../..
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Core's dashboard module "Edited lately" (decision 0012 point 22.1): the ten entries changed last, everyone's, that the
+ * Core's dashboard card "Edited lately" (decision 0012 point 22.1): the ten entries changed last, everyone's, that the
  * viewer may open, with who changed each and when; never one in the trash, never a collection the viewer may not read.
  */
 

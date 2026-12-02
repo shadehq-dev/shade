@@ -148,7 +148,7 @@ owning a part of another.
       same way. Search also finds screens by keywords that are not shown (`keywords` on core's entries and on sidebar
       entries: "klant" finds Contacts), and offers Create: a new entry in each collection the team member may add to,
       a team member, media. Every result opens a screen; search never acts by itself;
-    - widgets: the dashboard's modules (point 22);
+    - widgets: the dashboard's cards (point 22);
     - panels beside the entry editor of the collections it names: read-only, changing the entry only through the API
       with the team member's rights; only core's collections and the plugin's own (see Revisit when);
     - settings sections on the plugin's settings page, after its settings form. Labels are translation keys or plain text.
@@ -234,20 +234,20 @@ owning a part of another.
     - Not a capability and not on the consent: the giver gets nothing of the receiver's, and the receiver decides.
     - (Built 18 November 2026.) A contributed starter may ask for one item (point 26); a receiver may accept panels for
       its own screens the same way (point 27).
-22. **Dashboard modules** (Dimitri, 11 November 2026). The dashboard is a layout of modules each team member may arrange;
+22. **Dashboard cards** (Dimitri, 11 November 2026). The dashboard is a layout of cards each team member may arrange;
     the plugins' part stays the admin's widgets (point 12).
-    1. **Everything on it is a module**, core's and the plugins': an id, a label and description, its sizes and default
+    1. **Everything on it is a card**, core's and the plugins': an id, a label and description, its sizes and default
        size, whether it is in the default layout, its `requires`, optional settings (fields; core's take none). Each shows only to a
        team member who may open what it shows. Core's are the greeting with quick actions and **Edited lately**: the ten
        entries changed last, everyone's, with who and when, only of collections the viewer may read, never in the trash,
        title only, which field rules never hide. What waits for review or a schedule is the editorial plugin's.
-    2. **A layout is a list of modules** with sizes and settings: at most 24, in order, on a 12-column grid (small 4,
-       medium 6, wide 12; full width on narrow screens). Settings are checked against the module's fields on save; a
-       module of a plugin not installed, or a widget it no longer has, is kept as it is.
+    2. **A layout is a list of cards** with sizes and settings: at most 24, in order, on a 12-column grid (small 4,
+       medium 6, wide 12; full width on narrow screens). Settings are checked against the card's fields on save; a
+       card of a plugin not installed, or a widget it no longer has, is kept as it is.
     3. **Whose layout.** An instance default that admins set (`settings.update`), each team member's own on top, with
-       Reset; without either, the greeting then every default module in load order. Tokens, plugins, services and the
+       Reset; without either, the greeting then every default card in load order. Tokens, plugins, services and the
        system are refused, and no team member reads another's.
-    4. **Stored in Postgres**, one row per team member and at most one default, audited. A module whose plugin is off,
+    4. **Stored in Postgres**, one row per team member and at most one default, audited. A card whose plugin is off,
        removed or not visible to the viewer is left out when rendering and kept; a size no longer allowed renders at the
        default.
     5. **The plugin part.** Widgets gain a description, sizes, a default size (small when left out), whether in the
@@ -415,7 +415,7 @@ owning a part of another.
 | A team member reading or changing another's dashboard layout (point 22) | A layout is read and written by the signed-in member's own id only | `shade/test/features/dashboard/server/dashboard.test.ts`: "never shows another member's layout" |
 | A token, plugin, service or the system writing a layout (point 22) | Team members in person only (`assertInPerson`), FORBIDDEN otherwise | `dashboard.test.ts`: "is for team members in person only" |
 | A team member setting everyone's dashboard (point 22) | The default needs `settings.update`, to save and to reset; audited | `dashboard.test.ts`: "needs settings.update for the default, which editors without a layout of their own then see", "resets the default, audited" |
-| A layout storing settings a module does not take, or growing without end (point 22) | Each module's settings checked against its own fields, none on a core module; at most 24 modules, ids `<plugin>:<module>` | `dashboard.test.ts`: "checks an installed plugin widget's settings against its fields, and keeps those of plugins that are not installed", "refuses settings on a core module", "refuses more than 24 modules and bad module ids" |
+| A layout storing settings a card does not take, or growing without end (point 22) | Each card's settings checked against its own fields, none on a core card; at most 24 cards, ids `<plugin>:<card>` | `dashboard.test.ts`: "checks an installed plugin widget's settings against its fields, and keeps those of plugins that are not installed", "refuses settings on a core card", "refuses more than 24 cards and bad card ids" |
 | A layout showing a team member a module they may not see (point 22) | Modules are named by id; only those the admin gets for this member render (`requires`, the API's parts per role) | `admin-parts.test.ts`: "hands every signed-in editor the widgets and panels, and settings sections to admins only"; e2e `slots.spec.ts`: "shows an editor only the parts their role may see, and plugin settings to admins only" |
 | A plugin's module breaking the dashboard (point 22) | Each in `PluginPart`'s boundary, like every admin part (point 15) | e2e `slots.spec.ts`: "shows an admin the plugin's cards, and a widget that throws leaves the dashboard working, its error in the log" |
 | A visitor learns whether an address is known (enumeration) | `findOrAddContact` answers the same either way and public routes never return a contact | To be built |
@@ -441,7 +441,7 @@ a failing part from breaking a screen, not a hostile one from doing what the tea
 - An adapter must support two kit majors at once, or the Astro adapter a new Astro major without a kit release: widen
   the range rule, or give Astro its own line too (point 7).
 - A plugin needs a type deprecation the API can see, or the Plugins screen should show deprecation warnings.
-- Someone needs more than 24 dashboard modules, or rows of different heights side by side (point 22).
+- Someone needs more than 24 dashboard cards, or rows of different heights side by side (point 22).
 - A pair of plugins needs an answer from each other without one requiring the other.
 - A client asks for contact fields shared by every plugin (a company, a postal address): that is a CRM, a plugin of its own.
 - A contact needs to be found by something other than an email address or a confirmed phone number.

@@ -204,7 +204,7 @@
       "actions": {
         "mediaLibrary": "Mediabibliotheek"
       },
-      "modules": {
+      "cards": {
         "greeting": {
           "label": "Begroeting",
           "description": "Een begroeting en je snelle acties: de mediabibliotheek."
@@ -219,10 +219,10 @@
       },
       "customize": {
         "open": "Aanpassen",
-        "intro": "Richt je dashboard in: voeg modules toe, verplaats ze, kies hun grootte en instellingen. Opslaan bewaart het voor jou; een beheerder kan het de standaard voor iedereen maken.",
-        "add": "Module toevoegen",
-        "addTitle": "Module toevoegen",
-        "empty": "Nog geen modules: voeg er een toe.",
+        "intro": "Richt je dashboard in: voeg kaarten toe, verplaats ze, kies hun grootte en instellingen. Opslaan bewaart het voor jou; een beheerder kan het de standaard voor iedereen maken.",
+        "add": "Kaart toevoegen",
+        "addTitle": "Kaart toevoegen",
+        "empty": "Nog geen kaarten: voeg er een toe.",
         "size": "Grootte van {name}",
         "settings": "Instellingen van {name}",
         "settingsTitle": "Instellingen van {name}",

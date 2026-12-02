@@ -119,7 +119,7 @@ export const PARTS: Record<string, Part> = {
   // of a plugin it backs up and removes.
   'plugin-manager': { layer: 'management', uses: ['accounts'], role: 'installing and switching plugins' },
   // Dashboard layouts (decision 0012 point 22): each team member's own and the instance default; checks plugin widgets' settings.
-  'dashboard': { layer: 'management', uses: ['plugin-manager'], role: 'dashboard layouts: the modules each team member and the instance show, with their sizes and settings' },
+  'dashboard': { layer: 'management', uses: ['plugin-manager'], role: 'dashboard layouts: the cards each team member and the instance show, with their sizes and settings' },
   // The client's programs (decision 0006 point 2): their declarations, an admin's approval and a token each.
   'programs': { layer: 'management', role: 'the client\'s programs: their declarations, approval and tokens, the host, calls and their personal data' },
 
