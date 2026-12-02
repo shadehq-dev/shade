@@ -5,7 +5,7 @@ import { QueueHandBack } from '../queue/consumer.ts'
 import { isPluginOn } from '../plugins/switch.ts'
 import { registerPluginOwnedData } from '../plugins/owned-data.ts'
 import { announceJobs, defineQueue, enqueue } from '../queue/queue.ts'
-import { batchVersion, dataMigrationId, registeredDataMigration, registeredDataMigrations, type DataMigrationBatch, type DataMigrationRecord } from './data-migrations.ts'
+import { batchVersion, dataMigrationId, type DataMigrationState, registeredDataMigration, registeredDataMigrations, type DataMigrationBatch, type DataMigrationRecord } from './data-migrations.ts'
 import { dataMigrationsTable } from './data-migrations.sql.ts'
 
 /*
@@ -48,7 +48,7 @@ export const dataMigrationKey = (id: string) => `task:${id}`
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
 
 /** The states in which a task's batches run. */
-const RUNNING: readonly string[] = ['pending', 'running']
+const RUNNING: readonly DataMigrationState[] = ['pending', 'running']
 
 /** A batch's answer, checked: a task is the plugin's code, so a wrong answer fails the batch with what is wrong. */
 function checkBatch(id: string, batch: unknown): DataMigrationBatch {
@@ -193,8 +193,11 @@ export async function lockDataMigration(tx: DbOrTx, id: string): Promise<DataMig
   return row
 }
 
+/** What an admin's Pause, Resume or Retry may change of a task's row: its state, its failed tries, their error and when it finished. */
+export type DataMigrationChange = Partial<Pick<DataMigrationRow, 'state' | 'attempts' | 'lastError' | 'finishedAt'>>
+
 /** Changes a task's row (with `updatedAt` now); the row as it is then. */
-export async function updateDataMigration(tx: DbOrTx, id: string, change: Partial<DataMigrationRow>): Promise<DataMigrationRow> {
+export async function updateDataMigration(tx: DbOrTx, id: string, change: DataMigrationChange): Promise<DataMigrationRow> {
   const [row] = await tx.update(dataMigrationsTable).set({ ...change, updatedAt: new Date() }).where(eq(dataMigrationsTable.id, id)).returning()
   return row!
 }
