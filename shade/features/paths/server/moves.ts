@@ -59,7 +59,8 @@ export interface AddressMove {
 /**
  * Compares where every entry with an address is with where it was, remembers where it is now, and emits
  * `paths.addresses.moved` with what changed, in the same transaction (`MOVES_PER_EVENT` moves an event). Reads as the system (every public address).
- * One at a time (an advisory lock), reading the addresses inside it: two publishes finishing together (two editors, a
+ * One at a time (an advisory lock), reading the addresses inside it (a follow of every address first reads them without
+ * the lock, and returns at once when none moved, `allStored`): two publishes finishing together (two editors, a
  * release's items) tell each move once, and the second finds what the first stored.
  * `published`: the entry whose publish this follows. Then only the addresses it may have moved are read and compared
  * (`movedAddresses`), and only their rows and the rows at their paths are read from `public_paths`; every address is
@@ -68,6 +69,7 @@ export interface AddressMove {
  */
 export async function followPublicPaths(ctx: ServiceContext, published?: { collection: string, id: string }): Promise<AddressMove[]> {
   const moves: AddressMove[] = []
+  if (!published && await allStored(ctx)) return moves
   await inTransaction(ctx, async ({ db: tx }) => {
     await advisoryLock(tx, 'paths.moves')
     // The caller's context with the system as actor, on this transaction; the rest is read through, only when used.
@@ -95,6 +97,19 @@ export async function followPublicPaths(ctx: ServiceContext, published?: { colle
     await emitEvents(here, parts.map(data => ({ name: 'paths.addresses.moved', subject: { type: 'paths', id: 'addresses' }, data })))
   })
   return moves
+}
+
+/**
+ * Whether every address is stored where it is now, read without the lock. Then a follow of every address has nothing to
+ * store or tell, and does not wait for another follow or hold the others up while the addresses are read (the full
+ * read is the slow part). Only that answer is trusted outside the lock: any difference, a stale read included, goes on
+ * to the locked read, which decides. An address that changed after it was read has its own publish's follow to say so.
+ */
+async function allStored(ctx: ServiceContext): Promise<boolean> {
+  const system = systemContext(ctx, 'paths.moves', ctx.via)
+  const addresses = await publicAddresses(system, languagesOf(await readSiteSettings(ctx.db)))
+  const stored = new Map((await ctx.db.select().from(publicPaths)).map(row => [row.key, row.path]))
+  return addresses.every(address => stored.get(`${address.id}:${address.locale}`) === address.path)
 }
 
 /**

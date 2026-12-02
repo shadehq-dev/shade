@@ -248,7 +248,7 @@ samples.at(-1)!.note = `preview ${preview}; purge ${purged}`
 const LOCK = 'Publish lock and cache'
 await measure(LOCK, 'Publish a post with addresses (alone)', async () => http('POST', `/api/collections/website-posts/${nextDraft()}/publish`, adminHeaders, {})(), { runs: 3, warm: false })
 // What the publish hands to the background now: following the addresses, in process, as the publish's subscriber does.
-const movable = (await raw(`select id from website_posts where status = 'published' and slug like 'bericht-%' order by slug limit 8`)).map(row => row.id!)
+const movable = (await raw(`select id from website_posts where status = 'published' and slug like 'bericht-%' order by slug limit 12`)).map(row => row.id!)
 const moveSlug = async (id: string) => {
   await raw(`update website_posts set slug = slug || '-m' where id = '${id}'`)
   await raw(`update website_posts_versions set slug = slug || '-m' where parent_id = '${id}'`)
@@ -256,6 +256,20 @@ const moveSlug = async (id: string) => {
 await measure(LOCK, 'Follow the addresses after one post moved (what a publish queues)', only(run => followPublicPaths(seedCtx, { collection: 'website-posts', id: movable[run]! })),
   { runs: 3, warm: false, before: async run => moveSlug(movable[run]!) })
 await measure(LOCK, 'Follow every address, nothing moved (the full read)', only(() => followPublicPaths(seedCtx)), { runs: 3 })
+// A publish's follow while a full follow of every address is running: the lock waits for it, or not.
+const behindFull: Sample = { area: LOCK, item: 'A publish address follow started while a full follow runs', scale, runs: [] }
+for (let run = 0; run < 3; run++) {
+  const id = movable[8 + run]!
+  await moveSlug(id)
+  const from = await mark()
+  const full = followPublicPaths(seedCtx)
+  await new Promise(resolve => setTimeout(resolve, 20))
+  const started = performance.now()
+  await followPublicPaths(seedCtx, { collection: 'website-posts', id })
+  behindFull.runs.push({ ms: Math.round((performance.now() - started) * 10) / 10, from, to: await mark() })
+  await full
+}
+samples.push(behindFull)
 const twoFollows: Sample = { area: LOCK, item: 'Two address follows at once (paths.moves): the slower one', scale, runs: [] }
 for (let run = 0; run < 2; run++) {
   const ids = [movable[3 + run * 2]!, movable[4 + run * 2]!]

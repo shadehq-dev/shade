@@ -36,6 +36,9 @@ registers, the part that asks reads through its front door).
     are read; every address is, when a source returns null or another entry's row holds one of those paths in that
     language (read and publish speed RP3; `shade/test/features/paths/server/moves.test.ts`, "following only what a
     publish moved").
+    A follow of every address (no `published`) first reads them without the lock and returns at once when each is stored
+    where it is now; any difference goes on to the locked read, which decides, so a publish's follow doesn't wait behind
+    a full read that finds nothing to do ("a follow of every address" in the same test file).
   - It runs as a durable subscriber (`paths.moves`, decision 0014) of `entries.entry.published` for a collection with
     addresses, on the worker. `entries.entry.deleted` removes the entry's rows, under the same lock. Entries
     that went offline keep their last path, so republishing under a new slug is a move. Once the moves are written
