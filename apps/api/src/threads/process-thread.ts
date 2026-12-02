@@ -140,7 +140,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
         await refreshPluginSwitch(db)
         await refreshModuleSwitch(db)
       },
-      onError: error => log.warn('could not re-read which plugins and features are on', { error })
+      onError: error => log.warn('could not re-read which plugins and modules are on', { error })
     })
     const plugin = loaded.plugins.find(candidate => candidate.name === data.plugin)
     const found = plugin?.processes?.find(candidate => candidate.name === data.process)
