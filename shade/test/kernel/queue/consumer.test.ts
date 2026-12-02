@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { setFeatureSwitch } from '../../../kernel/features.ts'
+import { defineModule } from '../../../kernel/module.ts'
+import { registerModules, setModuleSwitch } from '../../../kernel/module-switch.ts'
 import { setMaintenance } from '../../../kernel/maintenance.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { QueuedJob } from '../../../kernel/ports.ts'
 import { QUEUE_POLL_MS, QUEUE_POSTPONE_MAX_MS, QUEUE_VISIBILITY_MS, QueueConsumer, QueueHandBack, retryDelay, type ConsumedQueue } from '../../../kernel/queue/consumer.ts'
 import { OutboundFailure } from '../../../kernel/outbound-errors.ts'
+
+// The parts these tests tag are the parts of switchable modules of the same name.
+registerModules([defineModule({ name: 'forms', parts: ['forms'], always: false, switch: true })])
 
 /*
  * The queue consumer (decision 0013 point 15) on the memory queue and a test clock: jobs run and are acked, a failing
@@ -58,17 +62,17 @@ describe('the queue consumer (decision 0013 point 15)', () => {
   it('leaves the jobs of a feature that is switched off waiting, and runs them when it is on (decision 0003 point 20.5)', async () => {
     const { clock, ports, handled, queue, consumer } = setup({ feature: 'forms' })
     await ports.queue.add('test.jobs', { n: 1 })
-    setFeatureSwitch(['forms'])
+    setModuleSwitch(['forms'])
     try {
       consumer.start([queue])
       await clock.advance(QUEUE_POLL_MS * 2)
       expect(handled).toEqual([])
       expect(await ports.queue.depth('test.jobs')).toEqual({ ready: 1, delayed: 0, claimed: 0 })
-      setFeatureSwitch([])
+      setModuleSwitch([])
       await clock.advance(QUEUE_POLL_MS)
       expect(handled).toEqual([{ n: 1 }])
     } finally {
-      setFeatureSwitch([])
+      setModuleSwitch([])
       await consumer.stop()
     }
   })
@@ -115,16 +119,16 @@ describe('the queue consumer (decision 0013 point 15)', () => {
   it('leaves the jobs of a paused feature waiting too, and runs them once it is resumed (decision 0003 point 20.6)', async () => {
     const { clock, ports, handled, queue, consumer } = setup({ feature: 'forms' })
     await ports.queue.add('test.jobs', { n: 1 })
-    setFeatureSwitch([], ['forms'])
+    setModuleSwitch([], ['forms'])
     try {
       consumer.start([queue])
       await clock.advance(QUEUE_POLL_MS * 2)
       expect(handled).toEqual([])
-      setFeatureSwitch([])
+      setModuleSwitch([])
       await clock.advance(QUEUE_POLL_MS)
       expect(handled).toEqual([{ n: 1 }])
     } finally {
-      setFeatureSwitch([])
+      setModuleSwitch([])
       await consumer.stop()
     }
   })

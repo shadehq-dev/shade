@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { setFeatureSwitch } from '../../../../kernel/features.ts'
+import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
 import { indexEntry, REBUILD_PAGE } from '../../../../features/search/server/index.ts'
@@ -22,12 +22,12 @@ describe('rebuilding the search index (decision 0008 point 12.4)', () => {
 
   afterAll(() => {
     resetEntryProbe()
-    setFeatureSwitch([])
+    setModuleSwitch([])
   })
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
-    setFeatureSwitch([])
+    setModuleSwitch([])
   })
   afterEach(async () => {
     await test.drop()

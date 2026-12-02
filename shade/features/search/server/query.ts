@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { isFeatureOn } from '../../../kernel/features.ts'
+import { isModuleOn } from '../../../kernel/module-switch.ts'
 import { assertCan, can } from '../../../kernel/permissions.ts'
 import { parseInput, serviceUnavailable } from '../../../kernel/errors.ts'
 import type { Action } from '../../../kernel/actions.ts'
@@ -98,7 +98,7 @@ function matches(text: string, where: SQL, limit: number, offset = 0): SQL {
  * the feature is off, so a list uses its own text filter.
  */
 async function matchingIds(db: DbOrTx, request: EntrySearchRequest): Promise<string[] | null> {
-  if (!isFeatureOn('search')) return null
+  if (!isModuleOn('search')) return null
   const language = request.language ?? (await readLanguages(db)).default
   const where = sql`d.collection = ${request.collection} and d.kind = ${request.scope} and d.language = ${language}`
   const rows = await underTimeout(db, tx => tx.execute<{ entry_id: string }>(sql`
@@ -168,7 +168,7 @@ export async function searchPublished(ctx: ServiceContext, input: SearchInput): 
   const collections = reachableCollections(ctx, query.collections)
   const offset = Number(query.cursor ?? 0)
   if (!Number.isInteger(offset) || offset < 0 || offset >= SEARCH_MAX_REACH) return { items: [], next: null }
-  if (!collections.length || !isFeatureOn('search')) return { items: [], next: null }
+  if (!collections.length || !isModuleOn('search')) return { items: [], next: null }
 
   const config = configSql(language)
   const where = sql`d.kind = 'published' and d.language = ${language} and d.collection in (${sql.join(collections.map(slug => sql`${slug}`), sql`, `)})`
@@ -210,7 +210,7 @@ export async function searchEntries(ctx: ServiceContext, input: EntrySearchQuery
   assertCan(ctx.actor, 'content.read')
   const query = parseInput(EntrySearchQuery, input)
   const collections = listCollections().filter(collection => can(ctx.actor, `collections.${collection.slug}.read` as Action))
-  if (!collections.length || !isFeatureOn('search')) return { items: [] }
+  if (!collections.length || !isModuleOn('search')) return { items: [] }
 
   const language = (await readLanguages(ctx.db)).default
   const where = sql`d.kind = 'working' and d.language = ${language} and d.collection in (${sql.join(collections.map(collection => sql`${collection.slug}`), sql`, `)})`

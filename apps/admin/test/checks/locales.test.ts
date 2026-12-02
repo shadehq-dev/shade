@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ADMIN_LOCALES } from '../../modules/shade-features.ts'
+import { ADMIN_LOCALES } from '../../modules/shade-modules.ts'
 import { localeDirs, PART_FOLDERS, root } from '../testing/locales.ts'
 
 function keys(value: unknown, prefix = ''): string[] {

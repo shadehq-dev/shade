@@ -4,7 +4,8 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 The team's chats plugins' messages go to (decision 0013): a Slack or Discord channel, a Matrix room, or a generic
-webhook. Core owns the transport; a plugin owns its message. The `channels` module, always on today.
+webhook. Core owns the transport; a plugin owns its message. The `channels` module is a switched module (`always: false` in `shade/exports/modules.ts`) that has no switch yet:
+it can't be switched off from Settings until its routes, schedules and queues are gated by one.
 
 ## Code
 

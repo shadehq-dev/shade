@@ -8,12 +8,12 @@ import {
   setMaintenanceMode,
   getPublicSettings,
   getSettings,
-  listFeatures,
-  resumeFeature as resumeFeatureService,
-  setFeature,
+  listModules,
+  resumeModule as resumeModuleService,
+  setModule,
   updateSettings
 } from '@shadestack/core/services'
-import { SetAppearanceInput, SetFeatureInput, SetMaintenanceInput, type UpdateSiteSettingsInput } from '@shadestack/core/schema'
+import { SetAppearanceInput, SetModuleInput, SetMaintenanceInput, type UpdateSiteSettingsInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { body, param, rawBody } from '../input.ts'
 
@@ -25,16 +25,16 @@ export const languages = async (c: Ctx) => c.json(await getLanguages(c.var.ctx))
 // Raw: the service keeps only the keys that were sent (parsing here would fill in defaults and reset the rest).
 export const update = async (c: Ctx) => c.json(await updateSettings(c.var.ctx, await rawBody(c) as UpdateSiteSettingsInput))
 
-/** The optional core features and whether each is on, and the switch (decision 0003 point 20.5; `features.manage`, admins only). */
-export const features = async (c: Ctx) => c.json(await listFeatures(c.var.ctx))
-export const switchFeature = async (c: Ctx) => c.json(await setFeature(c.var.ctx, param(c, 'name'), await body(c, SetFeatureInput)))
+/** The switchable modules and whether each is on, and the switch (decision 0003 point 20.5; `modules.manage`, admins only). */
+export const modules = async (c: Ctx) => c.json(await listModules(c.var.ctx))
+export const switchModule = async (c: Ctx) => c.json(await setModule(c.var.ctx, param(c, 'name'), await body(c, SetModuleInput)))
 
 /** Maintenance mode (decision 0004 point 14): its state for any signed-in team member, the switch for `maintenance.manage` (audited). */
 export const maintenance = async (c: Ctx) => c.json(await getMaintenance(c.var.ctx))
 export const switchMaintenance = async (c: Ctx) => c.json(await setMaintenanceMode(c.var.ctx, await body(c, SetMaintenanceInput)))
 
-/** Resumes a feature SHADE paused after repeated failures (decision 0003 point 20.6; `features.manage`, audited). */
-export const resumeFeature = async (c: Ctx) => c.json(await resumeFeatureService(c.var.ctx, param(c, 'name')))
+/** Resumes a module SHADE paused after repeated failures (decision 0003 point 20.6; `modules.manage`, audited). */
+export const resumeModule = async (c: Ctx) => c.json(await resumeModuleService(c.var.ctx, param(c, 'name')))
 
 /** The Usage card (decision 0004 point 15): every limit, used and its maximum. Anyone who may read the settings. */
 export const usage = async (c: Ctx) => c.json(await getUsage(c.var.ctx))

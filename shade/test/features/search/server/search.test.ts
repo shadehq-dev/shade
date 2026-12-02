@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { setFeatureSwitch } from '../../../../kernel/features.ts'
+import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, listEntries, listPublicEntries, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
@@ -25,12 +25,12 @@ describe('search (decision 0008 point 12)', () => {
 
   afterAll(() => {
     resetEntryProbe()
-    setFeatureSwitch([])
+    setModuleSwitch([])
   })
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
-    setFeatureSwitch([])
+    setModuleSwitch([])
   })
   afterEach(async () => {
     await test.drop()
@@ -330,18 +330,18 @@ describe('search (decision 0008 point 12)', () => {
     await expect(searchEntries(context(null), { q: 'kerst' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(searchEntries(admin(), { q: 'k' })).rejects.toMatchObject({ code: 'VALIDATION' })
     // Nothing while the feature is off.
-    setFeatureSwitch(['search'])
+    setModuleSwitch(['search'])
     expect(await searchEntries(admin(), { q: 'kerst' })).toEqual({ items: [] })
   })
 
   it('lists with its own text filter while the feature is off, and with the index when it is on', async () => {
     const entry = await post('Stad en land')
     await indexEntry(admin(), POSTS, entry.id)
-    setFeatureSwitch(['search'])
+    setModuleSwitch(['search'])
     // The old filter: part of a word matches, anywhere in it.
     expect(await titles('tad')).toEqual(['Stad en land'])
     await expect(searchPublished(reader(), { q: 'stad' })).resolves.toEqual({ items: [], next: null })
-    setFeatureSwitch([])
+    setModuleSwitch([])
     expect(await titles('tad')).toEqual([])
     expect(await titles('sta')).toEqual(['Stad en land'])
     expect(await titles('stad')).toEqual(['Stad en land'])

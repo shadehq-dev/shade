@@ -3,7 +3,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination, type MemoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import type { ShadeMessage } from '../../../../kernel/ports.ts'
-import { setFeatureSwitch } from '../../../../kernel/features.ts'
+import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { createEntry, deleteEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_TTL_MS } from '../../../../features/presence/server/presence.ts'
@@ -23,13 +23,13 @@ describe('who else has an entry open', () => {
 
   afterAll(() => {
     resetEntryProbe()
-    setFeatureSwitch([])
+    setModuleSwitch([])
     setCustomRoles([])
   })
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
-    setFeatureSwitch([])
+    setModuleSwitch([])
     // A role that may read the posts only, not the pages.
     setCustomRoles([{ key: 'posts-reader', actions: [`collections.${POSTS}.read`] }])
     ports = memoryCoordination()
@@ -103,8 +103,8 @@ describe('who else has an entry open', () => {
     expect(await entrySavedBy(asAnna(), POSTS, postId)).toEqual({ id: bram.id, name: 'Bram' })
   })
 
-  it('says nothing of saves while an admin has the realtime feature switched off', async () => {
-    setFeatureSwitch(['realtime'])
+  it('says nothing of saves while an admin has the realtime module switched off', async () => {
+    setModuleSwitch(['realtime'])
     const kinds = await heard(POSTS, postId)
     const current = await getEntry(asBram(), POSTS, postId)
     await saveEntry(asBram(), POSTS, postId, { data: { ...current.data, title: 'Stil' }, baseVersionId: current.meta.latestVersionId })

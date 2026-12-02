@@ -8,7 +8,7 @@ import { erasePersonalData, findPersonalData } from '../../../../features/privac
 import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { setFeatureSwitch } from '../../../../kernel/features.ts'
+import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('fiscal records (decision 0002 point 21.9)', () => {
@@ -18,12 +18,12 @@ describe('fiscal records (decision 0002 point 21.9)', () => {
     test = await createTestDatabase()
   })
   afterAll(async () => {
-    setFeatureSwitch([])
+    setModuleSwitch([])
     await test.drop()
   })
   beforeEach(async () => {
     for (const table of [tables.fiscalRecords, tables.numberSeries, tables.contacts]) await test.db.delete(table)
-    setFeatureSwitch([])
+    setModuleSwitch([])
   })
 
   const base = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
@@ -55,9 +55,9 @@ describe('fiscal records (decision 0002 point 21.9)', () => {
   })
 
   it('refuses while private files are off, a made-up context, and a malformed kind or document', async () => {
-    setFeatureSwitch(['files'])
+    setModuleSwitch(['files'])
     await expect(issue()).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    setFeatureSwitch([])
+    setModuleSwitch([])
     await expect(inTransaction(base(), tx => issueFiscalRecord(tx, { series: 'invoices', kind: 'invoice', contentType: 'application/pdf', render: () => pdf('x') }))).rejects.toThrow(/context SHADE gave/)
     await expect(issue('shop', { kind: 'Invoice!' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(issue('shop', { contentType: 'pdf' })).rejects.toMatchObject({ code: 'VALIDATION' })

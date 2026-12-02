@@ -6,11 +6,15 @@ import { manualClock, memoryCoordination, type ManualClock } from '../../../kern
 import { can } from '../../../kernel/permissions.ts'
 import type { Leases } from '../../../kernel/ports.ts'
 import { recordSpans } from '../../testing/trace.ts'
-import { setFeatureSwitch } from '../../../kernel/features.ts'
+import { defineModule } from '../../../kernel/module.ts'
+import { registerModules, setModuleSwitch } from '../../../kernel/module-switch.ts'
 import { setMaintenance } from '../../../kernel/maintenance.ts'
 import { parseCron } from '../../../kernel/schedules/cron.ts'
 import { OutboundFailure } from '../../../kernel/outbound-errors.ts'
 import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWork, type SchedulerOptions } from '../../../kernel/schedules/scheduler.ts'
+
+// The parts these tests tag are the parts of switchable modules of the same name.
+registerModules([defineModule({ name: 'webhooks', parts: ['webhooks'], always: false, switch: true })])
 
 /*
  * The scheduler (decision 0013 points 12 and 13; plugin platform design §4.5, §4.8, §8), on the memory ports and a
@@ -207,16 +211,16 @@ describe('Scheduler', () => {
     const hook = vi.fn(async () => {})
     const { scheduler } = worker(clock, leases, 'w1')
     scheduler.start([every('retention.purge', 100, core), { ...every('webhooks.tidy', 100, hook), feature: 'webhooks' }])
-    setFeatureSwitch(['webhooks'])
+    setModuleSwitch(['webhooks'])
     try {
       await clock.advance(100)
       expect(core).toHaveBeenCalledTimes(1)
       expect(hook).not.toHaveBeenCalled()
-      setFeatureSwitch([])
+      setModuleSwitch([])
       await clock.advance(100)
       expect(hook).toHaveBeenCalledTimes(1)
     } finally {
-      setFeatureSwitch([])
+      setModuleSwitch([])
       await scheduler.stop()
     }
   })
@@ -227,15 +231,15 @@ describe('Scheduler', () => {
     const hook = vi.fn(async () => {})
     const { scheduler } = worker(clock, leases, 'w1')
     scheduler.start([{ ...every('webhooks.tidy', 100, hook), feature: 'webhooks' }])
-    setFeatureSwitch([], ['webhooks'])
+    setModuleSwitch([], ['webhooks'])
     try {
       await clock.advance(100)
       expect(hook).not.toHaveBeenCalled()
-      setFeatureSwitch([])
+      setModuleSwitch([])
       await clock.advance(100)
       expect(hook).toHaveBeenCalledTimes(1)
     } finally {
-      setFeatureSwitch([])
+      setModuleSwitch([])
       await scheduler.stop()
     }
   })

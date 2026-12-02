@@ -28,7 +28,7 @@ import {
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
-import { setFeatureSwitch } from '../../../../kernel/features.ts'
+import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { testContext } from '../../../testing/context.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).
@@ -59,7 +59,7 @@ describe('collection service', () => {
 
   afterAll(() => {
     resetEntryProbe()
-    setFeatureSwitch([])
+    setModuleSwitch([])
   })
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -68,7 +68,7 @@ describe('collection service', () => {
     const hidden = { ...probePosts, publicApi: { fields: ['title', 'slug', 'date'] } }
     await loadEntryProbe(test.db, { collections: [hidden], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? hidden : collection)) } })
     // These tests are of the lists' own text filter, which a list uses while the search feature is off (the index is tested in search.test.ts).
-    setFeatureSwitch(['search'])
+    setModuleSwitch(['search'])
     rebuilds = []
   })
   afterEach(async () => {

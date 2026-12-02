@@ -53,7 +53,7 @@ import { reloadsSandbox } from '../http/middleware/sandbox.ts'
 import type { AppEnv } from '../http/env.ts'
 import { withSession, withToken } from '../http/middleware/auth.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
-import { featureOn } from '../http/middleware/features.ts'
+import { moduleOn } from '../http/middleware/modules.ts'
 import { sameOrigin } from '../http/middleware/origin.ts'
 import { LIMITS } from '../http/limits.ts'
 import { rateLimit } from '../http/middleware/protection.ts'
@@ -69,7 +69,7 @@ import { routes } from '../http/router.ts'
  * signing in and a person's own account, the team, roles and tokens, accounts' accounts, the client's programs,
  * plugin packages and approvals (code that runs trusted), bulk exports (a plugin's data:
  * no bulk export for a token), removing a plugin, and the email settings (where password links go). A new route joins the group it belongs to. A group of an optional
- * core feature (webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0003 point 20).
+ * core feature (webhooks) starts with `moduleOn`: its routes answer 404 while the feature is off (decision 0003 point 20).
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   const limit = defaultBodyLimit(config)
@@ -151,9 +151,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .patch('/settings', settings.update)
     .put('/settings/appearance', settings.saveTeamAppearance)
     .get('/settings/usage', settings.usage)
-    .get('/settings/features', settings.features)
-    .put('/settings/features/:name', settings.switchFeature)
-    .post('/settings/features/:name/resume', settings.resumeFeature)
+    .get('/settings/modules', settings.modules)
+    .put('/settings/modules/:name', settings.switchModule)
+    .post('/settings/modules/:name/resume', settings.resumeModule)
     .get('/languages', settings.languages)
   // The places of the business (decision 0002 point 21.3): read with settings.read, changed with settings.update.
   api.group({ prefix: '/locations' }, group => group
@@ -173,7 +173,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // The admin's search palette over the entries (decision 0012 point 12), and building the search index again
   // (decision 0008 point 12.4): its button and progress in Settings, admins only.
-  api.group({ prefix: '/search', middleware: [featureOn('search')] }, group => group
+  api.group({ prefix: '/search', middleware: [moduleOn('search')] }, group => group
     .get('/entries', search.entries)
     .get('/rebuild', search.rebuildStatus)
     .post('/rebuild', search.rebuild))
@@ -253,7 +253,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // Who else has an entry open (decision 0014 point 11): team members' sessions only, never a token, read without
   // extending them (an open editor sends these by itself); part of the realtime feature, so not found while it is off.
-  routes(app, { prefix: '/api/collections/:slug/:id/presence', middleware: [featureOn('realtime'), limit, browser, withSession({ background: true })] })
+  routes(app, { prefix: '/api/collections/:slug/:id/presence', middleware: [moduleOn('realtime'), limit, browser, withSession({ background: true })] })
     .get('', presence.show)
     .post('', presence.heartbeatLimit, presence.heartbeat)
     .delete('', presence.leave)
@@ -435,7 +435,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id', contacts.show))
 
   // Outgoing webhooks (decision 0013 point 16): the addresses events go to, and each one's delivery log.
-  api.group({ prefix: '/webhooks', middleware: [featureOn('webhooks')] }, group => group
+  api.group({ prefix: '/webhooks', middleware: [moduleOn('webhooks')] }, group => group
     .get('/events', webhooks.events)
     .get('', webhooks.index)
     .post('', webhooks.store)

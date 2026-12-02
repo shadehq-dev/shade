@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gatheredList } from '../../../modules/shade-features/gathered.ts'
+import { gatheredList } from '../../../modules/shade-modules/gathered.ts'
 
 describe('a gathered list of core features’ admin files', () => {
   it('imports each file and marks its items with their feature, with forward slashes on every system', () => {

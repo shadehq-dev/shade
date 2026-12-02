@@ -7,7 +7,7 @@ import { openPresenceStream } from '../utils/presence-stream.ts'
  * its tab is visible, it says so every `PRESENCE_HEARTBEAT_MS` (a hidden tab stops, and is forgotten within about 20
  * seconds); it listens to the entry's stream for the others who have it open (`others`) and for a save another
  * member made (`savedBy`: their name, null when the API doesn't know it); it says goodbye when it closes. A refused
- * heartbeat (signed out, no longer allowed, the realtime feature switched off) stops all of it.
+ * heartbeat (signed out, no longer allowed, the realtime module switched off) stops all of it.
  */
 export function useEntryPresence(slug: string, entryId: Ref<string | null>) {
   const others = ref<PresentMember[]>([])

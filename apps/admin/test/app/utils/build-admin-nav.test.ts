@@ -34,7 +34,7 @@ const core: AdminNavEntry[] = [
 function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
   return {
     core,
-    offFeatures: [],
+    offModules: [],
     collectionGroups: [
       { label: 'Website', collections: [{ slug: 'pages', labels: { plural: 'Pages' } }, { slug: 'posts', labels: { plural: 'Posts' } }] },
       { label: 'Secret', collections: [{ slug: 'hidden', labels: { plural: 'Hidden' } }] }
@@ -186,7 +186,7 @@ describe('the admin’s navigation', () => {
   })
 
   it('drops the entries of a core feature that is switched off', () => {
-    const nav = buildAdminNav(input({ offFeatures: ['media'] }))
+    const nav = buildAdminNav(input({ offModules: ['media'] }))
     expect(nav.work.some(item => item.to === '/media')).toBe(false)
     expect(nav.core.some(item => item.to === '/media')).toBe(false)
   })
@@ -278,7 +278,7 @@ describe('what waits', () => {
     expect(row({ inboxCounts: {} })).not.toHaveProperty('badge')
     expect(row({ can: allBut('ai.review', 'greeter.read') })).toBeUndefined()
     // A core feature switched off takes its source with it.
-    expect(buildAdminNav(input({ offFeatures: ['ai'] })).inbox.map(source => source.key)).toEqual(['greeter:messages'])
+    expect(buildAdminNav(input({ offModules: ['ai'] })).inbox.map(source => source.key)).toEqual(['greeter:messages'])
   })
 
   it('names each source in the admin’s language, a plugin’s plain text as it is', () => {
@@ -377,8 +377,8 @@ describe('the admin’s search', () => {
       { slug: 'home', singleton: true, labels: { plural: 'Home', singular: 'Home' } },
       { slug: 'posts', labels: { plural: 'Posts', singular: 'Post' } }
     ] }]
-    const create = (can: (action: string) => boolean, offFeatures: string[] = []) =>
-      buildAdminNav(input({ texts, collectionGroups, can, offFeatures })).search.find(group => group.id === 'create')?.items
+    const create = (can: (action: string) => boolean, offModules: string[] = []) =>
+      buildAdminNav(input({ texts, collectionGroups, can, offModules })).search.find(group => group.id === 'create')?.items
     expect(create(allBut())?.map(item => [item.label, item.to])).toEqual([
       ['«app.search.newEntry» Page', '/collections/pages/new'],
       ['«app.search.newEntry» Post', '/collections/posts/new'],
@@ -437,7 +437,7 @@ describe('the admin’s pinned pages', () => {
   it('leaves out a pin to a page that does not exist, that this team member may not open or that is switched off', () => {
     const pinned = ['/nowhere', '/contacts', '/media', '/plugins/greeter/inbox', INBOX_SCREEN, '/settings#site', '/']
     expect(rows(buildAdminNav(input({ pinned, can: allBut('private.read') })))).toEqual(['/', INBOX_SCREEN, '/media', '/plugins/greeter/inbox', 'section:content', 'section:customers', 'section:more'])
-    expect(rows(buildAdminNav(input({ pinned, can: allBut('private.read', 'greeter.read'), offFeatures: ['media'] })))).toEqual(['/', INBOX_SCREEN, 'section:content', 'section:customers'])
+    expect(rows(buildAdminNav(input({ pinned, can: allBut('private.read', 'greeter.read'), offModules: ['media'] })))).toEqual(['/', INBOX_SCREEN, 'section:content', 'section:customers'])
   })
 
   it('puts the pins right after Home when there is no Inbox, and lists each page once in search', () => {

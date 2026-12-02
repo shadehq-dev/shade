@@ -47,14 +47,14 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   (`registerEntrySearch` in `features/entries/server/search-registry.ts`; a list uses its own text filter while the
   feature is off), both ordered by `matches`: one word being typed newest first, anything else ranked among the newest
   `RANKED_MATCHES` (2,000). Schemas in `shared/search.ts`.
-- The admin's search palette: `searchEntries` (`GET /api/search/entries?q=`, behind `featureOn('search')`,
+- The admin's search palette: `searchEntries` (`GET /api/search/entries?q=`, behind `moduleOn('search')`,
   `EntrySearchQuery`: `q` 2 to 200 characters) over the `working` rows in the default language of every collection the
   team member may read (`content.read`, then each `collections.<slug>.read`), best first, at most five, each
   `{ id, title, detail, to }` opening the entry in its editor with its collection's name beside it; nothing while the
   feature is off. The admin asks it beside contacts and the plugins' search sources (decision 0012 point 12).
 - The entries give the index what it reads (`readSearchSource`, `entryIdsPage`, `features/entries/server/searching.ts`).
 - Route: `GET /api/v1/content/search?q=&lang=&collections=&limit=&cursor=` (`apps/api/src/routes/content.ts`, in the
-  OpenAPI document), behind `featureOn('search')`, rate limit `content.search` (120 a minute per token), which a
+  OpenAPI document), behind `moduleOn('search')`, rate limit `content.search` (120 a minute per token), which a
   collection list with `search` counts against too. `SearchQuery`: `q` 1 to 200 characters, `lang` a visible language,
   `collections` slugs, `limit` 1 to 50, `cursor` the offset of the next page as text, within the first 500 results; a
   3-second statement timeout answers UNAVAILABLE. Queries go through `websearch_to_tsquery`; the last word, cut out as
@@ -69,7 +69,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   first when the list has no sort of its own, after its own `collections.<slug>.read` check; MCP's list tools go through
   it. `listPublicEntries` (the content API's collection list, its `search` parameter) asks for the `published` rows of
   the language asked for.
-- Optional feature: `feature.ts` has `optional: true`, so an admin can switch it off (decision 0003 point 20.5).
+- Switchable module: `shade/exports/modules.ts` has `switch: true` for it, so an admin can switch it off (decision 0003 point 20.5).
 
 ## Tests
 

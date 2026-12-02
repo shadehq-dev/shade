@@ -1,4 +1,4 @@
-import { roleGrants, setFeatureSwitch } from '@shadestack/core/testing'
+import { roleGrants, setModuleSwitch } from '@shadestack/core/testing'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { createCustomRole, createEntry, createTeamMember } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
@@ -27,7 +27,7 @@ describe('who else has an entry open, over the API', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
-    setFeatureSwitch([])
+    setModuleSwitch([])
     redis = testRedis()
     const options = { env: { SHADE_API_URL: ADMIN }, plugins: 'none' as const, frontendOrigins: [], adminFrames: [], teamAuth: ADMIN }
     one = testApp(test.db, { ...options, redis: redis.connect('one') })
@@ -41,7 +41,7 @@ describe('who else has an entry open, over the API', () => {
     post = (await createEntry(system, POSTS, { data: { title: 'Nieuws' } })).id
   })
   afterEach(async () => {
-    setFeatureSwitch([])
+    setModuleSwitch([])
     await redis.close()
     await test.drop()
   })
@@ -134,8 +134,8 @@ describe('who else has an entry open, over the API', () => {
     expect((await beat(one, 'bram')).status).toBe(204)
   })
 
-  it('is not there while an admin has the realtime feature switched off', async () => {
-    setFeatureSwitch(['realtime'])
+  it('is not there while an admin has the realtime module switched off', async () => {
+    setModuleSwitch(['realtime'])
     expect((await beat(one, 'anna')).status).toBe(404)
     expect((await send(one, path(), { headers: as('anna') })).status).toBe(404)
   })

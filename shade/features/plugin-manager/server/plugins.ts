@@ -26,7 +26,7 @@ import { buildsHere } from '../../../kernel/rebuild-lease.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import { readPluginsOnWith, readyProviders, withProviderLock } from '../../providers/server/index.ts'
-import { listOffFeatures } from '../../settings/server/index.ts'
+import { listOffModules } from '../../settings/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { pluginApprovals } from './approvals.sql.ts'
 import { pluginPackages } from './packages.sql.ts'
@@ -117,13 +117,13 @@ subscribe('plugins.plugin.switched', 'plugins.addresses', async (ctx) => {
 }, { claimsHere: ctx => buildsHere(ctx.rebuild) })
 
 /**
- * What the admin switches on and off: the installed plugins and the ones that are on, and the optional core features
+ * What the admin switches on and off: the installed plugins and the ones that are on, and the switchable modules
  * that are off (decision 0003 point 20.5), so their screens are hidden. Any signed-in user.
  */
-export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[], offFeatures: string[] }> {
+export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[], offModules: string[] }> {
   // Every installed plugin, whatever kind (a server package, a development folder, a sandbox package): the admin's switch
   // knows them all, so a plugin that is off is off there too (cleanup step 6).
-  return { known: installedPlugins().map(plugin => plugin.name), plugins: await listEnabledPlugins(ctx), offFeatures: await listOffFeatures(ctx) }
+  return { known: installedPlugins().map(plugin => plugin.name), plugins: await listEnabledPlugins(ctx), offModules: await listOffModules(ctx) }
 }
 
 const secretNames = (plugin: ShadePlugin) => new Set(plugin.settings?.secrets ?? [])

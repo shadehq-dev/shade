@@ -333,7 +333,7 @@ Its own feature since 15 November 2026: `features/presence` (its README). Entrie
 exist or is in the trash (a singleton not saved yet is there), and the entry's key with who saved it last. The editor,
 `pages/collections/[slug]/[id].vue`, never imports presence: it shows the parts core features declare in their
 `admin/entry-editor.ts` (`EntryEditorPart`, `apps/admin/app/utils/entry-editor-parts.ts`, gathered by
-`apps/admin/modules/shade-features.ts` in `#build/shade-entry-editor.mjs`) in the header, next to Publish and above the
+`apps/admin/modules/shade-modules.ts` in `#build/shade-entry-editor.mjs`) in the header, next to Publish and above the
 form, each with the editor's context (`EntryEditorContext`: the collection, the entry's id, the language, a count of the
 versions shown, `save` and `reload`). Presence's are its initials and its notice that another member saved; content
 delivery's is Preview.

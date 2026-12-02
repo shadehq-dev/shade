@@ -4,8 +4,8 @@
  * (`@shadestack/core/plugins`, the core entry, the plugin SDK), so the loader knows every feature part before it runs
  * and a manifest type-checks with every part. A feature with a new part adds it here.
  */
-// Which core features exist and which can be switched off (decision 0003 point 20).
-import './features.ts'
+// Which core modules exist and which can be switched off (decision 0003 point 20, decision 0019 point 3).
+import './register-modules.ts'
 import '../features/ai/server/mcp/manifest.ts'
 // The cache capability (decision 0007 point 3): the plugins' cache registers the capability it gives.
 import '../features/cache/server/manifest.ts'

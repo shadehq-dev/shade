@@ -159,7 +159,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/plugins/approvals/reauthenticate': { body: { name: 'no-such-plugin', hash: 'a'.repeat(64), password: 'not the password', code: '123456' } },
   'PUT /api/plugins/capabilities/:name/:capability': { body: { on: true } },
   'PUT /api/plugins/catalog/:name/enabled': { body: { enabled: true } },
-  'PUT /api/settings/features/:name': { body: { enabled: true } },
+  'PUT /api/settings/modules/:name': { body: { enabled: true } },
   // Off, as it is: the sweep must not close the instance it calls.
   'PUT /api/maintenance': { body: { on: false } },
   'PUT /api/plugins/catalog/:name/settings': { body: { values: {} } },

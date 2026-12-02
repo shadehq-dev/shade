@@ -11,7 +11,7 @@ import {
   createVault,
   loadCustomRoles,
   syncPluginRoles,
-  refreshFeatureSwitch,
+  refreshModuleSwitch,
   limitPasswordHashing,
   recordError,
   type ErrorReport,
@@ -288,8 +288,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         if (config.serveAdmin) await syncPluginRoles(db, loaded.plugins)
         // Custom roles (decision 0010), once the plugins registered their actions.
         await loadCustomRoles(db)
-        // Which optional core features are off (decision 0003 point 20.5), before anything is served.
-        await refreshFeatureSwitch(db)
+        // Which switchable modules are off (decision 0003 point 20.5), before anything is served.
+        await refreshModuleSwitch(db)
         await runtime.reloadUntrustedPlugins({ action: 'starting the untrusted plugins' })
         return loaded
       })

@@ -48,11 +48,11 @@ const CORE_SOURCES: SearchSource[] = [
 export function searchSourcesOf(
   plugins: readonly PluginSearchSourceItem[],
   enabled: readonly string[] | null,
-  offFeatures: readonly string[],
+  offModules: readonly string[],
   can: (action: string) => boolean
 ): SearchSource[] {
   return [
-    ...CORE_SOURCES.filter(source => !(source.feature && offFeatures.includes(source.feature))),
+    ...CORE_SOURCES.filter(source => !(source.feature && offModules.includes(source.feature))),
     ...plugins
       .filter(source => enabled?.includes(source.plugin))
       .map(source => ({

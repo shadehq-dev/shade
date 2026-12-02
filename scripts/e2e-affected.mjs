@@ -50,7 +50,7 @@ export const FEATURE_SPECS = {
   'files': ['plugins-processes'],
   // Fiscal records (decision 0002 point 21.9): no screen; the Personal data screen lists them, and retention's purges them.
   'fiscal-records': ['privacy', 'retention'],
-  'health': ['features', 'outside-services', 'plugins', 'data-migrations'],
+  'health': ['modules', 'outside-services', 'plugins', 'data-migrations'],
   // Holds (decision 0002 point 21.5): no screen; commerce's checkout uses them.
   'holds': [],
   // Time rules (decision 0002 point 21.4): the opening-hours field, on appointments' screen.
@@ -92,7 +92,7 @@ export const FEATURE_SPECS = {
   'terms': ['privacy', 'retention'],
   // Tax (decision 0002 point 21.6): the VAT rates screen.
   'tax': ['vat-rates'],
-  'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
+  'settings': ['settings', 'modules', 'maintenance', 'i18n', 'languages', 'admin-address'],
   'trash': ['trash'],
   'webhooks': ['webhooks'],
   // Channels (decision 0013): the team's chats.
@@ -102,7 +102,7 @@ export const FEATURE_SPECS = {
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'take-data'], 'collections': ['entries', 'lists', 'entry-limits'],
-  'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
+  'consent': ['privacy'], 'contacts': ['privacy'], 'links': [], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-lists', 'email-messages'], 'errors': ['errors'], 'feature-health': ['modules', 'health'],
   'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'locations': ['locations'], 'media': ['media'],
   'organisations': ['organisations'], 'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-oauth': ['plugins'], 'plugin-packages': ['plugins-packages'], 'plugin-setup': ['plugin-setup'],

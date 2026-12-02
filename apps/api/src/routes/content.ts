@@ -8,7 +8,7 @@ import * as read from '../http/controllers/content.ts'
 import type { AppEnv } from '../http/env.ts'
 import { readTokenOnly, withToken } from '../http/middleware/auth.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
-import { featureOn } from '../http/middleware/features.ts'
+import { moduleOn } from '../http/middleware/modules.ts'
 import { LIMITS } from '../http/limits.ts'
 import { applyRateLimit, rateLimit } from '../http/middleware/protection.ts'
 import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/router.ts'
@@ -54,11 +54,11 @@ function define(group: RouteGroup, role: 'admin' | 'public'): void {
   group
     .get('/site', doc({ summary: 'The site: name, languages, settings, and what plugins add (navigation, footer, theme)', query: read.Locale }), read.site)
     .get('/media', doc({ summary: 'Media items by id, with their sizes and alt text', query: read.MediaIds }), read.media)
-    .get('/data/:name', doc({ summary: 'Items of a data source for a loop on a page, and how to show their fields', query: read.DataQuery }), featureOn('data'), read.data)
+    .get('/data/:name', doc({ summary: 'Items of a data source for a loop on a page, and how to show their fields', query: read.DataQuery }), moduleOn('data'), read.data)
   // The build's own route: on the admin role only.
   if (role === 'admin') group.get('/plugin-sites', doc({ summary: 'The site parts of server packages (their site and shared sources), for the site build' }), pluginPackages.site)
   group
-    .get('/search', doc({ summary: 'Full-text search over published entries of collections with a public API, with highlights', query: SearchQuery }), featureOn('search'), rateLimit(LIMITS.contentSearch), read.search)
+    .get('/search', doc({ summary: 'Full-text search over published entries of collections with a public API, with highlights', query: SearchQuery }), moduleOn('search'), rateLimit(LIMITS.contentSearch), read.search)
     .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublishedEntryListQuery }), listSearchLimit, read.entries)
     .get('/collections/:slug/:idOrSlug', doc({ summary: 'One published entry by id or slug', query: read.Locale }), read.entry)
     // Core previews (C14): what a preview link shows, a draft or a version set, in the published shapes. The token travels

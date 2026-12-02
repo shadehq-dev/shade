@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { addComponentsDir, addImportsDir, addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import type { NuxtPage } from 'nuxt/schema'
-import { gatheredList } from './shade-features/gathered.ts'
+import { gatheredList } from './shade-modules/gathered.ts'
 
 /**
  * Mounts the admin part of every core feature (`shade/features/<name>/admin/`, and the business layer's
@@ -20,7 +20,7 @@ import { gatheredList } from './shade-features/gathered.ts'
  * Plugins' admin parts are mounted by modules/shade-plugins.ts.
  */
 export default defineNuxtModule({
-  meta: { name: 'shade-features' },
+  meta: { name: 'shade-modules' },
   setup(_options, nuxt) {
     const adminDirs = ['features', 'business'].flatMap((folder) => {
       const partsDir = resolve(nuxt.options.rootDir, '../../shade', folder)
@@ -88,7 +88,7 @@ export default defineNuxtModule({
 
     extendPages((existing) => {
       for (const page of pages) {
-        if (existing.some(other => other.path === page.path)) throw new Error(`[shade-features] two pages claim ${page.path}`)
+        if (existing.some(other => other.path === page.path)) throw new Error(`[shade-modules] two pages claim ${page.path}`)
         existing.push(page)
       }
     })

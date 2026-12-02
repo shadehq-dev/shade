@@ -58,21 +58,21 @@
       "languageTwice": "Elke taal maar één keer",
       "defaultLanguageLocked": "De standaardtaal kan niet meer veranderen als er inhoud is: alle opgeslagen tekst is in die taal",
       "unknownTimeZone": "Onbekende tijdzone",
-      "featureOff": "Het onderdeel {feature} staat uit",
-      "noFeature": "Er is geen onderdeel \"{feature}\"",
-      "featureRequired": "\"{feature}\" kan niet uit: SHADE heeft het nodig",
-      "featurePaused": "Het onderdeel {feature} is gepauzeerd na herhaalde fouten; probeer het later opnieuw",
+      "moduleOff": "De module {module} staat uit",
+      "noModule": "Er is geen module \"{module}\"",
+      "moduleRequired": "\"{module}\" kan niet uit: SHADE heeft het nodig",
+      "modulePaused": "De module {module} is gepauzeerd na herhaalde fouten; probeer het later opnieuw",
       "maintenanceMessage": "Het bericht is platte tekst op één regel, zonder punthaken"
     },
-    "features": {
-      "title": "Onderdelen",
-      "description": "Onderdelen van SHADE die je kunt uitzetten. Een onderdeel dat uit staat, antwoordt niet meer, in de admin en in de API. De gegevens blijven bewaard.",
-      "confirmTitle": "{feature} uitzetten?",
+    "modules": {
+      "title": "Modules",
+      "description": "Modules van SHADE die je kunt uitzetten. Een module die uit staat, antwoordt niet meer, in de admin en in de API. De gegevens blijven bewaard.",
+      "confirmTitle": "{module} uitzetten?",
       "dataKept": "Er wordt niets verwijderd: zet het weer aan en alles is terug.",
       "switchOff": "Uitzetten",
-      "switchedOn": "{feature} staat aan",
-      "switchedOff": "{feature} staat uit",
-      "saveFailed": "Kon het onderdeel niet schakelen",
+      "switchedOn": "{module} staat aan",
+      "switchedOff": "{module} staat uit",
+      "saveFailed": "Kon de module niet schakelen",
       "items": {
         "data": {
           "title": "Gegevensbronnen",
@@ -111,7 +111,7 @@
         }
       },
       "paused": "Gepauzeerd",
-      "pausedTitle": "{feature} is gepauzeerd",
+      "pausedTitle": "{module} is gepauzeerd",
       "pausedSince": "Gepauzeerd op {when} na herhaalde fouten. Het achtergrondwerk is gestopt en de adressen antwoorden \"probeer het later opnieuw\".",
       "reasonsLabel": "Wat er misging",
       "reasons": {
@@ -120,10 +120,10 @@
         "jobs": "{count} opdrachten gaven het op na al hun pogingen"
       },
       "resume": "Hervatten",
-      "resumeTitle": "{feature} hervatten?",
+      "resumeTitle": "{module} hervatten?",
       "resumeDescription": "Het achtergrondwerk en de adressen werken weer. Los eerst de oorzaak op: blijft het falen, dan pauzeert SHADE het opnieuw.",
-      "resumed": "{feature} is hervat",
-      "resumeFailed": "Kon het onderdeel niet hervatten"
+      "resumed": "{module} is hervat",
+      "resumeFailed": "Kon de module niet hervatten"
     },
     "maintenance": {
       "title": "Onderhoudsmodus",

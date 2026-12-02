@@ -144,7 +144,7 @@ creeps in; the other words are the glossary's (shade-docs `content/1.start/3.glo
     references and the search index. Nothing here lives in Redis. Data that lives elsewhere gets a data source over it,
     not a second database.
 12. **Full-text search in Postgres.** One search, with stemming, ranking and every language, for every frontend, the
-    admin and MCP, without another service. A part of its own in the content layer and an optional feature
+    admin and MCP, without another service. A module of its own, with a switch
     ([0003](0003-the-code-and-the-api.md) point 20.5). The entries never use it: their lists ask a registry the search
     fills, and fall back to their own text filter while it is off. Collections only; (to be built) a manifest part
     `search` for plugins' own records, when one needs it. The index roughly doubles the size of the text it covers.

@@ -2,7 +2,7 @@ import type { NavSection } from '@shadestack/core/collections'
 
 /**
  * A core feature's place in the admin's sidebar (review API 6), declared in its `admin/nav.ts` the way a plugin declares
- * its sidebar entries (`admin.sidebar`): the layout gathers every feature's (modules/shade-features.ts) and shows those
+ * its sidebar entries (`admin.sidebar`): the layout gathers every feature's (modules/shade-modules.ts) and shows those
  * the signed-in editor may use.
  */
 interface AdminNavPlace {
@@ -31,8 +31,8 @@ interface AdminNavPlace {
    */
   keywords?: string[]
   /**
-   * The core feature it belongs to (the folder it is declared in; set by modules/shade-features.ts): hidden while an admin
-   * has that feature switched off (decision 0003 point 20.5).
+   * The core feature it belongs to (the folder it is declared in; set by modules/shade-modules.ts): hidden while an admin
+   * has that module switched off (decision 0003 point 20.5).
    */
   feature?: string
 }
@@ -54,7 +54,7 @@ export const defineAdminNav = (entries: AdminNavEntry[]): AdminNavEntry[] => ent
 /**
  * A core feature's source of the Inbox (decision 0012 point 12), declared in its `admin/inbox.ts` the way a plugin
  * declares one (`admin.inbox`): what waits for the team member there, counted in the sidebar's Inbox row and listed on
- * the Inbox screen. The layout gathers every feature's (modules/shade-features.ts).
+ * the Inbox screen. The layout gathers every feature's (modules/shade-modules.ts).
  */
 export interface AdminInboxSource {
   id: string
@@ -69,7 +69,7 @@ export interface AdminInboxSource {
   items: string
   /** The screen with all of it ("See all"). */
   to: string
-  /** The core feature it belongs to (set by modules/shade-features.ts): hidden while that feature is switched off. */
+  /** The core feature it belongs to (set by modules/shade-modules.ts): hidden while that feature is switched off. */
   feature?: string
 }
 

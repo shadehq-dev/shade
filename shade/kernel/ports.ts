@@ -324,8 +324,8 @@ export interface WorkQueue {
  */
 interface ShadeChannels {
   plugins: true
-  /** Which optional core features are switched off (decision 0003 point 20.5, `kernel/features.ts`). */
-  features: true
+  /** Which switchable modules are switched off (decision 0003 point 20.5, `kernel/module-switch.ts`). */
+  modules: true
   /** Maintenance mode (decision 0004 point 14, `kernel/maintenance.ts`). */
   maintenance: true
   /** An outside service's breaker was tried now (decision 0018 point 13.10, `kernel/breaker.ts`). */

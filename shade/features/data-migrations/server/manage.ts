@@ -13,7 +13,7 @@ import { dataMigrationKey, dataMigrationQueue, queueBatch } from './tasks.ts'
 
 /*
  * The background data migrations on Settings (decision 0004 point 6.1): each task's state, how far it got and its last error,
- * with Pause, Resume and Retry. Admins only (`features.manage`, as the features' switches beside it): a task's error may
+ * with Pause, Resume and Retry. Admins only (`modules.manage`, as the features' switches beside it): a task's error may
  * name the data it was working on. Each change is audited.
  */
 
@@ -33,7 +33,7 @@ const viewOf = (row: Row): DataMigrationView => ({
 
 /** Every task the instance has run or will run, by id. */
 export async function listDataMigrations(ctx: ServiceContext): Promise<DataMigrationView[]> {
-  assertCan(ctx.actor, 'features.manage')
+  assertCan(ctx.actor, 'modules.manage')
   return (await ctx.db.select().from(dataMigrationsTable).orderBy(asc(dataMigrationsTable.id))).map(viewOf)
 }
 
@@ -62,7 +62,7 @@ export async function pluginDataMigrationsRunSince(db: DbOrTx, plugin: string, s
  * audited as `data-migrations.<verb>`; refused (CONFLICT) in any other state.
  */
 async function changeTask(ctx: ServiceContext, id: string, verb: 'pause' | 'resume' | 'retry', from: readonly DataMigrationState[], change: (row: Row) => Partial<Row>, after: (tx: ServiceContext, row: Row) => Promise<void>): Promise<DataMigrationView> {
-  assertCan(ctx.actor, 'features.manage')
+  assertCan(ctx.actor, 'modules.manage')
   const view = await inTransaction(ctx, async (tx) => {
     const [row] = await tx.db.select().from(dataMigrationsTable).where(eq(dataMigrationsTable.id, id)).for('update')
     if (!row) throw notFound({ key: 'dataMigrations.errors.notFound' }, `There is no background task "${id}"`)

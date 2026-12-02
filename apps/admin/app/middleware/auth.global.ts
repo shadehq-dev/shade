@@ -4,7 +4,7 @@ declare module '#app' {
     public?: boolean
     /** A plugin's admin page (set by modules/shade-plugins.ts): not found while that plugin is off. */
     plugin?: string
-    /** A core feature's admin page (set by modules/shade-features.ts): not found while an admin has that feature switched off. */
+    /** A core feature's admin page (set by modules/shade-modules.ts): not found while an admin has that module switched off. */
     feature?: string
     /** The action a page needs (`team.read`): without it the page answers "not allowed" instead of loading. */
     can?: import('@shadestack/core/schema').Action
@@ -62,8 +62,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (to.meta.feature) {
     const plugins = usePluginSwitch()
     await plugins.load().catch(() => null)
-    if (plugins.offFeatures.value.includes(to.meta.feature)) {
-      return abortNavigation(createError({ statusCode: 404, statusMessage: useNuxtApp().$i18n.t('app.error.featureOff') }))
+    if (plugins.offModules.value.includes(to.meta.feature)) {
+      return abortNavigation(createError({ statusCode: 404, statusMessage: useNuxtApp().$i18n.t('app.error.moduleOff') }))
     }
   }
 

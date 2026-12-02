@@ -8,7 +8,7 @@ import { captureLog } from '../testing/log.ts'
 /* What each follower re-reads is Postgres' business: the re-reads are replaced, the followers and the clock are real. */
 const reads = vi.hoisted(() => ({
   untrustedSwitchState: vi.fn<(db: unknown) => Promise<string>>(),
-  refreshFeatureSwitch: vi.fn<(db: unknown) => Promise<void>>(),
+  refreshModuleSwitch: vi.fn<(db: unknown) => Promise<void>>(),
   refreshMaintenance: vi.fn<(db: unknown) => Promise<void>>(),
   loadCustomRoles: vi.fn<(db: unknown) => Promise<void>>(),
   forgetOpenBreakers: vi.fn<() => void>(),
@@ -31,7 +31,7 @@ describe('followChanges', () => {
     forgetAddresses = vi.fn()
     followers = []
     reads.untrustedSwitchState.mockReset().mockResolvedValue('state-1')
-    reads.refreshFeatureSwitch.mockReset().mockResolvedValue(undefined)
+    reads.refreshModuleSwitch.mockReset().mockResolvedValue(undefined)
     reads.refreshMaintenance.mockReset().mockResolvedValue(undefined)
     reads.loadCustomRoles.mockReset().mockResolvedValue(undefined)
     reads.forgetOpenBreakers.mockReset()
@@ -70,7 +70,7 @@ describe('followChanges', () => {
 
   it('re-reads once on subscribing, for what changed between its own read and the subscription', async () => {
     await begin()
-    expect(reads.refreshFeatureSwitch).toHaveBeenCalledTimes(1)
+    expect(reads.refreshModuleSwitch).toHaveBeenCalledTimes(1)
     expect(reads.refreshMaintenance).toHaveBeenCalledTimes(1)
     expect(reads.loadCustomRoles).toHaveBeenCalledTimes(1)
     expect(reload).toHaveBeenCalledWith({ action: 're-reading the plugins once subscribed to their messages' })
@@ -83,7 +83,7 @@ describe('followChanges', () => {
       expect(reload).toHaveBeenCalledTimes(1)
       expect(reload).toHaveBeenCalledWith({ action: 're-reading the plugins for a plugins message (changed)' })
       expect(forgetAddresses).toHaveBeenCalledTimes(1)
-      expect(reads.refreshFeatureSwitch).not.toHaveBeenCalled()
+      expect(reads.refreshModuleSwitch).not.toHaveBeenCalled()
       expect(reads.loadCustomRoles).not.toHaveBeenCalled()
     })
 
@@ -94,10 +94,10 @@ describe('followChanges', () => {
       expect(forgetAddresses).not.toHaveBeenCalled()
     })
 
-    it('re-reads the feature switch on the features channel only', async () => {
+    it('re-reads the module switch on the features channel only', async () => {
       await start()
-      await announce('features')
-      expect(reads.refreshFeatureSwitch).toHaveBeenCalledExactlyOnceWith(db)
+      await announce('modules')
+      expect(reads.refreshModuleSwitch).toHaveBeenCalledExactlyOnceWith(db)
       expect(reload).not.toHaveBeenCalled()
       expect(reads.refreshMaintenance).not.toHaveBeenCalled()
     })
@@ -106,7 +106,7 @@ describe('followChanges', () => {
       await start()
       await announce('maintenance')
       expect(reads.refreshMaintenance).toHaveBeenCalledExactlyOnceWith(db)
-      expect(reads.refreshFeatureSwitch).not.toHaveBeenCalled()
+      expect(reads.refreshModuleSwitch).not.toHaveBeenCalled()
     })
 
     it('forgets the open breakers on the breakers channel', async () => {
@@ -128,7 +128,7 @@ describe('followChanges', () => {
       await announce('site')
       expect(forgetAddresses).toHaveBeenCalledTimes(1)
       expect(reload).not.toHaveBeenCalled()
-      expect(reads.refreshFeatureSwitch).not.toHaveBeenCalled()
+      expect(reads.refreshModuleSwitch).not.toHaveBeenCalled()
     })
 
     it('ignores a channel nobody follows', async () => {
@@ -144,7 +144,7 @@ describe('followChanges', () => {
     ports.reconnect()
     await clock.advance(0)
     expect(reload).toHaveBeenCalledWith({ action: 're-reading the plugins after Redis came back' })
-    expect(reads.refreshFeatureSwitch).toHaveBeenCalled()
+    expect(reads.refreshModuleSwitch).toHaveBeenCalled()
     expect(reads.refreshMaintenance).toHaveBeenCalled()
     expect(reads.loadCustomRoles).toHaveBeenCalled()
     expect(reads.forgetOpenBreakers).toHaveBeenCalled()
@@ -161,12 +161,12 @@ describe('followChanges', () => {
       await clock.advance(UNTRUSTED_SWITCH_REREAD_MS)
       expect(reads.refreshMaintenance).toHaveBeenCalledTimes(2)
       // Not yet a minute: the others have not re-read.
-      expect(reads.refreshFeatureSwitch).not.toHaveBeenCalled()
+      expect(reads.refreshModuleSwitch).not.toHaveBeenCalled()
       expect(reads.loadCustomRoles).not.toHaveBeenCalled()
       expect(reads.forgetOpenBreakers).not.toHaveBeenCalled()
       expect(forgetAddresses).not.toHaveBeenCalled()
       await clock.advance(SAFETY_REREAD_MS - 2 * UNTRUSTED_SWITCH_REREAD_MS)
-      expect(reads.refreshFeatureSwitch).toHaveBeenCalledTimes(1)
+      expect(reads.refreshModuleSwitch).toHaveBeenCalledTimes(1)
       expect(reads.loadCustomRoles).toHaveBeenCalledTimes(1)
       expect(reads.forgetOpenBreakers).toHaveBeenCalledTimes(1)
       expect(forgetAddresses).toHaveBeenCalledTimes(1)
@@ -211,13 +211,13 @@ describe('followChanges', () => {
     const log = captureLog()
     try {
       await start()
-      reads.refreshFeatureSwitch.mockRejectedValueOnce(new Error('features down'))
+      reads.refreshModuleSwitch.mockRejectedValueOnce(new Error('features down'))
       reads.loadCustomRoles.mockRejectedValueOnce(new Error('roles down'))
-      await announce('features')
+      await announce('modules')
       await announce('roles')
-      expect(log.lines.map(line => line.msg)).toEqual(expect.arrayContaining(['could not re-read which features are off', 'could not re-read the custom roles']))
-      await announce('features')
-      expect(reads.refreshFeatureSwitch).toHaveBeenCalledTimes(2)
+      expect(log.lines.map(line => line.msg)).toEqual(expect.arrayContaining(['could not re-read which modules are off', 'could not re-read the custom roles']))
+      await announce('modules')
+      expect(reads.refreshModuleSwitch).toHaveBeenCalledTimes(2)
     } finally {
       log.restore()
     }
@@ -227,7 +227,7 @@ describe('followChanges', () => {
     await start()
     await Promise.all(followers.map(follower => follower.stop()))
     await announce('plugins')
-    await announce('features')
+    await announce('modules')
     ports.reconnect()
     await clock.advance(SAFETY_REREAD_MS * 2)
     for (const mock of everything()) expect(mock).not.toHaveBeenCalled()

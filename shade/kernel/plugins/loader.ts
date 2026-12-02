@@ -47,7 +47,7 @@ export interface LoadedPlugins {
 export type BackgroundSchedule = {
   name: string
   plugin?: string
-  /** The core feature it belongs to: its runs are skipped while an admin has that feature switched off (decision 0003 point 20.5). */
+  /** The core feature it belongs to: its runs are skipped while an admin has that module switched off (decision 0003 point 20.5). */
   feature?: string
   run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
 } & ({ intervalMs: number } | { cron: string, timeZone?: string | undefined })
@@ -316,7 +316,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'catalog', 'setup', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
   'backup', 'email', 'team', 'accounts', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
-  'audit', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'feature', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media',
+  'audit', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media', 'module',
   'notification', 'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'search', 'security', 'settings', 'tax', 'terms', 'time',
   'untrusted', 'upgrade', 'vat', 'webhook'
 ])

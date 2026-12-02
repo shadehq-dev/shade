@@ -15,7 +15,7 @@ EB1). Browser-safe: the server, the admin, plugins and frontends use the same co
 - `shared/index.ts`: the front door for core and the plugin SDK, which import it by path (it is not a package export).
 - The plugin SDK re-exports it from `@shadestack/plugin-sdk/shared` (experimental); the money field
   (`shade/fields/money/shared.ts`) formats with it.
-- No tables, no feature switch (`feature.ts`: business parts are always on).
+- No tables, no module switch (`feature.ts`: business parts are always on).
 - First user: commerce (decision 0002 point 25). Its amounts are `Money` in euro, made by its `eur(cents)` over integer
   `…Cents` columns, rounded half-up; shipping split over the VAT rates is `allocateMoney` (the leftover on the largest
   share, then the highest rate), a refund's share of an invoice's VAT lines and reverse-charged shipping are

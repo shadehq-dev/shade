@@ -39,7 +39,7 @@ export interface ErrorReport {
   error: unknown
   /** The plugin whose code failed. */
   plugin?: string | null
-  /** The optional core feature whose schedule or queued job failed: counted for its health (decision 0003 point 20.6). */
+  /** The switchable module whose schedule or queued job failed: counted for its health (decision 0003 point 20.6). */
   feature?: string | null
   /** The hook or job it came from. */
   scope?: string | null
@@ -332,7 +332,7 @@ export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Dat
 }
 
 /**
- * The errors SHADE recorded for optional core features' schedules and queued jobs (`ErrorReport.feature`), per feature and
+ * The errors SHADE recorded for switchable modules' schedules and queued jobs (`ErrorReport.feature`), per feature and
  * hour, from the hour of `from` on (the log counts per hour): for the features' measured health (decision 0003 point 20
  * point 6), as `pluginErrorCount` is a plugin's. One query for every feature; browsers' reports and warnings are left
  * out. Every caller checks first.
