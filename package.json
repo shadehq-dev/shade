@@ -49,7 +49,8 @@
     "security:audit": "node scripts/dependency-audit.mjs",
     "s3:check": "node scripts/s3-check.ts",
     "security:scan": "node scripts/security-scan.mjs",
-    "test:e2e:affected": "node scripts/e2e-affected.mjs"
+    "test:e2e:affected": "node scripts/e2e-affected.mjs",
+    "perf": "node scripts/load/perf.mjs"
   },
   "devDependencies": {
     "@nuxt/eslint-config": "^1.17.0",
