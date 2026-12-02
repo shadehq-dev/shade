@@ -19,6 +19,11 @@ const texts: ActionTexts = {
 const label = (action: string) => nameAction(action, texts).label
 
 describe('naming an action (UI review 5c)', () => {
+  it('keeps AI an acronym in the words of an action no text names', () => {
+    expect(label('acme.ai.read')).toBe('Acme: AI read')
+    expect(actionWords('ai-triage')).toBe('AI triage')
+  })
+
   it('names SHADE’s own areas from the shell’s texts, nested verbs too', () => {
     expect(label('media.upload')).toBe('Media: Upload')
     expect(label('time-rules.update')).toBe('Opening hours: Edit')

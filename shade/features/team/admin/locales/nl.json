@@ -191,6 +191,22 @@
       "never": "Nooit",
       "revoke": "Intrekken",
       "createTitle": "Nieuw API-token",
+      "backToTokens": "Terug naar API-tokens",
+      "presets": {
+        "title": "Begin met",
+        "siteSeed": "Sitecontent",
+        "siteSeedHelp": "Inhoud, media en de siteinstellingen maken en bewerken, zonder iets te verwijderen",
+        "build": "Build",
+        "buildHelp": "Een nieuwe build vragen en zien hoe die ging",
+        "readOnly": "Alleen lezen",
+        "clear": "Wissen",
+        "readOnlyHelp": "Elke actie die alleen iets bekijkt",
+        "search": "Acties zoeken"
+      },
+      "summary": {
+        "title": "Wat dit token krijgt",
+        "none": "Nog geen actie gekozen."
+      },
       "copyNow": "Kopieer dit token nu",
       "notShownAgain": "Het wordt niet nog een keer getoond.",
       "copy": "Kopiëren",
@@ -346,6 +362,7 @@
       "deleteDescription": "Alleen een rol die niemand heeft kan weg.",
       "deleteFailed": "Kon de rol niet verwijderen",
       "deleted": "{name} verwijderd",
+      "noActionsFound": "Geen actie komt overeen.",
       "requiredAction": "Altijd: de plugin heeft dit nodig",
       "gives": "Teamleden met deze rol beheren: {roles}",
       "givesFixed": "Teamleden met deze rol nodigen de teamleden van deze rollen uit, verwijderen ze en geven ze een andere van deze rollen op het scherm Team: {roles}. De plugin bepaalt dit.",
