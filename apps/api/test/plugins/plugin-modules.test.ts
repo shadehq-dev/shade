@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -56,6 +56,10 @@ describe('installed plugin packages run on the API\'s own modules (decision 0011
     // @ts-expect-error: a JavaScript build script without types
     const { buildApi } = await import('../../scripts/build.mjs') as { buildApi: (options: object) => Promise<void> }
     await buildApi({ outdir, extraEntries: { check: join(api, 'test/testing/fixtures/check-plugin-modules.ts') } })
+    // The console commands that load the plugins are part of that build: one copy of the kernel and the shared modules.
+    for (const command of ['status', 'create-token', 'export', 'import', 'queue', 'schema', 'rotate-secrets']) {
+      expect(readFileSync(join(outdir, 'console', `${command}.mjs`), 'utf8'), command).toMatch(/from "\.\.\/chunks\//)
+    }
     expect(run([join(outdir, 'check.mjs'), packages])).toEqual({ sdkServer: true, sdkShared: true, zod: true, drizzle: true, pgCore: true })
   }, 120_000)
 
