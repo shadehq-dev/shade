@@ -49,6 +49,8 @@ const drivers = computed(() => [
 
 /** Brevo's webhook address, shown only in the answer that made it (decision 0013 point 22): kept here until the page is left. */
 const shownWebhook = ref<string | null>(null)
+/** The settings form: the API's reasons for a field show under it. */
+const form = ref<{ setErrors: (errors: ReturnType<typeof apiFormErrors>) => void, getErrors: () => { name?: string }[] } | null>(null)
 const { busy: saving, run: save } = useApiAction(async () => {
   // A copy: what is typed while the save runs is not what was sent.
   const sent = JSON.parse(JSON.stringify(state.value)) as typeof state.value
@@ -61,7 +63,7 @@ const { busy: saving, run: save } = useApiAction(async () => {
   markSaved(sent)
   await refresh()
   toast.add({ title: t('email.saved'), color: 'success' })
-}, { failed: 'email.saveFailed' })
+}, { failed: 'email.saveFailed', form, labels: { 'fromName': t('email.fromName'), 'fromAddress': t('email.fromAddress'), 'smtp.host': t('email.smtp.host'), 'smtp.port': t('email.smtp.port'), 'smtp.username': t('email.smtp.username'), 'smtpPassword': t('email.smtp.password'), 'brevoApiKey': t('email.brevoApiKey') } })
 
 const { busy: renewing, run: renewWebhook } = useApiAction(async () => {
   const sure = await confirm({ title: t('email.webhook.renewTitle'), description: t('email.webhook.renewDescription'), confirmLabel: t('email.webhook.renew') })
@@ -157,138 +159,145 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
         <!-- A failed load is said so, never shown as "not set up" with a blank form that could be saved over the stored settings. -->
         <ListError v-if="viewError" :error="viewError" @retry="refresh()" />
         <template v-else>
-          <AdminFormGrid>
-            <UPageCard :title="t('email.sender')" variant="subtle">
-              <fieldset :disabled="readonly" class="flex flex-col gap-4">
-                <UFormField :label="t('email.driver')">
-                  <USelect
-                    v-model="state.driver"
-                    :items="drivers"
-                    value-key="value"
-                    class="w-full"
-                  />
-                </UFormField>
-                <div class="grid gap-4 sm:grid-cols-2">
-                  <UFormField :label="t('email.fromName')" required>
-                    <UInput v-model="state.fromName" class="w-full" />
+          <UForm
+            ref="form"
+            :state="state"
+            class="contents"
+            @submit.prevent
+          >
+            <AdminFormGrid>
+              <UPageCard :title="t('email.sender')" variant="subtle">
+                <fieldset :disabled="readonly" class="flex flex-col gap-4">
+                  <UFormField :label="t('email.driver')">
+                    <USelect
+                      v-model="state.driver"
+                      :items="drivers"
+                      value-key="value"
+                      class="w-full"
+                    />
                   </UFormField>
-                  <UFormField :label="t('email.fromAddress')" required>
-                    <UInput v-model="state.fromAddress" type="email" class="w-full" />
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <UFormField :label="t('email.fromName')" name="fromName" required>
+                      <UInput v-model="state.fromName" class="w-full" />
+                    </UFormField>
+                    <UFormField :label="t('email.fromAddress')" name="fromAddress" required>
+                      <UInput v-model="state.fromAddress" type="email" class="w-full" />
+                    </UFormField>
+                  </div>
+                </fieldset>
+              </UPageCard>
+
+              <UPageCard
+                v-if="state.driver === 'smtp'"
+                :title="t('email.drivers.smtp')"
+                :description="t('email.smtpHelp')"
+                variant="subtle"
+              >
+                <fieldset :disabled="readonly" class="grid gap-4 sm:grid-cols-2">
+                  <UFormField :label="t('email.smtp.host')" name="smtp.host" class="sm:col-span-2">
+                    <UInput v-model="state.smtp.host" placeholder="smtp.example.org" class="w-full font-mono" />
                   </UFormField>
-                </div>
-              </fieldset>
-            </UPageCard>
+                  <UFormField :label="t('email.smtp.port')" name="smtp.port">
+                    <UInputNumber v-model="state.smtp.port" :min="1" :max="65535" />
+                  </UFormField>
+                  <UFormField :label="t('email.smtp.secure')" :help="t('email.smtp.secureHelp')">
+                    <USwitch v-model="state.smtp.secure" />
+                  </UFormField>
+                  <UFormField :label="t('email.smtp.username')" name="smtp.username">
+                    <UInput v-model="state.smtp.username" autocomplete="off" class="w-full" />
+                  </UFormField>
+                  <UFormField :label="t('email.smtp.password')" name="smtpPassword" :help="view?.secrets.smtpPassword ? t('email.secretSaved') : undefined">
+                    <UInput
+                      v-model="secrets.smtpPassword"
+                      type="password"
+                      autocomplete="new-password"
+                      :placeholder="view?.secrets.smtpPassword ? '••••••••' : ''"
+                      class="w-full"
+                    />
+                  </UFormField>
+                </fieldset>
+              </UPageCard>
 
-            <UPageCard
-              v-if="state.driver === 'smtp'"
-              :title="t('email.drivers.smtp')"
-              :description="t('email.smtpHelp')"
-              variant="subtle"
-            >
-              <fieldset :disabled="readonly" class="grid gap-4 sm:grid-cols-2">
-                <UFormField :label="t('email.smtp.host')" class="sm:col-span-2">
-                  <UInput v-model="state.smtp.host" placeholder="smtp.example.org" class="w-full font-mono" />
-                </UFormField>
-                <UFormField :label="t('email.smtp.port')">
-                  <UInputNumber v-model="state.smtp.port" :min="1" :max="65535" />
-                </UFormField>
-                <UFormField :label="t('email.smtp.secure')" :help="t('email.smtp.secureHelp')">
-                  <USwitch v-model="state.smtp.secure" />
-                </UFormField>
-                <UFormField :label="t('email.smtp.username')">
-                  <UInput v-model="state.smtp.username" autocomplete="off" class="w-full" />
-                </UFormField>
-                <UFormField :label="t('email.smtp.password')" :help="view?.secrets.smtpPassword ? t('email.secretSaved') : undefined">
-                  <UInput
-                    v-model="secrets.smtpPassword"
-                    type="password"
-                    autocomplete="new-password"
-                    :placeholder="view?.secrets.smtpPassword ? '••••••••' : ''"
-                    class="w-full"
-                  />
-                </UFormField>
-              </fieldset>
-            </UPageCard>
-
-            <UPageCard
-              v-else
-              :title="t('email.drivers.brevo')"
-              :description="t('email.brevoHelp')"
-              variant="subtle"
-            >
-              <fieldset :disabled="readonly">
-                <UFormField :label="t('email.brevoApiKey')" :help="view?.secrets.brevoApiKey ? t('email.secretSaved') : undefined">
-                  <UInput
-                    v-model="secrets.brevoApiKey"
-                    type="password"
-                    autocomplete="off"
-                    :placeholder="view?.secrets.brevoApiKey ? '••••••••' : ''"
-                    class="w-full"
-                  />
-                </UFormField>
-              </fieldset>
-              <!-- Bounces and complaints (decision 0013 point 22): the address to paste into Brevo, shown once. -->
-              <section class="mt-4 flex flex-col gap-2 text-sm" data-testid="email-webhook">
-                <h3 class="font-medium text-highlighted">
-                  {{ t('email.webhook.title') }}
-                </h3>
-                <template v-if="shownWebhook">
-                  <p>{{ t('email.webhook.paste') }}</p>
-                  <UInput
-                    :model-value="shownWebhook"
-                    readonly
-                    class="w-full font-mono"
-                    :aria-label="t('email.webhook.address')"
-                    data-testid="email-webhook-address"
-                  />
-                  <p class="text-muted">
-                    {{ t('email.webhook.once') }}
+              <UPageCard
+                v-else
+                :title="t('email.drivers.brevo')"
+                :description="t('email.brevoHelp')"
+                variant="subtle"
+              >
+                <fieldset :disabled="readonly">
+                  <UFormField :label="t('email.brevoApiKey')" name="brevoApiKey" :help="view?.secrets.brevoApiKey ? t('email.secretSaved') : undefined">
+                    <UInput
+                      v-model="secrets.brevoApiKey"
+                      type="password"
+                      autocomplete="off"
+                      :placeholder="view?.secrets.brevoApiKey ? '••••••••' : ''"
+                      class="w-full"
+                    />
+                  </UFormField>
+                </fieldset>
+                <!-- Bounces and complaints (decision 0013 point 22): the address to paste into Brevo, shown once. -->
+                <section class="mt-4 flex flex-col gap-2 text-sm" data-testid="email-webhook">
+                  <h3 class="font-medium text-highlighted">
+                    {{ t('email.webhook.title') }}
+                  </h3>
+                  <template v-if="shownWebhook">
+                    <p>{{ t('email.webhook.paste') }}</p>
+                    <UInput
+                      :model-value="shownWebhook"
+                      readonly
+                      class="w-full font-mono"
+                      :aria-label="t('email.webhook.address')"
+                      data-testid="email-webhook-address"
+                    />
+                    <p class="text-muted">
+                      {{ t('email.webhook.once') }}
+                    </p>
+                  </template>
+                  <p v-else-if="view?.webhook?.set" class="text-muted">
+                    {{ view.webhook.eventLately ? t('email.webhook.arriving') : t('email.webhook.quiet') }}
                   </p>
-                </template>
-                <p v-else-if="view?.webhook?.set" class="text-muted">
-                  {{ view.webhook.eventLately ? t('email.webhook.arriving') : t('email.webhook.quiet') }}
-                </p>
-                <p v-else class="text-muted">
-                  {{ t('email.webhook.afterSave') }}
-                </p>
-                <UButton
-                  v-if="!readonly && view?.webhook?.set"
-                  :label="t('email.webhook.renew')"
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                  class="self-start"
-                  :loading="renewing"
-                  @click="renewWebhook"
-                />
-              </section>
-            </UPageCard>
+                  <p v-else class="text-muted">
+                    {{ t('email.webhook.afterSave') }}
+                  </p>
+                  <UButton
+                    v-if="!readonly && view?.webhook?.set"
+                    :label="t('email.webhook.renew')"
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    class="self-start"
+                    :loading="renewing"
+                    @click="renewWebhook"
+                  />
+                </section>
+              </UPageCard>
 
-            <UPageCard
-              v-if="!readonly"
-              :title="t('email.test.title')"
-              :description="t('email.test.help')"
-              variant="subtle"
-            >
-              <div class="flex gap-2">
-                <UInput
-                  v-model="testTo"
-                  type="email"
-                  :placeholder="t('email.test.placeholder')"
-                  class="flex-1"
-                  :aria-label="t('email.test.to')"
-                />
-                <UButton
-                  :label="t('email.test.send')"
-                  color="neutral"
-                  variant="outline"
-                  :loading="testing"
-                  :disabled="!view?.configured || !testTo"
-                  @click="sendTest"
-                />
-              </div>
-            </UPageCard>
-          </AdminFormGrid>
+              <UPageCard
+                v-if="!readonly"
+                :title="t('email.test.title')"
+                :description="t('email.test.help')"
+                variant="subtle"
+              >
+                <div class="flex gap-2">
+                  <UInput
+                    v-model="testTo"
+                    type="email"
+                    :placeholder="t('email.test.placeholder')"
+                    class="flex-1"
+                    :aria-label="t('email.test.to')"
+                  />
+                  <UButton
+                    :label="t('email.test.send')"
+                    color="neutral"
+                    variant="outline"
+                    :loading="testing"
+                    :disabled="!view?.configured || !testTo"
+                    @click="sendTest"
+                  />
+                </div>
+              </UPageCard>
+            </AdminFormGrid>
+          </UForm>
 
           <EmailSuppressions v-if="!readonly" />
 

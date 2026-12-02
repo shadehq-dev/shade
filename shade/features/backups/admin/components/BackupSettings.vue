@@ -37,8 +37,9 @@ async function save() {
     toast.add({ title: t('backups.saved'), color: 'success' })
   } catch (error) {
     const fieldErrors = apiFormErrors(error)
-    if (fieldErrors.length) errors.value = Object.fromEntries(fieldErrors.map(item => [item.name.replace(/^keep\./, ''), item.message]))
-    else toast.add({ title: t('backups.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+    errors.value = Object.fromEntries(fieldErrors.map(item => [item.name.replace(/^keep\./, ''), item.message]))
+    const unshown = unshownIssueReasons(error, { getErrors: () => Object.keys(errors.value).map(name => ({ name: name === 'cron' ? name : `keep.${name}` })) })
+    if (!fieldErrors.length || unshown.length) toast.add({ title: t('backups.saveFailed'), description: unshown.length ? unshown.join('; ') : apiErrorMessage(error), color: 'error' })
     await refresh()
   } finally {
     saving.value = false

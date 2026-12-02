@@ -125,10 +125,8 @@
         "contract": "SHADE heeft het bij het starten overgeslagen: een achtergrondtaak van deze plugin moet eerst klaar zijn. Kijk bij Instellingen, Achtergrondtaken, of installeer de versie die je eerder had."
       },
       "restartPending": "Wijzigingen in vertrouwde plugins wachten op een herstart",
-      "restartPendingHelp": "De API herstart binnen een paar seconden; de website blijft online. Laad deze pagina daarna opnieuw.",
+      "restartPendingHelp": "De API herstart binnen een paar seconden; de website blijft online.",
       "restart": "Nu herstarten",
-      "restarting": "Herstarten",
-      "restartingHelp": "Laad deze pagina over een paar seconden opnieuw.",
       "restartByHand": "Herstart SHADE zelf",
       "restartByHandHelp": "Dit is een ontwikkelomgeving: stop pnpm dev en start het opnieuw om de pakketten te laden.",
       "restartFailed": "Herstarten is niet gelukt",

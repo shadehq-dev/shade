@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { isServerGone } from '../../../app/utils/api-error.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { isServerGone, issueReason, unshownIssueReasons } from '../../../app/utils/api-error.ts'
 
 const answered = (status: number, error?: { code: string, message: string, key?: string }) => ({ status, statusCode: status, response: {}, data: error ? { error } : undefined })
 
@@ -27,5 +27,27 @@ describe('isServerGone', () => {
     expect(isServerGone(answered(503, { code: 'UNAVAILABLE', message: 'In maintenance', key: 'common.errors.maintenance' }))).toBe(false)
     expect(isServerGone(answered(413, { code: 'VALIDATION', message: 'Too large' }))).toBe(false)
     expect(isServerGone(answered(500))).toBe(false)
+  })
+})
+
+describe('reasons of VALIDATION issues', () => {
+  const texts: Record<string, string> = { 'common.validation.email': 'Enter a valid email address', 'common.validation.required': 'Required' }
+  const stub = () => {
+    vi.stubGlobal('pluginText', () => undefined)
+    vi.stubGlobal('useNuxtApp', () => ({ $i18n: { t: (key: string) => texts[key] ?? key, te: (key: string) => key in texts, locale: { value: 'en' } } }))
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says Zod’s own reason readably, and leaves a keyed or unknown one as it is', () => {
+    stub()
+    expect(issueReason({ message: 'Invalid email address' })).toBe('Enter a valid email address')
+    expect(issueReason({ message: 'Too small: expected string to have >=1 characters' })).toBe('Required')
+    expect(issueReason({ message: 'Nope, not like that' })).toBe('Nope, not like that')
+  })
+
+  it('lists the issues no field shows, each under its label, and the ones without a path', () => {
+    stub()
+    const error = { data: { error: { code: 'VALIDATION', message: 'Invalid input', issues: [{ path: 'fromAddress', message: 'Invalid email address' }, { path: 'smtp.host', message: 'Required' }, { path: '', message: 'Nope' }] } } }
+    expect(unshownIssueReasons(error, { getErrors: () => [{ name: 'smtp.host' }] }, { fromAddress: 'Sender address' })).toEqual(['Sender address: Enter a valid email address', 'Nope'])
   })
 })

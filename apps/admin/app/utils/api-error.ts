@@ -36,6 +36,8 @@ export function isServerGone(error: unknown): boolean {
 /** A message to show the team member: the API's message, else `fallback` (default: the generic "something went wrong"). */
 export function apiErrorMessage(error: unknown, fallback?: string): string {
   const body = apiErrorOf(error)
+  // A bare "Invalid input" with its reasons beside it says the reasons instead.
+  if (body?.key === 'common.errors.invalidInput' && body.issues?.length) return unshownIssueReasons(error, null).join('; ')
   return body?.message ? keyedServerMessage(body.message, body) : fallback ?? useNuxtApp().$i18n.t('common.errors.generic')
 }
 
@@ -75,7 +77,48 @@ export function serverMessage(message: string): string {
   return pluginText('errors', locale.value, message) ?? message
 }
 
+/**
+ * Zod's own English reasons (checks that carry no key, such as `z.email()`), said in the admin's language with what
+ * they want: "Enter a valid email address" and the like. Anything else keeps the sentence the API gave.
+ */
+const ZOD_REASONS: { pattern: RegExp, key: (match: RegExpExecArray) => { key: string, params?: Record<string, string> } }[] = [
+  { pattern: /^Invalid email address$/, key: () => ({ key: 'common.validation.email' }) },
+  { pattern: /^Invalid URL$/, key: () => ({ key: 'common.validation.url' }) },
+  { pattern: /^Too small: expected string to have >=1 characters?$/, key: () => ({ key: 'common.validation.required' }) },
+  { pattern: /^Too small: expected string to have >=(\d+) characters?$/, key: m => ({ key: 'common.validation.tooShort', params: { count: m[1]! } }) },
+  { pattern: /^Too big: expected string to have <=(\d+) characters?$/, key: m => ({ key: 'common.validation.tooLong', params: { count: m[1]! } }) },
+  { pattern: /^Too small: expected number to be >=(\d+)$/, key: m => ({ key: 'common.validation.tooLow', params: { count: m[1]! } }) },
+  { pattern: /^Too big: expected number to be <=(\d+)$/, key: m => ({ key: 'common.validation.tooHigh', params: { count: m[1]! } }) },
+  { pattern: /^Invalid input: expected \w+, received (undefined|null)$/, key: () => ({ key: 'common.validation.required' }) }
+]
+
+/** The reason one VALIDATION issue gives, readable: its own key, a known reason of Zod's, else its sentence. */
+export function issueReason(issue: { message: string, key?: string, params?: Record<string, string | number> }): string {
+  const { t } = useNuxtApp().$i18n
+  if (!issue.key) {
+    for (const { pattern, key } of ZOD_REASONS) {
+      const match = pattern.exec(issue.message)
+      if (match) {
+        const { key: name, params } = key(match)
+        return t(name, params ?? {})
+      }
+    }
+  }
+  return keyedServerMessage(issue.message, issue)
+}
+
+/**
+ * After `form.setErrors(apiFormErrors(error))`: the reasons of the issues that no field shows (no path, or a field that
+ * is not on the form), each under its label, for the summary. `form.getErrors()` holds only what a field took.
+ */
+export function unshownIssueReasons(error: unknown, form: { getErrors?: () => { name?: string }[] } | null | undefined, labels: Record<string, string> = {}): string[] {
+  const shown = new Set(form?.getErrors?.().map(shownError => shownError.name))
+  return (apiErrorOf(error)?.issues ?? [])
+    .filter(issue => !shown.has(issue.path))
+    .map(issue => (issue.path ? `${labels[issue.path] ?? issue.path}: ` : '') + issueReason(issue))
+}
+
 /** VALIDATION issues as UForm errors (`form.setErrors(...)`), so they appear under the matching fields. */
 export function apiFormErrors(error: unknown): { name: string, message: string }[] {
-  return (apiErrorOf(error)?.issues ?? []).filter(issue => issue.path).map(issue => ({ name: issue.path, message: keyedServerMessage(issue.message, issue) }))
+  return (apiErrorOf(error)?.issues ?? []).filter(issue => issue.path).map(issue => ({ name: issue.path, message: issueReason(issue) }))
 }

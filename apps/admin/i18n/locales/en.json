@@ -70,8 +70,24 @@
       "done": "Done"
     },
     "validation": {
+      "email": "Enter a valid email address, such as name{'@'}example.org",
+      "url": "Enter a valid web address, starting with https://",
+      "tooShort": "Use at least {count} characters",
+      "tooLong": "Use at most {count} characters",
+      "tooLow": "Use {count} or more",
+      "tooHigh": "Use {count} or less",
       "required": "Required",
       "invalid": "Not a valid value"
+    },
+    "restart": {
+      "title": "Restarting SHADE",
+      "help": "This page follows the restart and reloads by itself when SHADE answers again.",
+      "stopping": "Stopping",
+      "starting": "Starting",
+      "ready": "Ready, reloading",
+      "failedTitle": "SHADE did not come back",
+      "failedHelp": "It did not answer within two minutes. Check the Errors page once it does, or restart it from the server.",
+      "errors": "Open Errors"
     },
     "technicalDetails": "Technical details",
     "patterns": {

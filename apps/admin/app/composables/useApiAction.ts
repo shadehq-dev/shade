@@ -4,7 +4,9 @@ export interface ApiActionOptions {
   /** The failure's title: a translation key, or a function giving the text (for a key with parameters). */
   failed: string | (() => string)
   /** A form whose fields show the API's VALIDATION issues; without issues for its fields the failure is a toast. */
-  form?: Ref<{ setErrors: (errors: ReturnType<typeof apiFormErrors>) => void } | null | undefined>
+  form?: Ref<{ setErrors: (errors: ReturnType<typeof apiFormErrors>) => void, getErrors?: () => { name?: string }[] } | null | undefined>
+  /** Field labels by issue path: a reason that maps to no field of the form is listed in the toast under its label (default: the path). */
+  labels?: Record<string, string>
   /** The busy flag, when several actions share one (one Save button for two requests); a new one by default. */
   busy?: Ref<boolean>
 }
@@ -32,9 +34,18 @@ export function useApiAction<A extends unknown[], R>(action: (...args: A) => Pro
     try {
       return await action(...args)
     } catch (error) {
-      const fieldErrors = options.form?.value ? apiFormErrors(error) : []
-      if (fieldErrors.length) options.form!.value!.setErrors(fieldErrors)
-      else toast.add({ title: typeof options.failed === 'string' ? t(options.failed) : options.failed(), description: apiErrorMessage(error), color: 'error' })
+      const form = options.form?.value
+      const named = apiFormErrors(error)
+      form?.setErrors(named)
+      // What no field of the form shows is said in the toast, with its reason.
+      const reasons = unshownIssueReasons(error, form, options.labels)
+      if (!named.length || reasons.length) {
+        toast.add({
+          title: typeof options.failed === 'string' ? t(options.failed) : options.failed(),
+          description: reasons.length ? reasons.join('; ') : apiErrorMessage(error),
+          color: 'error'
+        })
+      }
       return undefined
     } finally {
       busy.value = false
