@@ -78,9 +78,9 @@ describe('the plugin file', () => {
     const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
     expect(issues({ routes: [{ method: 'GET', path: '/x', auth: 'public' }] })).toContain('A public route needs a rate limit')
     // Its declaration is required, names only capabilities this SHADE knows, and lists its hosts itself.
-    expect(issues({ capabilities: undefined }).length).toBeGreaterThan(0)
-    expect(issues({ capabilities: declared({ mindReading: {} }) }).length).toBeGreaterThan(0)
-    expect(issues({ network: { hosts: ['api.open-meteo.com'] } }).length).toBeGreaterThan(0)
+    expect(issues({ capabilities: undefined })).toEqual(['Invalid input: expected record, received undefined'])
+    expect(issues({ capabilities: declared({ mindReading: {} }) })).toEqual(['Unrecognized key: "mindReading"'])
+    expect(issues({ network: { hosts: ['api.open-meteo.com'] } })).toEqual(['Unrecognized key: "network"'])
 
     expect(issues({ settings: { fields: [{ kind: 'image', name: 'logo', label: 'Logo' }], secrets: [] } }).length).toBeGreaterThan(0)
     expect(issues({ name: 'Weather App' })).toContain('Use lowercase letters, digits and dashes')

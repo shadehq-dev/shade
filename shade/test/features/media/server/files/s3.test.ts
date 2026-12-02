@@ -289,7 +289,13 @@ describe('S3 objects: streamed upload, multipart and listing (decisions 0007 poi
  * Creates a bucket of its own (path-style, a signed PUT), so any empty test server will do.
  */
 const endpoint = process.env.SHADE_TEST_S3_ENDPOINT
-describe.skipIf(!endpoint)('S3 storage (real server)', () => {
+// Skippable on a developer machine, but never quietly: the skip says why, and where SHADE_TEST_REQUIRE_S3 is set a missing server fails the run.
+const NO_SERVER = 'set SHADE_TEST_S3_ENDPOINT (with SHADE_TEST_S3_ACCESS_KEY_ID and SHADE_TEST_S3_SECRET_ACCESS_KEY) to run it'
+if (!endpoint) console.warn(`[S3 storage] real server tests skipped: ${NO_SERVER}`)
+it.runIf(!endpoint && !!process.env.SHADE_TEST_REQUIRE_S3)('S3 storage has a real server to test against where it is required', () => {
+  throw new Error(`The S3 tests against a real server cannot run: ${NO_SERVER}`)
+})
+describe.skipIf(!endpoint)(`S3 storage (real server)${endpoint ? '' : ` (skipped: ${NO_SERVER})`}`, () => {
   const real = {
     owner: 'media' as const,
     bucket: `shade-test-${randomUUID().slice(0, 8)}`,

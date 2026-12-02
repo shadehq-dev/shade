@@ -68,10 +68,14 @@ jobs:
         run: pnpm test:affected --base "origin/$BASE"
         env:
           BASE: ${{ github.base_ref }}
+          # The restore drill must run here (the test container is up), not skip for a missing tool.
+          SHADE_TEST_REQUIRE_PG_TOOLS: '1'
 
       - name: Test (everything)
         if: github.event_name != 'pull_request'
         run: pnpm test
+        env:
+          SHADE_TEST_REQUIRE_PG_TOOLS: '1'
 
   security:
     name: Secrets and known vulnerabilities
