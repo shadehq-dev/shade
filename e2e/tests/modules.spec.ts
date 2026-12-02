@@ -44,7 +44,7 @@ test('switches webhooks off and on from the Settings screen: the screen goes, /a
     await expect(entry).toHaveCount(0)
     expect((await page.request.get('/api/webhooks')).status()).toBe(404)
     await page.goto('/webhooks')
-    await expect(page.getByText('This part of SHADE is switched off.')).toBeVisible()
+    await expect(page.getByText('This module is switched off.')).toBeVisible()
 
     // On again: the screen, the routes and the address are back.
     await page.goto('/settings#modules')
