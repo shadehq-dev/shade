@@ -1,6 +1,6 @@
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { issueOwnerSetupCode, log } from '@shadestack/core/services'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { printOwnerSetupCode } from '../../../src/bootstrap/start.ts'
 import { captureLog } from '../../testing/log.ts'
 import { inMemoryOtel } from '../../testing/otel.ts'
@@ -106,6 +106,29 @@ describe('the owner\'s account through the API', () => {
     } finally {
       captured.restore()
       await otel.stop()
+    }
+  })
+
+  it('prints the code as a block of its own, again every few minutes while there is no owner, and stops once there is one', async () => {
+    const captured = captureLog()
+    try {
+      const runtime = testRuntimeOn(test.db, { env: ENV, redis, plugins: 'none', teamAuth: ADMIN })
+      await printOwnerSetupCode(runtime, 20)
+      const shown = () => captured.lines.filter(line => String(line.msg).includes('create the owner account'))
+      // Its own block: blank lines around, a marker line on each side of the text.
+      const first = captured.lines.map(line => line.msg)
+      expect(first.slice(0, 6)).toEqual(['', expect.stringContaining('SHADE: CREATE THE OWNER ACCOUNT'), expect.stringContaining('create the owner account: '), expect.stringContaining('repeats every'), expect.stringContaining('SHADE: CREATE THE OWNER ACCOUNT'), ''])
+      await vi.waitFor(() => expect(shown().length).toBeGreaterThanOrEqual(3))
+      // The same code while it works.
+      expect(new Set(shown().map(line => /([0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4})/.exec(String(line.msg))![1])).size).toBe(1)
+      // The owner is made: the next round finds that out and stops for good.
+      await test.db.$client`insert into team_members (email, name, role) values ('owner@example.org', 'Olga', 'admin')`
+      await new Promise(resolve => setTimeout(resolve, 80))
+      const after = shown().length
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(shown().length).toBe(after)
+    } finally {
+      captured.restore()
     }
   })
 })

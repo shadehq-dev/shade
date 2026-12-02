@@ -133,6 +133,9 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
   token, a program's token and the build's `/api/v1/content/plugin-sites` stay on `admin`, as the data API (writes) and
   MCP do. The site's Caddyfiles route `/api/v1/user/*` to it by path (decision 0016). The site's error endpoint
   (`/api/v1/user/errors`, decision 0018) is the one core route this role gained for its own sake.
+  A proxy that strips the account prefix on its way here (Coolify's "strip prefixes", with or without an
+  `X-Forwarded-Prefix` header) is tolerated: this role alone puts `/api/v1/account` back before routing
+  (`src/bootstrap/account-prefix.ts`), leaving the health checks, `security.txt` and `/api/` paths as they are.
 - **`worker`**: serves `/health` and `/health/live` only. `src/bootstrap/worker.ts` starts the kernel's `Scheduler`
   (each due time on one worker, holding a Redis lease), the `ProcessSupervisor` (only here and on `all`; a singleton
   process on a lease, a `per-instance` one on every worker) and the queues (`startQueues`), and writes the heartbeat: a

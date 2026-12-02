@@ -296,7 +296,7 @@ export {
   verifyTwoFactor
 } from '../features/team/server/team.ts'
 // The owner's account on a fresh instance's first visit (decision 0009 point 2).
-export { createOwner, issueOwnerSetupCode, ownerSetupOpen } from '../features/team/server/owner-setup.ts'
+export { createOwner, issueOwnerSetupCode, OWNER_CODE_MS, ownerSetupOpen } from '../features/team/server/owner-setup.ts'
 export { createTokenRequestLog, listTokenRequests, type TokenRequestLog } from '../features/team/server/token-requests.ts'
 export {
   createCustomRole,

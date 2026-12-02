@@ -12,6 +12,7 @@ import { mcpRoutes } from '../routes/mcp.ts'
 import { dataRoutes } from '../routes/data.ts'
 import { contentRoutes } from '../routes/content.ts'
 import { accountRoutes } from '../routes/account.ts'
+import { restoreAccountPrefix } from './account-prefix.ts'
 import { adminRoutes, healthRoute, webRoutes } from '../routes/web.ts'
 import type { Runtime } from './runtime.ts'
 
@@ -76,6 +77,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   }
   webRoutes(app, config)
   if (config.servePublic) accountRoutes(app, config)
+  // A proxy that strips the account prefix on its way to the public role: put it back (bootstrap/account-prefix.ts).
+  if (config.servePublic && !config.serveAdmin) restoreAccountPrefix(app)
   // The content API: all of it on admin (and all), to read tokens only on public (decision 0004 point 3).
   if (config.servePublic && !config.serveAdmin) contentRoutes(app, config, undefined, 'public')
   if (config.serveAdmin) {
