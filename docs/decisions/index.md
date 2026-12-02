@@ -30,6 +30,7 @@ there. An official plugin's own decisions are in its repository's `docs/decision
 | [0016](0016-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core, their caches and the kit | Built, except Caddy's `CDN-Cache-Control` | One rendering core held to a conformance suite; server islands; purging on publish; the kit's repository |
 | [0017](0017-privacy-and-the-european-market.md) | Privacy and the European market | Built | Dutch and English; personal data registered, kept for a period and erasable; consent; VAT; outside services in the EU |
 | [0018](0018-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Built, except scans of a staging instance and some log settings | An error log and alerts in core; logs, traces and metrics for the operator; breakers; security testing |
+| [0019](0019-kernel-modules-and-flavours.md) | A small kernel, first-party modules and flavours | Proposed (2 December 2026) | A small kernel, everything else a module in the image, official plugins built in, flavours as module sets, two trust levels, a scoped data handle with row-level security, Redis optional |
 
 ## Not built yet
 Decided, and waiting for what each names:
@@ -40,6 +41,8 @@ Decided, and waiting for what each names:
   panels across plugins, MCP tools for the plugins without them, and commerce's order status and appointments'
   booking as headless helpers ([0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 27, 28 and 29).
 - **Once CI runs**: the native install's checks on every change ([0005](0005-releases-docs-and-the-native-flake.md) point 8); they pass today, run by hand.
+- **Proposed, not yet accepted**: the restructure into a small kernel, first-party modules and flavours
+  ([0019](0019-kernel-modules-and-flavours.md)), built in steps once Dimitri accepts it.
 - **When a client asks**: importing an export and importing from WordPress ([0007](0007-postgres-and-redis.md) points 11.7 to
   11.11), one client on several instances ([0004](0004-an-instance.md) point 16), read replicas
   ([0004](0004-an-instance.md) point 12).
@@ -82,7 +85,7 @@ Each record's Status line lists the smaller parts still open.
   sub-points anything cites. `node scripts/decisions.mjs` fails when a file in `shade`, the docs, the site or a plugin
   cites a point its record no longer has (`scripts/decision-points.mjs`).
 - **Numbers.** On 26 November 2026 the records were renumbered from 0001 (the table below maps every earlier
-  number and point). The next record is 0019, and there are at most 20: a 21st means folding two first. A number is
+  number and point). The next record is 0020, and there are at most 20: a 21st means folding two first. A number is
   never used again. Dated plans, git history and the records' history appendices use the numbers of their day.
 - Records follow the wording rule of [0001](0001-what-shade-is.md): no category word for SHADE, "self-hosted" in its
   own sentence, the full name at most once per page, plain words and short sentences.
