@@ -161,6 +161,14 @@ export function pluginContributions<T = unknown>(receiver: string, key: string):
   return contributionsOf(receiver, key).contributions.map(contribution => ({ ...contribution })) as PluginContribution<T>[]
 }
 
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    for (const inner of Object.values(value)) deepFreeze(inner)
+  }
+  return value
+}
+
 /**
  * What `contributionsAmong` made for each receiver and key, until the installed plugins or the switch change: the plugins
  * that are on are the same until then, so is every parse. Callers get copies, never the cached lists.
@@ -176,7 +184,10 @@ function contributionsOf(receiver: string, key: string): ReturnType<typeof contr
   const id = JSON.stringify([receiver, key])
   let found = contributionCache.get(id)
   if (!found) {
-    found = contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key)
+    const made = contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key)
+    // Shared by every caller until the cache drops: a copy of what the schema parsed (it may hand back the giver's own
+    // data), frozen all the way down.
+    found = { contributions: made.contributions.map(contribution => ({ ...contribution, value: deepFreeze(structuredClone(contribution.value)) })), issues: made.issues }
     contributionCache.set(id, found)
   }
   return found
@@ -873,7 +884,8 @@ function paramValue(segment: string): string | null {
 }
 
 /**
- * Finds the route for a request: exact method, `:param` segments captured into `params`.
+ * Finds the route for a request: exact method, `:param` segments captured into `params`. The table is read-only here:
+ * its index is cached per table, and only `setUntrustedPlugins` changes the loader's own table (and drops that index).
  * @returns `null` when nothing matches (the dispatcher answers 404).
  */
 export function matchPluginRoute(

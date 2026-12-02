@@ -22,6 +22,7 @@ let owners = new Map<string, string | undefined>()
 let byLength: readonly string[] = []
 /** Ids remembered at most, so a stream of odd ids cannot grow the map without end. */
 const MAX_OWNERS = 4096
+const MAX_OWNER_ID = 200
 
 /** Changes whenever the switch or the plugin requirements change; a cache of what depends on them is stale when it differs. */
 export function switchEpoch(): number {
@@ -79,6 +80,8 @@ function onWithRequirements(name: string, seen: ReadonlySet<string>, enabled: Re
 export function pluginOf(id: string): string | undefined {
   if (owners.has(id)) return owners.get(id)
   const owner = ownerOf(id)
+  // Data-source names come from requests: long ones are worked out each time, not remembered.
+  if (id.length > MAX_OWNER_ID) return owner
   if (owners.size >= MAX_OWNERS) owners.clear()
   owners.set(id, owner)
   return owner

@@ -60,6 +60,17 @@ describe('pluginOf cache', () => {
   })
 })
 
+describe('pluginOf cache bounds', () => {
+  it('answers for ids too long to remember, and for each one anew', () => {
+    const long = `shop-${'x'.repeat(300)}`
+    setPluginSwitch(['shop'], ['shop'])
+    expect(pluginOf(long)).toBe('shop')
+    setPluginSwitch(['blog'], ['blog'])
+    expect(pluginOf(long)).toBeUndefined()
+    expect(pluginOf(`other-${'y'.repeat(300)}`)).toBeUndefined()
+  })
+})
+
 describe('pluginContributions cache', () => {
   let parses = 0
   const schema = z.array(z.object({ name: z.string() })).refine(() => {
@@ -112,6 +123,36 @@ describe('pluginContributions cache', () => {
     expect(names()).toEqual([])
     setPluginRequirements([])
     expect(names()).toEqual(['shop'])
+  })
+
+  it('hands out values nobody can change', async () => {
+    await loadPlugins([editor, shop], options)
+    setPluginSwitch(['editor', 'shop'], ['editor', 'shop'])
+    const [given] = pluginContributions<{ name: string }[]>('editor', 'parts')
+    expect(Object.isFrozen(given!.value)).toBe(true)
+    expect(Object.isFrozen(given!.value[0])).toBe(true)
+    const change = () => {
+      given!.value[0]!.name = 'changed'
+    }
+    expect(change).toThrow(TypeError)
+    expect(pluginContributions('editor', 'parts')[0]!.value).toEqual([{ name: 'cart' }])
+  })
+
+  it('drops an untrusted plugin’s contributions when the untrusted plugins are set again', async () => {
+    const weather = {
+      name: 'weather',
+      version: '1.0.0',
+      description: 'x',
+      sandbox: true,
+      contributes: { editor: { parts: [{ name: 'forecast' }] } }
+    } as unknown as ShadePlugin
+    await loadPlugins([editor], options)
+    setPluginSwitch(['editor', 'weather'], ['editor', 'weather'])
+    expect(names()).toEqual([])
+    setUntrustedPlugins([weather])
+    expect(names()).toEqual(['weather'])
+    setUntrustedPlugins([])
+    expect(names()).toEqual([])
   })
 
   it('follows a change of the plugin set', async () => {
