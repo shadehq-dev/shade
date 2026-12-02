@@ -22,7 +22,7 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
-import { envVariables, readConfig } from '../config.ts'
+import { envVariables, readConfig, unsetEmpty } from '../config.ts'
 import { newSecret, resolveSecrets, type SecretSource } from '../instance-secrets.ts'
 import { hideSecrets, secretsOf } from './secrets.ts'
 
@@ -36,11 +36,17 @@ export interface EnvProblem {
 
 /** What stops the API from starting with `env`, by variable, with every secret hidden. */
 export function envProblems(env: NodeJS.ProcessEnv): EnvProblem[] {
-  // A file of variables is the production container's: it runs with NODE_ENV=production unless the file says otherwise.
-  const read = readConfig({ NODE_ENV: 'production', ...env })
-  if (!('problems' in read)) return []
+  const read = readConfig(env)
+  const problems = 'problems' in read ? [...read.problems] : []
+  // A file of variables is the production container's, which runs with NODE_ENV=production: without an address it would
+  // refuse to start. Only this check is made for a file that leaves NODE_ENV out; the rest stay as `readConfig` has them.
+  const production = env.NODE_ENV === undefined || env.NODE_ENV === 'production'
+  if (production && !unsetEmpty(env).SHADE_API_URL && !problems.some(problem => problem.startsWith('SHADE_API_URL: '))) {
+    problems.push('SHADE_API_URL: not set. Set it to the address the API answers on (https://admin.example.com), or on Coolify give the router service a domain')
+  }
+  if (!problems.length) return []
   const secrets = secretsOf(env)
-  return read.problems.map((problem) => {
+  return problems.map((problem) => {
     const named = /^([A-Z][A-Z0-9_]*): ([\s\S]*)$/.exec(problem)
     return named ? { name: named[1]!, message: hideSecrets(named[2]!, secrets) } : { name: null, message: hideSecrets(problem, secrets) }
   })

@@ -336,10 +336,10 @@ export interface EnvVariable {
   required: boolean
 }
 
-/** Every variable the API reads, in the order config.ts declares them. */
 /** Settings with a default that `readConfig` still refuses to start without in production (`env` reports them as required). */
 const REQUIRED_IN_PRODUCTION = new Set(['SHADE_API_URL'])
 
+/** Every variable the API reads, in the order config.ts declares them. */
 export function envVariables(): EnvVariable[] {
   return Object.entries(Env.shape).map(([name, schema]) => ({
     name,

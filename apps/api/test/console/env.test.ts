@@ -70,6 +70,17 @@ describe('env', () => {
     expect(run(['--check', 'site.env'], { 'site.env': `${without}SHADE_API_URL=\n` }).code).toBe(1)
   })
 
+  it('does not apply production-only checks to a file that leaves NODE_ENV out: dev plugins are for the editor to merge', () => {
+    const { code, out } = run(['--check', 'site.env', '--json'], { 'site.env': `${VALID}SHADE_DEV_PLUGINS=../plugins/example
+` })
+    expect(JSON.parse(out[0]!)).toMatchObject({ ok: true })
+    expect(code).toBe(0)
+    // With NODE_ENV=production in the file itself, they are refused.
+    expect(run(['--check', 'site.env'], { 'site.env': `${VALID}NODE_ENV=production
+SHADE_DEV_PLUGINS=../plugins/example
+` }).out.join()).toContain('SHADE_DEV_PLUGINS is for development only')
+  })
+
   it('hides a secret a message would repeat', () => {
     // The password's unencoded `@` and `/` make the rest of the address read as its database.
     const { out } = run(['--check', 'site.env'], { 'site.env': VALID.replace('redis-password-1', 'pw@host/leak-1') })
