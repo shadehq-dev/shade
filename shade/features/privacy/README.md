@@ -33,7 +33,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   accounts, `registerContactDirectory`, the contacts part's), for tables with a `contactReference`. A table referring
   to accounts or contacts (`registerAccountTable`, `registerContactTable`) must be in the `tables` of a source that
   erases, or the plugin does not load (`server/manifest.ts`). The contacts are erased after every other source and
-  before the accounts (`contacts: true`; `shade/business/contacts/README.md`).
+  before the accounts (`contacts: true`; `shade/features/contacts/README.md`).
 - API: `POST /api/privacy/find` and `POST /api/privacy/erase` with `{ email }`
   (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/account/data` for the visitor
   (`apps/api/src/routes/account.ts`, `http/controllers/privacy.ts`), with the button on the account page (shade-frontend's `packages/render/src/account.ts`, `downloadData`).

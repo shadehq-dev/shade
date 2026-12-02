@@ -43,7 +43,7 @@ import '../features/programs/server/manifest.ts'
 // The accounts a plugin's user columns refer to, which the personal data feature part checks (decision 0009).
 import '../features/accounts/server/account-table.ts'
 // The contacts a plugin's contact columns refer to, which the personal data feature part checks too (decision 0012).
-import '../business/contacts/server/kept-data.ts'
+import '../features/contacts/server/kept-data.ts'
 // Codes and signed links: the manifest part `links` and their retention (decision 0002 point 21.8).
 import '../business/codes/server/manifest.ts'
 import '../business/codes/server/codes.ts'

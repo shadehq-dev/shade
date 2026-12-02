@@ -7,7 +7,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
 import { CODE_ALPHABET } from '../../../../business/codes/shared/codes.ts'
 import { issueCode, issueToken, peekCode, peekToken, redeemCode, redeemToken, releaseCode } from '../../../../business/codes/server/codes.ts'
-import { findOrAddContact } from '../../../../business/contacts/server/contacts.ts'
+import { findOrAddContact } from '../../../../features/contacts/server/contacts.ts'
 import { rotateSecrets } from '../../../../features/plugin-manager/server/secrets-rotation.ts'
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
 import { testActor, testContext } from '../../../testing/context.ts'

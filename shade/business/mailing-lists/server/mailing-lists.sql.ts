@@ -1,6 +1,6 @@
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { id, markSecret } from '../../../kernel/db/columns.ts'
-import { contacts } from '../../contacts/server/index.ts'
+import { contacts } from '../../../features/contacts/server/index.ts'
 
 /**
  * Who agreed to receive a plugin's list, and the proof (decision 0013 point 24): one row per plugin, list and contact

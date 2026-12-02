@@ -10,7 +10,7 @@ import { teamBetterAuth } from '../../../../features/team/server/auth.ts'
 // kv's privacy entry: what plugins keep for an account goes with their account (decision 0017).
 import '../../../../features/kv/server/manifest.ts'
 // Contacts listen for sign-ins (decision 0002 point 24.3), as the API loads them.
-import '../../../../business/contacts/server/contacts.ts'
+import '../../../../features/contacts/server/contacts.ts'
 import { accountPage, confirmationLink, resetLink, type AccountMail } from '../../../../features/accounts/server/auth-loader.ts'
 import { confirmAccountAddress, signUpAccount, accountBetterAuth } from '../../../../features/accounts/server/auth.ts'
 import { deleteAccount, getAccountSettings, isAccountsOn, linkLanguage, listAccounts, resendAccountConfirmation, sendAccountMail, sendAccountPasswordLink, signOutAccount, updateAccount, updateAccountSettings } from '../../../../features/accounts/server/accounts.ts'
