@@ -1,7 +1,7 @@
 import { openBreakerIn } from '../breaker.ts'
 import { createRegistry } from '../registry.ts'
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
-import type { ServiceContext } from '../context.ts'
+import { openStep, type ServiceContext } from '../context.ts'
 import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../log-context.ts'
 import { currentTraceParent, span } from '../trace.ts'
 import { announce } from '../coordination/follow.ts'
@@ -117,12 +117,13 @@ export function consumedQueues(contextFor: (queue: string) => ServiceContext, op
     timeoutMs: definition.timeoutMs,
     ...(definition.feature ? { feature: definition.feature } : {}),
     handle: async (job, signal) => {
-      const ctx = contextFor(definition.name)
+      // Each try is a step of its own (decision 0019 point 8.3): what it reads once, the next try reads again.
+      const ctx = openStep(contextFor(definition.name))
       if (!await stillWaiting(ctx.db, job)) return
       await inRequestOf(job, 'job', id => definition.handle(withRequestId(ctx, id), payloadOf(job).data as never, { attempt: job.attempt, last: job.attempt > definition.retries, signal }))
     },
     giveUp: async (job, error) => {
-      const ctx = contextFor(definition.name)
+      const ctx = openStep(contextFor(definition.name))
       if (!await stillWaiting(ctx.db, job)) return
       await inRequestOf(job, 'job give-up', id => definition.giveUp(withRequestId(ctx, id), payloadOf(job).data as never, error))
     }

@@ -5,7 +5,7 @@ import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileR
 import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, HAND_BUILT_CONTEXTS, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -17,7 +17,6 @@ import { ALWAYS_NEEDS_SWITCHED, HAND_BUILT_CONTEXTS, PARTS, MOVED_PARTS, SEPARAT
 const baseline = JSON.parse(readFileSync(new URL('../../../scripts/architecture/baseline.json', import.meta.url), 'utf8')) as Baseline
 const graph = readGraph(SHADE_ROOT)
 const findings = check(graph, PARTS, fileReader(SHADE_ROOT))
-const coreGraph = graph
 const list = (keys: readonly string[]) => keys.map(key => `  ${key}`).join('\n')
 
 describe('SHADE’s architecture', () => {
@@ -486,9 +485,9 @@ describe('the architecture checks', () => {
       expect(found('ctx.actor = programActor(\'x\', [])')).toEqual(['x.ts:1'])
       expect(found('function f() { const actor = systemActor(\'x\'); return { db, actor } }')).toEqual(['x.ts:1'])
       expect(found('function f() { const reader = pluginReader(\'x\'); return Object.create(ctx, { actor: { value: reader } }) }')).toEqual(['x.ts:1'])
-      // A variable from elsewhere is not a maker's.
+      // A variable from elsewhere is not a maker's; an assignment is refused whatever it assigns.
       expect(found('function f(actor) { return { db, actor } }')).toEqual([])
-      expect(found('ctx.actor = session.value')).toEqual([])
+      expect(found('ctx.actor = session.value')).toEqual(['x.ts:1'])
     })
 
     it('finds a maker imported under another name or called through a namespace', () => {
@@ -496,15 +495,6 @@ describe('the architecture checks', () => {
       expect(found('import * as kernel from \'./actor.ts\'\nctx.actor = kernel.pluginActor(\'x\')')).toEqual(['x.ts:2'])
       expect(found('import * as kernel from \'./actor.ts\'\nconst a = { actor: kernel.systemActor(\'x\') }')).toEqual(['x.ts:2'])
     })
-
-    it('counts the API’s listed places, and fails on more, fewer or a missing file', () => {
-      const empty = coreGraph
-      const listed = (count: number) => ({ ...HAND_BUILT_CONTEXTS, 'apps/api/src/http/controllers/plugins.ts': { count } })
-      expect(contextFindings(empty, listed(2))).toEqual([])
-      expect(contextFindings(empty, listed(1)).length).toBeGreaterThan(0)
-      expect(contextFindings(empty, listed(3))[0]).toContain('lower its count')
-      expect(contextFindings(empty, { ...HAND_BUILT_CONTEXTS, 'apps/api/src/gone.ts': { count: 1 } })[0]).toContain('not found')
-    }, 60_000)
 
     it('finds any actor key in a descriptor for Object.create or defineProperties, whatever its value', () => {
       expect(found('Object.create(ctx, { actor: { value: actorOf(member), enumerable: true } })')).toEqual(['x.ts:1'])
@@ -518,7 +508,7 @@ describe('the architecture checks', () => {
       expect(found('Object.defineProperty(ctx, \'actor\', { value: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
       expect(found('Object.defineProperty(ctx, \'via\', { value: \'api\' })')).toEqual([])
       expect(found('ctx[\'actor\'] = pluginActor(\'x\')')).toEqual(['x.ts:1'])
-      expect(found('ctx[\'actor\'] = session.value')).toEqual([])
+      expect(found('ctx[\'actor\'] = session.value')).toEqual(['x.ts:1'])
     })
 
     it('passes only an audit entry or exactly { actor, tokenId } as data', () => {
@@ -533,6 +523,7 @@ describe('the architecture checks', () => {
       expect(found('return { actor: programActor(row.name, row.actions), tokenId: row.id }')).toEqual([])
       expect(found('const a = { db, actor: { id, role, name }, via: ctx.via }')).toEqual([])
       expect(found('const a = systemContext(ctx, \'x\'), b = rootContext(db, \'y\')')).toEqual([])
+      expect(found('const a = bindPrincipal(requestContext(runtime, \'api\'), pluginActor(plugin)), b = actingAs(ctx, maker)')).toEqual([])
     })
   })
 

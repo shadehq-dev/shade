@@ -40,7 +40,19 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
 - **Principals and roles (points 1 and 12).** `shade/kernel/actor.ts`: `TeamRole` (`admin`, `editor`, `ai`, the
   database enum `role`) and `Role`, which adds `plugin`, `system` and `program`, roles no team account can have (the
   team's schemas take `TeamRole`); `pluginActor` (`plugin:<name>`), `systemActor` and `programActor`. The ceilings'
-  holders are `Holder` in `permissions.ts`: `admin`, `member`, `ai`, `token`, `plugin`, `program`, `system`.
+  holders are `Holder` in `permissions.ts`: `admin`, `member`, `ai`, `token`, `plugin`, `program`, `system`. An account
+  is a principal of the accounts module's routes only, decided by its abilities, never by `decide`.
+- **The principal of a context (point 1; decision 0019 point 8.3).** `kernel/context.ts` records who acts when it makes
+  a context: `bindPrincipal(ctx, actor)` once per request (the API's auth middleware, the plugin dispatcher, a socket),
+  `forPlugin`, `asPlugin`, `systemContext`, `rootContext`, `pluginReaderContext`, and `actingAs` for a member's run
+  and a preview link's maker. `principalOf(ctx)` gives it (`{ actor, holders, surfaces }`, frozen), found along the
+  prototypes like `pluginOfContext`, so `withDb` and transactions keep it; a property set on a context made over it is
+  not it, a copy has none (null, as for a context a test or script makes by hand: `principalActorOf` then falls back to
+  `ctx.actor`). `ctx.actor` on a recorded context is the frozen actor and can't be assigned. `openStep(ctx)` makes the
+  context of one request or job step (the API's `requestContext`, each queued job's try, each schedule run), and a
+  `stepCache` keeps what is read once there: a plugin's capability state (`features/plugin-manager`) and a member's
+  groups (`memberGroupsOf`). A read inside a transaction is not kept; a write that changes it forgets it in its step.
+  A process, an open socket and a context made by hand have no step and read every time.
 - **Classes and ceilings (point 4).** `ACTION_CLASSES` and `CORE_ACTION_CLASSES` (`kernel/actions.ts`): every core
   action with its classes, so a new core action fails to compile until they are decided; the actions of class `admin`
   are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14). A
@@ -71,9 +83,8 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   no plugin's (`pluginOfContext` answers null). Where there is no context to start from (a process's thread, the
   rebuild trigger without one), `rootContext(db, name, ports)` builds it with the kernel's logger and tracer, `pluginReaderContext` makes a plugin's reader context.
   `scripts/architecture/contexts.ts` enforces that outside the kernel no context or object is given an actor from the
-  kernel's actor makers, or an `actor` through a context descriptor; the exceptions are the counted places in
-  `HAND_BUILT_CONTEXTS` (`scripts/architecture/map.ts`), which may only shrink, and an actor object written by hand is
-  out of scope. A new background job adds what it needs to `SYSTEM_ACTIONS` in the same change.
+  kernel's actor makers, an `actor` through a context descriptor, or an assignment to `actor`, with no exceptions; an
+  actor object written by hand is out of scope. A new background job adds what it needs to `SYSTEM_ACTIONS` in the same change.
 - **MCP's ceiling (point 15).** `isMcpForbidden` (`../features/ai/README.md`) reads `CEILINGS.ai`.
 
 ## Redis behind the ports (decision 0007 points 2, 3 and 6)

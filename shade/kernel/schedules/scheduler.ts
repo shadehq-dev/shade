@@ -1,5 +1,5 @@
 import { openBreakerIn } from '../breaker.ts'
-import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import { asPlugin, inTransaction, openStep, type ServiceContext } from '../context.ts'
 import { isPartOn } from '../module-switch.ts'
 import { isMaintenanceOn } from '../maintenance.ts'
 import { metrics } from '../metrics.ts'
@@ -329,7 +329,8 @@ export class Scheduler {
   async #run(schedule: ScheduledWork, signal: AbortSignal): Promise<void> {
     // A run has a request id of its own (decision 0018 point 11.1): its logs, the jobs it queues and its errors carry it.
     const requestId = newRequestId()
-    const ctx = withRequestId(this.#options.contextFactory(schedule.name), requestId)
+    // Each run is a step of its own (decision 0019 point 8.3): what it reads once, the next run reads again.
+    const ctx = withRequestId(openStep(this.#options.contextFactory(schedule.name)), requestId)
     // In a transaction SHADE runs, so what the run tells others (`afterCommit`) waits for its commit.
     // A span of its own, a trace of its own (decision 0018 point 11.3).
     await runWithRequestId(requestId, () => span(`schedule ${schedule.name}`, { schedule: schedule.name, plugin: schedule.plugin }, () => inTransaction(ctx, async (run) => {

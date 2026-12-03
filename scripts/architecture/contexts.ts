@@ -2,7 +2,6 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { fileReader, SHADE_ROOT, type Graph } from './graph.ts'
-import { HAND_BUILT_CONTEXTS } from './map.ts'
 
 /*
  * No context is built by hand (decision 0010 point 16.2): a context that acts as the system, a plugin, a plugin's reader
@@ -11,11 +10,10 @@ import { HAND_BUILT_CONTEXTS } from './map.ts'
  * - an object literal with `actor` set to an actor maker's answer (`systemActor(…)`, `pluginActor(…)`, `programActor(…)`,
  *   `pluginReader(…)`), directly, as a descriptor (`{ actor: { value: … } }` for `Object.create` or `defineProperties`) or
  *   through a local variable the maker filled, shorthand included, whatever else the literal holds (`Object.assign`'s too);
- * - an assignment `x.actor = <maker>(…)`.
+ * - an assignment to `x.actor` of anything: a request's principal is bound by the kernel (`bindPrincipal`).
  * Makers are found through aliased imports (`import { systemActor as sa }`) and namespace calls (`k.systemActor(…)`). An
  * audit entry (`actor` beside `action`) and `{ actor, tokenId }` are data, not contexts; a hand-written actor object
- * (`{ id, role, name }`) is out of scope. `kernel/context.ts` is exempt; the API's places on `HAND_BUILT_CONTEXTS`
- * (`map.ts`) are counted, and that list only shrinks.
+ * (`{ id, role, name }`) is out of scope. `kernel/context.ts` is exempt, and nothing else is.
  */
 
 /** The actor makers (`kernel/actor.ts`) a context may not be given by hand. */
@@ -104,10 +102,10 @@ export function handBuiltContexts(file: string, text: string): string[] {
     } else if (ts.isCallExpression(node) && isObjectCall(node, 'defineProperty') && isActorKey(node.arguments[1])) {
       flag(node)
     } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
-      && ts.isElementAccessExpression(node.left) && isActorKey(node.left.argumentExpression) && isMade(node.right)) {
+      && ts.isElementAccessExpression(node.left) && isActorKey(node.left.argumentExpression)) {
       flag(node)
     } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
-      && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'actor' && isMade(node.right)) {
+      && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'actor') {
       flag(node)
     }
     ts.forEachChild(node, child => visit(child, scope))
@@ -133,27 +131,17 @@ export function apiSources(): string[] {
   return files.map(file => relative(base, file).split(sep).join('/'))
 }
 
-/**
- * Every context built by hand in core (`shade/`) and in the API, outside `kernel/context.ts` and the API's listed places
- * (`HAND_BUILT_CONTEXTS`); a listed file with a different number of places is a finding too (the list only shrinks).
- */
-export function contextFindings(graph: Graph, allowed: Readonly<Record<string, { count: number }>> = HAND_BUILT_CONTEXTS): string[] {
+/** Every context built by hand in core (`shade/`) and in the API, outside `kernel/context.ts`. */
+export function contextFindings(graph: Graph): string[] {
   const core = fileReader(SHADE_ROOT)
   const base = join(SHADE_ROOT, '..')
-  const byFile = new Map<string, string[]>()
-  for (const file of graph.files) {
-    if (file !== CONTEXT_BUILDER && file.endsWith('.ts')) byFile.set(`shade/${file}`, handBuiltContexts(`shade/${file}`, core(file)))
-  }
-  for (const file of apiSources()) byFile.set(file, handBuiltContexts(file, readFileSync(join(base, file), 'utf8')))
   const found: string[] = []
-  for (const [file, places] of byFile) {
-    const listed = allowed[file]?.count ?? 0
-    if (places.length > listed) found.push(...places)
-    else if (places.length < listed) found.push(`${file}: lists ${listed} places and has ${places.length}; lower its count in HAND_BUILT_CONTEXTS`)
+  for (const file of graph.files) {
+    if (file !== CONTEXT_BUILDER && file.endsWith('.ts')) found.push(...handBuiltContexts(`shade/${file}`, core(file)))
   }
-  for (const file of Object.keys(allowed)) if (!byFile.has(file)) found.push(`${file}: listed in HAND_BUILT_CONTEXTS and not found`)
+  for (const file of apiSources()) found.push(...handBuiltContexts(file, readFileSync(join(base, file), 'utf8')))
   return found.sort()
 }
 
 /** Why a context may not be built by hand. */
-export const NO_HAND_BUILT_CONTEXTS = 'Contexts are built by the kernel (decision 0010 point 16.2): use `systemContext(ctx, name)` from a context, `rootContext(db, name, ports)` where there is none, `forPlugin`, `asPlugin` or `pluginReaderContext` for a plugin; never an object or an assignment giving `actor` a `systemActor(…)`, `pluginActor(…)`, `programActor(…)` or `pluginReader(…)` by hand.'
+export const NO_HAND_BUILT_CONTEXTS = 'Contexts are built by the kernel (decision 0010 point 16.2): use `systemContext(ctx, name)` from a context, `rootContext(db, name, ports)` where there is none, `forPlugin`, `asPlugin` or `pluginReaderContext` for a plugin, `bindPrincipal` for a request’s principal and `actingAs` for a member or a link’s maker; never an object giving `actor` a `systemActor(…)`, `pluginActor(…)`, `programActor(…)` or `pluginReader(…)` by hand, a descriptor for `actor`, or an assignment to it.'

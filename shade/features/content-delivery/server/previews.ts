@@ -2,7 +2,7 @@ import { and, desc, eq, gt, isNotNull, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { forPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { actingAs, forPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, INVALID_INPUT } from '../../../kernel/errors.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { assertCan, can } from '../../../kernel/permissions.ts'
@@ -299,7 +299,7 @@ export async function readContentPreview(ctx: ServiceContext, query: z.input<typ
   const maker = await readingActorOf(ctx.db, claims.by)
   if (!maker) throw expired()
   // The reader's context, as the maker: its getters (files, mail…) stay lazy.
-  const asThem = Object.create(ctx, { actor: { value: maker } }) as ServiceContext
+  const asThem: ServiceContext = actingAs(ctx, maker)
   const locale = claims.locale ?? null
   const target = claims.target
   if (target.kind === 'entry') {

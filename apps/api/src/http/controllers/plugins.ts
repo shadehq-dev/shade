@@ -1,4 +1,4 @@
-import { forPlugin, bindRequestMember, bindRequestAccount, capabilityActive, forbidden, isAccountsOn, realtimeChannel, readPluginSettings, notFound, pluginActor, resolveAccountSession, unauthorized, accountRolesFor, type ServiceContext } from '@shadestack/core/services'
+import { bindPrincipal, forPlugin, bindRequestMember, bindRequestAccount, capabilityActive, forbidden, isAccountsOn, realtimeChannel, readPluginSettings, notFound, pluginActor, resolveAccountSession, unauthorized, accountRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
 import { jsonOf, jsonOrNothing, sendsJson } from '../input.ts'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isModuleOn, isPluginOn, REALTIME_TOPIC, matchPluginRoute, routeAuthKind, routeAccountAbility, abilityRef, ACCOUNT_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginAccount } from '@shadestack/core/plugins'
@@ -10,7 +10,7 @@ import type * as z from 'zod'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
 import { applyRateLimit, applyWebhook, withDelivery, withIdempotency } from '../middleware/protection.ts'
 import { realtimeStream, wantsRealtimeUpdates } from '../realtime.ts'
-import { baseContext } from '../context.ts'
+import { requestContext } from '../context.ts'
 import type { AppEnv } from '../env.ts'
 import { PROXY_SECRET_HEADER } from '../client-ip.ts'
 
@@ -140,8 +140,7 @@ async function routeContext(c: Context<AppEnv>, match: RouteMatch, auth: PluginA
   if (auth === 'token') return { ctx: await contextFromToken(c, 'content') }
   if (auth === 'account') return accountContext(c, match, limit, limitName)
   // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0011).
-  const ctx = baseContext(c.var.runtime, 'api')
-  ctx.actor = pluginActor(match.plugin)
+  const ctx = bindPrincipal(requestContext(c.var.runtime, 'api'), pluginActor(match.plugin))
   return { ctx }
 }
 
@@ -159,8 +158,7 @@ async function sessionContext(c: Context<AppEnv>, { plugin, route }: RouteMatch)
 async function accountContext(c: Context<AppEnv>, { plugin, route }: RouteMatch, limit: RouteLimit, limitName: string): Promise<{ ctx: ServiceContext, account: PluginAccount }> {
   const signedIn = await signedInAccount(c)
   // The account is not an actor and holds no permissions (decision 0009): the plugin acts as itself (0011).
-  const ctx = baseContext(c.var.runtime, 'api')
-  ctx.actor = pluginActor(plugin)
+  const ctx = bindPrincipal(requestContext(c.var.runtime, 'api'), pluginActor(plugin))
   // Whom this request's context acts for: `assignAccountRole` gives roles only as this account (decision 0009).
   bindRequestAccount(ctx, signedIn.id, plugin)
   if (limit?.key === 'account') {

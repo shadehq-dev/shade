@@ -1,6 +1,7 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import { pluginActor, pluginReader, systemActor, teamMemberIdOf, type Actor, type Via } from './actor.ts'
 import type { Database, DbOrTx } from './db/index.ts'
+import { holdersOf, TOKEN_PRESETS, type Holder, type TokenSurface } from './permissions.ts'
 import { tracedDb } from './db/traced.ts'
 import { log, loggerFor, type Logger } from './log.ts'
 import { span, trace, traceFor, type TraceFn } from './trace.ts'
@@ -14,7 +15,11 @@ import type { Vault } from './vault.ts'
  */
 export interface ServiceContext {
   db: Database
-  /** `null` for anonymous calls (only login, session/token resolution accept that). */
+  /**
+   * `null` for anonymous calls (only login, session/token resolution accept that). On a context the kernel made with a
+   * principal (`bindPrincipal`, `forPlugin`, `asPlugin`, `systemContext`…) it is that principal's actor, frozen and not
+   * writable; what must not be fooled by a context made over it asks `principalOf`.
+   */
   actor: Actor | null
   via: Via
   files: FilesDriver
@@ -115,6 +120,156 @@ export interface ServiceContext {
    * Set only in a singleton process's context.
    */
   leaseToken?: number
+}
+
+/**
+ * Who acts on a context, as the kernel recorded it when it made the context (decision 0010 point 1): the actor, frozen;
+ * the holders it counts as for the ceilings (`holdersOf`); and the surfaces its token serves (none without a token).
+ * Read once per request or job step, never from a property: a context code makes over a recorded one
+ * (`Object.create(ctx, { actor: … })`) still has the recorded principal, and a copy (`{ ...ctx }`) has none.
+ */
+export interface Principal {
+  readonly actor: Readonly<Actor> | null
+  readonly holders: readonly Holder[]
+  readonly surfaces: readonly TokenSurface[]
+}
+
+const principals = new WeakMap<object, Principal>()
+
+/** The nearest value `map` holds for `ctx` or a context it was made from, along the prototypes. */
+function nearest<T>(map: WeakMap<object, T>, ctx: object): T | undefined {
+  for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
+    const value = map.get(current)
+    if (value !== undefined) return value
+  }
+  return undefined
+}
+
+/** A frozen copy of `actor`, its token and lists included: no code changes who acts once the kernel recorded it. */
+function frozenActor(actor: Actor | null): Readonly<Actor> | null {
+  if (!actor) return null
+  return Object.freeze({
+    ...actor,
+    ...(actor.token ? { token: Object.freeze({ ...actor.token, actions: Object.freeze([...actor.token.actions]) as string[] }) } : {}),
+    ...(actor.uses ? { uses: Object.freeze([...actor.uses]) as string[] } : {})
+  })
+}
+
+/** The descriptor of a recorded context's `actor`: the frozen actor, neither writable nor configurable. */
+const actorDescriptor = (actor: Readonly<Actor> | null): PropertyDescriptor => ({ value: actor, enumerable: true, writable: false, configurable: false })
+
+/** Records `ctx`'s principal: its `actor`, which must be the frozen one its descriptor gives. */
+function recordPrincipal<C extends object>(ctx: C, actor: Readonly<Actor> | null): C {
+  principals.set(ctx, Object.freeze({
+    actor,
+    holders: Object.freeze(actor ? holdersOf(actor) : []),
+    surfaces: Object.freeze(actor?.token ? [...TOKEN_PRESETS[actor.token.kind].surfaces] : [])
+  }))
+  return ctx
+}
+
+/**
+ * The principal the kernel recorded for `ctx` or the context it was made from, or null for a context made by hand (a
+ * test's, a script's, a copy). What decides who acts reads this, never `ctx.actor`.
+ */
+export function principalOf(ctx: object): Principal | null {
+  return nearest(principals, ctx) ?? null
+}
+
+/**
+ * The actor of `ctx`'s principal, or, for a context made by hand that has none (tests, scripts), its `actor`: what a
+ * service reads when a context code made over a recorded one must not change who acts.
+ */
+export function principalActorOf(ctx: Pick<ServiceContext, 'actor'>): Readonly<Actor> | null {
+  const principal = principalOf(ctx)
+  return principal ? principal.actor : ctx.actor
+}
+
+/**
+ * Records `actor` as the principal of the request `ctx` was made for (decision 0010 point 1): the API, once it has read
+ * the session or the token, or for a plugin's route nobody signed in for. In place, since the request's context is the
+ * object the middleware, the rate limits and the account binding share; `ctx.actor` is the frozen actor from then on,
+ * and assigning it throws. A context that already has a principal, or was made from one, is refused: one per request.
+ */
+export function bindPrincipal<C extends ServiceContext>(ctx: C, actor: Actor | null): C {
+  if (principalOf(ctx)) throw new Error('bindPrincipal: this context already has a principal')
+  const frozen = frozenActor(actor)
+  Object.defineProperty(ctx, 'actor', actorDescriptor(frozen))
+  return recordPrincipal(ctx, frozen)
+}
+
+/**
+ * `ctx` acting as `actor`, a principal the kernel records, in the same request or step: a team member read again for a
+ * plugin's work they started (decision 0010 point 11), the maker of a preview link. `via` replaces the way in when
+ * given. Outside the kernel never for a plugin's own actor or the system's: `asPlugin` and `systemContext` are.
+ */
+export function actingAs<C extends ServiceContext>(ctx: C, actor: Actor, via?: Via): C {
+  const frozen = frozenActor(actor)
+  return recordPrincipal(Object.create(ctx, {
+    actor: actorDescriptor(frozen),
+    ...(via ? { via: { value: via, enumerable: true } } : {})
+  }) as C, frozen)
+}
+
+/*
+ * What the kernel reads once in a request or a job step and keeps until it ends (decision 0019 point 8.3): a plugin's
+ * capability state, a team member's groups. Each request (the API) and each job and schedule run (the worker) opens a
+ * step; a process, a long-lived connection and a context made by hand have none, and read every time.
+ */
+const steps = new WeakMap<object, Map<object, Map<string, Promise<unknown>>>>()
+
+/** A context for one request or job step, made from `ctx`: what a `stepCache` reads in it is kept until it ends. */
+export function openStep<C extends object>(ctx: C): C {
+  const step = Object.create(ctx) as C
+  steps.set(step, new Map())
+  return step
+}
+
+/** `ctx` when it is in a step already, else a step of its own: one call that reads the same thing twice reads it once. */
+export function inStep<C extends object>(ctx: C): C {
+  return nearest(steps, ctx) ? ctx : openStep(ctx)
+}
+
+/** What one owner keeps per step, by key (`stepCache`). */
+export interface StepCache<V> {
+  /**
+   * The value for `key` in `ctx`'s step, read with `load` the first time. Without a step it reads every time. Inside
+   * a transaction it uses what the step kept, and what it reads there is not kept: the transaction may roll back.
+   */
+  read(ctx: { db: DbOrTx }, key: string, load: () => Promise<V>): Promise<V>
+  /** Forgets `key`, or every key, in `ctx`'s step: after a write that changes what was read. */
+  forget(ctx: object, key?: string): void
+}
+
+/** A cache kept per request or job step, for one owner: only who holds it reads or clears it. */
+export function stepCache<V>(): StepCache<V> {
+  const owner = {}
+  const keptIn = (ctx: object, make: boolean): Map<string, Promise<unknown>> | undefined => {
+    const step = nearest(steps, ctx)
+    if (!step) return undefined
+    let kept = step.get(owner)
+    if (!kept && make) step.set(owner, kept = new Map<string, Promise<unknown>>())
+    return kept
+  }
+  return {
+    read(ctx, key, load) {
+      const kept = keptIn(ctx, true)
+      const known = kept?.get(key) as Promise<V> | undefined
+      if (known) return known
+      if (!kept || ctx.db instanceof PgTransaction) return load()
+      const reading = load()
+      kept.set(key, reading)
+      reading.catch(() => {
+        if (kept.get(key) === reading) kept.delete(key)
+      })
+      return reading
+    },
+    forget(ctx, key) {
+      const kept = keptIn(ctx, false)
+      if (key === undefined) kept?.clear()
+      else kept?.delete(key)
+    }
+  }
 }
 
 /**
@@ -246,14 +401,16 @@ export async function afterCommit(ctx: ServiceContext, step: () => void | Promis
  * system's actor stays: the check runs for whoever caused the change, with their own rights.
  */
 export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
-  const foreign = ctx.actor?.role === 'plugin' && ctx.actor.plugin !== plugin
-  return recorded(Object.create(ctx, {
+  const actor = principalActorOf(ctx)
+  const own = actor?.role === 'plugin' && actor.plugin !== plugin ? frozenActor(pluginActor(plugin)) : undefined
+  const made = recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
     db: { value: tracedDb(ctx.db, plugin), enumerable: true },
-    ...(foreign ? { actor: { value: pluginActor(plugin), enumerable: true } } : {})
+    ...(own ? { actor: actorDescriptor(own) } : {})
   }) as C, plugin)
+  return own ? recordPrincipal(made, own) : made
 }
 
 /**
@@ -262,13 +419,14 @@ export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
  * account routes (a provider's webhook among them) and its form submissions. Recorded like `forPlugin`'s.
  */
 export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
-  return recorded(Object.create(ctx, {
+  const actor = frozenActor(pluginActor(plugin))
+  return recordPrincipal(recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
     db: { value: tracedDb(ctx.db, plugin), enumerable: true },
-    actor: { value: pluginActor(plugin), enumerable: true }
-  }) as C, plugin)
+    actor: actorDescriptor(actor)
+  }) as C, plugin), actor)
 }
 
 /**
@@ -359,15 +517,16 @@ export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
  * reading the site's public addresses. Made over a plugin's context, it is no plugin's (`pluginOfContext` is null).
  */
 export function systemContext<C extends ServiceContext>(ctx: C, name: string, via: Via = 'cli'): C {
+  const actor = frozenActor(systemActor(name))
   const system = Object.create(ctx, {
-    actor: { value: systemActor(name), enumerable: true },
+    actor: actorDescriptor(actor),
     via: { value: via, enumerable: true },
     plugin: { value: undefined, enumerable: true }
   }) as C
   // Over a plugin's context it is no plugin's (`pluginOfContext`): the system's actions with the plugin's checks
   // (its email, its capabilities) would mix two identities.
   pluginContexts.set(system, null)
-  return system
+  return recordPrincipal(system, actor)
 }
 
 /**
@@ -379,6 +538,7 @@ export function systemContext<C extends ServiceContext>(ctx: C, name: string, vi
  * Where there is a context to start from, use `systemContext` instead.
  */
 export function rootContext(db: Database, name: string, ports: Partial<Omit<ServiceContext, 'db' | 'actor' | 'plugin' | 'log' | 'trace'>> = {}): ServiceContext {
+  const actor = frozenActor(systemActor(name))
   const kept = Object.getOwnPropertyDescriptors(ports) as PropertyDescriptorMap
   delete kept.plugin
   const context = Object.defineProperties({}, {
@@ -387,10 +547,10 @@ export function rootContext(db: Database, name: string, ports: Partial<Omit<Serv
     via: { value: 'cli', enumerable: true },
     ...kept,
     db: { value: db, enumerable: true },
-    actor: { value: systemActor(name), enumerable: true }
+    actor: actorDescriptor(actor)
   }) as ServiceContext
   pluginContexts.set(context, null)
-  return context
+  return recordPrincipal(context, actor)
 }
 
 /**
@@ -399,8 +559,5 @@ export function rootContext(db: Database, name: string, ports: Partial<Omit<Serv
  * spreading, so lazy parts stay lazy. `via` replaces the way in when given.
  */
 export function pluginReaderContext<C extends ServiceContext>(ctx: C, plugin: string, via?: Via): C {
-  return forPlugin(Object.create(ctx, {
-    actor: { value: pluginReader(plugin), enumerable: true },
-    ...(via ? { via: { value: via, enumerable: true } } : {})
-  }) as C, plugin)
+  return forPlugin(actingAs(ctx, pluginReader(plugin), via), plugin)
 }

@@ -1,8 +1,18 @@
-import { currentRequestId, log, trace, type ServiceContext } from '@shadestack/core/services'
+import { currentRequestId, log, openStep, trace, type ServiceContext } from '@shadestack/core/services'
 import type { Via } from '@shadestack/core/schema'
 import type { Runtime } from '../bootstrap/runtime.ts'
 
-/** ServiceContext without an actor; auth middleware fills `actor`. Storage, rebuild and the Redis ports resolve lazily. */
+/**
+ * The context of one request (decision 0019 point 8.3): `baseContext` in a step of its own, so what the request reads
+ * once (a plugin's capabilities, a team member's groups) is kept until it is answered. Its principal is bound once
+ * (`bindPrincipal`) by the auth middleware or the plugin dispatcher. Not for what outlives a request (an open socket, the
+ * sandbox host): those take `baseContext` and read every time.
+ */
+export function requestContext(runtime: Runtime, via: Via): ServiceContext {
+  return openStep(baseContext(runtime, via))
+}
+
+/** ServiceContext without an actor; auth middleware binds the principal. Storage, rebuild and the Redis ports resolve lazily. */
 export function baseContext(runtime: Runtime, via: Via): ServiceContext {
   return {
     db: runtime.db,

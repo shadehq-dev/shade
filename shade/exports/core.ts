@@ -16,9 +16,11 @@ import '../features/accounts/server/alerts.ts'
  */
 export {
   asPlugin,
+  bindPrincipal,
   bindRequestAccount,
   bindRequestMember,
   forPlugin,
+  openStep,
   systemContext,
   rootContext,
   type ServiceContext

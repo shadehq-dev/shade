@@ -1,6 +1,6 @@
 import { UNREADY_HEADER } from '../../bootstrap/lifecycle.ts'
 import { baseContext } from '../context.ts'
-import { bindRequestAccount, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
+import { bindPrincipal, bindRequestAccount, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isModuleOn, isPluginOn, REALTIME_TOPIC, routeAuthKind, ACCOUNT_ROUTE_IP_LIMIT, type PluginAccount } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type { AppEnv } from '../env.ts'
@@ -99,8 +99,8 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   if (auth === 'account') await applyRateLimit(c, { ...ACCOUNT_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
   if (limit && limit.key !== 'account') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
 
-  const ctx = baseContext(runtime, 'api')
-  ctx.actor = pluginActor(name)
+  // The connection outlives this request: no step, so what it reads later is read again (decision 0019 point 8.3).
+  const ctx = bindPrincipal(baseContext(runtime, 'api'), pluginActor(name))
   let account: PluginAccount | undefined
   if (auth === 'account') {
     account = await signedInAccount(c)

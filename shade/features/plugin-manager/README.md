@@ -90,7 +90,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   feature registers (`server/capability-definitions.ts` for those without a provider of their own), the schemas and
   the consent's view model in `shared/capabilities.ts`, the states, the optional switch and the refusals in
   `server/capabilities.ts` (`capabilityStates`, `setOptionalCapability`, `assertCapability`, `needCapability`,
-  `hasCapability`; table `plugin_capabilities`), a sandbox package's in `server/sandbox-capabilities.ts`. Written by
+  `hasCapability`; table `plugin_capabilities`; a plugin's run state, the declaration, its rows and an admin's outbound limit, read in one statement and kept for the request or job step, forgotten by the plugin manager's writes through `forgetCapabilityStates`; decision 0019 point 8.3), a sandbox package's in `server/sandbox-capabilities.ts`. Written by
   `shade-plugin build`, shown and consented to on install (`accepted`), checked again at start. A package built
   before the declaration, with signed `abilities` instead, is refused.
   In the API: `plugin-packages.ts` (unpack, import, refuse a package whose code needs more than it declares), `plugin-modules.ts` (the shared modules, a `module.registerHooks` resolve hook),
@@ -905,7 +905,7 @@ Facts the guide used to give, kept here for developers.
 
 ## Calls out: the limit per plugin and host (decision 0011 point 13, batch C5)
 - `kernel/outbound-limit.ts` counts every call a plugin makes through `guardedFetch` (`pluginFetch`, the sandbox's `/egress`) per plugin and host, 120 a minute, on the instance's counters; over it the call is refused at once (`OutboundFailure` reason `throttled` with `retryAt`; a 429 with `Retry-After` for an untrusted plugin), before the breaker and never counted in `plugin_refusals`.
-- `outbound-limits.ts`: `outboundLimitOf` (the lowest of the default, the plugin's `network.callsPerMinute` and an admin's row in `plugin_outbound_limits`), `listOutboundCalls` (`plugins.read`) and `setOutboundLimit` (`plugins.manage`, audited `plugins.outbound-limit`, never above the default). The Plugins page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `pluginManager.outbound`; `GET`/`PUT /api/plugins/outbound`).
+- `outbound-limits.ts`: `outboundLimitOf` and `outboundLimitIn` (the latter from the request's kept run state, which `pluginFetch` uses; the lowest of the default, the plugin's `network.callsPerMinute` and an admin's row in `plugin_outbound_limits`), `listOutboundCalls` (`plugins.read`) and `setOutboundLimit` (`plugins.manage`, audited `plugins.outbound-limit`, never above the default). The Plugins page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `pluginManager.outbound`; `GET`/`PUT /api/plugins/outbound`).
 - `network.ts`: `providerUrl(ctx, name)` and the operator's providers (`SHADE_PROVIDER_URLS`, `ctx.providerUrls`, by `<plugin>.<provider>`; decision 0013 point 3): the origin the environment gives one of a plugin's own providers may be called by that plugin alone, over http and inside the network too (`networkVerdict`'s `providers`), never from a setting. Tests: `test/features/plugin-manager/server/network.test.ts`.
 
 ## The first-run step from a plugin catalogue (decision 0011 point 10, batch RL1)
