@@ -75,8 +75,10 @@ only because the email service checked no permission. Plugins had their own acto
    every collection (point 16). A program stays its own principal, not its approving admin's token
    ([0006](0006-programs-and-shade-desk.md) point 2); its token only carries the principal.
 7. **One decision function**, `decide(principal, action, target?)`, replaced the branches of `can()`. It answers
-   `allowed`, or `refused` with a reason, checked in this order: `switched-off` (plugin, feature), `ceiling` (the
-   class), `not-granted` (an unknown action too) or `condition` (field or entry). Maintenance stays a request's check,
+   `allowed`, or `refused` with a reason, checked in this order: `switched-off` (plugin, module: the action's owner
+   is off, or a module paused), `ceiling` (the class), `not-granted` (an unknown action too) or `condition` (field or
+   entry). Every action has one owner, recorded as it registers: the kernel, the module that declares it, or the plugin
+   that declares it, a plugin's collections included; the kernel's are never switched off. Maintenance stays a request's check,
    before any service. `can()` and `assertCan` are thin wrappers. The reason feeds the refusal messages, the
    refusal's audit entry ([0018](0018-errors-alerts-and-security-testing.md) point 6) and a "why can't they" line on the
    Roles screen.

@@ -4,7 +4,8 @@ import type { Actor, ApiTokenKind, GrantableRole, Role } from './actor.ts'
 import { ACTION_CLASSES, KERNEL_ACTIONS, type Action, type ActionClass, type PluginActionName } from './actions.ts'
 import { forbidden, permissionRefused, unauthorized } from './errors.ts'
 import type { ModulePermissions } from './module.ts'
-import { isAvailable } from './plugins/switch.ts'
+import { moduleState } from './module-switch.ts'
+import { isPluginOn } from './plugins/switch.ts'
 
 /**
  * What each role holds before any declaration. Deny by default: an action no grant names is refused.
@@ -59,6 +60,35 @@ export interface ModuleAction {
   classes: readonly ActionClass[]
   lift?: ActionLift
   system?: boolean
+  /** The plugin whose manifest declares what the action is about (a plugin's collection), which then owns it (`ownerOf`). */
+  plugin?: string
+}
+
+/**
+ * Who owns an action or a step (decision 0010 point 7): the kernel, the module that declares or registers it, or the
+ * plugin that declares it (its own actions, and its collections' as content registers them). `decide` asks the owner
+ * whether it is switched off. The two kinds are the sources of decision 0019 point 15.1: a module is built in, a plugin
+ * installed.
+ */
+export type ActionOwner = { kind: 'kernel' } | { kind: 'module', name: string } | { kind: 'plugin', name: string }
+
+const KERNEL_OWNER: ActionOwner = { kind: 'kernel' }
+
+/** The owner of every registered action and step, by action. */
+const owners = new Map<string, ActionOwner>()
+
+/** Who owns `action` (`ActionOwner`), or undefined for an action that is not registered and no step. */
+export function ownerOf(action: string): ActionOwner | undefined {
+  const owner = owners.get(action)
+  return owner && { ...owner }
+}
+
+/** Whether the owner of `action` is switched off: a plugin that is off, or a module that is off or paused. */
+function isSwitchedOff(action: string): boolean {
+  const owner = owners.get(action)
+  if (owner?.kind === 'plugin') return !isPluginOn(owner.name)
+  if (owner?.kind === 'module') return moduleState(owner.name) !== 'on'
+  return false
 }
 
 /** The lifts of the actions modules registered as they came (`ActionLift`), by action. */
@@ -234,18 +264,19 @@ export function registerActions<N extends string>(
   roleGrants: Partial<Record<GrantableRole, readonly NoInfer<Extract<Action, PluginActionName<N>>>[]>> = {}
 ): void {
   assertModulesDeclared()
-  declareActions(pluginName, [pluginName], actions, roleGrants)
+  declareActions(pluginName, { kind: 'plugin', name: pluginName }, [pluginName], actions, roleGrants)
 }
 
 /**
  * Registers what `declarer` declares in `namespaces`, all or nothing: every action starts with one of them, which no
  * other declarer holds, is not registered yet and has its classes; every default grant names a registered or
- * declared action the role's ceiling allows. Throws otherwise, before anything is registered.
+ * declared action the role's ceiling allows. Throws otherwise, before anything is registered. Each action and step is
+ * `owner`'s, or the plugin's that `pluginOwners` names for it.
  */
-function declareActions(declarer: string, namespaces: readonly string[], actions: Readonly<Record<string, unknown>>, roleGrants: Readonly<Partial<Record<string, readonly string[]>>>, stepClasses: Readonly<Record<string, unknown>> = {}, ownLifts: ReadonlyMap<string, ActionLift> = new Map()): void {
+function declareActions(declarer: string, owner: ActionOwner, namespaces: readonly string[], actions: Readonly<Record<string, unknown>>, roleGrants: Readonly<Partial<Record<string, readonly string[]>>>, stepClasses: Readonly<Record<string, unknown>> = {}, ownLifts: ReadonlyMap<string, ActionLift> = new Map(), pluginOwners: ReadonlyMap<string, string> = new Map()): void {
   for (const namespace of namespaces) {
-    const owner = namespaceOwners.get(namespace)
-    if (owner !== undefined && owner !== declarer) throw new Error(`Namespace "${namespace}" is already declared by ${owner}`)
+    const namespaceOwner = namespaceOwners.get(namespace)
+    if (namespaceOwner !== undefined && namespaceOwner !== declarer) throw new Error(`Namespace "${namespace}" is already declared by ${namespaceOwner}`)
   }
   const declared = [...Object.entries(actions), ...Object.entries(stepClasses)]
   for (const [action, classes] of declared) {
@@ -275,8 +306,13 @@ function declareActions(declarer: string, namespaces: readonly string[], actions
     }
   }
   for (const namespace of namespaces) namespaceOwners.set(namespace, declarer)
-  for (const [action, classes] of Object.entries(stepClasses) as [string, readonly ActionClass[]][]) steps.set(action, [...classes])
+  for (const [action, classes] of Object.entries(stepClasses) as [string, readonly ActionClass[]][]) {
+    steps.set(action, [...classes])
+    owners.set(action, owner)
+  }
   for (const [action, classes] of own) {
+    const plugin = pluginOwners.get(action)
+    owners.set(action, plugin === undefined ? owner : { kind: 'plugin', name: plugin })
     registered.add(action)
     declaredClasses.set(action, [...classes])
     grants.get('admin')!.add(action)
@@ -314,7 +350,7 @@ function applyModule(declaration: ModulePermissions): void {
   const granted = Object.values(roleGrants).flatMap(list => list ?? [])
   const strays = [...new Set([...granted, ...system, ...shared, ...Object.keys(onlyFor)])].filter(action => !own(action))
   if (strays.length) throw new Error(`Module "${module}" names actions it does not declare: ${strays.join(', ')}`)
-  declareActions(`module ${module}`, namespaces, actions, roleGrants, stepClasses)
+  declareActions(`module ${module}`, { kind: 'module', name: module }, namespaces, actions, roleGrants, stepClasses)
   for (const action of Object.keys(actions)) coreActions.add(action)
   for (const action of system) systemGrants.add(action)
   for (const [action, kind] of Object.entries(onlyFor) as [string, ApiTokenKind][]) tokenOnly.set(action, kind)
@@ -324,7 +360,8 @@ function applyModule(declaration: ModulePermissions): void {
  * Registers actions a module adds as they come, beside its declaration (`registerModulePermissions`): content's
  * collections, as the content model is registered. Each is named as the declaration's `registers` says, has its classes,
  * may lift one of them on one token surface (`ActionLift`) and may be held by core's own work (`system`); default
- * grants as in a declaration. They are no core actions (`isCoreAction`): `unregisterActions` forgets them again. Throws
+ * grants as in a declaration. Each is the module's, or the plugin's its `plugin` names (`ownerOf`: a plugin's
+ * collection). They are no core actions (`isCoreAction`): `unregisterActions` forgets them again. Throws
  * for a module that has not declared its permissions, and as `registerActions` does, before anything is registered.
  */
 export function registerModuleActions(module: string, actions: Readonly<Record<string, ModuleAction>>, roleGrants: Readonly<Partial<Record<GrantableRole, readonly string[]>>> = {}): void {
@@ -334,11 +371,13 @@ export function registerModuleActions(module: string, actions: Readonly<Record<s
   if (stray !== undefined) throw new Error(`Action "${stray}" is not named as the module "${module}" registers its actions (registers)`)
   const classes: Record<string, unknown> = {}
   const ownLifts = new Map<string, ActionLift>()
+  const pluginOwners = new Map<string, string>()
   for (const [action, entry] of Object.entries(actions)) {
     classes[action] = entry.classes
     if (entry.lift) ownLifts.set(action, entry.lift)
+    if (entry.plugin !== undefined) pluginOwners.set(action, entry.plugin)
   }
-  declareActions(`module ${module}`, declaration.namespaces, classes, roleGrants, {}, ownLifts)
+  declareActions(`module ${module}`, { kind: 'module', name: module }, declaration.namespaces, classes, roleGrants, {}, ownLifts, pluginOwners)
   for (const [action, entry] of Object.entries(actions)) if (entry.system) systemGrants.add(action)
 }
 
@@ -346,6 +385,7 @@ export function registerModuleActions(module: string, actions: Readonly<Record<s
 function registerKernelActions(): void {
   for (const [action, classes] of Object.entries(KERNEL_ACTIONS)) {
     namespaceOwners.set(action.split('.')[0]!, 'the kernel')
+    owners.set(action, KERNEL_OWNER)
     registered.add(action)
     declaredClasses.set(action, classes)
     coreActions.add(action)
@@ -354,8 +394,8 @@ function registerKernelActions(): void {
 }
 
 /**
- * Forgets actions a plugin registered, or a module as they came (`registerModuleActions`), with their grants and lifts
- * (the plugin loader, before the catalog loads again; content, before the content model registers again).
+ * Forgets actions a plugin registered, or a module as they came (`registerModuleActions`), with their owners, grants
+ * and lifts (the plugin loader, before the catalog loads again; content, before the content model registers again).
  */
 export function unregisterActions(actions: readonly string[]): void {
   for (const action of actions) {
@@ -363,6 +403,7 @@ export function unregisterActions(actions: readonly string[]): void {
     const declarer = namespaceOwners.get(namespace)
     if (declarer !== undefined && !isCoreDeclarer(declarer)) namespaceOwners.delete(namespace)
     registered.delete(action)
+    owners.delete(action)
     declaredClasses.delete(action)
     lifts.delete(action)
     systemGrants.delete(action)
@@ -548,9 +589,9 @@ export interface DecideTarget {
 }
 
 /**
- * Why `decide` refused (decision 0010 point 7), checked in this order: the plugin or feature is switched off
- * (`switched-off`), a ceiling keeps the action from the actor (`ceiling`, with the class), the actor holds no grant of
- * it or it is unknown (`not-granted`), or a condition of the grant leaves this entry out (`condition`).
+ * Why `decide` refused (decision 0010 point 7), checked in this order: the action's owner, a plugin or a module, is
+ * switched off (`switched-off`), a ceiling keeps the action from the actor (`ceiling`, with the class), the actor holds
+ * no grant of it or it is unknown (`not-granted`), or a condition of the grant leaves this entry out (`condition`).
  */
 export type Refusal = 'switched-off' | 'ceiling' | 'not-granted' | 'condition'
 
@@ -590,14 +631,15 @@ function holds(actor: DecidingActor, action: string): boolean {
 
 /**
  * The one permission decision (decision 0010 point 7): whether `actor` may perform `action`, on `target` when given,
- * and if not, why. Checked in order: switched off (a plugin or feature that is off, decision 0011), the ceiling of
- * each holder the actor counts as (`CEILINGS`: an admin's read token is a token, so never `in-person`), the grants
- * (`holds`; an unknown action is never held), then the grant's condition on the entry (an entry limit, decision 0010
- * point 19, for editing, deleting and publishing). Maintenance is checked per request, before any service.
+ * and if not, why. Checked in order: switched off (its owner, `ownerOf`: a plugin that is off, decision 0011, or a
+ * module that is off or paused, decision 0019 point 3; never the kernel), the ceiling of each holder the actor counts
+ * as (`CEILINGS`: an admin's read token is a token, so never `in-person`), the grants (`holds`; an unknown action is
+ * never held), then the grant's condition on the entry (an entry limit, decision 0010 point 19, for editing, deleting
+ * and publishing). Maintenance is checked per request, before any service.
  */
 export function decide(actor: DecidingActor, action: string, target?: DecideTarget): Decision {
   assertModulesDeclared()
-  if (!isAvailable(action)) return { allowed: false, reason: 'switched-off' }
+  if (isSwitchedOff(action)) return { allowed: false, reason: 'switched-off' }
   if (!registered.has(action) && !isStep(action)) return { allowed: false, reason: 'not-granted' }
   // A token's surfaces are where an action's lift applies (`ActionLift`, decision 0010 point 4).
   const surfaces = actor.token ? TOKEN_PRESETS[actor.token.kind].surfaces : []
@@ -671,6 +713,7 @@ export function assertInPerson(actor: Actor | null | undefined): asserts actor i
 /** Test helper: restores the core-only permission state: the kernel's actions and the modules' declarations. */
 export function resetPermissions(): void {
   registered.clear()
+  owners.clear()
   for (const role of ['admin', 'editor', 'ai', 'plugin', 'system', 'program'] as const) grants.set(role, new Set())
   declaredClasses.clear()
   steps.clear()

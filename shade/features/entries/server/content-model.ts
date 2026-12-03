@@ -1,5 +1,6 @@
 import { listActions, unregisterActions } from '../../../kernel/permissions.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { setCollectionOwners } from '../../../kernel/plugins/switch.ts'
 import { builtinCollections, clearCollections, registerCollectionActions, registerCollections, validateCollections, type CollectionConfig } from '../shared/index.ts'
 
 /*
@@ -31,5 +32,9 @@ export function registerContentModel(plugins: readonly ShadePlugin[] = []): void
   // The content model replaces an earlier one: its collections' actions go first (the admin adds packages' later).
   unregisterActions(listActions().filter(action => action.startsWith('collections.')))
   registerCollections(collections)
-  registerCollectionActions(collections)
+  // A plugin's collections are the plugin's, whatever a collection says: their actions are refused (`ownerOf`) and
+  // their data sources and paths hidden (`isAvailable`) while it is off, by the same record.
+  const declared = plugins.flatMap(plugin => (plugin.collections ?? []).map(collection => ({ ...collection, plugin: plugin.name })))
+  setCollectionOwners(declared.map(collection => [collection.slug, collection.plugin] as const))
+  registerCollectionActions([...builtinCollections, ...declared])
 }

@@ -169,12 +169,12 @@ export function dataTokenActions(grants: Readonly<Record<string, 'read' | 'write
 /**
  * Registers `collections.<slug>.<verb>` for every collection with its default grants (API at startup, admin SPA at
  * load), as content's actions (`registerModuleActions`): each with its verb's classes and those its definition adds;
- * the delete of a collection that says `aiDeletes` with its `never-ai` lifted over MCP; and reading held by core's own
- * work. Admins get everything; a collection without `access` grants editors every verb; AI team members get nothing
+ * the delete of a collection that says `aiDeletes` with its `never-ai` lifted over MCP; reading held by core's own
+ * work; and owned by the plugin that declares the collection (`plugin`), or by content. Admins get everything; a collection without `access` grants editors every verb; AI team members get nothing
  * here — their access goes through the collection's `ai` option and MCP (read and drafts only).
  */
 export function registerCollectionActions(
-  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>>, classes?: readonly ActionClass[], aiDeletes?: boolean, linkable?: boolean, singleton?: boolean, titleField?: string, fields?: readonly { name: string, kind: string }[] }[]
+  collections: readonly { slug: string, plugin?: string, access?: Partial<Record<GrantableRole, readonly string[]>>, classes?: readonly ActionClass[], aiDeletes?: boolean, linkable?: boolean, singleton?: boolean, titleField?: string, fields?: readonly { name: string, kind: string }[] }[]
 ): void {
   for (const collection of collections) {
     const problem = collection.classes === undefined ? null : actionClassesProblem(`collections.${collection.slug}`, collection.classes)
@@ -188,7 +188,8 @@ export function registerCollectionActions(
       actions[action] = {
         classes: [...VERB_CLASSES[verb] ?? [], ...collection.classes ?? []],
         ...(verb === 'delete' && collection.aiDeletes === true ? { lift: AI_DELETES_LIFT } : {}),
-        ...(SYSTEM_VERBS.has(verb) ? { system: true } : {})
+        ...(SYSTEM_VERBS.has(verb) ? { system: true } : {}),
+        ...(collection.plugin === undefined ? {} : { plugin: collection.plugin })
       }
     }
     const access = collection.access ?? { editor: VERBS }

@@ -45,7 +45,6 @@ describe('pluginOf cache', () => {
     expect(pluginOf('shop-items')).toBe('shop')
     expect(isAvailable('shop.read')).toBe(false)
     expect(isAvailable('shop-items')).toBe(false)
-    expect(isAvailable('collections.shop-items.read')).toBe(false)
     setCatalogSwitch(['shop', 'blog'], ['shop', 'blog'])
     expect(isAvailable('shop-items')).toBe(true)
   })

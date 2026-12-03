@@ -3,11 +3,12 @@ import { ACTION_CLASSES, KERNEL_ACTIONS, type Action } from '../../kernel/action
 import { MODULE_PERMISSIONS, type CoreStep } from '../../exports/permissions.ts'
 import type { ModulePermissions } from '../../kernel/module.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, TOKEN_PRESETS, classesOf, conditionOf, customRoleOf, declaredNamespaces, decide, entriesConditionOf, givableRolesOf, isRegistered, listActions, listSteps, mayHold, registerActions, registerModuleActions, registerModulePermissions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, systemActions, unregisterActions } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, TOKEN_PRESETS, classesOf, conditionOf, customRoleOf, declaredNamespaces, decide, entriesConditionOf, givableRolesOf, isRegistered, listActions, listSteps, mayHold, ownerOf, registerActions, registerModuleActions, registerModulePermissions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, systemActions, unregisterActions } from '../../kernel/permissions.ts'
 import { collectionVerbClasses, dataTokenActions, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, registerCollectionActions } from '../../features/entries/shared/permissions.ts'
 import { roleGrants, roleView, setCustomRoles, isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, programActor, systemActor } from '../../kernel/actor.ts'
 import { refusedAction, refusedPlugin, refusedReason, ShadeError } from '../../kernel/errors.ts'
+import { setPluginSwitch } from '../../kernel/plugins/switch.ts'
 // Collections with a site's pages (decision 0012: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 
@@ -527,6 +528,77 @@ describe('decide (decision 0010 point 7)', () => {
     expect(decide(editor, 'collections.notes.read', theirs)).toEqual({ allowed: true })
     // Without the entry, the grant alone decides.
     expect(decide(editor, 'collections.notes.update')).toEqual({ allowed: true })
+  })
+})
+
+describe('one owner per action (decision 0010 point 7)', () => {
+  afterEach(() => {
+    setPluginSwitch([], [])
+    resetPermissions()
+  })
+
+  it('records the kernel, the declaring module or the plugin as each action\'s and step\'s owner', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never)
+    registerCollectionActions([{ slug: 'notes' }, { slug: 'shop-items', plugin: 'shop' }])
+    expect(ownerOf('modules.manage')).toEqual({ kind: 'kernel' })
+    expect(ownerOf('media.read')).toEqual({ kind: 'module', name: 'media' })
+    expect(ownerOf('team.sign-in')).toEqual({ kind: 'module', name: 'team' })
+    expect(ownerOf('collections.notes.read')).toEqual({ kind: 'module', name: 'content' })
+    expect(ownerOf('collections.shop-items.delete')).toEqual({ kind: 'plugin', name: 'shop' })
+    expect(ownerOf('shop.orders.read')).toEqual({ kind: 'plugin', name: 'shop' })
+    expect(ownerOf('nobody.knows')).toBeUndefined()
+  })
+
+  it('refuses a plugin\'s actions and its collections\' while it is off, by owner and never by name', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never)
+    // A collection named like another plugin is still its declarer's.
+    registerCollectionActions([{ slug: 'shop-items', plugin: 'shop' }, { slug: 'shop-extra-notes', plugin: 'shop-extra' }, { slug: 'shop-news' }])
+    setPluginSwitch(['shop', 'shop-extra'], ['shop-extra'])
+    const admin = actor('admin')
+    expect(decide(admin, 'shop.orders.read')).toEqual({ allowed: false, reason: 'switched-off' })
+    expect(decide(admin, 'collections.shop-items.read')).toEqual({ allowed: false, reason: 'switched-off' })
+    expect(decide(admin, 'collections.shop-extra-notes.read')).toEqual({ allowed: true })
+    expect(decide(admin, 'collections.shop-news.read')).toEqual({ allowed: true })
+  })
+
+  it('refuses a plugin\'s actions as switched off once a set switch does not know the plugin', () => {
+    registerActions('ghost', { 'ghost.things.read': [] } as never)
+    registerCollectionActions([{ slug: 'ghost-notes', plugin: 'ghost' }])
+    // Before the switch is set nothing is off, as `isAvailable` answers.
+    expect(decide(actor('admin'), 'ghost.things.read')).toEqual({ allowed: true })
+    expect(decide(actor('admin'), 'collections.ghost-notes.read')).toEqual({ allowed: true })
+    setPluginSwitch(['shop'], ['shop'])
+    expect(decide(actor('admin'), 'ghost.things.read')).toEqual({ allowed: false, reason: 'switched-off' })
+    expect(decide(actor('admin'), 'collections.ghost-notes.read')).toEqual({ allowed: false, reason: 'switched-off' })
+  })
+
+  it('forgets the owner of an action unregistered, so a plugin loaded again owns only what it registers', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never)
+    registerCollectionActions([{ slug: 'shop-items', plugin: 'shop' }])
+    unregisterActions(['shop.orders.read', 'collections.shop-items.read'])
+    expect(ownerOf('shop.orders.read')).toBeUndefined()
+    expect(ownerOf('collections.shop-items.read')).toBeUndefined()
+    expect(ownerOf('collections.shop-items.update')).toEqual({ kind: 'plugin', name: 'shop' })
+    // Registered again by content alone: content's, not the plugin's it was before.
+    unregisterActions(listActions().filter(action => action.startsWith('collections.')))
+    registerCollectionActions([{ slug: 'shop-items' }])
+    expect(ownerOf('collections.shop-items.update')).toEqual({ kind: 'module', name: 'content' })
+  })
+
+  it('forgets every plugin\'s and collection\'s owner on a reset, and keeps the kernel\'s and the modules\'', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never)
+    registerCollectionActions([{ slug: 'shop-items', plugin: 'shop' }])
+    resetPermissions()
+    expect(ownerOf('shop.orders.read')).toBeUndefined()
+    expect(ownerOf('collections.shop-items.read')).toBeUndefined()
+    expect(ownerOf('modules.manage')).toEqual({ kind: 'kernel' })
+    expect(ownerOf('media.read')).toEqual({ kind: 'module', name: 'media' })
+  })
+
+  it('gives a copy, so a caller cannot change who owns an action', () => {
+    const owner = ownerOf('media.read') as { kind: 'module', name: string }
+    owner.name = 'team'
+    expect(ownerOf('media.read')).toEqual({ kind: 'module', name: 'media' })
   })
 })
 
