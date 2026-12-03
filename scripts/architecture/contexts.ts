@@ -47,7 +47,15 @@ export function handBuiltContexts(file: string, text: string): string[] {
     return ts.isPropertyAccessExpression(callee) && ACTOR_MAKERS.includes(callee.name.text)
   }
   const found: string[] = []
-  const flag = (node: ts.Node) => found.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`)
+  const flagged = new Set<number>()
+  const flag = (node: ts.Node) => {
+    if (flagged.has(node.getStart(source))) return
+    flagged.add(node.getStart(source))
+    found.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`)
+  }
+  const isActorKey = (expression: ts.Expression | undefined): boolean => !!expression && (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) && expression.text === 'actor'
+  const isObjectCall = (node: ts.CallExpression, method: string): boolean =>
+    ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'Object' && node.expression.name.text === method
 
   const visit = (node: ts.Node, made: ReadonlySet<string>): void => {
     // Variables a maker filled, in the function (or file) they are in.
@@ -81,8 +89,23 @@ export function handBuiltContexts(file: string, text: string): string[] {
           if (isMade(value) || isMade(descriptor)) made = property
         }
       }
-      const data = names.has('action') || names.has('tokenId')
+      // Data, not a context: an audit entry (`actor` beside `action`, with its summary), or exactly `{ actor, tokenId }`.
+      const data = (names.has('action') && names.has('summary') && !names.has('db')) || (names.size === 2 && names.has('tokenId'))
       if (made && !data) flag(made)
+    } else if (ts.isCallExpression(node) && (isObjectCall(node, 'create') || isObjectCall(node, 'defineProperties')) && node.arguments[1]) {
+      // A descriptor for `actor`, whatever its value.
+      const find = (child: ts.Node): void => {
+        if (ts.isPropertyAssignment(child) || ts.isShorthandPropertyAssignment(child)) {
+          if (child.name && nameOf(child.name) === 'actor') flag(child)
+        }
+        ts.forEachChild(child, find)
+      }
+      find(node.arguments[1])
+    } else if (ts.isCallExpression(node) && isObjectCall(node, 'defineProperty') && isActorKey(node.arguments[1])) {
+      flag(node)
+    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && ts.isElementAccessExpression(node.left) && isActorKey(node.left.argumentExpression) && isMade(node.right)) {
+      flag(node)
     } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
       && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'actor' && isMade(node.right)) {
       flag(node)

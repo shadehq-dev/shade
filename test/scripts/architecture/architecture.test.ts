@@ -17,6 +17,7 @@ import { ALWAYS_NEEDS_SWITCHED, HAND_BUILT_CONTEXTS, PARTS, MOVED_PARTS, SEPARAT
 const baseline = JSON.parse(readFileSync(new URL('../../../scripts/architecture/baseline.json', import.meta.url), 'utf8')) as Baseline
 const graph = readGraph(SHADE_ROOT)
 const findings = check(graph, PARTS, fileReader(SHADE_ROOT))
+const coreGraph = graph
 const list = (keys: readonly string[]) => keys.map(key => `  ${key}`).join('\n')
 
 describe('SHADE’s architecture', () => {
@@ -497,16 +498,38 @@ describe('the architecture checks', () => {
     })
 
     it('counts the API’s listed places, and fails on more, fewer or a missing file', () => {
-      const empty = { files: [], imports: [] }
+      const empty = coreGraph
       const listed = (count: number) => ({ ...HAND_BUILT_CONTEXTS, 'apps/api/src/http/controllers/plugins.ts': { count } })
       expect(contextFindings(empty, listed(2))).toEqual([])
       expect(contextFindings(empty, listed(1)).length).toBeGreaterThan(0)
       expect(contextFindings(empty, listed(3))[0]).toContain('lower its count')
       expect(contextFindings(empty, { ...HAND_BUILT_CONTEXTS, 'apps/api/src/gone.ts': { count: 1 } })[0]).toContain('not found')
+    }, 60_000)
+
+    it('finds any actor key in a descriptor for Object.create or defineProperties, whatever its value', () => {
+      expect(found('Object.create(ctx, { actor: { value: actorOf(member), enumerable: true } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { actor: { value: maker } })')).toEqual(['x.ts:1'])
+      expect(found('Object.defineProperties(ctx, { actor: { get: () => other } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { ...(foreign ? { actor: { value: a } } : {}) })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { via: { value: \'api\' } })')).toEqual([])
+    })
+
+    it('finds Object.defineProperty on actor and a computed-string assignment', () => {
+      expect(found('Object.defineProperty(ctx, \'actor\', { value: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+      expect(found('Object.defineProperty(ctx, \'via\', { value: \'api\' })')).toEqual([])
+      expect(found('ctx[\'actor\'] = pluginActor(\'x\')')).toEqual(['x.ts:1'])
+      expect(found('ctx[\'actor\'] = session.value')).toEqual([])
+    })
+
+    it('passes only an audit entry or exactly { actor, tokenId } as data', () => {
+      expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\', tokenId: null }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: systemActor(\'x\'), action: \'a.b\' }')).toEqual(['x.ts:1'])
+      expect(found('audit({ action: \'a.b\', targetType: \'t\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\') })')).toEqual([])
+      expect(found('return { actor: programActor(row.name, []), tokenId: row.id }')).toEqual([])
     })
 
     it('lets audit data, a made actor kept for later and a context from the kernel through', () => {
-      expect(found('audit({ action: \'a.b\', via: \'api\', actor: pluginActor(\'x\'), windowMs: null })')).toEqual([])
+      expect(found('audit({ action: \'a.b\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\'), windowMs: null })')).toEqual([])
       expect(found('return { actor: programActor(row.name, row.actions), tokenId: row.id }')).toEqual([])
       expect(found('const a = { db, actor: { id, role, name }, via: ctx.via }')).toEqual([])
       expect(found('const a = systemContext(ctx, \'x\'), b = rootContext(db, \'y\')')).toEqual([])
