@@ -6,6 +6,7 @@ import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { publicLanguage } from '../../settings/server/index.ts'
 import type { PublishedMedia } from '../shared/media.ts'
 import { media as mediaTable, mediaLocales } from './media.sql.ts'
+import { db } from './data.ts'
 
 /*
  * Media as the public read API serves it (decision 0003: media's own shape, read by publishing and by entries'
@@ -15,9 +16,9 @@ import { media as mediaTable, mediaLocales } from './media.sql.ts'
 async function mediaById(ctx: ServiceContext, ids: string[], locale: string | undefined): Promise<Record<string, PublishedMedia>> {
   const keys = [...new Set(ids.map(id => normalizeUuid(id)).filter((id): id is string => !!id))].slice(0, 500)
   if (!keys.length) return {}
-  const rows = await ctx.db.select().from(mediaTable).where(and(inArray(mediaTable.id, keys), isNull(mediaTable.deletedAt)))
+  const rows = await db(ctx).select().from(mediaTable).where(and(inArray(mediaTable.id, keys), isNull(mediaTable.deletedAt)))
   const alts = locale
-    ? await ctx.db.select().from(mediaLocales).where(and(inArray(mediaLocales.parentId, keys), eq(mediaLocales.locale, locale)))
+    ? await db(ctx).select().from(mediaLocales).where(and(inArray(mediaLocales.parentId, keys), eq(mediaLocales.locale, locale)))
     : []
   const altOf = new Map(alts.map(row => [row.parentId, row.alt]))
   return Object.fromEntries(rows.map(row => [row.id, {

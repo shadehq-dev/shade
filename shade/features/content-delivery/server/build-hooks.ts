@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, isNull, lt, lte, ne, notInArray, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { pluginOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery, sweepDeliveries } from '../../../kernel/deliveries.ts'
 import { ListQuery, type Paginated } from '../../../kernel/common.ts'
@@ -94,7 +94,7 @@ registerCoreSchedule({
   name: 'content-delivery.build-hooks.sweep',
   intervalMs: 60_000,
   run: async (ctx: ServiceContext): Promise<void> => {
-    await sweepBuildHookDeliveries(ctx.db)
+    await sweepBuildHookDeliveries(db(ctx))
   }
 })
 
@@ -151,8 +151,8 @@ export async function listBuildHooks(ctx: ServiceContext, query: z.input<typeof 
   const parsed = parseInput(ListQuery, query)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(buildHookDeliveries).where(owner).orderBy(desc(buildHookDeliveries.createdAt), desc(buildHookDeliveries.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(buildHookDeliveries).where(owner)
+    db(ctx).select().from(buildHookDeliveries).where(owner).orderBy(desc(buildHookDeliveries.createdAt), desc(buildHookDeliveries.id)).limit(limit).offset(offset),
+    db(ctx).select({ value: count() }).from(buildHookDeliveries).where(owner)
   ])
   return { items: rows.map(deliveryOf), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -168,7 +168,8 @@ export async function reportBuildHooks(ctx: ServiceContext, input: z.input<typeo
   const owner = pluginOwner(ctx)
   const { ok, error, startedAt } = parseInput(ReportBuildHookInput, input)
   const buildError = ok ? null : (error ?? 'The build failed')
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const settled = await settleBuildReport(tx, owner, { ok, error: buildError, startedAt: new Date(startedAt) })
     const builds = `${settled.length} build${settled.length === 1 ? '' : 's'}`
     await recordAudit(withDb(ctx, tx), ctx, {

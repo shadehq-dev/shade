@@ -129,7 +129,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       migrate: false,
       pluginDirs: Object.fromEntries(data.plugins.map(({ name, dir }) => [name, dir]))
     })
-    await refreshPluginSwitch(db)
+    await refreshPluginSwitch({ db })
     await refreshModuleSwitch(db)
     // A process runs for days: the switches follow the admin's changes as the worker's do (the `plugins` and
     // `modules` messages, and the 60-second safety re-read), so hooks fired here stop reaching a plugin switched off.
@@ -137,7 +137,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       messages: given.messages ?? redisPorts().messages,
       channels: ['plugins', 'modules'],
       reread: async () => {
-        await refreshPluginSwitch(db)
+        await refreshPluginSwitch({ db })
         await refreshModuleSwitch(db)
       },
       onError: error => log.warn('could not re-read which plugins and modules are on', { error })

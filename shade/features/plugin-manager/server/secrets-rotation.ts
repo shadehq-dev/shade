@@ -1,6 +1,6 @@
 import { and, eq, gt, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { asPlugin, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { asPlugin, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import type { AnyPlugin, ShadePlugin } from '../../../kernel/plugins/define.ts'
@@ -14,6 +14,7 @@ import { countOldChannelSecrets, resealChannelSecrets } from '../../channels/ser
 import type { SecretsRotationStatus } from '../shared/secrets-rotation.ts'
 import { countOldOAuthTokens, resealOAuthTokens } from './oauth.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
+import { db } from './data.ts'
 
 /*
  * Rotating APP_SECRET (decision 0007 point 12). The operator sets a new APP_SECRET with the old one in
@@ -86,12 +87,12 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
   const vault = vaultFor(ctx, options.keys)
   const batch = options.batchSize ?? RESEAL_BATCH_SIZE
   const stores = {
-    pluginSettings: await resealPluginSecrets(ctx.db, vault, batch),
-    providers: await resealProviderSecrets(ctx.db, vault, batch),
+    pluginSettings: await resealPluginSecrets(db(ctx), vault, batch),
+    providers: await resealProviderSecrets(db(ctx), vault, batch),
     webhooks: await resealWebhookSecrets(ctx, vault, batch),
     channels: await resealChannelSecrets(ctx, vault, batch),
     twoFactor: await resealTwoFactorSecrets(ctx, options.keys, batch),
-    oauthTokens: await resealOAuthTokens(ctx.db, vault, batch)
+    oauthTokens: await resealOAuthTokens(db(ctx), vault, batch)
   }
   const plugins: RotateSecretsResult['plugins'] = []
   for (const plugin of options.plugins as readonly ShadePlugin[]) {
@@ -105,7 +106,8 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
   }
   const resealed = Object.values(stores).reduce((sum, count) => sum + count.resealed, 0) + plugins.reduce((sum, entry) => sum + (entry.resealed ?? 0), 0)
   const complete = Object.values(stores).every(count => !count.unreadable && !count.skipped) && plugins.every(entry => entry.error === null)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // Only a run that left nothing counts as finished with this key; one that did not keeps the last finished one.
     if (complete) await writeCoreSettings(tx, ctx, FINISHED_ROW, { keyId: vault.keyId, at: new Date().toISOString() })
     await recordAudit(withDb(ctx, tx), ctx, {
@@ -127,14 +129,14 @@ export async function secretsRotationStatus(ctx: ServiceContext, keys: TeamAuthK
   assertCan(ctx.actor, 'errors.read')
   const vault = vaultFor(ctx, keys)
   const counts = await Promise.all([
-    countOldPluginSecrets(ctx.db, vault),
-    countOldProviderSecrets(ctx.db, vault),
+    countOldPluginSecrets(db(ctx), vault),
+    countOldProviderSecrets(db(ctx), vault),
     countOldWebhookSecrets(ctx, vault),
     countOldChannelSecrets(ctx, vault),
     countOldTwoFactorSecrets(ctx, keys),
-    countOldOAuthTokens(ctx.db, vault)
+    countOldOAuthTokens(db(ctx), vault)
   ])
-  const finished = await readCoreSettings(ctx.db, FINISHED_ROW, Finished, NOT_FINISHED)
+  const finished = await readCoreSettings(db(ctx), FINISHED_ROW, Finished, NOT_FINISHED)
   return { previousKeys: keys.previous.length, oldValues: counts.reduce((sum, count) => sum + count, 0), finished: finished.keyId === vault.keyId }
 }
 

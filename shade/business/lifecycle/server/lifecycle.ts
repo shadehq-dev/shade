@@ -4,6 +4,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { recordAudit, type AuditInput } from '../../../features/audit/server/index.ts'
 import { emit, type EventSubject } from '../../../features/events/server/index.ts'
+import { db } from './data.ts'
 
 /*
  * The lifecycle guard (decision 0002 point 21.10): an SDK helper, not a workflow engine. A plugin gives the table of
@@ -62,11 +63,11 @@ export function defineLifecycle<S extends string, T extends LifecycleTable>(tabl
       if (!canMove(from, to)) throw conflict({ key: 'lifecycle.errors.cannotMove', params: { from, to } }, `Something that is ${from} cannot become ${to}`)
     },
     async move(ctx, where, to, options = {}) {
-      if (!(ctx.db instanceof PgTransaction)) throw new Error('A lifecycle move needs a transaction (inTransaction, or withDb on one): its audit entry and event go with it')
+      if (!(db(ctx) instanceof PgTransaction)) throw new Error('A lifecycle move needs a transaction (inTransaction, or withDb on one): its audit entry and event go with it')
       const sources = sourcesOf(to)
       if (!sources.length) return null
       const values = { ...options.set, status: to } as T['$inferInsert']
-      const [row] = await ctx.db.update(table).set(values).where(and(where, inArray(table.status, sources))).returning() as T['$inferSelect'][]
+      const [row] = await db(ctx).update(table).set(values).where(and(where, inArray(table.status, sources))).returning() as T['$inferSelect'][]
       if (!row) return null
       if (options.audit) await recordAudit(ctx, ctx, typeof options.audit === 'function' ? options.audit(row) : options.audit)
       if (options.event) {

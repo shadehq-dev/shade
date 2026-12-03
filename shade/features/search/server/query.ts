@@ -11,7 +11,7 @@ import { registerEntrySearch, type EntrySearchRequest } from '../../entries/serv
 import { publicLanguage, readLanguages } from '../../settings/server/index.ts'
 import { ENTRY_SEARCH_LIMIT, EntrySearchQuery, SEARCH_MAX_REACH, SearchInput, type EntrySearchResult, type SearchHighlight, type SearchHit, type SearchResult } from '../shared/index.ts'
 import { configSql, normalizeSql } from './language.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * Searching the index (decision 0008 points 12.5 to 12.7). Queries are parsed with `websearch_to_tsquery` (quotes, `or`,
@@ -181,7 +181,7 @@ export async function searchPublished(ctx: ServiceContext, input: SearchInput): 
 
   const config = configSql(language)
   const where = sql`d.kind = 'published' and d.language = ${language} and d.collection in (${sql.join(collections.map(slug => sql`${slug}`), sql`, `)})`
-  const rows = await underTimeout(ctx.db, tx => tx.execute<HitRow>(sql`
+  const rows = await underTimeout(db(ctx), tx => tx.execute<HitRow>(sql`
     with q as (select ${queryOf(language, query.q)} as query),
     page as (${matches(query.q, where, query.limit + 1, offset)})
     select page.collection, page.entry_id, page.slug, page.title,
@@ -223,7 +223,7 @@ export async function searchEntries(ctx: ServiceContext, input: EntrySearchQuery
 
   const language = (await readLanguages(ctx)).default
   const where = sql`d.kind = 'working' and d.language = ${language} and d.collection in (${sql.join(collections.map(collection => sql`${collection.slug}`), sql`, `)})`
-  const rows = await underTimeout(ctx.db, tx => tx.execute<{ collection: string, entry_id: string, title: string }>(sql`
+  const rows = await underTimeout(db(ctx), tx => tx.execute<{ collection: string, entry_id: string, title: string }>(sql`
     with q as (select ${queryOf(language, query.q)} as query)
     select r.collection, r.entry_id, r.title from (${matches(query.q, where, ENTRY_SEARCH_LIMIT)}) r
     order by r.rank desc, r.entry_at desc, r.entry_id`))

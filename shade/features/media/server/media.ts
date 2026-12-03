@@ -73,7 +73,7 @@ defineEvent({
   description: 'A file was uploaded to the media library',
   data: z.strictObject({ filename: z.string(), mime: z.string() }),
   full: async (ctx, event) => {
-    const [row] = await ctx.db.select().from(mediaTable).where(eq(mediaTable.id, event.subject.id))
+    const [row] = await db(ctx).select().from(mediaTable).where(eq(mediaTable.id, event.subject.id))
     return { ...(event.data as object), media: row ? toMedia(ctx.files, row) : null }
   },
   external: z.object({ filename: z.string(), mime: z.string() })
@@ -156,11 +156,11 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
   const order = MEDIA_SORTS[parsed.sort ?? '-createdAt']
   if (!order) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'sort', message: `Sort by one of: ${Object.keys(MEDIA_SORTS).join(', ')}` }])
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(mediaTable).where(where).orderBy(...order, desc(mediaTable.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(mediaTable).where(where)
+    db(ctx).select().from(mediaTable).where(where).orderBy(...order, desc(mediaTable.id)).limit(limit).offset(offset),
+    db(ctx).select({ value: count() }).from(mediaTable).where(where)
   ])
   const storage = ctx.files
-  return { items: await withTranslations(ctx.db, storage, rows), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  return { items: await withTranslations(db(ctx), storage, rows), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
 /** The most files `findMediaTypes` reads at once; more ids are left out. */
@@ -189,7 +189,7 @@ export async function findMediaTypes(ctx: DataContext, ids: readonly string[]): 
 /** One media item. Permission: `media.read`. NOT_FOUND. */
 export async function getMedia(ctx: ServiceContext, id: string): Promise<Media> {
   assertCan(ctx.actor, 'media.read')
-  const [media] = await withTranslations(ctx.db, ctx.files, [await findRow(ctx.db, id)])
+  const [media] = await withTranslations(db(ctx), ctx.files, [await findRow(db(ctx), id)])
   return media!
 }
 
@@ -287,7 +287,8 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
   await ctx.files.put(storageKey, file.data, { contentType: mime })
   let row: MediaRow
   try {
-    row = await inTransaction(ctx, async ({ db: tx }) => {
+    row = await inTransaction(ctx, async (inTx) => {
+      const tx = db(inTx)
       // The instance's limits (decision 0004 point 15): its storage, and the database for what the team adds.
       await assertRoom(withDb(ctx, tx), 'storage', file.data.byteLength)
       await assertTeamRoom(withDb(ctx, tx), ctx.actor)
@@ -378,7 +379,8 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
       await storage.put(variant.storageKey, generated[index]!.data, { contentType: `image/${variant.format}` })
       stored.push(variant.storageKey)
     }
-    row = await inTransaction(ctx, async ({ db: tx }) => {
+    row = await inTransaction(ctx, async (inTx) => {
+      const tx = db(inTx)
       // The instance's limits (decision 0004 point 15): the original and every variant, and the database for what the team adds.
       await assertRoom(withDb(ctx, tx), 'storage', data.byteLength + variants.reduce((total, variant) => total + variant.size, 0))
       await assertTeamRoom(withDb(ctx, tx), ctx.actor)
@@ -431,7 +433,8 @@ export async function importMedia(ctx: ServiceContext, item: { id: string, filen
   if (stored.mime !== item.type) throw validation(INVALID_INPUT, `The file of "${item.filename}" is ${stored.mime}, not ${item.type}`)
   const alt = Object.entries(item.alt)
   if (alt.length) {
-    await ctx.db.transaction(async (tx) => {
+    await inTransaction(ctx, async (inTx) => {
+      const tx = db(inTx)
       for (const [locale, text] of alt) {
         if (locale === defaultLanguage) await tx.update(mediaTable).set({ alt: text }).where(eq(mediaTable.id, id))
         else if (text) await tx.insert(mediaLocales).values({ parentId: id, locale, alt: text })
@@ -468,7 +471,8 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
   }
 
   let changedLive = false
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const before = await findRow(tx, id, true)
     // Alt text has no drafts: on an image that published content uses, a change would reach the site with the next
     // rebuild, without a person publishing it. AI users may describe images that are not live yet; a person does the
@@ -518,10 +522,10 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
   })
 
   await clearContentTags(ctx, ['media'])
-  if (changedLive && (await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) {
+  if (changedLive && (await usageOf(db(ctx), row.id)).some(use => use.in.includes('published'))) {
     ctx.rebuild.request(`Media "${row.filename}" updated`, ctx.actor.id)
   }
-  const [media] = await withTranslations(ctx.db, ctx.files, [row])
+  const [media] = await withTranslations(db(ctx), ctx.files, [row])
   return media!
 }
 
@@ -537,7 +541,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
 export async function replaceMedia(ctx: ServiceContext, id: string, file: UploadedFile): Promise<Media> {
   assertCan(ctx.actor, 'media.update')
   if (!can(ctx.actor, 'media.edit')) throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
-  const row = await findRow(ctx.db, id)
+  const row = await findRow(db(ctx), id)
   const filename = sanitizeFilename(file.filename)
   const playable = sniffPlayable(file.data)
   const max = maxUploadBytes(playable ?? '')
@@ -566,7 +570,7 @@ export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<
   assertCan(ctx.actor, 'media.update')
   if (!can(ctx.actor, 'media.edit')) throw forbidden({ key: 'media.errors.aiClientsAltOnly' }, 'AI clients may only change alt text')
   const crop = parseInput(CropMediaInput, input)
-  const row = await findRow(ctx.db, id)
+  const row = await findRow(db(ctx), id)
   if (!row.mime.startsWith('image/') || row.mime === 'image/gif' || row.mime === SVG_MIME) throw validation({ key: 'media.errors.cropImagesOnly' }, 'Only photos and pictures can be cropped (not PDFs, GIFs or SVGs)')
   // The edges are rounded, not the sizes: a rectangle from a pixel edge to the image's edge always fits.
   const left = Math.floor(crop.x * row.width)
@@ -632,7 +636,8 @@ async function swapFile(
 
   let updated: MediaRow
   try {
-    updated = await ctx.db.transaction(async (tx) => {
+    updated = await inTransaction(ctx, async (inTx) => {
+      const tx = db(inTx)
       // The item as it is now, locked: deleted meanwhile is NOT_FOUND, and another replace or crop that changed its
       // file meanwhile is CONFLICT, so neither change is lost and no file is left behind.
       const current = await findRow(tx, row.id, true)
@@ -652,8 +657,8 @@ async function swapFile(
   // The old files go once the new ones are in use.
   await deleteOrRemember(ctx, [row.storageKey, ...(row.variants as MediaVariant[]).map(variant => variant.storageKey)])
   await clearContentTags(ctx, ['media'])
-  if ((await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) ctx.rebuild.request(file.rebuild, ctx.actor?.id)
-  const [media] = await withTranslations(ctx.db, storage, [updated])
+  if ((await usageOf(db(ctx), row.id)).some(use => use.in.includes('published'))) ctx.rebuild.request(file.rebuild, ctx.actor?.id)
+  const [media] = await withTranslations(db(ctx), storage, [updated])
   return media!
 }
 
@@ -666,8 +671,8 @@ async function swapFile(
  */
 export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<MediaUsage[]> {
   assertCan(ctx.actor, 'media.read')
-  const row = await findRow(ctx.db, id)
-  return usageOf(ctx.db, row.id)
+  const row = await findRow(db(ctx), id)
+  return usageOf(db(ctx), row.id)
 }
 
 /**
@@ -675,16 +680,16 @@ export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<Me
  * one that still fails counts an attempt and waits for the next run. Runs as the system.
  */
 export async function deleteOrphanedFiles(ctx: ServiceContext): Promise<{ deleted: number, failed: number }> {
-  const rows = await ctx.db.select().from(mediaOrphans).limit(500)
+  const rows = await db(ctx).select().from(mediaOrphans).limit(500)
   const storage = ctx.files
   const gone: string[] = []
   for (const row of rows) {
     try {
       await storage.delete(row.storageKey)
-      await ctx.db.delete(mediaOrphans).where(eq(mediaOrphans.storageKey, row.storageKey))
+      await db(ctx).delete(mediaOrphans).where(eq(mediaOrphans.storageKey, row.storageKey))
       gone.push(row.storageKey)
     } catch {
-      await ctx.db.update(mediaOrphans).set({ attempts: row.attempts + 1 }).where(eq(mediaOrphans.storageKey, row.storageKey))
+      await db(ctx).update(mediaOrphans).set({ attempts: row.attempts + 1 }).where(eq(mediaOrphans.storageKey, row.storageKey))
     }
   }
   // A CDN in front of the files purges their addresses (decision 0016 point 11.3): retention's trash ends here.

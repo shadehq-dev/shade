@@ -106,12 +106,12 @@ async function matchedRoute(c: Context<AppEnv>, allowed: readonly PluginAuth[], 
   if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   // Routes are the http capability: while an optional one is off, they are not there (decision 0011).
   const declared = installedPlugins().find(plugin => plugin.name === match.plugin)?.capabilities
-  if (declared?.http?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'http')) {
+  if (declared?.http?.need === 'optional' && !await capabilityActive(c.var.runtime, match.plugin, 'http')) {
     throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   }
   // Account routes are the accounts capability: while an optional one is skipped (off, or accounts' accounts off), they are
   // not there either; a required one needs accounts on before the plugin is switched on (decision 0011).
-  if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'accounts')) {
+  if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(c.var.runtime, match.plugin, 'accounts')) {
     throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   }
   return { match, auth, declared }
@@ -224,7 +224,7 @@ async function runRoute(c: Context<AppEnv>, call: RouteCall): Promise<Response> 
  * no topic. A topic that is not 1 to 200 letters, digits and :._- is the plugin's bug: an error.
  */
 async function realtimeAnswer(c: Context<AppEnv>, { match: { plugin }, request, declared, limitName }: RouteCall, topicOf: NonNullable<PluginRoute['realtime']>): Promise<Response | null> {
-  if (declared?.realtime?.need === 'optional' && !await capabilityActive(c.var.runtime.db, plugin, 'realtime')) return null
+  if (declared?.realtime?.need === 'optional' && !await capabilityActive(c.var.runtime, plugin, 'realtime')) return null
   const topic = topicOf(request)
   if (topic === null || topic === undefined) return null
   if (typeof topic !== 'string' || !REALTIME_TOPIC.test(topic)) throw new Error(`The plugin route ${limitName} gave a realtime topic that is not 1 to 200 letters, digits and :._-`)

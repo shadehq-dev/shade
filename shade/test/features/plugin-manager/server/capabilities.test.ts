@@ -58,7 +58,7 @@ describe('capability states (decision 0011)', () => {
 
   /** As the runtime does after an install, with the plugins switched on: the bridge answers only a plugin that is on. */
   async function reload() {
-    const rows = await listUntrustedPluginRows(test.db)
+    const rows = await listUntrustedPluginRows(test)
     for (const row of rows) await test.db.insert(tables.plugins).values({ name: row.name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
     setUntrustedPlugins(rows.map(row => untrustedPluginOf(row, noSandbox)))
   }
@@ -123,7 +123,7 @@ describe('capability states (decision 0011)', () => {
 
     // On: nothing more to agree to, audited, and what it gives works.
     expect(await setOptionalCapability(as(), 'readme-cards', 'content', { on: true })).toMatchObject({ name: 'content', state: 'active', reason: null })
-    expect(await capabilityActive(test.db, 'readme-cards', 'content')).toBe(true)
+    expect(await capabilityActive(test, 'readme-cards', 'content')).toBe(true)
     // Past the capability: a read model nobody serves is not there.
     await expect(sandboxCall(bridge(), 'readme-cards', 'content.read', { path: '/nobody/cards' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     const [audited] = await test.db.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'plugins.capability'), eq(tables.auditLog.targetId, 'readme-cards')))
@@ -131,7 +131,7 @@ describe('capability states (decision 0011)', () => {
     // The same version again asks nothing, and keeps it on; an update that widens it asks again.
     expect(await checkSandboxPackage(as(), { ...file, version: '1.0.1' })).toMatchObject({ asksForMore: false, consent: { capabilities: expect.arrayContaining([expect.objectContaining({ name: 'content', on: true, asksAgain: false })]) } })
     await installSandboxPackage(as(), { file: { ...file, version: '1.0.1' }, confirm: 'readme-cards' })
-    expect(await capabilityActive(test.db, 'readme-cards', 'content')).toBe(true)
+    expect(await capabilityActive(test, 'readme-cards', 'content')).toBe(true)
     const wider = readmeCards({ http: {}, kv: { ...kv, maxKeys: 50_000 }, content: { need: 'optional' } }, { version: '1.1.0' })
     expect((await checkSandboxPackage(as(), wider)).consent.capabilities.find(item => item.name === 'kv')).toMatchObject({ asksAgain: true, more: ['maxKeys 10000 → 50000'] })
     // Off again: refused again.
@@ -144,7 +144,7 @@ describe('capability states (decision 0011)', () => {
     const guests = definePlugin({ name: 'guests', version: '1.0.0', description: 'Works without accounts', capabilities: { accounts: { need: 'optional' } } })
     // Both load while accounts are off.
     await loadPlugins([members, guests], { db: test.db, migrate: false, pluginsDir: '.' })
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
     // Required: it cannot be switched on, with the reason, and what accounts gives is refused meanwhile.
     await expect(setPluginEnabled(as(), 'members', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT', message: 'members requires the accounts capability, which needs setting up first: switch accounts on' })
     expect((await capabilityStates(as(), 'members')).capabilities).toMatchObject([{ name: 'accounts', need: 'required', state: 'skipped', reason: 'unavailable', needsSetup: true }])
@@ -199,9 +199,9 @@ describe('capability states (decision 0011)', () => {
     await expect(setOptionalCapability(as(), 'readme-cards', 'process', { on: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('readme-cards requires the process capability, which needs a trusted plugin') })
     // Its routes work: in the catalog, the http capability active.
     await reload()
-    const [row] = await listUntrustedPluginRows(test.db)
+    const [row] = await listUntrustedPluginRows(test)
     expect(untrustedPluginOf(row!, noSandbox).server?.routes.map(route => `${route.method} ${route.path}`)).toEqual(['GET /card'])
-    expect(await capabilityActive(test.db, 'readme-cards', 'http')).toBe(true)
+    expect(await capabilityActive(test, 'readme-cards', 'http')).toBe(true)
     // Required, the process capability refuses the install, in one sentence.
     await expect(checkSandboxPackage(as(), readmeCards({ http: {}, kv, process: { processes: { presence: { mode: 'singleton' } } } }))).rejects.toMatchObject({
       code: 'VALIDATION',

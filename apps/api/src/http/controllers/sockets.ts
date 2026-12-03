@@ -87,8 +87,8 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   const auth = routeAuthKind(socket)
   // Sockets are the realtime capability, account ones the accounts capability too: while an optional one is skipped, not there.
   const declared = plugin.capabilities
-  if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, name, 'realtime')) throw unknown()
-  if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(runtime.db, name, 'accounts')) throw unknown()
+  if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime, name, 'realtime')) throw unknown()
+  if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(runtime, name, 'accounts')) throw unknown()
   c.set('pluginAnswer', { auth, method: 'GET', plugin: name })
 
   // Another site's page with a visitor's cookie must not open a connection (cross-site WebSocket hijacking).

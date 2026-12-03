@@ -136,11 +136,11 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   if (message.attachments?.length) throw validation({ key: 'notify.errors.attachmentsAtOnce' }, 'Attachments go only with a notification sent at once', [{ path: 'attachments', message: 'Not with a later time', key: 'notify.errors.notLater' }])
   const key = parseInput(NotificationKey, options.key)
   const values = { recipient: message.to.email, subject: message.subject, body: message.text, replyTo: message.replyTo ?? null, sendAt: options.at, status: 'scheduled' as const, sentAt: null, methods: [], error: null }
-  const [row] = await ctx.db.insert(notifications).values({ plugin, key, ...values })
+  const [row] = await db(ctx).insert(notifications).values({ plugin, key, ...values })
     .onConflictDoUpdate({ target: [notifications.plugin, notifications.key], set: values })
     .returning({ id: notifications.id })
   // Its job waits for the time, under the same key: moving the notification moves the job (decision 0007 point 8).
-  await enqueue(ctx.db, notifyQueue, { id: row!.id }, { runAt: options.at, key: jobKey(plugin, key) })
+  await enqueue(db(ctx), notifyQueue, { id: row!.id }, { runAt: options.at, key: jobKey(plugin, key) })
 }
 
 /** A notification's job key: the plugin's own key, under the plugin. */
@@ -150,9 +150,9 @@ const jobKey = (plugin: string, key: string) => `${plugin}:${key}`
 export async function cancelNotification(ctx: ServiceContext, key: string): Promise<boolean> {
   const plugin = await checked(ctx)
   const name = parseInput(NotificationKey, key)
-  const cancelled = await ctx.db.update(notifications).set({ status: 'cancelled' })
+  const cancelled = await db(ctx).update(notifications).set({ status: 'cancelled' })
     .where(and(eq(notifications.plugin, plugin), eq(notifications.key, name), eq(notifications.status, 'scheduled'))).returning({ id: notifications.id })
-  await cancelJob(ctx.db, notifyQueue, jobKey(plugin, name))
+  await cancelJob(db(ctx), notifyQueue, jobKey(plugin, name))
   return cancelled.length > 0
 }
 
@@ -163,10 +163,10 @@ export async function cancelNotification(ctx: ServiceContext, key: string): Prom
 export async function cancelNotificationsUnder(ctx: ServiceContext, key: string): Promise<number> {
   const plugin = await checked(ctx)
   const name = parseInput(NotificationKey, key)
-  const cancelled = await ctx.db.update(notifications).set({ status: 'cancelled' })
+  const cancelled = await db(ctx).update(notifications).set({ status: 'cancelled' })
     .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), or(eq(notifications.key, name), like(notifications.key, `${name.replace(/[\\%_]/g, '\\$&')}:%`))))
     .returning({ key: notifications.key })
-  for (const row of cancelled) await cancelJob(ctx.db, notifyQueue, jobKey(plugin, row.key))
+  for (const row of cancelled) await cancelJob(db(ctx), notifyQueue, jobKey(plugin, row.key))
   return cancelled.length
 }
 
@@ -186,13 +186,13 @@ const SENDING_GIVES_UP_MS = 5 * 60_000
  * deleted with its plugin). Throws when another try is still sending it, so the job tries later.
  */
 async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sent' | 'skipped' | 'failed' | null> {
-  const [row] = await ctx.db.update(notifications).set({ status: 'sending', sentAt: new Date() })
+  const [row] = await db(ctx).update(notifications).set({ status: 'sending', sentAt: new Date() })
     .where(and(eq(notifications.id, id), or(
       eq(notifications.status, 'scheduled'),
       and(eq(notifications.status, 'sending'), lt(notifications.sentAt, new Date(Date.now() - SENDING_GIVES_UP_MS)))
     ))).returning()
   if (!row) {
-    const [current] = await ctx.db.select({ status: notifications.status }).from(notifications).where(eq(notifications.id, id))
+    const [current] = await db(ctx).select({ status: notifications.status }).from(notifications).where(eq(notifications.id, id))
     if (current?.status === 'sending') throw new StillSending(`Notification ${id} is still being sent`)
     return null
   }
@@ -213,14 +213,14 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
   } catch (error) {
     const skipped = error instanceof Skipped
     if (!skipped && !(error instanceof ShadeError)) {
-      await ctx.db.update(notifications).set({ status: 'scheduled', sentAt: null }).where(claimed)
+      await db(ctx).update(notifications).set({ status: 'scheduled', sentAt: null }).where(claimed)
       throw error
     }
-    await ctx.db.update(notifications).set({ status: skipped ? 'skipped' : 'failed', sentAt: null, error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' }).where(claimed)
+    await db(ctx).update(notifications).set({ status: skipped ? 'skipped' : 'failed', sentAt: null, error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' }).where(claimed)
     return skipped ? 'skipped' : 'failed'
   }
   // A fallback, or a chosen notification method that refused while another sent, stays written on it.
-  await ctx.db.update(notifications).set({ status: 'sent', sentAt: now, methods: went.methods, error: went.note }).where(claimed)
+  await db(ctx).update(notifications).set({ status: 'sent', sentAt: now, methods: went.methods, error: went.note }).where(claimed)
   return 'sent'
 }
 
@@ -241,7 +241,7 @@ export const notifyQueue = defineQueue<{ id: string }>({
     await deliver(ctx, id, new Date())
   },
   giveUp: async (ctx, { id }, error) => {
-    await ctx.db.update(notifications).set({ status: 'failed', sentAt: null, error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' })
+    await db(ctx).update(notifications).set({ status: 'failed', sentAt: null, error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' })
       .where(and(eq(notifications.id, id), inArray(notifications.status, ['scheduled', 'sending'])))
   }
 })
@@ -259,7 +259,7 @@ class StillSending extends Error {}
  */
 export async function sendDueNotifications(ctx: ServiceContext, now = new Date()): Promise<{ sent: number, skipped: number, failed: number }> {
   assertCan(ctx.actor, 'settings.update')
-  const due = await ctx.db.select({ id: notifications.id, plugin: notifications.plugin, key: notifications.key }).from(notifications)
+  const due = await db(ctx).select({ id: notifications.id, plugin: notifications.plugin, key: notifications.key }).from(notifications)
     .where(and(eq(notifications.status, 'scheduled'), lte(notifications.sendAt, now))).orderBy(notifications.sendAt).limit(BATCH)
   const result = { sent: 0, skipped: 0, failed: 0 }
   for (const row of due) {
@@ -269,7 +269,7 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
     })
     if (!outcome) continue
     result[outcome]++
-    await cancelJob(ctx.db, notifyQueue, jobKey(row.plugin, row.key))
+    await cancelJob(db(ctx), notifyQueue, jobKey(row.plugin, row.key))
   }
   return result
 }

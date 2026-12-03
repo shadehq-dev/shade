@@ -301,8 +301,8 @@ ${list(found)}`).toEqual([])
 
   // Decision 0019 point 8.1: a module's front door takes the caller's context, and the module runs its statements as itself.
   describe('the module handle rule', () => {
-    const UNSCOPED_PIN = 83
-    const DEEP_HANDLE_PIN = 14
+    const UNSCOPED_PIN = 4
+    const DEEP_HANDLE_PIN = 0
 
     it('exports no front-door function that takes a database handle first', () => {
       const found = handleExports(graph, fileReader(SHADE_ROOT)).map(each => `${each.door}: ${each.name}(${each.first}) ← ${each.declaredIn}`)
@@ -365,6 +365,8 @@ ${list(found)}`).toEqual([])
       expect(uses('features/a/server/x.ts', 'await db(ctx).select()\nawait f({ db: tx }, ctx)').handles).toEqual([])
       expect(uses('features/a/server/x.ts', 'await check(pluginDb(context.db, plugin))').handles).toEqual(['features/a/server/x.ts:1'])
       expect(uses('features/a/server/x.ts', 'const tables = Object.values(plugin.db?.tables ?? {})\nconst more = plugin.db.tables').handles).toEqual([])
+      expect(uses('features/a/server/x.ts', 'if (!plugin.db?.collectionTables) return\nregister(plugin.db.collectionTables)').handles).toEqual([])
+      expect(uses('features/a/server/x.ts', 'const rows = plugin.db.select()\nconst tables = plugin.db?.tablesOf').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
     })
 
     it('lets a handle through to pluginDb only when that is kernel/context.ts\'s', () => {

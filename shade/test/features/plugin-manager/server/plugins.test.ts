@@ -49,7 +49,7 @@ describe('plugin switch and settings', () => {
   beforeEach(async () => {
     rebuilds = []
     await test.db.delete(tables.plugins)
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
   })
   afterEach(() => setPluginSwitch([], []))
 
@@ -156,7 +156,7 @@ describe('plugin switch and settings', () => {
 
     // The switch row says billing is off (another process, a hand-edited row): shop is off too, whatever its own row says.
     await test.db.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'billing'))
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
     expect(isPluginOn('billing')).toBe(false)
     expect(isPluginOn('shop')).toBe(false)
     // The admin's switch says so too.

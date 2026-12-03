@@ -9,7 +9,7 @@ import { ENTRY_POINTS, FRONT_DOORS, KERNEL, PLUGIN_SCOPERS } from './map.ts'
  * `server/data.ts`, which is `moduleData(<its module>)`. So, in a module's code:
  * - no `.db` is read off a context or anything else (`ctx.db`, `const { db } = ctx`) but to hand it straight to
  *   `pluginDb(…)` imported from `kernel/context.ts`, which scopes it to a plugin, or to read a plugin's declared
- *   tables (`plugin.db?.tables`): the files that still do are listed in UNSCOPED_FILES (scripts/architecture/map.ts),
+ *   tables (`plugin.db?.tables`, `plugin.db?.collectionTables`): the files that still do are listed in UNSCOPED_FILES (scripts/architecture/map.ts),
  *   which only shrinks;
  * - no other part's `server/data.ts` is imported: another module's accessor would run the statements as that module;
  * - `moduleData(` is called only in the part's own `server/data.ts`, with its module's name written out, and only that
@@ -163,12 +163,15 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
   return { handles, crossed }
 }
 
+/** The fields of a plugin definition's `db` section: the tables it declares, which no handle has. */
+const DECLARED_TABLES = new Set(['tables', 'collectionTables'])
+
 /**
- * Whether `node` (a `.db`) is a plugin's definition's `db` section read for its tables (`plugin.db?.tables`): what the
- * plugin declares, never a handle (a handle has no `tables`).
+ * Whether `node` (a `.db`) is a plugin's definition's `db` section read for its tables (`plugin.db?.tables`,
+ * `plugin.db.collectionTables`): what the plugin declares, never a handle.
  */
 const declaredTables = (node: ts.PropertyAccessExpression): boolean => ts.isPropertyAccessExpression(node.parent)
-  && node.parent.expression === node && node.parent.name.text === 'tables'
+  && node.parent.expression === node && DECLARED_TABLES.has(node.parent.name.text)
 
 /** The value names an import or export statement brings in or sends on (`*` for a whole module), types left out. */
 function valueNames(node: ts.ImportDeclaration | ts.ExportDeclaration): string[] {

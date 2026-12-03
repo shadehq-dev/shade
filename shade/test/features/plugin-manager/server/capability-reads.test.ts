@@ -70,7 +70,7 @@ describe('what a capability check reads (decision 0019 point 8.3)', () => {
     const ctx = own()
     expect(await statements(() => pluginFetch(ctx, 'https://api.example.test/a').then(answer => answer.text()))).toHaveLength(1)
     expect(await statements(() => pluginFetch(ctx, 'https://api.example.test/b').then(answer => answer.text()))).toHaveLength(0)
-    expect(await outboundLimitOf(test.db, 'shop')).toBe(30)
+    expect(await outboundLimitOf(test, 'shop')).toBe(30)
   })
 
   it('refuses a capability switched off on the next request, and at once in the request that switched it', async () => {

@@ -67,7 +67,7 @@ export function pluginConnections(ctx: ServiceContext, options: PluginConnection
     ...networkSeams(),
     authorize,
     // Each attempt, the first and every reconnect, counts against the plugin's limit for the host (decision 0011 point 13).
-    onAttempt: async url => countOutboundCall(`plugin:${plugin}`, url, await outboundLimitOf(ctx.db, plugin)),
+    onAttempt: async url => countOutboundCall(`plugin:${plugin}`, url, await outboundLimitOf(ctx, plugin)),
     ...(options.limiter ? { limiter: options.limiter } : {}),
     ...(options.onChange ? { onChange: options.onChange } : {}),
     ...(options.timings ? { timings: options.timings } : {}),

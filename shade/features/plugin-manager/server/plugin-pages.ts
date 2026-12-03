@@ -9,7 +9,8 @@ import { buildEntrySchema } from '../../entries/shared/index.ts'
 import { adminPageKey, SaveUntrustedPluginPageInput, type SandboxAdminPage, type UntrustedPluginPage, type UntrustedPluginPageLink } from '../shared/untrusted.ts'
 import { readAdminKvValue, writeAdminKvValue } from '../../kv/server/index.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * Admin pages of untrusted plugins (decision 0011): forms described with fields in the sandbox package, rendered
@@ -28,7 +29,7 @@ const schemaOf = (page: SandboxAdminPage) =>
   buildEntrySchema({ fields: page.fields }, 'publish')
 
 async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<SandboxAdminPage> {
-  const [row] = await ctx.db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
+  const [row] = await db(ctx).select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
   const page = row?.manifest.adminPages?.find(candidate => candidate.slug === slug)
   if (!page) throw notFound({ key: 'pluginManager.errors.pageNotFound' }, 'Page not found')
   return page
@@ -37,7 +38,7 @@ async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promis
 /** The admin pages of untrusted plugins that are on, for the sidebar. Permission: `plugins.manage`. */
 export async function listUntrustedPluginPages(ctx: ServiceContext): Promise<UntrustedPluginPageLink[]> {
   assertCan(ctx.actor, 'plugins.manage')
-  const rows = await ctx.db.select({ name: untrustedPlugins.name, manifest: untrustedPlugins.manifest }).from(untrustedPlugins).orderBy(asc(untrustedPlugins.name))
+  const rows = await db(ctx).select({ name: untrustedPlugins.name, manifest: untrustedPlugins.manifest }).from(untrustedPlugins).orderBy(asc(untrustedPlugins.name))
   return rows.filter(row => isPluginOn(row.name)).flatMap(row => (row.manifest.adminPages ?? []).map(page => linkOf(row.name, page)))
 }
 
@@ -63,7 +64,8 @@ export async function saveUntrustedPluginPage(ctx: ServiceContext, plugin: strin
   const parsed = schemaOf(page).safeParse(known)
   if (!parsed.success) throw fromZodError(parsed.error, 'Check the fields', { key: 'pluginManager.errors.checkFields' })
   const value = parsed.data as Record<string, unknown>
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // An admin's save, not the plugin's: kept as a plain value of its own, whatever the key held, never expiring.
     await writeAdminKvValue(withDb(ctx, tx), plugin, adminPageKey(slug), value, baseUpdatedAt)
     await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.page', targetType: 'plugin', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })

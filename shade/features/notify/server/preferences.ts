@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import * as z from 'zod'
-import { requestAccountOf, type ServiceContext } from '../../../kernel/context.ts'
+import { requestAccountOf, type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, parseInput } from '../../../kernel/errors.ts'
 import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
@@ -8,7 +8,7 @@ import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { registerAccountData } from '../../privacy/server/index.ts'
 import { METHOD_NAME, isMethodReady, notificationMethod } from './methods.ts'
 import { notificationMethodChoices } from './preferences.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * A person's own choice of notification methods (decision 0002 point 9.6), kept with their account account. Choosing a notification method
@@ -58,12 +58,12 @@ export async function chosenMethodsOf(db: DbOrTx, accountIds: readonly string[])
  */
 export async function notifyChoices(ctx: ServiceContext, by: { id: string } | null | undefined): Promise<NotificationMethodChoice[]> {
   const { declared, account } = await ownChoice(ctx, by)
-  const chosen = await chosenMethodsOf(ctx.db, [account])
+  const chosen = await chosenMethodsOf(db(ctx), [account])
   const offered = declared.filter(name => notificationMethod(name))
   return Promise.all(offered.map(async name => ({
     name,
     chosen: chosen.length ? chosen.includes(name) : name === 'email',
-    ready: await isMethodReady(ctx.db, name)
+    ready: await isMethodReady(db(ctx), name)
   })))
 }
 
@@ -78,7 +78,8 @@ export async function chooseNotificationMethods(ctx: ServiceContext, by: { id: s
   const offered = declared.filter(name => notificationMethod(name))
   const unknown = wanted.filter(name => !offered.includes(name))
   if (unknown.length) throw forbidden({ key: 'notify.errors.notOffered', params: { methods: unknown.join(', ') } }, `Not a notification method this plugin offers: ${unknown.join(', ')}`)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const dropped = offered.filter(name => !wanted.includes(name))
     if (dropped.length) await tx.delete(notificationMethodChoices).where(and(eq(notificationMethodChoices.accountId, account), inArray(notificationMethodChoices.method, dropped)))
     if (wanted.length) await tx.insert(notificationMethodChoices).values(wanted.map(method => ({ accountId: account, method }))).onConflictDoNothing()

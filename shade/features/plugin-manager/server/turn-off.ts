@@ -24,6 +24,7 @@ import { pluginOwnedRows, pluginSettingsWithoutSecrets } from './export-data.ts'
 import { pluginBackups, plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 import { log } from '../../../kernel/log.ts'
+import { db } from './data.ts'
 
 /*
  * Turning a plugin off is a guided flow (decision 0011): the impact report, the plugin's guards, an optional export. Nothing is deleted, so nothing is typed. Uninstall is the only destructive step, and asks for the plugin's name typed:
@@ -55,7 +56,7 @@ async function itemPagePaths(ctx: ServiceContext, plugin: ShadePlugin): Promise<
   for (const collection of plugin.collections ?? []) {
     if (!getCollection(collection.slug)?.itemPages) continue
     const main = resolveModel(collection.slug).main.table
-    for (const row of await ctx.db.select({ id: sql<string>`id` }).from(main)) ids.add(String(row.id))
+    for (const row of await db(ctx).select({ id: sql<string>`id` }).from(main)) ids.add(String(row.id))
   }
   if (!ids.size) return []
   // Read as the system: the site's addresses are public, whoever asks.
@@ -83,9 +84,9 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
   const [rows, data, items, guards, itemPages] = await Promise.all([
-    ctx.db.select().from(pluginsTable),
-    tableCounts(ctx.db, plugin),
-    itemCounts(ctx.db, plugin),
+    db(ctx).select().from(pluginsTable),
+    tableCounts(db(ctx), plugin),
+    itemCounts(db(ctx), plugin),
     guardsOf(ctx, plugin),
     itemPagePaths(ctx, plugin)
   ])
@@ -172,7 +173,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
   const tablesData: Record<string, unknown[]> = {}
   let rows = 0
   for (const table of Object.values(plugin.db?.tables ?? {})) {
-    const all = await ctx.db.select().from(table)
+    const all = await db(ctx).select().from(table)
     tablesData[getTableName(table)] = all
     rows += all.length
   }
@@ -229,7 +230,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   if (confirm !== name) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
   const done = await inTransaction(ctx, async (txCtx) => {
-    const tx = txCtx.db
+    const tx = db(txCtx)
     await advisoryLock(tx, 'plugins')
     const rows = await tx.select().from(pluginsTable)
     const row = rows.find(candidate => candidate.name === name)
@@ -282,7 +283,7 @@ function summaryOf(row: typeof pluginBackups.$inferSelect): PluginBackupSummary 
 /** Backups made by uninstalls, newest first. Permission: `plugins.manage`. */
 export async function listPluginBackups(ctx: ServiceContext): Promise<PluginBackupSummary[]> {
   assertCan(ctx.actor, 'plugins.manage')
-  const rows = await ctx.db.select().from(pluginBackups).orderBy(desc(pluginBackups.createdAt))
+  const rows = await db(ctx).select().from(pluginBackups).orderBy(desc(pluginBackups.createdAt))
   return rows.map(summaryOf)
 }
 
@@ -290,7 +291,7 @@ export async function listPluginBackups(ctx: ServiceContext): Promise<PluginBack
 export async function getPluginBackup(ctx: ServiceContext, id: string): Promise<Record<string, unknown>> {
   assertCan(ctx.actor, 'plugins.manage')
   const key = normalizeUuid(id)
-  const [row] = key ? await ctx.db.select().from(pluginBackups).where(eq(pluginBackups.id, key)) : []
+  const [row] = key ? await db(ctx).select().from(pluginBackups).where(eq(pluginBackups.id, key)) : []
   if (!row) throw notFound({ key: 'pluginManager.errors.backupNotFound' }, 'Backup not found')
   await recordAuditAlone(ctx, ctx, { action: 'plugins.backup.download', targetType: 'plugin', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
   return row.data
@@ -300,7 +301,8 @@ export async function getPluginBackup(ctx: ServiceContext, id: string): Promise<
 export async function deletePluginBackup(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const key = normalizeUuid(id)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = key ? await tx.delete(pluginBackups).where(eq(pluginBackups.id, key)).returning() : []
     if (!row) throw notFound({ key: 'pluginManager.errors.backupNotFound' }, 'Backup not found')
     await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
@@ -317,12 +319,12 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
   assertCan(ctx.actor, 'plugins.manage')
   const { enabled } = parseInput(SetPluginEnabledInput, input)
   // NOT_FOUND for names outside the catalog, before anything changes.
-  await pluginInfo(ctx.db, name)
+  await pluginInfo(db(ctx), name)
   // Switching an untrusted plugin on again clears why the sandbox stopped it (decision 0011).
   if (enabled) {
     await switchPlugin(ctx, name, true, undefined, async (tx) => {
       await tx.update(untrustedPlugins).set({ stoppedReason: null }).where(and(eq(untrustedPlugins.name, name), isNotNull(untrustedPlugins.stoppedReason)))
     })
   } else await turnOffPlugin(ctx, name, {})
-  return pluginInfo(ctx.db, name)
+  return pluginInfo(db(ctx), name)
 }

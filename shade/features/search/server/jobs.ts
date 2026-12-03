@@ -7,6 +7,7 @@ import { listCollections } from '../../entries/shared/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../../kernel/queue/queue.ts'
 import { indexEntry, needsRebuild, rebuildPage, siteLanguages } from './indexer.ts'
+import { db } from './data.ts'
 
 /*
  * What keeps the index current (decision 0008 point 12.4). A save, publish, unpublish or delete of an entry is an event
@@ -46,7 +47,7 @@ export const rebuildQueue = defineQueue<RebuildJob>({
   ...SETTINGS,
   handle: async (ctx, { collection, after, startedAt }) => {
     const next = await rebuildPage(ctx, collection, after)
-    if (next !== null) await enqueue(ctx.db, rebuildQueue, { collection, after: next, ...(startedAt ? { startedAt } : {}) }, { key: `rebuild:${collection}` })
+    if (next !== null) await enqueue(db(ctx), rebuildQueue, { collection, after: next, ...(startedAt ? { startedAt } : {}) }, { key: `rebuild:${collection}` })
   },
   giveUp: (ctx, { collection }, error) => failure(ctx, `The search could not build the index of ${collection}`, error)
 })
@@ -56,8 +57,8 @@ export const rebuildQueue = defineQueue<RebuildJob>({
  * The collections queued.
  */
 export async function queueRebuilds(ctx: ServiceContext): Promise<string[]> {
-  const languages = await siteLanguages(ctx.db)
-  const queued = await queueBuilds(ctx.db, async model => needsRebuild(ctx.db, model, languages))
+  const languages = await siteLanguages(db(ctx))
+  const queued = await queueBuilds(db(ctx), async model => needsRebuild(db(ctx), model, languages))
   if (queued.length) announceJobs(ctx)
   return queued
 }

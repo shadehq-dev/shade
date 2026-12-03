@@ -172,14 +172,14 @@ describe('uploaded plugins', () => {
 
   /** What the API does after a change: the untrusted plugins join the catalog. */
   async function reload() {
-    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
-    await refreshPluginSwitch(test.db)
+    setUntrustedPlugins((await listUntrustedPluginRows(test)).map(row => untrustedPluginOf(row, noSandbox)))
+    await refreshPluginSwitch(test)
   }
 
   /** Switched on, settings or not: the bridge answers only a plugin that is on (decision 0011). */
   async function switchOn(name = 'weather') {
     await test.db.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
   }
 
   it('refuses uploads until an admin allows them', async () => {
@@ -209,9 +209,9 @@ describe('uploaded plugins', () => {
   it('installs after the typed consent, switched off, in the catalog', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await expect(installSandboxPackage(as(), { file: file(), confirm: 'wether' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    const before = await untrustedPluginsVersion(test.db)
+    const before = await untrustedPluginsVersion(test)
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
-    expect(await untrustedPluginsVersion(test.db)).not.toBe(before)
+    expect(await untrustedPluginsVersion(test)).not.toBe(before)
     await reload()
 
     expect(isUntrustedPlugin('weather')).toBe(true)
@@ -261,7 +261,7 @@ describe('uploaded plugins', () => {
     expect(await listUntrustedPluginPages(as())).toEqual([])
     await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
     await setPluginEnabled(as(), 'weather', { enabled: true })
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
     expect(await listUntrustedPluginPages(as())).toEqual([{ plugin: 'weather', slug: 'stations', title: { en: 'Weather stations', nl: 'Weerstations' }, icon: 'i-lucide-map-pin' }])
 
     expect(await getUntrustedPluginPage(as(), 'weather', 'stations')).toMatchObject({ values: {}, fields: [{ name: 'station' }, { name: 'refreshMinutes' }] })
@@ -321,10 +321,10 @@ describe('uploaded plugins', () => {
     await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
     await setPluginEnabled(as(), 'weather', { enabled: true })
 
-    const before = await untrustedPluginsVersion(test.db)
+    const before = await untrustedPluginsVersion(test)
     await stopUntrustedPlugin(as(), 'weather', 'it used 90% CPU for a minute (the limit is 50%)')
     // Other processes see the change and reload.
-    expect(await untrustedPluginsVersion(test.db)).not.toBe(before)
+    expect(await untrustedPluginsVersion(test)).not.toBe(before)
     await reload()
     expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')).toMatchObject({
       enabled: false,
@@ -354,7 +354,7 @@ describe('uploaded plugins', () => {
     const more = await checkSandboxPackage(as(), file({ version: '2.0.0', capabilities: declared({ content: {} }) }))
     expect(more).toMatchObject({ asksForMore: true, capabilities: ['content:read', 'kv', 'network:request'] })
     await installSandboxPackage(as(), { file: file({ version: '2.0.0', capabilities: declared({ content: {} }) }), confirm: 'weather' })
-    const [row] = await listUntrustedPluginRows(test.db)
+    const [row] = await listUntrustedPluginRows(test)
     expect(row).toMatchObject({ version: '2.0.0' })
   })
 
@@ -566,8 +566,8 @@ describe('uploaded plugins', () => {
     await installSandboxPackage(as(), { file: v2(['media.file.deleted', 'entries.entry.published']), confirm: 'weather' })
     const heard: { name: string, payload: unknown }[] = []
     const sandbox = { ...noSandbox, event: async (_plugin: string, name: string, payload: unknown) => void heard.push({ name, payload }) }
-    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, sandbox)))
-    await refreshPluginSwitch(test.db)
+    setUntrustedPlugins((await listUntrustedPluginRows(test)).map(row => untrustedPluginOf(row, sandbox)))
+    await refreshPluginSwitch(test)
     await switchOn()
     await test.db.delete(tables.queueOutbox)
     // A deleted file's event, from a context whose files say the file's address.
@@ -612,7 +612,7 @@ describe('uploaded plugins', () => {
     // In the catalog with its schedule, as a trusted plugin's; each run is a call into its sandbox.
     const asked: string[] = []
     const sandbox = { ...noSandbox, schedule: async (plugin: string, name: string) => void asked.push(`${plugin} ${name}`) }
-    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, sandbox)))
+    setUntrustedPlugins((await listUntrustedPluginRows(test)).map(row => untrustedPluginOf(row, sandbox)))
     await switchOn()
     const plugin = installedPlugins().find(candidate => candidate.name === 'weather')!
     await plugin.schedules![0]!.run(as(), new AbortController().signal)
@@ -631,7 +631,7 @@ describe('uploaded plugins', () => {
     await installSandboxPackage(as(), { file: optional, confirm: 'weather' })
     const asked: string[] = []
     const sandbox = { ...noSandbox, schedule: async (plugin: string, name: string) => void asked.push(`${plugin} ${name}`) }
-    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, sandbox)))
+    setUntrustedPlugins((await listUntrustedPluginRows(test)).map(row => untrustedPluginOf(row, sandbox)))
     await switchOn()
     const run = installedPlugins().find(candidate => candidate.name === 'weather')!.schedules![0]!.run
     // Off unless the admin switched it on at install.

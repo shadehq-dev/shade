@@ -203,9 +203,9 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
       if (closedWith !== null) return
       const declared = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities
       if (!isPluginOn(plugin) || !isModuleOn('realtime')) return end(SOCKET_CLOSE.off)
-      if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'realtime')) return end(SOCKET_CLOSE.off)
+      if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime, plugin, 'realtime')) return end(SOCKET_CLOSE.off)
       if (!account) return
-      if (declared?.accounts?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'accounts')) return end(SOCKET_CLOSE.off)
+      if (declared?.accounts?.need === 'optional' && !await capabilityActive(runtime, plugin, 'accounts')) return end(SOCKET_CLOSE.off)
       if (!await isAccountsOn(runtime)) return end(SOCKET_CLOSE.notAllowed)
       const session = await resolveAccountSession(await runtime.accountAuth, admission.headers)
       if (session.account?.id !== account.id) return end(SOCKET_CLOSE.notAllowed)

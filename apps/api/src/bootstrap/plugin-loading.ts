@@ -65,7 +65,7 @@ export async function loadInstalledAndDevPlugins(
     log.warn(warning)
     await reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(message) })
   }
-  const { packages, skipped, trust } = await pluginPackagesForStart(db, config.trustedPluginKeys, { approvalsOn: config.pluginApprovals })
+  const { packages, skipped, trust } = await pluginPackagesForStart({ db }, config.trustedPluginKeys, { approvalsOn: config.pluginApprovals })
   for (const { name, detail } of skipped) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)
   registerPluginModules([config.PLUGIN_PACKAGES_DIR])
   const unpacked = unpackPluginPackages(packages, config.PLUGIN_PACKAGES_DIR)
