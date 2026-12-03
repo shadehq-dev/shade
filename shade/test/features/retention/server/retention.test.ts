@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm'
+import { pgTable, text } from 'drizzle-orm/pg-core'
 // Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
 import '../../../../features/email/server/kept-data.ts'
 import '../../../../features/team/server/kept-data.ts'
@@ -14,10 +15,14 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { getRetention, previewPurge, purgeExpired, registerRetention, updateRetention } from '../../../../features/retention/server/retention.ts'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import entryProbe from '../../../testing/fixtures/plugins/entry-probe/plugin.ts'
 import { entryProbePostsVersions } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { createEntry, listEntryVersions, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { contextBeforeQuery } from '../../../testing/interleave.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
+
+/** A table of the fixture's own for the concurrency pass, made by the test: where it keeps the versions it waits for. */
+const entryProbeKept = pgTable('entry_probe_kept', { versionId: text('version_id').notNull() })
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = new Date('2026-10-12T10:00:00Z')
@@ -145,7 +150,7 @@ describe('retention', () => {
 
   it('keeps the old versions a plugin waits to publish (its keptVersions, E4 point 2)', async () => {
     let waited = ''
-    await loadEntryProbe(test, { extend: { keptVersions: (_db, collection) => sql`select lower(${waited}::text) where ${collection}::text = ${POSTS}` } })
+    await loadEntryProbe(test, { extend: { keptVersions: { tables: [], versions: (_db, collection) => sql`select lower(${waited}::text) where ${collection}::text = ${POSTS}` } } })
     try {
       const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan-kept', date: '2026-01-01' } })
       waited = entry.meta.latestVersionId!.toUpperCase()
@@ -160,8 +165,10 @@ describe('retention', () => {
   })
 
   it('keeps an old version a plugin took while the purge ran (concurrency pass)', async () => {
-    // The plugin keeps its versions in a table of its own (here the plugin's kv): its query runs inside the purge's DELETE.
-    await loadEntryProbe(test, { extend: { keptVersions: (_db, collection) => sql`select lower(${tables.pluginKvData.value} #>> '{}') from ${tables.pluginKvData} where ${tables.pluginKvData.plugin} = 'entry-probe' and ${collection}::text = ${POSTS}` } })
+    // The plugin keeps its versions in a table of its own, named in its keptVersions: its query runs inside the purge's
+    // DELETE, as content, which row-level security lets read that table.
+    await test.owner.execute(sql`create table if not exists entry_probe_kept (version_id text not null)`)
+    await loadEntryProbe(test, { extend: { db: { migrationsFolder: 'migrations', collectionTables: entryProbe.db!.collectionTables, tables: { kept: entryProbeKept } }, keptVersions: { tables: [entryProbeKept], versions: (_db, collection) => sql`select lower(${entryProbeKept.versionId}) from ${entryProbeKept} where ${collection}::text = ${POSTS}` } } })
     try {
       const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan-race', date: '2026-01-01' } })
       const kept = entry.meta.latestVersionId!
@@ -169,17 +176,18 @@ describe('retention', () => {
       // Before the purge deletes, the plugin keeps the version and the entry is saved again: it is no longer the latest.
       let latest = ''
       const meanwhile = async () => {
-        await test.owner.insert(tables.pluginKvData).values({ plugin: 'entry-probe', key: 'kept', value: kept })
+        await test.owner.insert(entryProbeKept).values({ versionId: kept })
         latest = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 2' }, baseVersionId: kept })).meta.latestVersionId!
       }
       const purging = contextBeforeQuery(ctx('admin', 'retention.purge'), 'delete', entryProbePostsVersions, meanwhile)
       await purgeExpired(purging, NOW)
       expect((await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()).toEqual([kept, latest].sort())
       // Not kept any more: the next purge takes it, so the other tests find the old versions as they left them.
-      await test.owner.delete(tables.pluginKvData)
+      await test.owner.delete(entryProbeKept)
       await purgeExpired(ctx('admin', 'retention.purge'), NOW)
     } finally {
       resetEntryProbe()
+      await test.owner.execute(sql`drop table if exists entry_probe_kept`)
     }
   })
 

@@ -152,6 +152,36 @@ describe('row-level security', () => {
     }
   })
 
+  // The versions' purge runs a plugin's keptVersions query as content inside its DELETE: content reads the tables the
+  // part names, for select, and none of a plugin without it.
+  it('lets content read the tables a plugin names in its keptVersions, and refuses them without the declaration', async () => {
+    const kept = pgTable('rls_kept_versions', { id: uuid('id').primaryKey() })
+    const other = pgTable('rls_kept_other', { id: uuid('id').primaryKey() })
+    const plugin = (declares: boolean) => ({
+      name: 'rls-kept',
+      db: { tables: { kept, other } },
+      ...(declares ? { keptVersions: { tables: [kept], versions: () => sql`select null::text` } } : {})
+    }) as unknown as AnyPlugin
+    const declaring = pluginRowTables(plugin(true))
+    expect(declaring.find(row => row.table === 'rls_kept_versions')!.opened).toContainEqual(expect.objectContaining({ to: 'content', verbs: ['select'] }))
+    expect(declaring.find(row => row.table === 'rls_kept_other')!.opened.map(opening => opening.to)).toEqual(['plugins'])
+    expect(pluginRowTables(plugin(false)).find(row => row.table === 'rls_kept_versions')!.opened.map(opening => opening.to)).toEqual(['plugins'])
+    await test.owner.execute(sql`create table rls_kept_versions (id uuid primary key); create table rls_kept_other (id uuid primary key)`)
+    await test.owner.execute(sql`insert into rls_kept_versions values (gen_random_uuid()); insert into rls_kept_other values (gen_random_uuid())`)
+    const seen = async (table: string) => (await scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }).execute<{ count: number }>(sql`select count(*)::int as count from ${sql.identifier(table)}`))[0]!.count
+    try {
+      await applyRowSecurity(test.owner, [...registeredCoreTables(), ...declaring])
+      expect(await seen('rls_kept_versions')).toBe(1)
+      expect(await seen('rls_kept_other')).toBe(0)
+      expect(await scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }).execute(sql`delete from rls_kept_versions returning id`)).toHaveLength(0)
+      await applyRowSecurity(test.owner, [...registeredCoreTables(), ...pluginRowTables(plugin(false))])
+      expect(await seen('rls_kept_versions')).toBe(0)
+    } finally {
+      await test.owner.execute(sql`drop table if exists rls_kept_versions; drop table if exists rls_kept_other`)
+      await applyRowSecurity(test.owner, registeredCoreTables())
+    }
+  })
+
   it('gives every table core exports an owner, and refuses a part that opens a table not its own', () => {
     const tables = coreRowTables()
     expect(new Set(tables.map(row => row.table)).size).toBe(tables.length)

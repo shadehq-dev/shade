@@ -1,5 +1,5 @@
 import { pluginCallback } from '../../../kernel/context.ts'
-import { sql, type SQLWrapper } from 'drizzle-orm'
+import { sql, type SQLWrapper, type Table } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import { db } from './data.ts'
@@ -19,6 +19,15 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
  * `lockLatestVersion` in the transaction that keeps it.
  */
 export type KeptVersions = (db: DbOrTx, collection: string, entryId?: string) => SQLWrapper
+
+/**
+ * A plugin's manifest part `keptVersions`: the query, and the plugin's own tables it reads. The purge runs the query as
+ * content inside its DELETE, so row-level security opens these tables, and only these, to content for select.
+ */
+export interface KeptVersionsPart {
+  readonly tables: readonly Table[]
+  readonly versions: KeptVersions
+}
 
 /** By owner: the plugin's name. */
 const owners = createRegistry<KeptVersions>('kept versions of')
