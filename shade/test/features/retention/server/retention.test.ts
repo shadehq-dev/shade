@@ -145,7 +145,7 @@ describe('retention', () => {
 
   it('keeps the old versions a plugin waits to publish (its keptVersions, E4 point 2)', async () => {
     let waited = ''
-    await loadEntryProbe(test.db, { extend: { keptVersions: (_db, collection) => sql`select lower(${waited}::text) where ${collection}::text = ${POSTS}` } })
+    await loadEntryProbe(test, { extend: { keptVersions: (_db, collection) => sql`select lower(${waited}::text) where ${collection}::text = ${POSTS}` } })
     try {
       const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan-kept', date: '2026-01-01' } })
       waited = entry.meta.latestVersionId!.toUpperCase()
@@ -161,7 +161,7 @@ describe('retention', () => {
 
   it('keeps an old version a plugin took while the purge ran (concurrency pass)', async () => {
     // The plugin keeps its versions in a table of its own (here the plugin's kv): its query runs inside the purge's DELETE.
-    await loadEntryProbe(test.db, { extend: { keptVersions: (_db, collection) => sql`select lower(${tables.pluginKvData.value} #>> '{}') from ${tables.pluginKvData} where ${tables.pluginKvData.plugin} = 'entry-probe' and ${collection}::text = ${POSTS}` } })
+    await loadEntryProbe(test, { extend: { keptVersions: (_db, collection) => sql`select lower(${tables.pluginKvData.value} #>> '{}') from ${tables.pluginKvData} where ${tables.pluginKvData.plugin} = 'entry-probe' and ${collection}::text = ${POSTS}` } })
     try {
       const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan-race', date: '2026-01-01' } })
       const kept = entry.meta.latestVersionId!
@@ -184,7 +184,7 @@ describe('retention', () => {
   })
 
   it('thins out old versions, never the latest or the published one, in the collections of plugins too (decision 19)', async () => {
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     try {
       const entry = await createEntry(ctx(), POSTS, { data: { title: 'Nieuws', slug: 'nieuws', date: '2026-01-01' } })
       const second = await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Nieuws 2' }, baseVersionId: entry.meta.latestVersionId })

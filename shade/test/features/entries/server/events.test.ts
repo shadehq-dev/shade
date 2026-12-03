@@ -33,7 +33,7 @@ describe('entry events (decision 0014)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     root = await mkdtemp(path.join(tmpdir(), 'shade-entry-events-'))
   })
   afterEach(async () => {

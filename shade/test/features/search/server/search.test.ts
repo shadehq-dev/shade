@@ -29,7 +29,7 @@ describe('search (decision 0008 point 12)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     setModuleSwitch([])
   })
   afterEach(async () => {
@@ -211,7 +211,7 @@ describe('search (decision 0008 point 12)', () => {
   it('never indexes a field the public API hides, for the site', async () => {
     // The excerpt is not among the public fields.
     const narrow = { ...probePosts, publicApi: { fields: ['title', 'slug', 'body'] } }
-    await loadEntryProbe(test.db, { collections: [narrow], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? narrow : collection)) } })
+    await loadEntryProbe(test, { collections: [narrow], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? narrow : collection)) } })
     const entry = await post('Open', { excerpt: 'interne notitie', body: doc('openbare tekst') })
     await publish(entry.id)
     await indexEntry(admin(), POSTS, entry.id)

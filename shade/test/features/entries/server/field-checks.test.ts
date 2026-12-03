@@ -69,7 +69,7 @@ describe('json fields', () => {
   beforeEach(async () => {
     runs.length = 0
     test = await createTestDatabase()
-    await loadEntryProbe(test.db, { extend: { fieldChecks: { card: recording, content: contentCheck } } })
+    await loadEntryProbe(test, { extend: { fieldChecks: { card: recording, content: contentCheck } } })
   })
   afterEach(async () => {
     await test.drop()
@@ -87,7 +87,7 @@ describe('json fields', () => {
 
   /** Loads the fixture with its cards collection replaced (in its manifest too), checked by `recording`, and `plugins`. */
   const loadWithCards = (cards: CollectionConfig, plugins: readonly ShadePlugin[] = []) =>
-    loadEntryProbe(test.db, { collections: [cards], plugins, extend: { fieldChecks: { card: recording, content: contentCheck }, collections: probeCollections.map(collection => (collection.slug === CARDS ? cards : collection)) } })
+    loadEntryProbe(test, { collections: [cards], plugins, extend: { fieldChecks: { card: recording, content: contentCheck }, collections: probeCollections.map(collection => (collection.slug === CARDS ? cards : collection)) } })
 
   /** The issues of a refused write. */
   const refused = async (write: Promise<unknown>) => {

@@ -11,13 +11,15 @@ explain their settings in their opening comments; the API's side is in [`apps/ap
 ## Secrets generated on the first start (decision 0004 point 17)
 
 - `secrets`, a one-shot container of the same image (`node console/generate-secrets.mjs`), runs before every other
-  container and writes what is neither set nor there yet, one file each, named as the variable, into three volumes by
+  container and writes what is neither set nor there yet, one file each, named as the variable, into five volumes by
   who reads them (`apps/api/src/instance-secrets.ts`): `secrets` (`APP_SECRET`, `SHADE_DB_PASSWORD`, `REDIS_PASSWORD`:
-  every API container, Postgres and Redis), `secrets-backup` (`SHADE_BACKUP_KEY`, `REHEARSAL_POSTGRES_PASSWORD`: the
-  admin, the worker and the rehearsal's Postgres) and `secrets-database` (`POSTGRES_PASSWORD`: Postgres only). It prints
+  every API container, Postgres and Redis), `secrets-owner` (`SHADE_DB_OWNER_PASSWORD`: the admin and Postgres),
+  `secrets-backup` (`SHADE_BACKUP_KEY`, `REHEARSAL_POSTGRES_PASSWORD`: the admin, the worker and the rehearsal's
+  Postgres), `secrets-backup-role` (`SHADE_DB_BACKUP_PASSWORD`: the worker and Postgres, which so never sees the backup
+  key) and `secrets-database` (`POSTGRES_PASSWORD`: Postgres only). It prints
   names, never values, removes what a stopped run left aside, and warns when it generates a database's password, which
   a database that already holds data would refuse. A variable set in the environment wins over its file.
-- Each volume takes its folder of the image's `/app/secrets` (`app`, `backup`, `database`; owner `node`, uid and gid
+- Each volume takes its folder of the image's `/app/secrets` (`app`, `owner`, `backup`, `backup-role`, `database`; owner `node`, uid and gid
   1000, mode 750); the files are 400, Redis's password 440, each synced to disk before and after it is linked in.
   Postgres and the rehearsal's Postgres read theirs as root in their `entrypoint`, before the image's own drops to its
   user; Redis joins group 1000 (`group_add`) to read its own. The API containers mount their volumes read-only with
@@ -33,6 +35,18 @@ explain their settings in their opening comments; the API's side is in [`apps/ap
   keys. The template leaves `SHADE_BACKUP_S3_REGION` and `SHADE_BACKUP_S3_FORCE_PATH_STYLE` empty unless set, so their
   defaults never shadow the file.
 - The server profile (`deploy/server/`, `shade install`) keeps writing its own secret files on the host instead.
+
+## The database's roles (decision 0007 point 9)
+
+- Postgres's first start runs `10-shade-roles.sh` (the `postgres` service's config): it makes `shade`, which owns the
+  database and every table, `shade_app`, which owns nothing and runs SHADE's code under row-level security, and
+  `shade_backup` (BYPASSRLS, read only), then sets the owner's default privileges so every table a migration adds is
+  the running role's to read and write and the backup role's to read. The SQL is `databaseRolesSql`
+  (`shade/kernel/db/roles.ts`); the tests hold every template's copy to it.
+- `DATABASE_URL` is `shade_app` in every container; `DATABASE_OWNER_URL` (`shade`) reaches only the admin, which
+  migrates, and `DATABASE_BACKUP_URL` (`shade_backup`) only the worker, which backs up (both in the small profile's one
+  container). The API refuses to start as a superuser, a BYPASSRLS role or a role that owns a table.
+- The roles are made only on a fresh volume: a database made before them needs a new one (see the self-hosting guide).
 
 ## The owner's account on the first visit (decision 0004 point 18)
 

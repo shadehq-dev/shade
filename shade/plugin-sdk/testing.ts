@@ -13,7 +13,7 @@ import { loadPlugins } from '../kernel/plugins/loader.ts'
 import { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 import { forPlugin } from '../kernel/context.ts'
 import type { Database } from '../kernel/db/index.ts'
-import { createTestDatabase } from '../kernel/db/testing.ts'
+import { createTestDatabase, ownerOfTestDatabase } from '../kernel/db/testing.ts'
 import { registerCollectionActions, resetPermissions } from '../kernel/permissions.ts'
 // The modules and their permissions, as at start: `resetPermissions` keeps them.
 import '../exports/register-modules.ts'
@@ -71,7 +71,17 @@ export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 // The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a plugin lets each role do; `resetPermissions` forgets them.
 export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions.ts'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared/index.ts'
-export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins-all.ts'
+export { isPluginOn, setPluginSwitch, validatePlugin } from '../exports/plugins-all.ts'
+
+/**
+ * Core's `loadPlugins`, but on a test database (`createTestDatabase`) it migrates as the database's owner when `owner`
+ * is not given: `db` is the running role, which may not create a table (decision 0007 point 9).
+ */
+function loadPluginsForTests(...[plugins, options]: Parameters<typeof loadPlugins>): ReturnType<typeof loadPlugins> {
+  const owner = options.owner ?? (options.migrate ? ownerOfTestDatabase(options.db) : undefined)
+  return loadPlugins(plugins, { ...options, ...owner ? { owner } : {} })
+}
+export { loadPluginsForTests as loadPlugins }
 // What `shade-plugin build` and the API find wrong with a plugin's files: a site head part without consent (decision 0017 point 6).
 export { folderProblems } from '../exports/plugins-all.ts'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
@@ -233,7 +243,7 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   const test = await createTestDatabase()
   const names = plugins.map(plugin => plugin.name)
   try {
-    await loadPlugins(plugins, { db: test.db, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })
+    await loadPlugins(plugins, { db: test.db, owner: test.owner, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })
     // Their team roles (plugin roles), as the API keeps them at start: a context's actor may hold one.
     await syncPluginRoles(test.db, plugins)
     await loadCustomRoles(test.db)

@@ -14,7 +14,7 @@ describe('subscribe-probe: a plugin that hears the entries', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db, { plugins: [probe] })
+    await loadEntryProbe(test, { plugins: [probe] })
   })
   afterAll(async () => {
     resetEntryProbe()

@@ -54,7 +54,7 @@ describe('pendingMigrations', () => {
   })
 
   it('is empty when the database holds every migration of core and the plugins', async () => {
-    await runMigrations(test.db, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
+    await runMigrations(test.owner, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
     expect(await pendingMigrations(test.db, { core: CORE, plugins: [{ name: 'loader-test', folder: PLUGIN }] })).toEqual({ core: [], plugins: {} })
   })
 
@@ -75,7 +75,7 @@ describe('pendingMigrations', () => {
     const tags = (await readJournal(PLUGIN)).map(entry => entry.tag)
     const sources = { plugins: [{ name: 'loader-test', folder: PLUGIN }] }
     expect(await pendingMigrations(test.db, sources)).toEqual({ core: [], plugins: { 'loader-test': tags } })
-    await runMigrations(test.db, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
+    await runMigrations(test.owner, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
     expect(await pendingMigrations(test.db, sources)).toEqual({ core: [], plugins: {} })
     // Each plugin has its own history: another plugin's name finds none of them applied.
     expect((await pendingMigrations(test.db, { plugins: [{ name: 'other', folder: PLUGIN }] })).plugins).toEqual({ other: tags })
@@ -85,12 +85,12 @@ describe('pendingMigrations', () => {
     expect(await pluginHasMigrated(test.db, 'loader-test')).toBe(false)
     // The history table is looked up first: a transaction is never broken by a table that is not there.
     expect(await test.db.transaction(async tx => [await pluginHasMigrated(tx, 'loader-test'), await pluginHasMigrated(tx, 'loader-test')])).toEqual([false, false])
-    await runMigrations(test.db, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
+    await runMigrations(test.owner, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
     expect(await pluginHasMigrated(test.db, 'loader-test')).toBe(true)
   })
 
   it('misses all of core\'s on a database that never migrated', async () => {
-    await test.db.$client.unsafe('drop table drizzle.__drizzle_migrations')
+    await test.owner.$client.unsafe('drop table drizzle.__drizzle_migrations')
     expect((await pendingMigrations(test.db, { core: CORE })).core).toHaveLength((await readJournal(CORE)).length)
   })
 })

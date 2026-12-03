@@ -92,7 +92,7 @@ describe('the read slot', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
-    await loadEntryProbe(test.db, { plugins: [shelf] })
+    await loadEntryProbe(test, { plugins: [shelf] })
   })
   afterEach(async () => {
     await test.drop()
@@ -158,7 +158,7 @@ describe('the read slot', () => {
 
   it('serves a plugin\'s read models only under that plugin\'s prefix, so two plugins never meet', async () => {
     const twin = definePlugin({ name: 'twin', version: '0.1.0', shade: '*', description: 'Test only', uses: ['content.read'], read: { routes: [{ path: '/posts', summary: 'The same path as shelf\'s', handler: async () => 'twin' }] } })
-    await loadEntryProbe(test.db, { plugins: [shelf, twin] })
+    await loadEntryProbe(test, { plugins: [shelf, twin] })
     expect(await readPluginModel(token(), '/twin/posts')).toBe('twin')
     expect(await readPluginModel(token(), '/shelf/posts')).toMatchObject({ total: 0 })
     // Never without the prefix, never under another plugin's.
@@ -171,6 +171,6 @@ describe('the read slot', () => {
 
   it('refuses a second plugin on the same site key', async () => {
     const keys = definePlugin({ name: 'keys', version: '0.1.0', shade: '*', description: 'Test only', read: { site: { keys: ['shelf'], read: async () => ({}) } } })
-    await expect(loadEntryProbe(test.db, { plugins: [shelf, keys] })).rejects.toThrow('The keys and shelf plugins both give the site data\'s "shelf"')
+    await expect(loadEntryProbe(test, { plugins: [shelf, keys] })).rejects.toThrow('The keys and shelf plugins both give the site data\'s "shelf"')
   })
 })

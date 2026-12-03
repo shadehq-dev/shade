@@ -40,7 +40,7 @@ describe('a plugin\'s read models on the read API', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    loaded = await loadEntryProbe(test.db, { plugins: [shelf] })
+    loaded = await loadEntryProbe(test, { plugins: [shelf] })
     const runtime = testRuntime()
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => loaded })
     api = createApp(runtime)

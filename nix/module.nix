@@ -10,8 +10,8 @@ let
 
   # Set by the module for every instance, never through `settings`.
   managed = [
-    "SHADE_API_ROLE" "PORT" "HOST" "DATABASE_URL" "REDIS_URL" "MIGRATE_ON_START" "SHADE_API_URL" "SHADE_ADMIN_URL"
-    "STORAGE_LOCAL_ROOT" "PLUGIN_PACKAGES_DIR"
+    "SHADE_API_ROLE" "PORT" "HOST" "DATABASE_URL" "DATABASE_OWNER_URL" "DATABASE_BACKUP_URL" "REDIS_URL"
+    "MIGRATE_ON_START" "SHADE_API_URL" "SHADE_ADMIN_URL" "STORAGE_LOCAL_ROOT" "PLUGIN_PACKAGES_DIR"
   ];
   # A setting whose name says it holds a secret belongs in `environmentFile`: `settings` end up in the Nix store,
   # which every user of the host can read.
@@ -78,6 +78,25 @@ let
           bucket's and OIDC providers' secrets). Kept outside the Nix store, readable by root only.
         '';
       };
+      database = {
+        ownerPasswordFile = mkOption {
+          type = secretFile;
+          example = "/run/secrets/shade-example-db-owner";
+          description = ''
+            A file holding the password of the database's owner (`shade-<name>-owner`, decision 0007 point 9), letters
+            and digits only (`openssl rand -hex 32`): only the admin (or `all`) service and the console get it, for the
+            migrations and the restore. SHADE itself runs as `shade-<name>`, over the socket, with no password.
+          '';
+        };
+        backupPasswordFile = mkOption {
+          type = secretFile;
+          example = "/run/secrets/shade-example-db-backup";
+          description = ''
+            A file holding the password of the backup role (`shade-<name>-backup`: reads every row, writes none),
+            letters and digits only: only the worker (or `all`) service gets it, for `pg_dump` and the backup's snapshot.
+          '';
+        };
+      };
       redis = {
         port = mkOption { type = types.port; default = 6379; description = "The port of the instance's own Redis server, on the loopback address."; };
         passwordFile = mkOption {
@@ -118,7 +137,9 @@ let
         HOST = cfg.host;
         SHADE_API_URL = cfg.apiUrl;
         SHADE_ADMIN_URL = if cfg.adminUrl == null then "" else cfg.adminUrl;
-        # Its own database over the local socket, as its own system user (peer authentication): no password.
+        # Its own database over the local socket, as its own system user (peer authentication): no password. This role
+        # owns nothing (decision 0007 point 9); the owner and the backup role connect over the loopback address with
+        # their passwords (withDatabaseRoles).
         DATABASE_URL = "postgres://${user}@localhost/${user}?host=/run/postgresql";
         STORAGE_LOCAL_ROOT = "${stateDir}/uploads";
       };
@@ -128,6 +149,56 @@ let
         export REDIS_URL="redis://:$password@127.0.0.1:${toString cfg.redis.port}"
         exec "$@"
       '';
+      owner = "${user}-owner";
+      backup = "${user}-backup";
+      # DATABASE_OWNER_URL and DATABASE_BACKUP_URL carry passwords: built at start from the files systemd hands the
+      # service, each only where it is loaded (the owner's in the admin and the console, the backup role's in the worker).
+      withDatabaseRoles = pkgs.writeShellScript "shade-${name}-with-database-roles" ''
+        if [ -r "$CREDENTIALS_DIRECTORY/db-owner-password" ]; then
+          password=$(< "$CREDENTIALS_DIRECTORY/db-owner-password")
+          export DATABASE_OWNER_URL="postgres://${owner}:$password@localhost:5432/${user}"
+        fi
+        if [ -r "$CREDENTIALS_DIRECTORY/db-backup-password" ]; then
+          password=$(< "$CREDENTIALS_DIRECTORY/db-backup-password")
+          export DATABASE_BACKUP_URL="postgres://${backup}:$password@localhost:5432/${user}"
+        fi
+        exec "$@"
+      '';
+      credentialsOf = role: [ "redis-password:${cfg.redis.passwordFile}" ]
+        ++ lib.optional (role == "admin" || role == "all" || role == "console") "db-owner-password:${cfg.database.ownerPasswordFile}"
+        ++ lib.optional (role == "worker" || role == "all") "db-backup-password:${cfg.database.backupPasswordFile}";
+      # The three roles and the database, made once as Postgres's superuser (decision 0007 point 9), as the deployment
+      # template's init script does (databaseRolesSql in shade/kernel/db/roles.ts), the running role without a password
+      # (peer authentication). Every start sets the owner's and the backup role's passwords from their files again. A
+      # database made before the roles (owned by the running role) is refused: set it up again.
+      databaseSetup = pkgs.writeShellScript "shade-${name}-database" ''
+        set -eu
+        psql() { ${config.services.postgresql.package}/bin/psql -v ON_ERROR_STOP=1 --no-psqlrc --dbname postgres "$@"; }
+        owner_password=$(< "$CREDENTIALS_DIRECTORY/db-owner-password")
+        backup_password=$(< "$CREDENTIALS_DIRECTORY/db-backup-password")
+        if [ -z "$(psql -tAc "SELECT 1 FROM pg_database WHERE datname = '${user}'")" ]; then
+          psql -v owner_password="$owner_password" -v backup_password="$backup_password" <<'SQL'
+        CREATE ROLE "${owner}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'owner_password';
+        CREATE ROLE "${user}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+        CREATE ROLE "${backup}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD :'backup_password';
+        ALTER ROLE "${backup}" SET default_transaction_read_only = on;
+        CREATE DATABASE "${user}" OWNER "${owner}";
+        \connect "${user}"
+        ALTER DEFAULT PRIVILEGES FOR ROLE "${owner}" GRANT USAGE ON SCHEMAS TO "${user}", "${backup}";
+        ALTER DEFAULT PRIVILEGES FOR ROLE "${owner}" GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${user}";
+        ALTER DEFAULT PRIVILEGES FOR ROLE "${owner}" GRANT USAGE, SELECT ON SEQUENCES TO "${user}";
+        ALTER DEFAULT PRIVILEGES FOR ROLE "${owner}" GRANT SELECT ON TABLES TO "${backup}";
+        ALTER DEFAULT PRIVILEGES FOR ROLE "${owner}" GRANT SELECT ON SEQUENCES TO "${backup}";
+        SQL
+        elif [ "$(psql -tAc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = '${user}'")" != "${owner}" ]; then
+          echo "The database ${user} was made before SHADE's three database roles: set it up again (docs: Self-hosting, \"The database's roles\")." >&2
+          exit 1
+        fi
+        psql -v owner_password="$owner_password" -v backup_password="$backup_password" <<'SQL'
+        ALTER ROLE "${owner}" PASSWORD :'owner_password';
+        ALTER ROLE "${backup}" PASSWORD :'backup_password';
+        SQL
+      '';
       hardening = {
         User = user;
         Group = user;
@@ -136,7 +207,6 @@ let
         WorkingDirectory = stateDir;
         UMask = "027";
         EnvironmentFile = cfg.environmentFile;
-        LoadCredential = "redis-password:${cfg.redis.passwordFile}";
         ProtectSystem = "strict";
         ProtectHome = true;
         PrivateTmp = true;
@@ -168,9 +238,9 @@ let
         value = {
           description = "SHADE ${name}: the ${role} role";
           wantedBy = [ "multi-user.target" ];
-          after = [ "network.target" "postgresql.service" "postgresql-setup.service" "redis-${redisName}.service" ]
+          after = [ "network.target" "postgresql.service" "postgresql-setup.service" "shade-${name}-database.service" "redis-${redisName}.service" ]
             ++ lib.optional (role != "admin" && role != "all" && lib.elem "admin" cfg.roles) "shade-${name}-admin.service";
-          requires = [ "postgresql.service" "redis-${redisName}.service" ];
+          requires = [ "postgresql.service" "shade-${name}-database.service" "redis-${redisName}.service" ];
           environment = environment // {
             SHADE_API_ROLE = role;
             PORT = toString (portOf role);
@@ -180,7 +250,8 @@ let
             PLUGIN_PACKAGES_DIR = "${stateDir}/packages/${role}";
           };
           serviceConfig = hardening // {
-            ExecStart = "${withRedis} ${lib.getExe cfg.package}";
+            LoadCredential = credentialsOf role;
+            ExecStart = "${withRedis} ${withDatabaseRoles} ${lib.getExe cfg.package}";
             Restart = "always";
             RestartSec = 5;
             # A stopping service turns /health to 503, keeps serving for SHADE_DRAIN_DELAY_MS (3 seconds) and finishes
@@ -196,24 +267,19 @@ let
         if [ -t 0 ] && [ -t 1 ]; then io=--pty; else io=--pipe; fi
         exec ${config.systemd.package}/bin/systemd-run --quiet --wait --collect --service-type=exec $io \
           --unit="shade-${name}-console-$$" \
-          ${lib.concatMapStringsSep " " (property: "--property=${lib.escapeShellArg property}") [
+          ${lib.concatMapStringsSep " " (property: "--property=${lib.escapeShellArg property}") ([
             "User=${user}" "Group=${user}" "WorkingDirectory=${stateDir}" "EnvironmentFile=${cfg.environmentFile}"
-            "LoadCredential=redis-password:${cfg.redis.passwordFile}" "ProtectSystem=strict" "ReadWritePaths=${stateDir}"
-            "PrivateTmp=true" "NoNewPrivileges=true" "CapabilityBoundingSet="
-          ]} \
+            "ProtectSystem=strict" "ReadWritePaths=${stateDir}" "PrivateTmp=true" "NoNewPrivileges=true" "CapabilityBoundingSet="
+          ] ++ map (credential: "LoadCredential=${credential}") (credentialsOf "console"))} \
           ${lib.concatStringsSep " " (lib.mapAttrsToList (key: value: "--setenv=${lib.escapeShellArg "${key}=${value}"}") environment)} \
-          ${withRedis} ${cfg.package}/bin/shade-console "$@"
+          ${withRedis} ${withDatabaseRoles} ${cfg.package}/bin/shade-console "$@"
       '';
     in
     {
       users.users.${user} = { isSystemUser = true; group = user; home = stateDir; };
       users.groups.${user} = { };
 
-      services.postgresql = {
-        enable = true;
-        ensureDatabases = [ user ];
-        ensureUsers = [ { name = user; ensureDBOwnership = true; } ];
-      };
+      services.postgresql.enable = true;
 
       # Work in flight only (decision 0007): a password, `noeviction` and no persistence, as in the template.
       services.redis.servers.${redisName} = {
@@ -226,7 +292,24 @@ let
         settings = { maxmemory = "64mb"; maxmemory-policy = "noeviction"; };
       };
 
-      systemd.services = lib.listToAttrs (map roleService cfg.roles);
+      systemd.services = lib.listToAttrs (map roleService cfg.roles) // {
+        "shade-${name}-database" = {
+          description = "SHADE ${name}: the database and its roles";
+          after = [ "postgresql.service" "postgresql-setup.service" ];
+          requires = [ "postgresql.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            User = "postgres";
+            Group = "postgres";
+            LoadCredential = [
+              "db-owner-password:${cfg.database.ownerPasswordFile}"
+              "db-backup-password:${cfg.database.backupPasswordFile}"
+            ];
+            ExecStart = databaseSetup;
+          };
+        };
+      };
       systemd.tmpfiles.rules = map (role: "d ${stateDir}/packages/${role} 0750 ${user} ${user} -") cfg.roles
         ++ [ "d ${stateDir}/uploads 0750 ${user} ${user} -" ];
 

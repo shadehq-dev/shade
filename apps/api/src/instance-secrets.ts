@@ -14,9 +14,11 @@ import { join } from 'node:path'
 
 /**
  * Who reads a secret, one volume each in deploy/compose.yml: `app` every API container (and Postgres and Redis their
- * own passwords), `backup` the admin and the worker (and the rehearsal's Postgres), `database` the database's container only.
+ * own passwords), `owner` the admin (and Postgres), `backup` the admin and the worker (and the rehearsal's Postgres),
+ * `backup-role` the worker (and Postgres: the backup role's password, apart from the backup key), `database` the
+ * database's container only.
  */
-export type SecretFolder = 'app' | 'backup' | 'database'
+export type SecretFolder = 'app' | 'owner' | 'backup' | 'backup-role' | 'database'
 
 /** The container roles that load a secret into their environment (SHADE_API_ROLE; `all` loads what any of them does). */
 export type SecretRole = 'admin' | 'public' | 'worker' | 'all'
@@ -41,6 +43,8 @@ const API: readonly SecretRole[] = ['admin', 'public', 'worker', 'all']
 export const INSTANCE_SECRETS: readonly InstanceSecret[] = [
   { name: 'APP_SECRET', folder: 'app', roles: API, bytes: 48, encoding: 'base64' },
   { name: 'SHADE_DB_PASSWORD', folder: 'app', roles: API, bytes: 32, encoding: 'hex', url: 'DATABASE_URL' },
+  { name: 'SHADE_DB_OWNER_PASSWORD', folder: 'owner', roles: ['admin', 'all'], bytes: 32, encoding: 'hex', url: 'DATABASE_OWNER_URL' },
+  { name: 'SHADE_DB_BACKUP_PASSWORD', folder: 'backup-role', roles: ['worker', 'all'], bytes: 32, encoding: 'hex', url: 'DATABASE_BACKUP_URL' },
   { name: 'REDIS_PASSWORD', folder: 'app', roles: API, bytes: 32, encoding: 'hex', url: 'REDIS_URL', group: true },
   { name: 'SHADE_BACKUP_KEY', folder: 'backup', roles: ['admin', 'worker', 'all'], bytes: 32, encoding: 'base64' },
   { name: 'REHEARSAL_POSTGRES_PASSWORD', folder: 'backup', roles: ['worker', 'all'], bytes: 32, encoding: 'hex', url: 'SHADE_BACKUP_REHEARSAL_DATABASE_URL' },
@@ -54,7 +58,7 @@ export const INSTANCE_SECRETS: readonly InstanceSecret[] = [
 export const KEPT_SECRETS = ['APP_SECRET', 'SHADE_BACKUP_KEY'] as const
 
 /** The passwords a database keeps from its first start: generating one anew does not change what an existing database expects. */
-export const DATABASE_PASSWORDS: readonly string[] = ['POSTGRES_PASSWORD', 'SHADE_DB_PASSWORD', 'REHEARSAL_POSTGRES_PASSWORD']
+export const DATABASE_PASSWORDS: readonly string[] = ['POSTGRES_PASSWORD', 'SHADE_DB_PASSWORD', 'SHADE_DB_OWNER_PASSWORD', 'SHADE_DB_BACKUP_PASSWORD', 'REHEARSAL_POSTGRES_PASSWORD']
 
 /** Where a secret's value came from: `set` in the environment, `generated` into the folder (now or on an earlier start), or `missing`. */
 export type SecretOrigin = 'set' | 'generated' | 'missing'
@@ -168,6 +172,27 @@ export function withPassword(url: string, password: string): string {
   if (colon >= 0 && userinfo.slice(colon + 1)) return url
   const user = colon >= 0 ? userinfo.slice(0, colon) : userinfo
   return `${head}${user}:${encodeURIComponent(password)}@${at < 0 ? rest : rest.slice(at + 1)}`
+}
+
+/**
+ * The owner's and the backup role's database settings (decision 0007 point 9), by the container roles that hold them:
+ * the owner's the admin (it migrates), the backup role's the worker (it takes the backups), both `all`.
+ */
+const DATABASE_ROLE_SETTINGS: readonly { names: readonly string[], roles: readonly SecretRole[] }[] = [
+  { names: ['DATABASE_OWNER_URL', 'SHADE_DB_OWNER_PASSWORD'], roles: ['admin', 'all'] },
+  { names: ['DATABASE_BACKUP_URL', 'SHADE_DB_BACKUP_PASSWORD'], roles: ['worker', 'all'] }
+]
+
+/** The database settings `env`'s container role does not hold, whatever its host gives it (Coolify gives every container every variable). */
+export function databaseSettingsNotHeld(env: NodeJS.ProcessEnv): string[] {
+  const role = roleOf(env)
+  return DATABASE_ROLE_SETTINGS.filter(entry => !entry.roles.includes(role)).flatMap(entry => entry.names)
+}
+
+/** `env` without the database settings its container role does not hold. */
+export function withoutDatabaseRolesOthersHold(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const dropped = new Set(databaseSettingsNotHeld(env))
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !dropped.has(name)))
 }
 
 /** The container role `env` runs as (SHADE_API_ROLE; `all` when unset or empty). */

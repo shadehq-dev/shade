@@ -76,7 +76,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    loaded = await loadPlugins([chat], { db: test.db, migrate: true })
+    loaded = await loadPlugins([chat], { db: test.db, owner: test.owner, migrate: true })
   })
   afterAll(async () => {
     await test.drop()

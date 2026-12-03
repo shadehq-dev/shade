@@ -16,7 +16,7 @@ describe('settleDelivery (state machines audit, S2)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.execute(sql`create table test_deliveries (id text primary key, status text not null, attempts integer not null, error text)`)
+    await test.owner.execute(sql`create table test_deliveries (id text primary key, status text not null, attempts integer not null, error text)`)
   })
   afterEach(async () => {
     await test.drop()
@@ -89,7 +89,7 @@ describe('the tries of a delivery sent over the network', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.execute(sql`create table test_tried_deliveries (id text primary key, owner text not null, status text not null, attempts integer not null default 0, response_status integer, error text, created_at timestamptz not null default now(), at timestamptz not null default now())`)
+    await test.owner.execute(sql`create table test_tried_deliveries (id text primary key, owner text not null, status text not null, attempts integer not null default 0, response_status integer, error text, created_at timestamptz not null default now(), at timestamptz not null default now())`)
   })
   afterEach(async () => {
     await test.drop()

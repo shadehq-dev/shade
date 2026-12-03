@@ -7,8 +7,9 @@ try {
   // No .env file: use the environment as it is.
 }
 
-const url = process.env.DATABASE_URL
-if (!url) throw new Error('DATABASE_URL is not set (see .env.example)')
+// The database's owner: only it may change the schema (decision 0007 point 9).
+const url = process.env.DATABASE_OWNER_URL
+if (!url) throw new Error('DATABASE_OWNER_URL is not set (see .env.example)')
 
 export default defineConfig({
   dialect: 'postgresql',

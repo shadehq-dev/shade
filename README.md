@@ -165,8 +165,11 @@ patched `workerd`.
 
 The module, `services.shade.instances.<name>`, per instance: `roles` (`admin`, `public` and `worker` as systemd
 services `shade-<name>-<role>`, or `[ "all" ]`; `admin` alone migrates, as `MIGRATE_ON_START` does); its own system
-user, state folder `/var/lib/shade/<name>` in place of `/app/data`, Postgres database (`services.postgresql`, reached
-over the local socket as the instance's user, so no password) and Redis server (`services.redis.servers.<name>`,
+user, state folder `/var/lib/shade/<name>` in place of `/app/data`, Postgres database (`services.postgresql`, made
+with its three roles by the oneshot `shade-<name>-database` (decision 0007 point 9): SHADE runs as `shade-<name>` over
+the local socket, so no password, and owns nothing; the owner `shade-<name>-owner` (the admin and the console) and the
+backup role `shade-<name>-backup` (the worker) connect over the loopback address with the passwords in
+`database.ownerPasswordFile` and `database.backupPasswordFile`, each loaded only where it is used) and Redis server (`services.redis.servers.<name>`,
 Valkey as package); `apiUrl`, `adminUrl` and `settings` (any further environment variable, as in `config.ts`; a
 secret's name is refused); `environmentFile` for secrets (`APP_SECRET` and the backup and provider secrets) and
 `redis.passwordFile`, which the Redis server reads too, both read at start; an optional `proxy = "caddy"` with the

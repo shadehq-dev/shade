@@ -16,7 +16,7 @@ describe('contacts (decision 0002 point 24)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     // A plugin's table of records the law keeps, referring to a contact as `contactReference` does.
-    await test.db.execute(sql`create table kept_orders (id serial primary key, contact_id uuid not null references contacts(id) on delete restrict, paid boolean not null)`)
+    await test.owner.execute(sql`create table kept_orders (id serial primary key, contact_id uuid not null references contacts(id) on delete restrict, paid boolean not null)`)
   })
   afterAll(async () => {
     await test.drop()

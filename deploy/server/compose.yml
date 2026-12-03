@@ -2,7 +2,9 @@
 # content/2.run/2.own-server.md): deploy/compose.yml's containers and settings, behind Caddy, with every secret in a
 # file of its own instead of the container's configuration, so `docker inspect` shows none:
 # - SHADE's containers read /etc/shade/shade.env, mounted read-only (SHADE_ENV_FILE); SHADE refuses to start when
-#   other users of the server can read it. Only the container role and its few settings are set here.
+#   other users of the server can read it. Only the container role and its few settings are set here. The database
+#   owner's address is in shade-owner.env, mounted in the admin only, and the backup role's in shade-backup.env, in the
+#   worker only (decision 0007 point 9; deploy/compose.yml's notes on Postgres).
 # - Postgres reads its passwords from files (POSTGRES_PASSWORD_FILE), and Redis its password from its config file.
 # - Caddy (the `proxy` profile, which `shade` switches on) is the only container with published ports, 80 and 443;
 #   443 over UDP too, for HTTP/3;
@@ -59,9 +61,11 @@ services:
       - postgres:/var/lib/postgresql
       - ./postgres-password:/run/secrets/postgres-password:ro
       - ./shade-db-password:/run/secrets/shade-db-password:ro
+      - ./shade-db-owner-password:/run/secrets/shade-db-owner-password:ro
+      - ./shade-db-backup-password:/run/secrets/shade-db-backup-password:ro
     configs:
       - source: postgres-init
-        target: /docker-entrypoint-initdb.d/10-shade-role.sh
+        target: /docker-entrypoint-initdb.d/10-shade-roles.sh
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
@@ -128,13 +132,14 @@ services:
     # The drain delay (3 s) and the admin's deadline (120 s, for uploads), with a margin.
     stop_grace_period: 130s
     environment:
-      SHADE_ENV_FILE: /run/shade/shade.env
+      SHADE_ENV_FILE: /run/shade/shade.env,/run/shade/shade-owner.env
       SHADE_API_ROLE: admin
       # The API's port (4000, the proxy's) opens only once this container is ready; the health check asks this one.
       SHADE_HEALTH_PORT: '4001'
       MIGRATE_ON_START: 'true'
     volumes:
       - ./shade.env:/run/shade/shade.env:ro
+      - ./shade-owner.env:/run/shade/shade-owner.env:ro
       - data:/app/data
 
   public:
@@ -161,12 +166,13 @@ services:
   worker:
     <<: *api
     environment:
-      SHADE_ENV_FILE: /run/shade/shade.env
+      SHADE_ENV_FILE: /run/shade/shade.env,/run/shade/shade-backup.env
       SHADE_API_ROLE: worker
       MIGRATE_ON_START: 'false'
       PLUGIN_PACKAGES_DIR: /app/packages/plugin-packages
     volumes:
       - ./shade.env:/run/shade/shade.env:ro
+      - ./shade-backup.env:/run/shade/shade-backup.env:ro
       - data:/app/data
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -210,15 +216,25 @@ services:
       - ./caddy-data:/data
     <<: *logging
 
-# The init script of the instance's database, as in deploy/compose.yml: SHADE's role, with its password from its file.
+# The init script of the instance's database, as in deploy/compose.yml: SHADE's three roles, with their passwords from
+# their files.
 configs:
   postgres-init:
     content: |
       #!/bin/sh
       set -e
-      psql -v ON_ERROR_STOP=1 -v password="$$(cat /run/secrets/shade-db-password)" --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
-      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
+      psql -v ON_ERROR_STOP=1 -v owner_password="$$(cat /run/secrets/shade-db-owner-password)" -v app_password="$$(cat /run/secrets/shade-db-password)" -v backup_password="$$(cat /run/secrets/shade-db-backup-password)" --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
+      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'owner_password';
+      CREATE ROLE shade_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'app_password';
+      CREATE ROLE shade_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD :'backup_password';
+      ALTER ROLE shade_backup SET default_transaction_read_only = on;
       CREATE DATABASE shade OWNER shade;
+      \connect shade
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT USAGE ON SCHEMAS TO shade_app, shade_backup;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO shade_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT USAGE, SELECT ON SEQUENCES TO shade_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT ON TABLES TO shade_backup;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT ON SEQUENCES TO shade_backup;
       SQL
 
 volumes:

@@ -51,7 +51,7 @@ describe('plugins\' subscriptions (decision 0014)', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     heard.length = 0
-    await loadEntryProbe(test.db, { plugins: [shop, ledger] })
+    await loadEntryProbe(test, { plugins: [shop, ledger] })
   })
   afterEach(async () => {
     await test.drop()

@@ -47,7 +47,7 @@ describe('incoming webhooks on a plugin\'s routes (decision 0002 point 9.9)', ()
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/webhook-probe`])
-    loaded = await loadPlugins([probe!.plugin], { db: test.db, migrate: true, pluginsDir: fixtures })
+    loaded = await loadPlugins([probe!.plugin], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
   })
   afterAll(async () => {
     await test.drop()

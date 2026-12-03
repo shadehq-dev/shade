@@ -26,7 +26,7 @@ describe('the AI never publishes, and no token does for it (decision 0002 point 
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     bot = await createTeamMember(system(), { email: 'bot@example.test', name: 'Bot', role: 'ai' })
     rita = await createTeamMember(system(), { email: 'rita@example.test', name: 'Rita', role: 'editor', password: 'a-long-enough-password' })
     draftId = (await createPage(as(bot), { title: 'Written by the AI', slug: 'written-by-ai' })).id
