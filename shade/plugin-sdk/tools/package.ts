@@ -152,6 +152,11 @@ interface BuildOptions {
   onNotice?: (message: string) => void
   /** The contract the warnings and notices come from; SHADE's own unless a test gives another. */
   contract?: SdkContract
+  /**
+   * The package is one the release job signs (the official catalogue): a call past `pluginFetch` refuses the build
+   * instead of warning (decision 0019). Anyone else's package keeps the warning.
+   */
+  release?: boolean
 }
 
 /** The manifest of the plugin in `folder` (its `plugin.ts`, default export). */
@@ -235,7 +240,10 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
   if (notice) options.onNotice?.(notice)
   const direct = directNetworkCalls(dir, Object.keys(bundled.metafile.inputs))
   if (direct.length) {
-    options.onWarning?.(`Plugin "${plugin.name}" calls out past pluginFetch (${direct.join('; ')}). Use pluginFetch(ctx, url, init) from @shadestack/plugin-sdk/server: it keeps the calls to the hosts its network capability declares, over https, and out of the server's own network. An admin approving the package sees these calls too.`)
+    const message = `Plugin "${plugin.name}" calls out past pluginFetch (${direct.join('; ')}). Use pluginFetch(ctx, url, init) from @shadestack/plugin-sdk/server: it keeps the calls to the hosts its network capability declares, over https, and out of the server's own network.`
+    // A name that merely shadows the global `fetch` counts too: pass the request function under another name.
+    if (options.release) throw new Error(`${message} A release build refuses these calls, because the release key signs the package for every instance.`)
+    options.onWarning?.(`${message} An admin approving the package sees these calls too.`)
   }
   // What the instance will check on install, checked here first (paths inside the folder, plugin.mjs present).
   // What it may do, for the consent screen; signed with the rest, and checked again when it loads.
