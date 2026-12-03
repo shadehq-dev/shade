@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import type { ServiceContext } from '../../../../kernel/context.ts'
+import { inReadOnlyTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -77,6 +77,19 @@ describe('search (decision 0008 point 12)', () => {
     const hit = found.items[1]!.highlights[0]!
     expect(hit.field).toBe('body')
     expect(hit.text.slice(hit.ranges[0]![0], hit.ranges[0]![1])).toBe('fietsen')
+  })
+
+  it('puts the timeout back after a search inside a request\'s read-only transaction', async () => {
+    const bike = await post('Fietsen in de stad')
+    await publish(bike.id)
+    await indexEntry(admin(), POSTS, bike.id)
+    const timeouts = await inReadOnlyTransaction(reader(), async (ctx) => {
+      const [before] = await ctx.db.execute<{ statement_timeout: string }>(sql`show statement_timeout`)
+      expect((await searchPublished(ctx, { q: 'fietsen' })).items).toHaveLength(1)
+      const [after] = await ctx.db.execute<{ statement_timeout: string }>(sql`show statement_timeout`)
+      return [before!.statement_timeout, after!.statement_timeout]
+    })
+    expect(timeouts[1]).toBe(timeouts[0])
   })
 
   it('knows websearch syntax: quotes, or and -word, and never fails on odd input', async () => {

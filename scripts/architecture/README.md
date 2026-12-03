@@ -37,6 +37,15 @@ in `shade/ARCHITECTURE.md`.
   pass, as does a literal with no context in it (a payload naming who asked); tests and `kernel/context.ts` are exempt. Contexts come from the
   kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`, `pluginReaderContext`), a request's principal from
   `bindPrincipal` and a member's or a preview link's maker from `actingAs`. There are no exceptions.
+- **The scoped database handle**: `scoped.ts` enforces decision 0019 point 8.1 in core and in `apps/api/src`, tests
+  exempt. Outside the kernel, the pool is reached (a value import of `postgres`, `drizzle-orm/postgres-js`,
+  `kernel/db/client.ts` or `createDb`, or `.$client`) only in the files `RAW_CLIENT_USERS` (`map.ts`) lists, a list that
+  only shrinks; no string or template names the scope's settings (`shade.owner`, `shade.tenant`, in any statement and
+  however quoted or cased), passes a name not written out to `set_config` or `current_setting`, or says `set role` or
+  `reset role`; and `sql.raw` takes a literal only, whether reached as `sql.raw`, `sql['raw']`, through a copy of `sql` or
+  taken out of it, and is never handed on as a value. Inside the kernel only `kernel/data/scoped.ts` names the scope's
+  settings. Known gaps, left to review: a module loaded by a name built at run time (`import(name)`, `require(name)`),
+  a setting's name put together from pieces, and `sql` reached through an object or a function's parameter.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with
   the TypeScript parser (literals only), never imports them, and has no baseline: every finding is fixed. It fails on a
   front door imported of a part not in `needs`, or one in `needs` not imported (so a module enters another only

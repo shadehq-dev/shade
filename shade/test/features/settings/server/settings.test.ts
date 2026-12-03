@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { registerCollectionActions } from '../../../../features/entries/shared/permissions.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 import { DEFAULT_SETTINGS } from '../../../../features/settings/shared/settings.ts'
-import { getPublicSettings, getSettings, readLanguages, readSiteSettings, shareSettingsRead, updateSettings, withSettingsRead } from '../../../../features/settings/server/settings.ts'
+import { getPublicSettings, getSettings, readLanguages, readSiteSettings, updateSettings, withSettingsRead } from '../../../../features/settings/server/settings.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
@@ -120,13 +121,15 @@ describe('site settings', () => {
       })
     })
 
-    it('shares the read with a read-only transaction that says so (a plugin’s read model)', async () => {
+    it('shares the read with a read-only transaction (the request’s, a plugin’s read model)', async () => {
       await withSettingsRead(async () => {
         await readSiteSettings(test.db)
-        expect(await reads(() => test.db.transaction(async (tx) => {
-          shareSettingsRead(tx)
+        const reader = scopedDb(test.db, { owner: 'plugin:shop', tenant: MAIN_TENANT })
+        expect(await reads(() => reader.transaction(async (tx) => {
           await readSiteSettings(Object.create(tx) as typeof tx)
-        }))).toBe(0)
+        }, { accessMode: 'read only' }))).toBe(0)
+        // A read-write one reads the row itself.
+        expect(await reads(() => reader.transaction(tx => readSiteSettings(tx)))).toBe(1)
       })
     })
 

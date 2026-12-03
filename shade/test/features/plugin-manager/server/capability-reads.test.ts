@@ -12,6 +12,7 @@ import { activeCapabilityParams, hasCapability, setOptionalCapability } from '..
 import { outboundLimitOf, setOutboundLimit } from '../../../../features/plugin-manager/server/outbound-limits.ts'
 import { pluginFetch, stubPluginNetwork } from '../../../../features/plugin-manager/server/network.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
+import { statementsOf } from '../../../testing/statements.ts'
 
 /*
  * What a plugin's capability check reads (decision 0019 point 8.3): its state in one statement, kept for the request or
@@ -45,20 +46,8 @@ describe('what a capability check reads (decision 0019 point 8.3)', () => {
     for (const table of [tables.pluginCapabilities, tables.pluginOutboundLimits, tables.pluginRefusals]) await test.db.delete(table)
   })
 
-  /** The statements sent to Postgres while `work` runs. */
-  async function statements(work: () => Promise<unknown>): Promise<string[]> {
-    const seen: string[] = []
-    const client = test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
-    client.options.debug = (_connection, query) => {
-      seen.push(query)
-    }
-    try {
-      await work()
-    } finally {
-      client.options.debug = undefined
-    }
-    return seen
-  }
+  /** The statements sent to Postgres while `work` runs, without the scoped handle's transaction and settings. */
+  const statements = (work: () => Promise<unknown>): Promise<string[]> => statementsOf(test.db, work)
 
   /** A request as the API makes it: its own step, an admin signed in. */
   const request = (): ServiceContext => bindPrincipal(openStep(testContext(test.db)), testActor('admin'))

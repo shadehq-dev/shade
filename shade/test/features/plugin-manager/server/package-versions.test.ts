@@ -11,6 +11,7 @@ import { hasCapability } from '../../../../features/plugin-manager/server/capabi
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../../plugin-sdk/tools/package.ts'
 import { testContext } from '../../../testing/context.ts'
+import { statementsOf } from '../../../testing/statements.ts'
 
 /*
  * A plugin's other versions (decision 0004 point 6, batch UP2): a package staged for a later SHADE and switched in at its
@@ -141,17 +142,7 @@ describe('plugin updates (batch UP2)', () => {
       await updated()
       const request = openStep(ctx())
       const probe = asPlugin(request, 'dev-probe')
-      const statements = async (work: () => Promise<unknown>) => {
-        const seen: string[] = []
-        const client = test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
-        client.options.debug = (_connection, query) => void seen.push(query)
-        try {
-          await work()
-        } finally {
-          client.options.debug = undefined
-        }
-        return seen.length
-      }
+      const statements = async (work: () => Promise<unknown>) => (await statementsOf(test.db, work)).length
       expect(await statements(() => hasCapability(probe, 'http'))).toBe(1)
       expect(await statements(() => hasCapability(probe, 'http'))).toBe(0)
       await switchToKeptPackage(request, 'dev-probe', {}, settings)

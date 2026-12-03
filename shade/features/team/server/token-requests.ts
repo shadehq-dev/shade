@@ -42,10 +42,14 @@ export async function writeTokenRequests(db: DbOrTx, calls: readonly TokenCall[]
   if (!rows.length) return 0
   await db.insert(apiTokenRequests).values(rows)
   for (const id of live) {
-    // The oldest beyond the newest `kept`, found through the index on (token, time).
-    await db.delete(apiTokenRequests).where(and(eq(apiTokenRequests.tokenId, id), inArray(apiTokenRequests.id,
-      db.select({ id: apiTokenRequests.id }).from(apiTokenRequests).where(eq(apiTokenRequests.tokenId, id))
-        .orderBy(desc(apiTokenRequests.at), desc(apiTokenRequests.id)).offset(kept))))
+    // The oldest beyond the newest `kept`: what is older than the last call kept, found once through the index on
+    // (token, time). Never `id in (… offset kept)`: while a new token's statistics still say it has a row or two, the
+    // planner runs that subquery once for every row of the token, and a busy token's trim then takes seconds.
+    const last = db.select({ at: apiTokenRequests.at, id: apiTokenRequests.id }).from(apiTokenRequests)
+      .where(eq(apiTokenRequests.tokenId, id)).orderBy(desc(apiTokenRequests.at), desc(apiTokenRequests.id)).offset(kept - 1).limit(1)
+    await db.delete(apiTokenRequests).where(and(eq(apiTokenRequests.tokenId, id), kept > 0
+      ? sql`(${apiTokenRequests.at}, ${apiTokenRequests.id}) < (${last})`
+      : undefined))
   }
   return rows.length
 }

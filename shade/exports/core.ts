@@ -15,12 +15,14 @@ import '../features/accounts/server/alerts.ts'
  * `@shadestack/core/permissions`.
  */
 export {
+  actingAs,
   asPlugin,
   bindPrincipal,
   closeStep,
   bindRequestAccount,
   bindRequestMember,
   forPlugin,
+  inReadOnlyTransaction,
   openStep,
   systemContext,
   rootContext,

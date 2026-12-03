@@ -5,8 +5,9 @@ import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileR
 import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
 import { permissionFindings } from '../../../scripts/architecture/permissions.ts'
+import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from '../../../scripts/architecture/scoped.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -213,6 +214,87 @@ ${list(found)}`).toEqual([])
   it('builds no context by hand outside the kernel', () => {
     const found = contextFindings(graph)
     expect(found, `${NO_HAND_BUILT_CONTEXTS}\n${list(found)}`).toEqual([])
+  })
+
+  // Decision 0019 point 8.1: statements run through the context's scoped handle; the pool is reached only where no context exists yet.
+  describe('the scoped database handle rule', () => {
+    const scoped = scopedFindings(graph)
+
+    it('reaches the pool only in the files RAW_CLIENT_USERS lists, and lists none that does not', () => {
+      expect(scoped.raw, `${NO_UNSCOPED_STATEMENTS}\nThe list only shrinks.`).toEqual([...RAW_CLIENT_USERS].sort())
+    })
+
+    it('names no scope or role in a statement and gives sql.raw a literal only, outside the kernel', () => {
+      expect(scoped.forbidden, `${NO_UNSCOPED_STATEMENTS}\n${list(scoped.forbidden)}`).toEqual([])
+    })
+
+    const raw = (text: string) => unscopedUses('x.ts', text).raw
+    const forbidden = (text: string) => unscopedUses('x.ts', text).forbidden
+
+    it('finds the driver, the client file and createDb imported, re-exported or loaded', () => {
+      expect(raw('import postgres from \'postgres\'')).toEqual(['x.ts:1'])
+      expect(raw('import { drizzle } from \'drizzle-orm/postgres-js\'')).toEqual(['x.ts:1'])
+      expect(raw('import { createDb } from \'../kernel/db/client.ts\'')).toEqual(['x.ts:1'])
+      expect(raw('import { createDb as open, type Database } from \'@shadestack/core/db\'')).toEqual(['x.ts:1'])
+      expect(raw('export { createDb } from \'../kernel/db/client.ts\'')).toEqual(['x.ts:1'])
+      expect(raw('const driver = await import(\'postgres\')')).toEqual(['x.ts:1'])
+    })
+
+    it('leaves type-only imports and the entry point\'s other names alone', () => {
+      expect(raw('import type { Database } from \'../kernel/db/client.ts\'')).toEqual([])
+      expect(raw('import { type Database, runMigrations } from \'@shadestack/core/db\'')).toEqual([])
+      expect(raw('import { sql } from \'drizzle-orm\'')).toEqual([])
+    })
+
+    it('finds .$client however it is reached', () => {
+      expect(raw('await db.$client.end()')).toEqual(['x.ts:1'])
+      expect(raw('await db[\'$client\']`select 1`')).toEqual(['x.ts:1'])
+    })
+
+    it('finds the scope\'s settings and a role named in a string or template', () => {
+      expect(forbidden('sql`select set_config(\'shade.owner\', ${owner}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select current_setting(\'shade.tenant\')`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select set_config(${name}, ${value}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('db.execute(sql.raw("SET ROLE shade_owner"))')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = \'reset role\'')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = `set local role ${role}`')).toEqual(['x.ts:1'])
+    })
+
+    it('finds the scope\'s settings named in any statement, not only through set_config', () => {
+      expect(forbidden('sql.raw(\'SET LOCAL shade.owner = \\\'kernel\\\'\')')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = `SET shade.tenant TO ${tenant}`')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = `set local shade.${which} = ${value}`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`update pg_settings set setting = ${who} where name = \'shade.owner\'`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select "set_config"(\'shade.owner\', ${who}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select "set_config"(${name}, ${who}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select pg_catalog.set_config(${name}, ${who}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = \'SET "shade"."owner" = 1\'')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = \'select current_setting(\\\'SHADE.TENANT\\\')\'')).toEqual(['x.ts:1'])
+    })
+
+    it('holds the kernel to the scope\'s settings too, but for the handle\'s own file', () => {
+      expect(scopeNamed('shade/kernel/x.ts', 'const q = sql`set local shade.owner = ${owner}`')).toEqual(['shade/kernel/x.ts:1'])
+      expect(scopeNamed('shade/kernel/x.ts', 'const q = sql.raw(column)')).toEqual([])
+      expect(scoped.forbidden.filter(line => line.startsWith('shade/kernel/'))).toEqual([])
+    })
+
+    it('leaves another setting and a literal sql.raw alone, and finds sql.raw given anything else', () => {
+      expect(forbidden('sql`select set_config(\'statement_timeout\', ${ms}, true)`')).toEqual([])
+      expect(forbidden('const shade = { owner: 1 }; shade.owner')).toEqual([])
+      expect(forbidden('sql.raw(\'||\')')).toEqual([])
+      expect(forbidden('sql.raw(column)')).toEqual(['x.ts:1'])
+      expect(forbidden('sql.raw(`order by ${column}`)')).toEqual(['x.ts:1'])
+    })
+
+    it('finds sql.raw however it is reached', () => {
+      expect(forbidden('sql[\'raw\'](column)')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = sql\nq.raw(column)')).toEqual(['x.ts:2'])
+      expect(forbidden('const { raw } = sql\nraw(column)')).toEqual(['x.ts:2'])
+      expect(forbidden('const { raw: text } = sql\ntext(column)')).toEqual(['x.ts:2'])
+      expect(forbidden('const r = sql.raw\nr(column)')).toEqual(['x.ts:1'])
+      expect(forbidden('const { raw } = sql\nraw(\'||\')')).toEqual([])
+      expect(forbidden('const q = sql\nq.raw(\'||\')')).toEqual([])
+    })
   })
 
   it('points every entry of the package\'s export map at a front door, an entry point or the kernel', () => {

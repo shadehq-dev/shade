@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, requirePluginOfContext, rootContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
+import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, principalOf, requirePluginOfContext, rootContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
+import { scopeOf } from '../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import type { Action } from '../../kernel/actions.ts'
 import { can, systemActions } from '../../kernel/permissions.ts'
@@ -93,6 +94,27 @@ describe('a context on a transaction', () => {
     await afterCommit(ctx, () => void order.push('now'))
     expect(order).toEqual(['kept savepoint', 'now'])
     await expect(test.db.transaction(tx => afterCommit(withDb(ctx, tx), () => undefined))).rejects.toThrow('open it with inTransaction')
+  })
+})
+
+describe('the handle each context gets from the kernel', () => {
+  let test: TestDatabase
+
+  beforeEach(async () => {
+    test = await createTestDatabase()
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  it('scopes the system\'s to the kernel and a plugin\'s to the plugin, in the one tenant, and records the tenant', () => {
+    const root = rootContext(test.db, 'rebuild')
+    expect(scopeOf(root.db)).toEqual({ owner: 'kernel', tenant: 'main' })
+    expect(principalOf(root)?.tenant).toBe('main')
+    const shop = forPlugin(root, 'shop')
+    expect(scopeOf(shop.db)).toEqual({ owner: 'plugin:shop', tenant: 'main' })
+    expect(scopeOf(asPlugin(root, 'shop').db)).toEqual({ owner: 'plugin:shop', tenant: 'main' })
+    expect(scopeOf(systemContext(shop, 'tidy').db)).toEqual({ owner: 'kernel', tenant: 'main' })
   })
 })
 

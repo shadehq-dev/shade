@@ -23,8 +23,8 @@ only because the email service checked no permission. Plugins had their own acto
    **token** (always of a member), **plugin** (a plugin acting as itself), **program** (an approved client program),
    **system** (core's unattended work) and **account** (a visitor signed in with an account). Each request or job has exactly one;
    running plugin code for the caller keeps the caller's, acting as the plugin uses the plugin's. The principal is the
-   kernel's: recorded when it makes the context, it travels with every context made from it, and code that makes a
-   context over it can't change it.
+   kernel's: recorded when it makes the context with the tenant it acts in, it travels with every context made from it,
+   and code that makes a context over it can't change it.
 2. **A grant** is an action, optionally with **conditions**, which only narrow. Two exist, for collection actions only:
    - `fields`: per top-level field, `read` or `hidden` (point 18);
    - `entries`: `own` or `group`, for update, delete and publish (point 19); groups stay team groups.

@@ -289,8 +289,8 @@ export const SEPARATE_PARTS: readonly (readonly [string, string])[] = [['team', 
  * The files that may use the database owner's address or its handle (decision 0007 point 9), from the repository's
  * root: the owner owns every table and skips row-level security, so only what changes the schema holds it: the
  * migrations at the start and in the console, plugins' migrations, the backup before them and the restore. The
- * config reads it and drops it on the roles that may not hold it; the browser tests' servers and drizzle-kit migrate
- * as it. A use is reading the owner's address (the variable read as a property, or set as a key) or the runtime's
+ * config reads it and drops it on the roles that may not hold it; the browser tests' servers, the load tests' API and
+ * drizzle-kit migrate as it. A use is reading the owner's address (the variable read as a property, or set as a key) or the runtime's
  * handle of the owner; tests are left out. The list only shrinks: a file that no longer uses it fails the architecture test until
  * it is taken out, and a new one is a change in review.
  */
@@ -303,5 +303,41 @@ export const OWNER_USERS: readonly string[] = [
   'apps/api/src/console/restore.ts',
   'e2e/server.ts',
   'e2e/site-server.ts',
+  // The load tests' seed: it migrates and seeds as the owner by design, and starts the API as a deployment does.
+  'scripts/load/seed.ts',
   'shade/drizzle.config.ts'
+]
+
+/**
+ * The files that reach the database's pool rather than a context's scoped handle (decision 0019 point 8.1), from the
+ * repository's root: a value import of the driver, of `kernel/db/client.ts` or of `createDb` from `@shadestack/core/db`,
+ * or a use of `.$client`. Each opens, checks or closes a pool before any context exists: the entry point that re-exports
+ * the client, the API's start, its readiness and metrics probes, the console's commands and the process thread. The kernel
+ * and tests are left out. The list only shrinks: a file that no longer reaches the pool fails the architecture test until
+ * it is taken out, and a new one is a change in review.
+ */
+export const RAW_CLIENT_USERS: readonly string[] = [
+  'apps/api/src/bootstrap/backups.ts',
+  'apps/api/src/bootstrap/readiness.ts',
+  'apps/api/src/bootstrap/runtime.ts',
+  'apps/api/src/bootstrap/start.ts',
+  'apps/api/src/console/backup-target.ts',
+  'apps/api/src/console/create-admin.ts',
+  'apps/api/src/console/create-member.ts',
+  'apps/api/src/console/create-token.ts',
+  'apps/api/src/console/doctor.ts',
+  'apps/api/src/console/export.ts',
+  'apps/api/src/console/import.ts',
+  'apps/api/src/console/maintenance.ts',
+  'apps/api/src/console/migrate.ts',
+  'apps/api/src/console/queue.ts',
+  'apps/api/src/console/restore.ts',
+  'apps/api/src/console/rotate-secrets.ts',
+  'apps/api/src/console/schema.ts',
+  'apps/api/src/console/settings.ts',
+  'apps/api/src/console/status.ts',
+  'apps/api/src/console/update-preview.ts',
+  'apps/api/src/metrics/collectors.ts',
+  'apps/api/src/threads/process-thread.ts',
+  'shade/exports/db.ts'
 ]

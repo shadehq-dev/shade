@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
 `kernel/db/migrations/README.md`; this page holds what decision 0003 point 19, decision 0010 (permissions), decision
 0007 points 2, 3, 6, 9 (the database's roles) and 13 and decision 0018 points 11 and 13 decide, as built, the numbers of the background work of
-decision 0013 points 10, 12, 13 and 21, and the names SHADE's code and runtime use (decision 0001 point 27).
+decision 0013 points 10, 12, 13 and 21, the scoped database handle of decision 0019 point 8.1, and the names SHADE's code and runtime use (decision 0001 point 27).
 
 ## Error messages by key (decision 0003 point 19)
 
@@ -197,6 +197,40 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   each template, and gives `TestDatabase.db` the running role and `TestDatabase.owner` the server's user, for the
   migrations and DDL a test needs. Tests: `shade/test/kernel/db/roles.test.ts`, `test/scripts/deploy-template.test.ts`,
   `apps/api/test/console/restore-drill.test.ts`.
+
+## The scoped database handle (decision 0019 point 8.1)
+
+- `data/scoped.ts`: `scopedDb(db, { owner, tenant })` gives a drizzle handle whose every statement runs in a transaction
+  that names its owner and tenant on the connection (`set_config('shade.owner' | 'shade.tenant', …, true)`, local to
+  the transaction). A statement on its own reserves a connection and sends `BEGIN`, the settings, the statement and
+  `COMMIT` together; inside a transaction the settings go once, with `BEGIN`, and again only when another owner's handle
+  runs on it or a savepoint that set them rolls back. The isolation level and access mode go into `BEGIN`; a nested
+  transaction keeps its outer one's (it refuses an isolation level of its own, and a read-only one stays read-only). The
+  owner is `kernel` or a module's name (`plugin:<name>` for a plugin); the tenant is `main`, the only one today, and any
+  other is refused. `$client` throws, so code that means well cannot reach the pool by mistake; this guards against
+  bugs, not hostile code: `Object.getPrototypeOf` on the handle still reaches the raw database, as anything in the API's
+  process can (decision 0011 point 1). `scopeOf` and `isReadOnlyTransaction` read a handle.
+- `context.ts`: `systemContext` and `rootContext` (and so the queue's, the schedules', the processes' and the console's
+  contexts) carry the kernel's handle; `forPlugin` and `asPlugin` scope theirs to `plugin:<name>`, traced as before;
+  `withDb` keeps the scope of the context it replaces. A principal records its tenant beside its actor. A request's own
+  context (`baseContext` in the API: the admin's routes and the public routes outside the content API) still carries
+  the unscoped handle; it is scoped as modules move onto their `db(ctx)` accessors, before row-level security is on.
+  `inReadOnlyTransaction(ctx, work)` runs a whole request in one read-only transaction: the API's content routes use it
+  (`apps/api/src/routes/content.ts`, all but the two that write: `/site`, which logs a new consent configuration, and
+  `/data/:name`, whose plugin sources may), so `BEGIN`, the settings and the first statement leave together and the
+  settings are sent once per request. Such a request holds one pool connection from its first statement to the end of
+  its handler, so a handler that waits on something slow (an outside call, a lock) keeps that connection from others.
+- `data/module-data.ts`: `moduleData(name).db(ctx)` is a module's handle, scoped to its name.
+- Nothing outside the kernel reaches the pool or the settings: `scripts/architecture/scoped.ts` refuses the driver,
+  `kernel/db/client.ts`, `createDb` and `.$client` outside the files `RAW_CLIENT_USERS` (`scripts/architecture/map.ts`)
+  lists (the API's start and probes, the console, the process thread; the list only shrinks), a role named in any
+  string or template, and `sql.raw` given anything but a literal; `shade.owner` and `shade.tenant` are named nowhere but
+  `data/scoped.ts`, the kernel included (`scripts/architecture/README.md` has the rule and its known gaps). Tests are
+  exempt.
+- Tests: `shade/test/kernel/data/scoped.test.ts` (the settings on the connection, rollbacks and savepoints, the
+  isolation level and access mode, refusals, no connection left idle in a transaction after a failed, cancelled or
+  killed statement), `shade/test/kernel/context.test.ts`, `shade/test/features/settings/server/settings.test.ts` and
+  the rule's canaries in `test/scripts/architecture/architecture.test.ts`.
 
 ## The console's doctor (decision 0007 point 13)
 
