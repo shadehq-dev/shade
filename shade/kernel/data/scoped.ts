@@ -1,4 +1,4 @@
-import { PgTransaction, type PgDialect, type PgTransactionConfig } from 'drizzle-orm/pg-core'
+import { PgDatabase, PgTransaction, type PgDialect, type PgTransactionConfig } from 'drizzle-orm/pg-core'
 import { PostgresJsSession, PostgresJsTransaction } from 'drizzle-orm/postgres-js'
 import type postgres from 'postgres'
 import type { DbOrTx, Tx } from '../db/client.ts'
@@ -162,10 +162,11 @@ export function scopeOf(db: object): Scope | undefined {
  * sends `BEGIN` with its settings and its first statement, and its settings again only when the owner changes, where a
  * transaction drizzle opened would need them with every statement. The handle `work` gets names no owner: its own
  * statements see no row under row-level security, as the raw handle's, whichever owner ran before them. Any other
- * handle (scoped, a transaction, a test's stand-in) opens its transaction as it does.
+ * handle (scoped, a transaction, a test's stand-in, one whose `transaction` is its own) opens its transaction as it does.
  */
 export function unscopedTransaction<T>(db: DbOrTx, work: (tx: Tx) => Promise<T>, config?: PgTransactionConfig): Promise<T> {
-  if (madeOf(db) || db instanceof PgTransaction || !findSession(db)) return db.transaction(work, config)
+  const own = db.transaction !== PgDatabase.prototype.transaction
+  if (own || madeOf(db) || db instanceof PgTransaction || !findSession(db)) return db.transaction(work, config)
   return open({ raw: db, lane: null, scope: NOBODY, readOnly: false }, work as Work, config) as Promise<T>
 }
 

@@ -1,6 +1,9 @@
 import { sql } from 'drizzle-orm'
+import type { PgTransactionConfig } from 'drizzle-orm/pg-core'
 import type { ServiceContext } from '../../kernel/context.ts'
+import { unscopedTransaction } from '../../kernel/data/scoped.ts'
 import type { Database } from '../../kernel/db/index.ts'
+import type { DbOrTx } from '../../kernel/db/client.ts'
 
 /*
  * Two writes at once, on the real test database (the concurrency pass of 13 November 2026): one service call is held
@@ -47,7 +50,8 @@ export function beforeQuery<T extends object>(db: T, verb: Verb, table: object, 
         }
       },
       transaction: {
-        value: (run: (tx: object) => Promise<unknown>, config?: unknown) => original.transaction!.call(handle, (tx: object) => run(wrap(tx)), config)
+        // Opened as `inTransaction` opens one (`unscopedTransaction`), so the held service sends what it would.
+        value: (run: (tx: object) => Promise<unknown>, config?: PgTransactionConfig) => unscopedTransaction(handle as unknown as DbOrTx, tx => run(wrap(tx)), config)
       }
     }) as H
   }
