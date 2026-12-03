@@ -1,7 +1,8 @@
 import { asc, gt } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The team in an instance's export (decision 0007 point 11.2), a page at a time. An allow-list: never a password hash,
@@ -25,11 +26,11 @@ interface ExportedTeamMember {
 }
 
 /** Every team member, by id. */
-export async function* exportedTeamMembers(db: DbOrTx): AsyncGenerator<ExportedTeamMember> {
+export async function* exportedTeamMembers(ctx: DataContext): AsyncGenerator<ExportedTeamMember> {
   let after: string | null = null
   for (;;) {
     const cursor: string | null = after
-    const rows = await db.select({
+    const rows = await db(ctx).select({
       id: teamMembers.id,
       name: teamMembers.name,
       email: teamMembers.email,

@@ -16,6 +16,9 @@ import { assertCan, assertInPerson, assertSignedIn } from '../../../kernel/permi
 import { recordAudit } from '../../audit/server/index.ts'
 import { clearContentTags } from '../../cache/server/index.ts'
 import { settings as settingsTable } from './settings.sql.ts'
+import { withDb } from '../../../kernel/context.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 const ROW_ID = 1
 
@@ -108,7 +111,7 @@ export async function getSettings(ctx: ServiceContext): Promise<SiteSettingsView
  */
 export async function getPublicSettings(ctx: ServiceContext): Promise<PublishedSettings> {
   assertCan(ctx.actor, 'content.read')
-  return PublishedSettings.parse(await readSiteSettings(ctx.db))
+  return PublishedSettings.parse(await readSiteSettings(ctx))
 }
 
 /**
@@ -152,7 +155,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     if (changed.some(path => ['languages', 'translations'].some(key => path === key || path.startsWith(`${key}.`)))) assertUnchangedSince(baseUpdatedAt, row?.updatedAt ?? null)
     // A first entry being created holds this lock shared (`holdDefaultLanguage`): the change waits for it, then sees it.
     if (next.languages.default !== current.languages.default) await advisoryLock(tx, DEFAULT_LANGUAGE_LOCK)
-    if (next.languages.default !== current.languages.default && await hasContent(tx)) {
+    if (next.languages.default !== current.languages.default && await hasContent(withDb(ctx, tx))) {
       throw conflict({ key: 'settings.errors.defaultLanguageLocked' }, 'The default language cannot change once there is content: every stored text is in it')
     }
     const values = toStore(next, row?.values, unfit, patch)
@@ -160,7 +163,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
       .values({ id: ROW_ID, values, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: settingsTable.id, set: { values, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     forgetSettingsRead()
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'settings.update',
       targetType: 'settings',
       summary: 'Updated the site settings',
@@ -184,8 +187,8 @@ const DEFAULT_LANGUAGE_LOCK = 'settings.language'
  * change of the default language waits for it and then finds the content, so the first entry can't be stored while
  * the default language changes (the concurrency pass, 13 November 2026). Shared: such writes don't wait for each other.
  */
-export async function holdDefaultLanguage(tx: DbOrTx): Promise<void> {
-  await advisoryLock(tx, DEFAULT_LANGUAGE_LOCK, { shared: true })
+export async function holdDefaultLanguage(ctx: DataContext): Promise<void> {
+  await advisoryLock(db(ctx), DEFAULT_LANGUAGE_LOCK, { shared: true })
 }
 
 /** What a request read of the settings row (`withSettingsRead`): the read, shared by every service that asks. */
@@ -217,12 +220,13 @@ async function readRow(db: DbOrTx): Promise<SiteSettings> {
  * The site settings without a permission check, for other services (public read models). Once per request outside
  * transactions (`withSettingsRead`): the same object for every caller then, so treat it as read-only.
  */
-export async function readSiteSettings(db: DbOrTx): Promise<SiteSettings> {
+export async function readSiteSettings(ctx: DataContext): Promise<SiteSettings> {
   // A read-only transaction can change nothing, so it reads what the request read. Any other transaction reads the row
   // itself: one that took a lock first must see what was committed while it waited.
-  const memo = db instanceof PgTransaction && !isReadOnlyTransaction(db) ? undefined : requestReads.getStore()
-  if (!memo) return readRow(db)
-  memo.settings ??= readRow(db).catch((error: unknown) => {
+  const settings = db(ctx)
+  const memo = settings instanceof PgTransaction && !isReadOnlyTransaction(settings) ? undefined : requestReads.getStore()
+  if (!memo) return readRow(settings)
+  memo.settings ??= readRow(settings).catch((error: unknown) => {
     memo.settings = undefined
     throw error
   })
@@ -230,17 +234,17 @@ export async function readSiteSettings(db: DbOrTx): Promise<SiteSettings> {
 }
 
 /** The site's languages without a permission check, for other services (entries read and save per language). */
-export async function readLanguages(db: DbOrTx): Promise<Languages> {
-  return (await readSiteSettings(db)).languages
+export async function readLanguages(ctx: DataContext): Promise<Languages> {
+  return (await readSiteSettings(ctx)).languages
 }
 
 /**
  * The language to read in: `undefined` for the default language (or a request without one); VALIDATION for a code that
  * is not one of the site's languages, a hidden one included.
  */
-export async function checkedLocale(db: DbOrTx, locale: string | undefined): Promise<string | undefined> {
+export async function checkedLocale(ctx: DataContext, locale: string | undefined): Promise<string | undefined> {
   if (!locale) return undefined
-  const languages = await readLanguages(db)
+  const languages = await readLanguages(ctx)
   if (locale === languages.default) return undefined
   if (!languages.others.some(other => other.code === locale)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
   return locale
@@ -252,16 +256,16 @@ export async function checkedLocale(db: DbOrTx, locale: string | undefined): Pro
  */
 export async function getLanguages(ctx: ServiceContext): Promise<Languages> {
   assertCan(ctx.actor, 'content.read')
-  return readLanguages(ctx.db)
+  return readLanguages(ctx)
 }
 
 /**
  * The language a public read asks for: `undefined` for the default language (or none asked); NOT_FOUND for a
  * hidden or unknown code. For every public read (entries, media, pages).
  */
-export async function publicLanguage(db: DbOrTx, locale: string | undefined): Promise<string | undefined> {
+export async function publicLanguage(ctx: DataContext, locale: string | undefined): Promise<string | undefined> {
   if (!locale) return undefined
-  const { languages } = await readSiteSettings(db)
+  const { languages } = await readSiteSettings(ctx)
   if (locale === languages.default) return undefined
   if (!languages.others.some(other => other.visible && other.code === locale)) throw notFound({ key: 'settings.errors.noLanguage', params: { locale } }, `The site has no language "${locale}"`)
   return locale
@@ -287,8 +291,8 @@ export async function getAppearance(ctx: ServiceContext): Promise<Appearance> {
 }
 
 async function currentAppearance(db: DbOrTx, ctx: ServiceContext): Promise<Appearance> {
-  const own = ctx.actor ? await readOwnTheme(db, ctx.actor.id) : null
-  return appearanceOf({ own, team: (await readSiteSettings(db)).teamTheme })
+  const own = ctx.actor ? await readOwnTheme(withDb(ctx, db), ctx.actor.id) : null
+  return appearanceOf({ own, team: (await readSiteSettings(withDb(ctx, db))).teamTheme })
 }
 
 /**
@@ -321,7 +325,7 @@ export async function setTeamAppearance(ctx: ServiceContext, input: SetAppearanc
       .values({ id: ROW_ID, values, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: settingsTable.id, set: { values, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     forgetSettingsRead()
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'settings', summary: theme ? 'Changed the default admin theme' : 'Reset the default admin theme', meta: { changed: ['teamTheme'] } })
+    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'settings', summary: theme ? 'Changed the default admin theme' : 'Reset the default admin theme', meta: { changed: ['teamTheme'] } })
   })
   return currentAppearance(ctx.db, ctx)
 }

@@ -41,7 +41,7 @@ export async function nextNumber(ctx: ServiceContext, series: string, options: N
   const digits = options.digits ?? 4
   if (!Number.isInteger(digits) || digits < 1 || digits > 12) throw new Error('A number has 1 to 12 digits')
   if (!(ctx.db instanceof PgTransaction)) throw new Error('nextNumber needs a transaction (inTransaction, or withDb on one): outside one a rollback could leave a gap')
-  const { timeZone } = await readSiteSettings(ctx.db)
+  const { timeZone } = await readSiteSettings(ctx)
   const year = Number(localParts(options.at ?? new Date(), timeZone).date.slice(0, 4))
   const [row] = await ctx.db.insert(numberSeries).values({ owner, series, year, last: 1 })
     .onConflictDoUpdate({ target: [numberSeries.owner, numberSeries.series, numberSeries.year], set: { last: sql`${numberSeries.last} + 1` } })

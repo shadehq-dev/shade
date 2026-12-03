@@ -409,7 +409,7 @@ describe('account roles (decision 0009)', () => {
     const ann = await account('ann@example.test')
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:member' })
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'flat-roles:fan' })
-    expect(await forgetAccountRolesOf(test.db, 'account-probe')).toBe(1)
+    expect(await forgetAccountRolesOf(test, 'account-probe')).toBe(1)
     expect(await rolesOf(ann.id)).toEqual(['flat-roles:fan'])
     const memberships = await listAccountRoleGrants(ctx(), toAccountId(ann.id)!)
     expect(memberships).toMatchObject([{ role: 'flat-roles:fan', known: true }])

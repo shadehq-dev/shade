@@ -47,6 +47,6 @@ export async function recentEntries(ctx: ServiceContext, limit: number): Promise
     }
   }
   const newest = found.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit)
-  const names = await teamMemberNames(ctx.db, newest.map(entry => entry.by))
+  const names = await teamMemberNames(ctx, newest.map(entry => entry.by))
   return newest.map(({ at: _at, by, ...entry }) => ({ ...entry, updatedBy: by && names.has(by) ? { id: by, name: names.get(by)! } : null }))
 }

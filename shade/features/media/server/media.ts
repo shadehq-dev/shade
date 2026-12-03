@@ -23,6 +23,8 @@ import { deleteOrRemember, findRow, usageOf, type MediaRow } from './rows.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What media count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /** A file received by the upload route. Everything here is client-supplied and untrusted. */
 export interface UploadedFile {
@@ -141,7 +143,7 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
   }
   // Only images need alt text; documents are linked by their name.
   if (parsed.missingAlt) {
-    const others = (await readLanguages(ctx.db)).others
+    const others = (await readLanguages(ctx)).others
     const untranslated = others.length
       ? sql`exists (select 1 from unnest(array[${sql.join(others.map(language => sql`${language.code}`), sql`, `)}]::text[]) as wanted(locale)
           where not exists (select 1 from ${mediaLocales} where ${mediaLocales.parentId} = ${mediaTable.id}
@@ -169,7 +171,7 @@ const MAX_TYPES = 500
  * id that isn't a file is left out, and so is any after the first MAX_TYPES. Read with `db` alone, for a check that
  * holds for whoever saves (a json field's check: which file types each place takes); every caller checks first.
  */
-export async function findMediaTypes(db: DbOrTx, ids: readonly string[]): Promise<Map<string, string>> {
+export async function findMediaTypes(ctx: DataContext, ids: readonly string[]): Promise<Map<string, string>> {
   const given = new Map<string, string[]>()
   for (const id of ids.slice(0, MAX_TYPES)) {
     const key = normalizeUuid(id)
@@ -177,7 +179,7 @@ export async function findMediaTypes(db: DbOrTx, ids: readonly string[]): Promis
   }
   const found = new Map<string, string>()
   if (!given.size) return found
-  const rows = await db.select({ id: mediaTable.id, mime: mediaTable.mime }).from(mediaTable).where(and(inArray(mediaTable.id, [...given.keys()]), isNull(mediaTable.deletedAt)))
+  const rows = await db(ctx).select({ id: mediaTable.id, mime: mediaTable.mime }).from(mediaTable).where(and(inArray(mediaTable.id, [...given.keys()]), isNull(mediaTable.deletedAt)))
   for (const row of rows) {
     for (const id of given.get(row.id) ?? []) found.set(id, row.mime)
   }
@@ -287,12 +289,12 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
   try {
     row = await inTransaction(ctx, async ({ db: tx }) => {
       // The instance's limits (decision 0004 point 15): its storage, and the database for what the team adds.
-      await assertRoom(tx, 'storage', file.data.byteLength)
-      await assertTeamRoom(tx, ctx.actor)
+      await assertRoom(withDb(ctx, tx), 'storage', file.data.byteLength)
+      await assertTeamRoom(withDb(ctx, tx), ctx.actor)
       const [inserted] = await tx.insert(mediaTable).values({
         id, filename, storageKey, mime, size: file.data.byteLength, width: size.width, height: size.height, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
-      await recordAudit(tx, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength, ...(mime === SVG_MIME ? size : {}) } })
+      await recordAudit({ db: tx }, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength, ...(mime === SVG_MIME ? size : {}) } })
       await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime })
       return inserted!
     })
@@ -378,8 +380,8 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
     }
     row = await inTransaction(ctx, async ({ db: tx }) => {
       // The instance's limits (decision 0004 point 15): the original and every variant, and the database for what the team adds.
-      await assertRoom(tx, 'storage', data.byteLength + variants.reduce((total, variant) => total + variant.size, 0))
-      await assertTeamRoom(tx, ctx.actor)
+      await assertRoom(withDb(ctx, tx), 'storage', data.byteLength + variants.reduce((total, variant) => total + variant.size, 0))
+      await assertTeamRoom(withDb(ctx, tx), ctx.actor)
       const [inserted] = await tx.insert(mediaTable).values({
         id,
         filename,
@@ -394,7 +396,7 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
         createdBy,
         createdAt: now
       }).returning()
-      await recordAudit(tx, ctx, {
+      await recordAudit({ db: tx }, ctx, {
         action: 'media.upload',
         targetType: 'media',
         targetId: id,
@@ -458,7 +460,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     throw forbidden({ key: 'media.errors.aiAccountsAltOnly' }, 'AI team members may only change alt text')
   }
   if (changes.translations) {
-    const others = new Set((await readLanguages(ctx.db)).others.map(other => other.code))
+    const others = new Set((await readLanguages(ctx)).others.map(other => other.code))
     const unknown = Object.keys(changes.translations).filter(code => !others.has(code))
     if (unknown.length) {
       throw validation(INVALID_INPUT, 'Invalid input', unknown.map(code => ({ path: `translations.${code}`, message: `The site has no language "${code}"` })))
@@ -500,7 +502,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
       }
     }
     const fields = [...Object.keys(set), ...translated.map(([code]) => `alt (${code})`)]
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'media.update',
       targetType: 'media',
       targetId: before.id,
@@ -638,9 +640,9 @@ async function swapFile(
       // The storage limit (decision 0004 point 15), for what the new file adds over the old one.
       const bytesOf = (sized: { size?: number, variants?: readonly { size: number }[] }) => (sized.size ?? 0) + (sized.variants ?? []).reduce((total, variant) => total + variant.size, 0)
       const growth = bytesOf(set) - bytesOf(current)
-      if (growth > 0) await assertRoom(tx, 'storage', growth)
+      if (growth > 0) await assertRoom(withDb(ctx, tx), 'storage', growth)
       const [after] = await tx.update(mediaTable).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(mediaTable.id, row.id)).returning()
-      await recordAudit(tx, ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: current.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
+      await recordAudit({ db: tx }, ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: current.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
       return after!
     })
   } catch (error) {

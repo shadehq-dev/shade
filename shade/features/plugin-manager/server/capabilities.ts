@@ -255,7 +255,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     const values = { state: on ? 'active' : 'skipped', reason: on ? null : 'admin', params: entry.params, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }
     await tx.insert(pluginCapabilities).values({ plugin, capability: name.data, ...values })
       .onConflictDoUpdate({ target: [pluginCapabilities.plugin, pluginCapabilities.capability], set: values })
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'plugins.capability',
       targetType: 'plugin',
       targetId: plugin,
@@ -409,7 +409,7 @@ export async function activeCapabilityParams(ctx: ServiceContext, capability: Ca
 export async function needCapability(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<void> {
   const why = await missingReason(db, plugin, capability)
   if (!why) return
-  await recordPermissionRefusal(db, { kind: 'plugin', plugin, action: `capability.${capability}`, reason: why })
+  await recordPermissionRefusal({ db }, { kind: 'plugin', plugin, action: `capability.${capability}`, reason: why })
   throw refusal(plugin, capability, why)
 }
 

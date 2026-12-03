@@ -24,7 +24,7 @@ export function accountApiUrl(ctx: ServiceContext, plugin: string, path: string,
  * (`en-GB` is `en`). The Site URL setting, without trailing slash, comes first.
  */
 export async function siteUrl(ctx: ServiceContext, path: string, locale?: string): Promise<string> {
-  const settings = await readSiteSettings(ctx.db)
+  const settings = await readSiteSettings(ctx)
   const languages = languagesOf(settings)
   const code = locale?.split('-')[0]
   const visible = code !== undefined && code !== languages.default && languages.visible.includes(code)

@@ -128,7 +128,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
   // In the transaction `tx` of SHADE's change; after a change Better Auth committed itself (a passkey), in one of its own.
   const audit = async (tx: DbOrTx, memberId: string, action: string, summary: string, meta?: Record<string, unknown>) => {
     const [teamMember] = await tx.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
-    if (teamMember) await recordAudit(tx, { actor: teamMember, via: 'admin' }, { action, targetType: 'team-member', targetId: memberId, summary, meta })
+    if (teamMember) await recordAudit({ db: tx }, { actor: teamMember, via: 'admin' }, { action, targetType: 'team-member', targetId: memberId, summary, meta })
   }
   const auditAfter = (memberId: string, action: string, summary: string) => db.transaction(tx => audit(tx, memberId, action, summary))
   // The sign-in's IP is stored hashed, like a form submission's: the same address gives the same hash (to spot a

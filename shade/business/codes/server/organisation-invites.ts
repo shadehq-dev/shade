@@ -19,13 +19,13 @@ useInviteLinks({
 })
 
 async function words(ctx: ServiceContext) {
-  const language = (await readSiteSettings(ctx.db)).languages.default
+  const language = (await readSiteSettings(ctx)).languages.default
   return messagesFrom(coreCatalogue(), language, language, 'SHADE')
 }
 
 registerLinkPurpose('core', PURPOSE, {
   view: async (ctx, link): Promise<LinkView> => {
-    const invite = link.left > 0 ? await inviteForLink(ctx.db, link.subject) : null
+    const invite = link.left > 0 ? await inviteForLink(ctx, link.subject) : null
     if (!invite) return invalidView(ctx)
     const t = await words(ctx)
     const values = { organisation: invite.organisation, membership: rankWord(t.language, invite.rank), email: invite.email }

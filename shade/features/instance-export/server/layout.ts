@@ -1,4 +1,4 @@
-import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { asPlugin, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import { exportedEmailTemplates } from '../../email/server/index.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { collectionSchemaOf, exportEntriesPage } from '../../entries/server/index.ts'
@@ -70,7 +70,7 @@ export function mediaFileName(filename: string): string {
  */
 export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins: readonly ExportedPlugin[], scope: InstanceExportScope = 'instance'): Promise<void> {
   const db = ctx.db
-  const site = await readSiteSettings(db)
+  const site = await readSiteSettings(withDb(ctx, db))
 
   // collections/: every collection's declaration and entries (plugins' too, point 4).
   for (const collection of [...listCollections()].sort((a, b) => a.slug.localeCompare(b.slug))) {
@@ -80,7 +80,7 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
 
   // media/: the library, then each original that is in storage.
   await sink.write('media/media.ndjson', ndjson(mediaRows(ctx, site.languages.default)))
-  for await (const { media, storageKey } of exportedMedia(db, site.languages.default)) {
+  for await (const { media, storageKey } of exportedMedia(withDb(ctx, db), site.languages.default)) {
     await sink.stored(`media/files/${media.id}/${mediaFileName(media.filename)}`, media.size, {
       exists: () => ctx.files.exists(storageKey),
       read: () => ctx.files.get(storageKey)
@@ -88,21 +88,21 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
   }
 
   if (scope === 'instance') {
-    await sink.write('team.ndjson', ndjson(exportedTeamMembers(db)))
-    await sink.write('accounts.ndjson', ndjson(exportedAccounts(db)))
+    await sink.write('team.ndjson', ndjson(exportedTeamMembers(withDb(ctx, db))))
+    await sink.write('accounts.ndjson', ndjson(exportedAccounts(withDb(ctx, db))))
   }
 
   // settings.json: the site's and each provider's, never a secret (they are stored apart), and the wording admins gave
   // core's emails (decision 0013 point 23).
   const providers: Record<string, unknown> = {}
   for (const provider of [...listProviders()].sort((a, b) => a.name.localeCompare(b.name))) providers[provider.name] = (await readProviderSettings(db, provider.name)).settings
-  await sink.write('settings.json', prettyJson({ site, providers, emailTemplates: await exportedEmailTemplates(db) }))
+  await sink.write('settings.json', prettyJson({ site, providers, emailTemplates: await exportedEmailTemplates(withDb(ctx, db)) }))
 
   // plugins/<name>/: the plugin's own files (trusted, with `export`), or SHADE's default; a content export only its settings.
   for (const { plugin, untrusted } of plugins) {
     const folder = `plugins/${plugin.name}`
     if (scope === 'content') {
-      await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(db, plugin)))
+      await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(withDb(ctx, db), plugin)))
       continue
     }
     if (plugin.export && !untrusted) {
@@ -116,16 +116,16 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
       })
       continue
     }
-    await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(db, plugin)))
+    await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(withDb(ctx, db), plugin)))
     for (const table of pluginTables(plugin)) await sink.write(`${folder}/tables/${table.name}.ndjson`, ndjson(table.rows(db)))
-    for (const [table, rows] of Object.entries(await pluginOwnedRows(db, plugin))) await sink.write(`${folder}/core/${table}.ndjson`, ndjson(rows))
+    for (const [table, rows] of Object.entries(await pluginOwnedRows(withDb(ctx, db), plugin))) await sink.write(`${folder}/core/${table}.ndjson`, ndjson(rows))
   }
 }
 
 async function* entriesOf(ctx: ServiceContext, slug: string): AsyncGenerator<unknown> {
   let after: string | null = null
   for (;;) {
-    const page = await exportEntriesPage(ctx.db, slug, after, PAGE)
+    const page = await exportEntriesPage(ctx, slug, after, PAGE)
     yield* page
     if (page.length < PAGE) return
     after = page.at(-1)!.id
@@ -133,5 +133,5 @@ async function* entriesOf(ctx: ServiceContext, slug: string): AsyncGenerator<unk
 }
 
 async function* mediaRows(ctx: ServiceContext, defaultLanguage: string): AsyncGenerator<unknown> {
-  for await (const { media } of exportedMedia(ctx.db, defaultLanguage)) yield media
+  for await (const { media } of exportedMedia(ctx, defaultLanguage)) yield media
 }

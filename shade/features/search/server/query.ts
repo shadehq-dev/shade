@@ -35,14 +35,15 @@ const documents = sql.identifier('search_documents')
 /**
  * The matches of a query run under the timeout; a search that takes too long is refused as busy, never left running.
  * Inside a transaction (the content API's read-only request) it is a savepoint, and a setting made in one outlives its
- * release: the timeout is put back to the session's afterwards, so the request's later statements run without it.
+ * release: the timeout is put back as it was afterwards, so the request's later statements run without it.
  */
 async function underTimeout<T>(db: DbOrTx, run: (tx: DbOrTx) => Promise<T>): Promise<T> {
   try {
     return await db.transaction(async (tx) => {
-      await tx.execute(sql`select set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`)
+      // The timeout in force is read before the search's is set (a select list is read left to right).
+      const [was] = await tx.execute<{ before: string }>(sql`select current_setting('statement_timeout') as before, set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`)
       const result = await run(tx)
-      if (db instanceof PgTransaction) await tx.execute(sql`set local statement_timeout to default`)
+      if (db instanceof PgTransaction) await tx.execute(sql`select set_config('statement_timeout', ${was!.before}, true)`)
       return result
     })
   } catch (error) {
@@ -106,7 +107,7 @@ function matches(text: string, where: SQL, limit: number, offset = 0): SQL {
  */
 async function matchingIds(db: DbOrTx, request: EntrySearchRequest): Promise<string[] | null> {
   if (!isModuleOn('search')) return null
-  const language = request.language ?? (await readLanguages(db)).default
+  const language = request.language ?? (await readLanguages({ db })).default
   const where = sql`d.collection = ${request.collection} and d.kind = ${request.scope} and d.language = ${language}`
   const rows = await underTimeout(db, tx => tx.execute<{ entry_id: string }>(sql`
     with q as (select ${queryOf(language, request.text)} as query)
@@ -171,7 +172,7 @@ function reachableCollections(ctx: ServiceContext, asked: readonly string[] | un
 export async function searchPublished(ctx: ServiceContext, input: SearchInput): Promise<SearchResult> {
   assertCan(ctx.actor, 'content.read')
   const query = parseInput(SearchInput, input)
-  const language = (await publicLanguage(ctx.db, query.lang)) ?? (await readLanguages(ctx.db)).default
+  const language = (await publicLanguage(ctx, query.lang)) ?? (await readLanguages(ctx)).default
   const collections = reachableCollections(ctx, query.collections)
   const offset = Number(query.cursor ?? 0)
   if (!Number.isInteger(offset) || offset < 0 || offset >= SEARCH_MAX_REACH) return { items: [], next: null }
@@ -219,7 +220,7 @@ export async function searchEntries(ctx: ServiceContext, input: EntrySearchQuery
   const collections = listCollections().filter(collection => can(ctx.actor, `collections.${collection.slug}.read` as Action))
   if (!collections.length || !isModuleOn('search')) return { items: [] }
 
-  const language = (await readLanguages(ctx.db)).default
+  const language = (await readLanguages(ctx)).default
   const where = sql`d.kind = 'working' and d.language = ${language} and d.collection in (${sql.join(collections.map(collection => sql`${collection.slug}`), sql`, `)})`
   const rows = await underTimeout(ctx.db, tx => tx.execute<{ collection: string, entry_id: string, title: string }>(sql`
     with q as (select ${queryOf(language, query.q)} as query)

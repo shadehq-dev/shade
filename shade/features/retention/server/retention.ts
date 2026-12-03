@@ -14,6 +14,8 @@ import { retentionPeriods } from './retention.sql.ts'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention.ts'
 import { purgeIdempotencyKeys } from '../../../kernel/protection/protection.ts'
 import { log } from '../../../kernel/log.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Retention (decision 0017). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
@@ -114,10 +116,10 @@ function daysOf(target: RetentionTarget, stored: Record<string, number>): number
  * The period of one kind in days (its default when none is stored), for a part that shows when its data goes (the trash).
  * No permission check: the period is no secret, and the caller checked its own. Throws for a kind not registered.
  */
-export async function retentionDays(db: DbOrTx, key: string): Promise<number> {
+export async function retentionDays(ctx: DataContext, key: string): Promise<number> {
   const target = targets.get(key)
   if (!target) throw new Error(`No retention for "${key}"`)
-  return daysOf(target, await storedDays(db))
+  return daysOf(target, await storedDays(db(ctx)))
 }
 
 /** The periods per kind of data. Permission `settings.read`. */
@@ -166,7 +168,7 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
       await tx.insert(retentionPeriods).values({ kind, days: value, updatedBy })
         .onConflictDoUpdate({ target: retentionPeriods.kind, set: { days: value, updatedBy, updatedAt: new Date() } })
     }
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'settings.update',
       targetType: SETTINGS_TARGET,
       targetId: SETTINGS_TARGET,
@@ -196,7 +198,7 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
         const count = await purge(tx, new Date(now.getTime() - days * DAY_MS), now)
         if (!count) return
         deleted[target.key] = count
-        await recordAudit(tx, ctx, {
+        await recordAudit({ db: tx }, ctx, {
           action: 'retention.purge',
           targetType: 'retention',
           targetId: target.key,
@@ -217,7 +219,7 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
         const count = await purge.purge(tx, plugin, new Date(now.getTime() - days * DAY_MS))
         if (!count) return
         deleted[key] = (deleted[key] ?? 0) + count
-        await recordAudit(tx, ctx, {
+        await recordAudit({ db: tx }, ctx, {
           action: 'retention.purge',
           targetType: 'retention',
           targetId: key,
@@ -292,7 +294,7 @@ registerRetention({
   label: 'retention.kinds.auditLog',
   defaultDays: 730,
   minDays: 180,
-  purge: purgeAuditLog
+  purge: (db, before) => purgeAuditLog({ db }, before)
 })
 
 // Stored checkout answers (request protection's idempotency keys): only useful for minutes, kept for a day. Rate-limit

@@ -231,8 +231,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
 
   const vault = createVault(config.APP_SECRET, 'shade:plugin-settings', config.APP_SECRET_PREVIOUS)
   // The addresses, read once and kept until a container announces a change or the 60-second safety re-read (`follow`).
-  const site = keptRead(async () => new URL((await readSiteSettings(runtime.db)).siteUrl).origin)
-  const timeZone = keptRead(async () => (await readSiteSettings(runtime.db)).timeZone)
+  const site = keptRead(async () => new URL((await readSiteSettings(runtime)).siteUrl).origin)
+  const timeZone = keptRead(async () => (await readSiteSettings(runtime)).timeZone)
   const frontends = keptRead(() => frontendOrigins(runtime.db))
   const frames = keptRead(() => adminFrameOrigins(system('admin frames')))
   const forgetAddresses = () => {

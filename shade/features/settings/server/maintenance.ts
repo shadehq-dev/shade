@@ -57,7 +57,7 @@ async function write(ctx: ServiceContext, on: boolean, message: string | null): 
       : { on, message: null, since: null, byName: null, updatedBy: teamMemberIdOf(ctx) }
     await tx.insert(maintenance).values({ id: ROW_ID, ...values })
       .onConflictDoUpdate({ target: maintenance.id, set: { ...values, updatedAt: new Date() } })
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: on ? 'maintenance.on' : 'maintenance.off',
       targetType: 'maintenance',
       targetId: 'instance',

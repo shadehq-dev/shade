@@ -2,7 +2,6 @@ import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { and, eq, getTableName, inArray, like, lt, lte, or } from 'drizzle-orm'
 import * as z from 'zod'
 import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, parseInput, refusedAction, ShadeError, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requireCapability, requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
@@ -15,6 +14,8 @@ import { notifications } from './notify.sql.ts'
 import { chosenMethodsOf, declaredMethods } from './preferences.ts'
 import './email-method.ts'
 import './kept-data.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Notify (decision 0013 point 20; decision 0002 point 9.6): one way for a plugin to tell a person something, through
@@ -70,15 +71,15 @@ interface Leg { method: NotificationMethod, address: string }
  * person's address, and the person opted into it (every notification method but email). None of them: email, as the fallback
  * (`fellBack`). Empty when email can't take it either: the caller fails visibly.
  */
-export async function routeFor(db: DbOrTx, person: NotifyPerson, declared: readonly string[]): Promise<{ legs: Leg[], fellBack: boolean }> {
-  const chosen = await chosenMethodsOf(db, await accountIdsOf(db, person.email.toLowerCase()))
+export async function routeFor(ctx: DataContext, person: NotifyPerson, declared: readonly string[]): Promise<{ legs: Leg[], fellBack: boolean }> {
+  const chosen = await chosenMethodsOf(db(ctx), await accountIdsOf(ctx, person.email.toLowerCase()))
   const usable = async (name: string): Promise<Leg | null> => {
     const method = notificationMethod(name)
     if (!method || !declared.includes(name)) return null
     // Never a notification method the person did not opt into, whatever asked for it.
     if (method.needsOptIn && !chosen.includes(name)) return null
     const address = method.addressOf(person)
-    if (!address || !(await isMethodReady(db, name))) return null
+    if (!address || !(await isMethodReady(db(ctx), name))) return null
     return { method, address }
   }
   const wanted = chosen.length ? chosen : ['email']
@@ -127,7 +128,7 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
     // A time that has passed under a key still replaces the one planned under it: the old time must not send it again.
     if (options.at && options.key !== undefined) await cancelNotification(ctx, options.key)
     // Files go by email only, never through a notification method that would drop them.
-    const route = await routeFor(ctx.db, message.to, message.attachments?.length ? declared.filter(name => name === 'email') : declared)
+    const route = await routeFor(ctx, message.to, message.attachments?.length ? declared.filter(name => name === 'email') : declared)
     await sendThrough(ctx, route.legs, { plugin, subject: message.subject, text: message.text, ...(message.replyTo ? { replyTo: message.replyTo } : {}), ...(message.attachments ? { attachments: message.attachments } : {}) })
     return
   }
@@ -204,7 +205,7 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
       throw refusedAction(error) === 'capability.notify' ? new Skipped('The plugin no longer has the notify capability') : error
     })
     // Routed when it goes, not when it was planned: the person's choice and the providers as they are now.
-    const { legs, fellBack } = await routeFor(ctx.db, { email: row.recipient }, declaredMethods(params))
+    const { legs, fellBack } = await routeFor(ctx, { email: row.recipient }, declaredMethods(params))
     const result = await sendThrough(ctx, legs, { plugin: row.plugin, subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) })
     // A blocked address (decision 0013 point 22), or over the emails-per-day limit (decision 0004 point 15): not sent, and said so.
     if (!result.methods.length) throw new Skipped(result.notSent ?? 'Not sent')
@@ -274,13 +275,13 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
 }
 
 /** Deletes every notification of a plugin (uninstalling it); returns how many. */
-export async function forgetNotifications(db: DbOrTx, plugin: string): Promise<number> {
-  return (await db.delete(notifications).where(eq(notifications.plugin, plugin)).returning({ id: notifications.id })).length
+export async function forgetNotifications(ctx: DataContext, plugin: string): Promise<number> {
+  return (await db(ctx).delete(notifications).where(eq(notifications.plugin, plugin)).returning({ id: notifications.id })).length
 }
 
 /** A plugin's planned notifications not sent yet, by send time (tests, and the plugin's own screens). */
-export async function scheduledNotifications(db: DbOrTx, plugin: string, before?: Date): Promise<(typeof notifications.$inferSelect)[]> {
-  return db.select().from(notifications)
+export async function scheduledNotifications(ctx: DataContext, plugin: string, before?: Date): Promise<(typeof notifications.$inferSelect)[]> {
+  return db(ctx).select().from(notifications)
     .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), before ? lte(notifications.sendAt, before) : undefined))
     .orderBy(notifications.sendAt)
 }
@@ -290,5 +291,5 @@ export async function scheduledNotifications(db: DbOrTx, plugin: string, before?
 registerPluginOwnedData({
   key: 'notifications',
   backup: async (db, plugin) => ({ [getTableName(notifications)]: await db.select().from(notifications).where(eq(notifications.plugin, plugin)) }),
-  forget: async (tx, plugin) => ({ notifications: await forgetNotifications(tx, plugin) })
+  forget: async (tx, plugin) => ({ notifications: await forgetNotifications({ db: tx }, plugin) })
 })

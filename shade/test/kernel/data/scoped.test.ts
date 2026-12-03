@@ -197,6 +197,20 @@ describe('the scoped database handle', () => {
     expect(await leftOpen()).toBe(0)
   })
 
+  it('fails a read-only transaction whose work caught a failed statement: its commit answers ROLLBACK', async () => {
+    await expect(as('content').transaction(async (tx) => {
+      expect(await failure(tx.execute(sql`select 1/0`))).toMatch(/division by zero/)
+      return 'answered'
+    }, { accessMode: 'read only' })).rejects.toThrow('The transaction was rolled back')
+    // A failure a savepoint's rollback undid leaves it sound: it commits.
+    expect(await as('content').transaction(async (tx) => {
+      await nested(tx, async inner => inner.execute(sql`select 1/0`), {}).catch(() => null)
+      await tx.execute(sql`select 1`)
+      return 'answered'
+    }, { accessMode: 'read only' })).toBe('answered')
+    expect(await leftOpen()).toBe(0)
+  })
+
   it('refuses a tenant other than the one, and an owner that is no module or plugin', () => {
     expect(() => scopedDb(test.db, { owner: 'content', tenant: 'other' })).toThrow('unknown tenant "other"')
     expect(() => scopedDb(test.db, { owner: 'Content; reset role', tenant: MAIN_TENANT })).toThrow('no module\'s or plugin\'s name')

@@ -123,6 +123,6 @@ export async function finishPluginSetup(ctx: ServiceContext, input: unknown): Pr
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.insert(pluginSetup).values({ id: 1, finishedBy: teamMemberIdOf(ctx) }).onConflictDoNothing().returning()
     if (!row) return
-    await recordAudit(tx, ctx, { action: 'plugins.setup', targetType: 'plugin', summary: skipped ? 'Skipped the first-run plugin step' : 'Went through the first-run plugin step' })
+    await recordAudit({ db: tx }, ctx, { action: 'plugins.setup', targetType: 'plugin', summary: skipped ? 'Skipped the first-run plugin step' : 'Went through the first-run plugin step' })
   })
 }

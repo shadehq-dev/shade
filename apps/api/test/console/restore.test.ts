@@ -97,7 +97,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
 
   it('restores into an empty database, the media into the volume, and says the migrations and rows match', async () => {
     const bucket = await backedUp()
-    await emptyDatabase(other.owner)
+    await emptyDatabase({ db: other.owner })
     const run = deps(bucket, other)
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(0)
     expect(run.out).toEqual(expect.arrayContaining([expect.stringMatching(/^Restored backup-20261111T030000Z: \d+ tables, the migrations and the sample of private files match the backup\.$/), expect.stringMatching(/^Remove SHADE_MAINTENANCE and start every container now/)]))
@@ -116,7 +116,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
 
   it('says plainly when Redis could not be reached to clear the plugins\' cached values, and still restores', async () => {
     const bucket = await backedUp()
-    await emptyDatabase(other.owner)
+    await emptyDatabase({ db: other.owner })
     const run = deps(bucket, other, [], false, false)
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(0)
     expect(run.out).toContain(cachesNotCleared('restore'))
@@ -129,13 +129,13 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     expect(await runRestore(['restore', bucket.manifest.id, '--replace'], running.real)).toBe(1)
     expect(running.out.slice(-2)).toEqual(['A worker wrote its heartbeat in the last two minutes: the instance is running. Nothing was changed.', 'Set SHADE_MAINTENANCE=true on the admin and public containers, stop the worker, then restore.'])
     expect(running.asked).toEqual([])
-    expect(await isDatabaseEmpty(other.db)).toBe(false)
+    expect(await isDatabaseEmpty(other)).toBe(false)
     // Redis that cannot be asked: refused too, unless the operator says the worker is stopped.
     const unknown = deps(bucket, other, ['admin.example.org'], null)
     expect(await runRestore(['restore', bucket.manifest.id, '--replace'], unknown.real)).toBe(1)
     expect(unknown.out.slice(-2)).toEqual(['Redis could not be asked whether a worker runs. Nothing was changed.', 'Stop every worker, then restore again with --worker-stopped.'])
     expect(unknown.asked).toEqual([])
-    expect(await isDatabaseEmpty(other.db)).toBe(false)
+    expect(await isDatabaseEmpty(other)).toBe(false)
     const stopped = deps(bucket, other, ['admin.example.org'], null)
     expect(await runRestore(['restore', bucket.manifest.id, '--replace', '--worker-stopped'], stopped.real)).toBe(0)
     expect(stopped.out).toContain('Redis could not be asked whether a worker runs; going on, as --worker-stopped says every worker is stopped.')
@@ -153,7 +153,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     const refused = deps(bucket, other)
     expect(await runRestore(['restore', bucket.manifest.id], refused.real)).toBe(1)
     expect(refused.out).toEqual(['The database is not empty. Nothing was changed.', 'Restore into an empty database, or add --replace to empty this one first (it asks for the instance\'s name).'])
-    expect(await isDatabaseEmpty(other.db)).toBe(false)
+    expect(await isDatabaseEmpty(other)).toBe(false)
 
     expect(instanceName(config)).toBe('admin.example.org')
     const wrong = deps(bucket, other, ['admin'])
@@ -161,7 +161,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     expect(wrong.asked[0]).toContain('Type admin.example.org to go on')
     expect(wrong.out.at(-1)).toBe('That is not the instance\'s name. Nothing was changed.')
     expect(wrong.media).toEqual([])
-    expect(await isDatabaseEmpty(other.db)).toBe(false)
+    expect(await isDatabaseEmpty(other)).toBe(false)
     // Nothing was restored, so nothing is cleared.
     expect([...refused.cleared, ...wrong.cleared]).toEqual([])
   })
@@ -188,13 +188,13 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     expect(await runRestore(['restore', bucket.manifest.id, '--replace'], run.real)).toBe(1)
     expect(run.out.at(-1)).toContain('so nothing was changed')
     expect(run.asked).toEqual([])
-    expect(await isDatabaseEmpty(other.db)).toBe(false)
+    expect(await isDatabaseEmpty(other)).toBe(false)
     expect((await other.db.execute(sql`select count(*)::int as count from team_members`))[0]!.count).toBe(0)
   })
 
   it('says so, with exit code 2, when what came back differs from the manifest', async () => {
     const bucket = await backedUp()
-    await emptyDatabase(other.owner)
+    await emptyDatabase({ db: other.owner })
     const run = deps(bucket, other)
     run.real.restoreDatabase = rowsSink(other.owner, (dump) => {
       dump.team_members = []
@@ -211,7 +211,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     })
     expect(manifest.parts.map(part => part.name)).toEqual(['database', 'mediaKeys'])
     expect(manifest.media).toEqual({ driver: 's3', keys: 2 })
-    await emptyDatabase(other.owner)
+    await emptyDatabase({ db: other.owner })
     const run = deps({ ...bucket, manifest }, other)
     let listed = ''
     run.real.mediaBucket = { list: async (prefix) => {
@@ -331,7 +331,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     it('checks and restores from the file with no bucket at all, as from the bucket', async () => {
       const bucket = await backedUp()
       const file = await downloaded(bucket)
-      await emptyDatabase(other.owner)
+      await emptyDatabase({ db: other.owner })
       const run = deps(bucket, other)
       const noBucket = { ...run.real, source: null }
       expect(await runRestore(['check', '--from', file], noBucket)).toBe(0)
@@ -360,7 +360,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
       bucket.objects.set(part, changed)
       expect(await runRestore(['restore', '--from', await downloaded(bucket), '--replace'], noBucket)).toBe(1)
       expect(run.out.at(-1)).toContain('does not check out')
-      expect(await isDatabaseEmpty(other.db)).toBe(false)
+      expect(await isDatabaseEmpty(other)).toBe(false)
       expect(run.asked).toEqual([])
       // --from goes with check and restore only, without a backup's name.
       expect(await runRestore(['list', '--from', junk], noBucket)).toBe(1)

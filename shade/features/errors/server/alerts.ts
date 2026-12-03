@@ -74,10 +74,10 @@ export type AlertFilter = AuditFilter | ((db: DbOrTx) => Promise<AuditFilter>)
 /** Audit entries matching `what` since the last check. */
 export const audited = (what: AlertFilter): AlertCheck => async (db, since, now) => {
   const query = { filter: typeof what === 'function' ? await what(db) : what, after: since, until: now }
-  const { total } = await countAuditEntries(db, query)
+  const { total } = await countAuditEntries({ db }, query)
   if (!total) return null
-  const rows = await findAuditEntries(db, query, MAX_ITEMS)
-  const people = await findAuditSubjects(db, query, MAX_ACTORS)
+  const rows = await findAuditEntries({ db }, query, MAX_ITEMS)
+  const people = await findAuditSubjects({ db }, query, MAX_ACTORS)
   return {
     count: total,
     items: rows.map(row => line(row.actorName ? `${row.summary} (by ${row.actorName})` : row.summary)),
@@ -88,9 +88,9 @@ export const audited = (what: AlertFilter): AlertCheck => async (db, since, now)
 /** A burst of `action` entries: at least `count` within the window, and at least one new since the last check. */
 export const burst = (action: string, limit: { count: number, windowMs: number }, describe: (total: number, distinct: number) => string, distinctBy: AuditDistinct): AlertCheck => async (db, since, now) => {
   const filter = { action }
-  const recent = await countAuditEntries(db, { filter, after: new Date(now.getTime() - limit.windowMs), until: now }, distinctBy)
+  const recent = await countAuditEntries({ db }, { filter, after: new Date(now.getTime() - limit.windowMs), until: now }, distinctBy)
   if (recent.total < limit.count) return null
-  const fresh = await countAuditEntries(db, { filter, after: since, until: now })
+  const fresh = await countAuditEntries({ db }, { filter, after: since, until: now })
   if (!fresh.total) return null
   // Nobody is named: the addresses tried are not in the alert.
   return { count: fresh.total, items: [describe(recent.total, recent.distinct)], actorIds: [] }
@@ -146,7 +146,7 @@ registerAlertRule({
     nl: 'Een van de limieten die de beheerder van je server instelde (opslag, de database, items, teamleden, accounts, e-mails per dag, taken in de wachtrij, API-verzoeken) bereikte 80% of 100%. Bij 100% wordt nieuw geweigerd; er wordt niets verwijderd. Zie Instellingen, Gebruik.'
   },
   check: async (db, _since, now) => {
-    const reached = await limitsToAlert(db, now)
+    const reached = await limitsToAlert({ db }, now)
     return reached.length
       ? { count: reached.length, items: reached.map(({ limit, level }) => `${LIMIT_WORDS[limit]}: ${level === 100 ? 'the limit is reached, new ones are refused' : 'at 80% of the limit'}`), actorIds: [] }
       : null
@@ -163,7 +163,7 @@ registerAlertRule({
     nl: 'Het adres van een teamlid, of een adres waar een formulier zijn inzendingen naartoe stuurt, is geblokkeerd na een bounce of een spamklacht. De inzendingen staan nog op het scherm Formulieren.'
   },
   check: async (db, since, now) => {
-    const items = await watchedSuppressionsSince(db, since, now)
+    const items = await watchedSuppressionsSince({ db }, since, now)
     return items.length ? { count: items.length, items: items.map(label => `Email to ${label} is blocked after a bounce or a complaint`), actorIds: [] } : null
   }
 })
@@ -243,7 +243,7 @@ export async function getAlertRules(ctx: ServiceContext): Promise<AlertRulesView
   const on = await switches(ctx.db)
   return {
     rules: RULES.values().map(rule => ({ rule: rule.name, on: on[rule.name] ?? true, title: rule.title, help: rule.help })),
-    emailConfigured: await isEmailConfigured(ctx.db)
+    emailConfigured: await isEmailConfigured(ctx)
   }
 }
 
@@ -269,7 +269,7 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
       await tx.insert(securityAlertRules).values({ rule, enabled, updatedBy })
         .onConflictDoUpdate({ target: securityAlertRules.rule, set: { enabled, updatedBy, updatedAt: new Date() } })
     }
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'settings.update',
       targetType: SETTINGS_TARGET,
       targetId: SETTINGS_TARGET,
@@ -325,16 +325,16 @@ type Words = (typeof WORDS)['en']
  */
 async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: Words, language: keyof AlertRuleText) => { title: string, items: string[] }): Promise<boolean> {
   try {
-    if (!await isEmailConfigured(ctx.db)) return false
+    if (!await isEmailConfigured(ctx)) return false
     const admins = await teamPeople().adminEmails(ctx.db)
     if (!admins.length) return false
-    const { siteName } = await readSiteSettings(ctx.db)
-    for (const { language, to } of await languageGroups(ctx.db, admins)) {
+    const { siteName } = await readSiteSettings(ctx)
+    for (const { language, to } of await languageGroups(ctx, admins)) {
       // The title and lines are the admin's texts (English and Dutch, decision 0017); the email's language may be any.
       const admin = fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en'
       const { title, items } = compose(WORDS[admin], admin)
       // The wording an admin may edit (decision 0013 point 23); the title and the items stay SHADE's.
-      const mail = await composeEmail(ctx.db, 'alerts.security', language, { siteName: siteName || 'SHADE', title, items: items.map(item => `- ${item}`).join('\n') })
+      const mail = await composeEmail(ctx, 'alerts.security', language, { siteName: siteName || 'SHADE', title, items: items.map(item => `- ${item}`).join('\n') })
       await sendEmail(systemContext(ctx, 'alerts', ctx.via), { to, ...mail }, { source: 'alerts' })
     }
     return true
@@ -368,7 +368,7 @@ async function raise(tx: DbOrTx, ctx: ServiceContext, rule: string, finding: Ale
   const [row] = await tx.insert(securityAlerts)
     .values({ rule, count: finding.count, items: finding.items.slice(0, MAX_ITEMS), actorIds: finding.actorIds.slice(0, MAX_ACTORS), firstAt: now, lastAt: now })
     .returning({ id: securityAlerts.id })
-  await recordAudit(tx, ctx, {
+  await recordAudit({ db: tx }, ctx, {
     action: 'errors.alert',
     targetType: 'alert',
     targetId: row!.id,

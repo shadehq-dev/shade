@@ -7,7 +7,9 @@ import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../.
 import { permissionFindings } from '../../../scripts/architecture/permissions.ts'
 import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from '../../../scripts/architecture/scoped.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
+import { handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
+import { moduleDataFindings, moduleDataUses, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
+import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, UNSCOPED_FILES } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -294,6 +296,67 @@ ${list(found)}`).toEqual([])
       expect(forbidden('const r = sql.raw\nr(column)')).toEqual(['x.ts:1'])
       expect(forbidden('const { raw } = sql\nraw(\'||\')')).toEqual([])
       expect(forbidden('const q = sql\nq.raw(\'||\')')).toEqual([])
+    })
+  })
+
+  // Decision 0019 point 8.1: a module's front door takes the caller's context, and the module runs its statements as itself.
+  describe('the module handle rule', () => {
+    it('exports no front-door function that takes a database handle first', () => {
+      const found = handleExports(graph, fileReader(SHADE_ROOT)).map(each => `${each.door}: ${each.name}(${each.first}) ← ${each.declaredIn}`)
+      expect(found, `${NO_HANDLE_EXPORTS}\n${list(found)}`).toEqual([])
+    })
+
+    const data = moduleDataFindings(graph, fileReader(SHADE_ROOT))
+
+    it('reads a handle off a context only in the files UNSCOPED_FILES lists, and lists none that does not', () => {
+      expect(data.unscoped, `${OWN_HANDLE_ONLY}\nThe list only shrinks.`).toEqual([...UNSCOPED_FILES].sort())
+    })
+
+    it('reaches no other part\'s accessor and makes a module\'s accessor only in its own server/data.ts', () => {
+      expect(data.crossed, `${OWN_HANDLE_ONLY}\n${list(data.crossed)}`).toEqual([])
+    })
+
+    const doors = (sources: Record<string, string>) => handleExports({ files: Object.keys(sources), imports: [] }, file => sources[file] ?? '')
+      .map(each => `${each.door}: ${each.name} ← ${each.declaredIn}`)
+
+    it('finds a handle first however the door exports the function', () => {
+      expect(doors({
+        'features/a/server/index.ts': 'export { one, two as renamed } from \'./one.ts\'\nexport * from \'./three.ts\'\nimport { four } from \'./four.ts\'\nexport { four }',
+        'features/a/server/one.ts': 'export async function one(db: DbOrTx, id: string) {}\nexport const two = (tx: Tx) => tx',
+        'features/a/server/three.ts': 'export function three<D extends Database>(db: D) {}',
+        'features/a/server/four.ts': 'export function four(db: Database | Tx) {}'
+      })).toEqual([
+        'features/a/server/index.ts: four ← features/a/server/four.ts',
+        'features/a/server/index.ts: one ← features/a/server/one.ts',
+        'features/a/server/index.ts: renamed ← features/a/server/one.ts',
+        'features/a/server/index.ts: three ← features/a/server/three.ts'
+      ])
+    })
+
+    it('leaves a context first, types, the kernel, the entry points and files that are no front door alone', () => {
+      expect(doors({
+        'features/a/server/index.ts': 'export function one(ctx: DataContext, db: DbOrTx) {}\nexport type { Two } from \'./two.ts\'',
+        'features/a/server/two.ts': 'export function two(db: DbOrTx) {}',
+        'kernel/index.ts': 'export function three(db: DbOrTx) {}',
+        'plugin-sdk/index.ts': 'export function four(db: DbOrTx) {}'
+      })).toEqual([])
+    })
+
+    const files = new Set(['features/a/server/data.ts', 'features/b/server/data.ts', 'features/a/server/x.ts'])
+    const uses = (file: string, text: string) => moduleDataUses(file, text, files, 'a')
+
+    it('finds a handle read off a context, but not one handed on', () => {
+      expect(uses('features/a/server/x.ts', 'await ctx.db.select()').handles).toEqual(['features/a/server/x.ts:1'])
+      expect(uses('features/a/server/x.ts', 'const { db } = ctx\nfunction f({ db: handle }: Ctx) {}').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
+      expect(uses('features/a/server/x.ts', 'await db(ctx).select()\nawait f({ db: tx }, ctx)').handles).toEqual([])
+    })
+
+    it('finds another part\'s accessor and a module\'s accessor made outside its own file', () => {
+      expect(uses('features/a/server/x.ts', 'import { db } from \'../../b/server/data.ts\'').crossed).toEqual(['features/a/server/x.ts:1'])
+      expect(uses('features/a/server/x.ts', 'import { db } from \'./data.ts\'').crossed).toEqual([])
+      expect(uses('features/a/server/x.ts', 'const { db } = moduleData(\'a\')').crossed).toEqual(['features/a/server/x.ts:1'])
+      expect(uses('features/a/server/data.ts', 'export const { db } = moduleData(\'b\')').crossed).toEqual(['features/a/server/data.ts:1'])
+      expect(uses('features/a/server/data.ts', 'export const { db } = moduleData(\'a\')')).toEqual({ handles: [], crossed: [] })
     })
   })
 

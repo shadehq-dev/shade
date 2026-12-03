@@ -154,7 +154,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
     expect(await programTokens()).toHaveLength(1)
 
     // A start that died after the host took its token, before the swap: that token is the program's too.
-    const stray = await issueProgramToken(test.db, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
+    const stray = await issueProgramToken(test, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
     // Revoked: every token of the program goes with it, the stray one too (review F3).
     await revokeProgram(asAnn(), 'model')
     expect(await resolveApiToken(system(), second, 'content')).toBeNull()
@@ -165,7 +165,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
   it('takes a stray token of an earlier start that died back with the next start (review F3)', async () => {
     await approved()
     await startProgram(asAnn(), 'model')
-    const stray = await issueProgramToken(test.db, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
+    const stray = await issueProgramToken(test, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
     await stopProgram(asAnn(), 'model')
     await startProgram(asAnn(), 'model')
     expect(await resolveApiToken(system(), stray.raw, 'content')).toBeNull()
@@ -204,7 +204,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
         first = token
         await revokeProgram(asAnn(), name)
         await registerProgram(asAnn(), { declaration: declaration({ capabilities: { uses: [] } }) })
-        approval = await issueProgramToken(test.db, { ownerId: ann.id, program: name, actions: [] })
+        approval = await issueProgramToken(test, { ownerId: ann.id, program: name, actions: [] })
         await test.db.update(programs).set({ status: 'approved', approvedBy: ann.id, approvedAt: new Date(), tokenId: approval.id }).where(eq(programs.name, name))
       }
       return started

@@ -79,17 +79,19 @@ describe('search (decision 0008 point 12)', () => {
     expect(hit.text.slice(hit.ranges[0]![0], hit.ranges[0]![1])).toBe('fietsen')
   })
 
-  it('puts the timeout back after a search inside a request\'s read-only transaction', async () => {
+  it('puts the timeout back as it was after a search inside a request\'s read-only transaction', async () => {
     const bike = await post('Fietsen in de stad')
     await publish(bike.id)
     await indexEntry(admin(), POSTS, bike.id)
     const timeouts = await inReadOnlyTransaction(reader(), async (ctx) => {
+      // A timeout the transaction set itself, which the search must not leave reset to the session's.
+      await ctx.db.execute(sql`select set_config('statement_timeout', '7s', true)`)
       const [before] = await ctx.db.execute<{ statement_timeout: string }>(sql`show statement_timeout`)
       expect((await searchPublished(ctx, { q: 'fietsen' })).items).toHaveLength(1)
       const [after] = await ctx.db.execute<{ statement_timeout: string }>(sql`show statement_timeout`)
       return [before!.statement_timeout, after!.statement_timeout]
     })
-    expect(timeouts[1]).toBe(timeouts[0])
+    expect(timeouts).toEqual(['7s', '7s'])
   })
 
   it('knows websearch syntax: quotes, or and -word, and never fails on odd input', async () => {

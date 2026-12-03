@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, count, eq, gte, inArray } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { pluginOfContext } from '../../../kernel/context.ts'
+import { pluginOfContext, withDb } from '../../../kernel/context.ts'
 import { forbidden, notFound, parseInput } from '../../../kernel/errors.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
@@ -68,10 +68,10 @@ export async function requestBulkSubscription(ctx: ServiceContext, input: Reques
   const plugin = await bulkPlugin(ctx)
   const { list, consentText, source, confirmUrl, subject, text, ...rest } = parseInput(RequestBulkSubscriptionInput, input)
   const address = rest.address.toLowerCase()
-  if ((await suppressedAmong(ctx.db, [address], now)).size) return { status: 'blocked' }
+  if ((await suppressedAmong(ctx, [address], now)).size) return { status: 'blocked' }
   const token = newToken()
   const decided = await ctx.db.transaction(async (tx) => {
-    const contactId = (await findOrAddContacts(tx, [address])).get(address)!
+    const contactId = (await findOrAddContacts(withDb(ctx, tx), [address])).get(address)!
     const [row] = await tx.select().from(subs)
       .where(and(eq(subs.plugin, plugin), eq(subs.list, list), eq(subs.contactId, contactId))).for('update')
     if (row?.status === 'confirmed') return 'already' as const
@@ -149,7 +149,7 @@ export async function sendBulkEmail(ctx: ServiceContext, input: SendBulkEmailInp
   const plugin = await bulkPlugin(ctx)
   const { list, subject, text, unsubscribeUrl, language, ...rest } = parseInput(SendBulkEmailInput, input)
   const to = rest.to.toLowerCase()
-  const contactId = await contactIdOf(ctx.db, to)
+  const contactId = await contactIdOf(ctx, to)
   const [row] = contactId
     ? await ctx.db.select().from(subs)
         .where(and(eq(subs.plugin, plugin), eq(subs.list, list), eq(subs.contactId, contactId), eq(subs.status, 'confirmed')))
@@ -157,9 +157,9 @@ export async function sendBulkEmail(ctx: ServiceContext, input: SendBulkEmailInp
   if (!row) return { sent: false, reason: 'not-subscribed' }
   // An erased person's objection (email's objections) holds even if a row came back without their own confirmation.
   if ((await objectedAmong(ctx, [to])).size) return { sent: false, reason: 'suppressed' }
-  if (((await bulkSentPerPlugin(ctx.db, now, plugin)).get(plugin) ?? 0) >= BULK_PER_DAY) return { sent: false, reason: 'limited' }
+  if (((await bulkSentPerPlugin(ctx, now, plugin)).get(plugin) ?? 0) >= BULK_PER_DAY) return { sent: false, reason: 'limited' }
   const link = linkWith(unsubscribeUrl, row.unsubscribeToken)
-  const siteDefault = (await readSiteSettings(ctx.db)).languages.default
+  const siteDefault = (await readSiteSettings(ctx)).languages.default
   const footer = `
 
 --
@@ -186,7 +186,7 @@ export async function importBulkSubscribers(ctx: ServiceContext, input: ImportBu
   const { list, consentText, source, confirmedAt, ...rest } = parseInput(ImportBulkSubscribersInput, input)
   const addresses = [...new Set(rest.addresses.map(address => address.toLowerCase()))]
   const result: ImportBulkSubscribersResult = { imported: 0, already: 0, left: 0, blocked: 0, objected: 0 }
-  const blocked = await suppressedAmong(ctx.db, addresses, now)
+  const blocked = await suppressedAmong(ctx, addresses, now)
   const objected = await objectedAmong(ctx, addresses)
   const allowed = addresses.filter((address) => {
     if (blocked.has(address)) result.blocked++
@@ -197,7 +197,7 @@ export async function importBulkSubscribers(ctx: ServiceContext, input: ImportBu
   if (!allowed.length) return result
   const when = confirmedAt ? new Date(confirmedAt) : now
   await ctx.db.transaction(async (tx) => {
-    const contactIds = await findOrAddContacts(tx, allowed)
+    const contactIds = await findOrAddContacts(withDb(ctx, tx), allowed)
     const existing = new Map((await tx.select({ contactId: subs.contactId, status: subs.status }).from(subs)
       .where(and(eq(subs.plugin, plugin), eq(subs.list, list), inArray(subs.contactId, [...contactIds.values()]))))
       .map(row => [row.contactId, row.status]))

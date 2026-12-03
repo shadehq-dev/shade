@@ -328,7 +328,7 @@ describe('pluginKv (decision 0013)', () => {
     await own('shop').set('fresh', 1)
     await own('shop').set('stale', 1)
     // An admin's own values for the plugin's admin page are core's, not the plugin's data: never purged (review F3).
-    await writeAdminKvValue(test.db, 'shop', 'admin:settings', { greeting: 'Hallo' })
+    await writeAdminKvValue(test, 'shop', 'admin:settings', { greeting: 'Hallo' })
     // A plugin that declares no retention keeps its keys until it is uninstalled, however old.
     await own('counter').set('stale', 1)
     const days = (n: number) => sql`now() - ${`${n} days`}::interval`

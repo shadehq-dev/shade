@@ -9,6 +9,7 @@ import { buildEntrySchema } from '../../entries/shared/index.ts'
 import { adminPageKey, SaveUntrustedPluginPageInput, type SandboxAdminPage, type UntrustedPluginPage, type UntrustedPluginPageLink } from '../shared/untrusted.ts'
 import { readAdminKvValue, writeAdminKvValue } from '../../kv/server/index.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Admin pages of untrusted plugins (decision 0011): forms described with fields in the sandbox package, rendered
@@ -44,7 +45,7 @@ export async function listUntrustedPluginPages(ctx: ServiceContext): Promise<Unt
 export async function getUntrustedPluginPage(ctx: ServiceContext, plugin: string, slug: string): Promise<UntrustedPluginPage> {
   assertCan(ctx.actor, 'plugins.manage')
   const page = await pageOf(ctx, plugin, slug)
-  const stored = await readAdminKvValue(ctx.db, plugin, adminPageKey(slug))
+  const stored = await readAdminKvValue(ctx, plugin, adminPageKey(slug))
   return { ...linkOf(plugin, page), description: page.description ?? null, fields: page.fields, values: (stored?.value as Record<string, unknown> | undefined) ?? {}, updatedAt: stored?.updatedAt.toISOString() ?? null }
 }
 
@@ -64,8 +65,8 @@ export async function saveUntrustedPluginPage(ctx: ServiceContext, plugin: strin
   const value = parsed.data as Record<string, unknown>
   await ctx.db.transaction(async (tx) => {
     // An admin's save, not the plugin's: kept as a plain value of its own, whatever the key held, never expiring.
-    await writeAdminKvValue(tx, plugin, adminPageKey(slug), value, baseUpdatedAt)
-    await recordAudit(tx, ctx, { action: 'plugins.page', targetType: 'plugin', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })
+    await writeAdminKvValue(withDb(ctx, tx), plugin, adminPageKey(slug), value, baseUpdatedAt)
+    await recordAudit({ db: tx }, ctx, { action: 'plugins.page', targetType: 'plugin', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })
   })
   return getUntrustedPluginPage(ctx, plugin, slug)
 }

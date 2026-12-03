@@ -64,7 +64,7 @@ export function backupSchedules(options: BackupScheduleOptions): BackgroundSched
       name: 'backups.run',
       intervalMs: BACKUPS_DUE_EVERY_MS,
       run: async (ctx: ServiceContext, signal: AbortSignal): Promise<void> => {
-        const settings = await readBackupSettings(options.db, options.defaults)
+        const settings = await readBackupSettings(options, options.defaults)
         const now = new Date()
         let reference = await lastStart(options.db, 'backup') ?? startedAt
         // A failed backup is tried again an hour later (not before, and not at the next cron time): the time to count from is the last good one.
@@ -82,13 +82,13 @@ export function backupSchedules(options: BackupScheduleOptions): BackgroundSched
       name: 'backups.check',
       intervalMs: BACKUPS_CHECK_EVERY_MS,
       run: async (ctx: ServiceContext): Promise<void> => {
-        const settings = await readBackupSettings(options.db, options.defaults)
+        const settings = await readBackupSettings(options, options.defaults)
         await checkBackups(withDb(ctx, options.db), startedAt, new Date(), backupStaleAfterMs(settings.cron))
       }
     }
   ]
   // The admin's "Back up now" (`manual.ts`): a queued job on this worker takes the backup the same way, with the retention saved at that moment.
-  provideManualBackup(async (ctx, signal) => runBackup(ctx, { ...options.backup, keep: (await readBackupSettings(options.db, options.defaults)).keep, db: options.db, signal, reason: 'manual', note: 'manual' }))
+  provideManualBackup(async (ctx, signal) => runBackup(ctx, { ...options.backup, keep: (await readBackupSettings(options, options.defaults)).keep, db: options.db, signal, reason: 'manual', note: 'manual' }))
   const rehearsal = options.rehearsal
   if (rehearsal) {
     schedules.push({

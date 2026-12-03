@@ -4,6 +4,8 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { AuditEntry, AuditExportFormat, AuditExportQuery } from '../shared/audit.ts'
 import { auditLog } from './audit.sql.ts'
 import { screenFilter, toAuditEntry } from './audit.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The file of an audit log export (decision 0018 points 12.2 to 12.4): the entries the screen's filters find, oldest first in
@@ -43,14 +45,14 @@ function exportHeader(format: AuditExportFormat): string {
  * The file, a page of entries a chunk. `counted` hears how many entries each page held. Read in one snapshot by the
  * caller (`db` a transaction in `repeatable read`) when the file must come out the same twice.
  */
-export async function* writeAuditExport(db: DbOrTx, query: AuditExportQuery, format: AuditExportFormat, counted?: (entries: number) => void): AsyncIterable<Uint8Array> {
+export async function* writeAuditExport(ctx: DataContext, query: AuditExportQuery, format: AuditExportFormat, counted?: (entries: number) => void): AsyncIterable<Uint8Array> {
   const encoder = new TextEncoder()
   const header = exportHeader(format)
   if (header) yield encoder.encode(header)
   const where = screenFilter(query)
   let after: Cursor | null = null
   for (;;) {
-    const rows = await pageAfter(db, where, after)
+    const rows = await pageAfter(db(ctx), where, after)
     if (!rows.length) return
     counted?.(rows.length)
     yield encoder.encode(rows.map(({ row }) => exportLine(format, toAuditEntry(row))).join(''))
@@ -75,7 +77,7 @@ async function pageAfter(db: DbOrTx, where: SQL | undefined, cursor: Cursor | nu
 }
 
 /** The first day the log still holds (`2026-10-01`, UTC), or null when it is empty: an export offers no day before it. */
-export async function earliestAuditDay(db: DbOrTx): Promise<string | null> {
-  const [row] = await db.select({ first: min(auditLog.createdAt) }).from(auditLog)
+export async function earliestAuditDay(ctx: DataContext): Promise<string | null> {
+  const [row] = await db(ctx).select({ first: min(auditLog.createdAt) }).from(auditLog)
   return row?.first ? row.first.toISOString().slice(0, 10) : null
 }

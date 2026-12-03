@@ -85,7 +85,7 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
   await checkOrigin(ctx, origin)
   const row = await ctx.db.transaction(async (tx) => {
     const [created] = await tx.insert(frontendsTable).values({ name, origin, buildHookUrl, previewPath, linksPath }).returning()
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
+    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
     return created!
   })
   // Every container reads the frontends' origins again (CORS on the account API's routes; decision 0007 point 3).
@@ -119,7 +119,7 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
       .set({ name, origin, previewPath, linksPath, ...(isMaskedWebhook(input.buildHookUrl) ? {} : { buildHookUrl }), updatedAt: new Date() })
       .where(eq(frontendsTable.id, stored.id))
       .returning()
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: stored.id, summary: `Changed the frontend ${name} (${origin})` })
+    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'frontend', targetId: stored.id, summary: `Changed the frontend ${name} (${origin})` })
     return updated!
   })
   announce(ctx, 'site', 'frontends')
@@ -132,7 +132,7 @@ export async function deleteFrontend(ctx: ServiceContext, id: string): Promise<v
   await ctx.db.transaction(async (tx) => {
     const [deleted] = await tx.delete(frontendsTable).where(eq(frontendsTable.id, id)).returning()
     if (!deleted) throw notFound({ key: 'contentDelivery.errors.frontendNotFound' }, 'Frontend not found')
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Removed the frontend ${deleted.name}` })
+    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Removed the frontend ${deleted.name}` })
   })
   announce(ctx, 'site', 'frontends')
 }
@@ -153,7 +153,7 @@ export async function reportFrontendBuild(ctx: ServiceContext, id: string, input
     const buildError = ok ? null : (error ?? 'The build failed')
     const [updated] = key ? await tx.update(frontendsTable).set({ lastBuildAt: new Date(), lastBuildOk: ok, lastBuildError: buildError }).where(eq(frontendsTable.id, key)).returning() : []
     if (!updated) throw notFound({ key: 'contentDelivery.errors.frontendNotFound' }, 'Frontend not found')
-    await recordAudit(tx, ctx, { action: 'build.report', targetType: 'frontend', targetId: updated.id, summary: ok ? `Build of ${updated.name} succeeded` : `Build of ${updated.name} failed: ${buildError!.slice(0, 200)}`, meta: { ok } })
+    await recordAudit({ db: tx }, ctx, { action: 'build.report', targetType: 'frontend', targetId: updated.id, summary: ok ? `Build of ${updated.name} succeeded` : `Build of ${updated.name} failed: ${buildError!.slice(0, 200)}`, meta: { ok } })
     // The calls of its build hook made until now get the outcome too, in the build hooks' log.
     await settleBuildReport(tx, { frontendId: updated.id }, { ok, error: buildError })
     if (ok) await emitEvent(inTx, 'content-delivery.build.succeeded', { type: 'frontend', id: updated.id }, {})
@@ -175,7 +175,7 @@ export async function rebuildFrontends(db: DbOrTx, burst: BuildHookBurst, networ
   const rows = await db.select().from(frontendsTable).where(isNotNull(frontendsTable.buildHookUrl))
   const outcomes = await Promise.allSettled(rows.map(async (row) => {
     // Another site's build hook is somewhere on the internet, never inside the server's own network.
-    const { ok, error } = await deliverBuildHook(db, { frontendId: row.id }, burst,
+    const { ok, error } = await deliverBuildHook({ db }, { frontendId: row.id }, burst,
       () => postWebhook(row.buildHookUrl!, { ...network, owner: 'content-delivery', redirectMessage: buildHookRedirectMessage }))
     if (!ok && onFailure) await onFailure(row.name, error ?? 'The build hook failed')
   }))

@@ -21,7 +21,7 @@ export async function rebuildSearchIndex(ctx: ServiceContext): Promise<SearchReb
   assertCan(ctx.actor, 'settings.update')
   const queued = await ctx.db.transaction(async (tx) => {
     const collections = await queueBuilds(tx, async () => true)
-    await recordAudit(tx, ctx, { action: 'search.rebuild', targetType: 'search-index', summary: 'Rebuilt the search index', meta: { collections } })
+    await recordAudit({ db: tx }, ctx, { action: 'search.rebuild', targetType: 'search-index', summary: 'Rebuilt the search index', meta: { collections } })
     return collections
   })
   if (queued.length) announceJobs(ctx)

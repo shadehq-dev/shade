@@ -61,7 +61,7 @@ const CURRENCY = 'EUR'
 export async function ossReport(ctx: ServiceContext, quarter: string): Promise<OssReport> {
   assertCan(ctx.actor, 'settings.read')
   const parsed = parseInput(Quarter, quarter)
-  const { timeZone } = await readSiteSettings(ctx.db)
+  const { timeZone } = await readSiteSettings(ctx)
   const days = quarterDays(parsed)
   const period = { from: zonedInstant(days.first, '00:00', timeZone), to: zonedInstant(days.next, '00:00', timeZone) }
   const sums = new Map<string, { country: EuCountry, rate: number, gross: number[], vat: number[] }>()

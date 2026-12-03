@@ -49,13 +49,13 @@ function ratesInForce(rows: readonly Pick<Row, 'country' | 'kind' | 'rate' | 'pe
 export async function vatRatesAt(ctx: { db: DbOrTx }, at = new Date()): Promise<VatRateTable> {
   const rows = await ctx.db.select().from(vatRates)
   if (!rows.length) return EU_VAT_RATES
-  return ratesInForce(rows, at, (await readSiteSettings(ctx.db)).timeZone)
+  return ratesInForce(rows, at, (await readSiteSettings(ctx)).timeZone)
 }
 
 /** The VAT rates screen: per country and kind the default, the business's own rate in force, a pending one; and the VIES switch. Permission `settings.read`. */
 export async function listVatRates(ctx: ServiceContext, now = new Date()): Promise<VatRatesView> {
   assertCan(ctx.actor, 'settings.read')
-  const [rows, { timeZone }, [settings]] = await Promise.all([ctx.db.select().from(vatRates), readSiteSettings(ctx.db), ctx.db.select().from(taxSettings)])
+  const [rows, { timeZone }, [settings]] = await Promise.all([ctx.db.select().from(vatRates), readSiteSettings(ctx), ctx.db.select().from(taxSettings)])
   return {
     asOf: EU_VAT_RATES_AS_OF,
     timeZone,
@@ -89,7 +89,7 @@ export async function setVatRate(ctx: ServiceContext, input: z.input<typeof VatR
   assertCan(ctx.actor, 'settings.update')
   const change = parseInput(VatRateChange, input)
   const { country, kind } = change
-  const { timeZone } = await readSiteSettings(ctx.db)
+  const { timeZone } = await readSiteSettings(ctx)
   const today = localParts(now, timeZone).date
   if (change.pending && change.pending.from <= today) {
     throw validation(undefined, [{ path: 'pending.from', message: 'Start after today; a rate from today is set without a date', key: 'tax.errors.startAfterToday' }])
@@ -116,7 +116,7 @@ export async function setVatRate(ctx: ServiceContext, input: z.input<typeof VatR
       const values = { ...after, updatedAt: now, updatedBy: teamMemberIdOf(ctx) }
       await tx.insert(vatRates).values({ country, kind, ...values }).onConflictDoUpdate({ target: [vatRates.country, vatRates.kind], set: values })
     }
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'tax.vat-rates.update',
       targetType: 'vat-rate',
       targetId: `${country}-${kind}`,

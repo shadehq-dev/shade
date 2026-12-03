@@ -46,6 +46,12 @@ in `shade/ARCHITECTURE.md`.
   taken out of it, and is never handed on as a value. Inside the kernel only `kernel/data/scoped.ts` names the scope's
   settings. Known gaps, left to review: a module loaded by a name built at run time (`import(name)`, `require(name)`),
   a setting's name put together from pieces, and `sql` reached through an object or a function's parameter.
+- **The module's own handle**: `handles.ts` lists every function a module's front door exports (through any re-export)
+  whose first parameter is a `Database`, `Tx` or `DbOrTx`; the test wants none (`node scripts/architecture/handles.ts`
+  prints them). `module-data.ts` reads module code (neither the kernel nor an entry point, tests left out): it fails on
+  an import of another part's `server/data.ts` and on `moduleData(` anywhere but the part's own `server/data.ts` with
+  its module's name written out, and the files that still read `.db` must be exactly `UNSCOPED_FILES` (`map.ts`), a
+  list that only shrinks.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with
   the TypeScript parser (literals only), never imports them, and has no baseline: every finding is fixed. It fails on a
   front door imported of a part not in `needs`, or one in `needs` not imported (so a module enters another only

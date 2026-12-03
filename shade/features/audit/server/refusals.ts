@@ -56,7 +56,7 @@ export async function recordRefusal(on: RefusalRecorder, refusal: RefusalRecord,
       if (!marker.allowed) return false
     }
     const kept = reason === undefined ? meta : { ...meta, reason }
-    await recordAuditAlone(on.db, { actor: actor ?? null, via }, { ...entry, ...(kept ? { meta: kept } : {}) })
+    await recordAuditAlone(on, { actor: actor ?? null, via }, { ...entry, ...(kept ? { meta: kept } : {}) })
     return true
   } catch (error) {
     if (on.report) on.report(error)

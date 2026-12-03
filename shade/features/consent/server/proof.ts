@@ -104,7 +104,7 @@ export async function eraseConsentReceipts(ctx: ServiceContext, receiptId: strin
   return ctx.db.transaction(async (tx) => {
     const deleted = (await tx.delete(consentReceipts).where(eq(consentReceipts.receiptId, id)).returning({ id: consentReceipts.id })).length
     if (!deleted) throw notFound({ key: 'privacy.receipts.errors.notFound' }, 'No consent receipts with that id')
-    await recordAudit(tx, ctx, { action: 'privacy.erase', targetType: 'consent-receipt', summary: `Deleted ${deleted} consent receipt${deleted === 1 ? '' : 's'} on the visitor's request`, meta: { deleted: { 'consent-receipts': deleted } } })
+    await recordAudit({ db: tx }, ctx, { action: 'privacy.erase', targetType: 'consent-receipt', summary: `Deleted ${deleted} consent receipt${deleted === 1 ? '' : 's'} on the visitor's request`, meta: { deleted: { 'consent-receipts': deleted } } })
     return deleted
   })
 }

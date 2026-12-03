@@ -152,7 +152,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
   await checkFiles(source, manifest)
   if (manifest.missingMedia.length) throw refused(`the export lists media without their original file: ${manifest.missingMedia.join(', ')}`)
 
-  const here = new Set((await exportedPlugins(ctx.db)).map(({ plugin }) => plugin.name))
+  const here = new Set((await exportedPlugins(ctx)).map(({ plugin }) => plugin.name))
   const missing = manifest.plugins.filter(plugin => !here.has(plugin.name)).map(plugin => plugin.name)
   if (missing.length) throw refused(`these plugins of the export are not installed here: ${missing.join(', ')}`)
   const slugs = manifest.files.map(file => /^collections\/(.+)\.schema\.json$/.exec(file.path)?.[1]).filter((slug): slug is string => !!slug)
@@ -162,9 +162,9 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
     if (stableJson(ours) !== stableJson(await jsonOf(source, `collections/${slug}.schema.json`))) throw refused(`the collection ${slug} has other fields here than in the export`)
   }
   for (const collection of listCollections()) {
-    if ((await entryIdsPage(ctx.db, collection.slug, null, 1)).length) throw conflict(NOT_EMPTY, `Not imported: this instance is not empty (${collection.slug} has entries). Import into an empty instance.`)
+    if ((await entryIdsPage(ctx, collection.slug, null, 1)).length) throw conflict(NOT_EMPTY, `Not imported: this instance is not empty (${collection.slug} has entries). Import into an empty instance.`)
   }
-  const library = exportedMedia(ctx.db, manifest.languages.default)
+  const library = exportedMedia(ctx, manifest.languages.default)
   const first = await library.next()
   await library.return(undefined)
   if (!first.done) throw conflict(NOT_EMPTY, 'Not imported: this instance is not empty (its media library has items). Import into an empty instance.')
@@ -211,7 +211,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
       if (values && typeof values === 'object' && Object.keys(values).length) await leaveIfRefused(name, () => updatePluginSettings(inTx, name, { values: values as Record<string, unknown> }))
     }
     const loaded = { collections: slugs.length, entries: [...entries.values()].reduce((total, rows) => total + rows.length, 0), media: media.length }
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'instance.import',
       targetType: 'instance',
       summary: `Loaded a content export (${loaded.entries} entries, ${loaded.media} media items)`,

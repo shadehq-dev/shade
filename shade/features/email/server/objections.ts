@@ -4,6 +4,8 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { derivedKey, storedDerivedKey } from '../../../kernel/providers/index.ts'
 import { emailObjections } from './email.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * An erased person's objection to list mail (GDPR Art. 21(3); decision 0013 point 24.6, decision 0017 point 3).
@@ -72,7 +74,7 @@ export async function liftObjection(ctx: KeyContext, address: string): Promise<v
 }
 
 /** How many objections are kept, for the Lists screen. */
-export async function countObjections(db: DbOrTx): Promise<number> {
-  const [row] = await db.select({ value: count() }).from(emailObjections)
+export async function countObjections(ctx: DataContext): Promise<number> {
+  const [row] = await db(ctx).select({ value: count() }).from(emailObjections)
   return row?.value ?? 0
 }

@@ -1,6 +1,8 @@
 import { sql, type SQLWrapper } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The versions of an entry something waits to publish (decision 0012; E4 point 2): each goes live as it was kept,
@@ -39,9 +41,9 @@ export function keptVersionsQuery(db: DbOrTx, collection: string, entryId?: stri
  * The versions of an entry that are waiting to be published (`@shadestack/plugin-sdk/server`): every owner's, ids as
  * stored, lowercase, each once, sorted.
  */
-export async function versionsAwaitingPublish(db: DbOrTx, collection: string, entryId: string): Promise<string[]> {
-  const union = keptVersionsQuery(db, collection, entryId)
+export async function versionsAwaitingPublish(ctx: DataContext, collection: string, entryId: string): Promise<string[]> {
+  const union = keptVersionsQuery(db(ctx), collection, entryId)
   if (!union) return []
-  const rows = await db.execute<{ v: string }>(sql`select distinct v from ${union} as kept(v)`)
+  const rows = await db(ctx).execute<{ v: string }>(sql`select distinct v from ${union} as kept(v)`)
   return rows.map(row => row.v).sort()
 }

@@ -140,7 +140,7 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
       expect(asked).toEqual(['queued-jobs'])
       expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
     } finally {
-      setRoomCheck((db, limit) => assertRoom(db, limit))
+      setRoomCheck((db, limit) => assertRoom({ db }, limit))
     }
   })
 

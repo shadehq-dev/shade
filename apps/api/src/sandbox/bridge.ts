@@ -136,7 +136,7 @@ export function createBridge(options: BridgeOptions): Hono {
       return new Response(answer.body, { status: answer.status, headers: passed })
     } catch (error) {
       if (error instanceof OutboundRefusal) {
-        await recordPermissionRefusal(options.ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason })
+        await recordPermissionRefusal(options.ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason })
         return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason))
       }
       // The host's breaker is open (decision 0018 point 13): a 503 with when SHADE calls it again, as a trusted plugin's throw says.

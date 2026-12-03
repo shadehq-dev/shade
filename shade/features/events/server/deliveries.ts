@@ -1,5 +1,4 @@
 import { and, inArray } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { afterCommit, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
@@ -9,6 +8,8 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { announceJobs, eventDeliveryUnfinished, failedEventDeliveries, resendEventDelivery } from '../../../kernel/queue/queue.ts'
 import type { FailedEventDelivery } from '../shared/events.ts'
 import { events } from './events.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The delivery records of durable subscribers (decision 0014 point 4): each delivery is its job's outbox row, with its
@@ -64,7 +65,7 @@ export async function resendFailedEventDelivery(ctx: ServiceContext, id: string)
     const [event] = await tx.db.select({ name: events.name }).from(events).where(inArray(events.id, [delivery.eventId]))
     if (!event) throw conflict({ key: 'events.errors.eventGone' }, 'Its event is no longer kept: it can\'t be sent again')
     if (!await resendEventDelivery(tx.db, key)) throw conflict({ key: 'events.errors.notFailed' }, 'This delivery did not give up, or was sent again already')
-    await recordAudit(tx.db, tx, {
+    await recordAudit(tx, tx, {
       action: 'events.resend',
       targetType: 'event',
       targetId: delivery.eventId,
@@ -79,7 +80,7 @@ export async function resendFailedEventDelivery(ctx: ServiceContext, id: string)
  * Whether a delivery of an event named one of `names` still waits or runs (decision 0014): the rebuild trigger waits
  * while the path moves' deliveries (the website's redirects) are under way, so a site never builds without them.
  */
-export async function deliveriesUnfinished(db: DbOrTx, names: readonly string[]): Promise<boolean> {
-  const [row] = await db.select({ id: events.id }).from(events).where(and(inArray(events.name, [...names]), eventDeliveryUnfinished(events.id))).limit(1)
+export async function deliveriesUnfinished(ctx: DataContext, names: readonly string[]): Promise<boolean> {
+  const [row] = await db(ctx).select({ id: events.id }).from(events).where(and(inArray(events.name, [...names]), eventDeliveryUnfinished(events.id))).limit(1)
   return !!row
 }

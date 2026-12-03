@@ -6,4 +6,4 @@ import { purgeFiles } from './files.ts'
  * retention kind loses the files written before that kind's period (by `created_at`), also while it is off, in
  * retention's own purge and preview (review foundation 2).
  */
-registerCapabilityPurge({ capability: 'files', noun: count => (count === 1 ? 'private file' : 'private files'), purge: purgeFiles })
+registerCapabilityPurge({ capability: 'files', noun: count => (count === 1 ? 'private file' : 'private files'), purge: (db, plugin, before) => purgeFiles({ db }, plugin, before) })

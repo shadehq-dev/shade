@@ -49,7 +49,7 @@ export async function actAsTeamMember<C extends ServiceContext>(ctx: C, runId: s
   const id = normalizeUuid(runId)
   const [run] = id ? await ctx.db.select().from(teamMemberRuns).where(and(eq(teamMemberRuns.id, id), eq(teamMemberRuns.plugin, plugin))) : []
   if (!run) throw forbidden({ key: 'team.errors.memberRunNotFound' }, 'No team member started this work in this plugin')
-  const member = (await teamMembersOf(ctx.db, [run.memberId])).get(run.memberId)
+  const member = (await teamMembersOf(ctx, [run.memberId])).get(run.memberId)
   if (!member?.active) throw forbidden({ key: 'team.errors.memberRunInactive' }, 'The team member who started this work is no longer active')
   return actingAs(ctx, actorOf(member), 'admin')
 }

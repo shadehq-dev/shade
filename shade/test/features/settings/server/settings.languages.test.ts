@@ -28,11 +28,11 @@ describe('site languages', () => {
 
   it('checks a requested language: none or the default reads the default, another of the site\'s languages (hidden too) is kept, any other is refused', async () => {
     await updateSettings(context('admin'), { languages: { default: 'nl', others: [{ code: 'en', visible: false }] } })
-    expect(await checkedLocale(test.db, undefined)).toBeUndefined()
-    expect(await checkedLocale(test.db, '')).toBeUndefined()
-    expect(await checkedLocale(test.db, 'nl')).toBeUndefined()
-    expect(await checkedLocale(test.db, 'en')).toBe('en')
-    await expect(checkedLocale(test.db, 'de')).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'locale', message: '"de" is not one of the site\'s languages' }] })
+    expect(await checkedLocale(test, undefined)).toBeUndefined()
+    expect(await checkedLocale(test, '')).toBeUndefined()
+    expect(await checkedLocale(test, 'nl')).toBeUndefined()
+    expect(await checkedLocale(test, 'en')).toBe('en')
+    await expect(checkedLocale(test, 'de')).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'locale', message: '"de" is not one of the site\'s languages' }] })
   })
 
   it('adds languages, hidden until made visible, each once', async () => {

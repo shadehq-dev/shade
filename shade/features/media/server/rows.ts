@@ -46,7 +46,7 @@ export async function deleteOrRemember(ctx: ServiceContext, keys: readonly strin
  * (a theme's fonts). Entries in the trash only with `trashed` (deleting forever: their rows still hold it), each marked.
  */
 export async function usageOf(db: DbOrTx, id: string, options: { trashed?: boolean } = {}): Promise<MediaUsage[]> {
-  const usage: MediaUsage[] = (await findMediaUsers(db, id)).filter(user => options.trashed || !user.trashed).map(user => ({
+  const usage: MediaUsage[] = (await findMediaUsers({ db }, id)).filter(user => options.trashed || !user.trashed).map(user => ({
     kind: user.kind ?? 'entry',
     collection: user.collection,
     id: user.id,

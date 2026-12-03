@@ -76,7 +76,7 @@ async function existing(db: DbOrTx, model: Model, ids: string[]): Promise<Set<st
 export async function missingReferenceIssues(db: DbOrTx, refs: References): Promise<ValidationIssue[]> {
   const issues: ValidationIssue[] = []
   const ids = unique(refs.media.map(ref => ref.id))
-  const media = await mediaBriefsOf(db, ids)
+  const media = await mediaBriefsOf({ db }, ids)
   for (const ref of refs.media) {
     const mime = media.get(ref.id)?.mime
     if (mime === undefined) issues.push({ path: `data.${ref.path}`, message: 'This file no longer exists in the media library', key: 'entries.errors.fileGone' })

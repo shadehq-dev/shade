@@ -50,7 +50,7 @@ describe('the build hooks\' delivery log', () => {
   })
 
   it('is pending while the call is under way, and never marked sent once the sweep failed it', async () => {
-    const result = await deliverBuildHook(test.db, { plugin: 'site-builder' }, burst, async () => {
+    const result = await deliverBuildHook(test, { plugin: 'site-builder' }, burst, async () => {
       expect(await rows()).toMatchObject([{ plugin: 'site-builder', status: 'pending', finishedAt: null }])
       // SHADE stopped during the call, as far as the sweep can tell: a minute and more ago.
       await test.db.update(tables.buildHookDeliveries).set({ createdAt: new Date(Date.now() - 5 * 60_000) })
@@ -101,7 +101,7 @@ describe('the build hooks\' delivery log', () => {
   })
 
   it('goes with its frontend', async () => {
-    await deliverBuildHook(test.db, { frontendId }, burst, async () => ({ ok: true, status: 200, error: null }))
+    await deliverBuildHook(test, { frontendId }, burst, async () => ({ ok: true, status: 200, error: null }))
     await test.db.delete(tables.frontends).where(eq(tables.frontends.id, frontendId))
     expect(await rows()).toEqual([])
   })

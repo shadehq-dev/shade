@@ -230,7 +230,7 @@ export async function switchToKeptPackage(ctx: ServiceContext, name: string, inp
         await tx.insert(pluginCapabilities).values(kept.capabilities.map(state => ({ plugin: name, capability: state.capability, state: state.state, reason: state.reason, params: state.params, agreedBy: state.agreedBy, agreedAt: new Date(state.agreedAt) })))
       }
     }
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'plugins.switch-version',
       targetType: 'plugin',
       targetId: name,

@@ -7,7 +7,7 @@ const LIMITS_SNAPSHOT_SCHEDULE = {
   name: 'limits.snapshot',
   intervalMs: SNAPSHOT_INTERVAL_MS,
   run: async (ctx: ServiceContext): Promise<void> => {
-    await takeUsageSnapshot(ctx.db, ctx.counters)
+    await takeUsageSnapshot(ctx, ctx.counters)
   }
 }
 

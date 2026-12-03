@@ -11,7 +11,7 @@ describe('accounts in the instance export', () => {
   let test: TestDatabase
   const all = async () => {
     const out: ExportedAccount[] = []
-    for await (const account of exportedAccounts(test.db)) out.push(account)
+    for await (const account of exportedAccounts(test)) out.push(account)
     return out
   }
 

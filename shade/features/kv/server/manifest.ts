@@ -75,8 +75,8 @@ function registerKvPrivacy(): void {
   registerAccountData({
     key: 'plugin-kv',
     label: 'privacy.kinds.pluginKv',
-    find: kvOfAccounts,
-    erase: forgetKvOfAccounts
+    find: (db, accountIds) => kvOfAccounts({ db }, accountIds),
+    erase: (db, accountIds) => forgetKvOfAccounts({ db }, accountIds)
   })
 }
 

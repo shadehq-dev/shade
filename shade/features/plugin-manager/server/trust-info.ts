@@ -43,7 +43,7 @@ async function approvedPackages(ctx: ServiceContext): Promise<ApprovedPackageVie
     .innerJoin(pluginApprovals, eq(pluginApprovals.id, pluginPackages.approvalId))
     .where(isNull(pluginApprovals.revokedAt))
     .orderBy(desc(pluginApprovals.approvedAt))
-  const approvers = await teamMemberNames(ctx.db, rows.map(row => row.approvedById))
+  const approvers = await teamMemberNames(ctx, rows.map(row => row.approvedById))
   return rows.map(({ approvedById, ...row }) => ({ ...row, approvedBy: (approvedById && approvers.get(approvedById)) || null, approvedAt: row.approvedAt.toISOString() }))
 }
 

@@ -9,6 +9,8 @@ import './alerts.ts'
 import { BACKUP_STALE_HOURS, type BackupRunView, type BackupStatus } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'
 import { backupSettings } from './backup-settings.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * How backups are doing (decision 0007 point 9.8): what the admin shows beside the background work's status, and the
@@ -29,13 +31,13 @@ async function lastRun(db: DbOrTx, kind: Kind, onlyGood: boolean): Promise<Backu
 /** When the last backup and rehearsal ended and how, and the last good of each. Needs `errors.read` (admins). `enabled`: the instance has a target. */
 export async function getBackupStatus(ctx: ServiceContext, enabled: boolean): Promise<BackupStatus> {
   assertCan(ctx.actor, 'errors.read')
-  return readBackupStatus(ctx.db, enabled)
+  return readBackupStatus(ctx, enabled)
 }
 
 /** `getBackupStatus` without its check, for a caller that checked already (the System status page, decision 0018 point 11.8). */
-export async function readBackupStatus(db: DbOrTx, enabled: boolean): Promise<BackupStatus> {
+export async function readBackupStatus(ctx: DataContext, enabled: boolean): Promise<BackupStatus> {
   const [lastBackup, lastGoodBackup, lastRehearsal, lastGoodRehearsal] = await Promise.all([
-    lastRun(db, 'backup', false), lastRun(db, 'backup', true), lastRun(db, 'rehearsal', false), lastRun(db, 'rehearsal', true)
+    lastRun(db(ctx), 'backup', false), lastRun(db(ctx), 'backup', true), lastRun(db(ctx), 'rehearsal', false), lastRun(db(ctx), 'rehearsal', true)
   ])
   return { enabled, lastBackup, lastGoodBackupAt: lastGoodBackup?.at ?? null, lastRehearsal, lastGoodRehearsalAt: lastGoodRehearsal?.at ?? null }
 }
@@ -52,8 +54,8 @@ export function backupStaleAfterMs(cron: string, from = new Date()): number {
 }
 
 /** `backupStaleAfterMs` for the cron an admin saved; the 26 hours where none is saved. */
-export async function savedBackupStaleAfterMs(db: DbOrTx, now = new Date()): Promise<number> {
-  const [row] = await db.select({ cron: backupSettings.cron }).from(backupSettings).limit(1)
+export async function savedBackupStaleAfterMs(ctx: DataContext, now = new Date()): Promise<number> {
+  const [row] = await db(ctx).select({ cron: backupSettings.cron }).from(backupSettings).limit(1)
   return row ? backupStaleAfterMs(row.cron, now) : BACKUP_STALE_HOURS * 3_600_000
 }
 

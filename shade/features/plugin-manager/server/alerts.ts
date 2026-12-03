@@ -41,7 +41,7 @@ registerAlertRule({
     nl: 'Een plugin die zelfstandig werkt kreeg binnen een uur 10 of meer acties geweigerd: acties die zijn toestemming hem niet gaf.'
   },
   check: async (db, since, now) => {
-    const rows = await pluginRefusalSurges(db, since, now, PLUGIN_REFUSAL_SURGE)
+    const rows = await pluginRefusalSurges({ db }, since, now, PLUGIN_REFUSAL_SURGE)
     if (!rows.length) return null
     return {
       count: rows.length,

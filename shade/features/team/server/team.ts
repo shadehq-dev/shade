@@ -321,7 +321,7 @@ export async function confirmTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
     if (isAuthRefusal(error)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'code', message: 'Invalid code', key: 'team.errors.invalidCode' }])
     throw error
   }
-  await recordAuditAlone(ctx.db, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned on two-factor' })
+  await recordAuditAlone(ctx, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned on two-factor' })
   return { value: await loadTeamMember(ctx, actor.id), headers: result.headers }
 }
 
@@ -337,7 +337,7 @@ export async function disableTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
     if (isAuthRefusal(error)) throw await passwordError(ctx, actor.id, error)
     throw error
   }
-  await recordAuditAlone(ctx.db, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned off two-factor' })
+  await recordAuditAlone(ctx, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned off two-factor' })
   return loadTeamMember(ctx, actor.id)
 }
 
@@ -355,7 +355,7 @@ export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<T
     const [member] = await tx.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, memberId)).for('update')
     if (!member) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     await removeTwoFactor(tx, memberId)
-    await recordAudit(tx, ctx, { action: 'team.security', targetType: 'team-member', targetId: memberId, summary: `Reset two-factor of ${member.email}` })
+    await recordAudit({ db: tx }, ctx, { action: 'team.security', targetType: 'team-member', targetId: memberId, summary: `Reset two-factor of ${member.email}` })
     return toTeamMember(member, false)
   })
 }
@@ -370,7 +370,7 @@ export async function signOut(ctx: ServiceContext, auth: TeamAuth, headers: Head
   const cleared = await signOutTeamSession(auth, headers)
   const [member] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, session.memberId))
   if (member) {
-    await recordAuditAlone(ctx.db, { actor: actorOf(member), via: ctx.via }, {
+    await recordAuditAlone(ctx, { actor: actorOf(member), via: ctx.via }, {
       action: 'team.logout',
       targetType: 'team-member',
       targetId: member.id,
@@ -478,7 +478,7 @@ export async function getCurrentTeamMember(ctx: ServiceContext): Promise<Current
   const id = normalizeUuid(ctx.actor.id)
   const [teamMember] = id ? await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, id)) : []
   if (!teamMember) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  return { ...toTeamMember(teamMember, (await withTwoFactor(ctx.db, [teamMember.id])).has(teamMember.id)), siteTimeZone: (await readSiteSettings(ctx.db)).timeZone }
+  return { ...toTeamMember(teamMember, (await withTwoFactor(ctx.db, [teamMember.id])).has(teamMember.id)), siteTimeZone: (await readSiteSettings(ctx)).timeZone }
 }
 
 /**
@@ -496,7 +496,7 @@ export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput
     if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     if (row.locale === locale) return
     await tx.update(teamMembers).set({ locale }).where(eq(teamMembers.id, id))
-    await recordAudit(tx, ctx, { action: 'team.update', targetType: 'team-member', targetId: id, summary: `Set their admin language to ${locale === 'nl' ? 'Dutch' : 'English'}`, meta: { locale } })
+    await recordAudit({ db: tx }, ctx, { action: 'team.update', targetType: 'team-member', targetId: id, summary: `Set their admin language to ${locale === 'nl' ? 'Dutch' : 'English'}`, meta: { locale } })
   })
   return getCurrentTeamMember(ctx)
 }
@@ -516,7 +516,7 @@ export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProf
     if (row.name === name) return
     await tx.update(teamMembers).set({ name }).where(eq(teamMembers.id, id))
     await followTeamMember(tx, id)
-    await recordAudit(tx, ctx, { action: 'team.update', targetType: 'team-member', targetId: id, summary: `Changed their name to ${name}`, meta: { from: row.name, to: name } })
+    await recordAudit({ db: tx }, ctx, { action: 'team.update', targetType: 'team-member', targetId: id, summary: `Changed their name to ${name}`, meta: { from: row.name, to: name } })
   })
   return getCurrentTeamMember(ctx)
 }
@@ -577,7 +577,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   if (invite && invitationThroughProvider(ctx.teamOidcRequired, role)) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'invite', message: 'This team member signs in through the identity provider: no invitation is needed', key: 'team.errors.inviteThroughProvider' }])
   }
-  if (invite && !await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
+  if (invite && !await isEmailConfigured(ctx)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
   const passwordHash = password === undefined ? null : await hashPassword(password)
 
   let teamMember: TeamMember
@@ -588,13 +588,13 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
       await advisoryLock(tx, TEAM_CREATION_LOCK)
       if (customRole) await checkCustomRole(tx, role, customRole)
       // The instance's limits (decision 0004 point 15): one more active team member, and the database.
-      await assertRoom(tx, 'team-members')
-      await assertTeamRoom(tx, ctx.actor!)
+      await assertRoom(withDb(ctx, tx), 'team-members')
+      await assertTeamRoom(withDb(ctx, tx), ctx.actor!)
       const [created] = await tx.insert(teamMembers).values({ email, name, role, customRole: customRole ?? null }).returning(publicTeamMemberColumns)
       if (passwordHash) await storePasswordHash(tx, created!.id, passwordHash)
       // An invited member can sign in through an identity provider before choosing a password (decision 0009 point 10).
       else if (role !== 'ai') await keepTeamLogin(tx, created!.id)
-      await recordAudit(tx, ctx, {
+      await recordAudit({ db: tx }, ctx, {
         action: 'team.manage',
         targetType: 'team-member',
         targetId: created!.id,
@@ -669,7 +669,7 @@ async function applyChanges(tx: DbOrTx, before: TeamMemberRow, changes: UpdateTe
   }
   const needsRole = before.needsRole && !roleChosen
   // Made active again: one more active team member (decision 0004 point 15).
-  if (after.active && !before.active) await assertRoom(tx, 'team-members')
+  if (after.active && !before.active) await assertRoom({ db: tx }, 'team-members')
   return { after, needsRole }
 }
 
@@ -727,7 +727,7 @@ async function writeMember(
   // Better Auth's copy follows the address and name it signs in by.
   if (diff.email || diff.name) await followTeamMember(tx, memberId)
   if (before.role === 'ai' && after.role !== 'ai') await keepTeamLogin(tx, memberId)
-  await recordAudit(tx, ctx, {
+  await recordAudit({ db: tx }, ctx, {
     action: 'team.manage',
     targetType: 'team-member',
     targetId: memberId,
@@ -816,7 +816,7 @@ export async function deleteTeamMember(ctx: ServiceContext, id: string): Promise
       throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
     }
     await tx.delete(teamMembers).where(eq(teamMembers.id, memberId))
-    await recordAudit(tx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: memberId, summary: `Deleted a teamMember account (${before.role})`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
+    await recordAudit({ db: tx }, ctx, { action: 'team.manage', targetType: 'team-member', targetId: memberId, summary: `Deleted a teamMember account (${before.role})`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
   })
 }
 
@@ -868,11 +868,11 @@ export async function changePassword(
       if (held.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI team members cannot have a password')
       await setPasswordOf(tx, targetId, newPassword)
       await forgetPasswordLinks(tx, targetId)
-      await recordAudit(tx, ctx, { action: 'team.password', targetType: 'team-member', targetId, summary: `Set password of ${teamMember.email}` })
+      await recordAudit({ db: tx }, ctx, { action: 'team.password', targetType: 'team-member', targetId, summary: `Set password of ${teamMember.email}` })
     })
   }
   // One's own password is changed by Better Auth, on its own connection.
-  if (self) await recordAuditAlone(ctx.db, ctx, { action: 'team.password', targetType: 'team-member', targetId, summary: 'Changed own password' })
+  if (self) await recordAuditAlone(ctx, ctx, { action: 'team.password', targetType: 'team-member', targetId, summary: 'Changed own password' })
   return issued
 }
 
@@ -946,7 +946,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
     const [created] = await tx.insert(apiTokens)
       .values({ teamMemberId: owner.id, name, kind, grants, actions, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
       .returning(publicTokenColumns)
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'tokens.manage',
       targetType: 'api_token',
       targetId: created!.id,
@@ -989,7 +989,7 @@ export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<v
     if (found?.kind === 'program') throw forbidden({ key: 'team.errors.programToken' }, 'A program\'s token is revoked with its program, on the Programs screen')
     const [deleted] = await tx.delete(apiTokens).where(eq(apiTokens.id, tokenId)).returning(publicTokenColumns)
     if (!deleted) throw notFound({ key: 'team.errors.tokenNotFound' }, 'Token not found')
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'tokens.manage',
       targetType: 'api_token',
       targetId: deleted.id,

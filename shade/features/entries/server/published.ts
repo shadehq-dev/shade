@@ -240,11 +240,11 @@ export async function listPublicEntries(
 ): Promise<Paginated<PublishedEntry>> {
   const model = publicModel(ctx, slug)
   const parsed = parseInput(ParsedPublishedEntryListQuery, query)
-  const locale = await publicLanguage(ctx.db, parsed.locale)
+  const locale = await publicLanguage(ctx, parsed.locale)
   const fieldsTable = model.versions?.table ?? model.main.table
   // Filters, search and sort see only the public fields: a hidden field may not be probed one filter at a time.
   const visible = publicView(model)
-  const found = await searchCondition(ctx.db, model, visible, fieldsTable, parsed.search, { scope: 'published', language: locale ?? (await readLanguages(ctx.db)).default })
+  const found = await searchCondition(ctx.db, model, visible, fieldsTable, parsed.search, { scope: 'published', language: locale ?? (await readLanguages(ctx)).default })
   const condition = and(whereSql(visible, fieldsTable, parsed.where), found.condition, whereSql(model, fieldsTable, internal.where))
   const order = found.order && !parsed.sort ? [found.order] : orderSql(visible, fieldsTable, model.main.table, parsed.sort ?? publicDefaultSort(model), idColumn(model))
   const rows = await readPublished(ctx.db, model, condition, order, pageOf(parsed), locale)
@@ -301,7 +301,7 @@ export async function listPublishedSummaries(ctx: ServiceContext, slug: string, 
   })
   const ids = parsed.ids?.map(normalizeUuid).filter((id): id is string => !!id)
   if (ids && !ids.length) return []
-  const locale = await publicLanguage(ctx.db, parsed.locale)
+  const locale = await publicLanguage(ctx, parsed.locale)
 
   const side = model.versions ?? model.main
   const table = side.table
@@ -352,7 +352,7 @@ export async function listPublishedSummaries(ctx: ServiceContext, slug: string, 
  */
 export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug: string, options: { locale?: string } = {}): Promise<PublishedEntry> {
   const model = publicModel(ctx, slug)
-  const locale = await publicLanguage(ctx.db, options.locale)
+  const locale = await publicLanguage(ctx, options.locale)
   const side = model.versions ?? model.main
   const fieldsTable = side.table
   const uuid = normalizeUuid(idOrSlug)

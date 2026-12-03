@@ -57,7 +57,7 @@ export async function confirmIdentity(ctx: ServiceContext, auth: TeamAuth, heade
   const sessionId = await currentSessionId(ctx, auth, headers)
   const memberId = ctx.actor!.id
   if ((input.code === undefined) === (input.passkey === undefined)) return null
-  const factors = await secondFactorsOf(ctx.db, memberId)
+  const factors = await secondFactorsOf(ctx, memberId)
   if (input.code !== undefined && !factors.twoFactor) return null
   if (input.passkey !== undefined && !factors.passkey) return null
   try {

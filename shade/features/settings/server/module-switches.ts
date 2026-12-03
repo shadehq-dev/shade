@@ -75,7 +75,7 @@ export async function setModule(ctx: ServiceContext, name: string, input: SetMod
     const row = await moduleSwitchRow(tx, name)
     if ((row?.enabled ?? true) === enabled) return false
     await writeModuleSwitch(tx, name, { enabled, updatedBy: teamMemberIdOf(ctx), ...(enabled ? { resumedAt: new Date() } : { pausedAt: null, pausedReason: null }) })
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: enabled ? 'modules.enable' : 'modules.disable',
       targetType: 'module',
       targetId: name,
@@ -105,7 +105,7 @@ export async function resumeModule(ctx: ServiceContext, name: string): Promise<M
     const row = await moduleSwitchRow(tx, name)
     if (!row?.pausedAt) return false
     await writeModuleSwitch(tx, name, { pausedAt: null, pausedReason: null, resumedAt: new Date(), updatedBy: teamMemberIdOf(ctx) })
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'modules.resume',
       targetType: 'module',
       targetId: name,

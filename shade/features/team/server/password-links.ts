@@ -61,7 +61,7 @@ async function holdActiveMember(tx: DbOrTx, memberId: string): Promise<boolean> 
 
 /** What an editor's email is written with: their admin language, else the site's default, and the site's name. */
 async function wordsFor(ctx: ServiceContext, locale: string | null) {
-  const site = await readSiteSettings(ctx.db)
+  const site = await readSiteSettings(ctx)
   return { language: locale ?? site.languages.default, siteName: site.siteName }
 }
 
@@ -73,7 +73,7 @@ async function wordsFor(ctx: ServiceContext, locale: string | null) {
 export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPasswordInput): Promise<{ ok: true }> {
   const { email } = parseInput(ForgotPasswordInput, input)
   const [teamMember] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.email, email))
-  if (!teamMember || !teamMember.active || teamMember.role === 'ai' || !await isEmailConfigured(ctx.db)) return { ok: true }
+  if (!teamMember || !teamMember.active || teamMember.role === 'ai' || !await isEmailConfigured(ctx)) return { ok: true }
   // SHADE_OIDC_REQUIRED: only admins have a password to reset (decision 0009 point 10); the answer stays the same.
   if (ctx.teamOidcRequired && teamMember.role !== 'admin') return { ok: true }
   const url = await issueLink(ctx, teamMember, RESET_MS)
@@ -81,12 +81,12 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
   if (!url) return { ok: true }
   const { language, siteName } = await wordsFor(ctx, teamMember.locale)
   try {
-    const mail = await composeEmail(ctx.db, 'team.password-reset', language, { name: teamMember.name, siteName, link: url })
+    const mail = await composeEmail(ctx, 'team.password-reset', language, { name: teamMember.name, siteName, link: url })
     await sendEmail(systemContext(ctx, 'password-reset', ctx.via), { to: [teamMember.email], ...mail }, { source: 'password-reset', link: true })
   } catch (error) {
     log.error('the password reset email could not be sent', { error })
   }
-  await recordAuditAlone(ctx.db, { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: teamMember.id, summary: 'Asked for a password reset link' })
+  await recordAuditAlone(ctx, { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: teamMember.id, summary: 'Asked for a password reset link' })
   return { ok: true }
 }
 
@@ -110,15 +110,15 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
   if (!teamMember) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   if (teamMember.role === 'ai' || !teamMember.active) throw validation({ key: 'team.errors.inviteInactive' }, 'Only active editors and admins can be invited')
   if (invitationThroughProvider(ctx.teamOidcRequired, teamMember.role)) throw conflict({ key: 'team.errors.inviteThroughProvider' }, 'This team member signs in through the identity provider: no invitation is needed')
-  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
+  if (!await isEmailConfigured(ctx)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
   const url = await issueLink(ctx, teamMember, INVITE_MS)
   // Changed meanwhile (another address, or no longer active): sent again, it goes to who they are now.
   if (!url) throw conflict({ key: 'team.errors.invitationNotSent' }, 'The invitation could not be sent: try again in a moment')
   const { language, siteName } = await wordsFor(ctx, teamMember.locale)
-  const mail = await composeEmail(ctx.db, 'team.invite', language, { name: teamMember.name, siteName, link: url })
+  const mail = await composeEmail(ctx, 'team.invite', language, { name: teamMember.name, siteName, link: url })
   const result = await sendEmail(systemContext(ctx, 'invitation', ctx.via), { to: [teamMember.email], ...mail }, { source: 'invitation', link: true })
   if (!result.sent.length) throw conflict({ key: 'team.errors.invitationNotSent' }, 'The invitation could not be sent: try again in a moment')
-  await recordAuditAlone(ctx.db, ctx, { action: 'team.manage', targetType: 'team-member', targetId: teamMember.id, summary: `Invited ${teamMember.email}`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
+  await recordAuditAlone(ctx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: teamMember.id, summary: `Invited ${teamMember.email}`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
   return { ok: true }
 }
 
@@ -150,7 +150,7 @@ export async function resetPasswordWithLink(ctx: ServiceContext, input: ResetPas
     const removed = await tx.delete(teamLinks).where(and(eq(teamLinks.kind, 'password'), eq(teamLinks.memberId, teamMember.id))).returning({ id: teamLinks.id })
     if (!removed.some(row => row.id === link.id)) throw invalid()
     await setPasswordOf(tx, teamMember.id, newPassword)
-    await recordAudit(tx, { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: teamMember.id, summary: 'Set own password with an emailed link' })
+    await recordAudit({ db: tx }, { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: teamMember.id, summary: 'Set own password with an emailed link' })
   })
   return { ok: true }
 }
@@ -176,19 +176,19 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   if (email === teamMember.email) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'email', message: 'This is already your email address', key: 'team.errors.sameEmail' }])
   const [taken] = await ctx.db.select({ id: teamMembers.id }).from(teamMembers).where(eq(teamMembers.email, email))
   if (taken) throw conflict({ key: 'team.errors.emailTaken' }, 'A team member with this email already exists')
-  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
+  if (!await isEmailConfigured(ctx)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
 
   const token = randomBytes(32).toString('base64url')
   await ctx.db.insert(teamLinks).values({ kind: 'email', key: hashOf(token), memberId: teamMember.id, newEmail: email, expiresAt: new Date(Date.now() + EMAIL_MS) })
   const url = `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
   const { language, siteName } = await wordsFor(ctx, teamMember.locale)
-  await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [email], ...await composeEmail(ctx.db, 'team.email-change', language, { name: teamMember.name, siteName, link: url }) }, { source: 'email-change', link: true })
+  await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [email], ...await composeEmail(ctx, 'team.email-change', language, { name: teamMember.name, siteName, link: url }) }, { source: 'email-change', link: true })
   try {
-    await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [teamMember.email], ...await composeEmail(ctx.db, 'team.email-change-notice', language, { name: teamMember.name, siteName, newEmail: email }) }, { source: 'email-change' })
+    await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [teamMember.email], ...await composeEmail(ctx, 'team.email-change-notice', language, { name: teamMember.name, siteName, newEmail: email }) }, { source: 'email-change' })
   } catch (error) {
     log.error('the email change notice could not be sent', { error })
   }
-  await recordAuditAlone(ctx.db, ctx, { action: 'team.update', targetType: 'team-member', targetId: teamMember.id, summary: `Asked to change their email to ${email}` })
+  await recordAuditAlone(ctx, ctx, { action: 'team.update', targetType: 'team-member', targetId: teamMember.id, summary: `Asked to change their email to ${email}` })
   return { ok: true }
 }
 
@@ -221,7 +221,7 @@ export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmai
       // Better Auth's copy follows, the new address proved by its link.
       await followTeamMember(tx, teamMember.id, { confirmed: true })
       await emitEvent(withDb(ctx, tx), 'team.member.email-changed', { type: 'team-member', id: teamMember.id }, { from: teamMember.email.toLowerCase(), to: email.toLowerCase() })
-      await recordAudit(tx, { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.update', targetType: 'team-member', targetId: teamMember.id, summary: `Changed their email from ${teamMember.email} to ${email}`, meta: { from: teamMember.email, to: email } })
+      await recordAudit({ db: tx }, { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.update', targetType: 'team-member', targetId: teamMember.id, summary: `Changed their email from ${teamMember.email} to ${email}`, meta: { from: teamMember.email, to: email } })
     })
   } catch (error) {
     if (isUniqueViolation(error, 'team_members_email_unique')) throw conflict({ key: 'team.errors.emailTaken' }, 'A team member with this email already exists')

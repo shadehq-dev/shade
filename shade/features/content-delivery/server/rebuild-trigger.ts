@@ -83,7 +83,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   const debounceMs = options.debounceMs ?? 30_000
   const maxWaitMs = Math.max(debounceMs, options.maxWaitMs ?? 120_000)
   const onError = options.onError ?? ((error: unknown) => log.error('rebuild failed', { error }))
-  const pending = options.pending ?? (() => deliveriesUnfinished(db, ['paths.addresses.moved']))
+  const pending = options.pending ?? (() => deliveriesUnfinished({ db }, ['paths.addresses.moved']))
   const pendingPollMs = options.pendingPollMs ?? 1_000
 
   /** Waits while what a build must follow is under way, at most `maxWaitMs`; a check that fails waits no longer. */

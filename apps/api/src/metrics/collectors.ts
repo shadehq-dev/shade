@@ -137,7 +137,7 @@ export function registerCollectors(runtime: Runtime, registry: MetricsRegistry =
         gauges: [limitUsed, limitMaxGauge],
         timeoutMs: 5000,
         collect: async (set) => {
-          for (const usage of await usageForMetrics(runtime.db)) {
+          for (const usage of await usageForMetrics(runtime)) {
             set(limitUsed, { limit: usage.limit }, usage.used)
             if (usage.max !== null) set(limitMaxGauge, { limit: usage.limit }, usage.max)
           }

@@ -49,10 +49,10 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
     const run = await cache?.get<ScheduleRun>(scheduleRunKey(pluginKey(plugin.name, schedule.name))).catch(() => null)
     return { schedule: schedule.name, lastRun: run ? { ok: run.ok, ...(run.waited ? { waited: true as const } : {}), at: new Date(run.at).toISOString() } : null }
   }))
-  const errors = await pluginErrorCount(db, plugin.name, now)
+  const errors = await pluginErrorCount({ db }, plugin.name, now)
   // Shown apart, never a problem: a warning never makes a plugin unhealthy (decision 0018 point 2).
-  const warnings = await pluginErrorCount(db, plugin.name, now, 'warning')
-  const failedWebhooks = await failedWebhooksOf(db, plugin.name)
+  const warnings = await pluginErrorCount({ db }, plugin.name, now, 'warning')
+  const failedWebhooks = await failedWebhooksOf({ db }, plugin.name)
   const failedJobs = await failedJobsOf(db, plugin.name, new Date(now.getTime() - FAILED_JOBS_WINDOW_MS))
   const [check] = await db.select().from(pluginHealthChecks).where(eq(pluginHealthChecks.plugin, plugin.name))
   const own = check ? { ok: check.ok, outcome: check.outcome as HealthCheckOutcome, note: check.note, checkedAt: check.checkedAt.toISOString() } : null

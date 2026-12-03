@@ -80,7 +80,7 @@ describe('erased people\'s objections to list mail', () => {
     const erased = await erasePersonalData(base(), { email: 'ann@example.org' })
     expect(erased.kept['mailing-lists']).toBe(1)
     // The subscriptions went first, so the contact went too (decision 0002 point 21.1).
-    expect(await contactIdOf(test.db, 'ann@example.org')).toBeNull()
+    expect(await contactIdOf(test, 'ann@example.org')).toBeNull()
     expect(await test.db.select(withAddress).from(subs)).toEqual([])
 
     // One row, a 64-character hash and a time: no address, list or plugin, in any form.
@@ -106,7 +106,7 @@ describe('erased people\'s objections to list mail', () => {
   it('refuses a send even if a confirmed row came back for an objected address', async () => {
     await leave('ann@example.org')
     await erasePersonalData(base(), { email: 'ann@example.org' })
-    const [ann] = (await findOrAddContacts(test.db, ['ann@example.org'])).values()
+    const [ann] = (await findOrAddContacts(test, ['ann@example.org'])).values()
     await test.db.insert(subs).values({ plugin: 'news', list: 'launch', contactId: ann!, status: 'confirmed', consentText: CONSENT, confirmedAt: new Date(), unsubscribeToken: 'x'.repeat(43) })
     expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'suppressed' })
     expect(sent.filter(message => message.to.includes('ann@example.org') && message.text.includes('We are live'))).toEqual([])
@@ -149,7 +149,7 @@ describe('erased people\'s objections to list mail', () => {
     const [contact] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.id, dirk!.contactId))
     expect(contact).toMatchObject({ email: 'dirk@example.org', confirmedAt: null })
     // A blocked address gets no contact from an import.
-    expect(await contactIdOf(test.db, 'bob@example.org')).toBeNull()
+    expect(await contactIdOf(test, 'bob@example.org')).toBeNull()
     // No confirmation mail for an import.
     expect(sent).toEqual([])
     // Only the plugin's own list, and only with the email capability.

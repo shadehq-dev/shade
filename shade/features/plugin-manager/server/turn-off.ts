@@ -59,7 +59,7 @@ async function itemPagePaths(ctx: ServiceContext, plugin: ShadePlugin): Promise<
   }
   if (!ids.size) return []
   // Read as the system: the site's addresses are public, whoever asks.
-  const addresses = await publicAddresses(systemContext(ctx, 'plugins.addresses', ctx.via), languagesOf(await readSiteSettings(ctx.db)))
+  const addresses = await publicAddresses(systemContext(ctx, 'plugins.addresses', ctx.via), languagesOf(await readSiteSettings(ctx)))
   return addresses.filter(address => ids.has(address.id)).map(address => address.path)
 }
 
@@ -142,14 +142,14 @@ const REDIRECTED = {
 /** Tells the other active admins that a plugin was switched off (decision 0011, step 6), in the wording an admin may edit (decision 0013 point 23). Never throws. */
 async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectItemsTo: string | null, redirected: number }): Promise<void> {
   try {
-    if (!await isEmailConfigured(ctx.db)) return
-    const admins = await activeAdmins(ctx.db)
+    if (!await isEmailConfigured(ctx)) return
+    const admins = await activeAdmins(ctx)
     const others = admins.filter(admin => admin.id !== ctx.actor?.id).map(admin => admin.email)
-    for (const { language, to } of await languageGroups(ctx.db, others)) {
+    for (const { language, to } of await languageGroups(ctx, others)) {
       // The line is the admin's text (English and Dutch, decision 0017); the email's language may be any.
       const redirected = REDIRECTED[fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en']
       const redirects = done.redirectItemsTo && done.redirected ? redirected(done.redirected, done.redirectItemsTo) : ''
-      const mail = await composeEmail(ctx.db, 'alerts.plugin-switched-off', language, { who: ctx.actor?.name ?? 'SHADE', plugin: name, redirects })
+      const mail = await composeEmail(ctx, 'alerts.plugin-switched-off', language, { who: ctx.actor?.name ?? 'SHADE', plugin: name, redirects })
       await sendEmail(systemContext(ctx, 'plugins', ctx.via), { to, ...mail }, { source: 'plugins' })
     }
   } catch (error) {
@@ -164,7 +164,7 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
 export async function exportPluginData(ctx: ServiceContext, name: string): Promise<{ data: Record<string, unknown>, rows: number }> {
   assertCan(ctx.actor, 'plugins.manage')
   const result = await collectPluginData(ctx, pluginNamed(name))
-  await recordAuditAlone(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the data of the ${name} plugin`, meta: { rows: result.rows } })
+  await recordAuditAlone(ctx, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the data of the ${name} plugin`, meta: { rows: result.rows } })
   return result
 }
 
@@ -190,7 +190,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     rows += entries.length
   }
   // What core keeps for it in its own tables (`registerPluginOwnedData`): kv, files, holds, time rules, notifications, roles.
-  for (const [table, kept] of Object.entries(await pluginOwnedRows(ctx.db, plugin))) {
+  for (const [table, kept] of Object.entries(await pluginOwnedRows(ctx, plugin))) {
     tablesData[table] = kept
     rows += kept.length
   }
@@ -200,7 +200,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
       plugin: plugin.name,
       version: plugin.version,
       exportedAt: new Date().toISOString(),
-      settings: await pluginSettingsWithoutSecrets(ctx.db, plugin),
+      settings: await pluginSettingsWithoutSecrets(ctx, plugin),
       tables: tablesData,
       collections
     }
@@ -261,7 +261,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
     }
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'plugins.uninstall',
       targetType: 'plugin',
       targetId: name,
@@ -292,7 +292,7 @@ export async function getPluginBackup(ctx: ServiceContext, id: string): Promise<
   const key = normalizeUuid(id)
   const [row] = key ? await ctx.db.select().from(pluginBackups).where(eq(pluginBackups.id, key)) : []
   if (!row) throw notFound({ key: 'pluginManager.errors.backupNotFound' }, 'Backup not found')
-  await recordAuditAlone(ctx.db, ctx, { action: 'plugins.backup.download', targetType: 'plugin', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
+  await recordAuditAlone(ctx, ctx, { action: 'plugins.backup.download', targetType: 'plugin', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
   return row.data
 }
 
@@ -303,7 +303,7 @@ export async function deletePluginBackup(ctx: ServiceContext, id: string): Promi
   await ctx.db.transaction(async (tx) => {
     const [row] = key ? await tx.delete(pluginBackups).where(eq(pluginBackups.id, key)).returning() : []
     if (!row) throw notFound({ key: 'pluginManager.errors.backupNotFound' }, 'Backup not found')
-    await recordAudit(tx, ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
+    await recordAudit({ db: tx }, ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
   })
 }
 

@@ -224,7 +224,7 @@ describe('bulk mail rules', () => {
     expect(sent).toHaveLength(1)
     expect(await signUp('victim@example.org', 'launch', news(), new Date(start.getTime() + CONFIRM_COOLDOWN_MS + 1000))).toEqual({ status: 'sent' })
 
-    const fill = await findOrAddContacts(test.db, Array.from({ length: CONFIRMS_PER_HOUR }, (_, i) => `fill${i}@example.org`))
+    const fill = await findOrAddContacts(test, Array.from({ length: CONFIRMS_PER_HOUR }, (_, i) => `fill${i}@example.org`))
     await test.db.insert(subs).values(Array.from({ length: CONFIRMS_PER_HOUR }, (_, i) => ({
       plugin: 'news', list: 'launch', contactId: fill.get(`fill${i}@example.org`)!, status: 'pending', consentText: CONSENT, unsubscribeToken: `fill-token-${i}`, confirmSentAt: new Date(start.getTime() + CONFIRM_COOLDOWN_MS)
     })))
@@ -300,7 +300,7 @@ describe('bulk mail rules', () => {
     await subscribe('ann@example.org')
     await signUp('bob@example.org')
     const source = personalDataSources().find(entry => entry.key === 'mailing-lists')!
-    const ann = [(await contactIdOf(test.db, 'ann@example.org'))!]
+    const ann = [(await contactIdOf(test, 'ann@example.org'))!]
     expect(JSON.stringify(await source.find(base(), 'ann@example.org', [], ann))).toContain(CONSENT)
     expect(await source.erase!(base(), 'ann@example.org', [], ann)).toBe(1)
     expect(await test.db.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), 'ann@example.org'))).toEqual([])

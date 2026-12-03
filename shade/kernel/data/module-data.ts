@@ -1,6 +1,15 @@
 import type { DbOrTx } from '../db/client.ts'
 import { MAIN_TENANT, scopedDb } from './scoped.ts'
 
+/**
+ * What a module's function takes to reach the database (decision 0019 point 8.1): the caller's context, or `withDb(ctx,
+ * tx)` inside a transaction. The function runs its statements through its own module's `db(ctx)`, on the same
+ * transaction, never through the caller's handle.
+ */
+export interface DataContext {
+  readonly db: DbOrTx
+}
+
 /** A module's way to its own rows: the handle of a context, scoped to the module (decision 0019 point 8.1). */
 export interface ModuleData {
   /** `ctx.db` (the database or the transaction the context is on) with its statements run as the module. */

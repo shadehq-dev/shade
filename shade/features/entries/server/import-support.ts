@@ -100,18 +100,18 @@ export async function roomForEntries(ctx: ServiceContext, wanted: number): Promi
     return error
   }
   try {
-    await assertTeamRoom(ctx.db, ctx.actor)
+    await assertTeamRoom(ctx, ctx.actor)
   } catch (error) {
     return { room: 0, refusal: refused(error) }
   }
-  if (await hasRoom(ctx.db, 'entries', wanted)) return { room: wanted, refusal: null }
+  if (await hasRoom(ctx, 'entries', wanted)) return { room: wanted, refusal: null }
   // The most that fit: the room is a count, so halve the range until it is found.
   let low = 0
   let high = wanted
   while (low < high) {
     const middle = Math.ceil((low + high) / 2)
-    if (await hasRoom(ctx.db, 'entries', middle)) low = middle
+    if (await hasRoom(ctx, 'entries', middle)) low = middle
     else high = middle - 1
   }
-  return { room: low, refusal: await assertRoom(ctx.db, 'entries', low + 1).then(() => null, refused) }
+  return { room: low, refusal: await assertRoom(ctx, 'entries', low + 1).then(() => null, refused) }
 }

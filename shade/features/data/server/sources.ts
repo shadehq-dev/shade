@@ -165,7 +165,7 @@ function collectionSource(collection: CollectionConfig): DataSource {
     ],
     item,
     resolve: async (ctx, parameters, { locale }) => {
-      const where = filterWhere(filters, parameters, (await readSiteSettings(ctx.db)).timeZone)
+      const where = filterWhere(filters, parameters, (await readSiteSettings(ctx)).timeZone)
       const page = await listPublicEntries(ctx, collection.slug, {
         sort: parameters.sort as string,
         perPage: parameters.limit as number,
@@ -174,7 +174,7 @@ function collectionSource(collection: CollectionConfig): DataSource {
         ...(locale ? { locale } : {})
       // Item templates are pages of SHADE, not of the site (decision 0012); their field is not a public one.
       }, collection.templates ? { where: { [collection.templates.collection]: { exists: false } } } : {})
-      const pathOf = collection.itemPages ? await itemPathsOf(ctx.db, collection.slug, locale) : null
+      const pathOf = collection.itemPages ? await itemPathsOf(ctx, collection.slug, locale) : null
       const slugOf = (data: Record<string, unknown>) => (collection.slugField ? data[collection.slugField] : null)
       return page.items.map((entry) => {
         const slug = slugOf(entry.data)

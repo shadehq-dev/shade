@@ -139,8 +139,8 @@ describe('exporting the audit log (decision 0018 point 12)', () => {
   })
 
   it('streams the file its audit entry describes: count, size and SHA-256, the filters, and the IP only hashed', async () => {
-    await test.db.transaction(tx => recordAudit(tx, as(ann), { action: 'settings.update', targetType: 'settings', summary: '=1+1 changed the site name' }))
-    await test.db.transaction(tx => recordAudit(tx, as(ann), { action: 'settings.update', targetType: 'settings', summary: 'Changed the time zone' }))
+    await test.db.transaction(tx => recordAudit({ db: tx }, as(ann), { action: 'settings.update', targetType: 'settings', summary: '=1+1 changed the site name' }))
+    await test.db.transaction(tx => recordAudit({ db: tx }, as(ann), { action: 'settings.update', targetType: 'settings', summary: 'Changed the time zone' }))
     const query = { from: TODAY, to: TODAY, action: 'settings.update' }
     const started = await exportWith(await ticketFor(query, 'csv'))
     const file = await read(started.body)

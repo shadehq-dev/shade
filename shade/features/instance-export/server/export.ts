@@ -55,7 +55,7 @@ export const instanceDataProducer: DataProducer<Record<string, never>> = {
     try {
       snapshot = await openSnapshot(ctx.db, 'an instance export')
       const inSnapshot = withDb(ctx, snapshot.tx)
-      const plugins = await exportedPlugins(inSnapshot.db)
+      const plugins = await exportedPlugins(inSnapshot)
       const write = (sink: ExportSink) => writeExport(inSnapshot, sink, plugins)
       const plan = await measure(write)
 
@@ -70,7 +70,7 @@ export const instanceDataProducer: DataProducer<Record<string, never>> = {
         bytes,
         body: streamExport(write, plan, readme, manifestOf, manifestBytes),
         audit: { targetType: 'instance', summary: `Exported the instance (${parts.files} files)`, meta: { parts } },
-        email: (db, language, about) => composeEmail(db, 'alerts.instance-exported', language, {
+        email: (db, language, about) => composeEmail(withDb(ctx, db), 'alerts.instance-exported', language, {
           ...about,
           size: megabytes(bytes),
           entries: String(parts.entries),
@@ -93,7 +93,7 @@ export const instanceDataProducer: DataProducer<Record<string, never>> = {
  */
 export async function manifestFor(inSnapshot: ServiceContext, scope: InstanceExportScope, plugins: readonly ExportedPlugin[], plan: ExportPlan) {
   const createdAt = new Date().toISOString()
-  const site = await readSiteSettings(inSnapshot.db)
+  const site = await readSiteSettings(inSnapshot)
   const address = inSnapshot.adminUrl ?? inSnapshot.apiUrl ?? null
   const manifestOf = (files: InstanceExportFile[]): Uint8Array => new TextEncoder().encode(`${jsonText({
     format: INSTANCE_EXPORT_FORMAT,

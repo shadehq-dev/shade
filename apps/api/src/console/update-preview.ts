@@ -110,7 +110,7 @@ async function main(argv: string[]): Promise<number> {
         const db = opened.db = createDb(url, { max: 1 })
         // The version the instance runs: its last recorded upgrade (this console may be the new image's), else this image's.
         const [last] = await listUpgrades(db, { limit: 1 })
-        return planUpdate(db, file, last?.shadeTo ?? SHADE_VERSION)
+        return planUpdate({ db }, file, last?.shadeTo ?? SHADE_VERSION)
       }
     })
   } finally {

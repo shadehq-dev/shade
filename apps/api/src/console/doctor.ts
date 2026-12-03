@@ -361,7 +361,7 @@ async function databaseChecks(read: (() => Promise<DatabaseState>) | null): Prom
  */
 export async function readDatabaseState(db: Database, migrationsDir: string, fingerprint: string | null = null): Promise<DatabaseState> {
   try {
-    const [roleProblems, { core }, [last], keptCopy] = await Promise.all([runningRoleProblems(db), pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 }), readKeptSecretsCopy(db, fingerprint)])
+    const [roleProblems, { core }, [last], keptCopy] = await Promise.all([runningRoleProblems(db), pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 }), readKeptSecretsCopy({ db }, fingerprint)])
     return { roleProblems, pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null, keptCopy }
   } catch (error) {
     // The driver's reason, not drizzle's query text.

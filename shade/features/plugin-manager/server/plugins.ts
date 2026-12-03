@@ -185,7 +185,7 @@ export async function listPlugins(ctx: ServiceContext, trust: Readonly<Record<st
   const ready = await readyProviders(ctx.db)
   // An approved plugin's badge names who approved it (decision 0011 point 6): their name, never their id.
   const approverIds = [...new Set(Object.values(trust).flatMap(known => known.level === 'trusted' && known.by === 'approval' && known.approvedBy ? [known.approvedBy] : []))]
-  const approvers = await teamMemberNames(ctx.db, approverIds)
+  const approvers = await teamMemberNames(ctx, approverIds)
   return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready, trust, approvers)))
 }
 
@@ -255,7 +255,7 @@ export async function switchPlugin(
     }
     await tx.insert(pluginsTable).values({ name, enabled, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: pluginsTable.name, set: { enabled, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: enabled ? 'plugins.enable' : 'plugins.disable',
       targetType: 'plugin',
       targetId: name,
@@ -366,7 +366,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
     }
     await tx.insert(pluginsTable).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: pluginsTable.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'plugins.settings',
       targetType: 'plugin',
       targetId: name,

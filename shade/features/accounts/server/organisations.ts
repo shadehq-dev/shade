@@ -85,7 +85,7 @@ async function placeOf(db: DbOrTx, organisationId: OrganisationId, by: Organisat
 }
 
 const audit = (db: DbOrTx, ctx: ServiceContext, organisationId: OrganisationId, by: OrganisationActor, summary: string, meta: Record<string, unknown> = {}) =>
-  recordAudit(db, ctx, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisationId, summary, meta: { ...meta, by: 'team' in by ? 'team' : { account: by.account } } })
+  recordAudit({ db: db }, ctx, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisationId, summary, meta: { ...meta, by: 'team' in by ? 'team' : { account: by.account } } })
 
 /** One organisation as `by` sees it: emails and invitations only for the team, owners and managers. */
 async function viewOf(db: DbOrTx, row: typeof organisations.$inferSelect, place: OrganisationRank | null): Promise<Organisation> {

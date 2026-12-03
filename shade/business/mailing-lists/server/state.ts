@@ -11,7 +11,7 @@ import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
 
 /** The addresses among `addresses` with a confirmed subscription to the list (lower case). */
 async function confirmedAmong(db: DbOrTx, list: { plugin: string, list: string }, addresses: readonly string[]): Promise<string[]> {
-  const byAddress = await contactIdsByEmail(db, addresses)
+  const byAddress = await contactIdsByEmail({ db }, addresses)
   if (!byAddress.size) return []
   const rows = await db.select({ contactId: subs.contactId }).from(subs).where(and(
     eq(subs.plugin, list.plugin),
@@ -28,7 +28,7 @@ async function confirmedAmong(db: DbOrTx, list: { plugin: string, list: string }
  * ends there too, so no list counts it, and a fresh double opt-in is the only way back (and only once an admin lifts the block).
  */
 async function endSubscriptions(db: DbOrTx, address: string, kind: 'hard' | 'complaint', now: Date): Promise<void> {
-  const contactId = await contactIdOf(db, address)
+  const contactId = await contactIdOf({ db }, address)
   if (!contactId) return
   await db.update(subs)
     .set({ status: kind === 'hard' ? 'bounced' : 'complained', unsubscribedAt: now, endedBy: kind === 'hard' ? 'bounce' : 'complaint' })

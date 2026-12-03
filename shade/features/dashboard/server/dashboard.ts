@@ -94,7 +94,7 @@ export async function saveDashboardLayout(ctx: ServiceContext, input: SaveDashbo
     const [existing] = await tx.select({ id: dashboardLayouts.id }).from(dashboardLayouts).where(ownedBy(ownerId)).for('update')
     if (existing) await tx.update(dashboardLayouts).set({ cards }).where(eq(dashboardLayouts.id, existing.id))
     else await tx.insert(dashboardLayouts).values({ ownerId, cards })
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'dashboard.update',
       targetType: 'dashboard',
       targetId: parsed.scope === 'own' ? memberId : 'default',
@@ -119,7 +119,7 @@ export async function resetDashboardLayout(ctx: ServiceContext, scope: Dashboard
       .where(ownedBy(chosen === 'own' ? memberId : null))
       .returning({ id: dashboardLayouts.id })
     if (!removed.length) return
-    await recordAudit(tx, ctx, {
+    await recordAudit({ db: tx }, ctx, {
       action: 'dashboard.reset',
       targetType: 'dashboard',
       targetId: chosen === 'own' ? memberId : 'default',

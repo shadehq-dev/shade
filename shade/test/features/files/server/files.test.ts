@@ -122,8 +122,8 @@ describe('private files of plugins (decision 0013 point 17)', () => {
     expect(await files('shop').get('invoices/old.pdf')).toBeNull()
     expect(await files('other').get('notes.txt')).not.toBeNull()
     // Its backup keeps each body as base64; then they go.
-    expect(await fileRowsOf(test.db, 'other')).toMatchObject([{ key: 'notes.txt', body: Buffer.from('kept').toString('base64') }])
-    expect(await forgetFiles(test.db, 'other')).toBe(1)
+    expect(await fileRowsOf(test, 'other')).toMatchObject([{ key: 'notes.txt', body: Buffer.from('kept').toString('base64') }])
+    expect(await forgetFiles(test, 'other')).toBe(1)
     expect((await files('other').list()).files).toEqual([])
   })
 })

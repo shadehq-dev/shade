@@ -106,7 +106,7 @@ describe('proof of consent', () => {
     const [user] = await test.db.insert(tables.accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning({ id: tables.accounts.id })
     await storeConsentReceipt(test.db, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, user!.id)
     await storeConsentReceipt(test.db, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, null)
-    expect(await eraseAccountData(test.db, [user!.id])).toMatchObject({ 'consent-receipts': 1 })
+    expect(await eraseAccountData(test, [user!.id])).toMatchObject({ 'consent-receipts': 1 })
     expect(await test.db.select().from(tables.consentReceipts)).toHaveLength(1)
     await test.db.delete(tables.accounts)
   })

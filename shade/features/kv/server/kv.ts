@@ -9,6 +9,8 @@ import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilitie
 import { keyPage, normalizeUuid, startsWithPattern } from '../../../kernel/service-helpers.ts'
 import { isAccount } from '../../privacy/server/index.ts'
 import { pluginKvData } from './kv.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * kv (decision 0013 point 14; decision 0007 point 4): every plugin's own key-value storage with atomic counters,
@@ -259,7 +261,7 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
       return scopedKv(ctx, { plugin: scope.plugin, accountId: id }, async () => {
         const limits = await check()
         // Nothing is kept for an account that does not exist: it would never be found or erased with anyone.
-        if (!await isAccount(ctx.db, id)) throw notFound({ key: 'kv.errors.noAccount' }, 'No account has this id')
+        if (!await isAccount(ctx, id)) throw notFound({ key: 'kv.errors.noAccount' }, 'No account has this id')
         return limits
       })
     }
@@ -293,31 +295,31 @@ function tracedKv(kv: PluginKv, plugin: string): PluginKv {
 // ── For core: privacy, uninstalling, the purge ──────────────────────────────────────────────────────────────
 
 /** An account's keys of every plugin, for a person's export (privacy's account data, decision 0017). */
-export async function kvOfAccounts(db: DbOrTx, accountIds: readonly string[]): Promise<{ plugin: string, key: string, value: unknown, updatedAt: string }[]> {
+export async function kvOfAccounts(ctx: DataContext, accountIds: readonly string[]): Promise<{ plugin: string, key: string, value: unknown, updatedAt: string }[]> {
   if (!accountIds.length) return []
-  const rows = await db.select().from(t).where(inArray(t.accountId, [...accountIds])).orderBy(asc(t.plugin), asc(t.key))
+  const rows = await db(ctx).select().from(t).where(inArray(t.accountId, [...accountIds])).orderBy(asc(t.plugin), asc(t.key))
   return rows.map(row => ({ plugin: row.plugin, key: ownKey({ plugin: row.plugin, accountId: row.accountId }, row.key), value: row.counter ?? row.value, updatedAt: row.updatedAt.toISOString() }))
 }
 
 /** Deletes accounts' keys of every plugin (their erasure, or their account deleted); returns how many. */
-export async function forgetKvOfAccounts(db: DbOrTx, accountIds: readonly string[]): Promise<number> {
+export async function forgetKvOfAccounts(ctx: DataContext, accountIds: readonly string[]): Promise<number> {
   if (!accountIds.length) return 0
-  return (await db.delete(t).where(inArray(t.accountId, [...accountIds])).returning({ key: t.key })).length
+  return (await db(ctx).delete(t).where(inArray(t.accountId, [...accountIds])).returning({ key: t.key })).length
 }
 
 /** A plugin's keys as stored, for its backup before uninstalling and its export. */
-export async function kvRowsOf(db: DbOrTx, plugin: string): Promise<(typeof pluginKvData.$inferSelect)[]> {
-  return db.select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
+export async function kvRowsOf(ctx: DataContext, plugin: string): Promise<(typeof pluginKvData.$inferSelect)[]> {
+  return db(ctx).select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
 }
 
 /** Deletes every key of a plugin (uninstalling it, after its backup); returns how many. */
-export async function forgetKv(db: DbOrTx, plugin: string): Promise<number> {
-  return (await db.delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
+export async function forgetKv(ctx: DataContext, plugin: string): Promise<number> {
+  return (await db(ctx).delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
 }
 
 // A plugin's kv, its own keys and its accounts', backed up and forgotten when it is uninstalled (review foundation 1).
 registerPluginOwnedData({
   key: 'kv',
-  backup: async (db, plugin) => ({ [getTableName(pluginKvData)]: await kvRowsOf(db, plugin) }),
-  forget: async (tx, plugin) => ({ kvKeys: await forgetKv(tx, plugin) })
+  backup: async (db, plugin) => ({ [getTableName(pluginKvData)]: await kvRowsOf({ db }, plugin) }),
+  forget: async (tx, plugin) => ({ kvKeys: await forgetKv({ db: tx }, plugin) })
 })

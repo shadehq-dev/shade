@@ -70,9 +70,9 @@ registerAlertRule({
     nl: 'Eén account kreeg binnen een uur 20 of meer acties geweigerd.'
   },
   check: async (db, since, now) => {
-    const rows = await permissionRefusalSurges(db, since, now, REFUSAL_SURGE)
+    const rows = await permissionRefusalSurges({ db }, since, now, REFUSAL_SURGE)
     if (!rows.length) return null
-    const people = await teamMembersOf(db, rows.map(row => row.actorId))
+    const people = await teamMembersOf({ db }, rows.map(row => row.actorId))
     return {
       count: rows.length,
       items: rows.map((row) => {
@@ -86,7 +86,7 @@ registerAlertRule({
 
 // What errors asks of the team (it cannot use the team itself: the team uses errors).
 setTeamPeople({
-  adminEmails: async db => (await activeAdmins(db)).map(admin => admin.email),
+  adminEmails: async db => (await activeAdmins({ db })).map(admin => admin.email),
   accountIdOf: async (db, email) => (await db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))[0]?.id ?? null
 })
 

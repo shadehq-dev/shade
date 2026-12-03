@@ -106,7 +106,7 @@ export function backupDataProducer(maybe: RestoreSource | null): DataProducer<z.
         bytes: downloadSize(manifest, stored.length),
         body: streamBackup(source, manifest, stored),
         audit: { targetType: 'backup', targetId: id, summary: `Downloaded backup ${id}` },
-        email: (db, language, about) => composeEmail(db, 'alerts.backup-downloaded', language, { ...about, backup: manifest.id, takenAt: manifest.createdAt })
+        email: (db, language, about) => composeEmail({ db }, 'alerts.backup-downloaded', language, { ...about, backup: manifest.id, takenAt: manifest.createdAt })
       }
     }
   }

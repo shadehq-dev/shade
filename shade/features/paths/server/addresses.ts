@@ -5,6 +5,8 @@ import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { SiteSettings } from '../../settings/shared/index.ts'
 import type { PublishedPageSummary } from '../shared/index.ts'
 import { publicPaths } from './paths.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Public addresses (decision 0003, cleanup step 4; plugins' since decision 0012): the one place that says where
@@ -188,10 +190,10 @@ export async function entryPaths(ctx: ServiceContext, languages: PublishedLangua
  * The path of a collection's items in a language (`@shadestack/plugin-sdk/server`): a function of the item's slug, or
  * null when no plugin that is on gives the collection's items pages (for the website plugin: no published template).
  */
-export async function itemPathsOf(db: DbOrTx, collection: string, locale?: string): Promise<((slug: string) => string) | null> {
+export async function itemPathsOf(ctx: DataContext, collection: string, locale?: string): Promise<((slug: string) => string) | null> {
   for (const [plugin, paths] of itemPathSources) {
     if (!isPluginOn(plugin)) continue
-    const found = await paths(db, collection, locale)
+    const found = await paths(db(ctx), collection, locale)
     if (found) return found
   }
   return null

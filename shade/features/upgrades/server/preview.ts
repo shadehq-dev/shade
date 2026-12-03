@@ -1,5 +1,4 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { Database } from '../../../kernel/db/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { compareVersions, satisfiesVersion } from '../../../kernel/plugins/compat.ts'
 import { appliedStamps, CORE_MIGRATIONS_TABLE } from '../../../kernel/upgrades/migrations.ts'
@@ -9,6 +8,8 @@ import { dataMigrationRecords } from '../../../kernel/upgrades/data-migration-ru
 import { installedPackagesForPlan, stagedPackagesForPlan } from '../../plugin-manager/server/index.ts'
 import type { ReleaseFile, UpdatePreview } from '../shared/release.ts'
 import { readReleaseFile } from './release-file.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The update preview (decision 0004 point 6, batch UP1): what moving this instance to a release file's version means,
@@ -19,8 +20,8 @@ import { readReleaseFile } from './release-file.ts'
  */
 
 /** Where the instance is, for the plan: read from its database. Sandbox packages have no SHADE range and no migrations, so they are not in it. */
-export async function upgradeState(db: Database): Promise<UpgradeState> {
-  const [core, plugins, dataMigrations] = await Promise.all([appliedStamps(db, CORE_MIGRATIONS_TABLE), installedPackagesForPlan(db), dataMigrationRecords(db)])
+export async function upgradeState(ctx: DataContext): Promise<UpgradeState> {
+  const [core, plugins, dataMigrations] = await Promise.all([appliedStamps(db(ctx), CORE_MIGRATIONS_TABLE), installedPackagesForPlan(ctx), dataMigrationRecords(db(ctx))])
   return { plugins, applied: { core: [...core], plugins: {} }, dataMigrations }
 }
 
@@ -39,8 +40,8 @@ export function stepsBetween(file: ReleaseFile, from: string, to: string, instal
  * Infrastructure, with no actor, permission check or audit entry: the console's `update-preview` runs it as the
  * operator; the admin's is `previewUpdate`.
  */
-export async function planUpdate(db: Database, file: ReleaseFile, current: string): Promise<UpdatePreview> {
-  const [state, staged] = await Promise.all([upgradeState(db), stagedPackagesForPlan(db)])
+export async function planUpdate(ctx: DataContext, file: ReleaseFile, current: string): Promise<UpdatePreview> {
+  const [state, staged] = await Promise.all([upgradeState(ctx), stagedPackagesForPlan(ctx)])
   // The packages staged for a later SHADE replace the installed ones where the target fits them, as its start switches them in (batch UP2).
   const plan = upgradePlan({ shade: file.shade, journal: file.migrations, plugins: staged.filter(pkg => satisfiesVersion(file.shade, pkg.shade)) }, state)
   const order = compareVersions(file.shade, current)
@@ -65,8 +66,8 @@ export async function planUpdate(db: Database, file: ReleaseFile, current: strin
 export async function previewUpdate(ctx: ServiceContext, text: string, current: string): Promise<UpdatePreview> {
   assertCan(ctx.actor, 'upgrades.preview')
   const file = readReleaseFile(text)
-  const preview = await planUpdate(ctx.db, file, current)
-  await recordAuditAlone(ctx.db, ctx, {
+  const preview = await planUpdate(ctx, file, current)
+  await recordAuditAlone(ctx, ctx, {
     action: 'upgrades.preview',
     targetType: 'upgrade',
     targetId: file.shade,

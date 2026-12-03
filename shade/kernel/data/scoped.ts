@@ -20,7 +20,9 @@ import { log } from '../log.ts'
  *   query, together with its first statement. The settings are sent again only when a statement's owner differs from
  *   the one the transaction holds: another module's or a plugin's handle on the same transaction. A savepoint that
  *   rolls back undoes what was set inside it, so the owner is then forgotten and sent with the next statement. A
- *   read-only transaction's `COMMIT` is not waited for: the connection goes back to the pool once it is answered.
+ *   read-only transaction's `COMMIT` is not waited for: the connection goes back to the pool once it is answered. Once
+ *   a statement in it failed (and no savepoint's rollback undid that) it is waited for, so a commit that answers
+ *   `ROLLBACK` fails the transaction as a read-write one's does.
  * - On a transaction opened elsewhere (drizzle's or postgres.js's own `transaction`), the handle does not know what
  *   ran on it, so the settings go with every statement.
  *
@@ -59,6 +61,8 @@ interface Lane {
   pending: Promise<unknown>[]
   /** Set once the transaction committed or rolled back: a statement after that is refused. */
   ended: boolean
+  /** Set once a statement on it failed and no savepoint's rollback undid that: its commit may answer `ROLLBACK`. */
+  failed: boolean
   savepoints: number
 }
 
@@ -166,7 +170,7 @@ function transactionOver(sql: postgres.ReservedSql | postgres.TransactionSql, ba
   return new PostgresJsTransaction(base.dialect, session as unknown as ConstructorParameters<typeof PostgresJsTransaction>[1], undefined) as unknown as Tx
 }
 
-const elsewhere = (sql: postgres.TransactionSql): Lane => ({ sql, own: false, begin: null, owner: undefined, pending: [], ended: false, savepoints: 0 })
+const elsewhere = (sql: postgres.TransactionSql): Lane => ({ sql, own: false, begin: null, owner: undefined, pending: [], ended: false, failed: false, savepoints: 0 })
 
 // --- Statements -----------------------------------------------------------------------------------------------------
 
@@ -259,8 +263,13 @@ function laneClient(lane: Lane, scope: Scope): ScopedClient {
       if (lane.own) lane.owner = scope.owner
     }
     sent.push(send(lane.sql, query, parameters, options, values))
-    const answers = await settled(sent)
-    return answers[answers.length - 1]
+    try {
+      const answers = await settled(sent)
+      return answers[answers.length - 1]
+    } catch (error) {
+      lane.failed = true
+      throw error
+    }
   })
 }
 
@@ -308,7 +317,7 @@ async function open(entry: Made, work: Work, config: PgTransactionConfig | undef
   const begin = beginStatement(config)
   const base = rawSession(entry.raw)
   const reserved = await (base.client as postgres.Sql).reserve()
-  const lane: Lane = { sql: reserved, own: true, begin, owner: undefined, pending: [], ended: false, savepoints: 0 }
+  const lane: Lane = { sql: reserved, own: true, begin, owner: undefined, pending: [], ended: false, failed: false, savepoints: 0 }
   const raw = transactionOver(reserved, base)
   const begun = () => lane.begin === null
   /** Set once the connection's release waits for a read-only commit's answer. */
@@ -327,9 +336,10 @@ async function open(entry: Made, work: Work, config: PgTransactionConfig | undef
     }
     lane.ended = true
     if (!begun()) return result
-    if (config?.accessMode === 'read only') {
+    if (config?.accessMode === 'read only' && !lane.failed) {
       // Nothing to keep: the caller has its answer without waiting for the commit, and the connection goes back to the
-      // pool once the commit is answered. A failure is logged; what was read stands.
+      // pool once the commit is answered. A failure is logged; what was read stands. After a failed statement the work
+      // caught, the commit is waited for below: it answers `ROLLBACK`, and the caller gets that error.
       released = true
       void reserved.unsafe('commit').then(committed)
         .catch((error: unknown) => log.warn('a read-only transaction did not commit', { error }))
@@ -360,8 +370,9 @@ async function savepoint(entry: Made, lane: Lane, work: Work, config: PgTransact
       // Undoes what was set inside it, the settings too: the next statement sends them again.
       lane.owner = undefined
       // A savepoint that was never made (the transaction had failed before it) fails to roll back: the transaction
-      // then fails at its commit, and the work's error is the one that says why.
-      await lane.sql.unsafe(`rollback to savepoint ${name}`).catch(() => {})
+      // then fails at its commit, and the work's error is the one that says why. One that rolled back was made on a
+      // sound transaction, and undid what failed since.
+      lane.failed = await lane.sql.unsafe(`rollback to savepoint ${name}`).then(() => false, () => true)
     }
     throw error
   }

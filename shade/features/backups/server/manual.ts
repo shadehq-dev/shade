@@ -77,7 +77,7 @@ export async function requestBackupNow(ctx: ServiceContext, environment: Pick<Ba
     // The same check as the card's: a double click is one job (the key), a run under way is a conflict.
     if (await isBackupBusy(tx)) throw conflict({ key: 'backups.errors.busy' }, 'A backup is running or already asked for')
     await enqueue(tx, manualQueue, {}, { key: JOB_KEY })
-    await recordAudit(tx, ctx, { action: 'backups.request', targetType: 'backup', targetId: null, summary: 'Asked for a backup now', meta: { reason: 'manual' } })
+    await recordAudit({ db: tx }, ctx, { action: 'backups.request', targetType: 'backup', targetId: null, summary: 'Asked for a backup now', meta: { reason: 'manual' } })
   })
   announceJobs(ctx)
 }

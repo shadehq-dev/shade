@@ -79,9 +79,9 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     // back is still counted, and audited once an hour (plan F2).
     // A plugin acting as itself is no account (decision 0011): anyone on the internet can make a public route try what
     // its uses leave out, so it is recorded for its own alert, never for the accounts' one.
-    if (action && plugin && runtime) void recordPermissionRefusal(runtime.db, { kind: 'plugin', plugin, action, reason, via })
+    if (action && plugin && runtime) void recordPermissionRefusal(runtime, { kind: 'plugin', plugin, action, reason, via })
     // A program's token is no account either (decision 0006 point 2): it holds only what its declaration uses.
-    else if (action && actor && actor.role !== 'plugin' && actor.role !== 'program' && runtime) void recordPermissionRefusal(runtime.db, { kind: 'permission', actor, action, reason, via })
+    else if (action && actor && actor.role !== 'plugin' && actor.role !== 'program' && runtime) void recordPermissionRefusal(runtime, { kind: 'permission', actor, action, reason, via })
     const body: ApiErrorBody = {
       error: {
         code: error.code,

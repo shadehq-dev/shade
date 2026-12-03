@@ -1,7 +1,7 @@
 import { count, desc, eq, ilike, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
-import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { systemContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -49,7 +49,7 @@ registerProviderSetup({ name: PROVIDER, enabled: isAccountsOn, dependsOn: ['emai
 /** Whether accounts are on and email is ready. Permission `settings.read`. */
 export async function getAccountSettings(ctx: ServiceContext): Promise<AccountSettingsView> {
   assertCan(ctx.actor, 'settings.read')
-  return { ...await storedSettings(ctx.db), emailReady: await isEmailConfigured(ctx.db) }
+  return { ...await storedSettings(ctx.db), emailReady: await isEmailConfigured(ctx) }
 }
 
 /**
@@ -72,7 +72,7 @@ export async function updateAccountSettings(ctx: ServiceContext, input: AccountS
     const summary = settings.enabled !== before.enabled
       ? `Switched accounts ${settings.enabled ? 'on' : 'off'}`
       : `${settings.createOrganisations ? 'Let' : 'Stopped'} accounts start${settings.createOrganisations ? '' : 'ing'} organisations`
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary, meta: { enabled: settings.enabled, createOrganisations: settings.createOrganisations } })
+    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary, meta: { enabled: settings.enabled, createOrganisations: settings.createOrganisations } })
   })
   return getAccountSettings(ctx)
 }
@@ -120,7 +120,7 @@ export async function updateAccount(ctx: ServiceContext, id: string, input: z.in
   const updated = await ctx.db.transaction(async (tx) => {
     const [after] = await tx.update(accounts).set({ ...changes, updatedAt: new Date() }).where(eq(accounts.id, row.id)).returning()
     await followAccount(tx, row.id)
-    await recordAudit(tx, ctx, { action: 'accounts.update', targetType: 'account', targetId: row.id, summary: 'Changed an account', meta: { fields: Object.keys(changes) } })
+    await recordAudit({ db: tx }, ctx, { action: 'accounts.update', targetType: 'account', targetId: row.id, summary: 'Changed an account', meta: { fields: Object.keys(changes) } })
     return after!
   })
   return toAccount(updated, await isConfirmed(ctx.db, row.id), (await activeSessionCounts(ctx.db, [row.id])).get(row.id) ?? 0)
@@ -135,7 +135,7 @@ export async function resendAccountConfirmation(ctx: ServiceContext, id: string,
   const row = await accountRow(ctx.db, id)
   if (await isConfirmed(ctx.db, row.id)) throw conflict({ key: 'accounts.errors.alreadyConfirmed' }, 'This address is confirmed already')
   await send(row.email)
-  await recordAuditAlone(ctx.db, ctx, { action: 'accounts.confirmation', targetType: 'account', targetId: row.id, summary: 'Sent an account the confirmation email again' })
+  await recordAuditAlone(ctx, ctx, { action: 'accounts.confirmation', targetType: 'account', targetId: row.id, summary: 'Sent an account the confirmation email again' })
 }
 
 /**
@@ -149,7 +149,7 @@ export async function sendAccountPasswordLink(ctx: ServiceContext, id: string, s
   assertCan(ctx.actor, 'settings.update')
   const row = await accountRow(ctx.db, id)
   await send(row.email)
-  await recordAuditAlone(ctx.db, ctx, { action: 'accounts.password-link', targetType: 'account', targetId: row.id, summary: 'Sent an account a link to choose a password' })
+  await recordAuditAlone(ctx, ctx, { action: 'accounts.password-link', targetType: 'account', targetId: row.id, summary: 'Sent an account a link to choose a password' })
 }
 
 /** Ends every session of an account (signed in on a shared computer). Permission `settings.update`. NOT_FOUND. */
@@ -158,7 +158,7 @@ export async function signOutAccount(ctx: ServiceContext, id: string): Promise<{
   const row = await accountRow(ctx.db, id)
   return ctx.db.transaction(async (tx) => {
     const ended = await endAccountSessions(tx, row.id)
-    await recordAudit(tx, ctx, { action: 'accounts.sign-out', targetType: 'account', targetId: row.id, summary: `Signed an account out everywhere (${ended} session(s))` })
+    await recordAudit({ db: tx }, ctx, { action: 'accounts.sign-out', targetType: 'account', targetId: row.id, summary: `Signed an account out everywhere (${ended} session(s))` })
     return { ended }
   })
 }
@@ -172,11 +172,11 @@ export async function deleteAccount(ctx: ServiceContext, id: string): Promise<vo
     if (!found) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
     // What is kept by the account's id goes first, while it can still be found: plugins' kv for the account (decision
     // 0017), and its organisations' memberships, whose next in rank becomes owner (decision 0009 point 23.5).
-    await eraseAccountData(tx, [found.id])
+    await eraseAccountData(withDb(ctx, tx), [found.id])
     const [deleted] = await tx.delete(accounts).where(eq(accounts.id, found.id)).returning({ id: accounts.id })
     if (!deleted) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
     // No name or address in the audit log: the account is gone, its personal data should be too.
-    await recordAudit(tx, ctx, { action: 'accounts.delete', targetType: 'account', targetId: deleted.id, summary: 'Deleted an account' })
+    await recordAudit({ db: tx }, ctx, { action: 'accounts.delete', targetType: 'account', targetId: deleted.id, summary: 'Deleted an account' })
   })
 }
 
@@ -208,11 +208,11 @@ const ACCOUNT_MAILS = { verify: 'accounts.confirm', exists: 'accounts.account-ex
  */
 export async function sendAccountMail(ctx: ServiceContext, mail: AccountMail): Promise<void> {
   try {
-    const site = await readSiteSettings(ctx.db)
+    const site = await readSiteSettings(ctx)
     const language = linkLanguage(mail.url, site.languages)
     const siteName = settingsIn(site, language).siteName
     const name = mail.name.replace(/[\r\n]+/g, ' ').trim()
-    const message = await composeEmail(ctx.db, ACCOUNT_MAILS[mail.kind], language, { name, siteName, link: mail.url })
+    const message = await composeEmail(ctx, ACCOUNT_MAILS[mail.kind], language, { name, siteName, link: mail.url })
     await sendEmail(systemContext(ctx, 'account-account', ctx.via), { to: [mail.to], ...message }, { source: 'accounts', link: true })
   } catch (error) {
     log.error(`the ${mail.kind} email could not be sent`, { error })

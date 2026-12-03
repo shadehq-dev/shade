@@ -33,8 +33,8 @@ registerPersonalData({
   keepReason: 'privacy.kinds.auditLogKept',
   find: async (ctx, email) => {
     const [account] = await ctx.db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email))
-    const own = account ? await findAuditEntries(ctx.db, { filter: { actorId: account.id } }) : []
-    const failed = await findAuditEntries(ctx.db, { filter: { all: [{ action: 'team.login-failed' }, { meta: ['email'], equals: email }] } })
+    const own = account ? await findAuditEntries(ctx, { filter: { actorId: account.id } }) : []
+    const failed = await findAuditEntries(ctx, { filter: { all: [{ action: 'team.login-failed' }, { meta: ['email'], equals: email }] } })
     return [...own, ...failed].map(({ action, summary, createdAt }) => ({ action, summary, createdAt: toIso(createdAt) }))
   }
 })

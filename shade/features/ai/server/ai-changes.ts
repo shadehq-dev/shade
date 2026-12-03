@@ -74,7 +74,7 @@ async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[],
     query.limit(limit),
     ctx.db.select({ value: count() }).from(parts.versions).innerJoin(parts.main, eq(parts.mainId, parts.parent)).where(where)
   ])
-  const names = await teamMemberNames(ctx.db, rows.map(row => row.authorId as string | null))
+  const names = await teamMemberNames(ctx, rows.map(row => row.authorId as string | null))
   return {
     total: total?.value ?? 0,
     items: rows.map((row): AiChange => ({

@@ -86,7 +86,7 @@ export async function issueFiscalRecord(ctx: ServiceContext, input: IssueFiscalR
   const body = await input.render(taken)
   if (!(body instanceof Uint8Array)) throw validation({ key: 'files.errors.notBytes' }, 'A file is bytes (a Uint8Array)')
   if (body.byteLength > MAX_BYTES) throw validation({ key: 'files.errors.tooLarge' }, 'A file is at most 25 MB')
-  const { timeZone } = await readSiteSettings(ctx.db)
+  const { timeZone } = await readSiteSettings(ctx)
   const keptUntil = keptUntilOf(taken.year, timeZone)
   const [row] = await ctx.db.insert(fiscalRecords).values({
     owner,

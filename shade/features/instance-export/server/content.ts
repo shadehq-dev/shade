@@ -42,7 +42,7 @@ export async function startContentExport(ctx: ServiceContext): Promise<InstanceE
   try {
     snapshot = await openSnapshot(ctx.db, 'a content export')
     const inSnapshot = withDb(ctx, snapshot.tx)
-    const plugins = await exportedPlugins(inSnapshot.db)
+    const plugins = await exportedPlugins(inSnapshot)
     const write = (sink: ExportSink) => writeExport(inSnapshot, sink, plugins, 'content')
     const plan = await measure(write)
     const { createdAt, address, site, manifestOf, manifestBytes } = await manifestFor(inSnapshot, 'content', plugins, plan)
@@ -50,7 +50,7 @@ export async function startContentExport(ctx: ServiceContext): Promise<InstanceE
     const bytes = exportSize(readme, plan, manifestBytes)
     const parts = partsOf(plan, plugins.map(({ plugin }) => plugin.name))
 
-    await recordAuditAlone(ctx.db, ctx, {
+    await recordAuditAlone(ctx, ctx, {
       action: 'instance.export',
       targetType: 'instance',
       summary: `Exported the content and settings (${parts.files} files)`,
