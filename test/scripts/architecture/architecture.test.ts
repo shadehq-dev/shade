@@ -9,7 +9,7 @@ import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { deepHandleImports, handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
 import { moduleDataFindings, moduleDataUses, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
-import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, UNSCOPED_FILES, DEEP_HANDLE_IMPORTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -301,7 +301,6 @@ ${list(found)}`).toEqual([])
 
   // Decision 0019 point 8.1: a module's front door takes the caller's context, and the module runs its statements as itself.
   describe('the module handle rule', () => {
-    const UNSCOPED_PIN = 4
     const DEEP_HANDLE_PIN = 0
 
     it('exports no front-door function that takes a database handle first', () => {
@@ -316,13 +315,12 @@ ${list(found)}`).toEqual([])
 
     const data = moduleDataFindings(graph, fileReader(SHADE_ROOT))
 
-    it('reads a handle off a context only in the files UNSCOPED_FILES lists, and lists none that does not', () => {
-      expect(data.unscoped, `${OWN_HANDLE_ONLY}\nThe list only shrinks.`).toEqual([...UNSCOPED_FILES].sort())
+    it('reads a handle off a context in no module file', () => {
+      expect(data.unscoped, `${OWN_HANDLE_ONLY}\n${list(data.unscoped)}`).toEqual([])
     })
 
-    // The lists only shrink: a new entry fails here, and a removed one lowers the pin with it.
-    it('keeps the shrink-only lists at their pinned length', () => {
-      expect(UNSCOPED_FILES.length, 'UNSCOPED_FILES only shrinks: lower the pin when an entry goes').toBe(UNSCOPED_PIN)
+    // The list only shrinks: a new entry fails here, and a removed one lowers the pin with it.
+    it('keeps the shrink-only list at its pinned length', () => {
       expect(DEEP_HANDLE_IMPORTS.length, 'DEEP_HANDLE_IMPORTS only shrinks: lower the pin when an entry goes').toBe(DEEP_HANDLE_PIN)
     })
 

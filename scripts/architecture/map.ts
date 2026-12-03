@@ -343,19 +343,6 @@ export const RAW_CLIENT_USERS: readonly string[] = [
 ]
 
 /**
- * The module files (relative to `shade/`) that still read a handle off a context (`ctx.db`, `const { db } = ctx`)
- * rather than their module's own `db(ctx)` from the part's `server/data.ts` (decision 0019 point 8.1). Their statements
- * run as the caller's owner, not as their module. The list only shrinks: a file that no longer reads one fails the
- * architecture test until it is taken out, and a new one is a change in review.
- */
-export const UNSCOPED_FILES: readonly string[] = [
-  'features/dashboard/server/dashboard.ts',
-  'features/events/server/deliveries.ts',
-  'features/events/server/emit.ts',
-  'features/events/server/kept-data.ts'
-]
-
-/**
  * The functions the kernel and the entry points (`exports/core.ts`, `plugin-sdk/testing.ts`) still import from inside a
  * module, past its front door, that take a database handle first (`importer: name`), so the statements run as the caller's
  * owner, not as their module (decision 0019 point 8.1). The list only shrinks: one that is converted to take a context, or

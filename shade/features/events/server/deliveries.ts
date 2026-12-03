@@ -27,9 +27,9 @@ const subscriberOf = (queue: string): string => queue.startsWith('events:') ? qu
 export async function listFailedEventDeliveries(ctx: ServiceContext, page = 1): Promise<Paginated<FailedEventDelivery>> {
   assertCan(ctx.actor, 'errors.read')
   const query = { page: Math.max(1, Math.floor(page)), perPage: PER_PAGE }
-  const { items, total } = await failedEventDeliveries(ctx.db, pageOf(query))
+  const { items, total } = await failedEventDeliveries(db(ctx), pageOf(query))
   const ids = [...new Set(items.map(item => item.eventId))]
-  const stored = ids.length ? await ctx.db.select({ id: events.id, name: events.name, subjectType: events.subjectType, subjectId: events.subjectId, at: events.at }).from(events).where(inArray(events.id, ids)) : []
+  const stored = ids.length ? await db(ctx).select({ id: events.id, name: events.name, subjectType: events.subjectType, subjectId: events.subjectId, at: events.at }).from(events).where(inArray(events.id, ids)) : []
   const byId = new Map(stored.map(row => [row.id, row]))
   return {
     items: items.map((item) => {
@@ -59,12 +59,12 @@ export async function resendFailedEventDelivery(ctx: ServiceContext, id: string)
   const key = normalizeUuid(id)
   if (!key) throw conflict({ key: 'events.errors.notFailed' }, 'This delivery did not give up, or was sent again already')
   await inTransaction(ctx, async (tx) => {
-    const { items } = await failedEventDeliveries(tx.db, { limit: 1, offset: 0, id: key })
+    const { items } = await failedEventDeliveries(db(tx), { limit: 1, offset: 0, id: key })
     const delivery = items[0]
     if (!delivery) throw conflict({ key: 'events.errors.notFailed' }, 'This delivery did not give up, or was sent again already')
-    const [event] = await tx.db.select({ name: events.name }).from(events).where(inArray(events.id, [delivery.eventId]))
+    const [event] = await db(tx).select({ name: events.name }).from(events).where(inArray(events.id, [delivery.eventId]))
     if (!event) throw conflict({ key: 'events.errors.eventGone' }, 'Its event is no longer kept: it can\'t be sent again')
-    if (!await resendEventDelivery(tx.db, key)) throw conflict({ key: 'events.errors.notFailed' }, 'This delivery did not give up, or was sent again already')
+    if (!await resendEventDelivery(db(tx), key)) throw conflict({ key: 'events.errors.notFailed' }, 'This delivery did not give up, or was sent again already')
     await recordAudit(tx, tx, {
       action: 'events.resend',
       targetType: 'event',

@@ -8,6 +8,7 @@ import { assertRoom } from '../../limits/server/index.ts'
 import { announceJobs, enqueueMany } from '../../../kernel/queue/queue.ts'
 import { eventDeclaration, pluginHears } from './catalog.ts'
 import { EVENT_CHAIN_MAX, handledEvent, runInEvent } from './chain.ts'
+import { db } from './data.ts'
 import { events } from './events.sql.ts'
 import { isHeard, subscribersOf } from './subscriptions.ts'
 
@@ -59,7 +60,7 @@ export interface EventToEmit {
  * immediate subscribers hear each event, in order.
  */
 export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit[]): Promise<ShadeEvent[]> {
-  if (!(ctx.db instanceof PgTransaction)) throw new Error(`The event ${list[0]?.name ?? '(none)'} is emitted outside a transaction: emit it in the transaction of the change it is about`)
+  if (!(db(ctx) instanceof PgTransaction)) throw new Error(`The event ${list[0]?.name ?? '(none)'} is emitted outside a transaction: emit it in the transaction of the change it is about`)
   if (!list.length) return []
   const parent = handledEvent()
   const depth = parent ? parent.depth + 1 : 0
@@ -81,7 +82,7 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
     // The id is made here, so each row written is found again by it whatever order the database answers in.
     return { id: globalThis.crypto.randomUUID(), name, source: declaration.source, subject, json }
   })
-  const rows = await ctx.db.insert(events).values(checked.map(item => ({
+  const rows = await db(ctx).insert(events).values(checked.map(item => ({
     id: item.id,
     name: item.name,
     source: item.source,
@@ -103,8 +104,8 @@ export async function emitEvents(ctx: ServiceContext, list: readonly EventToEmit
     const named = emitted.filter(event => event.name === name)
     for (const subscriber of subscribersOf(name)) {
       if (subscriber.delivery !== 'durable') continue
-      if (subscriber.wants && !await subscriber.wants(ctx.db, name)) continue
-      await enqueueMany(ctx.db, subscriber.queue, named.map(event => ({ data: { event: event.id }, key: event.id, eventId: event.id })))
+      if (subscriber.wants && !await subscriber.wants(db(ctx), name)) continue
+      await enqueueMany(db(ctx), subscriber.queue, named.map(event => ({ data: { event: event.id }, key: event.id, eventId: event.id })))
       durable += named.length
     }
   }

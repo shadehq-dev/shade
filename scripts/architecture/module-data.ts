@@ -9,8 +9,7 @@ import { ENTRY_POINTS, FRONT_DOORS, KERNEL, PLUGIN_SCOPERS } from './map.ts'
  * `server/data.ts`, which is `moduleData(<its module>)`. So, in a module's code:
  * - no `.db` is read off a context or anything else (`ctx.db`, `const { db } = ctx`) but to hand it straight to
  *   `pluginDb(…)` imported from `kernel/context.ts`, which scopes it to a plugin, or to read a plugin's declared
- *   tables (`plugin.db?.tables`, `plugin.db?.collectionTables`): the files that still do are listed in UNSCOPED_FILES (scripts/architecture/map.ts),
- *   which only shrinks;
+ *   tables (`plugin.db?.tables`, `plugin.db?.collectionTables`);
  * - no other part's `server/data.ts` is imported: another module's accessor would run the statements as that module;
  * - `moduleData(` is called only in the part's own `server/data.ts`, with its module's name written out, and only that
  *   file imports a value from `kernel/data/module-data.ts` (types such as `DataContext` may be imported anywhere);
@@ -191,7 +190,7 @@ function valueNames(node: ts.ImportDeclaration | ts.ExportDeclaration): string[]
 }
 
 /**
- * Every module file's use of a handle: `unscoped` lists the files that read `.db` (held against UNSCOPED_FILES),
+ * Every module file's use of a handle: `unscoped` lists the files that read `.db` (the test wants none),
  * `crossed` the `file:line` of each import of another part's accessor or `moduleData(` call outside the part's own one.
  */
 export function moduleDataFindings(graph: Graph, read: (file: string) => string): { unscoped: string[], crossed: string[] } {

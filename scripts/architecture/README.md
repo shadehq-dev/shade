@@ -58,9 +58,9 @@ in `shade/ARCHITECTURE.md`.
   holding one, an exported function returning one, a handle or `own(callback)` of a callback not written there), on a
   front door that re-exports `db`, and on `pluginDb` or `pluginCallback` imported outside `PLUGIN_SCOPERS` (`map.ts`).
   A `.db` handed straight to `pluginDb(…)` imported from `kernel/context.ts` is rescoped, not read, and a plugin's
-  declared tables (`plugin.db?.tables`) are no handle. The files
-  that still read `.db` must be exactly `UNSCOPED_FILES` (`map.ts`). Both lists only shrink: the test pins their
-  length, so a new entry fails and a removed one lowers the pin with it.
+  declared tables (`plugin.db?.tables`) are no handle. No module file reads
+  `.db` otherwise. `DEEP_HANDLE_IMPORTS` only shrinks: the test pins its length, so a new entry fails and a removed one
+  lowers the pin with it.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with
   the TypeScript parser (literals only), never imports them, and has no baseline: every finding is fixed. It fails on a
   front door imported of a part not in `needs`, or one in `needs` not imported (so a module enters another only
