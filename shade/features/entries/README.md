@@ -9,6 +9,9 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 
 ### Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the content module’s action `content.read`
+  (the editor’s, the AI’s and the system’s; a shared gate) and the step `content.preview.make` (`defineModulePermissions`), gathered in
+  `shade/exports/permissions.ts`.
 - **Definitions:** `shade/features/entries/shared/define.ts` (`CollectionConfig`, `COLLECTION_VERBS`),
   `builtin/`, and `registry.ts` (`registerCollections`, `validateCollections`). Startup registration is
   `registerContentModel`, which handles built-ins plus every loaded plugin's (their tables registered by

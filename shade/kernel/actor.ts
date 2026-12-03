@@ -14,8 +14,8 @@ export type TeamRole = z.infer<typeof TeamRole>
  * Who an actor is: a team member's role; `plugin` for a plugin doing its own work, which no editor started (decision
  * 0011): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
  * core's own work that no person started (decision 0010 point 16): its schedules, the queue's deliveries, reading the site's
- * addresses, holding exactly `SYSTEM_ACTIONS`; or `program` for one of the client's programs calling the API with its own
- * token (decision 0006 point 2), holding exactly the actions its approved declaration `uses`. No team member ever has the
+ * addresses, holding exactly the modules' `system` grants; or `program` for one of the client's programs calling the API
+ * with its own token (decision 0006 point 2), holding exactly the actions its approved declaration `uses`. No team member ever has the
  * `plugin`, `system` or `program` role, and none of them gets a custom role.
  */
 export const Role = z.enum([...TeamRole.options, 'plugin', 'system', 'program'])
@@ -120,8 +120,8 @@ export function pluginReader(plugin: string): Actor {
 
 /**
  * The actor of core's own work that no person started (decision 0010 point 16): `system: <name>` in the audit log
- * (`system: content-delivery.build-hooks.sweep`, `system: retention`). It holds exactly `SYSTEM_ACTIONS` (`permissions.ts`): a
- * background job that tries anything else is refused like any actor. Made through `systemContext` (`context.ts`).
+ * (`system: content-delivery.build-hooks.sweep`, `system: retention`). It holds exactly the modules' `system` grants
+ * (`systemActions`, `permissions.ts`): a background job that tries anything else is refused like any actor. Made through `systemContext` (`context.ts`).
  */
 export function systemActor(name: string): Actor {
   return { id: SYSTEM_ACTOR_ID, role: 'system', name: `system: ${name}` }

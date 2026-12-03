@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, requirePluginOfContext, rootContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
-import { can, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import type { Action } from '../../kernel/actions.ts'
+import { can, systemActions } from '../../kernel/permissions.ts'
 import { systemActor } from '../../kernel/actor.ts'
 import { log } from '../../kernel/log.ts'
 import { trace } from '../../kernel/trace.ts'
@@ -144,7 +145,7 @@ describe('rootContext', () => {
 
   it('holds what the system holds and nothing a plugin or a person would', () => {
     const ctx = rootContext(db, 'plugin roles')
-    for (const action of SYSTEM_ACTIONS) expect(can(ctx.actor, action)).toBe(true)
+    for (const action of systemActions()) expect(can(ctx.actor, action as Action)).toBe(true)
     expect(can(ctx.actor, 'team.manage')).toBe(false)
     // The same answers as the actor the hand-built contexts held.
     for (const action of ['content.read', 'email.send', 'plugins.manage', 'team.manage', 'media.delete'] as const) {

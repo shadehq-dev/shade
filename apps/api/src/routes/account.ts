@@ -1,6 +1,6 @@
 import { ChangeMembershipInput, ChangeOrganisationRoleInput, OrganisationRoles, CreateOrganisationInput, InviteToOrganisationInput, MyOrganisation, MyOrganisationView, OrganisationKept, RenameOrganisationInput, ConfirmAccountAddressInput, ConsentReceiptInput, LinkInput, RedeemLinkInput, SiteErrorInput, AccountNewPasswordInput, AccountPasswordInput, AccountPasswordResetInput, AccountSessionView, AccountSignInInput, AccountSignUpInput } from '@shadestack/core/schema'
 import { LIMITS } from '../http/limits.ts'
-import { matchPluginRoute, RESERVED_NAMES, routeAuthKind } from '@shadestack/core/plugins'
+import { matchPluginRoute, reservedNames, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Config } from '../config.ts'
@@ -61,7 +61,7 @@ export function accountRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
   const pluginRouteKind = async (c: Context<AppEnv>): Promise<'account' | 'public' | null> => {
     const [name, ...rest] = c.req.path.slice(ACCOUNT_API_PREFIX.length + 1).split('/')
     // Core's own segments (sign-in, account, errors …) are reserved names no plugin can take.
-    if (!name || RESERVED_NAMES.has(name)) return null
+    if (!name || reservedNames().has(name)) return null
     const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
     const loaded = await c.var.runtime.plugins().catch(() => null)
     const match = loaded ? matchPluginRoute(loaded.routes, method, name, `/${rest.join('/')}`) : null

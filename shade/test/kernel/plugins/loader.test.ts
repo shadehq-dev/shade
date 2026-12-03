@@ -5,9 +5,8 @@ import * as z from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isMcpForbidden, MCP_TOOLS } from '../../../features/ai/server/mcp/tools.ts'
 import { createTestDatabase } from '../../../kernel/db/testing.ts'
-import { can, listActions, mayHold, pluginGrantsOf, registerCollectionActions, resetPermissions, setPluginGrants } from '../../../kernel/permissions.ts'
+import { can, listActions, listCoreActions, mayHold, pluginGrantsOf, registerCollectionActions, resetPermissions, setPluginGrants } from '../../../kernel/permissions.ts'
 import { privateAction, privateCollection } from '../../testing/fixtures/private-collection.ts'
-import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 import { pluginActor } from '../../../kernel/actor.ts'
 import type { PluginRoute, ShadePlugin } from '../../../kernel/plugins/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
@@ -855,7 +854,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     const privateNotes = ['read', 'create', 'update', 'publish', 'delete'].map(verb => privateAction(verb))
     // Everything MCP never reaches either, but uploading media and asking for a rebuild of the
     // site (a website plugin's own changes, decision 0012).
-    const mcpForbidden = CORE_ACTIONS.filter(action => isMcpForbidden(action))
+    const mcpForbidden = listCoreActions().filter(action => isMcpForbidden(action))
     const mcp = mcpForbidden.filter(action => !['media.upload', 'rebuild.request'].includes(action))
     expect(mcpForbidden.length - mcp.length).toBe(2)
     for (const action of [...named, ...mcp]) {
@@ -874,7 +873,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     // And `can` refuses them, whatever was set.
     expect(can(pluginActor('greedy'), 'team.manage')).toBe(false)
     // What a plugin may be granted of core's own actions, for the record.
-    expect(CORE_ACTIONS.filter(action => mayHold('plugin', action))).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
+    expect(listCoreActions().filter(action => mayHold('plugin', action))).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
     // Collections' publish and delete are grantable: the content services are for them.
     for (const action of ['collections.publisher-items.publish', 'collections.publisher-items.delete']) {
       expect(mayHold('plugin', action), action).toBe(true)

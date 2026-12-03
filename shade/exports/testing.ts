@@ -6,6 +6,9 @@
  * The database helpers for tests stay in `@shadestack/core/db/testing`.
  */
 
+// The modules' permissions are registered as at start (and kept by `resetPermissions`).
+import './register-modules.ts'
+
 // Tables the tests fill and read without a service in between.
 export {
   accountCredentials, accountLogins, accountRoles, accounts, apiTokens, auditLog, backupRuns, dataMigrationsTable, errorLog,
@@ -15,7 +18,7 @@ export {
   teamSessions, untrustedPlugins
 } from './tables-all.ts'
 
-// Permissions: the tests set the roles and the actions by hand.
+// Permissions: the tests set the roles and the other actions by hand.
 export { assertCan, customRoleOf, registerCollectionActions, resetPermissions, roleGrants, setCustomRoles } from '../kernel/permissions.ts'
 export { registerCollections } from '../features/entries/shared/registry.ts'
 
