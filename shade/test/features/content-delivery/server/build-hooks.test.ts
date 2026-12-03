@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import * as tables from '../../../../exports/tables-all.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { deliverBuildHook, INTERRUPTED_ERROR, purgeBuildHookDeliveries, settleBuildReport, sweepBuildHookDeliveries } from '../../../../features/content-delivery/server/build-hooks.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
@@ -13,6 +14,8 @@ import { retentionTargets } from '../../../../features/retention/server/retentio
 describe('the build hooks\' delivery log', () => {
   let test: TestDatabase
   let frontendId: string
+  // The log's functions take the delivery module's own handle, as its schedule and retention give them.
+  const delivery = () => scopedDb(test.db, { owner: 'delivery', tenant: MAIN_TENANT })
 
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -54,7 +57,7 @@ describe('the build hooks\' delivery log', () => {
       expect(await rows()).toMatchObject([{ plugin: 'site-builder', status: 'pending', finishedAt: null }])
       // SHADE stopped during the call, as far as the sweep can tell: a minute and more ago.
       await test.owner.update(tables.buildHookDeliveries).set({ createdAt: new Date(Date.now() - 5 * 60_000) })
-      expect(await sweepBuildHookDeliveries(test.db)).toBe(1)
+      expect(await sweepBuildHookDeliveries(delivery())).toBe(1)
       return { ok: true, status: 200, error: null }
     })
     expect(result.ok).toBe(true)
@@ -69,8 +72,8 @@ describe('the build hooks\' delivery log', () => {
       { frontendId, status: 'sent', reasons: ['old, sent'], createdAt: ago(5 * 60_000) },
       { frontendId, status: 'failed', reasons: ['old, failed'], error: 'The webhook answered 500', createdAt: ago(5 * 60_000) }
     ])
-    expect(await sweepBuildHookDeliveries(test.db)).toBe(1)
-    expect(await sweepBuildHookDeliveries(test.db)).toBe(0)
+    expect(await sweepBuildHookDeliveries(delivery())).toBe(1)
+    expect(await sweepBuildHookDeliveries(delivery())).toBe(0)
     const byReason = Object.fromEntries((await rows()).map(row => [row.reasons[0], [row.status, row.error]]))
     expect(byReason).toEqual({
       'before a restart': ['failed', INTERRUPTED_ERROR],
@@ -88,9 +91,9 @@ describe('the build hooks\' delivery log', () => {
       { frontendId, status: 'sent', reasons: ['during the build'], createdAt: at(5) },
       { plugin: 'site-builder', status: 'sent', reasons: ['the site'], createdAt: at(0) }
     ])
-    expect(await settleBuildReport(test.db, { frontendId }, { ok: false, error: 'build exited with 1', startedAt: at(2) })).toHaveLength(1)
-    expect(await settleBuildReport(test.db, { frontendId }, { ok: true, error: null, startedAt: at(6) })).toHaveLength(1)
-    expect(await settleBuildReport(test.db, { frontendId }, { ok: true, error: null, startedAt: at(6) })).toHaveLength(0)
+    expect(await settleBuildReport(delivery(), { frontendId }, { ok: false, error: 'build exited with 1', startedAt: at(2) })).toHaveLength(1)
+    expect(await settleBuildReport(delivery(), { frontendId }, { ok: true, error: null, startedAt: at(6) })).toHaveLength(1)
+    expect(await settleBuildReport(delivery(), { frontendId }, { ok: true, error: null, startedAt: at(6) })).toHaveLength(0)
     const byReason = Object.fromEntries((await rows()).map(row => [row.reasons[0], [row.buildStatus, row.buildError]]))
     expect(byReason).toEqual({
       'early': ['failed', 'build exited with 1'],
@@ -116,9 +119,9 @@ describe('the build hooks\' delivery log', () => {
     ])
     const kind = retentionTargets().find(target => target.key === 'build-hook-deliveries')!
     expect(kind).toMatchObject({ defaultDays: 90, minDays: 7 })
-    expect(await purgeBuildHookDeliveries(test.db, daysAgo(90))).toBe(2)
+    expect(await purgeBuildHookDeliveries(delivery(), daysAgo(90))).toBe(2)
     expect((await rows()).map(row => row.reasons[0]).sort()).toEqual(['frontend, last month', 'site, four months ago'])
     // A site not rebuilt for longer than the period still shows its last call.
-    expect(await purgeBuildHookDeliveries(test.db, new Date())).toBe(0)
+    expect(await purgeBuildHookDeliveries(delivery(), new Date())).toBe(0)
   })
 })

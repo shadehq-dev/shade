@@ -1,9 +1,11 @@
-import { getTableName, sql } from 'drizzle-orm'
-import type { PgTable } from 'drizzle-orm/pg-core'
+import { eq, getTableName, sql } from 'drizzle-orm'
+import { pgTable, uuid, type PgTable } from 'drizzle-orm/pg-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { coreRowTables, CROSS_OWNER, FEATURES } from '../../../exports/row-security.ts'
 import { MAIN_TENANT, scopedDb } from '../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
+import type { AnyPlugin } from '../../../kernel/plugins/define.ts'
+import { pluginRowTables } from '../../../kernel/plugins/row-tables.ts'
 import { applyRowSecurity, assertRowSecurity, registeredCoreTables, ROW_VERBS, rowSecurityProblems, tablePolicySql, type RowTable } from '../../../kernel/upgrades/row-security.ts'
 
 /*
@@ -115,6 +117,38 @@ describe('row-level security', () => {
       }
     } finally {
       await applyRowSecurity(test.owner, registeredCoreTables())
+    }
+  })
+
+  // The plugin SDK's contactEmail, contactConfirmed and ownedByContact read `contacts` inside a plugin's statement: open
+  // for select to a plugin whose tables refer to contacts, and to no other plugin.
+  it('lets a plugin whose tables refer to contacts read them, and refuses one whose tables do not', async () => {
+    const all = await import('../../../exports/tables-all.ts')
+    const plugin = (name: string, refers: boolean) => ({
+      name,
+      db: { tables: { notes: pgTable(`${name.replaceAll('-', '_')}_notes`, { id: uuid('id').primaryKey(), ...(refers ? { contactId: uuid('contact_id').references(() => all.contacts.id) } : {}) }) } }
+    }) as unknown as AnyPlugin
+    const referring = pluginRowTables(plugin('rls-referring', true))
+    const other = pluginRowTables(plugin('rls-other', false))
+    expect(referring.find(row => row.table === 'contacts')).toMatchObject({ owner: 'contacts', opened: [{ to: 'plugin:rls-referring', verbs: ['select'] }] })
+    expect(other.find(row => row.table === 'contacts')).toBeUndefined()
+    await test.owner.insert(all.contacts).values({ email: 'plugin-reads@example.org' })
+    const seen = async (owner: string) => (await test.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('shade.owner', ${owner}, true), set_config('shade.tenant', ${MAIN_TENANT}, true)`)
+      return tx.execute<{ count: number }>(sql`select count(*)::int as count from contacts where email = 'plugin-reads@example.org'`)
+    }))[0]!.count
+    try {
+      await applyRowSecurity(test.owner, [...registeredCoreTables(), ...referring, ...other])
+      expect(await seen('plugin:rls-referring')).toBe(1)
+      expect(await seen('plugin:rls-other')).toBe(0)
+      expect(await seen('business')).toBe(1)
+      expect(await refusal(scopedDb(test.db, { owner: 'plugin:rls-referring', tenant: MAIN_TENANT }).execute(sql`update contacts set email = email`))).toBe('')
+      expect(await scopedDb(test.db, { owner: 'plugin:rls-referring', tenant: MAIN_TENANT }).execute(sql`update contacts set email = email returning id`)).toHaveLength(0)
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      expect(await seen('plugin:rls-referring')).toBe(0)
+    } finally {
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      await test.owner.delete(all.contacts).where(eq(all.contacts.email, 'plugin-reads@example.org'))
     }
   })
 

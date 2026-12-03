@@ -272,7 +272,7 @@ describe('account roles (decision 0009)', () => {
       taken = resolve
     })
     // An admin takes Kim's keeper role in a transaction that has not committed yet...
-    const admin = test.db.transaction(async (tx) => {
+    const admin = test.owner.transaction(async (tx) => {
       await tx.delete(tables.accountRoles).where(eq(tables.accountRoles.accountId, kim.id))
       taken()
       await held

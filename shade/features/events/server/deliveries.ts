@@ -5,7 +5,7 @@ import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { announceJobs, eventDeliveryUnfinished, failedEventDeliveries, resendEventDelivery } from '../../../kernel/queue/queue.ts'
+import { announceJobs, eventsWithUnfinishedDelivery, failedEventDeliveries, resendEventDelivery } from '../../../kernel/queue/queue.ts'
 import type { FailedEventDelivery } from '../shared/events.ts'
 import { events } from './events.sql.ts'
 import { db } from './data.ts'
@@ -81,6 +81,8 @@ export async function resendFailedEventDelivery(ctx: ServiceContext, id: string)
  * while the path moves' deliveries (the website's redirects) are under way, so a site never builds without them.
  */
 export async function deliveriesUnfinished(ctx: DataContext, names: readonly string[]): Promise<boolean> {
-  const [row] = await db(ctx).select({ id: events.id }).from(events).where(and(inArray(events.name, [...names]), eventDeliveryUnfinished(events.id))).limit(1)
+  const waiting = await eventsWithUnfinishedDelivery(ctx)
+  if (!waiting.length) return false
+  const [row] = await db(ctx).select({ id: events.id }).from(events).where(and(inArray(events.name, [...names]), inArray(events.id, waiting))).limit(1)
   return !!row
 }

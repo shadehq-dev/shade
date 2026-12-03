@@ -281,7 +281,7 @@ describe('team service', () => {
   it('makes an MCP token wait for its owner\'s role change at the same moment, then refuses it (concurrency pass CP1)', async () => {
     const bot = await create('bot@example.test', 'ai', false)
     let creating: Promise<unknown> | null = null
-    await test.db.transaction(async (tx) => {
+    await test.owner.transaction(async (tx) => {
       // An admin makes the AI account an editor, as updateTeamMember does: the row held, its MCP tokens dropped.
       await tx.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, bot.id)).for('update')
       await tx.delete(tables.apiTokens).where(and(eq(tables.apiTokens.teamMemberId, bot.id), eq(tables.apiTokens.kind, 'mcp')))

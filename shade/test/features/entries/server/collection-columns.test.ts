@@ -13,7 +13,7 @@ const VERSION = '33333333-3333-4333-8333-333333333333'
 
 describe('a published entry has its version', () => {
   let test: TestDatabase
-  const query = <T extends Record<string, unknown>>(text: string) => test.db.$client.unsafe(text) as unknown as Promise<T[]>
+  const query = <T extends Record<string, unknown>>(text: string) => test.owner.$client.unsafe(text) as unknown as Promise<T[]>
 
   beforeAll(async () => {
     test = await createTestDatabase()

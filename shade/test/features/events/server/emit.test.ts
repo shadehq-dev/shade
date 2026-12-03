@@ -5,6 +5,7 @@ import { loadPlugins } from '../../../../exports/plugins-all.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { systemActor, pluginActor } from '../../../../kernel/actor.ts'
 import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -101,7 +102,7 @@ describe('emitting an event (decision 0014)', () => {
     const emitted: number[] = []
     const next = (): Promise<void> => inTransaction(ctx(), async (tx) => {
       const event = await emitEvent(tx, 'probe.thing.kept', thing, {})
-      const [row] = await tx.db.select({ depth: tables.events.depth, parentId: tables.events.parentId }).from(tables.events).where(eq(tables.events.id, event.id))
+      const [row] = await scopedDb(tx.db, { owner: 'events', tenant: MAIN_TENANT }).select({ depth: tables.events.depth, parentId: tables.events.parentId }).from(tables.events).where(eq(tables.events.id, event.id))
       expect(row!.parentId).toBe(parent.id || null)
       emitted.push(row!.depth)
       parent = { id: event.id, depth: row!.depth }

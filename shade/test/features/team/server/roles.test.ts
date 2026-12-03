@@ -143,7 +143,7 @@ describe('custom roles', () => {
     await createCustomRole(admin(), blogEditor)
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
     const saves: Promise<unknown>[] = []
-    await test.db.transaction(async (tx) => {
+    await test.owner.transaction(async (tx) => {
       // The role's delete, as deleteCustomRole does it: the role held, nobody has it, gone; not yet committed.
       await tx.select().from(tables.teamRoles).where(eq(tables.teamRoles.key, blogEditor.key)).for('update')
       await tx.delete(tables.teamRoles).where(eq(tables.teamRoles.key, blogEditor.key))

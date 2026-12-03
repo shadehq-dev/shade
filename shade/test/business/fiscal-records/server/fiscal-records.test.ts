@@ -7,6 +7,7 @@ import { fiscalRecordFile, issueFiscalRecord, purgeFiscalRecords } from '../../.
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
@@ -75,7 +76,7 @@ describe('fiscal records (decision 0002 point 21.9)', () => {
     // Its contact stays with it.
     expect(await test.owner.select({ id: tables.contacts.id }).from(tables.contacts)).toHaveLength(1)
 
-    expect(await purgeFiscalRecords(test.db, new Date('2033-12-31T22:59:59Z'))).toBe(0)
-    expect(await purgeFiscalRecords(test.db, new Date('2033-12-31T23:00:00Z'))).toBe(1)
+    expect(await purgeFiscalRecords(scopedDb(test.db, { owner: 'business', tenant: MAIN_TENANT }), new Date('2033-12-31T22:59:59Z'))).toBe(0)
+    expect(await purgeFiscalRecords(scopedDb(test.db, { owner: 'business', tenant: MAIN_TENANT }), new Date('2033-12-31T23:00:00Z'))).toBe(1)
   })
 })

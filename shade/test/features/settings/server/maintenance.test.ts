@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { systemContext } from '../../../../kernel/context.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { isMaintenanceOn, maintenanceState, setMaintenance, setMaintenanceForced } from '../../../../kernel/maintenance.ts'
@@ -43,7 +44,7 @@ describe('maintenance mode\'s switch', () => {
     expect(can({ role: 'editor' }, 'maintenance.manage')).toBe(false)
     expect(isAssignable('maintenance.manage')).toBe(false)
     await expect(setMaintenanceMode(context('editor'), { on: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await readMaintenance(test.db)).toMatchObject({ on: false })
+    expect(await readMaintenance(scopedDb(test.db, { owner: 'settings', tenant: MAIN_TENANT }))).toMatchObject({ on: false })
   })
 
   it('switches on with a message, audited and announced, and this container follows at once; off drops the message', async () => {
@@ -82,7 +83,7 @@ describe('maintenance mode\'s switch', () => {
     for (const message of ['x'.repeat(201), '<b>bold</b>', 'two\nlines']) {
       await expect(setMaintenanceMode(context(), { on: true, message })).rejects.toMatchObject({ code: 'VALIDATION' })
     }
-    expect(await readMaintenance(test.db)).toMatchObject({ on: false })
+    expect(await readMaintenance(scopedDb(test.db, { owner: 'settings', tenant: MAIN_TENANT }))).toMatchObject({ on: false })
     expect((await setMaintenanceMode(context(), { on: true, message: 'x'.repeat(200) })).message).toHaveLength(200)
   })
 
@@ -97,7 +98,7 @@ describe('maintenance mode\'s switch', () => {
     const system = systemContext(context(), 'restore')
     expect(await switchMaintenanceAsSystem(system, true, 'Restored')).toBe(true)
     expect(await switchMaintenanceAsSystem(system, true, 'Restored')).toBe(false)
-    expect(await readMaintenance(test.db)).toMatchObject({ on: true, message: 'Restored', by: 'system: restore' })
+    expect(await readMaintenance(scopedDb(test.db, { owner: 'settings', tenant: MAIN_TENANT }))).toMatchObject({ on: true, message: 'Restored', by: 'system: restore' })
     await expect(switchMaintenanceAsSystem(context(), false)).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
     // Another container: what Postgres says, once it re-reads.

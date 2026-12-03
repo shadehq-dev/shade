@@ -349,7 +349,7 @@ describe('accounts', () => {
     const isLocked = new Promise<void>((resolve) => {
       locked = resolve
     })
-    const holding = test.db.transaction(async (tx) => {
+    const holding = test.owner.transaction(async (tx) => {
       await tx.select().from(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts')).for('update')
       locked()
       await held

@@ -5,7 +5,7 @@ export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } fro
 export { type PublishCheck, type PublishPrecheck } from './publish-checks.ts'
 export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, listPublishedSummaries, lockLatestVersion, publishEntry, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections.ts'
 export { column, resolveModel } from './model.ts'
-export { writtenByAi } from './ai-versions.ts'
+export { aiVersionsIn, aiVersionWithPrevious, writtenByAi, type AiVersionRow } from './ai-versions.ts'
 // Core previews (C14): a version, a draft too, in the published shape, for content delivery's preview read.
 export { previewEntryVersion } from './published.ts'
 // The OpenAPI document a read token gets (KA17): every public collection's published entry.

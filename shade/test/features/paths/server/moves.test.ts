@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -74,7 +75,8 @@ const noted = definePlugin({
     addresses: [{
       name: 'noted.notes',
       covers: collection => collection === NOTES,
-      list: async (ctx, languages) => (await ctx.db.select().from(entryProbeNotes)).map(row => ({
+      // The notes are entry-probe's rows: read as their own plugin, as that plugin's address source would.
+      list: async (ctx, languages) => (await scopedDb(ctx.db, { owner: 'plugin:entry-probe', tenant: MAIN_TENANT }).select().from(entryProbeNotes)).map(row => ({
         collection: NOTES, id: row.id, locale: languages.default, slug: `notities/${row.id}`, path: pathOf(languages, languages.default, `notities/${row.id}`), title: row.title, noindex: false, publishedAt: (row.createdAt ?? new Date(0)).toISOString(), updatedAt: (row.updatedAt ?? new Date(0)).toISOString()
       }))
     }]

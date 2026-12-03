@@ -1,4 +1,5 @@
 import { getTableName, isTable, type Table } from 'drizzle-orm'
+import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
 import type { RowOpening, RowTable } from '../upgrades/row-security.ts'
 import { accountProfileOf, declaredAccountRoles, isPlainObject } from './account-roles.ts'
 import type { AnyPlugin } from './define.ts'
@@ -12,6 +13,17 @@ const CONTENT: RowOpening = { to: 'content', verbs: ['select', 'insert', 'update
 const ACCOUNT_SCOPE: RowOpening = { to: 'accounts', verbs: ['select'], why: 'an account role given per row of this table is checked against it' }
 /** The accounts module finds, exports and erases an account's profile row (decision 0009 point 16). */
 const ACCOUNT_PROFILE: RowOpening = { to: 'accounts', verbs: ['select', 'delete'], why: 'the account\'s profile row is found, exported and erased with the account' }
+
+/** Core's contacts table and its owner (decision 0002 point 24): a plugin's `contactReference` columns point at it. */
+const CONTACTS = { table: 'contacts', owner: 'contacts' }
+
+/**
+ * Whether one of the plugin's tables refers to a contact (`contactReference`, a foreign key to `contacts`): what lets it
+ * use the SDK's `contactEmail`, `contactConfirmed` and `ownedByContact`, which read `contacts` inside its own statement.
+ */
+function refersToContacts(tables: readonly Table[]): boolean {
+  return tables.some(table => getTableConfig(table as PgTable).foreignKeys.some(key => getTableName(key.reference().foreignTable) === CONTACTS.table))
+}
 
 /** Every table in a collection's set of tables (`main`, `versions`, its children and locales, at any depth). */
 function tablesIn(value: unknown): Table[] {
@@ -36,8 +48,13 @@ export function pluginRowTables(plugin: AnyPlugin): RowTable[] {
     }
   }
   const profile = accountProfileOf(plugin)?.table
-  const names = new Set([...Object.values(plugin.db?.tables ?? {}).map(table => getTableName(table)), ...collections])
-  return [...names].map(table => ({
+  const own = [...Object.values(plugin.db?.tables ?? {}), ...tablesIn(plugin.db?.collectionTables)]
+  const names = new Set(own.map(table => getTableName(table)))
+  // Only a plugin whose tables refer to contacts may read them, and only read: never every plugin (decision 0003 point 20.2).
+  const contacts: RowTable[] = refersToContacts(own)
+    ? [{ ...CONTACTS, opened: [{ to: owner, verbs: ['select'], why: 'its rows refer to contacts: the SDK’s contactEmail, contactConfirmed and ownedByContact read the address in its own query' }] }]
+    : []
+  return [...contacts, ...[...names].map(table => ({
     table,
     owner,
     opened: [
@@ -46,5 +63,5 @@ export function pluginRowTables(plugin: AnyPlugin): RowTable[] {
       ...(scopes.has(table) ? [ACCOUNT_SCOPE] : []),
       ...(profile === table ? [ACCOUNT_PROFILE] : [])
     ]
-  }))
+  }))]
 }
