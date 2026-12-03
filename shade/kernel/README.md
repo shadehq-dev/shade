@@ -41,8 +41,24 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   database enum `role`) and `Role`, which adds `plugin`, `system` and `program`, roles no team account can have (the
   team's schemas take `TeamRole`); `pluginActor` (`plugin:<name>`), `systemActor` and `programActor`. The ceilings'
   holders are `Holder` in `permissions.ts`: `admin`, `member`, `ai`, `token`, `plugin`, `program`, `system`.
-- **Classes and ceilings (point 4).** `ACTION_CLASSES` and `CORE_ACTION_CLASSES` (`kernel/actions.ts`): every core
-  action with its classes, so a new core action fails to compile until they are decided; the actions of class `admin`
+- **Who declares what (decision 0019 point 1.3).** The kernel keeps the mechanism and names no module's action. Each
+  module declares its own permissions in a browser-safe `shared/permissions.ts` of one of its parts
+  (`defineModulePermissions(module, { namespaces, actions, grants, system, shared, steps, tokenOnly })`,
+  `kernel/module.ts`),
+  in the shape of a plugin's manifest part `permissions`: the team's in `features/team/shared/permissions.ts`, the
+  delivery's (`rebuild.*`, `build.report`) in `features/content-delivery/shared/permissions.ts`, and so on.
+  `shade/exports/permissions.ts` gathers them (`MODULE_PERMISSIONS`, `@shadestack/core/module-permissions`), and
+  `registerModulePermissions` registers them at start before any plugin (`exports/register-modules.ts`; the admin in
+  `plugin-permissions.ts`); `decide`, `registerActions` and `reservedNames` throw until it has
+  (`assertModulesDeclared`), so a start that skips them fails loudly. A module's `shared` gates (`settings.read` and
+  `settings.update`, `content.read`, `private.read`, `errors.read` and `errors.manage`) are the actions any module may
+  check; every other action is checked by its own module or one that needs it (the architecture test). A namespace has one
+  declarer (`declaredNamespaces`), and a plugin may not take one as its name (`reservedNames`). The kernel's own
+  action is `modules.manage` (`KERNEL_ACTIONS`). The architecture test holds the declarations to their modules and
+  namespaces and keeps module action names out of the kernel (`scripts/architecture/permissions.ts`).
+- **Classes and ceilings (point 4).** `ACTION_CLASSES` (`kernel/actions.ts`) and each declaration's `actions`: every
+  core action with its classes, so a new core action fails to compile until they are decided (`CoreAction` is the
+  union of the declarations' keys); the actions of class `admin`
   are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14). A
   collection's classes come from its verb (publish and delete are `never-ai`; for a collection whose definition says
   `aiDeletes`, `decide` lifts it from delete over the AI member's MCP token, and entries' `can()` asks for a context
@@ -50,26 +66,33 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load without them. `CEILINGS`
   (`kernel/permissions.ts`) is the table of what each holder may never hold; a token is checked as itself and as its
   member's role.
-- **Steps (point 4).** `CORE_STEPS` (`kernel/actions.ts`, `isStep`): `team.sign-in` (never the AI),
-  `team.sign-in.without-provider` (admins), `content.preview.make` (a person signed in, never the AI or a token),
-  `ai.changes.revert` and `media.edit` (never the AI). Not registered actions: no role, token or `uses` grants them.
+- **Steps (point 4).** Each declaration's `steps` (`isStep`, `listSteps`): the team's `team.sign-in` (never the AI)
+  and `team.sign-in.without-provider` (admins), the content's `content.preview.make` (a person signed in, never the AI
+  or a token), the AI's `ai.changes.revert` and the media's `media.edit` (never the AI). Not registered actions: no role, token or `uses` grants them.
 - **One decision (point 7).** `decide(actor, action, target?)` in `kernel/permissions.ts` answers `allowed` or a
   `Refusal`, checked in order: `switched-off` (`isAvailable`, `kernel/plugins/switch.ts`), `ceiling`, `not-granted`,
   `condition`. `can`, `assertCan` and `canOnEntry` (the entry as target) wrap it; `assertSignedIn` and `assertInPerson`
   refuse the system and tokens. Maintenance is the request's check before any service (`allowTeamMember`,
   `../features/settings/README.md`). The refusal's reason reaches the audit (`refusal.permission`) and the Roles screen's
   `explainPermission`.
-- **Tokens (point 5).** `TOKEN_PRESETS` (surfaces and own set per kind), `dataTokenActions(grants)` and
+- **Tokens (point 5).** `TOKEN_PRESETS` (surfaces and own set per kind; what only one kind holds, a build token's
+  `build.report`, is the declaring module's `tokenOnly`), `dataTokenActions(grants)` and
   `isDataTokenCollection` (no collection that is `linkable`, the site's pages, for a data token) in `permissions.ts`.
 - **Conditions (points 2, 8, 18 and 19).** `fieldRulesOf`, `entryLimitOf`, `roleView` and `roleGrants` in
   `permissions.ts`; the SDK's `conditionsOf(ctx, action)` (`plugin-sdk/server.ts`, experimental) returns the
   `entries` condition as a filter for a plugin's own tables.
-- **The system (point 16).** `SYSTEM_ACTIONS` (`permissions.ts`: `content.read`, `media.read`, `settings.read`,
-  `settings.update`, `errors.read`, `plugins.read`, `plugins.manage`, `email.send`) and reading every collection, never
-  writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
+- **The system (point 16).** Each declaration's `system` (`systemActions()`: `content.read`, `media.read`,
+  `settings.read`, `settings.update`, `errors.read`, `plugins.read`, `plugins.manage`, `email.send`) and reading every
+  collection, never writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
   `system: <name>` (`system: content-delivery.build-hooks.sweep`, `system: retention`); over a plugin's context it is
-  no plugin's (`pluginOfContext` answers null). A new background job adds what it needs to `SYSTEM_ACTIONS` in the
-  same change.
+  no plugin's (`pluginOfContext` answers null). Where there is no context to start from (a process's thread, the
+  rebuild trigger without one), `rootContext(db, name, ports)` builds it with the kernel's logger and tracer, and
+  `pluginReaderContext` makes a plugin's reader context.
+  `scripts/architecture/contexts.ts` enforces that outside the kernel no context or object is given an actor from the
+  kernel's actor makers, or an `actor` through a context descriptor; the exceptions are the counted places in
+  `HAND_BUILT_CONTEXTS` (`scripts/architecture/map.ts`), which may only shrink, and an actor object written by hand is
+  out of scope. A new background job adds what it needs to its module's
+  `system` grants in the same change.
 - **MCP's ceiling (point 15).** `isMcpForbidden` (`../features/ai/README.md`) reads `CEILINGS.ai`.
 
 ## Redis behind the ports (decision 0007 points 2, 3 and 6)
@@ -422,7 +445,7 @@ of their names, so they are not confused with the worker container role or worke
 
 - `shade/test/kernel/permissions.test.ts` — the classes, ceilings, steps, presets, conditions and the system role;
   `shade/test/contract/service-access.test.ts` (`service-principals.ts`) — every service against every principal and
-  token kind; `shade/test/kernel/context.test.ts` — `systemContext`.
+  token kind; `shade/test/kernel/context.test.ts` — `systemContext` and `rootContext`.
 - `apps/api/test/http/middleware/request-log.test.ts` — request ids, `traceparent`, nothing personal in any span or log
   record; `shade/test/kernel/scrub.test.ts`; `shade/test/kernel/metrics.test.ts`; `apps/api/test/metrics/server.test.ts`;
   `apps/api/test/config.test.ts`; `apps/api/test/error-reporting/sentry.test.ts`.

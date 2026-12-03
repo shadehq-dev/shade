@@ -15,6 +15,8 @@ import { forPlugin } from '../kernel/context.ts'
 import type { Database } from '../kernel/db/index.ts'
 import { createTestDatabase, ownerOfTestDatabase } from '../kernel/db/testing.ts'
 import { registerCollectionActions, resetPermissions } from '../kernel/permissions.ts'
+// The modules and their permissions, as at start: `resetPermissions` keeps them.
+import '../exports/register-modules.ts'
 import { setPluginSwitch } from '../kernel/plugins/switch.ts'
 import { createVault } from '../kernel/vault.ts'
 import { readLocales, setPluginMessages } from '../kernel/messages.ts'

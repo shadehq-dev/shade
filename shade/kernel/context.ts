@@ -1,9 +1,9 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
-import { pluginActor, systemActor, teamMemberIdOf, type Actor, type Via } from './actor.ts'
+import { pluginActor, pluginReader, systemActor, teamMemberIdOf, type Actor, type Via } from './actor.ts'
 import type { Database, DbOrTx } from './db/index.ts'
 import { tracedDb } from './db/traced.ts'
 import { log, loggerFor, type Logger } from './log.ts'
-import { span, traceFor, type TraceFn } from './trace.ts'
+import { span, trace, traceFor, type TraceFn } from './trace.ts'
 import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
 import type { Vault } from './vault.ts'
 
@@ -354,8 +354,8 @@ export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
 
 /**
  * The context for core's own work that no person started (decision 0010 point 16): `ctx` acting as the system actor
- * (`systemActor`), audited as `system: <name>`, holding exactly `SYSTEM_ACTIONS`. Without spreading, so lazy parts
- * (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
+ * (`systemActor`), audited as `system: <name>`, holding exactly the modules' `system` grants. Without spreading, so lazy
+ * parts (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
  * reading the site's public addresses. Made over a plugin's context, it is no plugin's (`pluginOfContext` is null).
  */
 export function systemContext<C extends ServiceContext>(ctx: C, name: string, via: Via = 'cli'): C {
@@ -368,4 +368,39 @@ export function systemContext<C extends ServiceContext>(ctx: C, name: string, vi
   // (its email, its capabilities) would mix two identities.
   pluginContexts.set(system, null)
   return system
+}
+
+/**
+ * The context for core's own work that starts from no context (decision 0010 point 16.2): a trigger with no request
+ * behind it, a worker thread's first context. Acting as the system actor (`systemActor`), audited as `system: <name>`,
+ * holding exactly what the system holds, with the kernel's logger and tracer (so its lines carry the request id of the
+ * work they run in). `ports` are the rest of what the work needs (files, vault, mail, queue…), copied with their getters
+ * so a lazy port stays lazy; `db`, `actor`, `plugin`, `log` and `trace` are never taken from it, and `via` is `'cli'` unless `ports` gives one.
+ * Where there is a context to start from, use `systemContext` instead.
+ */
+export function rootContext(db: Database, name: string, ports: Partial<Omit<ServiceContext, 'db' | 'actor' | 'plugin' | 'log' | 'trace'>> = {}): ServiceContext {
+  const kept = Object.getOwnPropertyDescriptors(ports) as PropertyDescriptorMap
+  delete kept.plugin
+  const context = Object.defineProperties({}, {
+    log: { value: log, enumerable: true },
+    trace: { value: trace, enumerable: true },
+    via: { value: 'cli', enumerable: true },
+    ...kept,
+    db: { value: db, enumerable: true },
+    actor: { value: systemActor(name), enumerable: true }
+  }) as ServiceContext
+  pluginContexts.set(context, null)
+  return context
+}
+
+/**
+ * The context a plugin's read models and sandbox bridge run with (decision 0012): `ctx` acting as the plugin's reader
+ * (`pluginReader`: the plugin's own actor, reading only), recorded as made for the plugin (`forPlugin`). Without
+ * spreading, so lazy parts stay lazy. `via` replaces the way in when given.
+ */
+export function pluginReaderContext<C extends ServiceContext>(ctx: C, plugin: string, via?: Via): C {
+  return forPlugin(Object.create(ctx, {
+    actor: { value: pluginReader(plugin), enumerable: true },
+    ...(via ? { via: { value: via, enumerable: true } } : {})
+  }) as C, plugin)
 }

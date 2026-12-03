@@ -122,3 +122,37 @@ spread underneath. The containers and the Postgres volume are removed when the r
 
 The prototypes leave out what a product driver would add (a job whose consumer died is not handed out again, no delayed
 jobs, no dedupe key, no cache groups), so the Postgres numbers are a little better than a built driver's would be.
+
+## The cost of scoping (`pnpm perf:scoping`)
+
+Before every statement carries its owner and tenant (`set_config(…, true)` at the start of its transaction) and every
+table gets a row-level security policy, `pnpm perf:scoping` measures what both would cost, with no code of SHADE
+changed. It runs in the SHADE workspace on a Postgres of its own with the test server's settings (in memory, fsync off)
+and `pg_stat_statements`, so no other check's statements land on it:
+
+```sh
+SHADE_TEST_SLOT=8 pnpm perf:scoping --out <file>      # --runs 5 (passes), --results <folder>, --keep, --reuse (again on kept containers)
+BLOCKS=1 PER_BLOCK=50 PAIRS=4 SHADE_TEST_SLOT=8 pnpm perf:scoping --runs 1      # a smoke run
+```
+
+It seeds the full-size instance of `pnpm perf`, makes `shade_app` (a role that owns nothing, so row-level security
+applies to it) and gives every table a policy that reads the owner and the tenant from two settings, as the planned
+policies will. The settings are `shade_app`'s defaults, so an API process connected as `shade_app` passes the policies
+without a scoped handle. Then:
+
+- each request's statements, transactions opened and statements on their own, counted with `pg_stat_statements` and
+  `pg_stat_database`, and the plan of each read as the owner and as `shade_app`;
+- per pass, the statements alone on one connection, in round-robin blocks: a round trip, one row by key, the same with
+  the policy, scoped through postgres.js's `begin` and scoped and pipelined on a reserved connection, and five
+  statements in a transaction with the owner changed twice;
+- per pass, the content API's and the website read model's requests from `pnpm perf`, asked of an API process as the
+  owner and one as `shade_app` in turn, so drift lands on both.
+
+The tables end with a projection per request: the policies' cost as measured, plus the handle's from the statements
+alone, as the requests read today and with one transaction a request, and again at 0.5 ms a round trip. Before each
+pass it notes the busy containers and, on Windows, the Node processes of other worktrees.
+
+| File | What it does |
+| --- | --- |
+| `scoping.mjs` | The entry: starts the Postgres and a container, runs the steps below and prints the tables (Markdown with `--out`). |
+| `scoping.ts` | `prepare` (the seed, the role and the policies), `counts` (statements, transactions and plans per request) and `pass` (the timings). |

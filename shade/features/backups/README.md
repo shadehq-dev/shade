@@ -8,6 +8,8 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the backups module’s action
+  `backups.download` (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - Table: `shade/features/backups/server/backup-runs.sql.ts`, `backup_runs`: every backup and restore rehearsal the worker started, with
   its outcome, the backup's folder name, size, error and times.
 - Engine: `server/backup.ts`, `runBackup(ctx, options)` (needs `settings.update`; the system runs it) and `applyRetention`. It is given a `BackupTarget`

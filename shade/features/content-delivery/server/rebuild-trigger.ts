@@ -2,8 +2,7 @@ import { rebuildFrontends } from './frontends.ts'
 import { purgeAfterBurst } from './purge-targets.ts'
 import type { RebuildTrigger } from '../../../kernel/ports.ts'
 import type { OutboundSeams } from '../../../kernel/outbound.ts'
-import { systemActor } from '../../../kernel/actor.ts'
-import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { forPlugin, rootContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
@@ -100,9 +99,8 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   /** The rebuild in flight; the next burst waits for it. */
   let running: Promise<void> = Promise.resolve()
 
-  /** The system's context, or `{ db }` as the system with no hooks when there is none (decision 0010 point 16). */
-  // Kept: the fallback is a partial context (no files, log or trace); see the core review notes.
-  const systemContext = () => options.context?.() ?? ({ db, actor: systemActor('rebuild'), via: 'cli' } as unknown as ServiceContext)
+  /** The system's context, or the kernel's root context as the system (no files, no hooks) when there is none (decision 0010 point 16.2). */
+  const systemContext = () => options.context?.() ?? rootContext(db, 'rebuild')
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {
     // Other frontends rebuild too (decision 0016); each call is kept in the build hooks' log, and a failure goes to the

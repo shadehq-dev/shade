@@ -7,6 +7,8 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the AI module’s step `ai.changes.revert`
+  (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - `shade/features/ai/server/mcp/`
   - `spec.ts`: `McpToolSpec` (name, description, `action` fixed or computed from input, `readOnly`, `destructive`,
     Zod input, handler) and `defineTool`.

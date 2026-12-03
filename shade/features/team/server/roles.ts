@@ -1,7 +1,6 @@
 import { and, asc, count, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
-import { systemActor } from '../../../kernel/actor.ts'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { rootContext, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -229,9 +228,6 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
   await customRolesChanged(ctx)
 }
 
-/** The actor of the plugin roles' upkeep at start, in the audit log: `system: plugin roles`. */
-const upkeep = { actor: systemActor('plugin roles'), via: 'cli' as const }
-
 /**
  * Keeps the roles the loaded plugins declare (`permissions.roles`, plugin roles) as their custom roles, at start, once
  * the plugins registered their actions:
@@ -244,6 +240,8 @@ const upkeep = { actor: systemActor('plugin roles'), via: 'cli' as const }
  * `roles.delete` by `system: plugin roles` when something changed.
  */
 export async function syncPluginRoles(db: Database, plugins: readonly Pick<ShadePlugin, 'name' | 'permissions'>[]): Promise<void> {
+  // The audit log shows the upkeep as `system: plugin roles`.
+  const upkeep = rootContext(db, 'plugin roles')
   await db.transaction(async (tx) => {
     // One container at a time.
     await advisoryLock(tx, 'plugin-roles')

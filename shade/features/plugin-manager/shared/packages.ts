@@ -1,7 +1,6 @@
 import * as z from 'zod'
 import { PluginChangelog, type PluginChangelogEntry } from './changelog.ts'
-import { CORE_ACTIONS } from '../../../kernel/actions.ts'
-import { mayHold } from '../../../kernel/permissions.ts'
+import { listCoreActions, mayHold } from '../../../kernel/permissions.ts'
 import type { ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 import { PluginAdminPlaces } from './admin-parts.ts'
 import { ResolvedCapabilitiesSchema, type CapabilityConsent } from './capabilities.ts'
@@ -21,8 +20,13 @@ import { ResolvedCapabilitiesSchema, type CapabilityConsent } from './capabiliti
  */
 export const SHARED_MODULES = ['@shadestack/plugin-sdk/server', '@shadestack/plugin-sdk/shared', 'zod', 'drizzle-orm', 'drizzle-orm/pg-core'] as const
 
-/** The core actions a plugin's own actor can be granted in `uses` (decision 0011): each has its own consent text. */
-export const PLUGIN_GRANTABLE_CORE_ACTIONS: readonly string[] = CORE_ACTIONS.filter(action => mayHold('plugin', action))
+/**
+ * The core actions a plugin's own actor can be granted in `uses` (decision 0011), from the registry: each has its own
+ * consent text.
+ */
+export function pluginGrantableCoreActions(): string[] {
+  return listCoreActions().filter(action => mayHold('plugin', action))
+}
 
 /**
  * An action a plugin's actor is granted, as the install consent words it (decision 0011): the translation key under
@@ -33,7 +37,7 @@ export const PLUGIN_GRANTABLE_CORE_ACTIONS: readonly string[] = CORE_ACTIONS.fil
 export function pluginUseText(action: string): { key: string, params: Record<string, string> } {
   const collection = /^collections\.([^.]+)\.(read|create|update|publish|delete)$/.exec(action)
   if (collection) return { key: `pluginManager.packages.consent.uses.collection.${collection[2]}`, params: { collection: collection[1]! } }
-  if (PLUGIN_GRANTABLE_CORE_ACTIONS.includes(action)) return { key: `pluginManager.packages.consent.uses.core.${action.replace('.', '_')}`, params: {} }
+  if (pluginGrantableCoreActions().includes(action)) return { key: `pluginManager.packages.consent.uses.core.${action.replace('.', '_')}`, params: {} }
   return { key: 'pluginManager.packages.consent.uses.own', params: { action } }
 }
 

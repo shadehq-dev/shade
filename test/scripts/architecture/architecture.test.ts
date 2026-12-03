@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
+import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
+import { permissionFindings } from '../../../scripts/architecture/permissions.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, OWNER_USERS, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, HAND_BUILT_CONTEXTS, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -16,6 +18,7 @@ import { ALWAYS_NEEDS_SWITCHED, OWNER_USERS, PARTS, MOVED_PARTS, SEPARATE_PARTS 
 const baseline = JSON.parse(readFileSync(new URL('../../../scripts/architecture/baseline.json', import.meta.url), 'utf8')) as Baseline
 const graph = readGraph(SHADE_ROOT)
 const findings = check(graph, PARTS, fileReader(SHADE_ROOT))
+const coreGraph = graph
 const list = (keys: readonly string[]) => keys.map(key => `  ${key}`).join('\n')
 
 describe('SHADE’s architecture', () => {
@@ -46,6 +49,12 @@ describe('SHADE’s architecture', () => {
   })
 
   // Decision 0019 point 1.1: the module switch, the fault boundary and provider readiness are the kernel's.
+  // Decision 0019 point 1.3: each module declares its own permissions, and the kernel names none of them.
+  it('keeps each module\'s permissions in its own declaration, within its namespaces, and out of the kernel', () => {
+    const found = permissionFindings(graph, fileReader(SHADE_ROOT))
+    expect(found, `Fix the module's shared/permissions.ts, the kernel or KERNEL_NAMES_MODULE_ACTION in scripts/architecture/map.ts:\n${list(found)}`).toEqual([])
+  })
+
   it('keeps the module switch, the fault boundary and provider readiness in the kernel, with their tables', () => {
     const modules = parseModules(readFileSync(new URL(`../../../shade/${MODULE_LIST}`, import.meta.url), 'utf8'))
     if (typeof modules === 'string') throw new Error(modules)
@@ -134,6 +143,25 @@ describe('SHADE’s architecture', () => {
     expect(using, 'Only the files in OWNER_USERS (scripts/architecture/map.ts) use DATABASE_OWNER_URL or ownerDb; the list only shrinks').toEqual([...OWNER_USERS].sort())
   })
 
+  // The two lists of the modules' permissions only shrink (decision 0019 point 1.3): an added entry changes these too.
+  it('lists the places the kernel names a module\'s action that are allowed today, and no other', () => {
+    const entries = Object.entries(KERNEL_NAMES_MODULE_ACTION).flatMap(([action, files]) => Object.keys(files).map(file => `${action} in ${file}`)).sort()
+    expect(entries).toEqual([
+      'content.read in kernel/plugins/loader.ts',
+      'team.roles.give in kernel/permissions.ts',
+      'team.roles.give in kernel/plugins/team-roles.ts'
+    ])
+  })
+
+  it('lists the modules checking another\'s action they do not need that are allowed today, and no other', () => {
+    const pairs = Object.entries(MODULE_CHECKS_OTHERS_ACTION).flatMap(([module, actions]) => Object.keys(actions).map(action => `${module} -> ${action}`)).sort()
+    expect(pairs).toEqual([
+      'channels -> plugins.manage',
+      'operations -> plugins.read',
+      'webhooks -> plugins.manage'
+    ])
+  })
+
   // Decision 0012: website editing is an official plugin; core keeps none of its parts and imports none.
   it('has none of the website’s parts and imports none', () => {
     const found = movedParts(graph)
@@ -171,6 +199,12 @@ ${list(found)}`).toEqual([])
   it('gives every auto-imported name in the admin from one file only', () => {
     const found = autoImportClashes(autoImportsOf(graph.files, fileReader(SHADE_ROOT)))
     expect(found, `Two parts give the admin the same name; rename one:\n${list(found)}`).toEqual([])
+  })
+
+  // Decision 0010 point 16.2: the kernel builds contexts; nothing else makes one with an actor by hand.
+  it('builds no context by hand outside the kernel', () => {
+    const found = contextFindings(graph)
+    expect(found, `${NO_HAND_BUILT_CONTEXTS}\n${list(found)}`).toEqual([])
   })
 
   it('points every entry of the package\'s export map at a front door, an entry point or the kernel', () => {
@@ -435,6 +469,76 @@ describe('the architecture checks', () => {
     })
   })
 
+  describe('the modules\' permissions', () => {
+    const modules = `export const MODULES: readonly ModuleManifest[] = [defineModule({ name: 'media', parts: ['media'], always: true }), defineModule({ name: 'team', parts: ['team'], always: true }), defineModule({ name: 'delivery', parts: ['content-delivery'], always: true })]`
+    const declare = (module: string, namespaces: string[], actions: string[], steps: string[] = []) => `export const p = defineModulePermissions('${module}', { namespaces: [${namespaces.map(each => `'${each}'`).join(', ')}], actions: { ${actions.map(each => `'${each}': []`).join(', ')} }, steps: { ${steps.map(each => `'${each}': []`).join(', ')} } })`
+    const world = (sources: Record<string, string>) => {
+      const all: Record<string, string> = { [MODULE_LIST]: modules, 'kernel/actions.ts': 'export const KERNEL_ACTIONS = { \'modules.manage\': [\'admin\'] } as const satisfies Readonly<Record<string, readonly ActionClass[]>>', ...sources }
+      const world: [Graph, (file: string) => string] = [{ files: Object.keys(all).sort(), imports: [] }, file => all[file] ?? '']
+      return world
+    }
+    const good = {
+      'features/media/shared/permissions.ts': declare('media', ['media'], ['media.read'], ['media.edit']),
+      'features/team/shared/permissions.ts': declare('team', ['team', 'tokens'], ['team.read', 'tokens.read']),
+      'kernel/permissions.ts': 'const read = (action: string) => action.endsWith(\'.read\')'
+    }
+
+    it('passes declarations in their own module\'s parts, within their namespaces, and a kernel that names none of them', () => {
+      expect(permissionFindings(...world(good), {}, {})).toEqual([])
+    })
+
+    it('finds an action outside the module\'s namespaces, a namespace with two declarers, and a declaration in another module\'s part', () => {
+      expect(permissionFindings(...world({
+        ...good,
+        'features/team/shared/permissions.ts': declare('team', ['team', 'media'], ['team.read', 'media.crop', 'rebuild.read']),
+        'features/content-delivery/shared/permissions.ts': declare('media', ['modules', 'build'], ['build.report'])
+      }), {}, {})).toEqual([
+        'features/content-delivery/shared/permissions.ts: declares the permissions of "media", but the part "content-delivery" is in the module "delivery"',
+        'features/content-delivery/shared/permissions.ts: the namespace "modules" is declared by the kernel too (no namespace has two declarers)',
+        'features/media/shared/permissions.ts: the module "media" declares its permissions in features/content-delivery/shared/permissions.ts too',
+        'features/team/shared/permissions.ts: "rebuild.read" starts with none of the module\'s namespaces (team, media)',
+        'features/team/shared/permissions.ts: the namespace "media" is declared by the module "media" too (no namespace has two declarers)'
+      ])
+    })
+
+    it('finds a module\'s action named in the kernel (canary: \'media.read\'), and lets the map\'s exceptions only shrink', () => {
+      const naming = { ...good, 'kernel/permissions.ts': 'const read = [\'media.read\']\nconst step = `media.edit`' }
+      expect(permissionFindings(...world(naming), {}, {})).toEqual([
+        'kernel/permissions.ts:1: names "media.read", an action of the module "media"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs',
+        'kernel/permissions.ts:2: names "media.edit", an action of the module "media"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs'
+      ])
+      expect(permissionFindings(...world(naming), { 'media.read': { 'kernel/permissions.ts': 'until it moves' }, 'media.edit': { 'kernel/permissions.ts': ' ' }, 'team.read': { 'kernel/context.ts': 'it did once' } }, {})).toEqual([
+        'KERNEL_NAMES_MODULE_ACTION: "kernel/context.ts" no longer names "team.read"; take it out (the list only shrinks)',
+        'KERNEL_NAMES_MODULE_ACTION: "media.edit" in "kernel/permissions.ts" gives no reason'
+      ])
+    })
+
+    it('finds a module checking an action of one it does not need, unless it is a shared gate or a listed pair, and lets the list only shrink', () => {
+      const shares = 'export const p = defineModulePermissions(\'media\', { namespaces: [\'media\'], actions: { \'media.read\': [], \'media.upload\': [] }, shared: [\'media.read\', \'media.gone\'] })'
+      const checking = {
+        ...good,
+        'features/media/shared/permissions.ts': shares,
+        'features/content-delivery/server/rebuild.ts': 'assertCan(ctx.actor, \'media.read\')\nassertCan(ctx.actor, \'media.upload\')\nconst ok = ctx.can(\'team.read\')\nlog(\'media.upload\')'
+      }
+      expect(permissionFindings(...world(checking), {}, {})).toEqual([
+        'features/content-delivery/server/rebuild.ts:2: checks "media.upload", an action of the module "media", which the module "delivery" does not need and which is no shared gate: need it, let "media" share it, or list the pair in MODULE_CHECKS_OTHERS_ACTION with its reason',
+        'features/content-delivery/server/rebuild.ts:3: checks "team.read", an action of the module "team", which the module "delivery" does not need and which is no shared gate: need it, let "team" share it, or list the pair in MODULE_CHECKS_OTHERS_ACTION with its reason',
+        'features/media/shared/permissions.ts: shares "media.gone", which it does not declare'
+      ])
+      expect(permissionFindings(...world(checking), {}, { delivery: { 'media.upload': 'until it moves', 'team.read': ' ', 'media.read': 'a shared gate needs no entry' } })).toEqual([
+        'MODULE_CHECKS_OTHERS_ACTION: "delivery" checking "team.read" gives no reason',
+        'MODULE_CHECKS_OTHERS_ACTION: the module "delivery" no longer checks "media.read"; take it out (the list only shrinks)',
+        'features/media/shared/permissions.ts: shares "media.gone", which it does not declare'
+      ])
+    })
+
+    it('refuses a declaration it can\'t read from its literals', () => {
+      expect(permissionFindings(...world({ ...good, 'features/media/shared/permissions.ts': 'export const p = defineModulePermissions(name, {})' }), {}, {})).toEqual([
+        'features/media/shared/permissions.ts: defineModulePermissions takes the module\'s name as a string and an object literal'
+      ])
+    })
+  })
+
   it('finds an import across the wall, and a feature manifest that needs the other side', () => {
     expect(crossedSides(graph([
       ['features/accounts/server/auth.ts', 'features/team/server/index.ts'],
@@ -461,6 +565,83 @@ describe('the architecture checks', () => {
       'features/plugin-manager/server/plugins.ts -> features/redirects/server/index.ts',
       'features/redirects/server/index.ts'
     ])
+  })
+
+  describe('the hand-built context rule', () => {
+    const found = (text: string) => handBuiltContexts('x.ts', text)
+
+    it('finds a context made with each of the actor makers', () => {
+      expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: pluginActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: programActor(\'x\', []), via: \'api\' }')).toEqual(['x.ts:1'])
+    })
+
+    it('finds a context with only an actor and a way in, one copied from another, and one in a nested call', () => {
+      expect(found('const upkeep = { actor: systemActor(\'x\'), via: \'cli\' as const }')).toEqual(['x.ts:1'])
+      expect(found('const a = { ...ctx, actor: systemActor(\'x\') }')).toEqual(['x.ts:1'])
+      expect(found('run(() => ({ db, actor: systemActor(\'x\') }))')).toEqual(['x.ts:1'])
+    })
+
+    it('finds the descriptor form of Object.create and defineProperties, and Object.assign', () => {
+      expect(found('Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { actor: { value: systemActor(\'x\') }, via: { value: \'api\' } })')).toEqual(['x.ts:1'])
+      expect(found('Object.assign(ctx, { actor: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+    })
+
+    it('finds pluginReader, an assignment, and a shorthand actor filled by a maker in the same function', () => {
+      expect(found('const a = { db, actor: pluginReader(\'x\'), via: \'api\' }')).toEqual(['x.ts:1'])
+      expect(found('ctx.actor = pluginActor(name)')).toEqual(['x.ts:1'])
+      expect(found('ctx.actor = programActor(\'x\', [])')).toEqual(['x.ts:1'])
+      expect(found('function f() { const actor = systemActor(\'x\'); return { db, actor } }')).toEqual(['x.ts:1'])
+      expect(found('function f() { const reader = pluginReader(\'x\'); return Object.create(ctx, { actor: { value: reader } }) }')).toEqual(['x.ts:1'])
+      // A variable from elsewhere is not a maker's.
+      expect(found('function f(actor) { return { db, actor } }')).toEqual([])
+      expect(found('ctx.actor = session.value')).toEqual([])
+    })
+
+    it('finds a maker imported under another name or called through a namespace', () => {
+      expect(found('import { systemActor as sa } from \'./actor.ts\'\nconst a = { db, actor: sa(\'x\') }')).toEqual(['x.ts:2'])
+      expect(found('import * as kernel from \'./actor.ts\'\nctx.actor = kernel.pluginActor(\'x\')')).toEqual(['x.ts:2'])
+      expect(found('import * as kernel from \'./actor.ts\'\nconst a = { actor: kernel.systemActor(\'x\') }')).toEqual(['x.ts:2'])
+    })
+
+    it('counts the API’s listed places, and fails on more, fewer or a missing file', () => {
+      const empty = coreGraph
+      const listed = (count: number) => ({ ...HAND_BUILT_CONTEXTS, 'apps/api/src/http/controllers/plugins.ts': { count } })
+      expect(contextFindings(empty, listed(2))).toEqual([])
+      expect(contextFindings(empty, listed(1)).length).toBeGreaterThan(0)
+      expect(contextFindings(empty, listed(3))[0]).toContain('lower its count')
+      expect(contextFindings(empty, { ...HAND_BUILT_CONTEXTS, 'apps/api/src/gone.ts': { count: 1 } })[0]).toContain('not found')
+    }, 60_000)
+
+    it('finds any actor key in a descriptor for Object.create or defineProperties, whatever its value', () => {
+      expect(found('Object.create(ctx, { actor: { value: actorOf(member), enumerable: true } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { actor: { value: maker } })')).toEqual(['x.ts:1'])
+      expect(found('Object.defineProperties(ctx, { actor: { get: () => other } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { ...(foreign ? { actor: { value: a } } : {}) })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { via: { value: \'api\' } })')).toEqual([])
+    })
+
+    it('finds Object.defineProperty on actor and a computed-string assignment', () => {
+      expect(found('Object.defineProperty(ctx, \'actor\', { value: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+      expect(found('Object.defineProperty(ctx, \'via\', { value: \'api\' })')).toEqual([])
+      expect(found('ctx[\'actor\'] = pluginActor(\'x\')')).toEqual(['x.ts:1'])
+      expect(found('ctx[\'actor\'] = session.value')).toEqual([])
+    })
+
+    it('passes only an audit entry or exactly { actor, tokenId } as data', () => {
+      expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\', tokenId: null }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: systemActor(\'x\'), action: \'a.b\' }')).toEqual(['x.ts:1'])
+      expect(found('audit({ action: \'a.b\', targetType: \'t\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\') })')).toEqual([])
+      expect(found('return { actor: programActor(row.name, []), tokenId: row.id }')).toEqual([])
+    })
+
+    it('lets audit data, a made actor kept for later and a context from the kernel through', () => {
+      expect(found('audit({ action: \'a.b\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\'), windowMs: null })')).toEqual([])
+      expect(found('return { actor: programActor(row.name, row.actions), tokenId: row.id }')).toEqual([])
+      expect(found('const a = { db, actor: { id, role, name }, via: ctx.via }')).toEqual([])
+      expect(found('const a = systemContext(ctx, \'x\'), b = rootContext(db, \'y\')')).toEqual([])
+    })
   })
 
   it('finds a deep import and a runtime cycle, and ignores type-only cycles', () => {

@@ -7,6 +7,8 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the programs module’s actions
+  `programs.read` and `programs.manage` (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - `shade/features/programs/shared/programs.ts`: `ProgramDeclaration`, the schema of `program.json`, mirroring
   shade-programs' `src/declaration.ts` (keep both in step): `ProgramName`, `PinnedImage`, `limits`, `ports`,
   `capabilities` (`network.hosts`, `uses`, `personalData`). Also `ProgramStatus` (`pending`, `approved`, `revoked`),

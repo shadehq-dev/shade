@@ -25,6 +25,7 @@
     "./tables": "./exports/tables.ts",
     "./services": "./exports/core.ts",
     "./permissions": "./kernel/permissions.ts",
+    "./module-permissions": "./exports/permissions.ts",
     "./sdk": "./sdk/index.ts",
     "./mcp": "./exports/mcp.ts",
     "./plugins": "./exports/plugins.ts",

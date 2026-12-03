@@ -7,6 +7,8 @@ What [Audit log](https://docs.shadehq.dev/guide/people-and-security/audit) in th
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the audit module’s actions `audit.read`
+  and `audit.export` (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - **Code:** `shade/features/audit/`
   - `server/audit.sql.ts` — table `audit_log`; `via` uses the `via` enum from `kernel/identity/identity.sql.ts`, and `actor_id` refers to its `team_members` table: audit uses no team code.
   - `server/audit.ts` — `recordAudit(tx, ctx, entry)`, `recordAuditAlone(db, ctx, entry)`, `listAudit(ctx, query)`, `listAuditActions(ctx)`,

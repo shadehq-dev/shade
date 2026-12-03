@@ -1,12 +1,14 @@
-import { registerActions, registerCollectionActions } from '@shadestack/core/permissions'
+import { MODULE_PERMISSIONS } from '@shadestack/core/module-permissions'
+import { registerActions, registerCollectionActions, registerModulePermissions } from '@shadestack/core/permissions'
 import type { Action } from '@shadestack/core/schema'
 import type { ClientPluginPermissions } from '~~/modules/shade-plugins'
 
 /**
- * Registers plugin and collection actions client-side so `useCan()` knows them — the same declarations the
- * API registers at startup.
+ * Registers the modules', plugins' and collections' actions client-side so `useCan()` knows them — the same
+ * declarations the API registers at startup, the modules' first.
  */
 export default defineNuxtPlugin(() => {
+  registerModulePermissions(MODULE_PERMISSIONS)
   for (const entry of useRuntimeConfig().public.pluginPermissions as ClientPluginPermissions[]) {
     // Values come from the manifests at build time; the manifest types already checked them.
     registerActions(entry.plugin, entry.actions as never, entry.grants as Record<string, Action[]> as never)
