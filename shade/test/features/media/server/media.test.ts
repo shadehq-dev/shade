@@ -55,7 +55,7 @@ describe('media service', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     fontInUse = null
-    await loadEntryProbe(test.db, { plugins: [fontProbe] })
+    await loadEntryProbe(test, { plugins: [fontProbe] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-media-'))
     rebuilds = []
   })

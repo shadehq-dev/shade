@@ -21,9 +21,11 @@ services:
       - postgres:/var/lib/postgresql
       - ./postgres-password:/run/secrets/postgres-password:ro
       - ./shade-db-password:/run/secrets/shade-db-password:ro
+      - ./shade-db-owner-password:/run/secrets/shade-db-owner-password:ro
+      - ./shade-db-backup-password:/run/secrets/shade-db-backup-password:ro
     configs:
       - source: postgres-init
-        target: /docker-entrypoint-initdb.d/10-shade-role.sh
+        target: /docker-entrypoint-initdb.d/10-shade-roles.sh
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
@@ -80,13 +82,16 @@ services:
       timeout: 5s
       start_period: 30s
     environment:
-      SHADE_ENV_FILE: /run/shade/shade.env
+      # The one container migrates, serves and takes the backups: it reads all three database roles' addresses.
+      SHADE_ENV_FILE: /run/shade/shade.env,/run/shade/shade-owner.env,/run/shade/shade-backup.env
       SHADE_API_ROLE: all
       # The API's port (4000, the proxy's) opens only once this container is ready; the health check asks this one.
       SHADE_HEALTH_PORT: '4001'
       MIGRATE_ON_START: 'true'
     volumes:
       - ./shade.env:/run/shade/shade.env:ro
+      - ./shade-owner.env:/run/shade/shade-owner.env:ro
+      - ./shade-backup.env:/run/shade/shade-backup.env:ro
       - data:/app/data
     depends_on:
       postgres:
@@ -130,9 +135,18 @@ configs:
     content: |
       #!/bin/sh
       set -e
-      psql -v ON_ERROR_STOP=1 -v password="$$(cat /run/secrets/shade-db-password)" --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
-      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
+      psql -v ON_ERROR_STOP=1 -v owner_password="$$(cat /run/secrets/shade-db-owner-password)" -v app_password="$$(cat /run/secrets/shade-db-password)" -v backup_password="$$(cat /run/secrets/shade-db-backup-password)" --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
+      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'owner_password';
+      CREATE ROLE shade_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'app_password';
+      CREATE ROLE shade_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD :'backup_password';
+      ALTER ROLE shade_backup SET default_transaction_read_only = on;
       CREATE DATABASE shade OWNER shade;
+      \connect shade
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT USAGE ON SCHEMAS TO shade_app, shade_backup;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO shade_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT USAGE, SELECT ON SEQUENCES TO shade_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT ON TABLES TO shade_backup;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT ON SEQUENCES TO shade_backup;
       SQL
 
 volumes:

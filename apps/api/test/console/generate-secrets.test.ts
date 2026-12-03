@@ -13,7 +13,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 /** The generator's folder as the template mounts it: one subfolder per volume. */
 const instanceDir = () => {
   const dir = mkdtempSync(join(scratch, 'a-'))
-  for (const name of ['app', 'backup', 'database']) mkdirSync(join(dir, name))
+  for (const name of ['app', 'owner', 'backup', 'database']) mkdirSync(join(dir, name))
   return dir
 }
 
@@ -44,7 +44,7 @@ describe('generate-secrets', () => {
   it('warns when it generates a database\'s password, which a database already holding data would refuse', () => {
     const first = run({ SHADE_SECRETS_DIR: instanceDir(), SHADE_DB_PASSWORD: 'set' })
     expect(first.err).toHaveLength(1)
-    expect(first.err[0]).toMatch(/^Warning: REHEARSAL_POSTGRES_PASSWORD, POSTGRES_PASSWORD generated now\. If its database already holds data/)
+    expect(first.err[0]).toMatch(/^Warning: SHADE_DB_OWNER_PASSWORD, SHADE_DB_BACKUP_PASSWORD, REHEARSAL_POSTGRES_PASSWORD, POSTGRES_PASSWORD generated now\. If its database already holds data/)
   })
 
   it('removes what a stopped run left aside before it generates', () => {

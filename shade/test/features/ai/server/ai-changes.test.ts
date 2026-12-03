@@ -22,7 +22,7 @@ describe('AI changes', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
   })
   afterEach(async () => {

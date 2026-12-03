@@ -27,7 +27,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     live = await createTestDatabase()
     scratch = await createTestDatabase()
     // The scratch database starts empty, as the operator's is.
-    await emptyDatabase(scratch.db)
+    await emptyDatabase(scratch.owner)
     await live.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
     await live.db.insert(tables.pluginFileData).values({ plugin: 'shop', key: 'invoices/1.pdf', contentType: 'application/pdf', size: 5, body: new Uint8Array([37, 80, 68, 70, 45]) })
   })
@@ -52,7 +52,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     })
     return { ...bucket, manifest, source: { target: bucket.target, key } }
   }
-  const rehearse = (source: { target: ReturnType<typeof fakeTarget>['target'], key: Uint8Array }, sink = rowsSink(scratch.db)) => runRehearsal(context(), { db: live.db, scratch: scratch.db, source, restoreDatabase: sink, migrations: stampedMigrations })
+  const rehearse = (source: { target: ReturnType<typeof fakeTarget>['target'], key: Uint8Array }, sink = rowsSink(scratch.owner)) => runRehearsal(context(), { db: live.db, scratch: scratch.owner, source, restoreDatabase: sink, migrations: stampedMigrations })
 
   it('lists the backups newest first, opens their manifests, and says which cannot be opened', async () => {
     const first = await backedUp('2026-11-10T03:00:00Z')
@@ -94,7 +94,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     const seen: string[] = []
     const media: Buffer[] = []
     await restoreBackup(source, manifest.id, {
-      database: rowsSink(scratch.db),
+      database: rowsSink(scratch.owner),
       media: async (stream) => {
         seen.push('media')
         for await (const part of stream) media.push(Buffer.from(part))
@@ -102,23 +102,23 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     })
     expect(Buffer.concat(media).toString()).toBe('tar bytes')
     expect(seen).toEqual(['media'])
-    const { problems, tables: compared } = await verifyRestored(scratch.db, manifest, { migrations: stampedMigrations })
+    const { problems, tables: compared } = await verifyRestored(scratch.owner, manifest, { migrations: stampedMigrations })
     expect(problems).toEqual([])
     expect(compared).toBeGreaterThan(30)
-    expect(await isDatabaseEmpty(scratch.db)).toBe(false)
-    await emptyDatabase(scratch.db)
-    expect(await isDatabaseEmpty(scratch.db)).toBe(true)
+    expect(await isDatabaseEmpty(scratch.owner)).toBe(false)
+    await emptyDatabase(scratch.owner)
+    expect(await isDatabaseEmpty(scratch.owner)).toBe(true)
   })
 
   it('finds what differs: a row missing, a table nobody listed, a private file changed, another migration', async () => {
     const { manifest, source } = await backedUp()
-    await restoreBackup(source, manifest.id, { database: rowsSink(scratch.db, (dump) => {
+    await restoreBackup(source, manifest.id, { database: rowsSink(scratch.owner, (dump) => {
       dump.team_members = []
       dump.plugin_files![0]!.body = '\\x00'
     }) })
-    await scratch.db.execute(sql`create table stray (id int)`)
-    await scratch.db.execute(sql`delete from drizzle.__drizzle_migrations where id = (select max(id) from drizzle.__drizzle_migrations)`)
-    const { problems } = await verifyRestored(scratch.db, manifest, { migrations: stampedMigrations })
+    await scratch.owner.execute(sql`create table stray (id int)`)
+    await scratch.owner.execute(sql`delete from drizzle.__drizzle_migrations where id = (select max(id) from drizzle.__drizzle_migrations)`)
+    const { problems } = await verifyRestored(scratch.owner, manifest, { migrations: stampedMigrations })
     expect(problems).toEqual(expect.arrayContaining([
       'The table team_members has 0 rows, the backup 1',
       'The table stray is in the restored database and not in the manifest',
@@ -133,7 +133,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     const result = await rehearse(source)
     expect(result).toMatchObject({ backupId: manifest.id })
     expect(result!.tables).toBeGreaterThan(30)
-    expect(await isDatabaseEmpty(scratch.db)).toBe(true)
+    expect(await isDatabaseEmpty(scratch.owner)).toBe(true)
     const [run] = await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
     expect(run).toMatchObject({ outcome: 'ok', backupId: manifest.id, tables: result!.tables })
     const [entry] = await live.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'backups.rehearse'))
@@ -163,10 +163,10 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
 
   it('fails when what was restored does not match, and still empties what it filled', async () => {
     const { source } = await backedUp()
-    await expect(rehearse(source, rowsSink(scratch.db, (dump) => {
+    await expect(rehearse(source, rowsSink(scratch.owner, (dump) => {
       dump.team_members = []
     }))).rejects.toThrow('The restored database does not match the backup: The table team_members has 0 rows, the backup 1')
-    expect(await isDatabaseEmpty(scratch.db)).toBe(true)
+    expect(await isDatabaseEmpty(scratch.owner)).toBe(true)
     const [run] = await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
     expect(run!.outcome).toBe('failed')
   })
@@ -174,31 +174,31 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
   it('empties what a rehearsal cut off midway left in the scratch database, then rehearses (review F3)', async () => {
     const { source, manifest } = await backedUp()
     // A rehearsal killed while it restored: its mark and a full copy are still in the scratch database.
-    await scratch.db.execute(sql`create schema shade_rehearsal`)
-    await restoreBackup(source, manifest.id, { database: rowsSink(scratch.db) })
-    expect(await isDatabaseEmpty(scratch.db)).toBe(false)
+    await scratch.owner.execute(sql`create schema shade_rehearsal`)
+    await restoreBackup(source, manifest.id, { database: rowsSink(scratch.owner) })
+    expect(await isDatabaseEmpty(scratch.owner)).toBe(false)
     // The next rehearsal knows the copy is a rehearsal's own: it empties it and goes on.
     expect(await rehearse(source)).toMatchObject({ backupId: manifest.id })
-    expect(await isDatabaseEmpty(scratch.db)).toBe(true)
-    const marks = await scratch.db.execute(sql`select 1 from pg_namespace where nspname = 'shade_rehearsal'`)
+    expect(await isDatabaseEmpty(scratch.owner)).toBe(true)
+    const marks = await scratch.owner.execute(sql`select 1 from pg_namespace where nspname = 'shade_rehearsal'`)
     expect(marks).toHaveLength(0)
   })
 
   it('refuses a scratch database that holds something, and leaves it as it is', async () => {
     const { source } = await backedUp()
-    await scratch.db.execute(sql`create table somebody_elses_table (id int)`)
+    await scratch.owner.execute(sql`create table somebody_elses_table (id int)`)
     let restored = false
     await expect(rehearse(source, async () => {
       restored = true
     })).rejects.toThrow('is not empty')
     expect(restored).toBe(false)
-    const rows = await scratch.db.execute(sql`select to_regclass('public.somebody_elses_table') as found`)
+    const rows = await scratch.owner.execute(sql`select to_regclass('public.somebody_elses_table') as found`)
     expect(rows[0]!.found).toBe('somebody_elses_table')
   })
 
   it('raises the backups alert once for a rehearsal that just failed, not for one that failed days ago', async () => {
     const { source } = await backedUp()
-    await expect(rehearse(source, rowsSink(scratch.db, (dump) => {
+    await expect(rehearse(source, rowsSink(scratch.owner, (dump) => {
       dump.team_members = []
     }))).rejects.toThrow()
     const [run] = await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))

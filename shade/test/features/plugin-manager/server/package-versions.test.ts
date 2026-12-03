@@ -153,8 +153,8 @@ describe('plugin updates (batch UP2)', () => {
 
     it('refuses while the installed version changed tables the kept one doesn\'t know', async () => {
       await updated()
-      await test.db.execute(sql`create schema if not exists drizzle`)
-      await test.db.execute(sql`create table drizzle.__drizzle_migrations_dev_probe (id serial primary key, hash text not null, created_at bigint)`)
+      await test.owner.execute(sql`create schema if not exists drizzle`)
+      await test.owner.execute(sql`create table drizzle.__drizzle_migrations_dev_probe (id serial primary key, hash text not null, created_at bigint)`)
       await test.db.execute(sql`insert into drizzle.__drizzle_migrations_dev_probe (hash, created_at) values ('x', 1700000000000)`)
       const problem = 'The dev-probe plugin can\'t switch to 0.0.1: 0.0.2 changed the plugin\'s tables in a migration 0.0.1 doesn\'t have'
       await expect(switchToKeptPackage(ctx(), 'dev-probe', {}, settings)).rejects.toMatchObject({ code: 'CONFLICT', message: problem })

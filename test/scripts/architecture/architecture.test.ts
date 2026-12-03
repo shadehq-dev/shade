@@ -4,7 +4,7 @@ import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, OWNER_USERS, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -120,6 +120,18 @@ describe('SHADE’s architecture', () => {
       'plugins -> webhooks',
       'settings -> cache'
     ])
+  })
+
+  // Decision 0007 point 9: the database owner's address and handle are used where the schema changes, and nowhere else.
+  it('uses the database owner\'s address only in the files OWNER_USERS lists, and lists none that does not', () => {
+    const repo = new URL('../../../', import.meta.url)
+    const USE = /\.DATABASE_OWNER_URL\b|\bDATABASE_OWNER_URL\s*:|\bownerDb\b/
+    const using = ['apps', 'shade', 'e2e', 'scripts', 'packages']
+      .flatMap(dir => readdirSync(new URL(dir, repo), { recursive: true, encoding: 'utf8' }).map(file => `${dir}/${file.replaceAll('\\', '/')}`))
+      .filter(file => /\.(ts|mts|mjs|vue)$/.test(file) && !/(^|\/)(node_modules|test|\.nuxt|\.output|dist)\//.test(file))
+      .filter(file => USE.test(readFileSync(new URL(file, repo), 'utf8')))
+      .sort()
+    expect(using, 'Only the files in OWNER_USERS (scripts/architecture/map.ts) use DATABASE_OWNER_URL or ownerDb; the list only shrinks').toEqual([...OWNER_USERS].sort())
   })
 
   // Decision 0012: website editing is an official plugin; core keeps none of its parts and imports none.

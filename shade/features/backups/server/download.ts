@@ -33,8 +33,8 @@ Nothing in them can be read without the backup key.
 
 ## How to restore it
 
-1. Run SHADE's image of version ${manifest.shadeVersion} or newer, with an empty Postgres database (version ${manifest.postgresVersion.split('.')[0]} or newer).
-2. Copy this file to the server, and give the API's container \`DATABASE_URL\`, \`APP_SECRET\` and \`SHADE_BACKUP_KEY\`. No bucket is needed.
+1. Run SHADE's image of version ${manifest.shadeVersion} or newer, with an empty Postgres database (version ${manifest.postgresVersion.split('.')[0]} or newer) set up with SHADE's three roles, as the deployment template's database makes them on its first start.
+2. Copy this file to the server, and give the API's container \`DATABASE_URL\`, \`DATABASE_OWNER_URL\`, \`APP_SECRET\` and \`SHADE_BACKUP_KEY\`. No bucket is needed.
 3. With the instance closed (\`SHADE_MAINTENANCE=true\`, the worker stopped), run in its container:
 
        node console/restore.mjs check --from ${file}

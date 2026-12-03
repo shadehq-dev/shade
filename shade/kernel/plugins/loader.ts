@@ -298,6 +298,11 @@ export interface LoadPluginsOptions {
   db: Database
   /** Apply each plugin's migrations (production start; dev uses `pnpm db:migrate`). */
   migrate: boolean
+  /**
+   * With `migrate`: the owner's handle the migrations run on (decision 0007 point 9). `db` is the running role's, which
+   * owns nothing and may not create a table.
+   */
+  owner?: Database
   /** Each plugin's own folder (an unpacked package, a development folder): name → folder. Manifest paths are relative to it. */
   pluginDirs?: Readonly<Record<string, string>>
   /** Otherwise a folder holding one folder per plugin (`<pluginsDir>/<name>/`), as core's tests keep their fixtures. */
@@ -752,11 +757,13 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
 
   let migrated: Record<string, string[]> = {}
   if (options.migrate) {
+    const owner = options.owner
+    if (!owner) throw new Error('Migrating the plugins needs the database owner\'s handle (`owner`)')
     const sources = pluginMigrationSources(plugins, options)
     migrated = (await pendingMigrations(options.db, { plugins: sources })).plugins
     // The backup first (decision 0004 point 6): when it fails, nothing is migrated.
     if (Object.keys(migrated).length) await options.backup?.before({ core: [], plugins: migrated })
-    for (const { name, folder } of sources) await runMigrations(options.db, folder, { migrationsTable: pluginMigrationsTable(name) })
+    for (const { name, folder } of sources) await runMigrations(owner, folder, { migrationsTable: pluginMigrationsTable(name) })
   }
 
   let registered: ReturnType<typeof registerCatalog>

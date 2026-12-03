@@ -18,7 +18,7 @@ describe('the content API', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    const loaded = await loadEntryProbe(test.db)
+    const loaded = await loadEntryProbe(test)
     const runtime = testRuntime({}, { redis: memoryRedis() })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => loaded })
     api = createApp(runtime)

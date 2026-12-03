@@ -20,7 +20,7 @@ const folder = () => mkdtempSync(join(scratch, `${++folders}-`))
 /** A secrets folder as the template's generator mounts it: one subfolder per volume. */
 const instanceDir = () => {
   const dir = folder()
-  for (const name of ['app', 'backup', 'database']) mkdirSync(join(dir, name))
+  for (const name of ['app', 'owner', 'backup', 'database']) mkdirSync(join(dir, name))
   return dir
 }
 const fileOf = (dir: string, secret: InstanceSecret) => join(dir, secret.folder, secret.name)

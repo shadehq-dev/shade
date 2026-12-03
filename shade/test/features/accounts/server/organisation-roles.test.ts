@@ -31,7 +31,7 @@ describe('roles per organisation (decision 0009)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/organisation-probe`])
-    await loadPlugins([probe!.plugin], { db: test.db, migrate: true, pluginsDir: fixtures })
+    await loadPlugins([probe!.plugin], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
   })
   afterAll(async () => {
     await test.drop()

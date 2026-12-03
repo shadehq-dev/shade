@@ -88,7 +88,7 @@ describe('moved addresses', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     heard.length = 0
-    await loadEntryProbe(test.db, { plugins: [listener] })
+    await loadEntryProbe(test, { plugins: [listener] })
   })
   afterEach(async () => {
     await test.drop()
@@ -498,7 +498,7 @@ describe('moved addresses', () => {
     })
 
     it('holds two plugins\' sources, the earlier one keeping a path both claim, and counts a plugin\'s only while it is on', async () => {
-      await loadEntryProbe(test.db, { plugins: [listener, other] })
+      await loadEntryProbe(test, { plugins: [listener, other] })
       things.length = 0
       things.push(thing('t1', 'dingen/een'), thing('t2', 'gedeeld'))
       const page = await createEntry(admin(), PAGES, { data: { title: 'Gedeeld', slug: 'gedeeld' } })
@@ -516,7 +516,7 @@ describe('moved addresses', () => {
     })
 
     it('follows a save of a collection without drafts, which is live at once', async () => {
-      await loadEntryProbe(test.db, { plugins: [listener, noted] })
+      await loadEntryProbe(test, { plugins: [listener, noted] })
       const note = await createEntry(admin(), NOTES, { data: { title: 'Eerste notitie' } })
       await deliver()
       expect((await listed()).map(address => address.title)).toEqual(['Eerste notitie'])
@@ -530,7 +530,7 @@ describe('moved addresses', () => {
     })
 
     it('can lag behind a change no event follows until the next full follow, which the worker runs every quarter of an hour', async () => {
-      await loadEntryProbe(test.db, { plugins: [listener, other] })
+      await loadEntryProbe(test, { plugins: [listener, other] })
       things.length = 0
       things.push(thing('t1', 'dingen/een'))
       await followPublicPaths(admin())

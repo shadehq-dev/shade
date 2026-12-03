@@ -66,7 +66,7 @@ describe('collection service', () => {
     // Collections with a tree, a slug, a singleton (decision 0012: the built-in collections are forms only).
     // Posts keep their summary out of the public API, for the test of public fields.
     const hidden = { ...probePosts, publicApi: { fields: ['title', 'slug', 'date'] } }
-    await loadEntryProbe(test.db, { collections: [hidden], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? hidden : collection)) } })
+    await loadEntryProbe(test, { collections: [hidden], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? hidden : collection)) } })
     // These tests are of the lists' own text filter, which a list uses while the search feature is off (the index is tested in search.test.ts).
     setModuleSwitch(['search'])
     rebuilds = []
@@ -370,7 +370,7 @@ describe('collection service', () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Team', slug: 'team', seo: { image: { mediaId: image!.id } } } })
     const first = await publishEntry(admin(), PAGES, page.id, {})
     // The row goes behind the entry's back (the database refuses it while a page uses it, so its checks are off for the delete).
-    await test.db.transaction(async (tx) => {
+    await test.owner.transaction(async (tx) => {
       await tx.execute(sql`set local session_replication_role = replica`)
       await tx.delete(tables.media).where(eq(tables.media.id, image!.id))
     })

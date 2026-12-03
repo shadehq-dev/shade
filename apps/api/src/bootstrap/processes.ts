@@ -18,6 +18,7 @@ import {
 } from '@shadestack/core/services'
 import { isMaintenanceOn, isPluginOn, onMaintenanceChange } from '@shadestack/core/plugins'
 import { nodeThreadFactory, THREAD_DATABASE_POOL_MAX } from '../threads/thread-factory.ts'
+import type { Config } from '../config.ts'
 import type { Runtime } from './runtime.ts'
 import { log } from '@shadestack/core/services'
 
@@ -74,6 +75,18 @@ export interface ProcessesOptions {
   clock?: CoordinationClock
 }
 
+/** The addresses of the database's other roles, which a thread never holds. */
+const OTHER_ROLES_ADDRESSES = ['DATABASE_OWNER_URL', 'DATABASE_BACKUP_URL'] as const
+
+/**
+ * The config a process's thread gets: the worker's, with the thread's own small pool and without the owner's and the
+ * backup role's addresses. A plugin's process runs as DATABASE_URL's role, under row-level security, like every
+ * other plugin code (decision 0007 point 9).
+ */
+export function threadConfig(config: Config): Config {
+  return { ...config, ...Object.fromEntries(OTHER_ROLES_ADDRESSES.map(name => [name, ''])), DATABASE_POOL_MAX: THREAD_DATABASE_POOL_MAX }
+}
+
 /** Starts the supervisor and follows the `plugins` channel. Resolves to a function that stops every process. */
 export async function startProcesses(runtime: Runtime, options: ProcessesOptions): Promise<{ stop: () => Promise<void>, supervisor: ProcessSupervisor }> {
   const { config } = runtime
@@ -82,7 +95,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
     ? nodeThreadFactory({
         entry: options.entry,
         workerData: {
-          config: { ...config, DATABASE_POOL_MAX: THREAD_DATABASE_POOL_MAX },
+          config: threadConfig(config),
           plugins: runtime.pluginEntries(),
           packageRoots: [config.PLUGIN_PACKAGES_DIR]
         }

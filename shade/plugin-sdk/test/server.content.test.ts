@@ -105,7 +105,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db, { plugins: [writer, idle, viewer, publisher, mute, echo, shelf] })
+    await loadEntryProbe(test, { plugins: [writer, idle, viewer, publisher, mute, echo, shelf] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-sdk-content-'))
   })
   afterAll(async () => {

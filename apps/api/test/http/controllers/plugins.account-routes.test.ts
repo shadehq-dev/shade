@@ -66,7 +66,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
-    loaded = await loadPlugins([probe!.plugin, echo], { db: test.db, migrate: true, pluginsDir: fixtures })
+    loaded = await loadPlugins([probe!.plugin, echo], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
   })
   afterAll(async () => {
     await test.drop()

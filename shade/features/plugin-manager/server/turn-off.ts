@@ -243,8 +243,13 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     // The plugin's own clean-up (decision 0011), with the backup safe; if it fails, nothing is removed.
     if (plugin.onUninstall) await plugin.onUninstall(txCtx)
     const pluginTables = Object.values(plugin.db?.tables ?? {})
-    // Together, so references between the plugin's own tables do not get in the way.
-    if (pluginTables.length) await tx.execute(sql`truncate ${sql.join(pluginTables.map(table => sql.identifier(getTableName(table))), sql`, `)}`)
+    // Emptied with DELETE, never TRUNCATE, which row-level security does not apply to (decision 0007 point 9); in one
+    // statement, so references between the plugin's own tables are checked only once every row is gone.
+    if (pluginTables.length) {
+      const [last, ...first] = pluginTables.map(table => sql.identifier(getTableName(table))).reverse()
+      const before = first.map((table, index) => sql`${sql.identifier(`emptied_${index}`)} as (delete from ${table})`)
+      await tx.execute(sql`${before.length ? sql`with ${sql.join(before, sql`, `)} ` : sql``}delete from ${last!}`)
+    }
     // What core keeps for it (`registerPluginOwnedData`), backed up above: installed again, it starts with none.
     const forgotten: Record<string, number> = {}
     for (const owned of pluginOwnedData()) Object.assign(forgotten, await owned.forget(tx, name))

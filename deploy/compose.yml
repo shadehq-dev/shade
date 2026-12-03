@@ -16,12 +16,14 @@
 # written out, since SHADE's own default for it is empty.
 #
 # The secrets are generated on the first start (decision 0004 point 17): `secrets` runs once before anything else and
-# writes APP_SECRET, SHADE_BACKUP_KEY and the passwords of Postgres, the rehearsal's Postgres and Redis, one file each,
-# into three volumes by who reads them: `secrets` (APP_SECRET and the passwords of SHADE's database role and Redis: every
-# API container), `secrets-backup` (the backup key and the rehearsal's password: the admin and the worker) and
-# `secrets-database` (Postgres's superuser password: Postgres only). Every later start reads the same files. A variable
-# you set (APP_SECRET, SHADE_BACKUP_KEY, POSTGRES_PASSWORD, SHADE_DB_PASSWORD, REHEARSAL_POSTGRES_PASSWORD,
-# REDIS_PASSWORD) wins over its file; removing it later brings back the generated one. A password you set goes into a
+# writes APP_SECRET, SHADE_BACKUP_KEY and the passwords of Postgres's roles, the rehearsal's Postgres and Redis, one file
+# each, into four volumes by who reads them: `secrets` (APP_SECRET and the passwords of the database role SHADE runs as
+# and Redis: every API container), `secrets-owner` (the database owner's password: the admin, which migrates),
+# `secrets-backup` (the backup key, the backup role's and the rehearsal's passwords: the admin and the worker; the
+# admin loads neither password) and `secrets-database` (Postgres's superuser password: Postgres only). Postgres reads
+# its three roles' passwords too. Every later start reads the same files. A variable you set (APP_SECRET,
+# SHADE_BACKUP_KEY, POSTGRES_PASSWORD, SHADE_DB_PASSWORD, SHADE_DB_OWNER_PASSWORD, SHADE_DB_BACKUP_PASSWORD,
+# REHEARSAL_POSTGRES_PASSWORD, REDIS_PASSWORD) wins over its file; removing it later brings back the generated one. A password you set goes into a
 # connection address as it is, so it must be URL-safe: letters and digits only (`openssl rand -hex 32`). Keep a copy of
 # APP_SECRET and SHADE_BACKUP_KEY apart from the server: a lost server takes the volumes with it, no backup opens without
 # the key, and its sealed values not without APP_SECRET (`node console/doctor.mjs` in the admin container says which
@@ -117,39 +119,54 @@ services:
       SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
+      SHADE_DB_OWNER_PASSWORD: ${SHADE_DB_OWNER_PASSWORD:-}
+      SHADE_DB_BACKUP_PASSWORD: ${SHADE_DB_BACKUP_PASSWORD:-}
       REHEARSAL_POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     volumes:
       - secrets:/app/secrets/app
+      - secrets-owner:/app/secrets/owner
       - secrets-backup:/app/secrets/backup
       - secrets-database:/app/secrets/database
 
   # The instance's database. The image's bootstrap user (`postgres`) is a superuser and is used only for the init script
-  # below, which runs when the volume is first filled and creates the role SHADE connects as (`shade`: login, no
-  # superuser, no CREATEDB, no CREATEROLE, no replication) and its database, which it owns. Owning every object is what
-  # `pg_dump` and `pg_restore` need, and `unaccent`, which the migrations ask for, is a trusted extension that a
-  # database's owner may create. A volume made earlier keeps the user it was made with (docs: Updating and backups).
-  # POSTGRES_PASSWORD is the bootstrap superuser's password and SHADE_DB_PASSWORD the role's, each the variable when set
-  # and its generated file when not; the entrypoint below reads them, as root, before the image's own entrypoint.
+  # below, which runs when the volume is first filled and creates SHADE's three roles (decision 0007 point 9; none a
+  # superuser, none may create databases or roles or replicate) and the database:
+  # - `shade` owns the database and every table, and alone changes them: the admin's migrations and the console's
+  #   migrate and restore (DATABASE_OWNER_URL, the admin only). `unaccent`, which the migrations ask for, is a trusted
+  #   extension that a database's owner may create;
+  # - `shade_app` runs everything else (DATABASE_URL, every API container): it owns nothing and has no BYPASSRLS, so
+  #   row-level security applies to it, and reads and writes the rows of every table the owner makes, a plugin's too
+  #   (the init script's default privileges);
+  # - `shade_backup` reads every row, bypassing row-level security, and writes none (DATABASE_BACKUP_URL, the worker):
+  #   `pg_dump` and the backup's snapshot.
+  # A volume made before these roles keeps the users it was made with: set the database up again (docs: Self-hosting).
+  # POSTGRES_PASSWORD is the bootstrap superuser's password, SHADE_DB_PASSWORD, SHADE_DB_OWNER_PASSWORD and
+  # SHADE_DB_BACKUP_PASSWORD the roles', each the variable when set and its generated file when not; the entrypoint below
+  # reads them, as root, before the image's own entrypoint.
   postgres:
     image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped
-    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/database/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/app/SHADE_DB_PASSWORD)}" && exec docker-entrypoint.sh postgres']
+    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/database/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/app/SHADE_DB_PASSWORD)}" SHADE_DB_OWNER_PASSWORD="$${SHADE_DB_OWNER_PASSWORD:-$$(cat /run/shade-secrets/owner/SHADE_DB_OWNER_PASSWORD)}" SHADE_DB_BACKUP_PASSWORD="$${SHADE_DB_BACKUP_PASSWORD:-$$(cat /run/shade-secrets/backup/SHADE_DB_BACKUP_PASSWORD)}" && exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: postgres
       SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
+      SHADE_DB_OWNER_PASSWORD: ${SHADE_DB_OWNER_PASSWORD:-}
+      SHADE_DB_BACKUP_PASSWORD: ${SHADE_DB_BACKUP_PASSWORD:-}
     volumes:
       - postgres:/var/lib/postgresql
       - secrets:/run/shade-secrets/app:ro
+      - secrets-owner:/run/shade-secrets/owner:ro
+      - secrets-backup:/run/shade-secrets/backup:ro
       - secrets-database:/run/shade-secrets/database:ro
     depends_on:
       secrets:
         condition: service_completed_successfully
     configs:
       - source: postgres-init
-        target: /docker-entrypoint-initdb.d/10-shade-role.sh
+        target: /docker-entrypoint-initdb.d/10-shade-roles.sh
     # Postgres's own entrypoint changes users at start, so it keeps its capabilities; it gets no new ones.
     security_opt:
       - no-new-privileges:true
@@ -165,7 +182,7 @@ services:
       retries: 20
 
   # The scratch database of the weekly restore rehearsal (decision 0007 point 9.7): a small Postgres of its own, so SHADE's database
-  # user never needs CREATEDB and a rehearsal can never reach the instance's database. The worker restores the latest
+  # roles never need CREATEDB and a rehearsal can never reach the instance's database. The worker restores the latest
   # backup into it, checks it and empties it again; nothing in it is served or kept. Its password is
   # REHEARSAL_POSTGRES_PASSWORD, or its generated file when that is not set, read as `postgres` reads its own.
   postgres-rehearsal:
@@ -235,8 +252,11 @@ services:
       SHADE_API_ROLE: admin
       # The instance's secrets (see the top of this file): an address without a password takes its generated one.
       SHADE_SECRETS_DIR: /app/secrets
-      DATABASE_URL: postgres://shade@postgres:5432/shade
+      DATABASE_URL: postgres://shade_app@postgres:5432/shade
       SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
+      # The database's owner, for the migrations (see `postgres`): this container's alone.
+      DATABASE_OWNER_URL: postgres://shade@postgres:5432/shade
+      SHADE_DB_OWNER_PASSWORD: ${SHADE_DB_OWNER_PASSWORD:-}
       REDIS_URL: redis://redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       APP_SECRET: ${APP_SECRET:-}
@@ -277,6 +297,7 @@ services:
     volumes:
       - data:/app/data
       - secrets:/app/secrets/app:ro
+      - secrets-owner:/app/secrets/owner:ro
       # Writable here only: the backup-target command writes where backups go in it (see the top of this file).
       - secrets-backup:/app/secrets/backup
 
@@ -286,7 +307,7 @@ services:
       SHADE_API_ROLE: public
       # The instance's secrets (see the top of this file): an address without a password takes its generated one.
       SHADE_SECRETS_DIR: /app/secrets
-      DATABASE_URL: postgres://shade@postgres:5432/shade
+      DATABASE_URL: postgres://shade_app@postgres:5432/shade
       SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
       REDIS_URL: redis://redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
@@ -335,8 +356,11 @@ services:
       SHADE_API_ROLE: worker
       # The instance's secrets (see the top of this file): an address without a password takes its generated one.
       SHADE_SECRETS_DIR: /app/secrets
-      DATABASE_URL: postgres://shade@postgres:5432/shade
+      DATABASE_URL: postgres://shade_app@postgres:5432/shade
       SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-}
+      # The backup role, for `pg_dump` and the backup's snapshot (see `postgres`): this container's alone.
+      DATABASE_BACKUP_URL: postgres://shade_backup@postgres:5432/shade
+      SHADE_DB_BACKUP_PASSWORD: ${SHADE_DB_BACKUP_PASSWORD:-}
       REDIS_URL: redis://redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       APP_SECRET: ${APP_SECRET:-}
@@ -505,15 +529,25 @@ configs:
       	}
       }
   # The init script of the instance's database (see `postgres`): runs once, as the bootstrap superuser, on an empty
-  # volume.
+  # volume. The SQL is databaseRolesSql() of shade/kernel/db/roles.ts: test/scripts/deploy-template.test.ts holds the copy
+  # to it.
   # `$$` is Compose's escape for a `$` that belongs to the shell. Needs Docker Compose 2.23.1 or newer (`content:`).
   postgres-init:
     content: |
       #!/bin/sh
       set -e
-      psql -v ON_ERROR_STOP=1 -v password="$$SHADE_DB_PASSWORD" --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
-      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
+      psql -v ON_ERROR_STOP=1 -v owner_password="$$SHADE_DB_OWNER_PASSWORD" -v app_password="$$SHADE_DB_PASSWORD" -v backup_password="$$SHADE_DB_BACKUP_PASSWORD" --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
+      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'owner_password';
+      CREATE ROLE shade_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'app_password';
+      CREATE ROLE shade_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD :'backup_password';
+      ALTER ROLE shade_backup SET default_transaction_read_only = on;
       CREATE DATABASE shade OWNER shade;
+      \connect shade
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT USAGE ON SCHEMAS TO shade_app, shade_backup;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO shade_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT USAGE, SELECT ON SEQUENCES TO shade_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT ON TABLES TO shade_backup;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT ON SEQUENCES TO shade_backup;
       SQL
 
 volumes:
@@ -523,5 +557,6 @@ volumes:
   # The instance's generated secrets (see `secrets`), by who reads them: back up the server, not only the database, or
   # keep copies apart.
   secrets:
+  secrets-owner:
   secrets-backup:
   secrets-database:

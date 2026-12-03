@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { followPublicPaths, resetPermissions } from '@shadestack/core/testing'
 import { createDb } from '@shadestack/core/db'
-import { copyOfTemplate } from '@shadestack/core/db/testing'
+import { asTestRole, copyOfTemplate } from '@shadestack/core/db/testing'
 
 import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys.ts'
 import { packE2ePlugins, registerE2ePlugins, seedE2ePluginSites } from './plugins.ts'
@@ -123,7 +123,10 @@ async function main(): Promise<void> {
     PORT: apiPort,
     MIGRATIONS_DIR: `${root}shade/kernel/db/migrations`,
     SHADE_API_URL: apiUrl,
-    DATABASE_URL: databaseUrl,
+    // As SHADE runs (decision 0007 point 9): the running role, which owns nothing; the owner migrates the plugins; the backup role reads for backups.
+    DATABASE_URL: asTestRole(databaseUrl, 'app'),
+    DATABASE_OWNER_URL: databaseUrl,
+    DATABASE_BACKUP_URL: asTestRole(databaseUrl, 'backup'),
     REDIS_URL: testRedis(),
     // Its own keys on the test Redis, apart from the browser tests' servers (decision 0004 point 3).
     REDIS_PREFIX: 'shade-site-e2e:',

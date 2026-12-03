@@ -51,10 +51,10 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     const real: RestoreDeps = {
       config: { ...config, STORAGE_DRIVER: 'local' },
       source: { target: bucket.target, key },
-      open: () => database.db,
+      open: () => database.owner,
       migrations: stampedMigrations,
       close: async () => {},
-      restoreDatabase: rowsSink(database.db),
+      restoreDatabase: rowsSink(database.owner),
       mediaBucket: null,
       secrets: { backupKey: 'BACKUPKEYVALUE', appSecret: 'APPSECRETVALUE' },
       fromFile: async file => ({ target: await tarFileTarget(file), key }),
@@ -97,7 +97,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
 
   it('restores into an empty database, the media into the volume, and says the migrations and rows match', async () => {
     const bucket = await backedUp()
-    await emptyDatabase(other.db)
+    await emptyDatabase(other.owner)
     const run = deps(bucket, other)
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(0)
     expect(run.out).toEqual(expect.arrayContaining([expect.stringMatching(/^Restored backup-20261111T030000Z: \d+ tables, the migrations and the sample of private files match the backup\.$/), expect.stringMatching(/^Remove SHADE_MAINTENANCE and start every container now/)]))
@@ -116,7 +116,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
 
   it('says plainly when Redis could not be reached to clear the plugins\' cached values, and still restores', async () => {
     const bucket = await backedUp()
-    await emptyDatabase(other.db)
+    await emptyDatabase(other.owner)
     const run = deps(bucket, other, [], false, false)
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(0)
     expect(run.out).toContain(cachesNotCleared('restore'))
@@ -194,9 +194,9 @@ describe('the restore command (decision 0007 point 9.6)', () => {
 
   it('says so, with exit code 2, when what came back differs from the manifest', async () => {
     const bucket = await backedUp()
-    await emptyDatabase(other.db)
+    await emptyDatabase(other.owner)
     const run = deps(bucket, other)
-    run.real.restoreDatabase = rowsSink(other.db, (dump) => {
+    run.real.restoreDatabase = rowsSink(other.owner, (dump) => {
       dump.team_members = []
     })
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(2)
@@ -211,7 +211,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     })
     expect(manifest.parts.map(part => part.name)).toEqual(['database', 'mediaKeys'])
     expect(manifest.media).toEqual({ driver: 's3', keys: 2 })
-    await emptyDatabase(other.db)
+    await emptyDatabase(other.owner)
     const run = deps({ ...bucket, manifest }, other)
     let listed = ''
     run.real.mediaBucket = { list: async (prefix) => {
@@ -319,7 +319,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     it('checks and restores from the file with no bucket at all, as from the bucket', async () => {
       const bucket = await backedUp()
       const file = await downloaded(bucket)
-      await emptyDatabase(other.db)
+      await emptyDatabase(other.owner)
       const run = deps(bucket, other)
       const noBucket = { ...run.real, source: null }
       expect(await runRestore(['check', '--from', file], noBucket)).toBe(0)

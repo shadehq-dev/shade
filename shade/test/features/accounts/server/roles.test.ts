@@ -62,7 +62,7 @@ describe('account roles (decision 0009)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
-    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, migrate: true, pluginsDir: fixtures })
+    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
     const rows = await test.db.execute<{ id: string, name: string }>(sql`insert into account_probe_places (name) values ('Zuid'), ('Noord') returning id, name`)
     places = { a: rows.find(row => row.name === 'Zuid')!.id, b: rows.find(row => row.name === 'Noord')!.id }
     ;[admin] = await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' }).returning() as unknown as [{ id: string }]

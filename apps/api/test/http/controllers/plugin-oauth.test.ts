@@ -39,7 +39,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/oauth-probe`])
-    loaded = await loadPlugins([probe!.plugin], { db: test.db, migrate: true, pluginsDir: fixtures })
+    loaded = await loadPlugins([probe!.plugin], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
   })
   afterAll(async () => {
     await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })

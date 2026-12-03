@@ -10,6 +10,8 @@ import { baseContext } from '../../src/http/context.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { startRoleWork } from '../../src/bootstrap/worker.ts'
+import { threadConfig } from '../../src/bootstrap/processes.ts'
+import { loadConfig } from '../../src/config.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime } from '../testing/runtime.ts'
 
@@ -189,5 +191,20 @@ describe('the worker\'s processes', () => {
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(threads).toEqual([])
     expect(await test.db.select().from(tables.pluginProcessStatus)).toEqual([])
+  })
+})
+
+describe('a process thread\'s config', () => {
+  it('drops the owner\'s and the backup role\'s addresses: a plugin\'s process runs as the running role (decision 0007 point 9)', () => {
+    const config = loadConfig({
+      DATABASE_URL: 'postgres://shade_app:app@postgres:5432/shade',
+      DATABASE_OWNER_URL: 'postgres://shade:owner@postgres:5432/shade',
+      DATABASE_BACKUP_URL: 'postgres://shade_backup:backup@postgres:5432/shade',
+      APP_SECRET: 'x'.repeat(32),
+      REDIS_URL: 'redis://:secret@redis:6379'
+    })
+    const thread = threadConfig(config)
+    expect(thread).toMatchObject({ DATABASE_URL: config.DATABASE_URL, DATABASE_OWNER_URL: '', DATABASE_BACKUP_URL: '', DATABASE_POOL_MAX: 2 })
+    expect(JSON.stringify(thread)).not.toMatch(/owner@|backup@/)
   })
 })

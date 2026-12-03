@@ -21,7 +21,7 @@ describe('dashboard layouts', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     // A plugin that is installed, with a widget that has settings.
-    await loadEntryProbe(test.db, {
+    await loadEntryProbe(test, {
       extend: {
         admin: {
           widgets: [{

@@ -10,7 +10,7 @@ const collect = async (source: AsyncIterable<Uint8Array>) => {
   return Buffer.concat(parts).toString()
 }
 const BASE = { DATABASE_URL: 'postgres://shade:p%40ss%2Fword@db.example.org:5433/shade?sslmode=require', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379' }
-const BACKUPS = { ...BASE, SHADE_BACKUP_URL: 's3://voorbeeld-backups', SHADE_BACKUP_KEY: randomBytes(32).toString('base64'), SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret' }
+const BACKUPS = { ...BASE, DATABASE_BACKUP_URL: 'postgres://shade_backup:backup@db.example.org:5433/shade', SHADE_BACKUP_URL: 's3://voorbeeld-backups', SHADE_BACKUP_KEY: randomBytes(32).toString('base64'), SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret' }
 
 describe('streaming a child process (pg_dump, tar)', () => {
   it('streams its output, in as many pieces as it wrote', async () => {
@@ -66,19 +66,19 @@ describe('the settings for pg_dump', () => {
   })
 
   it('are built only where an operator gave a target, and then the worker gets both schedules', () => {
-    expect(backupOptionsFor(loadConfig(BASE))).toBeNull()
+    expect(backupOptionsFor(loadConfig(BASE), BASE.DATABASE_URL)).toBeNull()
     const db = {} as never
     const zone = async () => 'Europe/Amsterdam'
-    expect(backupSchedulesFor(loadConfig(BASE), db, zone)).toEqual([])
-    const schedules = backupSchedulesFor(loadConfig(BACKUPS), db, zone)
+    expect(backupSchedulesFor(loadConfig(BASE), db, () => db, zone)).toEqual([])
+    const schedules = backupSchedulesFor(loadConfig(BACKUPS), db, () => db, zone)
     expect(schedules.map(schedule => schedule.name)).toEqual(['backups.run', 'backups.check'])
     expect(schedules[0]).toMatchObject({ intervalMs: 300_000 })
     expect(schedules[1]).toMatchObject({ intervalMs: 600_000 })
     // A snapshot id goes on a command line: only what Postgres writes is accepted.
     // The rehearsal has a scratch database only when the operator gave one.
     expect(rehearsalOptionsFor(loadConfig(BACKUPS))).toBeNull()
-    expect(backupSchedulesFor(loadConfig({ ...BACKUPS, SHADE_BACKUP_REHEARSAL_DATABASE_URL: 'postgres://r:r@scratch:5432/rehearsal' }), db, zone).map(schedule => schedule.name)).toEqual(['backups.run', 'backups.check', 'backups.rehearse'])
-    const options = backupOptionsFor(loadConfig(BACKUPS))!
+    expect(backupSchedulesFor(loadConfig({ ...BACKUPS, SHADE_BACKUP_REHEARSAL_DATABASE_URL: 'postgres://r:r@scratch:5432/rehearsal' }), db, () => db, zone).map(schedule => schedule.name)).toEqual(['backups.run', 'backups.check', 'backups.rehearse'])
+    const options = backupOptionsFor(loadConfig(BACKUPS), BACKUPS.DATABASE_BACKUP_URL)!
     expect(() => options.dump('00000003-0000001B-1; rm -rf /')).toThrow('not one')
   })
 })

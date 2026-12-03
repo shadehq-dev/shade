@@ -4,12 +4,13 @@
  * Usage (from the repository root or apps/api; in the production container: `node console/restore.mjs`):
  *   node console/restore.mjs list                         the backups in the bucket, newest first
  *   node console/restore.mjs check <backup>               reads every part through: hashes, sizes and every encrypted frame
- *   node console/restore.mjs restore <backup>             restores into DATABASE_URL, which must be empty
- *   node console/restore.mjs restore <backup> --replace   empties DATABASE_URL first, after the instance's name is typed back
+ *   node console/restore.mjs restore <backup>             restores into the database, which must be empty
+ *   node console/restore.mjs restore <backup> --replace   empties the database first, after the instance's name is typed back
  *     --worker-stopped                                    with --replace: go on when Redis cannot be asked about the worker
  *   node console/restore.mjs handover <folder>            copies the latest backup, still encrypted, into a new folder for a client who leaves
  *
- * It reads the same settings as the API (SHADE_BACKUP_URL, SHADE_BACKUP_KEY, the bucket's keys, DATABASE_URL, REDIS_URL,
+ * It reads the same settings as the API (SHADE_BACKUP_URL, SHADE_BACKUP_KEY, the bucket's keys, DATABASE_OWNER_URL, as the
+ * restore drops and makes the schema again (decision 0007 point 9), REDIS_URL,
  * STORAGE_LOCAL_ROOT; the target and its keys from the backup-target command's file where the environment does not set
  * them, as the admin and the worker read them), so run it where the API runs, with the API stopped: `--replace` refuses while a worker wrote its
  * heartbeat in the last two minutes (decision 0004 point 14.5), and when Redis cannot be asked, unless `--worker-stopped`
@@ -61,7 +62,7 @@ export interface RestoreDeps {
   source: RestoreSource | null
   /** A downloaded backup (`--from <file>`, decision 0007 point 10) as a source, opened with `SHADE_BACKUP_KEY`. */
   fromFile: (path: string) => Promise<RestoreSource>
-  /** The instance's database (`DATABASE_URL`). */
+  /** The instance's database, as its owner (`DATABASE_OWNER_URL`). */
   open: () => Database
   /** The migrations a database holds, as the manifest records them (`appliedMigrations`). */
   migrations: RestoredChecks['migrations']
@@ -265,9 +266,9 @@ Keep the two apart from this folder: a copy of the folder together with the key 
 
 ## How to restore it
 
-1. Run SHADE's image of version ${manifest.shadeVersion} or newer, and an empty Postgres database (version ${manifest.postgresVersion.split('.')[0]} or newer).
+1. Run SHADE's image of version ${manifest.shadeVersion} or newer, and an empty Postgres database (version ${manifest.postgresVersion.split('.')[0]} or newer) with SHADE's three roles: its owner, the role SHADE runs as and the backup role. The deployment template's database makes them on its first start.
 2. Put this folder's \`${manifest.id}/\` in an S3-compatible bucket under a prefix of your own, such as \`s3://my-bucket/shade-backups/\`, so the files lie at \`shade-backups/${manifest.id}/\`. Any S3-compatible service will do, RustFS on your own machine included.
-3. Give the API's container \`DATABASE_URL\` of the empty database, \`APP_SECRET\` of the old instance and \`SHADE_BACKUP_KEY\`. Then tell it where the bucket is. In the deployment template, run \`node console/backup-target.mjs set --url s3://my-bucket/shade-backups --access-key-id <id>\` in the admin container (add \`--endpoint <address>\` for a service that is not AWS, and \`--no-audit\` while the database is still empty, as it has no audit log yet; it asks for the secret access key). Anywhere else, set \`SHADE_BACKUP_URL=s3://my-bucket/shade-backups\` and the bucket's keys (\`SHADE_BACKUP_S3_ACCESS_KEY_ID\`, \`SHADE_BACKUP_S3_SECRET_ACCESS_KEY\`, and \`SHADE_BACKUP_S3_ENDPOINT\` for a service that is not AWS).
+3. Give the API's container \`DATABASE_URL\` and \`DATABASE_OWNER_URL\` of the empty database, \`APP_SECRET\` of the old instance and \`SHADE_BACKUP_KEY\`. Then tell it where the bucket is. In the deployment template, run \`node console/backup-target.mjs set --url s3://my-bucket/shade-backups --access-key-id <id>\` in the admin container (add \`--endpoint <address>\` for a service that is not AWS, and \`--no-audit\` while the database is still empty, as it has no audit log yet; it asks for the secret access key). Anywhere else, set \`SHADE_BACKUP_URL=s3://my-bucket/shade-backups\` and the bucket's keys (\`SHADE_BACKUP_S3_ACCESS_KEY_ID\`, \`SHADE_BACKUP_S3_SECRET_ACCESS_KEY\`, and \`SHADE_BACKUP_S3_ENDPOINT\` for a service that is not AWS).
 4. With the API stopped, run in its container:
 
        node console/restore.mjs list
@@ -396,6 +397,12 @@ function consoleContext(db: Database): ServiceContext {
   }
 }
 
+/** DATABASE_OWNER_URL, which the restore needs: the running role owns nothing and may not make a table. */
+function ownerUrl(config: Config): string {
+  if (!config.DATABASE_OWNER_URL) throw new Error('DATABASE_OWNER_URL is not set: the restore runs as the database\'s owner (run it in the admin container)')
+  return config.DATABASE_OWNER_URL
+}
+
 export async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
   // With --from only the key is needed (decision 0007 point 10.7): a key without a bucket is not refused here.
@@ -409,12 +416,13 @@ export async function main(argv: string[]): Promise<number> {
       if (!key) throw new Error('SHADE_BACKUP_KEY is not set: the backup cannot be opened without it')
       return { target: await tarFileTarget(path), key: parseBackupKey(key) }
     },
-    open: () => createDb(config.DATABASE_URL, { max: 2 }),
+    // As the database's owner (decision 0007 point 9): the restore drops and makes the schema again.
+    open: () => createDb(ownerUrl(config), { max: 2 }),
     migrations: tx => appliedMigrations(tx, config.MIGRATIONS_DIR),
     close: async (db) => {
       await db.$client.end()
     },
-    restoreDatabase: restoreDatabaseInto(config, config.DATABASE_URL),
+    restoreDatabase: restoreDatabaseInto(config, ownerUrl(config)),
     extractMedia: extractMediaInto(config),
     mediaBucket: config.STORAGE_DRIVER === 's3'
       ? createS3Objects({

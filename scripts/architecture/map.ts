@@ -250,3 +250,24 @@ export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'te
  * names of the admins who gave them). Never accepted, never in the baseline.
  */
 export const SEPARATE_PARTS: readonly (readonly [string, string])[] = [['team', 'accounts']]
+
+/**
+ * The files that may use the database owner's address or its handle (decision 0007 point 9), from the repository's
+ * root: the owner owns every table and skips row-level security, so only what changes the schema holds it: the
+ * migrations at the start and in the console, plugins' migrations, the backup before them and the restore. The
+ * config reads it and drops it on the roles that may not hold it; the browser tests' servers and drizzle-kit migrate
+ * as it. A use is reading the owner's address (the variable read as a property, or set as a key) or the runtime's
+ * handle of the owner; tests are left out. The list only shrinks: a file that no longer uses it fails the architecture test until
+ * it is taken out, and a new one is a change in review.
+ */
+export const OWNER_USERS: readonly string[] = [
+  'apps/api/src/bootstrap/backups.ts',
+  'apps/api/src/bootstrap/runtime.ts',
+  'apps/api/src/bootstrap/start.ts',
+  'apps/api/src/config.ts',
+  'apps/api/src/console/migrate.ts',
+  'apps/api/src/console/restore.ts',
+  'e2e/server.ts',
+  'e2e/site-server.ts',
+  'shade/drizzle.config.ts'
+]

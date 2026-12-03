@@ -68,7 +68,7 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    loaded = await loadPlugins([live], { db: test.db, migrate: true })
+    loaded = await loadPlugins([live], { db: test.db, owner: test.owner, migrate: true })
   })
   afterAll(async () => {
     await test.drop()

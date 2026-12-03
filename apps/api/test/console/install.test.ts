@@ -35,8 +35,18 @@ describe('shade install\'s files', () => {
     expect(run(...installArgs)).toBe(0)
     const env = parseEnv(read('shade.env'))
     const database = new URL(env.DATABASE_URL!)
-    expect(`${database.username}@${database.host}${database.pathname}`).toBe('shade@postgres:5432/shade')
+    expect(`${database.username}@${database.host}${database.pathname}`).toBe('shade_app@postgres:5432/shade')
     expect(database.password).toBe(read('shade-db-password'))
+    // The owner's and the backup role's addresses are in files of their own, for the admin and the worker only.
+    expect(env.DATABASE_OWNER_URL).toBeUndefined()
+    expect(env.DATABASE_BACKUP_URL).toBeUndefined()
+    const owner = new URL(parseEnv(read('shade-owner.env')).DATABASE_OWNER_URL!)
+    expect(`${owner.username}@${owner.host}${owner.pathname}`).toBe('shade@postgres:5432/shade')
+    expect(owner.password).toBe(read('shade-db-owner-password'))
+    const backup = new URL(parseEnv(read('shade-backup.env')).DATABASE_BACKUP_URL!)
+    expect(`${backup.username}@${backup.host}${backup.pathname}`).toBe('shade_backup@postgres:5432/shade')
+    expect(backup.password).toBe(read('shade-db-backup-password'))
+    expect(new Set([database.password, owner.password, backup.password]).size).toBe(3)
     expect(new URL(env.REDIS_URL!).password).toBe(/^requirepass (\S+)$/m.exec(read('redis.conf'))![1])
     expect(read('postgres-password')).toMatch(/^[0-9a-f]{64}$/)
     expect(read('postgres-password')).not.toBe(read('shade-db-password'))
@@ -53,8 +63,12 @@ describe('shade install\'s files', () => {
     expect(Object.fromEntries(owners)).toEqual({
       'caddy-data': OWNERS.caddy,
       'shade.env': OWNERS.shade,
+      'shade-owner.env': OWNERS.shade,
+      'shade-backup.env': OWNERS.shade,
       'postgres-password': OWNERS.postgres,
       'shade-db-password': OWNERS.postgres,
+      'shade-db-owner-password': OWNERS.postgres,
+      'shade-db-backup-password': OWNERS.postgres,
       'rehearsal-password': OWNERS.postgres,
       'redis.conf': OWNERS.valkey,
       'caddy/lb-cookie': OWNERS.caddy,
@@ -64,7 +78,7 @@ describe('shade install\'s files', () => {
     })
     // The mode bits are Linux's and macOS's; SHADE checks them when it reads its env file.
     if (process.platform !== 'win32') {
-      for (const secret of ['shade.env', 'postgres-password', 'shade-db-password', 'rehearsal-password', 'redis.conf', 'caddy/lb-cookie']) expect(statSync(join(dir, secret)).mode & 0o777, secret).toBe(0o600)
+      for (const secret of ['shade.env', 'shade-owner.env', 'shade-backup.env', 'postgres-password', 'shade-db-password', 'shade-db-owner-password', 'shade-db-backup-password', 'rehearsal-password', 'redis.conf', 'caddy/lb-cookie']) expect(statSync(join(dir, secret)).mode & 0o777, secret).toBe(0o600)
       expect(statSync(join(dir, 'caddy-data')).mode & 0o777).toBe(0o700)
       const stat = statSync(join(dir, 'shade.env'))
       expect(envFileProblem(join(dir, 'shade.env'), { isFile: stat.isFile(), mode: stat.mode })).toBeNull()
@@ -79,7 +93,7 @@ describe('shade install\'s files', () => {
     const settings = parseEnv(read('.env'))
     expect(settings).toMatchObject({ COMPOSE_PROJECT_NAME: 'shade', COMPOSE_PROFILES: 'proxy', SHADE_IMAGE: IMAGE, SHADE_PROFILE: 'split', SHADE_API_DOMAIN: 'api.example.com' })
     expect(read('caddy/lb-cookie')).toMatch(/^lb_policy cookie shade_admin [0-9a-f]{64}\n$/)
-    for (const secret of ['shade-db-password', 'postgres-password', 'rehearsal-password', 'caddy/lb-cookie']) {
+    for (const secret of ['shade-db-password', 'shade-db-owner-password', 'shade-db-backup-password', 'postgres-password', 'rehearsal-password', 'caddy/lb-cookie']) {
       for (const file of ['.env', 'compose.yml', 'caddy/Caddyfile']) expect(read(file), `${secret} in ${file}`).not.toContain(read(secret))
     }
     expect(read('compose.override.yml')).toContain('services: {}')
@@ -96,7 +110,7 @@ describe('shade install\'s files', () => {
 
   it('refuses a folder that has a server, writing nothing; --force writes the generated files again but keeps every secret', () => {
     run(...installArgs)
-    const secrets = ['shade.env', 'postgres-password', 'shade-db-password', 'rehearsal-password', 'redis.conf', 'caddy/lb-cookie'].map(file => [file, read(file)])
+    const secrets = ['shade.env', 'shade-owner.env', 'shade-backup.env', 'postgres-password', 'shade-db-password', 'shade-db-owner-password', 'shade-db-backup-password', 'rehearsal-password', 'redis.conf', 'caddy/lb-cookie'].map(file => [file, read(file)])
     writeFileSync(join(dir, 'compose.override.yml'), 'services:\n  site:\n    image: site\n')
     writeFileSync(join(dir, 'caddy', 'Caddyfile.local'), 'mine')
     writeFileSync(join(dir, 'caddy', 'Caddyfile'), 'edited')

@@ -86,8 +86,8 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
     sourceRoot = await mkdtemp(path.join(tmpdir(), 'shade-import-from-'))
     targetRoot = await mkdtemp(path.join(tmpdir(), 'shade-import-to-'))
     // The fixture's collections and their tables on both databases, with settings of its own (one secret).
-    await loadEntryProbe(target.db, { extend: PROBE_SETTINGS as never })
-    await loadEntryProbe(source.db, { extend: PROBE_SETTINGS as never })
+    await loadEntryProbe(target, { extend: PROBE_SETTINGS as never })
+    await loadEntryProbe(source, { extend: PROBE_SETTINGS as never })
   })
   afterEach(async () => {
     await source.drop()

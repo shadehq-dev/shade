@@ -19,7 +19,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 let folders = 0
 const instanceDir = () => {
   const dir = mkdtempSync(join(scratch, `${++folders}-`))
-  for (const name of ['app', 'backup', 'database']) mkdirSync(join(dir, name))
+  for (const name of ['app', 'owner', 'backup', 'database']) mkdirSync(join(dir, name))
   return dir
 }
 const TARGET = {
@@ -34,7 +34,8 @@ const start = (dir: string, more: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => 
   NODE_ENV: 'production',
   SHADE_SECRETS_DIR: dir,
   SHADE_API_URL: 'https://admin.example.test',
-  DATABASE_URL: 'postgres://shade@postgres:5432/shade',
+  DATABASE_URL: 'postgres://shade_app@postgres:5432/shade',
+  DATABASE_BACKUP_URL: 'postgres://shade_backup@postgres:5432/shade',
   REDIS_URL: 'redis://redis:6379',
   ...more
 })
@@ -125,7 +126,7 @@ describe('the backup target in the secrets-backup volume', () => {
 
 describe('the public role and the backup settings', () => {
   const key = randomBytes(32).toString('base64')
-  const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379' }
+  const BASE = { DATABASE_URL: 'postgres://shade_app:shade_app@localhost:5432/shade', DATABASE_BACKUP_URL: 'postgres://shade_backup:shade_backup@localhost:5432/shade', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379' }
   const COOLIFY = { ...BASE, SHADE_BACKUP_URL: 's3://voorbeeld-backups', SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret' }
 
   it('starts with a backup target and no backup key, and takes no backups; the other roles still refuse that', () => {

@@ -33,7 +33,7 @@ describe('a plugin acting as itself (decision 0011)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/content-probe`])
-    loaded = await loadEntryProbe(test.db, { plugins: [probe!.plugin] })
+    loaded = await loadEntryProbe(test, { plugins: [probe!.plugin] })
   })
   afterAll(async () => {
     resetEntryProbe()

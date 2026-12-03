@@ -8,7 +8,7 @@ describe('a context on a transaction', () => {
 
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.execute(sql`create table notes (text text not null)`)
+    await test.owner.execute(sql`create table notes (text text not null)`)
   })
   afterEach(async () => {
     await test.drop()

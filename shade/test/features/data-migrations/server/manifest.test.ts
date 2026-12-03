@@ -60,7 +60,7 @@ describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
   })
   beforeAll(async () => {
     test = await createTestDatabase()
-    await createProbeRows(test.db, 15)
+    await createProbeRows(test.owner, 15)
     await loadPlugins([shop], { db: test.db, migrate: false, pluginsDir: '.' })
     setPluginSwitch(['shop'], ['shop'])
   })

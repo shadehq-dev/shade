@@ -19,7 +19,7 @@ describe('the migrations a backup records (decision 0007 point 9)', () => {
   it('are core\'s tags from the image\'s journal and each plugin\'s history, as applied', async () => {
     const journal = await readJournal(MIGRATIONS)
     expect((await appliedMigrations(test.db, MIGRATIONS)).core).toEqual(journal.map(entry => entry.tag))
-    await test.db.execute(sql`create table drizzle.__drizzle_migrations_shop (id serial primary key, hash text not null, created_at bigint)`)
+    await test.owner.execute(sql`create table drizzle.__drizzle_migrations_shop (id serial primary key, hash text not null, created_at bigint)`)
     await test.db.execute(sql`insert into drizzle.__drizzle_migrations_shop (hash, created_at) values ('a', 1700000000000), ('b', 1700000001000)`)
     expect((await appliedMigrations(test.db, MIGRATIONS)).plugins).toEqual({ shop: [1_700_000_000_000, 1_700_000_001_000] })
     // A migration the image carries and the database has not applied is not listed.
