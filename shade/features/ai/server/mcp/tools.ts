@@ -1,5 +1,6 @@
 import type { Action } from '../../../../kernel/actions.ts'
-import { mayHold } from '../../../../kernel/permissions.ts'
+import { CEILINGS, isRegistered, mayHold } from '../../../../kernel/permissions.ts'
+import { collectionVerbClasses } from '../../../entries/shared/index.ts'
 import { listDataSources } from '../../../data/server/index.ts'
 import { listMedia, updateMedia } from '../../../media/server/index.ts'
 import type { Media } from '../../../media/shared/index.ts'
@@ -117,5 +118,7 @@ export const MCP_COLLECTION_VERBS = ['read', 'create', 'update'] as const
  * the trash only), uploads, settings, rebuilds and releases.
  */
 export function isMcpForbidden(action: string): boolean {
-  return !mayHold('ai', action, true)
+  // A collection's action not registered yet still carries its verb's classes (its definition's and its lift come with it).
+  const unregistered = isRegistered(action) ? [] : collectionVerbClasses(action)
+  return !mayHold('ai', action, ['mcp']) || unregistered.some(cls => CEILINGS.ai.includes(cls))
 }

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { roleGrants } from '../../../../kernel/permissions.ts'
+import { roleGrants } from '../../../../features/team/shared/roles.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'

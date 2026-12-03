@@ -52,6 +52,9 @@ export type CoreAction = ActionsOf<Declared>
 /** Every step a module declares. */
 export type CoreStep = StepsOf<Declared>
 
+/** Registers collections' actions as content declares them, beside the modules' (the admin, `plugin-permissions.ts`). */
+export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
+
 declare module '../kernel/actions.ts' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface ActionRegistry extends Record<CoreAction | CoreStep, true> {}

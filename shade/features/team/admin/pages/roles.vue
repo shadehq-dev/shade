@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { listActions, roleGrants, roleView, type EntryLimits, type FieldRules } from '../../../../kernel/permissions'
+import { listActions } from '../../../../kernel/permissions'
+import type { EntryLimits, FieldRules } from '../../../entries/shared/index'
 import type { Paginated } from '../../../../kernel/common'
 import type { TeamMember } from '../../shared/auth'
-import type { BuiltInRole, CustomRole, WhyAnswer } from '../../shared/roles'
+import { roleGrants, roleView, type BuiltInRole, type CustomRole, type WhyAnswer } from '../../shared/roles'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'team.manage' })

@@ -1,5 +1,5 @@
-import { MODULE_PERMISSIONS } from '@shadestack/core/module-permissions'
-import { registerActions, registerCollectionActions, registerModulePermissions } from '@shadestack/core/permissions'
+import { MODULE_PERMISSIONS, registerCollectionActions } from '@shadestack/core/module-permissions'
+import { registerActions, registerModulePermissions } from '@shadestack/core/permissions'
 import type { Action } from '@shadestack/core/schema'
 import type { ClientPluginPermissions } from '~~/modules/shade-plugins'
 

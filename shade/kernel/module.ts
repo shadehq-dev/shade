@@ -68,6 +68,11 @@ export interface ModulePermissions<A extends string = string, S extends string =
   shared?: readonly NoInfer<A>[]
   /** Actions only a token of one kind holds, and no other principal (decision 0010 point 5): a build token's report. */
   tokenOnly?: Readonly<Partial<Record<NoInfer<A>, ApiTokenKind>>>
+  /**
+   * The names of the actions it registers as they come (`registerModuleActions`, `kernel/permissions.ts`), each in one
+   * of its namespaces: content's collections. A plugin's `uses` may name one before it is registered.
+   */
+  registers?: RegExp
 }
 
 /** A module's permissions (`ModulePermissions`), typed by its own action and step names. */

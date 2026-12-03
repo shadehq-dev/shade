@@ -335,12 +335,12 @@ export function pluginMigrationSources(plugins: readonly AnyPlugin[], options: P
 }
 
 /**
- * Names a plugin may not take besides the modules' own words (`reservedNames`): `collections`, the API's URL
- * prefixes, and the first word of every core table (`reserved-names.test.ts` holds this list to
- * `exports/tables-all.ts`), since a plugin's tables start with its own name.
+ * Names a plugin may not take besides the modules' own words (`reservedNames`): the API's URL prefixes, and the first
+ * word of every core table (`reserved-names.test.ts` holds this list to `exports/tables-all.ts`), since a plugin's
+ * tables start with its own name.
  */
 const RESERVED_WORDS: readonly string[] = [
-  'collections', 'account', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin',
+  'account', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin',
   // The account API's sign-in routes (decision 0010), beside the plugins' account routes under `/api/v1/account/<name>`.
   'session', 'sign-in', 'sign-up', 'sign-out', 'password-reset', 'delete', 'confirm', 'consent-receipt',
   // Organisations (decision 0009): core's tables and the account API's `/organisations` routes.

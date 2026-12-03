@@ -4,7 +4,9 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { Actor } from '../../../../kernel/actor.ts'
 import { pluginActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { dataTokenActions, forgetPluginGrants, setCustomRoles, setPluginGrants, type EntryLimit } from '../../../../kernel/permissions.ts'
+import { forgetPluginGrants, setPluginGrants, type EntryLimit } from '../../../../kernel/permissions.ts'
+import { dataTokenActions } from '../../../../features/entries/shared/permissions.ts'
+import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
   createEntry,

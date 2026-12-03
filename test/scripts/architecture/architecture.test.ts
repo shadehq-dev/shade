@@ -501,6 +501,15 @@ describe('the architecture checks', () => {
       ])
     })
 
+    it('finds an action of a namespace whose actions a module registers as they come named in the kernel (canary: \'collections.\')', () => {
+      const content = 'export const p = defineModulePermissions(\'content\', { namespaces: [\'content\', \'collections\'], actions: { \'content.read\': [] }, registers: COLLECTION_ACTION })'
+      const naming = { ...good, [MODULE_LIST]: `${modules.slice(0, -1)}, defineModule({ name: 'content', parts: ['entries'], always: true })]`, 'features/entries/shared/permissions.ts': content, 'kernel/permissions.ts': 'const verb = /x/.exec(\'collections.posts.read\')\nconst action = `collections.${slug}.delete`\nconst type: `collections.${string}` = name\nconst word = \'collections\'' }
+      expect(permissionFindings(...world(naming), {}, {})).toEqual([
+        'kernel/permissions.ts:1: names "collections.posts.read", an action of the module "content"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs',
+        'kernel/permissions.ts:2: names "collections.", an action of the module "content"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs'
+      ])
+    })
+
     it('finds a module checking an action of one it does not need, unless it is a shared gate or a listed pair, and lets the list only shrink', () => {
       const shares = 'export const p = defineModulePermissions(\'media\', { namespaces: [\'media\'], actions: { \'media.read\': [], \'media.upload\': [] }, shared: [\'media.read\', \'media.gone\'] })'
       const checking = {

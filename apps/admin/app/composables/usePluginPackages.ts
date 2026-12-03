@@ -1,5 +1,6 @@
 import type { CollectionConfig } from '@shadestack/core/collections'
-import { registerActions, registerCollectionActions } from '@shadestack/core/permissions'
+import { registerCollectionActions } from '@shadestack/core/module-permissions'
+import { registerActions } from '@shadestack/core/permissions'
 import type { Action, PluginPackageAdmin } from '@shadestack/core/schema'
 
 /**

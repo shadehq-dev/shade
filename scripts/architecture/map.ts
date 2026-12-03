@@ -178,7 +178,7 @@ export const RUNTIME_LIBRARY_TYPE_IMPORTS: readonly string[] = ['kernel/log-cont
  */
 export const KERNEL_NAMES_MODULE_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'team.roles.give': {
-    'kernel/permissions.ts': 'the `roles` condition of a grant (`TEAM_ROLES_GIVE`, `givableRolesOf`) and the helpers of the Roles screen, which go to the team with the rules of collections',
+    'kernel/permissions.ts': 'the `roles` condition of a grant (`TEAM_ROLES_GIVE`, `givableRolesOf`), one of the condition kinds the kernel keeps (decision 0010 point 2)',
     'kernel/plugins/team-roles.ts': 'the team roles of a plugin, a core part of the manifest, may give their own roles through it'
   },
   'content.read': {
