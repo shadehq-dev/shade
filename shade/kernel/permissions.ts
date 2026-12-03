@@ -308,6 +308,8 @@ export function registerModulePermissions(declarations: readonly ModulePermissio
 function applyModule(declaration: ModulePermissions): void {
   const { module, namespaces, actions, grants: roleGrants = {}, system = [], shared = [], steps: stepClasses = {}, tokenOnly: onlyFor = {} } = declaration
   if (!namespaces.length) throw new Error(`Module "${module}" declares no namespace`)
+  // `test()` with the g or y flag keeps its place between calls, so the same name would pass once and fail the next time.
+  if (declaration.registers && /[gy]/.test(declaration.registers.flags)) throw new Error(`Module "${module}" registers its actions by a pattern with the g or y flag`)
   const own = (action: string) => Object.hasOwn(actions, action)
   const granted = Object.values(roleGrants).flatMap(list => list ?? [])
   const strays = [...new Set([...granted, ...system, ...shared, ...Object.keys(onlyFor)])].filter(action => !own(action))
@@ -613,7 +615,8 @@ export function decide(actor: DecidingActor, action: string, target?: DecideTarg
 /**
  * The `entries` condition of the actor's grant of `action` (decision 0010 point 2, `conditionOf`): `own`, `group`, or
  * null for every entry. Content keeps it on a collection's update, delete and publish (`entryLimitOf`); a plugin
- * applies it to its own tables (the SDK's `conditionsOf`).
+ * applies it to its own tables (the SDK's `conditionsOf`). Read per action: for a collection this is right because a
+ * role's conditions are the same on each of the collection's grants (the role service's `checkGrants` refuses others).
  */
 export function entriesConditionOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, action: string): EntryLimit | null {
   return conditionOf(actor, action)?.entries ?? null

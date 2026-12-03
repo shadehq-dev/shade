@@ -3,7 +3,7 @@ import { ACTION_CLASSES, KERNEL_ACTIONS, type Action } from '../../kernel/action
 import { MODULE_PERMISSIONS, type CoreStep } from '../../exports/permissions.ts'
 import type { ModulePermissions } from '../../kernel/module.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, classesOf, conditionOf, customRoleOf, declaredNamespaces, decide, entriesConditionOf, givableRolesOf, isRegistered, listActions, listSteps, mayHold, registerActions, registerModuleActions, registerModulePermissions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, systemActions, unregisterActions } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, TOKEN_PRESETS, classesOf, conditionOf, customRoleOf, declaredNamespaces, decide, entriesConditionOf, givableRolesOf, isRegistered, listActions, listSteps, mayHold, registerActions, registerModuleActions, registerModulePermissions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, systemActions, unregisterActions } from '../../kernel/permissions.ts'
 import { collectionVerbClasses, dataTokenActions, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, registerCollectionActions } from '../../features/entries/shared/permissions.ts'
 import { roleGrants, roleView, setCustomRoles, isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, programActor, systemActor } from '../../kernel/actor.ts'
@@ -744,6 +744,18 @@ describe('actions a module registers as they come (decision 0010 point 4)', () =
     expect(systemActions()).not.toContain('collections.parts.read')
     registerModuleActions('content', { 'collections.parts.delete': { classes: ['never-ai'] } })
     expect(can(overMcp, 'collections.parts.delete' as Action)).toBe(false)
+  })
+
+  it('lifts never-ai over MCP alone: only the ai ceiling holds never-ai, and only the MCP token has the mcp surface', () => {
+    expect(Object.entries(CEILINGS).filter(([, classes]) => classes.includes('never-ai')).map(([holder]) => holder)).toEqual(['ai'])
+    expect(Object.entries(TOKEN_PRESETS).filter(([, preset]) => preset.surfaces.includes('mcp')).map(([kind]) => kind)).toEqual(['mcp'])
+  })
+
+  it('refuses a pattern with the g or y flag, which keeps its place between calls', () => {
+    for (const registers of [/^sticky\./g, /^sticky\./y]) {
+      const declaration: ModulePermissions = { module: 'sticky', namespaces: ['sticky'], actions: {}, registers }
+      expect(() => registerModulePermissions([declaration])).toThrow('Module "sticky" registers its actions by a pattern with the g or y flag')
+    }
   })
 
   it('refuses a module that declared nothing, a name its declaration does not register, and a lift of a class the action lacks', () => {

@@ -88,7 +88,8 @@ const NO_FIELD_RULES: Readonly<Record<string, FieldRule>> = Object.freeze({})
  * the `fields` condition of their role's grants on the collection (`conditionOf`); a field not listed follows the
  * collection's own permission. Only an editor with a custom role has any, and every token of theirs (read, data,
  * automation) the same, since a token acts within its owner's role. Admins, editors with the defaults, AI team members,
- * plugins, services and core's own work have none.
+ * plugins, services and core's own work have none. The first verb's rules stand for all: a role's conditions are the
+ * same on each of the collection's grants (the role service's `checkGrants` refuses others).
  */
 export function fieldRulesOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, collection: string): Readonly<Record<string, FieldRule>> {
   for (const verb of VERBS) {
@@ -102,7 +103,9 @@ export function fieldRulesOf(actor: Pick<Actor, 'role' | 'customRole'> | null | 
  * How far the actor's changes to the entries of `collection` reach (decision 0010 point 19): the `entries` condition of
  * their role's update, delete or publish grant on it (`conditionOf`), `group`, `own`, or null for every entry. Only an
  * editor with a custom role has a limit, and every token of theirs the same, since a token acts within its owner's
- * role. Admins, editors with the defaults, AI team members, plugins, services and core's own work have none.
+ * role. Admins, editors with the defaults, AI team members, plugins, services and core's own work have none. The first
+ * limited verb's limit stands for all: a role's conditions are the same on each of the collection's grants (the role
+ * service's `checkGrants` refuses others).
  */
 export function entryLimitOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, collection: string): EntryLimit | null {
   for (const verb of VERBS) {
