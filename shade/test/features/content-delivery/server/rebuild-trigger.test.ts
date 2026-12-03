@@ -146,7 +146,7 @@ describe('the rebuild trigger and the address index', () => {
     await test.db.delete(tables.publicPaths)
     const seen: string[][] = []
     setPluginSwitch(['entry-probe', 'site-builder'], ['entry-probe', 'site-builder'])
-    registerRebuildTarget('site-builder', async () => void seen.push((await publicAddresses(ctx, languagesOf(await readSiteSettings(test.db)))).map(address => address.path)))
+    registerRebuildTarget('site-builder', async () => void seen.push((await publicAddresses(ctx, languagesOf(await readSiteSettings(test)))).map(address => address.path)))
     const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, context: () => ctx, onError: (error) => {
       throw error
     } })

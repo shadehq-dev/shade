@@ -9,6 +9,7 @@ import { recordAudit } from '../../../features/audit/server/index.ts'
 import { isVatNumberOf, normalizeVatNumber } from '../shared/supply.ts'
 import { VatNumberCheckInput, type VatNumberCheck } from '../shared/settings.ts'
 import { taxSettings } from './tax.sql.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Checking a VAT number in VIES (decision 0002 point 21.6, decision 0002 point 25): the European Commission's register of
@@ -43,7 +44,7 @@ export async function setVatNumberCheck(ctx: ServiceContext, input: z.input<type
   await ctx.db.transaction(async (tx) => {
     const values = { vies, updatedAt: new Date(), updatedBy: teamMemberIdOf(ctx) }
     await tx.insert(taxSettings).values({ id: true, ...values }).onConflictDoUpdate({ target: taxSettings.id, set: values })
-    await recordAudit(tx, ctx, { action: 'tax.vies.update', targetType: 'tax-settings', targetId: 'vies', summary: vies ? 'VAT numbers are checked in VIES' : 'VAT numbers are no longer checked in VIES', meta: { vies } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'tax.vies.update', targetType: 'tax-settings', targetId: 'vies', summary: vies ? 'VAT numbers are checked in VIES' : 'VAT numbers are no longer checked in VIES', meta: { vies } })
   })
   return { vies }
 }

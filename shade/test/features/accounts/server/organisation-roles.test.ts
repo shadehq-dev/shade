@@ -84,9 +84,9 @@ describe('roles per organisation (decision 0009)', () => {
     expect(entry).toMatchObject({ targetType: 'account' })
 
     // Whom the plugin tells: who holds its role in that organisation, confirmed, while a member.
-    expect((await accountsHoldingRole(test.db, 'organisation-probe', 'client', acme)).map(one => one.email)).toEqual(['p@example.org'])
-    expect((await accountsHoldingRole(test.db, 'organisation-probe', 'editor', acme)).map(one => one.email)).toEqual(['m@example.org'])
-    await expect(accountsHoldingRole(test.db, 'organisation-probe', 'nobody', acme)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await accountsHoldingRole({ db: test.db }, 'organisation-probe', 'client', acme)).map(one => one.email)).toEqual(['p@example.org'])
+    expect((await accountsHoldingRole({ db: test.db }, 'organisation-probe', 'editor', acme)).map(one => one.email)).toEqual(['m@example.org'])
+    await expect(accountsHoldingRole({ db: test.db }, 'organisation-probe', 'nobody', acme)).rejects.toMatchObject({ code: 'NOT_FOUND' })
 
     // The team gives them too, but only to a member of that organisation.
     await expect(giveAccountRole(ctx(), outsider.id, { role: 'organisation-probe:client', scope: acme })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -115,7 +115,7 @@ describe('roles per organisation (decision 0009)', () => {
 
     await removeMember(site(), { account: client.id }, acme, client.id)
     expect(await accountRolesFor(test.db, client.id, 'organisation-probe')).toEqual([])
-    expect(await accountsHoldingRole(test.db, 'organisation-probe', 'client', acme)).toEqual([])
+    expect(await accountsHoldingRole({ db: test.db }, 'organisation-probe', 'client', acme)).toEqual([])
     expect(await listDocuments(site(), await asRoute(client))).toEqual([])
   })
 

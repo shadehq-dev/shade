@@ -1,4 +1,5 @@
 import { audited, line, pluginRefusalSurges, registerAlertRule } from '../../errors/server/index.ts'
+import { own } from './data.ts'
 
 // The alert rules about plugins (decision 0018; review foundation 9): read from the plugin manager's audit entries.
 
@@ -40,13 +41,13 @@ registerAlertRule({
     en: 'A plugin acting on its own was refused 10 or more actions within an hour: actions its consent did not give it.',
     nl: 'Een plugin die zelfstandig werkt kreeg binnen een uur 10 of meer acties geweigerd: acties die zijn toestemming hem niet gaf.'
   },
-  check: async (db, since, now) => {
-    const rows = await pluginRefusalSurges(db, since, now, PLUGIN_REFUSAL_SURGE)
+  check: own(async (db, since, now) => {
+    const rows = await pluginRefusalSurges({ db }, since, now, PLUGIN_REFUSAL_SURGE)
     if (!rows.length) return null
     return {
       count: rows.length,
       items: rows.map(row => line(`${row.count} refused actions this hour by the plugin ${row.plugin} acting as itself, the last one ${row.lastAction}`)),
       actorIds: []
     }
-  }
+  })
 })

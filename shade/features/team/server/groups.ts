@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
-import { stepCache, type ServiceContext } from '../../../kernel/context.ts'
+import { stepCache, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
@@ -9,6 +9,8 @@ import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { CreateTeamGroupInput, UpdateTeamGroupInput, type TeamGroup } from '../shared/groups.ts'
 import { teamGroupMembers, teamGroups } from './groups.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Team groups (decision 0010 point 19): named sets of team members, made by admins (`team.manage`) on the Team screen. A
@@ -23,8 +25,8 @@ const groupNotFound = () => notFound({ key: 'team.errors.groupNotFound' }, 'Grou
 const nameTaken = (name: string) => conflict({ key: 'team.errors.groupTaken', params: { name } }, `A group "${name}" already exists`)
 
 /** The ids of the groups a team member is in, A–Z by id. No permission check: for the entries' limits and new entries. */
-export async function groupIdsOf(db: DbOrTx, memberId: string): Promise<string[]> {
-  const rows = await db.select({ id: teamGroupMembers.groupId }).from(teamGroupMembers).where(eq(teamGroupMembers.memberId, memberId))
+export async function groupIdsOf(ctx: DataContext, memberId: string): Promise<string[]> {
+  const rows = await db(ctx).select({ id: teamGroupMembers.groupId }).from(teamGroupMembers).where(eq(teamGroupMembers.memberId, memberId))
   return rows.map(row => row.id).sort()
 }
 
@@ -35,7 +37,7 @@ const memberGroups = stepCache<string[]>()
  * changes in it; another request's change counts from the next request on.
  */
 export function memberGroupsOf(ctx: { db: DbOrTx }, memberId: string): Promise<string[]> {
-  return memberGroups.read(ctx, memberId, () => groupIdsOf(ctx.db, memberId))
+  return memberGroups.read(ctx, memberId, () => groupIdsOf(ctx, memberId))
 }
 
 /** Every group with its members, A–Z by name. Permission: `team.manage`. */
@@ -68,7 +70,7 @@ export async function createTeamGroup(ctx: ServiceContext, input: z.input<typeof
     const [row] = await tx.insert(teamGroups).values({ name }).onConflictDoNothing({ target: teamGroups.name }).returning()
     if (!row) throw nameTaken(name)
     if (members.length) await tx.insert(teamGroupMembers).values(members.map(memberId => ({ groupId: row.id, memberId })))
-    await recordAudit(tx, ctx, { action: 'groups.create', targetType: 'group', targetId: row.id, summary: `Created the group ${name}`, meta: { members } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'groups.create', targetType: 'group', targetId: row.id, summary: `Created the group ${name}`, meta: { members } })
     return toGroup(row, members)
   }).finally(() => memberGroups.forget(ctx))
 }
@@ -101,7 +103,7 @@ export async function updateTeamGroup(ctx: ServiceContext, id: string, input: z.
     const [row] = await tx.update(teamGroups).set({ name: name ?? before.name, updatedAt }).where(eq(teamGroups.id, key)).returning()
     if (removed.length) await tx.delete(teamGroupMembers).where(and(eq(teamGroupMembers.groupId, key), inArray(teamGroupMembers.memberId, removed)))
     if (added.length) await tx.insert(teamGroupMembers).values(added.map(memberId => ({ groupId: key, memberId })))
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'groups.update',
       targetType: 'group',
       targetId: key,
@@ -123,13 +125,13 @@ export async function deleteTeamGroup(ctx: ServiceContext, id: string): Promise<
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.delete(teamGroups).where(eq(teamGroups.id, key)).returning()
     if (!row) throw groupNotFound()
-    await recordAudit(tx, ctx, { action: 'groups.delete', targetType: 'group', targetId: key, summary: `Deleted the group ${row.name}` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'groups.delete', targetType: 'group', targetId: key, summary: `Deleted the group ${row.name}` })
   }).finally(() => memberGroups.forget(ctx))
 }
 
 /** The groups among `ids` that exist, for an entry's groups. No permission check: the caller has made it. */
-export async function existingGroupIds(db: DbOrTx, ids: readonly string[]): Promise<string[]> {
+export async function existingGroupIds(ctx: DataContext, ids: readonly string[]): Promise<string[]> {
   if (!ids.length) return []
-  const rows = await db.select({ id: teamGroups.id }).from(teamGroups).where(inArray(teamGroups.id, [...ids]))
+  const rows = await db(ctx).select({ id: teamGroups.id }).from(teamGroups).where(inArray(teamGroups.id, [...ids]))
   return rows.map(row => row.id).sort()
 }

@@ -5,6 +5,7 @@ import { getTableColumns, getTableName, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { notFound } from '../../../kernel/errors.ts'
 import { collectionTables as collectionTablesTable } from './collections.generated.sql.ts'
+import { own } from './data.ts'
 
 /*
  * How the generic entry service finds a collection's tables. The generated schema
@@ -117,10 +118,10 @@ export function childTable(side: Side, path: readonly string[]): PgTable {
 
 // Settings asks whether there is content before the default language may change (decision 0003): any entry of any
 // collection.
-registerContentCheck('entries', async (db) => {
+registerContentCheck('entries', own(async (db) => {
   for (const table of Object.values(collectionMainTables())) {
     const [row] = await db.select({ found: sql<number>`1` }).from(table).limit(1)
     if (row) return true
   }
   return false
-})
+}))

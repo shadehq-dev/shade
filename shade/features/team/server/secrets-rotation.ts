@@ -1,8 +1,9 @@
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { SealedCount } from '../../../kernel/vault.ts'
 import { teamAuthSecrets, type TeamAuthKeys } from './auth-common.ts'
 import { reencryptTwoFactorValue } from './auth-loader.ts'
 import { countTwoFactorValuesToReseal, replaceTwoFactorValues, twoFactorValuesToReseal } from './auth-store.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Two-factor secrets and backup codes while APP_SECRET is rotated (decision 0007 point 12). Better Auth encrypts them
@@ -16,8 +17,8 @@ import { countTwoFactorValuesToReseal, replaceTwoFactorValues, twoFactorValuesTo
 const currentPrefix = (keys: TeamAuthKeys) => `$ba$${teamAuthSecrets(keys).secrets[0]!.version}$`
 
 /** How many team members' two-factor rows are not yet encrypted with APP_SECRET. */
-export async function countOldTwoFactorSecrets(db: DbOrTx, keys: TeamAuthKeys): Promise<number> {
-  return countTwoFactorValuesToReseal(db, currentPrefix(keys))
+export async function countOldTwoFactorSecrets(ctx: DataContext, keys: TeamAuthKeys): Promise<number> {
+  return countTwoFactorValuesToReseal(db(ctx), currentPrefix(keys))
 }
 
 /**
@@ -26,11 +27,11 @@ export async function countOldTwoFactorSecrets(db: DbOrTx, keys: TeamAuthKeys): 
  * (its team member sets two-factor up again); one that changed meanwhile (set up again) is `skipped`, its new value
  * already the current key's.
  */
-export async function resealTwoFactorSecrets(db: DbOrTx, keys: TeamAuthKeys, batchSize: number): Promise<SealedCount> {
+export async function resealTwoFactorSecrets(ctx: DataContext, keys: TeamAuthKeys, batchSize: number): Promise<SealedCount> {
   const prefix = currentPrefix(keys)
   const count: SealedCount = { resealed: 0, unreadable: 0, skipped: 0 }
   for (let after = ''; ;) {
-    const rows = await twoFactorValuesToReseal(db, prefix, after, batchSize)
+    const rows = await twoFactorValuesToReseal(db(ctx), prefix, after, batchSize)
     for (const row of rows) {
       let secret: string, backupCodes: string
       try {
@@ -41,7 +42,7 @@ export async function resealTwoFactorSecrets(db: DbOrTx, keys: TeamAuthKeys, bat
         continue
       }
       // Only if it is still what was read: a member who set two-factor up again meanwhile has a current value.
-      if (await replaceTwoFactorValues(db, row, { secret, backupCodes })) count.resealed++
+      if (await replaceTwoFactorValues(db(ctx), row, { secret, backupCodes })) count.resealed++
       else count.skipped++
     }
     if (rows.length < batchSize) return count

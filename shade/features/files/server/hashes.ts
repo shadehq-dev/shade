@@ -1,6 +1,7 @@
 import { and, eq, or, sql } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { pluginFileData } from './files.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * A sample of the private files with the SHA-256 of what is stored (decision 0007 points 9.2 and 9.7): the backup writes it
@@ -23,12 +24,12 @@ const columns = {
 }
 
 /** Up to `limit` files, the same ones every time the files are the same (ordered by a hash of their names, not by age). No permission check: the backup engine's own read. */
-export async function sampleFileHashes(db: DbOrTx, limit: number): Promise<FileHash[]> {
-  return db.select(columns).from(pluginFileData).orderBy(sql`md5(${pluginFileData.plugin} || ':' || ${pluginFileData.key})`).limit(limit)
+export async function sampleFileHashes(ctx: DataContext, limit: number): Promise<FileHash[]> {
+  return db(ctx).select(columns).from(pluginFileData).orderBy(sql`md5(${pluginFileData.plugin} || ':' || ${pluginFileData.key})`).limit(limit)
 }
 
 /** The hashes of these files as the database holds them now; a file that is not there is left out. */
-export async function readFileHashes(db: DbOrTx, refs: readonly { plugin: string, key: string }[]): Promise<FileHash[]> {
+export async function readFileHashes(ctx: DataContext, refs: readonly { plugin: string, key: string }[]): Promise<FileHash[]> {
   if (!refs.length) return []
-  return db.select(columns).from(pluginFileData).where(or(...refs.map(ref => and(eq(pluginFileData.plugin, ref.plugin), eq(pluginFileData.key, ref.key)))))
+  return db(ctx).select(columns).from(pluginFileData).where(or(...refs.map(ref => and(eq(pluginFileData.plugin, ref.plugin), eq(pluginFileData.key, ref.key)))))
 }

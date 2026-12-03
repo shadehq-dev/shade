@@ -643,8 +643,8 @@ describe('team service', () => {
     }
     expect(await updateOwnProfile(as(bea), { name: 'Bea, plugin: none' })).toMatchObject({ name: 'Bea, plugin: none' })
     // A name chosen before this rule, or given to an actor some other way, is still only a name.
-    await test.db.transaction(tx => recordAudit(tx, { actor: { id: bea.id, role: 'editor', name: 'plugin:storefront' }, via: 'admin' }, { action: 'team.update', targetType: 'team-member', summary: 'Spoofed' }))
-    await test.db.transaction(tx => recordAudit(tx, { actor: pluginActor('storefront'), via: 'api' }, { action: 'team.update', targetType: 'team-member', summary: 'By the plugin' }))
+    await test.db.transaction(tx => recordAudit({ db: tx }, { actor: { id: bea.id, role: 'editor', name: 'plugin:storefront' }, via: 'admin' }, { action: 'team.update', targetType: 'team-member', summary: 'Spoofed' }))
+    await test.db.transaction(tx => recordAudit({ db: tx }, { actor: pluginActor('storefront'), via: 'api' }, { action: 'team.update', targetType: 'team-member', summary: 'By the plugin' }))
     const spoofed = (await listAudit(system(), { search: 'Spoofed' })).items
     const real = (await listAudit(system(), { search: 'By the plugin' })).items
     expect(spoofed).toMatchObject([{ actorId: bea.id, actorName: 'plugin:storefront', actorPlugin: null }])

@@ -13,6 +13,8 @@ import type { Contact } from '../shared/contacts.ts'
 import { ContactAddress, ContactListQuery, FindOrAddContactInput } from '../shared/contacts.ts'
 import { contacts } from './contacts.sql.ts'
 import './kept-data.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Contacts (decision 0002 point 24): one row per email address a plugin met, with or without an account. A plugin
@@ -25,10 +27,10 @@ import './kept-data.ts'
 type ContactRow = typeof contacts.$inferSelect
 
 // What email writes to a contact in: the language they last used (decision 0002 point 24).
-setContactLanguages(async (db, emails) => new Map(emails.length
+setContactLanguages(own(async (db, emails) => new Map(emails.length
   ? (await db.select({ email: contacts.email, language: contacts.language }).from(contacts).where(inArray(contacts.email, [...emails])))
       .flatMap(row => (row.language ? [[row.email.toLowerCase(), row.language] as const] : []))
-  : []))
+  : [])))
 
 const toContact = (row: ContactRow): Contact => ({
   id: row.id,
@@ -61,31 +63,31 @@ export async function findOrAddContact(ctx: Pick<ServiceContext, 'db'>, input: z
  * The ids of the contacts of these addresses (normalised), each added when there is none: `findOrAddContact` for many at
  * once (a list's import), in one statement. Answers by address; no language is set or changed.
  */
-export async function findOrAddContacts(db: DbOrTx, emails: readonly string[]): Promise<Map<string, string>> {
+export async function findOrAddContacts(ctx: DataContext, emails: readonly string[]): Promise<Map<string, string>> {
   const wanted = [...new Set(emails.map(email => ContactAddress.parse(email)))]
   if (!wanted.length) return new Map()
-  const rows = await db.insert(contacts).values(wanted.map(email => ({ email })))
+  const rows = await db(ctx).insert(contacts).values(wanted.map(email => ({ email })))
     .onConflictDoUpdate({ target: contacts.email, set: { updatedAt: new Date() } })
     .returning({ id: contacts.id, email: contacts.email })
   return new Map(rows.map(row => [row.email, row.id]))
 }
 
 /** The id of the contact of an address, or null when there is none (nothing is added). */
-export async function contactIdOf(db: DbOrTx, email: string): Promise<string | null> {
+export async function contactIdOf(ctx: DataContext, email: string): Promise<string | null> {
   const parsed = ContactAddress.safeParse(email)
   if (!parsed.success) return null
-  const [row] = await db.select({ id: contacts.id }).from(contacts).where(eq(contacts.email, parsed.data))
+  const [row] = await db(ctx).select({ id: contacts.id }).from(contacts).where(eq(contacts.email, parsed.data))
   return row?.id ?? null
 }
 
 /** The ids of the contacts of these addresses that exist, by address (nothing is added). */
-export async function contactIdsByEmail(db: DbOrTx, emails: readonly string[]): Promise<Map<string, string>> {
+export async function contactIdsByEmail(ctx: DataContext, emails: readonly string[]): Promise<Map<string, string>> {
   const wanted = [...new Set(emails.flatMap((email) => {
     const parsed = ContactAddress.safeParse(email)
     return parsed.success ? [parsed.data] : []
   }))]
   if (!wanted.length) return new Map()
-  const rows = await db.select({ id: contacts.id, email: contacts.email }).from(contacts).where(inArray(contacts.email, wanted))
+  const rows = await db(ctx).select({ id: contacts.id, email: contacts.email }).from(contacts).where(inArray(contacts.email, wanted))
   return new Map(rows.map(row => [row.email, row.id]))
 }
 
@@ -102,8 +104,8 @@ export function contactEmail(column: PgColumn): SQL<string> {
  * read the address of many rows: one pass instead of `contactEmail`'s look-up per row. One row per contact (the id is
  * unique), so joining it never repeats a row.
  */
-export function contactAddresses(db: DbOrTx) {
-  return db.select({ id: contacts.id, address: contacts.email }).from(contacts).as('contact_addresses')
+export function contactAddresses(ctx: DataContext) {
+  return db(ctx).select({ id: contacts.id, address: contacts.email }).from(contacts).as('contact_addresses')
 }
 
 /**
@@ -142,7 +144,7 @@ export async function confirmAccountContact(db: DbOrTx, account: { id: string, e
     })
 }
 
-onAccountSignIn(confirmAccountContact)
+onAccountSignIn(own(confirmAccountContact))
 
 /** Contacts, newest first; search by part of the address. Permission `private.read` (the People screen). */
 export async function listContacts(ctx: ServiceContext, query: z.input<typeof ContactListQuery>): Promise<Paginated<Contact>> {

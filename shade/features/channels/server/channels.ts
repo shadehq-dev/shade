@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { afterCommit, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { claimDelivery, deliveryPage, giveUpDelivery, settleDelivery, settleTry, shownStatus } from '../../../kernel/deliveries.ts'
 import { assertUnchangedSince, conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -148,7 +148,7 @@ export async function createChannel(ctx: ServiceContext, input: z.input<typeof C
   const id = await ctx.db.transaction(async (tx) => {
     const [row] = await tx.insert(channels).values({ name: parsed.name, transport: parsed.transport, target, kinds, secretSealed: ctx.vault!.seal(secret), enabled: parsed.enabled ?? true, createdBy: ctx.actor?.id ?? null })
       .returning({ id: channels.id })
-    await recordAudit(tx, ctx, { action: 'channels.create', targetType: 'channel', targetId: row!.id, summary: `Added the ${parsed.transport} channel ${parsed.name}`, meta: auditMeta(parsed.transport, target, kinds) })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'channels.create', targetType: 'channel', targetId: row!.id, summary: `Added the ${parsed.transport} channel ${parsed.name}`, meta: auditMeta(parsed.transport, target, kinds) })
     return row!.id
   })
   return { channel: (await channelsOf(ctx.db, [id]))[0]!, secret: parsed.transport === 'webhook' ? secret : null }
@@ -184,7 +184,7 @@ export async function updateChannel(ctx: ServiceContext, id: string, input: z.in
     if (parsed.transport === 'webhook') target = { url: parsed.url }
     const enabled = parsed.enabled ?? row.enabled
     await tx.update(channels).set({ name: parsed.name, kinds, target, secretSealed, enabled, updatedAt: new Date() }).where(eq(channels.id, row.id))
-    await recordAudit(tx, ctx, { action: 'channels.update', targetType: 'channel', targetId: row.id, summary: `Changed the channel ${parsed.name}`, meta: { ...auditMeta(row.transport, target, kinds), enabled } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'channels.update', targetType: 'channel', targetId: row.id, summary: `Changed the channel ${parsed.name}`, meta: { ...auditMeta(row.transport, target, kinds), enabled } })
   })
   return (await channelsOf(ctx.db, [known]))[0]!
 }
@@ -195,7 +195,7 @@ export async function deleteChannel(ctx: ServiceContext, id: string): Promise<vo
   const row = await channelRow(ctx.db, id)
   await ctx.db.transaction(async (tx) => {
     await tx.delete(channels).where(eq(channels.id, row.id))
-    await recordAudit(tx, ctx, { action: 'channels.delete', targetType: 'channel', targetId: row.id, summary: `Removed the channel ${row.name} and its delivery log`, meta: { transport: row.transport } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'channels.delete', targetType: 'channel', targetId: row.id, summary: `Removed the channel ${row.name} and its delivery log`, meta: { transport: row.transport } })
   })
 }
 
@@ -228,7 +228,7 @@ export async function sendTestMessage(ctx: ServiceContext, id: string): Promise<
   }
   const [deliveryId] = await inTransaction(ctx, async (inTx) => {
     const ids = await queueDeliveries(inTx, [row.id], 'core', TEST_KIND, parsed)
-    await recordAudit(inTx.db, ctx, { action: 'channels.test', targetType: 'channel', targetId: row.id, summary: `Sent a test message to the channel ${row.name}` })
+    await recordAudit(inTx, ctx, { action: 'channels.test', targetType: 'channel', targetId: row.id, summary: `Sent a test message to the channel ${row.name}` })
     return ids
   })
   const [delivery] = await ctx.db.select().from(channelDeliveries).where(eq(channelDeliveries.id, deliveryId!))
@@ -290,7 +290,7 @@ export async function resendChannelDelivery(ctx: ServiceContext, channelId: stri
       .where(and(eq(channelDeliveries.id, delivery.id), eq(channelDeliveries.status, 'failed'))).returning()
     if (!queued) throw conflict(delivery.status === 'delivered' ? 'This message was delivered already' : 'This message is still being sent')
     await enqueue(tx, channelQueue, { deliveryId: queued.id })
-    await recordAudit(tx, ctx, { action: 'channels.resend', targetType: 'channel', targetId: channel.id, summary: `Sent a ${queued.kind} message to the channel ${channel.name} again`, meta: { delivery: queued.id, kind: queued.kind } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'channels.resend', targetType: 'channel', targetId: channel.id, summary: `Sent a ${queued.kind} message to the channel ${channel.name} again`, meta: { delivery: queued.id, kind: queued.kind } })
     return queued
   })
   announceJobs(ctx)

@@ -9,16 +9,16 @@ describe('references (decision 0003)', () => {
   it('gathers every answer, and a name registered again replaces its answer', async () => {
     registerMediaUsers('test-a', async (_db, id) => id === 'm1' ? [user('posts', 'p1')] : [])
     registerMediaUsers('test-b', async () => [user('team', 't1')])
-    expect(await findMediaUsers(db, 'm1')).toEqual(expect.arrayContaining([user('posts', 'p1'), user('team', 't1')]))
+    expect(await findMediaUsers({ db }, 'm1')).toEqual(expect.arrayContaining([user('posts', 'p1'), user('team', 't1')]))
     registerMediaUsers('test-b', async () => [])
-    expect(await findMediaUsers(db, 'm2')).not.toContainEqual(user('team', 't1'))
+    expect(await findMediaUsers({ db }, 'm2')).not.toContainEqual(user('team', 't1'))
   })
 
   it('finds content when any check does', async () => {
     registerContentCheck('test-empty', async () => false)
-    const before = await hasContent(db)
+    const before = await hasContent({ db })
     registerContentCheck('test-full', async () => true)
-    expect(await hasContent(db)).toBe(true)
+    expect(await hasContent({ db })).toBe(true)
     registerContentCheck('test-full', async () => before)
   })
 

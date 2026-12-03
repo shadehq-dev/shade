@@ -497,12 +497,12 @@ describe('uploaded plugins', () => {
     const bridge = { db: test.db, vault } as never
     await expect(sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The weather plugin is switched off' })
     await expect(sandboxCall(bridge, 'weather', 'settings.get')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await allowedHostsOf(test.db, 'weather')).toEqual([])
+    expect(await allowedHostsOf({ db: test.db }, 'weather')).toEqual([])
     const [refused] = await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'weather'))
     expect(refused).toMatchObject({ lastAction: 'plugin.off' })
     await switchOn()
     expect(await sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).toBeNull()
-    expect(await allowedHostsOf(test.db, 'weather')).toEqual(['api.open-meteo.com'])
+    expect(await allowedHostsOf({ db: test.db }, 'weather')).toEqual(['api.open-meteo.com'])
   })
 
   it('refuses the name of a server package installed or waiting for approval, though it runs only after a restart', async () => {

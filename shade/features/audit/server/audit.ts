@@ -1,4 +1,3 @@
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { AuditAction, AuditQuery, type AuditEntry } from '../shared/audit.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, gte, ilike, lt, type SQL } from 'drizzle-orm'
@@ -11,6 +10,8 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { likePattern, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { auditLog } from './audit.sql.ts'
 import { SYSTEM_ACTOR_ID, teamMemberIdOf } from '../../../kernel/actor.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { db } from './data.ts'
 
 /**
  * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by
@@ -32,29 +33,30 @@ export interface AuditInput {
 }
 
 /**
- * Appends one entry to the audit log, in the transaction (`tx`) of the change it records, so the entry exists exactly
- * when the change committed. Outside a transaction it is refused, as `emitEvent` is: open one with `inTransaction`
+ * Appends one entry by `by` to the audit log, in the transaction (`ctx.db`, or `{ db: tx }`) of the change it records, so
+ * the entry exists exactly when the change committed. Outside a transaction it is refused, as `emitEvent` is: open one with `inTransaction`
  * (or `db.transaction`) around the change and its entry, also for a read or an export that only records an entry.
  */
 export async function recordAudit(
-  tx: DbOrTx,
-  ctx: Pick<ServiceContext, 'actor' | 'via'>,
+  ctx: DataContext,
+  by: Pick<ServiceContext, 'actor' | 'via'>,
   entry: AuditInput
 ): Promise<void> {
+  const tx = db(ctx)
   if (!(tx instanceof PgTransaction)) throw new Error(`The audit entry "${entry.action}" is recorded outside a transaction: record it in the transaction of the change it is about`)
   // A malformed action is a bug in the caller: fail loudly instead of writing an entry no filter finds.
   if (!AuditAction.safeParse(entry.action).success) throw new Error(`Invalid audit action "${entry.action}"`)
   await tx.insert(auditLog).values({
-    actorId: teamMemberIdOf(ctx),
-    actorName: ctx.actor?.name ?? null,
+    actorId: teamMemberIdOf(by),
+    actorName: by.actor?.name ?? null,
     // Told apart by the actor's role, not its name: anyone could be called `plugin:commerce` (decision 0011).
-    actorPlugin: ctx.actor?.role === 'plugin' ? ctx.actor.plugin ?? null : null,
+    actorPlugin: by.actor?.role === 'plugin' ? by.actor.plugin ?? null : null,
     action: entry.action,
     targetType: entry.targetType,
     targetId: entry.targetId ?? null,
     summary: entry.summary,
     meta: entry.meta ?? null,
-    via: ctx.via
+    via: by.via
   })
 }
 
@@ -75,8 +77,8 @@ setModuleSwitchAudit(recordAudit)
  *   queued target by target).
  * Never for a change SHADE writes in one transaction: that one's entry goes in it.
  */
-export async function recordAuditAlone(db: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'via'>, entry: AuditInput): Promise<void> {
-  await db.transaction(tx => recordAudit(tx, ctx, entry))
+export async function recordAuditAlone(ctx: DataContext, by: Pick<ServiceContext, 'actor' | 'via'>, entry: AuditInput): Promise<void> {
+  await db(ctx).transaction(tx => recordAudit({ db: tx }, by, entry))
 }
 
 /**

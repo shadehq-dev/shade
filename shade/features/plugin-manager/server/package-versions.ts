@@ -16,6 +16,7 @@ import { pluginCapabilities } from './capabilities.sql.ts'
 import { approvalsForTrust, checkConsent, checkedPackage, detailOf, keepReplaced, listInstalledPackages, requirementsOf, summaryOf } from './packages.ts'
 import { pluginPackages, pluginPreviousPackages, pluginStagedPackages } from './packages.sql.ts'
 import type { TrustedPluginKey } from './signatures.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * A plugin's other versions (decision 0004 point 6, batch UP2): one staged for a later SHADE, switched in at that SHADE's
@@ -230,7 +231,7 @@ export async function switchToKeptPackage(ctx: ServiceContext, name: string, inp
         await tx.insert(pluginCapabilities).values(kept.capabilities.map(state => ({ plugin: name, capability: state.capability, state: state.state, reason: state.reason, params: state.params, agreedBy: state.agreedBy, agreedAt: new Date(state.agreedAt) })))
       }
     }
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.switch-version',
       targetType: 'plugin',
       targetId: name,

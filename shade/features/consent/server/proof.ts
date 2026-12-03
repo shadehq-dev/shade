@@ -12,6 +12,8 @@ import { registerRetention } from '../../retention/server/index.ts'
 import { sortedKeys } from './sorted.ts'
 import { ConsentReceiptInput, type ConsentConfigurationView, type ConsentReceiptView } from '../shared/consent.ts'
 import { consentConfigurations, consentReceipts, type LoggedConsentCategory } from './consent.sql.ts'
+import { own } from './data.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Proof of consent (decision 0017 point 6, batch B3d):
@@ -104,7 +106,7 @@ export async function eraseConsentReceipts(ctx: ServiceContext, receiptId: strin
   return ctx.db.transaction(async (tx) => {
     const deleted = (await tx.delete(consentReceipts).where(eq(consentReceipts.receiptId, id)).returning({ id: consentReceipts.id })).length
     if (!deleted) throw notFound({ key: 'privacy.receipts.errors.notFound' }, 'No consent receipts with that id')
-    await recordAudit(tx, ctx, { action: 'privacy.erase', targetType: 'consent-receipt', summary: `Deleted ${deleted} consent receipt${deleted === 1 ? '' : 's'} on the visitor's request`, meta: { deleted: { 'consent-receipts': deleted } } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'privacy.erase', targetType: 'consent-receipt', summary: `Deleted ${deleted} consent receipt${deleted === 1 ? '' : 's'} on the visitor's request`, meta: { deleted: { 'consent-receipts': deleted } } })
     return deleted
   })
 }
@@ -113,8 +115,8 @@ export async function eraseConsentReceipts(ctx: ServiceContext, receiptId: strin
 registerAccountData({
   key: 'consent-receipts',
   label: 'privacy.kinds.consentReceipts',
-  find: async (db, accountIds) => (await db.select().from(consentReceipts).where(inArray(consentReceipts.accountId, [...accountIds])).orderBy(consentReceipts.createdAt)).map(viewOf),
-  erase: async (db, accountIds) => (await db.delete(consentReceipts).where(inArray(consentReceipts.accountId, [...accountIds])).returning({ id: consentReceipts.id })).length
+  find: own(async (db, accountIds) => (await db.select().from(consentReceipts).where(inArray(consentReceipts.accountId, [...accountIds])).orderBy(consentReceipts.createdAt)).map(viewOf)),
+  erase: own(async (db, accountIds) => (await db.delete(consentReceipts).where(inArray(consentReceipts.accountId, [...accountIds])).returning({ id: consentReceipts.id })).length)
 })
 
 registerRetention({
@@ -124,5 +126,5 @@ registerRetention({
   defaultDays: RECEIPT_DAYS,
   minDays: RECEIPT_DAYS,
   fixed: true,
-  purge: async (db, before) => (await db.delete(consentReceipts).where(lt(consentReceipts.createdAt, before)).returning({ id: consentReceipts.id })).length
+  purge: own(async (db, before) => (await db.delete(consentReceipts).where(lt(consentReceipts.createdAt, before)).returning({ id: consentReceipts.id })).length)
 })

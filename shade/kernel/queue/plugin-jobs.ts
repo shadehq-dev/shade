@@ -1,5 +1,6 @@
 import { and, count, eq, gte, isNull, like } from 'drizzle-orm'
 import { registerPluginOwnedData } from '../plugins/owned-data.ts'
+import { kernelData } from '../data/module-data.ts'
 import { afterCommit, asPlugin, pluginOfContext, type ServiceContext } from '../context.ts'
 import type { DbOrTx } from '../db/index.ts'
 import { forbidden, notFound } from '../errors.ts'
@@ -140,9 +141,9 @@ export async function cancelPluginJob(ctx: ServiceContext, name: string, key: st
 // they would count against the instance's queued-jobs limit for good. Its finished ones stay for their retention period.
 registerPluginOwnedData({
   key: 'jobs',
-  forget: async (tx, plugin) => ({
+  forget: kernelData.own(async (tx, plugin) => ({
     queuedJobs: (await tx.delete(queueOutbox).where(and(like(queueOutbox.queue, `${pluginJobQueue(plugin, '')}%`), isNull(queueOutbox.finishedAt))).returning({ id: queueOutbox.id })).length
-  })
+  }))
 })
 
 /** How many of a plugin's jobs gave up since `since`: its health card (decision 0013 point 19). */

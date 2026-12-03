@@ -141,6 +141,6 @@ export async function emit(ctx: ServiceContext, name: string, subject: EventSubj
   // Its deliveries count toward the instance's queued-jobs limit (decision 0014 point 8, decision 0004 point 15): a
   // plugin's event that would queue one more is refused, as its own jobs are; core's own work goes on.
   const deliveries = subscribersOf(full).filter(subscriber => subscriber.delivery === 'durable').length
-  if (deliveries) await assertRoom(ctx.db, 'queued-jobs', deliveries)
+  if (deliveries) await assertRoom(ctx, 'queued-jobs', deliveries)
   return emitEvent(ctx, full, subject, data)
 }

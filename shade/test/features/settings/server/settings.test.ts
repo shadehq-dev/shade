@@ -102,44 +102,44 @@ describe('site settings', () => {
     it('reads the row once in a request, however many services ask, and every time outside one', async () => {
       await updateSettings(context(), { siteName: 'Acme' })
       expect(await reads(() => withSettingsRead(async () => {
-        expect((await readSiteSettings(test.db)).siteName).toBe('Acme')
-        expect((await readLanguages(test.db)).default).toBe(DEFAULT_SETTINGS.languages.default)
-        await readSiteSettings(test.db)
+        expect((await readSiteSettings(test)).siteName).toBe('Acme')
+        expect((await readLanguages(test)).default).toBe(DEFAULT_SETTINGS.languages.default)
+        await readSiteSettings(test)
       }))).toBe(1)
       expect(await reads(async () => {
-        await readSiteSettings(test.db)
-        await readSiteSettings(test.db)
+        await readSiteSettings(test)
+        await readSiteSettings(test)
       })).toBe(2)
     })
 
     it('reads again in a transaction, and after a change in the same request', async () => {
       await withSettingsRead(async () => {
-        expect((await readSiteSettings(test.db)).siteName).toBe(DEFAULT_SETTINGS.siteName)
-        expect(await reads(() => test.db.transaction(tx => readSiteSettings(tx)))).toBe(1)
+        expect((await readSiteSettings(test)).siteName).toBe(DEFAULT_SETTINGS.siteName)
+        expect(await reads(() => test.db.transaction(tx => readSiteSettings({ db: tx })))).toBe(1)
         await updateSettings(context(), { siteName: 'Acme' })
-        expect((await readSiteSettings(test.db)).siteName).toBe('Acme')
+        expect((await readSiteSettings(test)).siteName).toBe('Acme')
       })
     })
 
     it('shares the read with a read-only transaction (the request’s, a plugin’s read model)', async () => {
       await withSettingsRead(async () => {
-        await readSiteSettings(test.db)
+        await readSiteSettings(test)
         const reader = scopedDb(test.db, { owner: 'plugin:shop', tenant: MAIN_TENANT })
         expect(await reads(() => reader.transaction(async (tx) => {
-          await readSiteSettings(Object.create(tx) as typeof tx)
+          await readSiteSettings({ db: Object.create(tx) as typeof tx })
         }, { accessMode: 'read only' }))).toBe(0)
         // A read-write one reads the row itself.
-        expect(await reads(() => reader.transaction(tx => readSiteSettings(tx)))).toBe(1)
+        expect(await reads(() => reader.transaction(tx => readSiteSettings({ db: tx })))).toBe(1)
       })
     })
 
     it('sees a change made by another request in the next one', async () => {
       await withSettingsRead(async () => {
-        expect((await readSiteSettings(test.db)).siteName).toBe(DEFAULT_SETTINGS.siteName)
+        expect((await readSiteSettings(test)).siteName).toBe(DEFAULT_SETTINGS.siteName)
       })
       await withSettingsRead(() => updateSettings(context(), { siteName: 'Acme' }))
       await withSettingsRead(async () => {
-        expect((await readSiteSettings(test.db)).siteName).toBe('Acme')
+        expect((await readSiteSettings(test)).siteName).toBe('Acme')
       })
     })
   })

@@ -38,7 +38,7 @@ export async function retryOutsideService(ctx: ServiceContext, input: RetryOutsi
   const { key } = parseInput(RetryOutsideServiceInput, input)
   const breaker = (await listBreakers()).find(found => found.key === key)
   if (!breaker || !await resetBreaker(key)) throw notFound({ key: 'health.outsideServices.errors.notOpen' }, 'SHADE is calling that service again already')
-  await recordAuditAlone(ctx.db, ctx, {
+  await recordAuditAlone(ctx, ctx, {
     action: 'breakers.reset',
     targetType: 'breaker',
     targetId: key,

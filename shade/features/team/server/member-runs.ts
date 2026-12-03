@@ -7,6 +7,7 @@ import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { actorOf } from './actor.ts'
 import { teamMembersOf } from './directory.ts'
 import { teamMemberRuns } from './member-runs.sql.ts'
+import { own } from './data.ts'
 
 /*
  * Work a team member starts in a trusted plugin and the plugin finishes later as them (decision 0010 point 11), such as
@@ -49,7 +50,7 @@ export async function actAsTeamMember<C extends ServiceContext>(ctx: C, runId: s
   const id = normalizeUuid(runId)
   const [run] = id ? await ctx.db.select().from(teamMemberRuns).where(and(eq(teamMemberRuns.id, id), eq(teamMemberRuns.plugin, plugin))) : []
   if (!run) throw forbidden({ key: 'team.errors.memberRunNotFound' }, 'No team member started this work in this plugin')
-  const member = (await teamMembersOf(ctx.db, [run.memberId])).get(run.memberId)
+  const member = (await teamMembersOf(ctx, [run.memberId])).get(run.memberId)
   if (!member?.active) throw forbidden({ key: 'team.errors.memberRunInactive' }, 'The team member who started this work is no longer active')
   return actingAs(ctx, actorOf(member), 'admin')
 }
@@ -64,5 +65,5 @@ export async function endMemberRun(ctx: ServiceContext, runId: string): Promise<
 // A plugin's runs go when it is uninstalled: whatever work they were for is gone with its tables.
 registerPluginOwnedData({
   key: 'member-runs',
-  forget: async (tx, plugin) => ({ memberRuns: (await tx.delete(teamMemberRuns).where(eq(teamMemberRuns.plugin, plugin)).returning({ id: teamMemberRuns.id })).length })
+  forget: own(async (tx, plugin) => ({ memberRuns: (await tx.delete(teamMemberRuns).where(eq(teamMemberRuns.plugin, plugin)).returning({ id: teamMemberRuns.id })).length }))
 })

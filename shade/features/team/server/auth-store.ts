@@ -3,6 +3,8 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { hashPassword } from '../../../kernel/passwords.ts'
 import { teamCredentials, teamLinks, teamPasskeys, teamSessions, teamTwoFactors, teamLogins, teamVerifications } from './team.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Better Auth's tables for the team, as SHADE's own code reads and writes them (decision 0009): auth.ts lets Better Auth
@@ -92,10 +94,10 @@ export async function withTwoFactor(db: DbOrTx, memberIds: readonly string[]): P
 }
 
 /** The second factors a team member has set up: two-factor confirmed in an app, and passkeys. */
-export async function secondFactorsOf(db: DbOrTx, memberId: string): Promise<{ twoFactor: boolean, passkey: boolean }> {
-  const twoFactorOn = (await withTwoFactor(db, [memberId])).has(memberId)
-  const [app] = await db.select({ id: teamTwoFactors.id }).from(teamTwoFactors).where(and(eq(teamTwoFactors.memberId, memberId), eq(teamTwoFactors.verified, true))).limit(1)
-  const [key] = await db.select({ id: teamPasskeys.id }).from(teamPasskeys).where(eq(teamPasskeys.memberId, memberId)).limit(1)
+export async function secondFactorsOf(ctx: DataContext, memberId: string): Promise<{ twoFactor: boolean, passkey: boolean }> {
+  const twoFactorOn = (await withTwoFactor(db(ctx), [memberId])).has(memberId)
+  const [app] = await db(ctx).select({ id: teamTwoFactors.id }).from(teamTwoFactors).where(and(eq(teamTwoFactors.memberId, memberId), eq(teamTwoFactors.verified, true))).limit(1)
+  const [key] = await db(ctx).select({ id: teamPasskeys.id }).from(teamPasskeys).where(eq(teamPasskeys.memberId, memberId)).limit(1)
   return { twoFactor: twoFactorOn && !!app, passkey: !!key }
 }
 

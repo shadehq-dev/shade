@@ -156,9 +156,9 @@ describe('the Trash screen and its period (decision 0008 point 14)', () => {
       images.push(image)
     }
     const later = new Date(Date.now() + DAY_MS)
-    expect(await purgeExpiredMedia(test.db, later, 2)).toBe(2)
+    expect(await purgeExpiredMedia(test, later, 2)).toBe(2)
     expect((await test.db.select({ id: tables.media.id }).from(tables.media)).map(row => row.id)).toEqual([images[2]!.id])
-    expect(await purgeExpiredMedia(test.db, later, 2)).toBe(1)
+    expect(await purgeExpiredMedia(test, later, 2)).toBe(1)
     expect(await test.db.select().from(tables.media)).toEqual([])
   })
 })

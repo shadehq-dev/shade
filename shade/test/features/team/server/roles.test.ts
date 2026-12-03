@@ -372,7 +372,7 @@ describe('plugin roles', () => {
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
     await loadPlugins([], { db: unusedDb, migrate: false })
-    expect(await test.db.transaction(tx => removePluginRoles(tx, admin(), 'my-shop'))).toEqual({ roles: 2, deactivated: 1 })
+    expect(await test.db.transaction(tx => removePluginRoles({ db: tx }, admin(), 'my-shop'))).toEqual({ roles: 2, deactivated: 1 })
     expect(await listCustomRoles(admin())).toEqual([])
     const rows = await test.db.select().from(tables.teamMembers)
     expect(rows.find(row => row.id === mia.id)).toMatchObject({ active: false, customRole: null, role: 'editor', needsRole: true })
@@ -387,7 +387,7 @@ describe('plugin roles', () => {
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
     await loadPlugins([], { db: unusedDb, migrate: false })
-    await test.db.transaction(tx => removePluginRoles(tx, admin(), 'my-shop'))
+    await test.db.transaction(tx => removePluginRoles({ db: tx }, admin(), 'my-shop'))
     expect((await listTeamMembers(admin(), { role: 'editor' })).items.find(item => item.id === mia.id)).toMatchObject({ active: false, needsRole: true })
     // Without a role she would fall back to the editor defaults: refused, also with the role alone.
     await expect(updateTeamMember(admin(), mia.id, { active: true })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'customRole', key: 'team.errors.needsRole' }] })

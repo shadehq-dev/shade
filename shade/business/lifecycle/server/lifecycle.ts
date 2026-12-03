@@ -68,7 +68,7 @@ export function defineLifecycle<S extends string, T extends LifecycleTable>(tabl
       const values = { ...options.set, status: to } as T['$inferInsert']
       const [row] = await ctx.db.update(table).set(values).where(and(where, inArray(table.status, sources))).returning() as T['$inferSelect'][]
       if (!row) return null
-      if (options.audit) await recordAudit(ctx.db, ctx, typeof options.audit === 'function' ? options.audit(row) : options.audit)
+      if (options.audit) await recordAudit(ctx, ctx, typeof options.audit === 'function' ? options.audit(row) : options.audit)
       if (options.event) {
         const event = await options.event(row)
         await emit(ctx, event.name, event.subject, event.data)

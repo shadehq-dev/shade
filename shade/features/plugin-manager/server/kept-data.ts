@@ -3,6 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { pluginBackups } from './plugins.sql.ts'
+import { own } from './data.ts'
 
 /*
  * What the plugin manager keeps about people, and for how long (decision 0017): the backups of uninstalled
@@ -28,5 +29,5 @@ registerRetention({
   help: 'retention.kinds.pluginBackupsHelp',
   defaultDays: 90,
   minDays: 7,
-  purge: async (db, before) => (await db.delete(pluginBackups).where(lt(pluginBackups.createdAt, before)).returning({ id: pluginBackups.id })).length
+  purge: own(async (db, before) => (await db.delete(pluginBackups).where(lt(pluginBackups.createdAt, before)).returning({ id: pluginBackups.id })).length)
 })

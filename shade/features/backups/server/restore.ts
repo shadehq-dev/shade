@@ -8,6 +8,8 @@ import { BACKUP_ID, BackupManifest } from '../shared/backups.ts'
 import { countTables, type BackupTarget } from './backup.ts'
 import { decryptStream } from './crypto.ts'
 import { backupTime } from './keep.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Reading backups back (decision 0007 points 9.6 and 9.7): listing what a target holds, opening a manifest, checking a
@@ -175,17 +177,17 @@ async function schemasOf(db: DbOrTx): Promise<string[]> {
 }
 
 /** Whether a database holds no table, view or sequence of its own: what a restore, and a rehearsal's scratch database, must find. */
-export async function isDatabaseEmpty(db: DbOrTx): Promise<boolean> {
-  const [row] = await db.execute<{ count: string }>(sql`
+export async function isDatabaseEmpty(ctx: DataContext): Promise<boolean> {
+  const [row] = await db(ctx).execute<{ count: string }>(sql`
     select count(*)::text as count from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\_%' and c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')`)
   return Number(row!.count) === 0
 }
 
 /** Empties a database: every schema of its own dropped, then an empty `public` again. Only for a scratch database or a replace the operator confirmed. */
-export async function emptyDatabase(db: DbOrTx): Promise<void> {
-  for (const schema of await schemasOf(db)) await db.execute(sql`drop schema if exists ${sql.identifier(schema)} cascade`)
-  await db.execute(sql`create schema public`)
+export async function emptyDatabase(ctx: DataContext): Promise<void> {
+  for (const schema of await schemasOf(db(ctx))) await db(ctx).execute(sql`drop schema if exists ${sql.identifier(schema)} cascade`)
+  await db(ctx).execute(sql`create schema public`)
 }
 
 export interface RestoredChecks {
@@ -198,14 +200,14 @@ export interface RestoredChecks {
  * table the manifest does not list), and each sampled private file with the hash it had. Returns the problems; none
  * means it matches. Also the number of tables compared.
  */
-export async function verifyRestored(db: DbOrTx, manifest: BackupManifest, checks: RestoredChecks): Promise<{ problems: string[], tables: number }> {
+export async function verifyRestored(ctx: DataContext, manifest: BackupManifest, checks: RestoredChecks): Promise<{ problems: string[], tables: number }> {
   const problems: string[] = []
-  const migrations = await checks.migrations(db)
+  const migrations = await checks.migrations(db(ctx))
   if (JSON.stringify(migrations.core) !== JSON.stringify(manifest.migrations.core)) problems.push(`The migrations differ: the backup held ${manifest.migrations.core.length} of core's, the restored database ${migrations.core.length}`)
   for (const plugin of new Set([...Object.keys(manifest.migrations.plugins), ...Object.keys(migrations.plugins)])) {
     if (JSON.stringify(manifest.migrations.plugins[plugin] ?? []) !== JSON.stringify(migrations.plugins[plugin] ?? [])) problems.push(`The migrations of ${plugin} differ`)
   }
-  const counted = await countTables(db)
+  const counted = await countTables(db(ctx))
   for (const table of new Set([...Object.keys(manifest.tables), ...Object.keys(counted)])) {
     const want = manifest.tables[table]
     const got = counted[table]
@@ -216,10 +218,10 @@ export async function verifyRestored(db: DbOrTx, manifest: BackupManifest, check
   // S3 media: the keys the restored tables point at are as many as the backup recorded (the part itself was read by the check).
   if (manifest.media.keys !== undefined) {
     let keys = 0
-    for await (const _key of mediaStorageKeys(db)) keys++
+    for await (const _key of mediaStorageKeys(ctx)) keys++
     if (keys !== manifest.media.keys) problems.push(`The media tables point at ${keys} keys, the backup recorded ${manifest.media.keys}`)
   }
-  const read = new Map((await readFileHashes(db, manifest.files)).map(file => [`${file.plugin}\0${file.key}`, file]))
+  const read = new Map((await readFileHashes(ctx, manifest.files)).map(file => [`${file.plugin}\0${file.key}`, file]))
   for (const file of manifest.files) {
     const back = read.get(`${file.plugin}\0${file.key}`)
     if (!back) problems.push(`The private file ${file.plugin}/${file.key} did not come back`)
@@ -229,7 +231,7 @@ export async function verifyRestored(db: DbOrTx, manifest: BackupManifest, check
 }
 
 /** The erasures of personal data (`privacy.erase`) recorded in `db` after `since`: they are not in a backup taken before, so an admin does them again. */
-export async function erasuresSince(db: DbOrTx, since: Date): Promise<{ at: Date, summary: string, by: string | null }[]> {
-  const rows = await findAuditEntries(db, { filter: { action: 'privacy.erase' }, after: since })
+export async function erasuresSince(ctx: DataContext, since: Date): Promise<{ at: Date, summary: string, by: string | null }[]> {
+  const rows = await findAuditEntries(ctx, { filter: { action: 'privacy.erase' }, after: since })
   return rows.map(row => ({ at: row.createdAt, summary: row.summary, by: row.actorName }))
 }

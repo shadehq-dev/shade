@@ -9,6 +9,7 @@ import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { MaintenanceMessage, SetMaintenanceInput, type MaintenanceInfo } from '../shared/maintenance.ts'
 import { maintenance } from './maintenance.sql.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Maintenance mode's switch (decision 0004 point 14.1): one row owned by settings, audited (`maintenance.on`,
@@ -57,7 +58,7 @@ async function write(ctx: ServiceContext, on: boolean, message: string | null): 
       : { on, message: null, since: null, byName: null, updatedBy: teamMemberIdOf(ctx) }
     await tx.insert(maintenance).values({ id: ROW_ID, ...values })
       .onConflictDoUpdate({ target: maintenance.id, set: { ...values, updatedAt: new Date() } })
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: on ? 'maintenance.on' : 'maintenance.off',
       targetType: 'maintenance',
       targetId: 'instance',

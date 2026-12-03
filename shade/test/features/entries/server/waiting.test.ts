@@ -32,7 +32,7 @@ describe('versions waiting to be published', () => {
   it('names what plugins wait to publish, for as long as they are loaded, each version once', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Summer', slug: 'summer' } })
     const v1 = page.meta.latestVersionId!
-    const waiting = () => versionsAwaitingPublish(test.db, PAGES, page.id)
+    const waiting = () => versionsAwaitingPublish(test, PAGES, page.id)
     // Nobody waits for anything: none.
     expect(await waiting()).toEqual([])
     const v2 = (await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, title: 'Summer 2' }, baseVersionId: v1 })).meta.latestVersionId!
@@ -40,8 +40,8 @@ describe('versions waiting to be published', () => {
     await loadEntryProbe(test, { extend: { keptVersions: (_db, collection, entryId) => sql`select lower(v) from (values (${v2.toUpperCase()}), (${v1})) as kept(v) where ${collection} = ${PAGES} and ${entryId ?? page.id} = ${page.id}` } })
     expect(await waiting()).toEqual([v1, v2].sort())
     // Only this entry's: another collection, or another entry, holds none of them.
-    expect(await versionsAwaitingPublish(test.db, POSTS, page.id)).toEqual([])
-    expect(await versionsAwaitingPublish(test.db, PAGES, '00000000-0000-4000-8000-000000000000')).toEqual([])
+    expect(await versionsAwaitingPublish(test, POSTS, page.id)).toEqual([])
+    expect(await versionsAwaitingPublish(test, PAGES, '00000000-0000-4000-8000-000000000000')).toEqual([])
     // Loaded again without it: none.
     await loadEntryProbe(test)
     expect(await waiting()).toEqual([])
@@ -79,7 +79,7 @@ describe('versions waiting to be published', () => {
     await begun
     // What a plugin does to keep a version: it read the version the save is replacing, then locks the latest one in its transaction.
     const kept = test.db.transaction(async (tx) => {
-      if (await lockLatestVersion(tx, PAGES, page.id) !== before.meta.latestVersionId) throw conflict({ key: 'entries.errors.changedElsewhere' }, 'Saved again')
+      if (await lockLatestVersion({ db: tx }, PAGES, page.id) !== before.meta.latestVersionId) throw conflict({ key: 'entries.errors.changedElsewhere' }, 'Saved again')
     }).then(() => 'kept', (error: { code?: string }) => error.code)
     expect(await Promise.race([kept, waitingForLock()])).toBe('waiting')
     gate = null

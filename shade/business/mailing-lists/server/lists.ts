@@ -38,8 +38,8 @@ const shownStatus = (row: { status: string, blocked: boolean }): BulkSubscriberS
 export async function listBulkLists(ctx: ServiceContext, now = new Date()): Promise<BulkListsView> {
   assertCan(ctx.actor, 'private.read')
   // The contacts and the standing blocks are joined once, not looked up per subscription.
-  const contact = contactAddresses(ctx.db)
-  const blocked = blockedAddressesNow(ctx.db, now)
+  const contact = contactAddresses(ctx)
+  const blocked = blockedAddressesNow(ctx, now)
   const isBlocked = isNotNull(blocked.address)
   const counted = (status: BulkSubscriberStatus) => sql<number>`count(*) filter (where ${statusIs(status, isBlocked)})`.mapWith(Number)
   const [lists, sent, objections] = await Promise.all([
@@ -47,8 +47,8 @@ export async function listBulkLists(ctx: ServiceContext, now = new Date()): Prom
       .from(subs).leftJoin(contact, eq(contact.id, subs.contactId)).leftJoin(blocked, eq(blocked.address, contact.address))
       .groupBy(subs.plugin, subs.list).orderBy(asc(subs.plugin), asc(subs.list)),
     // Counted as the cap counts them (`sendBulkEmail`): a send refused for a block is no send.
-    bulkSentPerPlugin(ctx.db, now),
-    countObjections(ctx.db)
+    bulkSentPerPlugin(ctx, now),
+    countObjections(ctx)
   ])
   const plugins = [...new Set([...lists.map(row => row.plugin), ...sent.keys()])].sort()
   return { lists, plugins: plugins.map(plugin => ({ plugin, sent: sent.get(plugin) ?? 0, cap: BULK_PER_DAY })), objections }

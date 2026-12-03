@@ -58,7 +58,7 @@ export function siteWords(language: string, siteDefault: string): PublishedSiteW
  */
 export async function getPublicSite(ctx: ServiceContext, locale?: string): Promise<PublishedSiteData> {
   assertCan(ctx.actor, 'content.read')
-  const settings = await readSiteSettings(ctx.db)
+  const settings = await readSiteSettings(ctx)
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
   const [visitorAccounts, parts, consent] = await Promise.all([

@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { pluginOfContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, changedMeanwhile, conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -30,6 +30,8 @@ import { editorLanguages } from './editors.ts'
 import { pluginEmailTemplates, type PluginEmailTemplate } from './manifest.ts'
 import { sendSettingsTest } from './email.ts'
 import { emailTemplates } from './email.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The wording of core's emails (decision 0013 point 23): admins edit the subject and body of each email per language, with
@@ -95,7 +97,7 @@ interface SiteLanguages {
 }
 
 async function siteLanguages(db: DbOrTx): Promise<SiteLanguages> {
-  const languages = await readLanguages(db)
+  const languages = await readLanguages({ db })
   return { list: [languages.default, ...languages.others.map(other => other.code)], default: languages.default }
 }
 
@@ -135,8 +137,8 @@ async function storedText(db: DbOrTx, id: string, language: string) {
  * the default. An edited version that no longer fits the email (a placeholder a later release dropped or made required)
  * is passed over for the default, and logged. The subject is one line of at most 200 characters.
  */
-export async function composeEmail<Id extends EmailTemplateId>(db: DbOrTx, id: Id, language: string, values: EmailValues<Id>): Promise<{ subject: string, text: string }> {
-  return composeResolved(db, coreResolved(id), language, values)
+export async function composeEmail<Id extends EmailTemplateId>(ctx: DataContext, id: Id, language: string, values: EmailValues<Id>): Promise<{ subject: string, text: string }> {
+  return composeResolved(db(ctx), coreResolved(id), language, values)
 }
 
 async function composeResolved(db: DbOrTx, resolved: Resolved, language: string, values: Readonly<Record<string, string>>): Promise<{ subject: string, text: string }> {
@@ -231,7 +233,7 @@ export async function updateEmailTemplate(ctx: ServiceContext, id: string, langu
       await tx.insert(emailTemplates).values({ template, language: lang, subject, body, updatedAt: new Date() })
         .onConflictDoUpdate({ target: [emailTemplates.template, emailTemplates.language], set: { subject, body, updatedAt: new Date() } })
     }
-    await recordAudit(tx, ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Edited the wording of the ${template} email (${lang})`, meta: { change: asDefault ? 'reset' : 'edit', language: lang } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Edited the wording of the ${template} email (${lang})`, meta: { change: asDefault ? 'reset' : 'edit', language: lang } })
   })
   return viewOf(resolved, await ctx.db.select().from(emailTemplates).where(eq(emailTemplates.template, template)), site)
 }
@@ -253,7 +255,7 @@ export async function resetEmailTemplate(ctx: ServiceContext, id: string, langua
     assertUnchangedSince(baseUpdatedAt, current?.updatedAt ?? null)
     if (!current) return
     await tx.delete(emailTemplates).where(where)
-    await recordAudit(tx, ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Reset the wording of the ${template} email (${lang}) to the default`, meta: { change: 'reset', language: lang } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Reset the wording of the ${template} email (${lang}) to the default`, meta: { change: 'reset', language: lang } })
   })
   return viewOf(resolved, await ctx.db.select().from(emailTemplates).where(eq(emailTemplates.template, template)), site)
 }
@@ -283,7 +285,7 @@ export async function sendEmailTemplateTest(ctx: ServiceContext, id: string, inp
  * Every edited wording, for the instance export's `settings.json` (decision 0007 point 11): plain text an admin wrote, no
  * personal data. No permission check: the export checked `instance.export` before it reads anything.
  */
-export async function exportedEmailTemplates(db: DbOrTx): Promise<{ template: string, language: string, subject: string, body: string, updatedAt: string }[]> {
-  const rows = await db.select().from(emailTemplates).orderBy(emailTemplates.template, emailTemplates.language)
+export async function exportedEmailTemplates(ctx: DataContext): Promise<{ template: string, language: string, subject: string, body: string, updatedAt: string }[]> {
+  const rows = await db(ctx).select().from(emailTemplates).orderBy(emailTemplates.template, emailTemplates.language)
   return rows.map(row => ({ template: row.template, language: row.language, subject: row.subject, body: row.body, updatedAt: toIso(row.updatedAt) }))
 }

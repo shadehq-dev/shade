@@ -10,6 +10,7 @@ import { recordAudit } from '../../../features/audit/server/index.ts'
 import { normalizePostcode } from '../shared/addresses.ts'
 import { LocationInput, UpdateLocationInput, type Location } from '../shared/locations.ts'
 import { locations } from './locations.sql.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Locations (decision 0002 point 21.3): the places of the business with their addresses, on the Locations screen in
@@ -80,7 +81,7 @@ export async function createLocation(ctx: ServiceContext, input: z.input<typeof 
     const main = !current || parsed.main === true
     if (current && main) await tx.update(locations).set({ main: false }).where(eq(locations.id, current.id))
     const [row] = await tx.insert(locations).values({ ...columnsOf(parsed), main }).returning()
-    await recordAudit(tx, ctx, { action: 'locations.create', targetType: 'location', targetId: row!.id, summary: `Added the location ${row!.name}`, meta: { country: row!.country, main } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'locations.create', targetType: 'location', targetId: row!.id, summary: `Added the location ${row!.name}`, meta: { country: row!.country, main } })
     return row!
   })
   return toLocation(row)
@@ -104,7 +105,7 @@ export async function updateLocation(ctx: ServiceContext, id: string, input: z.i
     const main = current.main || parsed.main === true
     if (main && !current.main) await tx.update(locations).set({ main: false }).where(eq(locations.main, true))
     const [row] = await tx.update(locations).set({ ...columnsOf(parsed), main, updatedAt: new Date() }).where(eq(locations.id, key)).returning()
-    await recordAudit(tx, ctx, { action: 'locations.update', targetType: 'location', targetId: key, summary: `Changed the location ${row!.name}`, meta: { country: row!.country, main } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'locations.update', targetType: 'location', targetId: key, summary: `Changed the location ${row!.name}`, meta: { country: row!.country, main } })
     return row!
   })
   return toLocation(row)
@@ -126,6 +127,6 @@ export async function deleteLocation(ctx: ServiceContext, id: string): Promise<v
       const [next] = await tx.select({ id: locations.id }).from(locations).where(ne(locations.id, key)).orderBy(asc(locations.createdAt), asc(locations.id)).limit(1)
       if (next) await tx.update(locations).set({ main: true }).where(eq(locations.id, next.id))
     }
-    await recordAudit(tx, ctx, { action: 'locations.delete', targetType: 'location', targetId: key, summary: `Removed the location ${row.name}`, meta: { country: row.country, main: row.main } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'locations.delete', targetType: 'location', targetId: key, summary: `Removed the location ${row.name}`, meta: { country: row.country, main: row.main } })
   })
 }

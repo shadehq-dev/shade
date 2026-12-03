@@ -3,9 +3,11 @@ import { changelogBetween } from '../shared/changelog.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { asc, eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { asPlugin, pluginReaderContext, systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { asPlugin, pluginReaderContext, systemContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { db as moduleDb } from './data.ts'
 import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, refusedReason, validation } from '../../../kernel/errors.ts'
 
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -253,7 +255,7 @@ export async function stopUntrustedPlugin(ctx: ServiceContext, name: string, rea
   if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   await switchPlugin(system, name, false, { reason }, async (tx) => {
     await tx.update(t).set({ stoppedReason: reason, updatedAt: new Date() }).where(eq(t.name, name))
-    await recordAudit(tx, system, { action: 'plugins.limit', targetType: 'plugin', targetId: name, summary: `Stopped the untrusted plugin ${name}: ${reason}`, meta: { reason } })
+    await recordAudit(withDb(ctx, tx), system, { action: 'plugins.limit', targetType: 'plugin', targetId: name, summary: `Stopped the untrusted plugin ${name}: ${reason}`, meta: { reason } })
   })
 }
 
@@ -270,8 +272,8 @@ export async function listUntrustedPluginRows(db: DbOrTx): Promise<UntrustedRow[
  * switch reaches every sandbox within 5 seconds even when its message is lost (decision 0011); it reloads only when
  * this changed. No permission check: never sent out.
  */
-export async function untrustedSwitchState(db: DbOrTx): Promise<string> {
-  const rows = await db.select({ name: untrustedPlugins.name, at: sql<string>`${untrustedPlugins.updatedAt}::text`, on: pluginsTable.enabled })
+export async function untrustedSwitchState(ctx: DataContext): Promise<string> {
+  const rows = await moduleDb(ctx).select({ name: untrustedPlugins.name, at: sql<string>`${untrustedPlugins.updatedAt}::text`, on: pluginsTable.enabled })
     .from(untrustedPlugins)
     .leftJoin(pluginsTable, eq(pluginsTable.name, untrustedPlugins.name))
     .orderBy(asc(untrustedPlugins.name))
@@ -317,7 +319,7 @@ export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: 
     await advisoryLock(tx, 'plugins')
     await tx.insert(untrustedPluginSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: untrustedPluginSettings.id, set: { allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, { action: 'plugins.untrusted', targetType: 'plugin', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.untrusted', targetType: 'plugin', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
   })
   return { allowUntrusted }
 }
@@ -452,7 +454,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
     await tx.insert(untrustedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: untrustedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordCapabilityStates(tx, teamMemberIdOf(ctx), plugin.name, consent.consent, sandboxCapabilitiesOf(plugin), on)
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.install',
       targetType: 'plugin',
       targetId: plugin.name,
@@ -495,7 +497,7 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
     await tx.delete(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
-    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, ...forgotten } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, ...forgotten } })
   })
   // Stopped in every container's sandbox at once (decision 0007 point 3; decision 0011).
   forgetCapabilityStates(ctx)
@@ -507,8 +509,8 @@ export async function exportUntrustedPluginData(ctx: ServiceContext, name: strin
   assertCan(ctx.actor, 'plugins.manage')
   const [row] = await ctx.db.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
   if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
-  const items = await kvRowsOf(ctx.db, name)
-  await recordAuditAlone(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
+  const items = await kvRowsOf(ctx, name)
+  await recordAuditAlone(ctx, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
   return { plugin: name, version: row.version, data: Object.fromEntries(items.map(item => [item.key, item.counter ?? item.value])) }
 }
 
@@ -536,7 +538,7 @@ async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
   const state = await untrustedState(db, plugin)
   if (state === 'missing') throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   if (state === 'off') {
-    await recordPermissionRefusal(db, { kind: 'plugin', plugin, action: 'plugin.off', reason: 'switched-off' })
+    await recordPermissionRefusal({ db }, { kind: 'plugin', plugin, action: 'plugin.off', reason: 'switched-off' })
     throw forbidden(`The ${plugin} plugin is switched off`)
   }
 }
@@ -545,7 +547,8 @@ async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
  * The hosts an untrusted plugin may call: those its `network` capability names, while it has it and is on (decision
  * 0011). None otherwise.
  */
-export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string[]> {
+export async function allowedHostsOf(ctx: DataContext, plugin: string): Promise<string[]> {
+  const db = moduleDb(ctx)
   if (await untrustedState(db, plugin) !== 'on') return []
   const declared = await declaredCapabilities(db, plugin)
   if (declared?.trust !== 'untrusted' || !declared.resolved.network || !await capabilityActive(db, plugin, 'network')) return []
@@ -584,7 +587,7 @@ async function kvCall(ctx: BridgeContext, plugin: string, method: string, params
         return await kv.increment(key, params.by === undefined ? 1 : params.by as number)
     }
   } catch (error) {
-    if (refusedPlugin(error) === plugin) await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin, action: 'capability.kv', reason: refusedReason(error) })
+    if (refusedPlugin(error) === plugin) await recordPermissionRefusal(ctx, { kind: 'plugin', plugin, action: 'capability.kv', reason: refusedReason(error) })
     throw error
   }
 }
@@ -658,7 +661,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       await need('email')
       const subject = textOf(params, 'subject', 200)
       const text = textOf(params, 'text', 20_000)
-      const admins = await activeAdmins(ctx.db)
+      const admins = await activeAdmins(ctx)
       if (!admins.length) return null
       const result = await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text })
       // How many got it and how many were blocked (decision 0013 point 22), never the admins' addresses.
@@ -677,7 +680,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       if (at && Number.isNaN(at.getTime())) throw validation({ key: 'pluginManager.errors.atNotDate' }, '"at" must be a date and time (ISO 8601)')
       const key = at ? textOf(params, 'key', 150) : undefined
       const own = asPlugin(ctx as ServiceContext, plugin)
-      const admins = await activeAdmins(ctx.db, 50)
+      const admins = await activeAdmins(ctx, 50)
       for (const admin of admins) {
         await notify(own, { to: { email: admin.email }, subject: `[${plugin}] ${subject}`, text }, at ? { at, key: `${key}:${admin.id}` } : {})
       }

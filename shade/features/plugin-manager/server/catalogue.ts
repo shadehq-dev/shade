@@ -12,6 +12,7 @@ import { pluginSetup } from './catalogue.sql.ts'
 import { pluginPackages } from './packages.sql.ts'
 import { signatureOf } from './signatures.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * The plugin catalogue and the first-run step (decision 0011 point 10). The operator puts a folder in the image
@@ -123,6 +124,6 @@ export async function finishPluginSetup(ctx: ServiceContext, input: unknown): Pr
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.insert(pluginSetup).values({ id: 1, finishedBy: teamMemberIdOf(ctx) }).onConflictDoNothing().returning()
     if (!row) return
-    await recordAudit(tx, ctx, { action: 'plugins.setup', targetType: 'plugin', summary: skipped ? 'Skipped the first-run plugin step' : 'Went through the first-run plugin step' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.setup', targetType: 'plugin', summary: skipped ? 'Skipped the first-run plugin step' : 'Went through the first-run plugin step' })
   })
 }

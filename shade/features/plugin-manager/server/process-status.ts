@@ -10,6 +10,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { scrub } from '../../errors/server/index.ts'
 import type { ProcessStatusView } from '../shared/processes.ts'
 import { pluginProcessStatus } from './process-status.sql.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Plugins' processes as each worker runs them (`plugin_process_status`, decision 0013 point 12; plugin platform design
@@ -113,7 +114,7 @@ export async function requestProcessRestart(ctx: ServiceContext, plugin: string,
       .where(and(eq(pluginProcessStatus.plugin, plugin), eq(pluginProcessStatus.process, process)))
       .returning({ holder: pluginProcessStatus.holder })
     if (!asked.length) throw notFound({ key: 'pluginManager.errors.processNotFound' }, 'Process not found')
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.process-restart',
       targetType: 'plugin',
       targetId: plugin,

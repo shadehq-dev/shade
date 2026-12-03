@@ -8,6 +8,8 @@ import type { EventView, ShadeEvent } from '../shared/events.ts'
 import { eventDeclaration, eventInView, pluginHears, type EventDeclaration } from './catalog.ts'
 import { runInEvent } from './chain.ts'
 import { events } from './events.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Subscriptions (decision 0014 points 4 and 5). Core's features subscribe in code, at import:
@@ -68,8 +70,8 @@ const queues = new Map<string, QueueDefinition<DeliveryJob>>()
 export const deliveryQueue = (key: string): string => (key.startsWith('plugin:') ? key : `events:${key}`)
 
 /** The event stored as `id`, or null once it is purged. */
-export async function readEvent(db: DbOrTx, id: string): Promise<(ShadeEvent & { depth: number }) | null> {
-  const [row] = await db.select().from(events).where(eq(events.id, id))
+export async function readEvent(ctx: DataContext, id: string): Promise<(ShadeEvent & { depth: number }) | null> {
+  const [row] = await db(ctx).select().from(events).where(eq(events.id, id))
   if (!row) return null
   return { id: row.id, name: row.name, source: row.source, subject: { type: row.subjectType, id: row.subjectId }, at: row.at.toISOString(), causedBy: row.causedBy, requestId: row.requestId, data: row.data, depth: row.depth }
 }
@@ -88,7 +90,7 @@ function queueOf(key: string, feature: string | undefined, plugin: string | unde
     backoffMs: DELIVERY_BACKOFF_MS,
     timeoutMs: 55_000,
     handle: async (ctx, { event: id }) => {
-      const stored = await readEvent(ctx.db, id)
+      const stored = await readEvent(ctx, id)
       // Purged meanwhile (past its retention), or no longer heard: nothing to do.
       const subscription = stored && (subscriptions.get(`${stored.name}#${key}`) ?? subscriptions.get(`*#${key}`))
       if (!stored || subscription?.delivery !== 'durable') return

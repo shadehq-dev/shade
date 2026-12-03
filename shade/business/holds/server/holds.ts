@@ -11,6 +11,7 @@ import * as z from 'zod'
 import { defineEvent, emitEvents } from '../../../features/events/server/index.ts'
 import { realtimeChannel } from '../../../features/realtime/server/index.ts'
 import { holdClaims, holds } from './holds.sql.ts'
+import { own } from './data.ts'
 
 /*
  * Holds (decision 0002 point 21.5): a plugin holds N of one of its resources until an expiry, or a time range of it,
@@ -382,13 +383,13 @@ export async function groupHolds(ctx: ServiceContext, group: string): Promise<Ho
 // A plugin's holds, backed up and forgotten when it is uninstalled: installed again, it starts with nothing held.
 registerPluginOwnedData({
   key: 'holds',
-  backup: async (db, plugin): Promise<Record<string, unknown[]>> => {
+  backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const own = await db.select().from(holds).where(eq(holds.owner, plugin))
     const claims = await db.select().from(holdClaims).where(eq(holdClaims.owner, plugin))
     return { ...(own.length ? { [getTableName(holds)]: own } : {}), ...(claims.length ? { [getTableName(holdClaims)]: claims } : {}) }
-  },
-  forget: async (tx, plugin) => ({
+  }),
+  forget: own(async (tx, plugin) => ({
     holdClaims: (await tx.delete(holdClaims).where(eq(holdClaims.owner, plugin)).returning({ id: holdClaims.id })).length,
     holds: (await tx.delete(holds).where(eq(holds.owner, plugin)).returning({ id: holds.id })).length
-  })
+  }))
 })

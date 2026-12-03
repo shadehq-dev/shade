@@ -16,6 +16,7 @@ import { apiTokenPrefixes, confirmIdentity, deleteProgramTokensOf, issueProgramT
 import { ApproveProgramInput, RegisterProgramInput, ProgramDeclaration, ProgramName, type ApprovedProgram, type ProgramSecondFactors, type ProgramView } from '../shared/programs.ts'
 import { hostRefusal, lockPrograms, notOnHost, registerOnHost } from './host.ts'
 import { programs } from './programs.sql.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * The client's programs (decision 0006 point 2; programs host plan step H2): an admin registers a program's declaration
@@ -49,7 +50,7 @@ async function viewsOf(db: DbOrTx, name?: string): Promise<ProgramView[]> {
   const rows = await db.select().from(programs)
     .where(name === undefined ? undefined : eq(programs.name, name))
     .orderBy(asc(programs.name))
-  const [approvers, prefixes] = await Promise.all([teamMembersOf(db, rows.map(row => row.approvedBy)), apiTokenPrefixes(db, rows.map(row => row.tokenId))])
+  const [approvers, prefixes] = await Promise.all([teamMembersOf({ db }, rows.map(row => row.approvedBy)), apiTokenPrefixes({ db }, rows.map(row => row.tokenId))])
   return rows.map(row => ({
     name: row.name,
     description: row.description,
@@ -138,7 +139,7 @@ export async function registerProgram(ctx: ServiceContext, input: unknown): Prom
     }
     await tx.insert(programs).values({ name: declaration.name, ...values })
       .onConflictDoUpdate({ target: programs.name, set: values })
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'programs.register',
       targetType: 'program',
       targetId: declaration.name,
@@ -153,7 +154,7 @@ export async function registerProgram(ctx: ServiceContext, input: unknown): Prom
 export async function programApprovalFactors(ctx: ServiceContext): Promise<ProgramSecondFactors> {
   assertCan(ctx.actor, 'programs.manage')
   assertSignedIn(ctx.actor)
-  return secondFactorsOf(ctx.db, ctx.actor.id)
+  return secondFactorsOf(ctx, ctx.actor.id)
 }
 
 /**
@@ -168,7 +169,7 @@ export async function programPasskeyOptions(ctx: ServiceContext, identity: Progr
 
 /** Audits a refused approval (`programs.approve-failed`) in its own transaction: the refusal is kept. */
 async function approveFailed(ctx: ServiceContext, name: string, reason: string): Promise<void> {
-  await ctx.db.transaction(tx => recordAudit(tx, ctx, {
+  await ctx.db.transaction(tx => recordAudit(withDb(ctx, tx), ctx, {
     action: 'programs.approve-failed',
     targetType: 'program',
     targetId: name,
@@ -204,7 +205,7 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
   if (!row) throw notFound({ key: 'programs.errors.notFound', params: { name } }, `There is no program ${name}`)
   if (row.status !== 'pending') throw conflict({ key: 'programs.errors.notPending', params: { name } }, `${name} is not waiting for approval`)
   const memberId = ctx.actor.id
-  const factors = await secondFactorsOf(ctx.db, memberId)
+  const factors = await secondFactorsOf(ctx, memberId)
   if (!factors.twoFactor && !factors.passkey) {
     await approveFailed(ctx, name, 'no second factor')
     throw forbidden(NEEDS_SECOND_FACTOR_FOR_PROGRAM)
@@ -228,11 +229,11 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
     if (current.status !== 'pending') throw conflict({ key: 'programs.errors.notPending', params: { name } }, `${name} is not waiting for approval`)
     if (current.updatedAt.getTime() !== row.updatedAt.getTime()) throw conflict({ key: 'programs.errors.changed', params: { name } }, `A new declaration of ${name} was registered meanwhile: review it again`)
     const uses = current.declaration.capabilities.uses ?? []
-    const token = await issueProgramToken(tx, { ownerId: memberId, program: name, actions: uses })
+    const token = await issueProgramToken(withDb(ctx, tx), { ownerId: memberId, program: name, actions: uses })
     await tx.update(programs)
       .set({ status: 'approved', approvedBy: teamMemberIdOf(ctx), approvedAt: new Date(), tokenId: token.id, updatedAt: new Date() })
       .where(eq(programs.name, name))
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'programs.approve',
       targetType: 'program',
       targetId: name,
@@ -268,11 +269,11 @@ export async function revokeProgram(ctx: ServiceContext, name: string): Promise<
     if (current.status === 'revoked' && ctx.programHost) return false
     if (current.status !== 'approved') throw conflict({ key: 'programs.errors.notApproved', params: { name } }, `${name} is not approved`)
     // Every token of the program, also one a start left behind when it died before taking it (review F3).
-    await deleteProgramTokensOf(tx, name)
+    await deleteProgramTokensOf(withDb(ctx, tx), name)
     await tx.update(programs)
       .set({ status: 'revoked', tokenId: null, updatedAt: new Date() })
       .where(eq(programs.name, name))
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'programs.revoke',
       targetType: 'program',
       targetId: name,

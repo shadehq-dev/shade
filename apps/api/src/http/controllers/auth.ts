@@ -171,7 +171,7 @@ export async function betterAuth(c: Ctx, next: Next) {
   }
   const auth = await c.var.runtime.auth
   // Adding a passkey needs the password first (review F2): a session alone does not start one.
-  if (endpoint === '/passkey/generate-register-options') await assertPasskeyAdditionAllowed(c.var.runtime.db, auth, c.req.raw.headers)
+  if (endpoint === '/passkey/generate-register-options') await assertPasskeyAdditionAllowed({ db: c.var.runtime.db }, auth, c.req.raw.headers)
   const response = await handleTeamAuth(auth, c.req.raw)
   // A provider's answer that ends on the sign-in page with `?error=` was refused: audited like a wrong password.
   if (endpoint.startsWith(OIDC_CALLBACK) && isRefusedSignIn(response, c.var.runtime.config.adminUrl)) {

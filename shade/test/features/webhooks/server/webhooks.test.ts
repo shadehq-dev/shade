@@ -256,14 +256,14 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     // Every try is the same message: the receiver takes it once by its id.
     expect(new Set(received.map(message => message.headers['webhook-id']))).toEqual(new Set([delivery!.id]))
     expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ plugin: 'shop', scope: 'webhooks.deliver' }])
-    expect(await failedWebhooksOf(test.db, 'shop')).toBe(1)
+    expect(await failedWebhooksOf(test, 'shop')).toBe(1)
     // Sent again by an admin, it gets through.
     answer = 200
     await resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)
     await expect(resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)).rejects.toMatchObject({ code: 'CONFLICT' })
     await runQueuedJobs(ctx())
     expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'delivered', attempts: 1 })
-    expect(await failedWebhooksOf(test.db, 'shop')).toBe(0)
+    expect(await failedWebhooksOf(test, 'shop')).toBe(0)
     expect((await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'webhooks.resend')))).toHaveLength(1)
   })
 
@@ -279,7 +279,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     expect(received).toEqual([])
     expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'queued', attempts: 0 })
     expect(await test.db.select().from(tables.errorLog)).toEqual([])
-    expect(await failedWebhooksOf(test.db, 'shop')).toBe(0)
+    expect(await failedWebhooksOf(test, 'shop')).toBe(0)
   })
 
   it('lets a try that was cut off and finished late change nothing once its delivery was claimed again', async () => {

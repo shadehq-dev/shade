@@ -6,6 +6,7 @@ import { announceJobs, unfinishedJobs } from '../../../kernel/queue/queue.ts'
 import type { SearchRebuildStatus } from '../shared/index.ts'
 import { queueBuilds, rebuildQueue } from './jobs.ts'
 import { searchDocuments } from './search.sql.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Building the index again from Settings (decision 0008 point 12.4): an admin's button for an index that went wrong
@@ -21,7 +22,7 @@ export async function rebuildSearchIndex(ctx: ServiceContext): Promise<SearchReb
   assertCan(ctx.actor, 'settings.update')
   const queued = await ctx.db.transaction(async (tx) => {
     const collections = await queueBuilds(tx, async () => true)
-    await recordAudit(tx, ctx, { action: 'search.rebuild', targetType: 'search-index', summary: 'Rebuilt the search index', meta: { collections } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'search.rebuild', targetType: 'search-index', summary: 'Rebuilt the search index', meta: { collections } })
     return collections
   })
   if (queued.length) announceJobs(ctx)

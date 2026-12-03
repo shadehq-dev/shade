@@ -1,6 +1,7 @@
 import { setModuleFaultPorts } from '../../../kernel/modules/fault-boundary.ts'
 import { raiseAlert, registerAlertRule } from './alerts.ts'
 import { partErrorHours } from './errors.ts'
+import { own } from './data.ts'
 
 /*
  * What the kernel's fault boundary (`kernel/modules/fault-boundary.ts`, decision 0003 point 20.6) asks of the error log,
@@ -20,7 +21,7 @@ registerAlertRule({
 /** Gives the fault boundary this part's answers; done once when the part loads. */
 export function setModuleFaults(): void {
   setModuleFaultPorts({
-    errorHours: partErrorHours,
+    errorHours: own(partErrorHours),
     alert: async (ctx, finding, now) => {
       await raiseAlert(ctx, 'module-health', { ...finding, actorIds: [] }, now)
     }

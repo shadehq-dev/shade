@@ -3,6 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { webhookDeliveries } from './webhooks.sql.ts'
+import { own } from './data.ts'
 
 /*
  * What outgoing webhooks keep about people, and for how long (decision 0017): the delivery log keeps what each event
@@ -28,5 +29,5 @@ registerRetention({
   help: 'retention.kinds.webhookDeliveriesHelp',
   defaultDays: 30,
   minDays: 7,
-  purge: async (db, before) => (await db.delete(webhookDeliveries).where(lt(webhookDeliveries.createdAt, before)).returning({ id: webhookDeliveries.id })).length
+  purge: own(async (db, before) => (await db.delete(webhookDeliveries).where(lt(webhookDeliveries.createdAt, before)).returning({ id: webhookDeliveries.id })).length)
 })

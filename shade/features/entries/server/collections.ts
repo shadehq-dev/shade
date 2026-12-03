@@ -35,6 +35,8 @@ import { assertWithinLimit, copyCreatorGroups, markLimited } from './entry-group
 import { emitEntryEvent } from './events.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 // The read side lives in versions.ts and published.ts; these are part of this service's front door.
 export { compareEntryVersions, getEntryVersion, listEntryVersions } from './versions.ts'
@@ -75,10 +77,10 @@ export type EntryListOptions = z.input<typeof ParsedEntryListQuery>
  * is committed (and its save checks see it): a save never misses a version about to be kept. Null when the entry has
  * no row or its collection no drafts. No permission check: the caller has made it.
  */
-export async function lockLatestVersion(tx: DbOrTx, slug: string, id: string): Promise<string | null> {
+export async function lockLatestVersion(ctx: DataContext, slug: string, id: string): Promise<string | null> {
   const model = resolveModel(slug)
   if (!model.drafts) return null
-  const rows = await tx.select().from(model.main.table).where(and(eq(idColumn(model), keyOf(model, id)), notTrashed(model))).for('share') as Row[]
+  const rows = await db(ctx).select().from(model.main.table).where(and(eq(idColumn(model), keyOf(model, id)), notTrashed(model))).for('share') as Row[]
   return (rows[0]?.latestVersionId as string | null | undefined) ?? null
 }
 
@@ -204,7 +206,7 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
   const visible = visibleModel(guard, model)
   const found = guard.hidden.size
     ? { condition: parsed.search ? searchSql(visible, table, parsed.search) ?? sql`false` : undefined, order: undefined }
-    : await searchCondition(ctx.db, model, model, table, parsed.search, { scope: 'working', language: (await readLanguages(ctx.db)).default })
+    : await searchCondition(ctx.db, model, model, table, parsed.search, { scope: 'working', language: (await readLanguages(ctx)).default })
   const conditions: (SQL | undefined)[] = [whereSql(visible, table, parsed.where), found.condition, notTrashed(model)]
   // Only the entries named (a plugin's column filter, E4 point 3): ids that are no entry's match nothing.
   if (parsed.ids) {
@@ -244,7 +246,7 @@ export async function getEntry(ctx: ServiceContext, slug: string, id: string, op
 
 async function readOne(ctx: ServiceContext, model: Model, id: string, options: { depth?: number, locale?: string } = {}): Promise<Entry> {
   const key = keyOf(model, id)
-  const found = await readEntry(ctx.db, model, key, await languageOf(ctx.db, options.locale))
+  const found = await readEntry(ctx.db, model, key, await languageOf(ctx, options.locale))
   if (!found) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   const guard = fieldGuardOf(ctx, model)
   const entry = shown(guard, (await markLimited(ctx, ctx.db, model, [found]))[0]!)
@@ -265,7 +267,7 @@ export async function getSingleton(ctx: ServiceContext, slug: string, options: {
 async function readSingleton(ctx: ServiceContext, model: Model, options: { locale?: string } = {}): Promise<Entry> {
   if (!model.singleton) throw validation({ key: 'entries.errors.notSingleton', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} is not a single entry`)
   const guard = fieldGuardOf(ctx, model)
-  const entry = await readEntry(ctx.db, model, SINGLETON_ID, await languageOf(ctx.db, options.locale))
+  const entry = await readEntry(ctx.db, model, SINGLETON_ID, await languageOf(ctx, options.locale))
   if (entry) return withLanguageMeta(shown(guard, entry))
   const now = new Date()
   return shown(guard, toEntry(model, { id: SINGLETON_ID, status: 'draft', createdAt: now, updatedAt: now }, defaultData(model)))
@@ -368,7 +370,7 @@ export async function checkEntryWrite(ctx: ServiceContext, slug: string, id: str
     return data
   }
   const key = keyOf(model, id)
-  const locale = await languageOf(ctx.db, input.locale)
+  const locale = await languageOf(ctx, input.locale)
   const rows = await ctx.db.select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[]
   if (!rows[0]) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   // An edit, in any language: within the actor's entry limit (decision 0010 point 19), as the save checks it.
@@ -391,16 +393,16 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
 
   const entry = await inTransaction(ctx, async ({ db: tx }) => {
     // Its text is in the default language: that doesn't change until this entry is stored (or not).
-    await holdDefaultLanguage(tx)
+    await holdDefaultLanguage(withDb(ctx, tx))
     // The instance's limits (decision 0004 point 15): one more entry, and the database for what the team creates.
-    await assertRoom(tx, 'entries')
-    await assertTeamRoom(tx, ctx.actor)
+    await assertRoom(withDb(ctx, tx), 'entries')
+    await assertTeamRoom(withDb(ctx, tx), ctx.actor)
     await assertSaveChecks(ctx, tx, model, null, data)
     await assertReferencesExist(tx, model, data)
     const { key, versionId } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
     // It belongs to its creator's groups, as they are now (decision 0010 point 19).
     await copyCreatorGroups(tx, ctx, model, key)
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${slug}.create`,
       targetType: slug,
       targetId: String(key),
@@ -433,7 +435,7 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
   const key = keyOf(model, id)
   const { data: raw, baseVersionId, baseUpdatedAt, note, locale: requested } = parseInput(SaveEntryInput, input)
   const base = { versionId: baseVersionId, updatedAt: baseUpdatedAt }
-  const locale = await languageOf(ctx.db, requested)
+  const locale = await languageOf(ctx, requested)
   const guard = fieldGuardOf(ctx, model)
   if (locale) return saveLanguage(ctx, model, key, locale, raw, base, note ?? null, guard)
   const data = await savedData(ctx, model, guard, key, raw)
@@ -481,7 +483,7 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
       if (Object.keys(translation).length) next[locale] = translation
       try {
         const { versionId } = await writeEntry(tx, ctx, model, key, data!, note ?? `Translated (${locale})`, next)
-        await recordAudit(tx, ctx, {
+        await recordAudit(withDb(ctx, tx), ctx, {
           action: `collections.${model.slug}.update`,
           targetType: model.slug,
           targetId: String(key),
@@ -535,7 +537,7 @@ async function saveData(
     await assertSaveChecks(ctx, tx, model, row ? key : null, data)
     await assertReferencesExist(tx, model, data)
     const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${model.slug}.${verb}`,
       targetType: model.slug,
       targetId: String(key),
@@ -657,7 +659,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
       .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: accountIdOf(ctx) } as never)
       .where(eq(idColumn(model), key))
     title = titleOf(model, data)
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${slug}.publish`,
       targetType: slug,
       targetId: String(key),
@@ -697,7 +699,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise
     }
     const current = (await readEntry(tx, model, key))!
     if (changed) {
-      await recordAudit(tx, ctx, {
+      await recordAudit(withDb(ctx, tx), ctx, {
         action: `collections.${slug}.unpublish`,
         targetType: slug,
         targetId: String(key),

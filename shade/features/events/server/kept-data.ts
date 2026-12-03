@@ -4,6 +4,7 @@ import { mentionsAddress, registerPersonalData } from '../../privacy/server/inde
 import { eventDeliveryUnfinished } from '../../../kernel/queue/queue.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { events } from './events.sql.ts'
+import { own } from './data.ts'
 
 /*
  * What the bus keeps of an event (decision 0014): the event, for 7 days by default, then purged, as the queue keeps a
@@ -28,5 +29,5 @@ registerRetention({
   help: 'retention.kinds.eventsHelp',
   defaultDays: 7,
   minDays: 1,
-  purge: async (db, before) => (await db.delete(events).where(and(lt(events.at, before), not(eventDeliveryUnfinished(events.id)))).returning({ id: events.id })).length
+  purge: own(async (db, before) => (await db.delete(events).where(and(lt(events.at, before), not(eventDeliveryUnfinished(events.id)))).returning({ id: events.id })).length)
 })

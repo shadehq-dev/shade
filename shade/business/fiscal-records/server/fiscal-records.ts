@@ -11,6 +11,7 @@ import { registerRetention } from '../../../features/retention/server/index.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { nextNumber, type TakenNumber } from '../../numbering/server/index.ts'
 import { fiscalRecords } from './fiscal-records.sql.ts'
+import { own } from './data.ts'
 
 /*
  * Fiscal records (decision 0002 point 21.9, decision 0017 point 3): a plugin issues a document the law keeps (an
@@ -86,7 +87,7 @@ export async function issueFiscalRecord(ctx: ServiceContext, input: IssueFiscalR
   const body = await input.render(taken)
   if (!(body instanceof Uint8Array)) throw validation({ key: 'files.errors.notBytes' }, 'A file is bytes (a Uint8Array)')
   if (body.byteLength > MAX_BYTES) throw validation({ key: 'files.errors.tooLarge' }, 'A file is at most 25 MB')
-  const { timeZone } = await readSiteSettings(ctx.db)
+  const { timeZone } = await readSiteSettings(ctx)
   const keptUntil = keptUntilOf(taken.year, timeZone)
   const [row] = await ctx.db.insert(fiscalRecords).values({
     owner,
@@ -128,7 +129,7 @@ registerRetention({
   defaultDays: (FISCAL_RETENTION_YEARS + 1) * 366,
   minDays: (FISCAL_RETENTION_YEARS + 1) * 366,
   fixed: true,
-  purge: (db, _before, now) => purgeFiscalRecords(db, now)
+  purge: own((db, _before, now) => purgeFiscalRecords(db, now))
 })
 
 // A person's fiscal records are kept by law until their end date (decision 0017 point 3): an erasure counts them as

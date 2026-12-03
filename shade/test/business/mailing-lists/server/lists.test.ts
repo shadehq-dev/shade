@@ -102,7 +102,7 @@ describe('the Lists screen', () => {
     expect(all.total).toBe(5)
     expect(all.items.find(item => item.address === 'fien@example.org')).toMatchObject({ status: 'unsubscribed', endedBy: 'link' })
     // Each subscriber leads to their contact on the People screen.
-    expect(all.items.find(item => item.address === 'fien@example.org')!.contactId).toBe(await contactIdOf(test.db, 'fien@example.org'))
+    expect(all.items.find(item => item.address === 'fien@example.org')!.contactId).toBe(await contactIdOf(test, 'fien@example.org'))
   })
 
   it('counts a block only while it stands, whatever lists a contact is on', async () => {

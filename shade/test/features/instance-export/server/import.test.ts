@@ -149,7 +149,7 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
     expect((await getEntry(intoTarget(), PAGES, draftOnly.id)).meta).toMatchObject({ status: 'draft' })
     expect((await getEntry(intoTarget(), NOTES, note.id)).data).toMatchObject({ page: page.id, rank: 3 })
     expect((await getSingleton(intoTarget(), MENU)).data).toMatchObject({ items: [{ label: 'Over ons', link: { kind: 'entry', id: page.id } }] })
-    expect(await readSiteSettings(target.db)).toMatchObject({ siteName: 'Voorbeeld', siteUrl: 'https://www.example.org' })
+    expect(await readSiteSettings(target)).toMatchObject({ siteName: 'Voorbeeld', siteUrl: 'https://www.example.org' })
   })
 
   it('leaves settings their own service refuses as they are, and says so', async () => {

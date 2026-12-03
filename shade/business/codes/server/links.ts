@@ -92,7 +92,7 @@ export async function issueLink(ctx: ServiceContext, input: IssueCodeInput, now 
 
 /** The answer for a link that does not work, the same for every reason, in the site's language. */
 export async function invalidView(ctx: ServiceContext): Promise<LinkView> {
-  const language = (await readSiteSettings(ctx.db)).languages.default
+  const language = (await readSiteSettings(ctx)).languages.default
   const words = messagesFrom(coreCatalogue(), language, language, 'SHADE')
   return { status: 'invalid', language: words.language, title: words.t('invalidLink.title'), text: [words.t('invalidLink.text')] }
 }

@@ -1,7 +1,7 @@
 import { desc } from 'drizzle-orm'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
+import { advisoryLock } from '../../../kernel/db/index.ts'
 import { parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { parseCron } from '../../../kernel/schedules/cron.ts'
@@ -11,6 +11,9 @@ import { backupRuns } from './backup-runs.sql.ts'
 import { backupSettings } from './backup-settings.sql.ts'
 import { isBackupBusy } from './manual.ts'
 import { getBackupStatus } from './status.ts'
+import { withDb } from '../../../kernel/context.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * What an admin may set about backups (decision 0007 points 9.1 and 9.4: "settable"): when they run and how many are kept.
@@ -35,8 +38,8 @@ export interface BackupEnvironment {
 }
 
 /** The saved settings, or the defaults. No permission check: the worker reads it at each run. */
-export async function readBackupSettings(db: DbOrTx, defaults: BackupSettings): Promise<BackupSettings> {
-  const [row] = await db.select().from(backupSettings)
+export async function readBackupSettings(ctx: DataContext, defaults: BackupSettings): Promise<BackupSettings> {
+  const [row] = await db(ctx).select().from(backupSettings)
   return row ? { cron: row.cron, keep: { daily: row.keepDaily, weekly: row.keepWeekly, monthly: row.keepMonthly } } : defaults
 }
 
@@ -56,7 +59,7 @@ export async function getBackupOverview(ctx: ServiceContext, environment: Backup
   assertCan(ctx.actor, 'errors.read')
   const [status, settings, runs] = await Promise.all([
     getBackupStatus(ctx, environment.enabled),
-    readBackupSettings(ctx.db, environment.defaults),
+    readBackupSettings(ctx, environment.defaults),
     ctx.db.select().from(backupRuns).orderBy(desc(backupRuns.startedAt)).limit(RUNS_SHOWN)
   ])
   return { status, busy: await isBackupBusy(ctx.db), target: environment.target, rehearsalEnabled: environment.rehearsalEnabled, settings, defaults: environment.defaults, runs: runs.map(runRow) }
@@ -74,12 +77,12 @@ export async function updateBackupSettings(ctx: ServiceContext, input: unknown, 
   await ctx.db.transaction(async (tx) => {
     // Read under the lock: with two saves at once, the second's audit says what it changed of the first's.
     await advisoryLock(tx, 'backup-settings')
-    const before = await readBackupSettings(tx, environment.defaults)
+    const before = await readBackupSettings(withDb(ctx, tx), environment.defaults)
     if (JSON.stringify(before) === JSON.stringify(settings)) return
     const values = { cron: settings.cron, keepDaily: settings.keep.daily, keepWeekly: settings.keep.weekly, keepMonthly: settings.keep.monthly, updatedBy: teamMemberIdOf(ctx) }
     await tx.insert(backupSettings).values({ id: true, ...values })
       .onConflictDoUpdate({ target: backupSettings.id, set: { ...values, updatedAt: new Date() } })
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: SETTINGS_TARGET, targetId: SETTINGS_TARGET, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: SETTINGS_TARGET, targetId: SETTINGS_TARGET, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
   })
   return getBackupOverview(ctx, environment)
 }
@@ -94,7 +97,7 @@ export async function recordBackupTargetChange(ctx: ServiceContext, change: Back
   assertCan(ctx.actor, 'settings.update')
   const done = change.target ? 'Set where backups go' : 'Removed where backups go'
   const failed = change.target ? 'Could not save where backups go' : 'Could not remove where backups go'
-  await ctx.db.transaction(tx => recordAudit(tx, ctx, {
+  await ctx.db.transaction(tx => recordAudit(withDb(ctx, tx), ctx, {
     action: 'settings.update',
     targetType: SETTINGS_TARGET,
     targetId: 'backup-target',

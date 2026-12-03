@@ -3,6 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { notifications } from './notify.sql.ts'
+import { own } from './data.ts'
 
 /*
  * What notifications keep about people, and for how long (decision 0017): whom each is for and what it says. A person's
@@ -27,6 +28,6 @@ registerRetention({
   help: 'retention.kinds.notificationsHelp',
   defaultDays: 30,
   minDays: 7,
-  purge: async (db, before) => (await db.delete(notifications)
-    .where(and(notInArray(notifications.status, ['scheduled', 'sending']), lt(notifications.sendAt, before))).returning({ id: notifications.id })).length
+  purge: own(async (db, before) => (await db.delete(notifications)
+    .where(and(notInArray(notifications.status, ['scheduled', 'sending']), lt(notifications.sendAt, before))).returning({ id: notifications.id })).length)
 })

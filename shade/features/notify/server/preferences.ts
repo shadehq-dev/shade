@@ -8,6 +8,7 @@ import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { registerAccountData } from '../../privacy/server/index.ts'
 import { METHOD_NAME, isMethodReady, notificationMethod } from './methods.ts'
 import { notificationMethodChoices } from './preferences.sql.ts'
+import { own } from './data.ts'
 
 /*
  * A person's own choice of notification methods (decision 0002 point 9.6), kept with their account account. Choosing a notification method
@@ -89,7 +90,7 @@ export async function chooseNotificationMethods(ctx: ServiceContext, by: { id: s
 registerAccountData({
   key: 'notification-methods',
   label: 'privacy.kinds.notificationMethods',
-  find: async (db, accountIds) => (await db.select().from(notificationMethodChoices).where(inArray(notificationMethodChoices.accountId, [...accountIds])).orderBy(asc(notificationMethodChoices.chosenAt)))
-    .map(row => ({ method: row.method, chosenAt: row.chosenAt.toISOString() })),
-  erase: async (db, accountIds) => (await db.delete(notificationMethodChoices).where(inArray(notificationMethodChoices.accountId, [...accountIds])).returning({ method: notificationMethodChoices.method })).length
+  find: own(async (db, accountIds) => (await db.select().from(notificationMethodChoices).where(inArray(notificationMethodChoices.accountId, [...accountIds])).orderBy(asc(notificationMethodChoices.chosenAt)))
+    .map(row => ({ method: row.method, chosenAt: row.chosenAt.toISOString() }))),
+  erase: own(async (db, accountIds) => (await db.delete(notificationMethodChoices).where(inArray(notificationMethodChoices.accountId, [...accountIds])).returning({ method: notificationMethodChoices.method })).length)
 })

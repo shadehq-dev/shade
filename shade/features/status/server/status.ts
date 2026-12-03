@@ -36,11 +36,11 @@ export async function getSystemStatus(ctx: ServiceContext, options: SystemStatus
     lastWorkerHeartbeat(ctx.cache),
     queueBacklog(ctx.db, now),
     failedJobsByQueue(ctx.db, failedSince),
-    usageForMetrics(ctx.db, now),
-    readBackupStatus(ctx.db, options.backups),
-    savedBackupStaleAfterMs(ctx.db, now),
-    emailsToday(ctx.db, now),
-    readKeptSecretsCopy(ctx.db, options.keptSecrets?.fingerprint ?? null)
+    usageForMetrics(ctx, now),
+    readBackupStatus(ctx, options.backups),
+    savedBackupStaleAfterMs(ctx, now),
+    emailsToday(ctx, now),
+    readKeptSecretsCopy(ctx, options.keptSecrets?.fingerprint ?? null)
   ])
 
   const queues = new Map<string, QueueStatus>()

@@ -10,6 +10,7 @@ import { recordAudit, recordRefusal } from '../../audit/server/index.ts'
 import { assertRoom } from '../../limits/server/index.ts'
 import { OwnerSetupInput } from '../shared/auth.ts'
 import { storePasswordHash } from './auth-store.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * The owner's account on a fresh instance's first visit (decision 0009 point 2): while no team member exists, the
@@ -87,10 +88,10 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
         refused = true
         throw wrongCode()
       }
-      await assertRoom(tx, 'team-members')
+      await assertRoom(withDb(ctx, tx), 'team-members')
       const [created] = await tx.insert(teamMembers).values({ email, name, role: 'admin' }).returning({ id: teamMembers.id, email: teamMembers.email })
       await storePasswordHash(tx, created!.id, passwordHash)
-      await recordAudit(tx, { actor: null, via: ctx.via }, {
+      await recordAudit(withDb(ctx, tx), { actor: null, via: ctx.via }, {
         action: 'team.manage',
         targetType: 'team-member',
         targetId: created!.id,

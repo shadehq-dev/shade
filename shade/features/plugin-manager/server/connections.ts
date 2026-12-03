@@ -82,7 +82,7 @@ export function pluginConnections(ctx: ServiceContext, options: PluginConnection
       } catch (error) {
         if (error instanceof ConnectionLimitError) throw forbidden(`The ${plugin} plugin already holds ${error.limit} connections, the most it may`)
         if (!(error instanceof OutboundRefusal)) throw error
-        await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
+        await recordPermissionRefusal(ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
         throw forbidden(connectionRefusal(plugin, error.target, error.reason))
       }
     },

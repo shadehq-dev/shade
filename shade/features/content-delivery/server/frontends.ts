@@ -1,6 +1,6 @@
 import { asc, eq, isNotNull } from 'drizzle-orm'
 import type * as z from 'zod'
-import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -19,6 +19,7 @@ import type { BuildHookDelivery } from '../shared/build-hooks.ts'
 import { ReportFrontendBuildInput } from '../shared/purge-targets.ts'
 import './purge-targets.ts'
 import { frontends as frontendsTable } from './frontends.sql.ts'
+import { own } from './data.ts'
 
 /*
  * More than one frontend (decision 0016): sites besides SHADE's own that show its content. Admins list them in the
@@ -31,11 +32,11 @@ type Row = typeof frontendsTable.$inferSelect
  * Where SHADE's signed links land (decision 0002 point 21.8): the links page of the frontend that declares one (the first
  * by name when several do), so links open on a page of the client's own frontend; without, SHADE's own page.
  */
-registerLinkLanding('frontends', async (db) => {
+registerLinkLanding('frontends', own(async (db) => {
   const [row] = await db.select({ origin: frontendsTable.origin, linksPath: frontendsTable.linksPath }).from(frontendsTable)
     .where(isNotNull(frontendsTable.linksPath)).orderBy(asc(frontendsTable.name)).limit(1)
   return row?.linksPath ? `${row.origin}${row.linksPath}` : null
-})
+}))
 
 function frontendOf(row: Row, lastRebuild: BuildHookDelivery | undefined): Frontend {
   return {
@@ -85,7 +86,7 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
   await checkOrigin(ctx, origin)
   const row = await ctx.db.transaction(async (tx) => {
     const [created] = await tx.insert(frontendsTable).values({ name, origin, buildHookUrl, previewPath, linksPath }).returning()
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
     return created!
   })
   // Every container reads the frontends' origins again (CORS on the account API's routes; decision 0007 point 3).
@@ -119,7 +120,7 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
       .set({ name, origin, previewPath, linksPath, ...(isMaskedWebhook(input.buildHookUrl) ? {} : { buildHookUrl }), updatedAt: new Date() })
       .where(eq(frontendsTable.id, stored.id))
       .returning()
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: stored.id, summary: `Changed the frontend ${name} (${origin})` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'frontend', targetId: stored.id, summary: `Changed the frontend ${name} (${origin})` })
     return updated!
   })
   announce(ctx, 'site', 'frontends')
@@ -132,7 +133,7 @@ export async function deleteFrontend(ctx: ServiceContext, id: string): Promise<v
   await ctx.db.transaction(async (tx) => {
     const [deleted] = await tx.delete(frontendsTable).where(eq(frontendsTable.id, id)).returning()
     if (!deleted) throw notFound({ key: 'contentDelivery.errors.frontendNotFound' }, 'Frontend not found')
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Removed the frontend ${deleted.name}` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Removed the frontend ${deleted.name}` })
   })
   announce(ctx, 'site', 'frontends')
 }
@@ -153,7 +154,7 @@ export async function reportFrontendBuild(ctx: ServiceContext, id: string, input
     const buildError = ok ? null : (error ?? 'The build failed')
     const [updated] = key ? await tx.update(frontendsTable).set({ lastBuildAt: new Date(), lastBuildOk: ok, lastBuildError: buildError }).where(eq(frontendsTable.id, key)).returning() : []
     if (!updated) throw notFound({ key: 'contentDelivery.errors.frontendNotFound' }, 'Frontend not found')
-    await recordAudit(tx, ctx, { action: 'build.report', targetType: 'frontend', targetId: updated.id, summary: ok ? `Build of ${updated.name} succeeded` : `Build of ${updated.name} failed: ${buildError!.slice(0, 200)}`, meta: { ok } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'build.report', targetType: 'frontend', targetId: updated.id, summary: ok ? `Build of ${updated.name} succeeded` : `Build of ${updated.name} failed: ${buildError!.slice(0, 200)}`, meta: { ok } })
     // The calls of its build hook made until now get the outcome too, in the build hooks' log.
     await settleBuildReport(tx, { frontendId: updated.id }, { ok, error: buildError })
     if (ok) await emitEvent(inTx, 'content-delivery.build.succeeded', { type: 'frontend', id: updated.id }, {})
@@ -175,7 +176,7 @@ export async function rebuildFrontends(db: DbOrTx, burst: BuildHookBurst, networ
   const rows = await db.select().from(frontendsTable).where(isNotNull(frontendsTable.buildHookUrl))
   const outcomes = await Promise.allSettled(rows.map(async (row) => {
     // Another site's build hook is somewhere on the internet, never inside the server's own network.
-    const { ok, error } = await deliverBuildHook(db, { frontendId: row.id }, burst,
+    const { ok, error } = await deliverBuildHook({ db }, { frontendId: row.id }, burst,
       () => postWebhook(row.buildHookUrl!, { ...network, owner: 'content-delivery', redirectMessage: buildHookRedirectMessage }))
     if (!ok && onFailure) await onFailure(row.name, error ?? 'The build hook failed')
   }))

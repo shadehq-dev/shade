@@ -34,6 +34,9 @@ import { instanceRestarts, pluginPackages, pluginPreviousPackages, pluginStagedP
 import { customRolesChanged, removePluginRoles, teamMemberNames } from '../../team/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 export type { PluginPackageSummary } from '../shared/packages.ts'
 
@@ -431,7 +434,7 @@ export async function installPluginPackages(ctx: ServiceContext, input: InstallP
     for (const [at, { pkg, signedBy, staged }] of checked.entries()) {
       const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, approvalId: null, accepted: accepted[at]!, alongside, staged })
       const words = `${pkg.version} (trusted, signed by ${signedBy})`
-      await recordAudit(tx, ctx, {
+      await recordAudit(withDb(ctx, tx), ctx, {
         action: staged ? 'plugins.stage' : 'plugins.install',
         targetType: 'plugin',
         targetId: pkg.name,
@@ -566,8 +569,8 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     // What was agreed to goes with the package: installed again, it is asked again.
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
     // Its team roles go, and their members are deactivated, kept with their history (plugin roles).
-    const roles = await removePluginRoles(tx, ctx, name)
-    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })
+    const roles = await removePluginRoles(withDb(ctx, tx), ctx, name)
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })
   })
   await customRolesChanged(ctx)
   await refreshPluginSwitch(ctx.db)
@@ -592,7 +595,7 @@ export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonl
     ? await ctx.db.select({ id: pluginApprovals.id, approvedAt: pluginApprovals.approvedAt, revokedAt: pluginApprovals.revokedAt, approvedById: pluginApprovals.approvedBy })
         .from(pluginApprovals).where(inArray(pluginApprovals.id, approvalIds))
     : []
-  const approvers = await teamMemberNames(ctx.db, approvalRows.map(row => row.approvedById))
+  const approvers = await teamMemberNames(ctx, approvalRows.map(row => row.approvedById))
   const approvals = new Map(approvalRows.map(row => [row.id, { ...row, approvedBy: (row.approvedById && approvers.get(row.approvedById)) || null }]))
   const packages = rows.map((row) => {
     const left = leftOut[row.name]?.version === row.version ? leftOut[row.name]! : null
@@ -622,7 +625,7 @@ export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt
   assertCan(ctx.actor, 'plugins.manage')
   const row = await ctx.db.transaction(async (tx) => {
     const [created] = await tx.insert(instanceRestarts).values({ requestedBy: teamMemberIdOf(ctx) }).returning()
-    await recordAudit(tx, ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
     return created!
   })
   announce(ctx, 'restart', 'requested')
@@ -673,13 +676,13 @@ const PlanFields = PluginPackageFile.pick({ shade: true, requires: true, contrac
  * version, the SHADE versions it works with, what it requires and its `contractAfter` marks, from the stored package.
  * No permission check: the caller's (`previewUpdate`) checked `upgrades.preview`.
  */
-export async function installedPackagesForPlan(db: DbOrTx): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
-  return planPackagesOf(await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).orderBy(pluginPackages.name))
+export async function installedPackagesForPlan(ctx: DataContext): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
+  return planPackagesOf(await db(ctx).select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).orderBy(pluginPackages.name))
 }
 
 /** The staged packages as the update preview's plan needs them (batch UP2): the target's `plugins`, which replace the installed ones. */
-export async function stagedPackagesForPlan(db: DbOrTx): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
-  return planPackagesOf(await db.select({ name: pluginStagedPackages.name, version: pluginStagedPackages.version, package: pluginStagedPackages.package }).from(pluginStagedPackages).orderBy(pluginStagedPackages.name))
+export async function stagedPackagesForPlan(ctx: DataContext): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
+  return planPackagesOf(await db(ctx).select({ name: pluginStagedPackages.name, version: pluginStagedPackages.version, package: pluginStagedPackages.package }).from(pluginStagedPackages).orderBy(pluginStagedPackages.name))
 }
 
 function planPackagesOf(rows: { name: string, version: string, package: Record<string, unknown> }[]) {

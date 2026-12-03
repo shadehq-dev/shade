@@ -5,6 +5,7 @@ import { registerPersonalData } from '../../../features/privacy/server/index.ts'
 import { registerRetention } from '../../../features/retention/server/index.ts'
 import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
 import './state.ts'
+import { own } from './data.ts'
 
 /*
  * What the mailing lists keep about people (decision 0017), registered by the lists themselves (cleanup step 5), so
@@ -46,5 +47,5 @@ registerRetention({
   label: 'retention.kinds.mailingListsPending',
   defaultDays: 30,
   minDays: 7,
-  purge: async (db, before) => (await db.delete(subs).where(and(eq(subs.status, 'pending'), lt(subs.requestedAt, before))).returning({ id: subs.id })).length
+  purge: own(async (db, before) => (await db.delete(subs).where(and(eq(subs.status, 'pending'), lt(subs.requestedAt, before))).returning({ id: subs.id })).length)
 })

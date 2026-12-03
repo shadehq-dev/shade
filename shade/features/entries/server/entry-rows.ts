@@ -12,6 +12,8 @@ import { loadData, type Data, type Row } from './mapping.ts'
 import { column, type Model } from './model.ts'
 import { applyTranslation, loadTranslations, type Translations } from './translations.ts'
 import { entryTrash } from './trash.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * What every entry service reads the same way (collections.ts, versions.ts, published.ts): the permission check, the
@@ -70,6 +72,11 @@ export async function trashedIds(db: DbOrTx, slug: string, ids: readonly string[
   if (!ids.length) return new Set()
   const rows = await db.select({ id: entryTrash.entryId }).from(entryTrash).where(and(eq(entryTrash.collection, slug), inArray(entryTrash.entryId, [...ids])))
   return new Set(rows.map(row => row.id))
+}
+
+/** `trashedIds` for another part (the SDK's `trashedEntryIds`): read as the entries module, on the caller's transaction. */
+export async function trashedEntryIds(ctx: DataContext, slug: string, ids: readonly string[]): Promise<Set<string>> {
+  return trashedIds(db(ctx), slug, ids)
 }
 
 export function toEntry(model: Model, row: Row, data: Data): Entry {

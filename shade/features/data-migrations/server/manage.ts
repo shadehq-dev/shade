@@ -45,7 +45,7 @@ async function changeTask(ctx: ServiceContext, id: string, verb: 'pause' | 'resu
     if (!from.includes(row.state)) throw conflict({ key: `dataMigrations.errors.${verb}` }, `The task can't be ${verb === 'pause' ? 'paused' : verb === 'resume' ? 'resumed' : 'retried'} while it is ${row.state}`)
     const changed = await updateDataMigration(tx.db, id, change(row))
     await after(tx, changed)
-    await recordAudit(tx.db, ctx, { action: `data-migrations.${verb}`, targetType: 'data-migration', targetId: id, summary: `${verb === 'pause' ? 'Paused' : verb === 'resume' ? 'Resumed' : 'Retried'} the background task ${id}`, meta: { version: row.version, batches: row.batches } })
+    await recordAudit(tx, ctx, { action: `data-migrations.${verb}`, targetType: 'data-migration', targetId: id, summary: `${verb === 'pause' ? 'Paused' : verb === 'resume' ? 'Resumed' : 'Retried'} the background task ${id}`, meta: { version: row.version, batches: row.batches } })
     return viewOf(changed)
   })
   if (verb !== 'pause') announceJobs(ctx)

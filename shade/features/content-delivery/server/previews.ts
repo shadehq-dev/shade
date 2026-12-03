@@ -2,7 +2,7 @@ import { and, desc, eq, gt, isNotNull, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { actingAs, forPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { actingAs, forPlugin, pluginOfContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import { conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, INVALID_INPUT } from '../../../kernel/errors.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { assertCan, can } from '../../../kernel/permissions.ts'
@@ -101,7 +101,7 @@ async function issue(
       shareId = row!.id
     }
     const result = previewsOf(ctx).signCore({ ...claims, ...(shareId ? { share: shareId } : {}) }, expiresAt, now)
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'content.preview',
       targetType: audit.targetType,
       targetId: audit.targetId,
@@ -137,7 +137,7 @@ export async function createEntryPreview(ctx: ServiceContext, slug: string, id: 
   if (!versionId) throw conflict({ key: 'contentDelivery.errors.saveFirst' }, 'Save the page or entry first')
   // The version must be this entry's, and readable as the maker reads it.
   await previewEntryVersion(ctx, slug, entry.id, versionId)
-  const locale = await checkedLocale(ctx.db, parsed.locale)
+  const locale = await checkedLocale(ctx, parsed.locale)
   const frontend = await frontendFor(ctx, parsed.frontendId)
   return issue(ctx, {
     v: 1,
@@ -163,7 +163,7 @@ async function issueSet(ctx: ServiceContext, owner: string, input: z.input<typeo
   const set = await readSet(ctx, owner, parsed.subject)
   if (!set) throw notFound({ key: 'contentDelivery.errors.previewSetGone' }, 'There is nothing to preview: it is gone')
   for (const item of set.items) assertCan(ctx.actor, readAction(item.collection))
-  const locale = await checkedLocale(ctx.db, parsed.locale)
+  const locale = await checkedLocale(ctx, parsed.locale)
   const frontend = await frontendFor(ctx, parsed.frontendId)
   return issue(ctx, {
     v: 1,
@@ -219,7 +219,7 @@ async function sharesWhere(ctx: ServiceContext, where: SQL | undefined, now: Dat
     .where(and(where, gt(previewShares.expiresAt, now)))
     .orderBy(desc(previewShares.createdAt), desc(previewShares.id))
     .limit(limit)
-  const names = await teamMemberNames(ctx.db, rows.map(row => row.share.createdBy))
+  const names = await teamMemberNames(ctx, rows.map(row => row.share.createdBy))
   return rows.map(({ share, frontend }) => ({
     id: share.id,
     frontend,
@@ -252,7 +252,7 @@ export async function revokePreviewShare(ctx: ServiceContext, id: string, now = 
   if (share.revokedAt) return
   await ctx.db.transaction(async (tx) => {
     await tx.update(previewShares).set({ revokedAt: now, revokedBy: teamMemberIdOf(ctx) }).where(eq(previewShares.id, share.id))
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'content.preview.revoke',
       targetType: share.plugin ?? share.collection!,
       targetId: share.subject ?? share.entryId!,
@@ -296,7 +296,7 @@ export async function readContentPreview(ctx: ServiceContext, query: z.input<typ
       .where(and(eq(previewShares.id, claims.share), gt(previewShares.expiresAt, now)))
     if (!share || share.revokedAt) throw expired()
   }
-  const maker = await readingActorOf(ctx.db, claims.by)
+  const maker = await readingActorOf(ctx, claims.by)
   if (!maker) throw expired()
   // The reader's context, as the maker: its getters (files, mail…) stay lazy.
   const asThem: ServiceContext = actingAs(ctx, maker)

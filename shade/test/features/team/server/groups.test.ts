@@ -33,7 +33,7 @@ describe('team groups (decision 0010 point 19)', () => {
     const north = await createTeamGroup(admin(), { name: 'North', members: [ann.id] })
     const south = await createTeamGroup(admin(), { name: 'South', members: [ann.id, bob.id] })
     expect(north).toMatchObject({ name: 'North', members: [ann.id] })
-    expect(await groupIdsOf(test.db, ann.id)).toEqual([north.id, south.id].sort())
+    expect(await groupIdsOf(test, ann.id)).toEqual([north.id, south.id].sort())
     expect((await audit('groups.create'))[0]).toMatchObject({ targetType: 'group', summary: 'Created the group North', meta: { members: [ann.id] } })
 
     const renamed = await updateTeamGroup(admin(), north.id, { name: 'Noord', members: [bob.id], baseUpdatedAt: north.updatedAt })
@@ -46,7 +46,7 @@ describe('team groups (decision 0010 point 19)', () => {
     expect((await listTeamGroups(admin())).map(group => group.name)).toEqual(['Noord', 'South'])
 
     await deleteTeamGroup(admin(), south.id)
-    expect(await groupIdsOf(test.db, ann.id)).toEqual([])
+    expect(await groupIdsOf(test, ann.id)).toEqual([])
     expect((await audit('groups.delete'))[0]).toMatchObject({ summary: 'Deleted the group South' })
     await expect(deleteTeamGroup(admin(), south.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })

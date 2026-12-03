@@ -105,7 +105,7 @@ export async function entryPresence(ctx: ServiceContext, slug: string, id: strin
 export async function entrySavedBy(ctx: ServiceContext, slug: string, id: string): Promise<{ id: string, name: string | null } | null> {
   const { updatedBy } = await checked(ctx, slug, id)
   if (!updatedBy) return null
-  return { id: updatedBy, name: (await teamMemberNames(ctx.db, [updatedBy])).get(updatedBy) ?? null }
+  return { id: updatedBy, name: (await teamMemberNames(ctx, [updatedBy])).get(updatedBy) ?? null }
 }
 
 // Every save of an entry, in any language, from any surface, tells the editors that have it open.

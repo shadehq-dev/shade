@@ -58,7 +58,7 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
       .offset(offset) as Promise<{ id: string, note: string | null, authorId: string | null, createdAt: Date }[]>,
     ctx.db.select({ value: count() }).from(versions).where(where)
   ])
-  const names = await teamMemberNames(ctx.db, rows.map(version => version.authorId))
+  const names = await teamMemberNames(ctx, rows.map(version => version.authorId))
   return {
     items: rows.map(version => ({
       id: version.id,
@@ -87,7 +87,7 @@ export async function getEntryVersion(ctx: ServiceContext, slug: string, id: str
 
 /** A version with its text in `locale` (falling back where missing); the default language without one. */
 export async function readVersionIn(db: DbOrTx, model: Model, id: string, versionId: string, requested: string | undefined): Promise<EntryVersion> {
-  const locale = await languageOf(db, requested)
+  const locale = await languageOf({ db }, requested)
   const version = await readVersion(db, model, keyOf(model, id), versionId)
   if (!locale) return version
   const { translations, ...rest } = version
@@ -106,7 +106,7 @@ export async function readVersion(db: DbOrTx, model: Model, key: Key, versionId:
     loadData(db, model.versions, model.fields, rows),
     loadTranslations(db, model.versions, model.fields, rows),
     db.select({ publishedVersionId: column(model.main.table, 'published_version_id') }).from(model.main.table).where(eq(idColumn(model), key)) as Promise<{ publishedVersionId: string | null }[]>,
-    teamMemberNames(db, [version.versionAuthorId as string | null])
+    teamMemberNames({ db }, [version.versionAuthorId as string | null])
   ])
   return {
     id: versionKey,
@@ -133,7 +133,7 @@ export async function compareEntryVersions(ctx: ServiceContext, slug: string, id
   const [after, before, languages] = await Promise.all([
     readVersionIn(ctx.db, model, id, versionId, options.locale),
     options.since ? readVersionIn(ctx.db, model, id, options.since, options.locale) : null,
-    readLanguages(ctx.db)
+    readLanguages(ctx)
   ])
   const guard = fieldGuardOf(ctx, model)
   return diffEntryData(model.fields, withoutHidden(guard, before?.data ?? {}), withoutHidden(guard, after.data), options.locale ?? languages.default)

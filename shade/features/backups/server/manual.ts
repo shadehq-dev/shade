@@ -9,6 +9,7 @@ import { recordError } from '../../errors/server/index.ts'
 import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../../kernel/queue/queue.ts'
 import { backupRuns } from './backup-runs.sql.ts'
 import type { BackupEnvironment } from './settings.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * "Back up now" (decision 0007 point 9, step 3). The admin container has no worker and no backup engine running, so the button
@@ -77,7 +78,7 @@ export async function requestBackupNow(ctx: ServiceContext, environment: Pick<Ba
     // The same check as the card's: a double click is one job (the key), a run under way is a conflict.
     if (await isBackupBusy(tx)) throw conflict({ key: 'backups.errors.busy' }, 'A backup is running or already asked for')
     await enqueue(tx, manualQueue, {}, { key: JOB_KEY })
-    await recordAudit(tx, ctx, { action: 'backups.request', targetType: 'backup', targetId: null, summary: 'Asked for a backup now', meta: { reason: 'manual' } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'backups.request', targetType: 'backup', targetId: null, summary: 'Asked for a backup now', meta: { reason: 'manual' } })
   })
   announceJobs(ctx)
 }

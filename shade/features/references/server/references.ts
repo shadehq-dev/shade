@@ -1,5 +1,7 @@
 import { createRegistry } from '../../../kernel/registry.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * "Who uses this?" (decision 0003). A part low on the map sometimes has to know what refers to its data: media, which
@@ -38,9 +40,9 @@ export function registerMediaUsers(name: string, find: (db: DbOrTx, mediaId: str
 }
 
 /** Every registered answer's media users, in registration order. */
-export async function findMediaUsers(db: DbOrTx, mediaId: string): Promise<MediaUser[]> {
+export async function findMediaUsers(ctx: DataContext, mediaId: string): Promise<MediaUser[]> {
   const accounts: MediaUser[] = []
-  for (const find of mediaUsers.values()) accounts.push(...await find(db, mediaId))
+  for (const find of mediaUsers.values()) accounts.push(...await find(db(ctx), mediaId))
   return accounts
 }
 
@@ -52,8 +54,8 @@ export function registerContentCheck(name: string, check: (db: DbOrTx) => Promis
 }
 
 /** Whether any registered check finds content. */
-export async function hasContent(db: DbOrTx): Promise<boolean> {
-  for (const check of contentChecks.values()) if (await check(db)) return true
+export async function hasContent(ctx: DataContext): Promise<boolean> {
+  for (const check of contentChecks.values()) if (await check(db(ctx))) return true
   return false
 }
 

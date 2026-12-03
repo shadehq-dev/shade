@@ -140,7 +140,7 @@ describe('media service', () => {
     // Only images need alt text.
     expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.filename)).toEqual(['logo.png'])
     // Each file's type for a check, by the ids as given; ids that are no file, or no uuid, are left out.
-    const types = await findMediaTypes(test.db, [document.id.toUpperCase(), '7d2f9a2e-1c4b-4c8e-9a51-3f0f1b2c3d4e', 'nope'])
+    const types = await findMediaTypes(test, [document.id.toUpperCase(), '7d2f9a2e-1c4b-4c8e-9a51-3f0f1b2c3d4e', 'nope'])
     expect([...types]).toEqual([[document.id.toUpperCase(), 'application/pdf']])
   })
 
@@ -475,7 +475,7 @@ describe('media service', () => {
     let deleting: Promise<void> | null = null
     await test.db.transaction(async (tx) => {
       // A save's reference check, inside its transaction: the item it found is held until the save commits.
-      expect((await mediaBriefsOf(tx, [media.id])).has(media.id)).toBe(true)
+      expect((await mediaBriefsOf({ db: tx }, [media.id])).has(media.id)).toBe(true)
       deleting = deleteMedia(admin(), media.id).then(() => void (deleted = true))
       // Until the delete waits for the item's row (without the hold it would never wait, and this times out).
       await vi.waitFor(async () => expect((await test.db.execute<{ waiting: number }>(sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`))[0]!.waiting).toBeGreaterThan(0), { timeout: 10_000, interval: 20 })

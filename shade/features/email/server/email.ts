@@ -3,7 +3,7 @@ import { count, desc, eq } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
-import { afterCommit, pluginOfContext, systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, pluginOfContext, systemContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery } from '../../../kernel/deliveries.ts'
 import { conflict, forbidden, parseInput } from '../../../kernel/errors.ts'
@@ -32,6 +32,8 @@ import { contactLanguages, editorLanguages, type EmailLanguage } from './editors
 import { emailLog } from './email.sql.ts'
 import { log } from '../../../kernel/log.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The email service (decision 0013). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
@@ -39,8 +41,8 @@ import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
  */
 
 /** True when email can be sent (other services and plugins check it for "needs setup"). */
-export async function isEmailConfigured(db: DbOrTx): Promise<boolean> {
-  const { settings, secrets } = await stored(db)
+export async function isEmailConfigured(ctx: DataContext): Promise<boolean> {
+  const { settings, secrets } = await stored(db(ctx))
   return isConfigured(settings, secrets)
 }
 
@@ -82,14 +84,14 @@ export async function renewEmailWebhook(ctx: ServiceContext): Promise<EmailSetti
     const { settings } = await stored(tx)
     if (settings?.driver !== 'brevo') throw conflict({ key: 'email.errors.webhookBrevoOnly' }, 'Only Brevo reports bounces to a webhook')
     const made = await newWebhookToken(tx, ctx)
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: 'Made a new webhook address for Brevo', meta: { secrets: [WEBHOOK_SECRET] } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: 'Made a new webhook address for Brevo', meta: { secrets: [WEBHOOK_SECRET] } })
     return made
   })
   const view = await getEmailSettings(ctx)
   return { ...view, webhook: { set: true, address: webhookAddress(ctx, token), eventLately: view.webhook?.eventLately ?? false } }
 }
 
-registerProviderSetup({ name: PROVIDER, configured: isEmailConfigured, importSettings: (ctx, settings) => updateEmailSettings(ctx, settings as z.input<typeof UpdateEmailSettingsInput>) })
+registerProviderSetup({ name: PROVIDER, configured: own(db => isEmailConfigured({ db })), importSettings: (ctx, settings) => updateEmailSettings(ctx, settings as z.input<typeof UpdateEmailSettingsInput>) })
 
 /**
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
@@ -122,7 +124,7 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
     const made = settings.driver === 'brevo' && !hadToken
       ? await newWebhookToken(tx, ctx)
       : null
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: made ? [...changedSecrets, WEBHOOK_SECRET] : changedSecrets } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: made ? [...changedSecrets, WEBHOOK_SECRET] : changedSecrets } })
     return made
   })
   const view = await getEmailSettings(ctx)
@@ -137,10 +139,10 @@ export type { EmailLanguage }
  * address belongs to one who chose it, else the language a contact with that address last used (`nl`, `en-GB`), else
  * the site's default language. Groups keep the order the addresses came in; empty groups are left out.
  */
-export async function languageGroups(db: DbOrTx, recipients: readonly string[]): Promise<{ language: EmailLanguage, to: string[] }[]> {
+export async function languageGroups(ctx: DataContext, recipients: readonly string[]): Promise<{ language: EmailLanguage, to: string[] }[]> {
   if (!recipients.length) return []
   const lower = recipients.map(address => address.trim().toLowerCase())
-  const [site, chosen, used] = await Promise.all([readSiteSettings(db), editorLanguages().byEmail(db, lower), contactLanguages()(db, lower)])
+  const [site, chosen, used] = await Promise.all([readSiteSettings(ctx), editorLanguages().byEmail(db(ctx), lower), contactLanguages()(db(ctx), lower)])
   const fallback = site.languages.default
   const groups = new Map<EmailLanguage, string[]>()
   recipients.forEach((address, index) => {
@@ -157,7 +159,7 @@ export async function languageGroups(db: DbOrTx, recipients: readonly string[]):
  */
 export async function sendEmailInLanguages(ctx: ServiceContext, recipients: readonly string[], compose: (language: EmailLanguage) => Omit<z.input<typeof EmailMessage>, 'to'>, options: SendEmailOptions = {}): Promise<SendEmailResult> {
   const result: SendEmailResult = { sent: [], suppressed: [], limited: false }
-  for (const { language, to } of await languageGroups(ctx.db, recipients)) {
+  for (const { language, to } of await languageGroups(ctx, recipients)) {
     const one = await sendEmail(ctx, { ...compose(language), to }, options)
     result.sent.push(...one.sent)
     result.suppressed.push(...one.suppressed)
@@ -274,7 +276,7 @@ async function readySettings(ctx: ServiceContext, input: unknown, label: EmailLa
 
 /** Blocked addresses are skipped (logged as `suppressed`), but never for a link someone just asked for (decision 0013 point 22.3). */
 async function unblockedRecipients(ctx: ServiceContext, message: z.output<typeof EmailMessage>, options: SendEmailOptions, label: EmailLabel): Promise<{ to: string[], suppressed: string[] }> {
-  const blocked = options.link ? new Set<string>() : await suppressedAmong(ctx.db, message.to)
+  const blocked = options.link ? new Set<string>() : await suppressedAmong(ctx, message.to)
   const suppressed = message.to.filter(address => blocked.has(address.toLowerCase()))
   if (suppressed.length) {
     await ctx.db.insert(emailLog).values({ kind: label.kind, to: suppressed, subject: message.subject, source: label.source, status: 'suppressed', error: `Blocked: ${suppressed.join(', ')}`.slice(0, 500) })
@@ -287,7 +289,7 @@ async function unblockedRecipients(ctx: ServiceContext, message: z.output<typeof
  * mail (a link, an alert, an invitation) always goes, and bulk mail has its own count.
  */
 async function overDayLimit(ctx: ServiceContext, message: z.output<typeof EmailMessage>, label: EmailLabel, plugin: string | null, options: SendEmailOptions, bulk: BulkDelivery | undefined): Promise<boolean> {
-  if (bulk || options.link || (!plugin && LIMIT_EXEMPT.has(label.source)) || await hasRoom(ctx.db, 'emails-per-day')) return false
+  if (bulk || options.link || (!plugin && LIMIT_EXEMPT.has(label.source)) || await hasRoom(ctx, 'emails-per-day')) return false
   await ctx.db.insert(emailLog).values({ kind: label.kind, to: message.to, subject: message.subject, source: label.source, status: 'limited', error: 'Over the instance\'s emails-per-day limit' })
   return true
 }
@@ -382,7 +384,7 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
       const { settings, secrets } = await stored(ctx.db)
       if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
       // An address blocked while the email waited is skipped now too (decision 0013 point 22.3; link mail is never queued).
-      const blocked = await suppressedAmong(ctx.db, message.to)
+      const blocked = await suppressedAmong(ctx, message.to)
       // Bulk mail also waits for no one who left the list meanwhile (decision 0013 point 24).
       if (bulk && !(await confirmedAmong(ctx.db, bulk, message.to)).length) for (const address of message.to) blocked.add(address.toLowerCase())
       // Nor anyone erased since with an objection kept (`objections.ts`).

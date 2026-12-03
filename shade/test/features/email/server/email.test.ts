@@ -89,7 +89,7 @@ describe('email service', () => {
     expect(view).toMatchObject({ configured: true, secrets: { smtpPassword: true, brevoApiKey: false }, settings: { fromAddress: 'info@example.org' } })
     const [row] = await test.db.select().from(tables.providerSettings)
     expect(JSON.stringify(row)).not.toContain('geheim123')
-    expect(await isEmailConfigured(test.db)).toBe(true)
+    expect(await isEmailConfigured(test)).toBe(true)
 
     // Brevo needs its key before it is ready.
     expect((await updateEmailSettings(context(), { ...settings, driver: 'brevo' })).configured).toBe(false)
@@ -380,7 +380,7 @@ describe('the language of each recipient (batch ES2)', () => {
     await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'fr', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never })
     await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'en' })
     await test.db.insert(tables.contacts).values([{ email: 'jonas@example.org', language: 'de-AT' }, { email: 'anna@example.org', language: 'nl' }, { email: 'piet@example.org', language: null }])
-    expect(await languageGroups(test.db, ['jonas@example.org', 'Anna@example.org', 'piet@example.org', 'someone@example.org'])).toEqual([
+    expect(await languageGroups(test, ['jonas@example.org', 'Anna@example.org', 'piet@example.org', 'someone@example.org'])).toEqual([
       { language: 'de-AT', to: ['jonas@example.org'] },
       { language: 'en', to: ['Anna@example.org'] },
       { language: 'fr', to: ['piet@example.org', 'someone@example.org'] }

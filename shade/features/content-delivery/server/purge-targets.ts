@@ -1,6 +1,6 @@
 import { asc, eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import type { OutboundSeams } from '../../../kernel/outbound.ts'
@@ -114,7 +114,7 @@ export async function createPurgeTarget(ctx: ServiceContext, input: z.input<type
       url: parsed.driver === 'webhook' ? parsed.url : null,
       tokenSealed: ctx.vault!.seal(token)
     }).returning()
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'purge-target', targetId: created!.id, summary: `Added the purge target ${parsed.name} (${parsed.driver}, ${parsed.fronts})` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'purge-target', targetId: created!.id, summary: `Added the purge target ${parsed.name} (${parsed.driver}, ${parsed.fronts})` })
     return created!
   })
   return { target: targetOf(row), secret }
@@ -127,7 +127,7 @@ export async function deletePurgeTarget(ctx: ServiceContext, id: string): Promis
   await ctx.db.transaction(async (tx) => {
     const [deleted] = key ? await tx.delete(purgeTargets).where(eq(purgeTargets.id, key)).returning() : []
     if (!deleted) throw notFound({ key: 'contentDelivery.errors.purgeTargetNotFound' }, 'Purge target not found')
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'purge-target', targetId: deleted.id, summary: `Removed the purge target ${deleted.name}` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'purge-target', targetId: deleted.id, summary: `Removed the purge target ${deleted.name}` })
   })
 }
 
@@ -154,7 +154,7 @@ export async function clearCachesNow(ctx: ServiceContext): Promise<{ targets: nu
   assertCan(ctx.actor, 'rebuild.trigger')
   const rows = await ctx.db.select().from(purgeTargets)
   if (!rows.length) return { targets: 0 }
-  await recordAuditAlone(ctx.db, ctx, { action: 'rebuild.trigger', targetType: 'purge-target', summary: `Cleared the caches now (${rows.length} target${rows.length === 1 ? '' : 's'})` })
+  await recordAuditAlone(ctx, ctx, { action: 'rebuild.trigger', targetType: 'purge-target', summary: `Cleared the caches now (${rows.length} target${rows.length === 1 ? '' : 's'})` })
   return { targets: await queuePurges(ctx, rows, everything, { now: true }) }
 }
 
@@ -250,7 +250,7 @@ async function queuePurges(ctx: ServiceContext, rows: readonly Row[], what: (row
 /** The host of what a target is in front of, for "everything on it": the Site URL's, the frontend's or the media's. */
 async function hostOf(ctx: ServiceContext, row: Row): Promise<string | null> {
   try {
-    if (row.fronts === 'site') return new URL((await readSiteSettings(ctx.db)).siteUrl).host
+    if (row.fronts === 'site') return new URL((await readSiteSettings(ctx)).siteUrl).host
     if (row.fronts === 'media') return new URL(ctx.files.url('purge')).host
     if (row.fronts === 'frontend' && row.frontendId) {
       const [frontend] = await ctx.db.select({ origin: frontendsTable.origin }).from(frontendsTable).where(eq(frontendsTable.id, row.frontendId))

@@ -14,6 +14,7 @@ import { BACKUP_FORMAT, type BackupKeep, type BackupManifest, type BackupReason 
 import { backupRuns } from './backup-runs.sql.ts'
 import { encryptStream } from './crypto.ts'
 import { backupIdAt, backupsToKeep, backupTime } from './keep.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * One backup (decision 0007 points 9.1 to 9.4): the database as a `pg_dump` in custom format, the local media volume's
@@ -128,7 +129,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
       const [snapshot] = await tx.execute<{ snapshot: string }>(sql`select pg_export_snapshot() as snapshot`)
       const [version] = await tx.execute<{ server_version: string }>(sql`show server_version`)
       const tables = await countTables(tx)
-      const files = record ? await sampleFileHashes(tx, FILE_SAMPLE) : []
+      const files = record ? await sampleFileHashes(withDb(ctx, tx), FILE_SAMPLE) : []
       const migrations = await options.migrations(tx)
 
       const parts: BackupManifest['parts'] = []
@@ -151,7 +152,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
       // snapshot, so they match the dump), for a restore to say which of them the bucket lacks now.
       let mediaKeys = 0
       async function* keyLines() {
-        for await (const key of mediaStorageKeys(tx)) {
+        for await (const key of mediaStorageKeys(withDb(ctx, tx))) {
           mediaKeys++
           yield Buffer.from(`${key}
 `)
@@ -184,7 +185,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
     const bytes = manifest.parts.reduce((total, part) => total + part.bytes, 0)
     if (record) await db.transaction(async (tx) => {
       await tx.update(backupRuns).set({ outcome: 'ok', bytes, finishedAt }).where(eq(backupRuns.id, run!.id))
-      await recordAudit(tx, ctx, { action: 'backups.run', targetType: 'backup', targetId: id, summary: `Took backup ${id}`, meta: { reason, bytes, parts: manifest.parts.map(part => part.name) } })
+      await recordAudit(withDb(ctx, tx), ctx, { action: 'backups.run', targetType: 'backup', targetId: id, summary: `Took backup ${id}`, meta: { reason, bytes, parts: manifest.parts.map(part => part.name) } })
     })
     runsTotal.inc({ outcome: 'ok' })
     durationSeconds.set(undefined, (finishedAt.getTime() - startedAt.getTime()) / 1000)

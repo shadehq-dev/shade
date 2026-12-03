@@ -23,6 +23,7 @@ import { scrub } from './fingerprint.ts'
 import { teamPeople } from './team-people.ts'
 import { log } from '../../../kernel/log.ts'
 import { listBreakers } from '../../../kernel/breaker.ts'
+import { own } from './data.ts'
 
 /*
  * Security alerts (decision 0018): rules over what core already records (the audit log, the error log, the
@@ -74,10 +75,10 @@ export type AlertFilter = AuditFilter | ((db: DbOrTx) => Promise<AuditFilter>)
 /** Audit entries matching `what` since the last check. */
 export const audited = (what: AlertFilter): AlertCheck => async (db, since, now) => {
   const query = { filter: typeof what === 'function' ? await what(db) : what, after: since, until: now }
-  const { total } = await countAuditEntries(db, query)
+  const { total } = await countAuditEntries({ db }, query)
   if (!total) return null
-  const rows = await findAuditEntries(db, query, MAX_ITEMS)
-  const people = await findAuditSubjects(db, query, MAX_ACTORS)
+  const rows = await findAuditEntries({ db }, query, MAX_ITEMS)
+  const people = await findAuditSubjects({ db }, query, MAX_ACTORS)
   return {
     count: total,
     items: rows.map(row => line(row.actorName ? `${row.summary} (by ${row.actorName})` : row.summary)),
@@ -88,9 +89,9 @@ export const audited = (what: AlertFilter): AlertCheck => async (db, since, now)
 /** A burst of `action` entries: at least `count` within the window, and at least one new since the last check. */
 export const burst = (action: string, limit: { count: number, windowMs: number }, describe: (total: number, distinct: number) => string, distinctBy: AuditDistinct): AlertCheck => async (db, since, now) => {
   const filter = { action }
-  const recent = await countAuditEntries(db, { filter, after: new Date(now.getTime() - limit.windowMs), until: now }, distinctBy)
+  const recent = await countAuditEntries({ db }, { filter, after: new Date(now.getTime() - limit.windowMs), until: now }, distinctBy)
   if (recent.total < limit.count) return null
-  const fresh = await countAuditEntries(db, { filter, after: since, until: now })
+  const fresh = await countAuditEntries({ db }, { filter, after: since, until: now })
   if (!fresh.total) return null
   // Nobody is named: the addresses tried are not in the alert.
   return { count: fresh.total, items: [describe(recent.total, recent.distinct)], actorIds: [] }
@@ -145,12 +146,12 @@ registerAlertRule({
     en: 'One of the limits whoever runs your server set (storage, the database, entries, team members, accounts, emails a day, queued jobs, API requests) reached 80% or 100%. At 100% new ones are refused; nothing is deleted. See Settings, Usage.',
     nl: 'Een van de limieten die de beheerder van je server instelde (opslag, de database, items, teamleden, accounts, e-mails per dag, taken in de wachtrij, API-verzoeken) bereikte 80% of 100%. Bij 100% wordt nieuw geweigerd; er wordt niets verwijderd. Zie Instellingen, Gebruik.'
   },
-  check: async (db, _since, now) => {
-    const reached = await limitsToAlert(db, now)
+  check: own(async (db, _since, now) => {
+    const reached = await limitsToAlert({ db }, now)
     return reached.length
       ? { count: reached.length, items: reached.map(({ limit, level }) => `${LIMIT_WORDS[limit]}: ${level === 100 ? 'the limit is reached, new ones are refused' : 'at 80% of the limit'}`), actorIds: [] }
       : null
-  }
+  })
 })
 
 // A blocked address the business relies on (decision 0013 point 22.3): named by who relies on it, never by the address.
@@ -162,10 +163,10 @@ registerAlertRule({
     en: 'A team member\'s address, or one a form sends its submissions to, was blocked after a bounce or a spam complaint. The submissions are still on the Forms screen.',
     nl: 'Het adres van een teamlid, of een adres waar een formulier zijn inzendingen naartoe stuurt, is geblokkeerd na een bounce of een spamklacht. De inzendingen staan nog op het scherm Formulieren.'
   },
-  check: async (db, since, now) => {
-    const items = await watchedSuppressionsSince(db, since, now)
+  check: own(async (db, since, now) => {
+    const items = await watchedSuppressionsSince({ db }, since, now)
     return items.length ? { count: items.length, items: items.map(label => `Email to ${label} is blocked after a bounce or a complaint`), actorIds: [] } : null
-  }
+  })
 })
 /** How long a breaker is open in one stretch before the `outside-service` alert names it (decision 0018 point 13.11). */
 export const OUTSIDE_SERVICE_ALERT_MS = 10 * 60_000
@@ -180,7 +181,7 @@ registerAlertRule({
     en: 'SHADE stopped calling an outside service for 10 minutes in a row because it kept failing (a payment provider, email, storage, a webhook address or a plugin\'s service). It tries again every few minutes. See Outside services on the Plugins page.',
     nl: 'SHADE belt een externe dienst al 10 minuten niet, omdat die bleef falen (een betaalprovider, e-mail, opslag, een webhookadres of de dienst van een plugin). Het probeert het om de paar minuten opnieuw. Zie Externe diensten op de pagina Plugins.'
   },
-  check: async (_db, since, now) => {
+  check: own(async (_db, since, now) => {
     const due = (await listBreakers()).filter(breaker => breaker.since + OUTSIDE_SERVICE_ALERT_MS > since.getTime() && breaker.since + OUTSIDE_SERVICE_ALERT_MS <= now.getTime())
     if (!due.length) return null
     return {
@@ -188,7 +189,7 @@ registerAlertRule({
       items: due.map(breaker => line(`${breaker.owner.startsWith('plugin:') ? `The ${breaker.owner.slice('plugin:'.length)} plugin` : `SHADE's ${breaker.owner} feature`} has not called ${breaker.host} for ${Math.floor((now.getTime() - breaker.since) / 60_000)} minutes: it kept failing${breaker.lastFailure ? ` (last: ${breaker.lastFailure})` : ''}. SHADE tries it again every few minutes; see Outside services on the Plugins page.`)),
       actorIds: []
     }
-  }
+  })
 })
 
 // What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0018) is the
@@ -202,7 +203,7 @@ registerAlertRule({
     en: 'An error that was not in the log before.',
     nl: 'Een fout die nog niet in de log stond.'
   },
-  check: async (db, since, now) => {
+  check: own(async (db, since, now) => {
     const filter = and(gt(errorLog.firstSeenAt, since), lte(errorLog.firstSeenAt, now), eq(errorLog.level, 'error'))
     const browser = or(eq(errorLog.reported, 'browser'), eq(errorLog.source, 'site'))!
     const [total] = await db.select({
@@ -218,7 +219,7 @@ registerAlertRule({
     if (total.parts) items.unshift(`plugins' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from the team's browsers, see Errors in the admin`)
     if (total.site) items.unshift(`site: ${total.site} new browser ${total.site === 1 ? 'error' : 'errors'}, see Errors in the admin`)
     return { count: total.value, items: items.slice(0, MAX_ITEMS), actorIds: [] }
-  }
+  })
 })
 
 /** A server-side error's message as an alert quotes it: scrubbed, at most QUOTED_MESSAGE characters. */
@@ -243,7 +244,7 @@ export async function getAlertRules(ctx: ServiceContext): Promise<AlertRulesView
   const on = await switches(ctx.db)
   return {
     rules: RULES.values().map(rule => ({ rule: rule.name, on: on[rule.name] ?? true, title: rule.title, help: rule.help })),
-    emailConfigured: await isEmailConfigured(ctx.db)
+    emailConfigured: await isEmailConfigured(ctx)
   }
 }
 
@@ -269,7 +270,7 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
       await tx.insert(securityAlertRules).values({ rule, enabled, updatedBy })
         .onConflictDoUpdate({ target: securityAlertRules.rule, set: { enabled, updatedBy, updatedAt: new Date() } })
     }
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'settings.update',
       targetType: SETTINGS_TARGET,
       targetId: SETTINGS_TARGET,
@@ -325,16 +326,16 @@ type Words = (typeof WORDS)['en']
  */
 async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: Words, language: keyof AlertRuleText) => { title: string, items: string[] }): Promise<boolean> {
   try {
-    if (!await isEmailConfigured(ctx.db)) return false
+    if (!await isEmailConfigured(ctx)) return false
     const admins = await teamPeople().adminEmails(ctx.db)
     if (!admins.length) return false
-    const { siteName } = await readSiteSettings(ctx.db)
-    for (const { language, to } of await languageGroups(ctx.db, admins)) {
+    const { siteName } = await readSiteSettings(ctx)
+    for (const { language, to } of await languageGroups(ctx, admins)) {
       // The title and lines are the admin's texts (English and Dutch, decision 0017); the email's language may be any.
       const admin = fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en'
       const { title, items } = compose(WORDS[admin], admin)
       // The wording an admin may edit (decision 0013 point 23); the title and the items stay SHADE's.
-      const mail = await composeEmail(ctx.db, 'alerts.security', language, { siteName: siteName || 'SHADE', title, items: items.map(item => `- ${item}`).join('\n') })
+      const mail = await composeEmail(ctx, 'alerts.security', language, { siteName: siteName || 'SHADE', title, items: items.map(item => `- ${item}`).join('\n') })
       await sendEmail(systemContext(ctx, 'alerts', ctx.via), { to, ...mail }, { source: 'alerts' })
     }
     return true
@@ -368,7 +369,7 @@ async function raise(tx: DbOrTx, ctx: ServiceContext, rule: string, finding: Ale
   const [row] = await tx.insert(securityAlerts)
     .values({ rule, count: finding.count, items: finding.items.slice(0, MAX_ITEMS), actorIds: finding.actorIds.slice(0, MAX_ACTORS), firstAt: now, lastAt: now })
     .returning({ id: securityAlerts.id })
-  await recordAudit(tx, ctx, {
+  await recordAudit(withDb(ctx, tx), ctx, {
     action: 'errors.alert',
     targetType: 'alert',
     targetId: row!.id,

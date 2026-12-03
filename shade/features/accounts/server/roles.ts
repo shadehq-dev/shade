@@ -3,7 +3,7 @@ import { and, asc, eq, getTableColumns, getTableName, inArray, sql } from 'drizz
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { SYSTEM_ACTOR_ID } from '../../../kernel/actor.ts'
-import { requestAccountOf, type ServiceContext } from '../../../kernel/context.ts'
+import { requestAccountOf, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import { confirmedAmong, isConfirmed } from './auth-store.ts'
@@ -22,6 +22,8 @@ import { ChangeOrganisationRoleInput, type OrganisationRoles } from '../shared/o
 import { accountRoles, accounts } from './accounts.sql.ts'
 // What this part keeps about people (the memberships are personal data, decision 0009).
 import './kept-data.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Account roles (decision 0009): plugins declare them (the accounts feature part registers them here), core keeps who has
@@ -211,7 +213,7 @@ async function writeChange(tx: DbOrTx, ctx: ServiceContext, change: {
       }).onConflictDoNothing().returning({ id: accountRoles.id })).length > 0
   if (changed) {
     const where = scope ? ` in ${role.scope?.name ?? 'scope'} ${scope}` : ''
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'accounts.roles',
       targetType: 'account',
       targetId: accountId,
@@ -394,7 +396,7 @@ export async function takeAccountRole(ctx: ServiceContext, accountId: AccountId,
     const [row] = accountKey && key ? await tx.delete(accountRoles).where(and(eq(accountRoles.id, key), eq(accountRoles.accountId, accountKey))).returning() : []
     if (!row) throw notFound({ key: 'accounts.errors.membershipNotFound' }, 'Membership not found')
     const role = roles.get(row.role)
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'accounts.roles',
       targetType: 'account',
       targetId: row.accountId,
@@ -409,8 +411,8 @@ export async function takeAccountRole(ctx: ServiceContext, accountId: AccountId,
  * Removes every membership of a plugin's roles (uninstalling it, decision 0009): installed again, nobody has its roles
  * until they are given again. Returns how many went.
  */
-export async function forgetAccountRolesOf(db: DbOrTx, plugin: string): Promise<number> {
-  return (await db.delete(accountRoles).where(sql`${accountRoles.role} like ${`${plugin}:%`}`).returning({ id: accountRoles.id })).length
+export async function forgetAccountRolesOf(ctx: DataContext, plugin: string): Promise<number> {
+  return (await db(ctx).delete(accountRoles).where(sql`${accountRoles.role} like ${`${plugin}:%`}`).returning({ id: accountRoles.id })).length
 }
 
 /** A plugin's memberships, for the backup an uninstall makes. */
@@ -422,20 +424,20 @@ async function accountRolesBackupOf(db: DbOrTx, plugin: string): Promise<unknown
 // nobody has its roles until they are given again.
 registerPluginOwnedData({
   key: 'account-roles',
-  backup: async (db, plugin) => ({ [getTableName(accountRoles)]: await accountRolesBackupOf(db, plugin) }),
-  forget: async (tx, plugin) => ({ accountRoleGrants: await forgetAccountRolesOf(tx, plugin) })
+  backup: own(async (db, plugin) => ({ [getTableName(accountRoles)]: await accountRolesBackupOf(db, plugin) })),
+  forget: own(async (tx, plugin) => ({ accountRoleGrants: await forgetAccountRolesOf({ db: tx }, plugin) }))
 })
 
 // ─── roles per organisation (decision 0009 point 25) ─────────────────────────────────────────────
 
 // Leaving an organisation ends the roles held in it; deleting the organisation has every member leave first.
-onOrganisationLeave(async (db, organisationId, accountIds) => {
+onOrganisationLeave(own(async (db, organisationId, accountIds) => {
   await db.delete(accountRoles).where(and(
     inArray(accountRoles.accountId, [...accountIds]),
     eq(accountRoles.scopeTable, ORGANISATION_SCOPE),
     eq(accountRoles.scope, organisationId)
   ))
-})
+}))
 
 /** The roles per organisation a Membership may give: an owner those given by owners or managers, a manager the latter. */
 const givableBy = (rank: string) => [...roles.values()].filter(role => role.scope?.name === ORGANISATION_SCOPE && role.givenByRank !== null
@@ -499,19 +501,19 @@ export async function changeOrganisationRole(ctx: ServiceContext, by: AccountId 
  * declared now (a membership that no longer fits counts not); for a role per organisation only its members (the SDK's
  * `accountsWithRole`).
  */
-export async function accountsHoldingRole(db: DbOrTx, plugin: string, role: string, scope: string | null): Promise<{ id: string, email: string, name: string }[]> {
+export async function accountsHoldingRole(ctx: DataContext, plugin: string, role: string, scope: string | null): Promise<{ id: string, email: string, name: string }[]> {
   const registered = roles.get(storedAccountRole(plugin, role))
   if (!registered || registered.plugin !== plugin) throw notFound({ key: 'accounts.errors.noAccountRole', params: { plugin, role } }, `The ${plugin} plugin has no account role "${role}"`)
-  const rows = await db.select({ id: accounts.id, email: accounts.email, name: accounts.name, scope: accountRoles.scope, scopeTable: accountRoles.scopeTable })
+  const rows = await db(ctx).select({ id: accounts.id, email: accounts.email, name: accounts.name, scope: accountRoles.scope, scopeTable: accountRoles.scopeTable })
     .from(accountRoles).innerJoin(accounts, eq(accounts.id, accountRoles.accountId))
     .where(and(eq(accountRoles.role, registered.stored), scope === null ? undefined : eq(accountRoles.scope, scope)))
     .orderBy(asc(accounts.email))
   const fitting = rows.filter(row => membershipFits(registered, row))
   const members = registered.scope?.name === ORGANISATION_SCOPE && fitting.length
-    ? new Set((await db.select({ accountId: organisationMembers.accountId, organisationId: organisationMembers.organisationId }).from(organisationMembers)
+    ? new Set((await db(ctx).select({ accountId: organisationMembers.accountId, organisationId: organisationMembers.organisationId }).from(organisationMembers)
         .where(inArray(organisationMembers.accountId, fitting.map(row => row.id)))).map(row => `${row.accountId}|${row.organisationId}`))
     : null
-  const confirmed = await confirmedAmong(db, fitting.map(row => row.id))
+  const confirmed = await confirmedAmong(db(ctx), fitting.map(row => row.id))
   return [...new Map(fitting
     .filter(row => confirmed.has(row.id) && (!members || members.has(`${row.id}|${row.scope}`)))
     .map(row => [row.id, { id: row.id, email: row.email, name: row.name }])).values()]

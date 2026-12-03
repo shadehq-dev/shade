@@ -2,6 +2,7 @@ import { getTableColumns, inArray } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { accountProfileOf } from '../../../kernel/plugins/account-roles.ts'
 import { registerAccountData, registerCoveredAccountTables } from '../../privacy/server/index.ts'
+import { own } from './data.ts'
 
 /*
  * Plugins' profile tables (decision 0009 point 16): what a plugin keeps about an account, one row per account, such as a
@@ -50,19 +51,19 @@ registerCoveredAccountTables((plugin) => {
 registerAccountData({
   key: 'account-profiles',
   label: 'privacy.kinds.accountProfiles',
-  find: async (db, accountIds) => {
+  find: own(async (db, accountIds) => {
     const found: unknown[] = []
     for (const profile of profiles.values()) {
       const rows = await db.select().from(profile.table).where(inArray(profile.column, [...accountIds]))
       found.push(...rows.map(row => ({ plugin: profile.plugin, ...row })))
     }
     return found
-  },
-  erase: async (db, accountIds) => {
+  }),
+  erase: own(async (db, accountIds) => {
     let count = 0
     for (const profile of profiles.values()) {
       count += (await db.delete(profile.table).where(inArray(profile.column, [...accountIds])).returning()).length
     }
     return count
-  }
+  })
 })

@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import type { Actor } from '../shared/auth.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 type TeamMemberRow = typeof teamMembers.$inferSelect
 
@@ -14,8 +15,8 @@ export const actorOf = (teamMember: Pick<TeamMemberRow, 'id' | 'role' | 'name'> 
  * team member: for what a member made earlier and others open later (core's preview links, C14), whose every read checks
  * their rights as they are at that moment.
  */
-export async function readingActorOf(db: DbOrTx, id: string): Promise<Actor | null> {
-  const [row] = await db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, active: teamMembers.active, customRole: teamMembers.customRole })
+export async function readingActorOf(ctx: DataContext, id: string): Promise<Actor | null> {
+  const [row] = await db(ctx).select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, active: teamMembers.active, customRole: teamMembers.customRole })
     .from(teamMembers).where(eq(teamMembers.id, id))
   if (!row || !row.active || row.role === 'ai') return null
   return { ...actorOf(row), readOnly: true }

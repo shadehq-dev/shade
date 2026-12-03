@@ -169,12 +169,12 @@ describe('the webhook, its confirmation and the hourly run', () => {
     // A forged event: Brevo knows nothing of it.
     await handleEmailWebhook(context(), token, { 'event': 'hard_bounce', 'email': 'gone@example.org', 'message-id': '<Hallo>' })
     await runQueuedJobs(context())
-    expect((await suppressedAmong(test.db, ['gone@example.org'])).size).toBe(0)
+    expect((await suppressedAmong(test, ['gone@example.org'])).size).toBe(0)
 
     confirmed = [{ kind: 'hard', address: 'gone@example.org' }]
     await handleEmailWebhook(context(), token, { 'event': 'hard_bounce', 'email': 'gone@example.org', 'message-id': '<Hallo>' })
     await runQueuedJobs(context())
-    expect((await suppressedAmong(test.db, ['gone@example.org'])).size).toBe(1)
+    expect((await suppressedAmong(test, ['gone@example.org'])).size).toBe(1)
     expect((await test.db.select().from(tables.emailLog)).map(row => row.status)).toEqual(['bounced'])
     expect((await getEmailSettings(context())).webhook!.eventLately).toBe(true)
   })
@@ -184,10 +184,10 @@ describe('the webhook, its confirmation and the hourly run', () => {
     limited = 1
     await handleEmailWebhook(context(), token, { event: 'spam', email: 'spam@example.org' })
     await runQueuedJobs(context())
-    expect((await suppressedAmong(test.db, ['spam@example.org'])).size).toBe(0)
+    expect((await suppressedAmong(test, ['spam@example.org'])).size).toBe(0)
     // The same confirmation waits 30 seconds, then goes.
     await runQueuedJobs(context(), 1, new Date(Date.now() + 31_000))
-    expect((await suppressedAmong(test.db, ['spam@example.org'])).size).toBe(1)
+    expect((await suppressedAmong(test, ['spam@example.org'])).size).toBe(1)
   })
 
   it('leaves soft bounces to the hourly run, which reads them with the blocked list as a backstop', async () => {
@@ -195,7 +195,7 @@ describe('the webhook, its confirmation and the hourly run', () => {
     expect(await runQueuedJobs(context())).toEqual([])
     confirmed = [...[1, 2, 3].map((): EmailEvent => ({ kind: 'soft', address: 'full@example.org' })), { kind: 'hard', address: 'missed@example.org' }]
     expect(await checkEmailEvents(context())).toBe(4)
-    expect([...await suppressedAmong(test.db, ['full@example.org', 'missed@example.org'])].sort()).toEqual(['full@example.org', 'missed@example.org'])
+    expect([...await suppressedAmong(test, ['full@example.org', 'missed@example.org'])].sort()).toEqual(['full@example.org', 'missed@example.org'])
   })
 
   it('tries the hourly run again next hour when Brevo asks to wait, and fails it for anything else', async () => {

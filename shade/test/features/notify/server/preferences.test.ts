@@ -99,7 +99,7 @@ describe('notify method choices (decision 0002 point 9.6)', () => {
     expect(found).toContain('"method":"text"')
     await erasePersonalData(ctx(system), { email: 'ann@example.org' })
     expect(await choices()).toEqual([[bob, 'email'], [bob, 'text']].sort())
-    await eraseAccountData(test.db, [bob])
+    await eraseAccountData(test, [bob])
     expect(await choices()).toEqual([])
   })
 })

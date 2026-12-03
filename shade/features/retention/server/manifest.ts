@@ -1,3 +1,4 @@
+import { pluginCallback } from '../../../kernel/context.ts'
 import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { registerRetention, unregisterRetention, type RetentionTarget } from './retention.ts'
@@ -35,7 +36,7 @@ registerManifestPart({
   register: (plugin) => {
     for (const target of plugin.retention ?? []) {
       const key = pluginKey(plugin.name, target.key)
-      registerRetention({ ...target, key, plugin: plugin.name })
+      registerRetention({ ...target, key, plugin: plugin.name, ...(target.purge ? { purge: pluginCallback(plugin.name, target.purge) } : {}) })
       registered.push(key)
     }
   }

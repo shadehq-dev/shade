@@ -27,7 +27,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     live = await createTestDatabase()
     scratch = await createTestDatabase()
     // The scratch database starts empty, as the operator's is.
-    await emptyDatabase(scratch.owner)
+    await emptyDatabase({ db: scratch.owner })
     await live.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
     await live.db.insert(tables.pluginFileData).values({ plugin: 'shop', key: 'invoices/1.pdf', contentType: 'application/pdf', size: 5, body: new Uint8Array([37, 80, 68, 70, 45]) })
   })
@@ -102,12 +102,12 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     })
     expect(Buffer.concat(media).toString()).toBe('tar bytes')
     expect(seen).toEqual(['media'])
-    const { problems, tables: compared } = await verifyRestored(scratch.owner, manifest, { migrations: stampedMigrations })
+    const { problems, tables: compared } = await verifyRestored({ db: scratch.owner }, manifest, { migrations: stampedMigrations })
     expect(problems).toEqual([])
     expect(compared).toBeGreaterThan(30)
-    expect(await isDatabaseEmpty(scratch.owner)).toBe(false)
-    await emptyDatabase(scratch.owner)
-    expect(await isDatabaseEmpty(scratch.owner)).toBe(true)
+    expect(await isDatabaseEmpty({ db: scratch.owner })).toBe(false)
+    await emptyDatabase({ db: scratch.owner })
+    expect(await isDatabaseEmpty({ db: scratch.owner })).toBe(true)
   })
 
   it('finds what differs: a row missing, a table nobody listed, a private file changed, another migration', async () => {
@@ -118,7 +118,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     }) })
     await scratch.owner.execute(sql`create table stray (id int)`)
     await scratch.owner.execute(sql`delete from drizzle.__drizzle_migrations where id = (select max(id) from drizzle.__drizzle_migrations)`)
-    const { problems } = await verifyRestored(scratch.owner, manifest, { migrations: stampedMigrations })
+    const { problems } = await verifyRestored({ db: scratch.owner }, manifest, { migrations: stampedMigrations })
     expect(problems).toEqual(expect.arrayContaining([
       'The table team_members has 0 rows, the backup 1',
       'The table stray is in the restored database and not in the manifest',
@@ -133,7 +133,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     const result = await rehearse(source)
     expect(result).toMatchObject({ backupId: manifest.id })
     expect(result!.tables).toBeGreaterThan(30)
-    expect(await isDatabaseEmpty(scratch.owner)).toBe(true)
+    expect(await isDatabaseEmpty({ db: scratch.owner })).toBe(true)
     const [run] = await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
     expect(run).toMatchObject({ outcome: 'ok', backupId: manifest.id, tables: result!.tables })
     const [entry] = await live.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'backups.rehearse'))
@@ -166,7 +166,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     await expect(rehearse(source, rowsSink(scratch.owner, (dump) => {
       dump.team_members = []
     }))).rejects.toThrow('The restored database does not match the backup: The table team_members has 0 rows, the backup 1')
-    expect(await isDatabaseEmpty(scratch.owner)).toBe(true)
+    expect(await isDatabaseEmpty({ db: scratch.owner })).toBe(true)
     const [run] = await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
     expect(run!.outcome).toBe('failed')
   })
@@ -176,10 +176,10 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     // A rehearsal killed while it restored: its mark and a full copy are still in the scratch database.
     await scratch.owner.execute(sql`create schema shade_rehearsal`)
     await restoreBackup(source, manifest.id, { database: rowsSink(scratch.owner) })
-    expect(await isDatabaseEmpty(scratch.owner)).toBe(false)
+    expect(await isDatabaseEmpty({ db: scratch.owner })).toBe(false)
     // The next rehearsal knows the copy is a rehearsal's own: it empties it and goes on.
     expect(await rehearse(source)).toMatchObject({ backupId: manifest.id })
-    expect(await isDatabaseEmpty(scratch.owner)).toBe(true)
+    expect(await isDatabaseEmpty({ db: scratch.owner })).toBe(true)
     const marks = await scratch.owner.execute(sql`select 1 from pg_namespace where nspname = 'shade_rehearsal'`)
     expect(marks).toHaveLength(0)
   })
@@ -219,7 +219,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
       { action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Bob', via: 'admin', createdAt: new Date('2026-11-11T12:00:00Z') },
       { action: 'team.login', targetType: 'team_member', summary: 'Signed in', via: 'admin', createdAt: new Date('2026-11-11T13:00:00Z') }
     ])
-    const found = await erasuresSince(live.db, new Date('2026-11-11T03:00:00Z'))
+    const found = await erasuresSince(live, new Date('2026-11-11T03:00:00Z'))
     expect(found).toEqual([{ at: new Date('2026-11-11T12:00:00Z'), summary: 'Deleted the personal data of a person on their request', by: 'Bob' }])
   })
 })

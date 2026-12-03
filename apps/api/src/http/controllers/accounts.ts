@@ -72,7 +72,7 @@ const accountIdOf = (c: Ctx): AccountId => {
 
 /** The grants with the names of the admins who gave them: the accounts part holds the ids only (decision 0003 point 20.2). */
 async function withAdminNames(c: Ctx, grants: AccountRoleGrant[]) {
-  const admins = await teamMemberNames(c.var.ctx.db, grants.map(grant => grant.givenBy?.kind === 'admin' ? grant.givenBy.teamMemberId : null))
+  const admins = await teamMemberNames(c.var.ctx, grants.map(grant => grant.givenBy?.kind === 'admin' ? grant.givenBy.teamMemberId : null))
   return grants.map(grant => grant.givenBy?.kind === 'admin' ? { ...grant, givenBy: { ...grant.givenBy, name: admins.get(grant.givenBy.teamMemberId) ?? null } } : grant)
 }
 export const roles = async (c: Ctx) => c.json(await withAdminNames(c, await listAccountRoleGrants(c.var.ctx, accountIdOf(c))))

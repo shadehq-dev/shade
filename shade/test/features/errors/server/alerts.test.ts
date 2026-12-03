@@ -143,12 +143,12 @@ describe('security alerts (decision 0018)', () => {
 
   it('raises a surge of permission refusals and a new error group', async () => {
     const [ed] = await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, 'ed@example.org'))
-    for (let i = 0; i < REFUSAL_SURGE - 1; i++) await recordPermissionRefusal(test.db, { kind: 'permission', actor: { id: ed!.id, role: 'editor', name: ed!.name }, action: 'settings.update' }, at(0.5))
+    for (let i = 0; i < REFUSAL_SURGE - 1; i++) await recordPermissionRefusal(test, { kind: 'permission', actor: { id: ed!.id, role: 'editor', name: ed!.name }, action: 'settings.update' }, at(0.5))
     await recordError(context(null), { source: 'api', error: new Error('Something broke') }, at(0.5))
     // A warning is listed, never alerted (decision 0018 point 2).
     await recordError(context(null), { source: 'api', level: 'warning', error: new Error('Something went wrong around it') }, at(0.5))
     expect(await checkAlerts(context(), at(1))).toEqual(['new-error'])
-    await recordPermissionRefusal(test.db, { kind: 'permission', actor: { id: ed!.id, role: 'editor', name: ed!.name }, action: 'settings.update' }, at(1.5))
+    await recordPermissionRefusal(test, { kind: 'permission', actor: { id: ed!.id, role: 'editor', name: ed!.name }, action: 'settings.update' }, at(1.5))
     expect(await checkAlerts(context(), at(2))).toEqual(['permission-refusals'])
     const alerts = await listAlerts(context())
     expect(alerts.find(alert => alert.rule === 'permission-refusals')!.items[0]).toBe(`${REFUSAL_SURGE} refused actions this hour by Ed (editor), the last one settings.update`)
@@ -157,11 +157,11 @@ describe('security alerts (decision 0018)', () => {
 
   it('raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0011)', async () => {
     expect(PLUGIN_REFUSAL_SURGE).toBe(10)
-    for (let i = 0; i < PLUGIN_REFUSAL_SURGE - 1; i++) await recordPermissionRefusal(test.db, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(0.5))
+    for (let i = 0; i < PLUGIN_REFUSAL_SURGE - 1; i++) await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(0.5))
     // Another plugin's refusals are its own: they never add up to the shop's.
-    await recordPermissionRefusal(test.db, { kind: 'plugin', plugin: 'feed', action: 'media.read' }, at(0.5))
+    await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'feed', action: 'media.read' }, at(0.5))
     expect(await checkAlerts(context(), at(1))).toEqual([])
-    await recordPermissionRefusal(test.db, { kind: 'plugin', plugin: 'shop', action: 'collections.pages.delete' }, at(1.5))
+    await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'shop', action: 'collections.pages.delete' }, at(1.5))
     expect(await checkAlerts(context(), at(2))).toEqual(['plugin-refusals'])
     const [alert] = await listAlerts(context())
     expect(alert).toMatchObject({ rule: 'plugin-refusals', count: 1, items: ['10 refused actions this hour by the plugin shop acting as itself, the last one collections.pages.delete'] })
@@ -193,11 +193,11 @@ describe('security alerts (decision 0018)', () => {
     expect(await test.db.select({ targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId }).from(tables.auditLog)
       .where(eq(tables.auditLog.action, 'settings.update'))).toEqual([{ targetType: 'alerts', targetId: 'alerts' }])
     sent.length = 0
-    for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await recordPermissionRefusal(test.db, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(0.5))
+    for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(0.5))
     expect(await checkAlerts(context(), at(1))).toEqual([])
     expect(await listAlerts(context())).toEqual([])
     await updateAlertRules(context(admin), { rules: { 'plugin-refusals': true } })
-    await recordPermissionRefusal(test.db, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(1.5))
+    await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(1.5))
     expect(await checkAlerts(context(), at(2))).toEqual(['plugin-refusals'])
   })
 
@@ -274,10 +274,10 @@ describe('security alerts (decision 0018)', () => {
     'account-roles': minute => audit('accounts.roles', `Gave the user role shop:manager ${minute}`, at(minute), { change: 'give', role: 'shop:manager', scope: null, givesRoles: true }),
     'permission-refusals': async (minute) => {
       const ed = await user('ed@example.org')
-      for (let i = 0; i < REFUSAL_SURGE; i++) await recordPermissionRefusal(test.db, { kind: 'permission', actor: { id: ed.id, role: 'editor', name: ed.name }, action: 'team.manage' }, at(minute))
+      for (let i = 0; i < REFUSAL_SURGE; i++) await recordPermissionRefusal(test, { kind: 'permission', actor: { id: ed.id, role: 'editor', name: ed.name }, action: 'team.manage' }, at(minute))
     },
     'plugin-refusals': async (minute) => {
-      for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await recordPermissionRefusal(test.db, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(minute))
+      for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(minute))
     },
     // A new group each time: another name.
     // A team member's address blocked after a hard bounce (decision 0013 point 22): named, never by the address.

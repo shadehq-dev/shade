@@ -19,7 +19,7 @@ import { pluginFetch } from './network.ts'
  * hooks' log with the burst's reasons, `pending` until its answer. Never throws for the call's own failure.
  */
 export async function callBuildHook(ctx: ServiceContext, url: string, burst: BuildHookBurst): Promise<BuildHookResult> {
-  return deliverBuildHook(ctx.db, pluginOwner(ctx), burst, async () => {
+  return deliverBuildHook(ctx, pluginOwner(ctx), burst, async () => {
     try {
       const answer = await pluginFetch(ctx, url, { method: 'POST', redirect: 'manual', allowInternal: 'rebuild' })
       if (answer.status >= 300 && answer.status < 400) return { ok: false, status: answer.status, error: buildHookRedirectMessage(answer.headers.get('location'), url) }

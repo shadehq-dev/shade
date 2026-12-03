@@ -9,6 +9,7 @@ import {
 } from '../../../kernel/plugins/capabilities/index.ts'
 import { registerAccountData } from '../../privacy/server/index.ts'
 import { forgetKvOfAccounts, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MAX_MAX_KEYS, KV_MAX_MAX_VALUE_BYTES, kvOfAccounts } from './kv.ts'
+import { own } from './data.ts'
 
 /*
  * The `kv` capability's definition and its privacy entry (decision 0013 point 14; decision 0017; plugin platform design
@@ -75,8 +76,8 @@ function registerKvPrivacy(): void {
   registerAccountData({
     key: 'plugin-kv',
     label: 'privacy.kinds.pluginKv',
-    find: kvOfAccounts,
-    erase: forgetKvOfAccounts
+    find: own((db, accountIds) => kvOfAccounts({ db }, accountIds)),
+    erase: own((db, accountIds) => forgetKvOfAccounts({ db }, accountIds))
   })
 }
 

@@ -6,6 +6,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { registerCapabilityPurge } from '../../retention/server/index.ts'
 import { pluginKvData } from './kv.sql.ts'
 import { ADMIN_KV_PREFIX } from './admin-values.ts'
+import { own } from './data.ts'
 
 /*
  * kv's purge (decision 0017; plugin platform design §3.6): a core schedule on the worker container role deletes the
@@ -32,7 +33,7 @@ async function purgeExpiredKv(db: DbOrTx, now = new Date()): Promise<number> {
 }
 
 // A plugin's keys under the retention kind its kv declares go with that kind's period, in retention's own purge.
-registerCapabilityPurge({ capability: 'kv', noun: count => (count === 1 ? 'kv key' : 'kv keys'), purge: purgeKv })
+registerCapabilityPurge({ capability: 'kv', noun: count => (count === 1 ? 'kv key' : 'kv keys'), purge: own(purgeKv) })
 
 /**
  * The purge of the keys that expired (`set(…, { ttlMs })`): the plugin's own doing, not audited. Needs

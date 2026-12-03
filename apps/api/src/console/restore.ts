@@ -163,7 +163,7 @@ async function restore(id: string, { replace, workerStopped }: { replace: boolea
   const { config, source, out } = deps
   const db = deps.open()
   try {
-    const empty = await isDatabaseEmpty(db)
+    const empty = await isDatabaseEmpty({ db })
     if (!empty && !replace) {
       out('The database is not empty. Nothing was changed.')
       out('Restore into an empty database, or add --replace to empty this one first (it asks for the instance\'s name).')
@@ -201,8 +201,8 @@ async function restore(id: string, { replace, workerStopped }: { replace: boolea
         out('That is not the instance\'s name. Nothing was changed.')
         return 1
       }
-      erasures = await erasuresSince(db, new Date(manifest.createdAt)).catch(() => [])
-      await emptyDatabase(db)
+      erasures = await erasuresSince({ db }, new Date(manifest.createdAt)).catch(() => [])
+      await emptyDatabase({ db })
     }
 
     out('Restoring the database...')
@@ -219,7 +219,7 @@ async function restore(id: string, { replace, workerStopped }: { replace: boolea
 
     if (recordedKeys) await reportMissingMedia(recordedKeys, deps)
 
-    const { problems, tables } = await verifyRestored(db, manifest, { migrations: deps.migrations })
+    const { problems, tables } = await verifyRestored({ db }, manifest, { migrations: deps.migrations })
     // After the comparison (it counts every table's rows): the instance starts closed until an admin opens it.
     await deps.switchMaintenanceOn(db)
     out('Maintenance mode is on in the restored database: only admins can work until one switches it off (Settings, or node console/maintenance.mjs off).')

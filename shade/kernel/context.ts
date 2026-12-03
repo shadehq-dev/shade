@@ -433,6 +433,19 @@ export async function afterCommit(ctx: ServiceContext, step: () => void | Promis
   await step()
 }
 
+/** `db` (the same database or transaction) with its statements run as plugin `plugin`, its queries traced. */
+export function pluginDb<D extends DbOrTx>(db: D, plugin: string): D {
+  return tracedDb(scopedDb(db, { owner: `plugin:${plugin}`, tenant: MAIN_TENANT }), plugin)
+}
+
+/**
+ * A callback plugin `plugin` registers for core to call with core's handle: the handle it is given runs as the plugin
+ * (`pluginDb`), never as the part that calls it.
+ */
+export function pluginCallback<A extends unknown[], R>(plugin: string, callback: (db: DbOrTx, ...rest: A) => R): (db: DbOrTx, ...rest: A) => R {
+  return (db, ...rest) => callback(pluginDb(db, plugin), ...rest)
+}
+
 /**
  * The context a plugin's code gets: `ctx` with `plugin` set (decision 0012). Without spreading, so lazy parts (files,
  * rebuild) stay lazy. Recorded as made for the plugin (`pluginOfContext`). Its handle runs as `plugin:<name>`
@@ -449,7 +462,7 @@ export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
-    db: { value: tracedDb(scopedDb(ctx.db, { owner: `plugin:${plugin}`, tenant: MAIN_TENANT }), plugin), enumerable: true },
+    db: { value: pluginDb(ctx.db, plugin), enumerable: true },
     ...(own ? { actor: actorDescriptor(own) } : {})
   }) as C, plugin)
   return own ? recordPrincipal(made, own) : made
@@ -466,7 +479,7 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
-    db: { value: tracedDb(scopedDb(ctx.db, { owner: `plugin:${plugin}`, tenant: MAIN_TENANT }), plugin), enumerable: true },
+    db: { value: pluginDb(ctx.db, plugin), enumerable: true },
     actor: actorDescriptor(actor)
   }) as C, plugin), actor)
 }

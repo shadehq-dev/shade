@@ -117,7 +117,7 @@ export async function pauseModule(ctx: ServiceContext, name: string, reason: rea
     const row = await moduleSwitchRow(tx, name)
     if (row && (!row.enabled || row.pausedAt)) return false
     await writeModuleSwitch(tx, name, { enabled: true, pausedAt: new Date(), pausedReason: [...reason] })
-    await write(tx, ctx, {
+    await write({ db: tx }, ctx, {
       action: 'modules.pause',
       targetType: 'module',
       targetId: name,

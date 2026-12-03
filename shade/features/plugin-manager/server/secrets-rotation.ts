@@ -1,6 +1,6 @@
 import { and, eq, gt, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { asPlugin, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import type { AnyPlugin, ShadePlugin } from '../../../kernel/plugins/define.ts'
@@ -88,9 +88,9 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
   const stores = {
     pluginSettings: await resealPluginSecrets(ctx.db, vault, batch),
     providers: await resealProviderSecrets(ctx.db, vault, batch),
-    webhooks: await resealWebhookSecrets(ctx.db, vault, batch),
-    channels: await resealChannelSecrets(ctx.db, vault, batch),
-    twoFactor: await resealTwoFactorSecrets(ctx.db, options.keys, batch),
+    webhooks: await resealWebhookSecrets(ctx, vault, batch),
+    channels: await resealChannelSecrets(ctx, vault, batch),
+    twoFactor: await resealTwoFactorSecrets(ctx, options.keys, batch),
     oauthTokens: await resealOAuthTokens(ctx.db, vault, batch)
   }
   const plugins: RotateSecretsResult['plugins'] = []
@@ -108,7 +108,7 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
   await ctx.db.transaction(async (tx) => {
     // Only a run that left nothing counts as finished with this key; one that did not keeps the last finished one.
     if (complete) await writeCoreSettings(tx, ctx, FINISHED_ROW, { keyId: vault.keyId, at: new Date().toISOString() })
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'secrets.rotate',
       targetType: 'instance',
       summary: `Sealed ${resealed} stored secret${resealed === 1 ? '' : 's'} again with the current APP_SECRET`,
@@ -129,9 +129,9 @@ export async function secretsRotationStatus(ctx: ServiceContext, keys: TeamAuthK
   const counts = await Promise.all([
     countOldPluginSecrets(ctx.db, vault),
     countOldProviderSecrets(ctx.db, vault),
-    countOldWebhookSecrets(ctx.db, vault),
-    countOldChannelSecrets(ctx.db, vault),
-    countOldTwoFactorSecrets(ctx.db, keys),
+    countOldWebhookSecrets(ctx, vault),
+    countOldChannelSecrets(ctx, vault),
+    countOldTwoFactorSecrets(ctx, keys),
     countOldOAuthTokens(ctx.db, vault)
   ])
   const finished = await readCoreSettings(ctx.db, FINISHED_ROW, Finished, NOT_FINISHED)

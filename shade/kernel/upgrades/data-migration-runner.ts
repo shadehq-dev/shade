@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, gte, inArray, like, lt, or } from 'drizzle-orm'
 import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import { kernelData } from '../data/module-data.ts'
 import type { DbOrTx } from '../db/index.ts'
 import { QueueHandBack } from '../queue/consumer.ts'
 import { isPluginOn } from '../plugins/switch.ts'
@@ -226,7 +227,7 @@ export async function pluginDataMigrationsRunSince(db: DbOrTx, plugin: string, s
 // skipped, as their tasks are no longer registered.
 registerPluginOwnedData({
   key: 'data-migrations',
-  forget: async (tx, plugin) => ({
+  forget: kernelData.own(async (tx, plugin) => ({
     dataMigrations: (await tx.delete(dataMigrationsTable).where(like(dataMigrationsTable.id, `${dataMigrationId(plugin, '')}%`)).returning({ id: dataMigrationsTable.id })).length
-  })
+  }))
 })

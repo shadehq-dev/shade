@@ -15,6 +15,9 @@ import { BlockEmailAddressInput, EmailSuppressionQuery, type EmailSuppression, t
 import { emailLog, emailSuppressions } from './email.sql.ts'
 import { endSubscriptions } from './bulk-lists.ts'
 import { keepObjection } from './objections.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * The addresses SHADE does not send to (decision 0013 point 22.2). A hard bounce, a complaint and an admin's block hold
@@ -47,10 +50,10 @@ const shortCode = (code: string | undefined) => (code && /^[\w.-]{1,20}$/.test(c
 const blocks = (row: { reason: string, until: Date | null }, now: Date) => row.reason !== 'soft' || (!!row.until && row.until > now)
 
 /** The addresses among `addresses` that are blocked now (lower case). */
-export async function suppressedAmong(db: DbOrTx, addresses: readonly string[], now = new Date()): Promise<Set<string>> {
+export async function suppressedAmong(ctx: DataContext, addresses: readonly string[], now = new Date()): Promise<Set<string>> {
   const wanted = [...new Set(addresses.map(normal))]
   if (!wanted.length) return new Set()
-  const rows = await db.select({ address: emailSuppressions.address, reason: emailSuppressions.reason, until: emailSuppressions.until })
+  const rows = await db(ctx).select({ address: emailSuppressions.address, reason: emailSuppressions.reason, until: emailSuppressions.until })
     .from(emailSuppressions).where(inArray(emailSuppressions.address, wanted))
   return new Set(rows.filter(row => blocks(row, now)).map(row => row.address))
 }
@@ -128,13 +131,13 @@ export function registerAddressWatcher(name: string, watcher: AddressWatcher): v
 }
 
 /** The labels of the watched addresses blocked since `since` (for the alert), one per address and watcher. */
-export async function watchedSuppressionsSince(db: DbOrTx, since: Date, now = new Date()): Promise<string[]> {
-  const rows = await db.select({ address: emailSuppressions.address, reason: emailSuppressions.reason, until: emailSuppressions.until })
+export async function watchedSuppressionsSince(ctx: DataContext, since: Date, now = new Date()): Promise<string[]> {
+  const rows = await db(ctx).select({ address: emailSuppressions.address, reason: emailSuppressions.reason, until: emailSuppressions.until })
     .from(emailSuppressions).where(gte(emailSuppressions.lastAt, since))
   const addresses = rows.filter(row => blocks(row, now)).map(row => row.address)
   if (!addresses.length) return []
   const labels: string[] = []
-  for (const watcher of WATCHERS.values()) labels.push(...(await watcher(db, addresses)).map(found => found.label))
+  for (const watcher of WATCHERS.values()) labels.push(...(await watcher(db(ctx), addresses)).map(found => found.label))
   return [...new Set(labels)]
 }
 
@@ -171,7 +174,7 @@ export async function blockEmailAddress(ctx: ServiceContext, input: BlockEmailAd
   return ctx.db.transaction(async (tx) => {
     await recordSuppression(tx, { kind: 'manual', address, source: 'admin' })
     const [row] = await tx.select().from(emailSuppressions).where(eq(emailSuppressions.address, normal(address)))
-    await recordAudit(tx, ctx, { action: 'email.suppressions.update', targetType: 'email-suppression', targetId: row!.id, summary: 'Blocked an email address', meta: { change: 'block', reason: row!.reason } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'email.suppressions.update', targetType: 'email-suppression', targetId: row!.id, summary: 'Blocked an email address', meta: { change: 'block', reason: row!.reason } })
     return view(row!)
   })
 }
@@ -186,7 +189,7 @@ export async function unblockEmailAddress(ctx: ServiceContext, id: string): Prom
   await ctx.db.transaction(async (tx) => {
     const [row] = key ? await tx.delete(emailSuppressions).where(eq(emailSuppressions.id, key)).returning() : []
     if (!row) throw notFound({ key: 'email.errors.noSuppression' }, 'That address is not blocked')
-    await recordAudit(tx, ctx, { action: 'email.suppressions.update', targetType: 'email-suppression', targetId: row.id, summary: 'Unblocked an email address', meta: { change: 'unblock', reason: row.reason } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'email.suppressions.update', targetType: 'email-suppression', targetId: row.id, summary: 'Unblocked an email address', meta: { change: 'unblock', reason: row.reason } })
   })
 }
 
@@ -218,5 +221,5 @@ registerRetention({
   label: 'retention.kinds.emailSuppressions',
   defaultDays: 365,
   minDays: 30,
-  purge: async (db, before) => (await db.delete(emailSuppressions).where(lt(emailSuppressions.lastAt, before)).returning({ id: emailSuppressions.id })).length
+  purge: own(async (db, before) => (await db.delete(emailSuppressions).where(lt(emailSuppressions.lastAt, before)).returning({ id: emailSuppressions.id })).length)
 })

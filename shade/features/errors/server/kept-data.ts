@@ -5,6 +5,7 @@ import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { teamPeople } from './team-people.ts'
 import { errorLog, errorLogHours, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql.ts'
+import { own } from './data.ts'
 
 /*
  * What the errors part keeps, and for how long (decisions 0017, 0018): the error log, the permission refusals
@@ -54,7 +55,7 @@ registerRetention({
   help: 'retention.kinds.errorLogHelp',
   defaultDays: 30,
   minDays: 7,
-  purge: async (db, before) => {
+  purge: own(async (db, before) => {
     // Their counts per hour go with them (cascade); older hours of groups that are kept go too.
     const groups = await db.delete(errorLog).where(lt(errorLog.lastSeenAt, before)).returning({ id: errorLog.id })
     await db.delete(errorLogHours).where(lt(errorLogHours.hour, before))
@@ -62,5 +63,5 @@ registerRetention({
     const plugins = await db.delete(pluginRefusals).where(lt(pluginRefusals.hour, before)).returning({ hour: pluginRefusals.hour })
     const alerts = await db.delete(securityAlerts).where(lt(securityAlerts.lastAt, before)).returning({ id: securityAlerts.id })
     return groups.length + refusals.length + plugins.length + alerts.length
-  }
+  })
 })

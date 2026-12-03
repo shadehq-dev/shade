@@ -51,13 +51,13 @@ describe('blocked addresses', () => {
 
   it('blocks at once for a hard bounce or a complaint, and after three soft bounces within seven days, for seven days', async () => {
     expect(await recordSuppression(test.db, { kind: 'hard', address: 'Gone@Example.org', source: 'smtp', code: '550' }, at(0))).toBe(true)
-    expect([...await suppressedAmong(test.db, ['gone@example.org', 'ok@example.org'], at(0))]).toEqual(['gone@example.org'])
+    expect([...await suppressedAmong(test, ['gone@example.org', 'ok@example.org'], at(0))]).toEqual(['gone@example.org'])
 
     // Soft: two do not block, the third within the week does, for seven days.
     for (const day of [0, 1]) expect(await recordSuppression(test.db, { kind: 'soft', address: 'full@example.org', source: 'brevo' }, at(day))).toBe(false)
     expect(await recordSuppression(test.db, { kind: 'soft', address: 'full@example.org', source: 'brevo' }, at(2))).toBe(true)
-    expect((await suppressedAmong(test.db, ['full@example.org'], at(8))).size).toBe(1)
-    expect((await suppressedAmong(test.db, ['full@example.org'], at(10))).size).toBe(0)
+    expect((await suppressedAmong(test, ['full@example.org'], at(8))).size).toBe(1)
+    expect((await suppressedAmong(test, ['full@example.org'], at(10))).size).toBe(0)
     // Spread out, they never add up.
     for (const day of [0, 8, 16]) expect(await recordSuppression(test.db, { kind: 'soft', address: 'slow@example.org', source: 'brevo' }, at(day))).toBe(false)
 
@@ -84,7 +84,7 @@ describe('blocked addresses', () => {
     expect(rows.map(row => row.reason)).toEqual(addresses.map(() => 'hard'))
     // Three soft bounces at once block the address, as three in a row do.
     await Promise.all([0, 1, 2].map(() => recordSuppression(test.db, { kind: 'soft', address: 'busy@example.org', source: 'brevo' }, at(0))))
-    expect((await suppressedAmong(test.db, ['busy@example.org'], at(0))).size).toBe(1)
+    expect((await suppressedAmong(test, ['busy@example.org'], at(0))).size).toBe(1)
   })
 
   it('skips blocked addresses, still sends to the others, says who was skipped, and never throws for them', async () => {
@@ -104,9 +104,9 @@ describe('blocked addresses', () => {
     await recordSuppression(test.db, { kind: 'complaint', address: 'spam@example.org', source: 'brevo' })
     const result = await sendEmail(context(), { to: ['gone@example.org', 'spam@example.org'], subject: 'Reset', text: 'link' }, { source: 'password-reset', link: true })
     expect(result.sent).toEqual(['gone@example.org', 'spam@example.org'])
-    expect([...await suppressedAmong(test.db, ['gone@example.org', 'spam@example.org'])]).toEqual(['spam@example.org'])
+    expect([...await suppressedAmong(test, ['gone@example.org', 'spam@example.org'])]).toEqual(['spam@example.org'])
     await liftAfterLinkDelivery(test.db, ['spam@example.org'])
-    expect((await suppressedAmong(test.db, ['spam@example.org'])).size).toBe(1)
+    expect((await suppressedAmong(test, ['spam@example.org'])).size).toBe(1)
   })
 
   it('takes a mail server\'s permanent refusal as a hard bounce: blocked, not tried again; a refused recipient among others too', async () => {
@@ -117,12 +117,12 @@ describe('blocked addresses', () => {
     expect(refused).toEqual({ sent: [], suppressed: ['nobody@example.org'], limited: false })
     expect((await listEmailLog(context(), { status: 'bounced' })).items).toMatchObject([{ subject: 'Weg' }])
     expect(await runQueuedJobs(context())).toEqual([])
-    expect((await suppressedAmong(test.db, ['nobody@example.org'])).size).toBe(1)
+    expect((await suppressedAmong(test, ['nobody@example.org'])).size).toBe(1)
 
     answer = () => ({ messageId: '<id-1@example.org>', rejected: ['bad@example.org'] })
     const partly = await sendEmail(context(), { to: ['ann@example.org', 'bad@example.org'], subject: 'Deels', text: 'x' }, { source: 'forms' })
     expect(partly).toEqual({ sent: ['ann@example.org'], suppressed: ['bad@example.org'], limited: false })
-    expect((await suppressedAmong(test.db, ['bad@example.org'])).size).toBe(1)
+    expect((await suppressedAmong(test, ['bad@example.org'])).size).toBe(1)
     const [entry] = (await test.db.select().from(tables.emailLog)).filter(row => row.subject === 'Deels')
     expect(entry!.providerMessageId).toBe('<id-1@example.org>')
 
@@ -132,7 +132,7 @@ describe('blocked addresses', () => {
     }
     await expect(sendEmail(context(), { to: ['admin@example.org'], subject: 'Proef', text: 'x' }, { source: 'test', retry: false })).rejects.toBeInstanceOf(EmailRejectedError)
     expect((await listEmailLog(context(), { status: 'bounced' })).items).toMatchObject([{ subject: 'Proef' }, { subject: 'Weg' }])
-    expect((await suppressedAmong(test.db, ['admin@example.org'])).size).toBe(1)
+    expect((await suppressedAmong(test, ['admin@example.org'])).size).toBe(1)
   })
 
   it('lets admins list, block and unblock, audited by the entry\'s id and never the address', async () => {
@@ -155,13 +155,13 @@ describe('blocked addresses', () => {
   it('is found, exported and erased with the address, kept 365 days by default, and the alert names who relies on it', async () => {
     await test.db.insert(tables.teamMembers).values({ email: 'Ed@example.org', name: 'Ed', role: 'editor' })
     await recordSuppression(test.db, { kind: 'complaint', address: 'ed@example.org', source: 'brevo' }, at(5))
-    expect(await watchedSuppressionsSince(test.db, at(4), at(5))).toEqual(['the team member Ed'])
-    expect(await watchedSuppressionsSince(test.db, at(6), at(6))).toEqual([])
+    expect(await watchedSuppressionsSince(test, at(4), at(5))).toEqual(['the team member Ed'])
+    expect(await watchedSuppressionsSince(test, at(6), at(6))).toEqual([])
 
     const source = personalDataSources().find(entry => entry.key === 'email-suppressions')!
     expect(await source.find(context(), 'ed@example.org', [], [])).toMatchObject([{ reason: 'complaint', source: 'brevo' }])
     expect(await source.erase!(context(), 'ed@example.org', [], [])).toBe(1)
-    expect((await suppressedAmong(test.db, ['ed@example.org'])).size).toBe(0)
+    expect((await suppressedAmong(test, ['ed@example.org'])).size).toBe(0)
 
     expect(retentionTargets().find(kind => kind.key === 'email-suppressions')).toMatchObject({ defaultDays: 365, minDays: 30 })
   })

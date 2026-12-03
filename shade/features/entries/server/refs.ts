@@ -12,6 +12,7 @@ import { trashedIds } from './entry-rows.ts'
 import { mimeAccepted } from '../../media/shared/index.ts'
 import { entryLinks } from './outside.ts'
 import { mediaBriefsOf } from '../../media/server/index.ts'
+import { own } from './data.ts'
 
 /*
  * References from entry data to media, other entries and pages: existence checks on save, the alt-text rule
@@ -76,7 +77,7 @@ async function existing(db: DbOrTx, model: Model, ids: string[]): Promise<Set<st
 export async function missingReferenceIssues(db: DbOrTx, refs: References): Promise<ValidationIssue[]> {
   const issues: ValidationIssue[] = []
   const ids = unique(refs.media.map(ref => ref.id))
-  const media = await mediaBriefsOf(db, ids)
+  const media = await mediaBriefsOf({ db }, ids)
   for (const ref of refs.media) {
     const mime = media.get(ref.id)?.mime
     if (mime === undefined) issues.push({ path: `data.${ref.path}`, message: 'This file no longer exists in the media library', key: 'entries.errors.fileGone' })
@@ -256,4 +257,4 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
 }
 
 // Media asks which entries use an item (decision 0003).
-registerMediaUsers('entries', findMediaUsers)
+registerMediaUsers('entries', own(findMediaUsers))

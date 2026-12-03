@@ -20,7 +20,7 @@ export async function cancelQueuedJob(ctx: ServiceContext, id: string): Promise<
   await inTransaction(ctx, async (tx) => {
     const job = await cancelOutboxJob(tx.db, key)
     if (!job) throw refused()
-    await recordAudit(tx.db, tx, {
+    await recordAudit(tx, tx, {
       action: 'queue.cancel',
       targetType: 'job',
       targetId: key,

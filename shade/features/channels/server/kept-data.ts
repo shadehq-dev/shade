@@ -3,6 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { channelDeliveries } from './channels.sql.ts'
+import { own } from './data.ts'
 
 /*
  * What channels keep about people, and for how long (decision 0017): the delivery log keeps each message as the plugin
@@ -27,5 +28,5 @@ registerRetention({
   help: 'retention.kinds.channelDeliveriesHelp',
   defaultDays: 30,
   minDays: 7,
-  purge: async (db, before) => (await db.delete(channelDeliveries).where(lt(channelDeliveries.createdAt, before)).returning({ id: channelDeliveries.id })).length
+  purge: own(async (db, before) => (await db.delete(channelDeliveries).where(lt(channelDeliveries.createdAt, before)).returning({ id: channelDeliveries.id })).length)
 })

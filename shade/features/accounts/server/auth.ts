@@ -56,7 +56,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
   const url = new URL(options.baseURL)
   // In the transaction of SHADE's change that goes with Better Auth's (the address confirmed, SHADE's row deleted).
   const audit = (tx: DbOrTx, accountId: string, action: string, summary: string) =>
-    recordAudit(tx, { actor: null, via: 'api' }, { action, targetType: 'account', targetId: accountId, summary })
+    recordAudit({ db: tx }, { actor: null, via: 'api' }, { action, targetType: 'account', targetId: accountId, summary })
   // Set once the instance exists: the hook for an existing address asks it for a reset link.
   let requestReset: (email: string, redirectTo: string) => Promise<unknown> = async () => {}
   const auth = betterAuth({
@@ -90,7 +90,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
         // account follow, with no transaction): plugins' kv for the user (decision 0017). An erase that fails stops the
         // delete with the account whole, so nothing is left behind that its address no longer finds (review F2).
         beforeDelete: async (user) => {
-          await eraseAccountData(options.db, [user.id])
+          await eraseAccountData(options, [user.id])
         }
       }
     },
@@ -151,7 +151,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
           // one is when the new account gets its password (`account.create.before`, below).
           // Then SHADE's own row of the account (`accounts`) is made first, and Better Auth's copy takes its id.
           before: async (user) => {
-            if (!await options.db.transaction(tx => hasRoom(tx, 'accounts'))) throw accountsLimitReached()
+            if (!await options.db.transaction(tx => hasRoom({ db: tx }, 'accounts'))) throw accountsLimitReached()
             const [account] = await options.db.insert(accounts).values({ email: user.email.toLowerCase(), name: user.name }).returning({ id: accounts.id })
             return { data: { id: account!.id } }
           }
@@ -212,7 +212,7 @@ const accountsLimitReached = () => new APIError('CONFLICT', { message: 'This sit
  * transaction.
  */
 async function keepNewAccount(tx: DbOrTx, accountId: string): Promise<boolean> {
-  if (await hasRoom(tx, 'accounts', 0)) return true
+  if (await hasRoom({ db: tx }, 'accounts', 0)) return true
   const [linked] = await tx.select({ id: accountCredentials.id }).from(accountCredentials).where(eq(accountCredentials.accountId, accountId)).limit(1)
   if (linked) return true
   await tx.delete(accounts).where(eq(accounts.id, accountId))
@@ -264,7 +264,7 @@ export async function confirmAccountAddress(auth: AccountBetterAuth, db: Databas
     if (!user.emailVerified) {
       // Without a request: Better Auth's own check (`beforeEmailVerification`) lets only this call through.
       await auth.api.verifyEmail({ query: { token: input.token } })
-      await recordAuditAlone(db, { actor: null, via: 'api' }, { action: 'accounts.confirm', targetType: 'account', targetId: user.id, summary: 'An account confirmed their address with the link and their password' })
+      await recordAuditAlone({ db }, { actor: null, via: 'api' }, { action: 'accounts.confirm', targetType: 'account', targetId: user.id, summary: 'An account confirmed their address with the link and their password' })
     }
     const signedIn = await auth.api.signInEmail({ body: { email, password: input.password }, headers, returnHeaders: true })
     return { headers: signedIn.headers }

@@ -70,7 +70,7 @@ export async function setOutboundLimit(ctx: ServiceContext, input: SetOutboundLi
       const updatedBy = teamMemberIdOf(ctx)
       await db.insert(pluginOutboundLimits).values({ plugin, callsPerMinute, updatedBy }).onConflictDoUpdate({ target: pluginOutboundLimits.plugin, set: { callsPerMinute, updatedBy, updatedAt: new Date() } })
     }
-    await recordAudit(db, ctx, {
+    await recordAudit({ db: db }, ctx, {
       action: 'plugins.outbound-limit',
       targetType: 'plugin',
       targetId: plugin,
