@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
-import { PgTransaction } from 'drizzle-orm/pg-core'
+import { PgTransaction, pgTable, text } from 'drizzle-orm/pg-core'
+import { drizzle } from 'drizzle-orm/postgres-js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { afterCommit, forPlugin, inReadOnlyTransaction, inTransaction, pluginCallback, rootContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { isReadOnlyTransaction, KERNEL_OWNER, MAIN_TENANT, scopedDb, scopeOf } from '../../../kernel/data/scoped.ts'
@@ -310,5 +311,20 @@ describe('the scoped database handle', () => {
       await fromShop(privacy.db(txCtx))
     })
     expect(seen).toEqual(['content', 'plugin:shop', 'content', 'plugin:shop'])
+  })
+
+  it('runs drizzle\'s relational queries with its owner too, in a transaction and out of one', async () => {
+    await test.owner.execute(sql`create view seen_owner as select current_setting('shade.owner', true) as owner`)
+    await test.owner.execute(sql`grant select on seen_owner to shade_app`)
+    // A view stands in for a table here: the relational query only selects from it.
+    const asTable = pgTable('seen_owner', { owner: text('owner') })
+    const withSchema = drizzle(test.db.$client, { schema: { seenOwner: asTable } }) as unknown as Database
+    const relational = (db: DbOrTx) => (db as unknown as { query: { seenOwner: { findFirst: () => Promise<{ owner: string | null } | undefined> } } }).query.seenOwner.findFirst()
+    expect(await relational(withSchema)).toEqual({ owner: null })
+    expect(await relational(as('content', withSchema))).toEqual({ owner: 'content' })
+    await as('content', withSchema).transaction(async (tx) => {
+      expect(await relational(tx)).toEqual({ owner: 'content' })
+      expect(await relational(as('plugin:shop', tx))).toEqual({ owner: 'plugin:shop' })
+    })
   })
 })

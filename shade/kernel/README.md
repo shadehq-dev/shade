@@ -207,7 +207,8 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   runs on it or a savepoint that set them rolls back. The isolation level and access mode go into `BEGIN`; a nested
   transaction keeps its outer one's (it refuses an isolation level of its own, and a read-only one stays read-only). The
   owner is `kernel` or a module's name (`plugin:<name>` for a plugin); the tenant is `main`, the only one today, and any
-  other is refused. `$client` throws, so code that means well cannot reach the pool by mistake; this guards against
+  other is refused. Drizzle's relational queries (`db.query.<table>`, on a database made with a schema) run through the
+  same session, so they carry the owner too, in a transaction and out of one. `$client` throws, so code that means well cannot reach the pool by mistake; this guards against
   bugs, not hostile code: `Object.getPrototypeOf` on the handle still reaches the raw database, as anything in the API's
   process can (decision 0011 point 1). `scopeOf` and `isReadOnlyTransaction` read a handle.
 - `context.ts`: `systemContext` and `rootContext` (and so the queue's, the schedules', the processes' and the console's
