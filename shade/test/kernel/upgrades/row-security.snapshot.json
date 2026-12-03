@@ -327,6 +327,36 @@
       "business"
     ]
   },
+  "contacts": {
+    "select": [
+      "business",
+      "contacts"
+    ],
+    "insert": [
+      "contacts"
+    ],
+    "update": [
+      "contacts"
+    ],
+    "delete": [
+      "contacts"
+    ]
+  },
+  "email_suppressions": {
+    "select": [
+      "business",
+      "email"
+    ],
+    "insert": [
+      "email"
+    ],
+    "update": [
+      "email"
+    ],
+    "delete": [
+      "email"
+    ]
+  },
   "fiscal_records": {
     "select": [
       "business"
@@ -523,20 +553,6 @@
       "consent"
     ]
   },
-  "contacts": {
-    "select": [
-      "contacts"
-    ],
-    "insert": [
-      "contacts"
-    ],
-    "update": [
-      "contacts"
-    ],
-    "delete": [
-      "contacts"
-    ]
-  },
   "entry_ai_versions": {
     "select": [
       "content"
@@ -664,20 +680,6 @@
     ]
   },
   "email_objections": {
-    "select": [
-      "email"
-    ],
-    "insert": [
-      "email"
-    ],
-    "update": [
-      "email"
-    ],
-    "delete": [
-      "email"
-    ]
-  },
-  "email_suppressions": {
     "select": [
       "email"
     ],

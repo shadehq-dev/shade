@@ -127,7 +127,7 @@ export function pgRestoreArgs(database: string): string[] {
  * database at `databaseUrl`: the backup role's on the worker (decision 0007 point 9), the owner's for the backup before
  * migrations; never the running role's, which row-level security limits.
  */
-export function backupOptionsFor(config: Config, databaseUrl: string): Omit<BackupOptions, 'db' | 'signal'> | null {
+export function backupOptionsFor(config: Config, databaseUrl: string): Omit<BackupOptions, 'db' | 'reader' | 'signal'> | null {
   const backups = config.backups
   if (!backups) return null
   const target = createS3Objects({
@@ -243,7 +243,7 @@ export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceConte
         ? `taking a backup before applying ${count} migration${count === 1 ? '' : 's'} (the database holds up to ${last.tag})`
         : `taking a backup before applying ${count} plugin migration${count === 1 ? '' : 's'} (${plugins.join(', ')})`)
       try {
-        const manifest = await runBackup(ctx, { ...options, db, reason: 'migration', note: pending.core.length ? `from-${last.tag.split('_')[0]}` : 'plugins', record: false })
+        const manifest = await runBackup(ctx, { ...options, db, reader: db, reason: 'migration', note: pending.core.length ? `from-${last.tag.split('_')[0]}` : 'plugins', record: false })
         taken = manifest.id
       } catch (cause) {
         throw new Error(`The backup before the migrations failed, so they were not applied: ${cause instanceof Error ? cause.message : 'unknown error'}. Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false to migrate without one.`, { cause })

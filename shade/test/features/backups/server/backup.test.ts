@@ -34,6 +34,7 @@ describe('backups (decision 0007 point 9)', () => {
   function options(target: BackupTarget, over: Partial<BackupOptions> = {}): BackupOptions {
     return {
       db: test.db,
+      reader: test.owner,
       target,
       key,
       keep: { daily: 7, weekly: 4, monthly: 6 },

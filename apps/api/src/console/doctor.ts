@@ -18,10 +18,8 @@
  */
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { ne } from 'drizzle-orm'
 import { createDb, runningRoleProblems, type Database } from '@shadestack/core/db'
-import { createVault, openSealed, parseBackupKey, readKeptSecretsCopy, rowSecurityProblems } from '@shadestack/core/services'
-import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/tables'
+import { createVault, openSealed, parseBackupKey, readKeptSecretsCopy, rowSecurityProblems, sampleSealedValues as sampleCoreSealedValues } from '@shadestack/core/services'
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
 import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
@@ -383,28 +381,17 @@ export async function readDatabaseState(db: Database, migrationsDir: string, fin
 }
 
 /**
- * Up to `SEALED_SAMPLE_ROWS` rows of each of core's stores sealed with the vault (plugins' secret settings, providers'
- * secrets, webhook signing secrets), their sealed values. Selects only. The team's two-factor secrets (Better Auth's
- * encryption) and plugins' own tables are not sampled.
+ * Up to `SEALED_SAMPLE_ROWS` rows of each of core's stores sealed with the vault, their sealed values, each read by
+ * the store's owner (core's `sampleSealedValues`). Selects only.
  */
 export async function sampleSealedValues(db: Database): Promise<string[]> {
-  let rows
   try {
-    rows = await Promise.all([
-      db.select({ sealed: plugins.secrets }).from(plugins).where(ne(plugins.secrets, {})).limit(SEALED_SAMPLE_ROWS),
-      db.select({ sealed: providerSettings.secrets }).from(providerSettings).where(ne(providerSettings.secrets, {})).limit(SEALED_SAMPLE_ROWS),
-      db.select({ sealed: webhookEndpoints.secretSealed }).from(webhookEndpoints).limit(SEALED_SAMPLE_ROWS)
-    ])
+    return await sampleCoreSealedValues({ db }, SEALED_SAMPLE_ROWS)
   } catch (error) {
     // The driver's reason (a table that is not there: migrations not run), not drizzle's query text.
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error
     throw new Error(`Cannot read the stored sealed values: ${cause instanceof Error ? cause.message : String(cause)}. Are the migrations applied?`, { cause: error })
   }
-  const [pluginRows, providerRows, webhookRows] = rows
-  return [
-    ...[...pluginRows, ...providerRows].flatMap(row => Object.values(row.sealed)),
-    ...webhookRows.map(row => row.sealed)
-  ]
 }
 
 /** One preflight at `url`, redirects not followed, bounded in time. */

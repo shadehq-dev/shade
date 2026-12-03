@@ -5,7 +5,7 @@
  * writes the policies from it. Every table of `tables-all.ts` has exactly one owner, or `coreRowTables` throws.
  */
 import { getTableName, isTable } from 'drizzle-orm'
-import type { FeatureManifest } from '../kernel/feature.ts'
+import type { FeatureManifest, TablePolicy } from '../kernel/feature.ts'
 import { KERNEL_TABLES, type RowTable } from '../kernel/upgrades/row-security.ts'
 import codesFeature from '../business/codes/feature.ts'
 import fiscalRecordsFeature from '../business/fiscal-records/feature.ts'
@@ -118,8 +118,20 @@ export const FEATURES: Readonly<Record<string, FeatureManifest>> = {
   'fields': fieldsFeature
 }
 
+/**
+ * Core's reads between owners (decision 0003 point 20.2): a statement of one module that reads another module's table
+ * inside its own query, where going through the owner's function would cost a query per row or more. Each entry opens
+ * the table, by its exported name, to `to` with the narrowest verbs and says why. A list that only shrinks: an entry
+ * goes when the reading module calls the owner's function instead, and a new one is reviewed with the row-level
+ * decision table's snapshot.
+ */
+export const CROSS_OWNER: readonly TablePolicy[] = [
+  { table: 'contacts', to: 'business', verbs: ['select'], why: 'mailing lists are keyed to contacts: their screens and sends read the address in the same query' },
+  { table: 'emailSuppressions', to: 'business', verbs: ['select'], why: 'a mailing list shows a standing block on a subscriber’s address in the same query that lists them' }
+]
+
 /** Core's tables, each with its owner and the owners it is opened to, by name in the database. */
-export function coreRowTables(features: Readonly<Record<string, FeatureManifest>> = FEATURES): RowTable[] {
+export function coreRowTables(features: Readonly<Record<string, FeatureManifest>> = FEATURES, crossOwner: readonly TablePolicy[] = CROSS_OWNER): RowTable[] {
   const moduleOf = new Map(MODULES.flatMap(module => module.parts.map(part => [part, module.name] as const)))
   const exported = allTables as Record<string, unknown>
   const tables: RowTable[] = [...KERNEL_TABLES]
@@ -132,10 +144,14 @@ export function coreRowTables(features: Readonly<Record<string, FeatureManifest>
     for (const name of feature.tables) {
       const table = exported[name]
       if (!isTable(table)) throw new Error(`Row-level security: ${part} lists ${name}, which is no table of tables-all.ts`)
-      const opened = (feature.policies ?? []).filter(policy => policy.table === name).map(({ to, verbs, why }) => ({ to, verbs, why }))
+      const opened = [...feature.policies ?? [], ...crossOwner].filter(policy => policy.table === name).map(({ to, verbs, why }) => ({ to, verbs, why }))
       const unguarded = feature.unguarded?.find(entry => entry.table === name)?.why
       tables.push({ table: getTableName(table), owner, opened, ...(unguarded === undefined ? {} : { unguarded }) })
     }
+  }
+  const listed = new Set(Object.values(features).flatMap(feature => feature.tables))
+  for (const { table } of crossOwner) {
+    if (!listed.has(table)) throw new Error(`Row-level security: CROSS_OWNER opens ${table}, which no part lists`)
   }
   const owners = new Map<string, string>()
   for (const { table, owner } of tables) {

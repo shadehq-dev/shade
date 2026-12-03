@@ -138,6 +138,14 @@ export function scopedDb<D extends DbOrTx>(db: D, scope: Scope): D {
   return make(db, db, lane, { owner: scope.owner, tenant: scope.tenant }, false)
 }
 
+/**
+ * `db` with its statements run as `owner` in the one tenant: for a test's fixtures, which fill and read a module's
+ * tables as that module, as the module's own functions would under row-level security.
+ */
+export function asOwner<D extends DbOrTx>(db: D, owner: string): D {
+  return scopedDb(db, { owner, tenant: MAIN_TENANT })
+}
+
 /** The scope `db`'s statements run with, or undefined for a raw handle. */
 export function scopeOf(db: object): Scope | undefined {
   return madeOf(db)?.scope

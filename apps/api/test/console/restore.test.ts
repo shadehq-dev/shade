@@ -37,7 +37,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
   async function backedUp() {
     const bucket = fakeTarget()
     const manifest = await runBackup(context(), {
-      db: live.db, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(live.owner), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z')
+      db: live.db, reader: live.owner, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(live.owner), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z')
     })
     return { ...bucket, manifest }
   }
@@ -207,7 +207,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     await live.owner.insert(media).values({ filename: 'a.png', storageKey: 'media/2026/11/a.png', mime: 'image/png', size: 1, width: 1, height: 1, variants: [{ width: 1, height: 1, format: 'webp', storageKey: 'media/2026/11/a-1.webp', size: 1 }] })
     const bucket = fakeTarget()
     const manifest = await runBackup(context(), {
-      db: live.db, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(live.owner), mediaDriver: 's3', migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z')
+      db: live.db, reader: live.owner, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(live.owner), mediaDriver: 's3', migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z')
     })
     expect(manifest.parts.map(part => part.name)).toEqual(['database', 'mediaKeys'])
     expect(manifest.media).toEqual({ driver: 's3', keys: 2 })

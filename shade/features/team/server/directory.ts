@@ -38,6 +38,13 @@ export async function teamMemberNames(ctx: DataContext, ids: readonly (string | 
   return new Map([...await teamMembersOf(ctx, ids)].map(([id, member]) => [id, member.name]))
 }
 
+/** The team member with the address `email` (as stored, in lower case), or null: for the console's commands. */
+export async function teamMemberByEmail(ctx: DataContext, email: string): Promise<{ id: string, email: string, name: string, role: TeamRole, customRole: string | null } | null> {
+  const [row] = await db(ctx).select({ id: teamMembers.id, email: teamMembers.email, name: teamMembers.name, role: teamMembers.role, customRole: teamMembers.customRole })
+    .from(teamMembers).where(eq(teamMembers.email, email))
+  return row ?? null
+}
+
 /** The active admins (their ids and addresses), the ones alerts and notices go to; at most `limit` when given. */
 export async function activeAdmins(ctx: DataContext, limit?: number): Promise<{ id: string, email: string }[]> {
   const query = db(ctx).select({ id: teamMembers.id, email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))

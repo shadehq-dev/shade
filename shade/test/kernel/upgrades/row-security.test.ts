@@ -1,6 +1,7 @@
-import { sql } from 'drizzle-orm'
+import { getTableName, sql } from 'drizzle-orm'
+import type { PgTable } from 'drizzle-orm/pg-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { coreRowTables, FEATURES } from '../../../exports/row-security.ts'
+import { coreRowTables, CROSS_OWNER, FEATURES } from '../../../exports/row-security.ts'
 import { MAIN_TENANT, scopedDb } from '../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { applyRowSecurity, assertRowSecurity, registeredCoreTables, ROW_VERBS, rowSecurityProblems, tablePolicySql, type RowTable } from '../../../kernel/upgrades/row-security.ts'
@@ -89,6 +90,32 @@ describe('row-level security', () => {
     expect(search.unguarded).toMatch(/search/)
     expect(tablePolicySql(search)).toContain('create policy shade_unguarded on "public"."search_documents" for all using (true) with check (true)')
     expect(coreRowTables().filter(row => row.unguarded !== undefined).map(row => row.table)).toEqual(['search_documents'])
+  })
+
+  // Each read between core's owners (CROSS_OWNER): its reader may select the table's rows with the declaration, and
+  // not one row without it. The table's own owner still may, either way.
+  it('lets each declared reader between core\'s owners read the table, and refuses it when the declaration goes', async () => {
+    const all = await import('../../../exports/tables-all.ts')
+    await test.owner.insert(all.contacts).values({ email: 'cross@example.org' })
+    await test.owner.insert(all.emailSuppressions).values({ address: 'cross@example.org', reason: 'manual', source: 'admin' })
+    const seen = async (owner: string, table: string) => (await test.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('shade.owner', ${owner}, true), set_config('shade.tenant', ${MAIN_TENANT}, true)`)
+      return tx.execute<{ count: number }>(sql.raw(`select count(*)::int as count from "${table}"`))
+    }))[0]!.count
+    const owners = new Map(coreRowTables().map(row => [row.table, row.owner]))
+    expect(CROSS_OWNER.map(entry => `${entry.table} → ${entry.to}: ${entry.verbs.join(', ')}`)).toEqual(['contacts → business: select', 'emailSuppressions → business: select'])
+    try {
+      for (const entry of CROSS_OWNER) {
+        const name = getTableName((all as unknown as Record<string, PgTable>)[entry.table]!)
+        await applyRowSecurity(test.owner, coreRowTables())
+        expect(await seen(entry.to, name), `${entry.to} reads ${name}`).toBe(1)
+        await applyRowSecurity(test.owner, coreRowTables(FEATURES, CROSS_OWNER.filter(other => other !== entry)))
+        expect(await seen(entry.to, name), `${entry.to} reads ${name} without the declaration`).toBe(0)
+        expect(await seen(owners.get(name)!, name), `${owners.get(name)} reads its own ${name}`).toBe(1)
+      }
+    } finally {
+      await applyRowSecurity(test.owner, registeredCoreTables())
+    }
   })
 
   it('gives every table core exports an owner, and refuses a part that opens a table not its own', () => {

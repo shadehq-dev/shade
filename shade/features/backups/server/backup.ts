@@ -43,11 +43,11 @@ export interface BackupOptions {
   /** The API's own pool, for the run's records: the run's transaction (the scheduler's) stays idle. */
   db: Database
   /**
-   * The pool the snapshot is read through, which `pg_dump` joins: the backup role's on the worker (decision 0007
-   * point 9), which reads every row and writes none. `db` when not given (the backup before migrations, whose `db` is
-   * the owner's).
+   * The pool the snapshot is read through, which `pg_dump` joins and the manifest's rows are counted in: the backup
+   * role's on the worker (decision 0007 point 9), which reads every row and writes none, or the owner's for the backup
+   * before migrations. Never the running role's: row-level security would hide other modules' rows from the count.
    */
-  reader?: Database
+  reader: Database
   target: BackupTarget
   /** `SHADE_BACKUP_KEY`, 32 bytes. */
   key: Uint8Array
@@ -127,7 +127,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
   const [run] = record ? await handle.insert(backupRuns).values({ kind: 'backup', backupId: id, startedAt }).returning({ id: backupRuns.id }) : []
 
   try {
-    const manifest = await (options.reader ?? handle).transaction(async (tx) => {
+    const manifest = await options.reader.transaction(async (tx) => {
       const [snapshot] = await tx.execute<{ snapshot: string }>(sql`select pg_export_snapshot() as snapshot`)
       const [version] = await tx.execute<{ server_version: string }>(sql`show server_version`)
       const tables = await countTables(tx)

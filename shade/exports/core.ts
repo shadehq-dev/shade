@@ -172,6 +172,7 @@ export {
   rotateSecrets,
   secretsRotationStatus,
   RESEAL_BATCH_SIZE,
+  sampleSealedValues,
   type RotateSecretsResult
 } from '../features/plugin-manager/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
@@ -319,7 +320,7 @@ export {
   updateCustomRole
 } from '../features/team/server/roles.ts'
 export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
-export { teamMemberNames } from '../features/team/server/directory.ts'
+export { teamMemberByEmail, teamMemberNames } from '../features/team/server/directory.ts'
 export {
   confirmEmailChange,
   requestEmailChange,

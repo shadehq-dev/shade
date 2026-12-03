@@ -8,7 +8,7 @@ import { permissionFindings } from '../../../scripts/architecture/permissions.ts
 import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from '../../../scripts/architecture/scoped.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { deepHandleImports, handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
-import { moduleDataFindings, moduleDataUses, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
+import { accessorShadowFindings, accessorShadows, moduleDataFindings, moduleDataUses, NO_ACCESSOR_SHADOWS, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
 import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS, UNGUARDED_TABLES } from '../../../scripts/architecture/map.ts'
 
 /*
@@ -322,6 +322,31 @@ ${list(found)}`).toEqual([])
     // The list only shrinks: a new entry fails here, and a removed one lowers the pin with it.
     it('keeps the shrink-only list at its pinned length', () => {
       expect(DEEP_HANDLE_IMPORTS.length, 'DEEP_HANDLE_IMPORTS only shrinks: lower the pin when an entry goes').toBe(DEEP_HANDLE_PIN)
+    })
+
+    // A shrink-only list (`accessor-shadows.json`): the files that named something after their accessor when the rule
+    // came, with how many such names each had. A new file or a higher count fails; a lower one lowers the pin with it.
+    it('names nothing after a module\'s accessor beyond the pinned list, which only shrinks', () => {
+      const pinned = JSON.parse(readFileSync(new URL('../../../scripts/architecture/accessor-shadows.json', import.meta.url), 'utf8')) as Record<string, number>
+      const found = accessorShadowFindings(graph, fileReader(SHADE_ROOT))
+      const fileOf = (line: string) => line.slice(0, line.indexOf(':'))
+      const counts: Record<string, number> = {}
+      for (const line of found) counts[fileOf(line)] = (counts[fileOf(line)] ?? 0) + 1
+      const grown = found.filter(line => counts[fileOf(line)]! > (pinned[fileOf(line)] ?? 0))
+      expect(grown, `${NO_ACCESSOR_SHADOWS}\n${list(grown)}`).toEqual([])
+      expect(counts, 'accessor-shadows.json only shrinks: lower a file\'s count, or drop the file, when its names go').toEqual(pinned)
+    })
+
+    it('finds a parameter, a variable or a function named after an accessor value, and nothing else', () => {
+      const withData = new Set(['features/a/server/data.ts', 'features/a/server/x.ts'])
+      const shadows = (text: string) => accessorShadows('features/a/server/x.ts', `import { db, own } from './data.ts'\n${text}`, withData)
+      expect(shadows('export async function busy(db: DbOrTx) { return db.select() }')).toEqual(['features/a/server/x.ts:2 db'])
+      expect(shadows('const read = async (ctx) => { const db = ctx.db; return db }')).toEqual(['features/a/server/x.ts:2 db'])
+      expect(shadows('register(own(async (db, id) => db.select()))')).toEqual(['features/a/server/x.ts:2 db'])
+      expect(shadows('function own() {}\nconst { db: handle } = ctx')).toEqual(['features/a/server/x.ts:2 own'])
+      expect(shadows('export async function busy(ctx: DataContext, handle = db(ctx)) { return handle.select() }')).toEqual([])
+      expect(accessorShadows('features/a/server/x.ts', 'export function busy(db: DbOrTx) {}', withData)).toEqual([])
+      expect(accessorShadows('features/a/server/x.ts', 'import type { db } from \'./data.ts\'\nexport function busy(db: DbOrTx) {}', withData)).toEqual([])
     })
 
     it('reaches no other part\'s accessor and makes a module\'s accessor only in its own server/data.ts', () => {

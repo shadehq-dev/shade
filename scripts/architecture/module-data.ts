@@ -226,3 +226,46 @@ export function moduleDataFindings(graph: Graph, read: (file: string) => string)
 
 /** Why a module reaches the database only through its own handle. */
 export const OWN_HANDLE_ONLY = 'A module reaches the database through its own handle (decision 0019 point 8.1): `db(ctx)` from the part\'s own `server/data.ts` (`export const { db } = moduleData(\'<its module>\')`), never `ctx.db` and never another part\'s accessor, so its statements run as its module.'
+
+/**
+ * Where `text` (the module file `file`, relative to `shade/`) names a parameter, a variable or a function after a value it
+ * imports from its part's `server/data.ts` (`db`, `own`): inside that name's scope the accessor is out of reach, so
+ * `db(ctx)` calls whatever the parameter holds and `db.select(…)` runs on the caller's handle, as the caller. One entry
+ * per declaration, `file:line name`.
+ */
+export function accessorShadows(file: string, text: string, files: Set<string>): string[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const imported = new Set<string>()
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue
+    const target = resolveIn(files, file, statement.moduleSpecifier.text)
+    if (!target || pathInPart(target) !== DATA_FILE || partOf(target) === KERNEL) continue
+    const clause = statement.importClause
+    if (!clause || clause.isTypeOnly) continue
+    if (clause.name) imported.add(clause.name.text)
+    const bindings = clause.namedBindings
+    if (bindings && ts.isNamespaceImport(bindings)) imported.add(bindings.name.text)
+    else if (bindings) for (const each of bindings.elements) if (!each.isTypeOnly) imported.add(each.name.text)
+  }
+  if (!imported.size) return []
+  const found: string[] = []
+  const named = (name: ts.Node | undefined) => {
+    if (name && ts.isIdentifier(name) && imported.has(name.text)) found.push(`${lineOf(source, name)} ${name.text}`)
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isParameter(node) || ts.isVariableDeclaration(node) || ts.isBindingElement(node)) named(node.name)
+    else if (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isClassDeclaration(node)) named(node.name)
+    ts.forEachChild(node, visit)
+  }
+  for (const statement of source.statements) if (!ts.isImportDeclaration(statement)) visit(statement)
+  return found
+}
+
+/** Every module file's declarations named after its accessor's values (`accessorShadows`). */
+export function accessorShadowFindings(graph: Graph, read: (file: string) => string): string[] {
+  const files = new Set(graph.files)
+  return graph.files.filter(isModuleCode).flatMap(file => accessorShadows(file, read(file), files)).sort()
+}
+
+/** Why a module file never names anything after its accessor. */
+export const NO_ACCESSOR_SHADOWS = 'A module file never names a parameter, a variable or a function after a value it imports from its part\'s `server/data.ts` (`db`, `own`): inside it the accessor is out of reach, so `db(ctx)` or `db.select(…)` runs on whatever the name holds, as the caller (decision 0019 point 8.1). Call it `handle` or `tx`, or take the context.'

@@ -57,7 +57,7 @@ describe('the routes that take a copy of the instance data', () => {
     const target = fakeTarget()
     const key = randomBytes(32)
     bucket.source = { target: target.target, key }
-    backupId = (await runBackup(system, { db: test.db, target: target.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(test.owner), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z') })).id
+    backupId = (await runBackup(system, { db: test.db, reader: test.owner, target: target.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(test.owner), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z') })).id
   })
   afterAll(async () => {
     bucket.source = null

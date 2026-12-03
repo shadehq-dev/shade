@@ -41,6 +41,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     const bucket = fakeTarget()
     const manifest = await runBackup(context(), {
       db: live.db,
+      reader: live.owner,
       target: bucket.target,
       key,
       keep: { daily: 7, weekly: 4, monthly: 6 },
@@ -56,7 +57,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
 
   it('lists the backups newest first, opens their manifests, and says which cannot be opened', async () => {
     const first = await backedUp('2026-11-10T03:00:00Z')
-    await runBackup(context(), { db: live.db, target: first.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => chunks('x'), mediaDriver: 's3', migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z') })
+    await runBackup(context(), { db: live.db, reader: live.owner, target: first.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => chunks('x'), mediaDriver: 's3', migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z') })
     // An unfinished folder (no manifest) is not a backup.
     first.objects.set('backup-20261111T040000Z/database.dump.enc', new Uint8Array([1]))
     const listed = await listBackups(first.source)

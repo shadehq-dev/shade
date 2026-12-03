@@ -113,7 +113,7 @@ describe('what an admin sets about backups, and the worker reading it (decision 
       db: test.db,
       defaults: DEFAULTS,
       timeZone: async () => 'UTC',
-      backup: { target: bucket.target, key, dump: () => chunks('dump'), mediaDriver: 's3', migrations: stampedMigrations },
+      backup: { reader: test.owner, target: bucket.target, key, dump: () => chunks('dump'), mediaDriver: 's3', migrations: stampedMigrations },
       rehearsal: { scratch: test.db, source: { target: bucket.target, key }, restoreDatabase: async () => {
         rehearsals.push('restored')
       }, migrations: stampedMigrations },
@@ -154,7 +154,7 @@ describe('what an admin sets about backups, and the worker reading it (decision 
     const bucket = fakeTarget()
     const schedules = backupSchedules({
       db: test.db, defaults: DEFAULTS, timeZone: async () => 'UTC',
-      backup: { target: bucket.target, key: randomBytes(32), dump: () => chunks('dump'), mediaDriver: 's3', migrations: stampedMigrations },
+      backup: { reader: test.owner, target: bucket.target, key: randomBytes(32), dump: () => chunks('dump'), mediaDriver: 's3', migrations: stampedMigrations },
       startedAt: new Date('2026-11-01T00:00:00Z')
     })
     const run = schedules.find(schedule => schedule.name === 'backups.run')!.run
@@ -176,7 +176,7 @@ describe('what an admin sets about backups, and the worker reading it (decision 
     const bucket = fakeTarget()
     const schedules = backupSchedules({
       db: test.db, defaults: DEFAULTS, timeZone: async () => 'UTC',
-      backup: { target: bucket.target, key: randomBytes(32), dump: () => chunks('dump'), mediaDriver: 's3', migrations: stampedMigrations },
+      backup: { reader: test.owner, target: bucket.target, key: randomBytes(32), dump: () => chunks('dump'), mediaDriver: 's3', migrations: stampedMigrations },
       startedAt: new Date('2026-11-01T00:00:00Z')
     })
     const check = schedules.find(schedule => schedule.name === 'backups.check')!.run

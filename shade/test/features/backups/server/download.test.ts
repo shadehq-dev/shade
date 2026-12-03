@@ -98,7 +98,7 @@ describe('downloading a backup (decision 0007 point 10)', () => {
 
   async function backUp(at: string) {
     return runBackup(system(), {
-      db: test.db, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(test.owner), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date(at)
+      db: test.db, reader: test.owner, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(test.owner), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date(at)
     })
   }
   const ticketFor = async (id: string) => (await confirmTakeData(as(ann), producer(), identity(annCookie), { password: PASSWORD, code: code(), options: { id } })).ticket
