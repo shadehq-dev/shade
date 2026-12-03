@@ -64,26 +64,36 @@ export function databaseRolesSql(roles: DatabaseRoles, database = roles.owner): 
 }
 
 /**
- * Why the role `db` runs as may not run SHADE (decision 0007 point 9): a superuser, a role with `BYPASSRLS` or the
- * owner of a table skips row-level security, so the start refuses it. Empty when it may. Reads `current_user`, so a
- * `SET ROLE` counts.
+ * Why the role `db` runs as may not run SHADE (decision 0007 point 9): a superuser, a role with `BYPASSRLS`, the owner
+ * of a table, and a role that may act as one of these (a member of the role, `GRANT shade TO shade_app`) skips
+ * row-level security or may change what it guards, so the start refuses it. So does the owner of a schema or of the
+ * database, or a member of their owner: it could make or replace the tables. Empty when it may. Reads `current_user`,
+ * so a `SET ROLE` counts.
  */
 export async function runningRoleProblems(db: DbOrTx): Promise<string[]> {
-  const [role] = await db.execute<{ name: string, superuser: boolean, bypassrls: boolean, owned: string[] | null }>(sql`
+  const [role] = await db.execute<{ name: string, superuser: boolean, bypassrls: boolean, through: string[] | null, owned: string[] | null, schemas: string[] | null, database: string | null }>(sql`
     select r.rolname as name, r.rolsuper as superuser, r.rolbypassrls as bypassrls,
+      (select array_agg(o.rolname order by o.rolname) from pg_roles o
+        where o.oid <> r.oid and (o.rolsuper or o.rolbypassrls) and pg_has_role(r.oid, o.oid, 'MEMBER')) as through,
       (select array_agg(n.nspname || '.' || c.relname order by n.nspname, c.relname)
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
-        where c.relowner = r.oid and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
-          and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\\_toast%') as owned
+        where pg_has_role(r.oid, c.relowner, 'MEMBER') and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+          and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\\_toast%') as owned,
+      (select array_agg(n.nspname order by n.nspname) from pg_namespace n
+        where pg_has_role(r.oid, n.nspowner, 'MEMBER')
+          and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\\_toast%' and n.nspname not like 'pg\\_temp%') as schemas,
+      (select d.datname from pg_database d
+        where d.datname = current_database() and pg_has_role(r.oid, d.datdba, 'MEMBER')) as database
     from pg_roles r where r.rolname = current_user`)
   if (!role) return ['The database role this process runs as was not found']
   const problems: string[] = []
+  const list = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ', …' : '')
   if (role.superuser) problems.push(`"${role.name}" is a superuser`)
   if (role.bypassrls) problems.push(`"${role.name}" bypasses row-level security (BYPASSRLS)`)
-  if (role.owned?.length) {
-    const shown = role.owned.slice(0, 3).join(', ')
-    problems.push(`"${role.name}" owns ${role.owned.length === 1 ? 'a table' : `${role.owned.length} tables`} (${shown}${role.owned.length > 3 ? ', …' : ''})`)
-  }
+  if (role.through?.length) problems.push(`"${role.name}" is a member of ${role.through.map(name => `"${name}"`).join(', ')}, a superuser or a role that bypasses row-level security`)
+  if (role.owned?.length) problems.push(`"${role.name}" owns ${role.owned.length === 1 ? 'a table' : `${role.owned.length} tables`}, or is a member of their owner (${list(role.owned)})`)
+  if (role.schemas?.length) problems.push(`"${role.name}" owns ${role.schemas.length === 1 ? 'a schema' : `${role.schemas.length} schemas`}, or is a member of their owner (${list(role.schemas)})`)
+  if (role.database) problems.push(`"${role.name}" owns the database "${role.database}", or is a member of its owner`)
   return problems
 }
 

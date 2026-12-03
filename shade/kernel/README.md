@@ -126,8 +126,12 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   `defaultPrivilegesSql` (every table, sequence and schema the owner makes later is the running role's to read and
   write and the backup role's to read: a new migration's or a plugin's needs no grant of its own).
 - `runningRoleProblems` and `assertRunningRole`: the API's start (`apps/api/src/bootstrap/start.ts`) refuses a
-  `DATABASE_URL` role that is a superuser, bypasses row-level security or owns a table; the doctor's `database-role`
+  `DATABASE_URL` role that is a superuser, bypasses row-level security, or owns a table, a schema or the database, and
+  one that is a member of such a role (`pg_has_role(..., 'MEMBER')`: it could act as it); the doctor's `database-role`
   check reports the same.
+- Not yet: the running role may write drizzle's migration history (the default privileges cannot leave one schema
+  out). A REVOKE on the history tables after each migration run belongs with the step that makes row-level security's
+  policies, which runs as the owner.
 - Who holds which address: `DATABASE_URL` every container role; `DATABASE_OWNER_URL` the admin and `all` roles (core's
   and plugins' migrations, the backup before them; `Runtime.ownerDb`) and the console's `migrate` and `restore`;
   `DATABASE_BACKUP_URL` the worker and `all` (`pg_dump`, the backup's snapshot; `Runtime.backupDb`). The config empties

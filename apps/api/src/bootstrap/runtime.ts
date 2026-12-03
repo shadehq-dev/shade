@@ -72,6 +72,11 @@ export interface Runtime {
    */
   readonly ownerDb: Database
   /**
+   * Closes the owner's pool once the start's migrations are done: nothing after them changes the schema, so the
+   * container keeps no connection as the owner. A later `ownerDb` opens it again.
+   */
+  closeOwnerDb(): Promise<void>
+  /**
    * As the backup role (DATABASE_BACKUP_URL), which reads every row and writes none: the backups' snapshot. Opened on
    * first use, where the container role holds the address (worker, all); elsewhere it throws.
    */
@@ -252,6 +257,14 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     },
     get backupDb() {
       return otherDb('DATABASE_BACKUP_URL')
+    },
+    async closeOwnerDb() {
+      const owner = others.get('DATABASE_OWNER_URL')
+      if (!owner) return
+      others.delete('DATABASE_OWNER_URL')
+      // The backup before migrations holds the owner's handle: made again if ever needed.
+      upgradeBackup = undefined
+      await owner.$client.end({ timeout: 5 })
     },
     lifecycle: createLifecycle(),
     siteOrigin: site.get,

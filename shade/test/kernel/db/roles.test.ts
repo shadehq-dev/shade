@@ -51,7 +51,7 @@ describe('the database roles', () => {
   it('refuses a superuser, which also owns the tables here', async () => {
     const problems = await runningRoleProblems(test.owner)
     expect(problems[0]).toMatch(/is a superuser$/)
-    expect(problems.at(-1)).toMatch(/owns \d+ tables \(\w+\.\w+, \w+\.\w+, \w+\.\w+, …\)$/)
+    expect(problems).toContainEqual(expect.stringMatching(/owns \d+ tables, or is a member of their owner \(\w+\.\w+, \w+\.\w+, \w+\.\w+, …\)$/))
     await expect(assertRunningRole(test.owner)).rejects.toThrow(/may not run SHADE: .*superuser.*DATABASE_OWNER_URL/)
   })
 
@@ -64,7 +64,45 @@ describe('the database roles', () => {
   it('refuses a role that owns a table', async () => {
     const owning = await role('')
     await test.owner.execute(sql.raw(`create table owned_here (id int); alter table owned_here owner to ${owning}`))
-    expect(await as(owning, tx => runningRoleProblems(tx))).toEqual([`"${owning}" owns a table (public.owned_here)`])
+    expect(await as(owning, tx => runningRoleProblems(tx))).toEqual([`"${owning}" owns a table, or is a member of their owner (public.owned_here)`])
+  })
+
+  it('refuses a member of a table\'s owner, which acts as the owner (GRANT shade TO shade_app)', async () => {
+    const owning = await role('')
+    const member = await role('')
+    await test.owner.execute(sql.raw(`create table owned_here (id int); alter table owned_here owner to ${owning}; grant ${owning} to ${member}`))
+    expect(await as(member, tx => runningRoleProblems(tx))).toEqual([`"${member}" owns a table, or is a member of their owner (public.owned_here)`])
+    await expect(as(member, tx => assertRunningRole(tx))).rejects.toThrow(/may not run SHADE/)
+  })
+
+  it('refuses a member of a superuser or of a role that bypasses row-level security, which may switch to it', async () => {
+    const bypassing = await role('bypassrls')
+    const member = await role('')
+    await test.owner.execute(sql.raw(`grant ${bypassing} to ${member}`))
+    expect(await as(member, tx => runningRoleProblems(tx))).toEqual([`"${member}" is a member of "${bypassing}", a superuser or a role that bypasses row-level security`])
+  })
+
+  it('refuses the owner of a schema, or a member of its owner: it could make or replace the tables in it', async () => {
+    const owning = await role('')
+    const member = await role('')
+    await test.owner.execute(sql.raw(`create schema owned_schema authorization ${owning}; grant ${owning} to ${member}`))
+    expect(await as(owning, tx => runningRoleProblems(tx))).toEqual([`"${owning}" owns a schema, or is a member of their owner (owned_schema)`])
+    expect(await as(member, tx => runningRoleProblems(tx))).toEqual([`"${member}" owns a schema, or is a member of their owner (owned_schema)`])
+  })
+
+  it('refuses the owner of the database, or a member of its owner', async () => {
+    const owning = await role('')
+    const member = await role('')
+    const [row] = await test.owner.execute<{ name: string, owner: string }>(sql`select current_database() as name, pg_get_userbyid(datdba) as owner from pg_database where datname = current_database()`)
+    const { name, owner } = row!
+    await test.owner.execute(sql.raw(`alter database ${name} owner to ${owning}; grant ${owning} to ${member}`))
+    try {
+      // The database's owner owns its public schema too (pg_database_owner), so both are named.
+      expect(await as(owning, tx => runningRoleProblems(tx))).toContain(`"${owning}" owns the database "${name}", or is a member of its owner`)
+      expect(await as(member, tx => runningRoleProblems(tx))).toContain(`"${member}" owns the database "${name}", or is a member of its owner`)
+    } finally {
+      await test.owner.execute(sql.raw(`alter database ${name} owner to "${owner}"`))
+    }
   })
 
   it('gives the running role a new migration\'s tables and sequences, and the backup role read only', async () => {

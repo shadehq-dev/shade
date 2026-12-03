@@ -13,7 +13,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 /** The generator's folder as the template mounts it: one subfolder per volume. */
 const instanceDir = () => {
   const dir = mkdtempSync(join(scratch, 'a-'))
-  for (const name of ['app', 'owner', 'backup', 'database']) mkdirSync(join(dir, name))
+  for (const name of ['app', 'owner', 'backup', 'backup-role', 'database']) mkdirSync(join(dir, name))
   return dir
 }
 

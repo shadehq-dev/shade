@@ -47,6 +47,7 @@ export async function start(runtime: Runtime): Promise<void> {
       },
       record: (migrations, loaded, backupId) => recordUpgradeAtStart(runtime, migrations, loaded.plugins, backupId)
     })
+    await runtime.closeOwnerDb()
   } else {
     // This container never migrates: it waits for the admin to (decision 0004 point 13.2), and for the plugins'
     // migrations once it knows its plugins (`runtime.plugins`).

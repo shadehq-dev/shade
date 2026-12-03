@@ -14,10 +14,11 @@ import { join } from 'node:path'
 
 /**
  * Who reads a secret, one volume each in deploy/compose.yml: `app` every API container (and Postgres and Redis their
- * own passwords), `owner` the admin (and Postgres), `backup` the admin and the worker (and Postgres and the
- * rehearsal's Postgres), `database` the database's container only.
+ * own passwords), `owner` the admin (and Postgres), `backup` the admin and the worker (and the rehearsal's Postgres),
+ * `backup-role` the worker (and Postgres: the backup role's password, apart from the backup key), `database` the
+ * database's container only.
  */
-export type SecretFolder = 'app' | 'owner' | 'backup' | 'database'
+export type SecretFolder = 'app' | 'owner' | 'backup' | 'backup-role' | 'database'
 
 /** The container roles that load a secret into their environment (SHADE_API_ROLE; `all` loads what any of them does). */
 export type SecretRole = 'admin' | 'public' | 'worker' | 'all'
@@ -43,7 +44,7 @@ export const INSTANCE_SECRETS: readonly InstanceSecret[] = [
   { name: 'APP_SECRET', folder: 'app', roles: API, bytes: 48, encoding: 'base64' },
   { name: 'SHADE_DB_PASSWORD', folder: 'app', roles: API, bytes: 32, encoding: 'hex', url: 'DATABASE_URL' },
   { name: 'SHADE_DB_OWNER_PASSWORD', folder: 'owner', roles: ['admin', 'all'], bytes: 32, encoding: 'hex', url: 'DATABASE_OWNER_URL' },
-  { name: 'SHADE_DB_BACKUP_PASSWORD', folder: 'backup', roles: ['worker', 'all'], bytes: 32, encoding: 'hex', url: 'DATABASE_BACKUP_URL' },
+  { name: 'SHADE_DB_BACKUP_PASSWORD', folder: 'backup-role', roles: ['worker', 'all'], bytes: 32, encoding: 'hex', url: 'DATABASE_BACKUP_URL' },
   { name: 'REDIS_PASSWORD', folder: 'app', roles: API, bytes: 32, encoding: 'hex', url: 'REDIS_URL', group: true },
   { name: 'SHADE_BACKUP_KEY', folder: 'backup', roles: ['admin', 'worker', 'all'], bytes: 32, encoding: 'base64' },
   { name: 'REHEARSAL_POSTGRES_PASSWORD', folder: 'backup', roles: ['worker', 'all'], bytes: 32, encoding: 'hex', url: 'SHADE_BACKUP_REHEARSAL_DATABASE_URL' },

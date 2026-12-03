@@ -48,7 +48,7 @@ webhook signature checks as middleware (`http/middleware/`).
   repository's `.env` in development, and the instance's secrets in `SHADE_SECRETS_DIR` (decision 0004 point 17):
   `instance-secrets.ts` reads each secret its container role loads (`SHADE_API_ROLE`: the backup key only in `admin`,
   `worker` and `all`; the database owner's password only in `admin` and `all`, the backup role's only in `worker` and
-  `all`) from its folder (`app`, `owner`, `backup`, `database`), or generates it there when there is none (written
+  `all`) from its folder (`app`, `owner`, `backup`, `backup-role`, `database`), or generates it there when there is none (written
   aside, synced and linked in, so containers starting at once read the same one), and gives `DATABASE_URL`,
   `DATABASE_OWNER_URL`, `DATABASE_BACKUP_URL`, `REDIS_URL` and `SHADE_BACKUP_REHEARSAL_DATABASE_URL` their generated
   password when they hold none. A container role empties the database roles' addresses it may not hold (decision 0007

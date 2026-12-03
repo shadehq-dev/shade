@@ -9,7 +9,7 @@ import { auditLog, maintenance, media, pluginFileData, writeTar } from '@shadest
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
-import { instanceName, maintenanceAfterRestore, runRestore, type RestoreDeps } from '../../src/console/restore.ts'
+import { instanceName, maintenanceAfterRestore, restoreDepsFor, runRestore, type RestoreDeps } from '../../src/console/restore.ts'
 import { CACHES_CLEARED, cachesNotCleared } from '../../src/console/caches.ts'
 import { tarFileTarget } from '../../src/console/tar-source.ts'
 import { chunks, fakeTarget, rowsDump, rowsSink, stampedMigrations } from '../../../../shade/test/testing/backups.ts'
@@ -221,6 +221,18 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     expect(await runRestore(['restore', manifest.id], run.real)).toBe(0)
     expect(listed).toBe('media/')
     expect(run.out).toEqual(expect.arrayContaining(['1 of the 2 media keys the backup recorded are not in the media bucket now (the bucket is the client\'s: look in its versions, or restore them from its own backup):', '  - media/2026/11/a-1.webp']))
+  })
+
+  it('lists and checks without the owner\'s address, which only opening and restoring the database read (the worker has none)', async () => {
+    const bucket = await backedUp()
+    expect(config.DATABASE_OWNER_URL).toBe('')
+    const out: string[] = []
+    const real = { ...restoreDepsFor(config, ''), source: { target: bucket.target, key }, out: (line: string) => out.push(line) }
+    expect(await runRestore(['list'], real)).toBe(0)
+    expect(out[0]).toMatch(/^backup-20261111T030000Z /)
+    expect(await runRestore(['check', bucket.manifest.id], real)).toBe(0)
+    expect(out.at(-1)).toContain('checks out')
+    expect(() => real.open()).toThrow('DATABASE_OWNER_URL is not set')
   })
 
   describe('handover', () => {

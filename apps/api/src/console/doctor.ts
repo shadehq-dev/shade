@@ -275,17 +275,18 @@ export async function outsideRouteCheck(env: NodeJS.ProcessEnv, ask: NonNullable
   return check(name, 'ok', `${ACCOUNT_API_PREFIX} answers on ${address}.`)
 }
 
-/** Core's migrations are all applied; failed with the pending ones and how to apply them. */
 /**
- * DATABASE_URL's role (decision 0007 point 9): no superuser, no BYPASSRLS, no table of its own, or row-level security
- * would not apply to it. The API refuses to start otherwise.
+ * DATABASE_URL's role (decision 0007 point 9): no superuser, no BYPASSRLS, no table, schema or database of its own,
+ * and no member of a role that is or has one, or row-level security would not hold for it. The API refuses to start
+ * otherwise (`runningRoleProblems`).
  */
 export function databaseRoleCheck(state: DatabaseState | Error): DoctorCheck {
   if (state instanceof Error) return check('database-role', 'warning', 'Not read: the database could not be read (see the migrations check).')
-  if (!state.roleProblems.length) return check('database-role', 'ok', 'DATABASE_URL\'s role owns no table, is no superuser and has no BYPASSRLS.')
+  if (!state.roleProblems.length) return check('database-role', 'ok', 'DATABASE_URL\'s role owns no table, schema or database, is no superuser, has no BYPASSRLS and is a member of no role that has one of these.')
   return check('database-role', 'failed', `The API refuses to start: ${state.roleProblems.join('; ')}. Give DATABASE_URL the role that owns nothing (shade_app in the deployment templates), and the owner DATABASE_OWNER_URL.`)
 }
 
+/** Core's migrations are all applied; failed with the pending ones and how to apply them. */
 export function migrationsCheck(state: DatabaseState | Error): DoctorCheck {
   if (state instanceof Error) return check('migrations', 'failed', state.message)
   const pending = state.pendingCore

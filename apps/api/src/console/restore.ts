@@ -403,13 +403,13 @@ function ownerUrl(config: Config): string {
   return config.DATABASE_OWNER_URL
 }
 
-export async function main(argv: string[]): Promise<number> {
-  loadEnvFiles()
-  // With --from only the key is needed (decision 0007 point 10.7): a key without a bucket is not refused here.
-  const key = readBackupKey() ?? ''
-  const config = loadRestoreConfig()
+/**
+ * The command's dependencies from the config and the backup key. The owner's address is read only when the database
+ * is opened or restored into, so `list`, `check` and `handover` run where it is not set (the worker).
+ */
+export function restoreDepsFor(config: Config, key: string): RestoreDeps {
   const source = restoreSourceFor(config)
-  return runRestore(argv, {
+  return {
     config,
     source,
     fromFile: async (path) => {
@@ -422,7 +422,7 @@ export async function main(argv: string[]): Promise<number> {
     close: async (db) => {
       await db.$client.end()
     },
-    restoreDatabase: restoreDatabaseInto(config, ownerUrl(config)),
+    restoreDatabase: stream => restoreDatabaseInto(config, ownerUrl(config))(stream),
     extractMedia: extractMediaInto(config),
     mediaBucket: config.STORAGE_DRIVER === 's3'
       ? createS3Objects({
@@ -457,7 +457,13 @@ export async function main(argv: string[]): Promise<number> {
     clearCaches: () => clearPluginCaches(config.REDIS_URL, 'restore'),
     ask: askOnTerminal,
     out: line => console.log(line)
-  })
+  }
+}
+
+export async function main(argv: string[]): Promise<number> {
+  loadEnvFiles()
+  // With --from only the key is needed (decision 0007 point 10.7): a key without a bucket is not refused here.
+  return runRestore(argv, restoreDepsFor(loadRestoreConfig(), readBackupKey() ?? ''))
 }
 
 // Run only when executed directly (the source or the bundled console/restore.mjs), not when imported by tests.

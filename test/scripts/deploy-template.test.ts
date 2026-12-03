@@ -99,7 +99,7 @@ describe('the deployment template (decision 0018)', () => {
     // The schedules' runs get 30 seconds to end (the scheduler's stop), inside the container's stop grace.
     expect(worker.stop_grace_period).toBe('40s')
     // The media its schedules clean up are the admin's; its server packages are its own, in memory.
-    expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data', 'secrets:/app/secrets/app', 'secrets-backup:/app/secrets/backup'])
+    expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data', 'secrets:/app/secrets/app', 'secrets-backup:/app/secrets/backup', 'secrets-backup-role:/app/secrets/backup-role'])
     expect(worker.environment?.PLUGIN_PACKAGES_DIR).toBe('/app/packages/plugin-packages')
   })
 
@@ -164,7 +164,7 @@ ${written}`).toBe(written)
     expect(services['postgres-rehearsal']!.image).toBe(services.postgres!.image)
     // Postgres 18's image keeps its data in /var/lib/postgresql/18/docker: a volume at the old .../data would leave the
     // data outside it, lost with the container.
-    expect(services.postgres!.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['postgres:/var/lib/postgresql', 'secrets:/run/shade-secrets/app', 'secrets-owner:/run/shade-secrets/owner', 'secrets-backup:/run/shade-secrets/backup', 'secrets-database:/run/shade-secrets/database'])
+    expect(services.postgres!.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['postgres:/var/lib/postgresql', 'secrets:/run/shade-secrets/app', 'secrets-owner:/run/shade-secrets/owner', 'secrets-backup-role:/run/shade-secrets/backup-role', 'secrets-database:/run/shade-secrets/database'])
     // Valkey, the BSD-licensed server of the Redis protocol (decision 0007).
     expect(services.redis!.image).toMatch(/^valkey\/valkey:[0-9.]+-alpine@sha256:[0-9a-f]{64}$/)
   })
@@ -236,7 +236,7 @@ ${written}`).toBe(written)
     expect(secrets.image).toBe(services.admin!.image)
     expect([secrets.command ?? []].flat()).toEqual(['node', 'console/generate-secrets.mjs'])
     expect(secrets.environment?.SHADE_SECRETS_DIR).toBe('/app/secrets')
-    expect(secrets.volumes?.map(volume => `${volume.source}:${volume.target}:${volume.read_only ?? false}`)).toEqual(['secrets:/app/secrets/app:false', 'secrets-owner:/app/secrets/owner:false', 'secrets-backup:/app/secrets/backup:false', 'secrets-database:/app/secrets/database:false'])
+    expect(secrets.volumes?.map(volume => `${volume.source}:${volume.target}:${volume.read_only ?? false}`)).toEqual(['secrets:/app/secrets/app:false', 'secrets-owner:/app/secrets/owner:false', 'secrets-backup:/app/secrets/backup:false', 'secrets-backup-role:/app/secrets/backup-role:false', 'secrets-database:/app/secrets/database:false'])
     expect(secrets.cap_drop).toEqual(['ALL'])
     expect(secrets.read_only).toBe(true)
     // Every other container waits for it, and reads the same volume, read-only; the admin writes the backup target in the
@@ -262,7 +262,9 @@ ${written}`).toBe(written)
     expect(mounting('secrets-database')).toEqual(['postgres', 'secrets'])
     // The database owner's password: the admin, which migrates, and Postgres, which makes the role.
     expect(mounting('secrets-owner')).toEqual(['admin', 'postgres', 'secrets'])
-    expect(mounting('secrets-backup')).toEqual(['admin', 'postgres', 'postgres-rehearsal', 'secrets', 'worker'])
+    // The backup key and the bucket's keys never reach the database of record: the backup role's password is apart.
+    expect(mounting('secrets-backup')).toEqual(['admin', 'postgres-rehearsal', 'secrets', 'worker'])
+    expect(mounting('secrets-backup-role')).toEqual(['postgres', 'secrets', 'worker'])
     expect(mounting('secrets')).toEqual(['admin', 'postgres', 'public', 'redis', 'secrets', 'worker'])
     expect(services.public!.environment?.SHADE_BACKUP_KEY).toBeUndefined()
     // Only the admin writes in it (the backup target); every other container reads it.
@@ -319,13 +321,19 @@ ${written}`).toBe(written)
     expect(API.map(role => services[role]!.environment?.DATABASE_OWNER_URL)).toEqual(['postgres://shade@postgres:5432/shade', undefined, undefined])
     expect(API.map(role => services[role]!.environment?.DATABASE_BACKUP_URL)).toEqual([undefined, undefined, 'postgres://shade_backup@postgres:5432/shade'])
     // Its passwords are read as root, before the image's entrypoint drops to its own user.
-    expect([postgres.entrypoint ?? []].flat().join(' ')).toMatch(/cat \/run\/shade-secrets\/database\/POSTGRES_PASSWORD.*cat \/run\/shade-secrets\/app\/SHADE_DB_PASSWORD.*cat \/run\/shade-secrets\/owner\/SHADE_DB_OWNER_PASSWORD.*cat \/run\/shade-secrets\/backup\/SHADE_DB_BACKUP_PASSWORD.*exec docker-entrypoint\.sh postgres/)
+    expect([postgres.entrypoint ?? []].flat().join(' ')).toMatch(/cat \/run\/shade-secrets\/database\/POSTGRES_PASSWORD.*cat \/run\/shade-secrets\/app\/SHADE_DB_PASSWORD.*cat \/run\/shade-secrets\/owner\/SHADE_DB_OWNER_PASSWORD.*cat \/run\/shade-secrets\/backup-role\/SHADE_DB_BACKUP_PASSWORD.*exec docker-entrypoint\.sh postgres/)
     expect(postgres.configs).toEqual([{ source: 'postgres-init', target: '/docker-entrypoint-initdb.d/10-shade-roles.sh' }])
     const script = compose.slice(compose.indexOf('\n  postgres-init:'), compose.indexOf('\nvolumes:\n  postgres:'))
     // The roles, the database and the default privileges exactly as SHADE's generator writes them.
     expect(initSql(script)).toBe(databaseRolesSql(DATABASE_ROLES))
     // Development's database (docker-compose.yml) has the same roles, so the dev server runs as the role SHADE runs as.
     expect(initSql(readFileSync(`${root}docker-compose.yml`, 'utf8'))).toBe(databaseRolesSql(DATABASE_ROLES))
+    // The flake's first start makes the same, with its names as Nix writes them in (`${owner}`, quoted) and the running
+    // role without a password: it signs in by peer authentication.
+    const nix = readFileSync(`${root}nix/module.nix`, 'utf8')
+    const start = '<<\'SQL\'\n'
+    const nixSql = nix.slice(nix.indexOf(start) + start.length, nix.indexOf('\n        SQL\n')).split('\n').map(line => line.replace(/^ {8}/, '')).join('\n')
+    expect(nixSql).toBe(databaseRolesSql({ owner: '${owner}', app: '${user}', backup: '${backup}' }, '${user}').replace(' PASSWORD :\'app_password\';', ';'))
     expect(script).not.toMatch(/(?<!NO)(SUPERUSER|CREATEDB|CREATEROLE)/)
     // The passwords reach psql as variables, never inside the SQL text.
     expect(script).toContain('-v owner_password="$$SHADE_DB_OWNER_PASSWORD" -v app_password="$$SHADE_DB_PASSWORD" -v backup_password="$$SHADE_DB_BACKUP_PASSWORD"')
@@ -360,7 +368,7 @@ describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', 
     expect([...roles].filter(key => !(key in (shade.environment ?? {})))).toEqual([])
     expect(shade.read_only).toBe(true)
     expect(shade.tmpfs?.map(mount => mount.split(':')[0])).toEqual(['/tmp'])
-    expect(shade.volumes?.map(volume => `${volume.type}:${volume.source}:${volume.target}`)).toEqual(['volume:data:/app/data', 'volume:secrets:/app/secrets/app', 'volume:secrets-owner:/app/secrets/owner', 'volume:secrets-backup:/app/secrets/backup'])
+    expect(shade.volumes?.map(volume => `${volume.type}:${volume.source}:${volume.target}`)).toEqual(['volume:data:/app/data', 'volume:secrets:/app/secrets/app', 'volume:secrets-owner:/app/secrets/owner', 'volume:secrets-backup:/app/secrets/backup', 'volume:secrets-backup-role:/app/secrets/backup-role'])
     expect(shade.cap_drop).toEqual(['ALL'])
     expect(shade.cap_add ?? []).toEqual([])
     expect(shade.security_opt).toContain('no-new-privileges:true')

@@ -19,7 +19,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 let folders = 0
 const instanceDir = () => {
   const dir = mkdtempSync(join(scratch, `${++folders}-`))
-  for (const name of ['app', 'owner', 'backup', 'database']) mkdirSync(join(dir, name))
+  for (const name of ['app', 'owner', 'backup', 'backup-role', 'database']) mkdirSync(join(dir, name))
   return dir
 }
 const TARGET = {

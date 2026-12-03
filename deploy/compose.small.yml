@@ -14,8 +14,8 @@
 # release (scripts/deploy-smoke.mjs --small): no published ports (the proxy gives `shade` the admin's domain, and
 # `/api/v1/account` is on it too), a read-only filesystem but for the data volume and /tmp, every capability dropped,
 # limits on every container, Redis with a password, `noeviction` and no persistence, and the image's health check,
-# and the secrets generated on the first start into the `secrets`, `secrets-owner`, `secrets-backup` and
-# `secrets-database` volumes. Read compose.yml's notes on the secrets and on Postgres's init script and three roles: the
+# and the secrets generated on the first start into the `secrets`, `secrets-owner`, `secrets-backup`,
+# `secrets-backup-role` and `secrets-database` volumes. Read compose.yml's notes on the secrets and on Postgres's init script and three roles: the
 # one container holds all three roles' addresses here, as it migrates, serves and takes the backups.
 
 services:
@@ -50,13 +50,14 @@ services:
       - secrets:/app/secrets/app
       - secrets-owner:/app/secrets/owner
       - secrets-backup:/app/secrets/backup
+      - secrets-backup-role:/app/secrets/backup-role
       - secrets-database:/app/secrets/database
 
   # The instance's database, as in compose.yml.
   postgres:
     image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped
-    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/database/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/app/SHADE_DB_PASSWORD)}" SHADE_DB_OWNER_PASSWORD="$${SHADE_DB_OWNER_PASSWORD:-$$(cat /run/shade-secrets/owner/SHADE_DB_OWNER_PASSWORD)}" SHADE_DB_BACKUP_PASSWORD="$${SHADE_DB_BACKUP_PASSWORD:-$$(cat /run/shade-secrets/backup/SHADE_DB_BACKUP_PASSWORD)}" && exec docker-entrypoint.sh postgres']
+    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/database/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/app/SHADE_DB_PASSWORD)}" SHADE_DB_OWNER_PASSWORD="$${SHADE_DB_OWNER_PASSWORD:-$$(cat /run/shade-secrets/owner/SHADE_DB_OWNER_PASSWORD)}" SHADE_DB_BACKUP_PASSWORD="$${SHADE_DB_BACKUP_PASSWORD:-$$(cat /run/shade-secrets/backup-role/SHADE_DB_BACKUP_PASSWORD)}" && exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
@@ -68,7 +69,7 @@ services:
       - postgres:/var/lib/postgresql
       - secrets:/run/shade-secrets/app:ro
       - secrets-owner:/run/shade-secrets/owner:ro
-      - secrets-backup:/run/shade-secrets/backup:ro
+      - secrets-backup-role:/run/shade-secrets/backup-role:ro
       - secrets-database:/run/shade-secrets/database:ro
     depends_on:
       secrets:
@@ -204,6 +205,7 @@ services:
       - secrets-owner:/app/secrets/owner:ro
       # Writable for the backup target (`node console/backup-target.mjs set`), as the admin's in compose.yml.
       - secrets-backup:/app/secrets/backup
+      - secrets-backup-role:/app/secrets/backup-role:ro
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -238,4 +240,5 @@ volumes:
   secrets:
   secrets-owner:
   secrets-backup:
+  secrets-backup-role:
   secrets-database:

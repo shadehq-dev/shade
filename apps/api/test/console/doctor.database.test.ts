@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { runningRoleProblems } from '@shadestack/core/db'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { readDatabaseState } from '../../src/console/doctor.ts'
+import { databaseRoleCheck, readDatabaseState } from '../../src/console/doctor.ts'
 
 /* The doctor's migrations and last-upgrade checks on a real database: core's pending migrations and the newest upgrade row, read only. */
 describe('the doctor\'s database state, on the database', () => {
@@ -30,6 +32,23 @@ describe('the doctor\'s database state, on the database', () => {
     await test.db.execute(sql`delete from drizzle.__drizzle_migrations where created_at = ${newest!.created_at}`)
     const { pendingCore } = await readDatabaseState(test.db, CORE_MIGRATIONS)
     expect(pendingCore).toHaveLength(1)
+  })
+
+  it('fails the database-role check for a role that may act as a table\'s owner, as the start refuses it (decision 0007 point 9)', async () => {
+    const owning = `shade_test_role_${randomBytes(4).toString('hex')}`
+    const member = `shade_test_role_${randomBytes(4).toString('hex')}`
+    await test.owner.execute(sql.raw(`create role ${owning} nologin; create role ${member} nologin; create table owned_here (id int); alter table owned_here owner to ${owning}; grant ${owning} to ${member}`))
+    try {
+      // The state readDatabaseState reads, as the member (its own pool cannot switch roles).
+      const roleProblems = await test.owner.transaction(async (tx) => {
+        await tx.execute(sql.raw(`set local role ${member}`))
+        return runningRoleProblems(tx)
+      })
+      const state = { ...await readDatabaseState(test.db, CORE_MIGRATIONS), roleProblems }
+      expect(databaseRoleCheck(state)).toMatchObject({ name: 'database-role', status: 'failed', message: expect.stringContaining(`"${member}" owns a table, or is a member of their owner (public.owned_here)`) })
+    } finally {
+      await test.owner.execute(sql.raw(`drop table owned_here; drop role ${member}; drop role ${owning}`))
+    }
   })
 
   it('says why when the upgrade history cannot be read, without the query drizzle sent', async () => {

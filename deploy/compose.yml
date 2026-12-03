@@ -17,11 +17,12 @@
 #
 # The secrets are generated on the first start (decision 0004 point 17): `secrets` runs once before anything else and
 # writes APP_SECRET, SHADE_BACKUP_KEY and the passwords of Postgres's roles, the rehearsal's Postgres and Redis, one file
-# each, into four volumes by who reads them: `secrets` (APP_SECRET and the passwords of the database role SHADE runs as
+# each, into five volumes by who reads them: `secrets` (APP_SECRET and the passwords of the database role SHADE runs as
 # and Redis: every API container), `secrets-owner` (the database owner's password: the admin, which migrates),
-# `secrets-backup` (the backup key, the backup role's and the rehearsal's passwords: the admin and the worker; the
-# admin loads neither password) and `secrets-database` (Postgres's superuser password: Postgres only). Postgres reads
-# its three roles' passwords too. Every later start reads the same files. A variable you set (APP_SECRET,
+# `secrets-backup` (the backup key and the rehearsal's password: the admin and the worker, and the rehearsal's
+# Postgres; the admin loads no password from it), `secrets-backup-role` (the backup role's password: the worker) and
+# `secrets-database` (Postgres's superuser password: Postgres only). Postgres reads its three roles' passwords too, never
+# the backup key. Every later start reads the same files. A variable you set (APP_SECRET,
 # SHADE_BACKUP_KEY, POSTGRES_PASSWORD, SHADE_DB_PASSWORD, SHADE_DB_OWNER_PASSWORD, SHADE_DB_BACKUP_PASSWORD,
 # REHEARSAL_POSTGRES_PASSWORD, REDIS_PASSWORD) wins over its file; removing it later brings back the generated one. A password you set goes into a
 # connection address as it is, so it must be URL-safe: letters and digits only (`openssl rand -hex 32`). Keep a copy of
@@ -127,6 +128,7 @@ services:
       - secrets:/app/secrets/app
       - secrets-owner:/app/secrets/owner
       - secrets-backup:/app/secrets/backup
+      - secrets-backup-role:/app/secrets/backup-role
       - secrets-database:/app/secrets/database
 
   # The instance's database. The image's bootstrap user (`postgres`) is a superuser and is used only for the init script
@@ -147,7 +149,7 @@ services:
   postgres:
     image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped
-    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/database/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/app/SHADE_DB_PASSWORD)}" SHADE_DB_OWNER_PASSWORD="$${SHADE_DB_OWNER_PASSWORD:-$$(cat /run/shade-secrets/owner/SHADE_DB_OWNER_PASSWORD)}" SHADE_DB_BACKUP_PASSWORD="$${SHADE_DB_BACKUP_PASSWORD:-$$(cat /run/shade-secrets/backup/SHADE_DB_BACKUP_PASSWORD)}" && exec docker-entrypoint.sh postgres']
+    entrypoint: ['sh', '-c', 'export POSTGRES_PASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/shade-secrets/database/POSTGRES_PASSWORD)}" SHADE_DB_PASSWORD="$${SHADE_DB_PASSWORD:-$$(cat /run/shade-secrets/app/SHADE_DB_PASSWORD)}" SHADE_DB_OWNER_PASSWORD="$${SHADE_DB_OWNER_PASSWORD:-$$(cat /run/shade-secrets/owner/SHADE_DB_OWNER_PASSWORD)}" SHADE_DB_BACKUP_PASSWORD="$${SHADE_DB_BACKUP_PASSWORD:-$$(cat /run/shade-secrets/backup-role/SHADE_DB_BACKUP_PASSWORD)}" && exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
@@ -159,7 +161,7 @@ services:
       - postgres:/var/lib/postgresql
       - secrets:/run/shade-secrets/app:ro
       - secrets-owner:/run/shade-secrets/owner:ro
-      - secrets-backup:/run/shade-secrets/backup:ro
+      - secrets-backup-role:/run/shade-secrets/backup-role:ro
       - secrets-database:/run/shade-secrets/database:ro
     depends_on:
       secrets:
@@ -412,6 +414,7 @@ services:
       - data:/app/data
       - secrets:/app/secrets/app:ro
       - secrets-backup:/app/secrets/backup:ro
+      - secrets-backup-role:/app/secrets/backup-role:ro
     tmpfs:
       - /tmp:size=64m,mode=1777
       - /app/packages:size=128m,uid=1000,gid=1000,mode=0755
@@ -559,4 +562,5 @@ volumes:
   secrets:
   secrets-owner:
   secrets-backup:
+  secrets-backup-role:
   secrets-database:
