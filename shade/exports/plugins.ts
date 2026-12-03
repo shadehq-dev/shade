@@ -17,6 +17,7 @@ export { type PluginTrust, trustOf } from '../kernel/plugins/trust.ts'
 export { requiredPlugins, withRequirementsMet } from '../kernel/plugins/requires.ts'
 export { isPluginOn } from '../kernel/plugins/switch.ts'
 // The loader and dev plugins.
+export { applyPluginRowSecurity } from '../kernel/plugins/row-tables.ts'
 export { type BackgroundSchedule, folderProblems, installedPlugins, type LoadedPlugins, loadPlugins, matchPluginRoute, pluginContentSources, pluginMigrationSources, pluginProblems, reservedNames, setUntrustedPlugins, threadTaskOf, untrustedSchedules } from '../kernel/plugins/loader.ts'
 export { type DevPlugin, devPluginFolders, devPluginsRefusal, loadDevPlugins, withDevPlugins } from '../kernel/plugins/dev.ts'
 // Which core features are on (decision 0003 point 20.5): the API's route guards and followers read it.

@@ -104,11 +104,26 @@ describe('row-level security', () => {
     await test.owner.execute(sql`delete from module_switches`)
   })
 
-  it('leaves the search table open to every owner, its service guarding it', async () => {
+  it('leaves the search table open to every owner for reading, its service guarding it, and writable by search alone', async () => {
     const search = coreRowTables().find(row => row.table === 'search_documents')!
     expect(search.unguarded).toMatch(/search/)
-    expect(tablePolicySql(search)).toContain('create policy shade_unguarded on "public"."search_documents" for all using (true) with check (true)')
+    expect(tablePolicySql(search)).toContain('create policy shade_unguarded on "public"."search_documents" for select using (true)')
     expect(coreRowTables().filter(row => row.unguarded !== undefined).map(row => row.table)).toEqual(['search_documents'])
+    const insert = (owner: string) => scopedDb(test.db, { owner, tenant: MAIN_TENANT }).execute(sql`
+      insert into search_documents (collection, entry_id, language, kind, parts, vector, fingerprint, entry_at)
+      values ('rls-probe', ${owner}, 'en', 'working', '[]'::jsonb, ''::tsvector, 'f', now())`)
+    const count = async (owner: string) => (await scopedDb(test.db, { owner, tenant: MAIN_TENANT })
+      .execute<{ count: number }>(sql`select count(*)::int as count from search_documents where collection = 'rls-probe'`))[0]!.count
+    try {
+      expect(await refusal(insert('plugin:probe'))).toMatch(/row-level security/)
+      expect(await refusal(insert('search'))).toBe('')
+      expect(await count('plugin:probe')).toBe(1)
+      expect(await scopedDb(test.db, { owner: 'plugin:probe', tenant: MAIN_TENANT }).execute(sql`delete from search_documents where collection = 'rls-probe' returning id`)).toHaveLength(0)
+      expect(await scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }).execute(sql`update search_documents set title = 'x' where collection = 'rls-probe' returning id`)).toHaveLength(0)
+      expect(await count('search')).toBe(1)
+    } finally {
+      await test.owner.execute(sql`delete from search_documents where collection = 'rls-probe'`)
+    }
   })
 
   // Each read between core's owners (CROSS_OWNER): its reader may select the table's rows with the declaration, and
@@ -135,6 +150,70 @@ describe('row-level security', () => {
     } finally {
       await applyRowSecurity(test.owner, registeredCoreTables())
     }
+  })
+
+  // The step takes ACCESS EXCLUSIVE on every table it writes policies for: a start whose step would write what the last
+  // one wrote skips it, a hand-made change to a policy or a view is written over again, and two steps never overlap.
+  describe('when it runs', () => {
+    /** Every policy's id on `contacts`: a policy made anew gets another. */
+    const policyIds = async () => (await test.owner.execute<{ oid: string }>(sql`select oid::text from pg_policy where polrelid = 'public.contacts'::regclass order by oid`)).map(row => row.oid)
+    const applied = async () => (await test.owner.execute<{ hash: string }>(sql`select hash from row_security_applied`)).map(row => row.hash)
+
+    it('skips the step when it would write what it last wrote, and writes again what was changed by hand', async () => {
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      const [hash] = await applied()
+      expect(hash).toMatch(/^[0-9a-f]{64}$/)
+      const before = await policyIds()
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      expect(await policyIds()).toEqual(before)
+      await test.owner.execute(sql`drop policy shade_select on contacts`)
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      expect(await policyIds()).toHaveLength(before.length)
+      expect(await applied()).toEqual([hash])
+      await test.owner.execute(sql`alter policy shade_delete on contacts using (true)`)
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      expect((await test.owner.execute<{ expr: string }>(sql`select pg_get_expr(polqual, polrelid) as expr from pg_policy where polrelid = 'public.contacts'::regclass and polname = 'shade_delete'`))[0]!.expr).not.toBe('true')
+      expect(await applied()).toEqual([hash])
+    })
+
+    it('waits for a step under way, and gives up on a table lock it cannot get in time', async () => {
+      let release!: () => void
+      const held = new Promise<void>(resolve => void (release = resolve))
+      let locked!: () => void
+      const taken = new Promise<void>(resolve => void (locked = resolve))
+      const holder = test.owner.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:row-security'))`)
+        locked()
+        await held
+      })
+      await taken
+      let done = false
+      const step = applyRowSecurity(test.owner, registeredCoreTables(), [{ view: 'accounts_for_plugins', reader: 'plugin:probe' }]).then(() => void (done = true))
+      await new Promise(resolve => setTimeout(resolve, 500))
+      expect(done).toBe(false)
+      release()
+      await holder
+      await step
+      expect(done).toBe(true)
+      // A reader holding a table: the step stops at its lock timeout rather than queue every statement behind it.
+      let stop!: () => void
+      const reading = new Promise<void>(resolve => void (stop = resolve))
+      let opened!: () => void
+      const open = new Promise<void>(resolve => void (opened = resolve))
+      const reader = test.owner.transaction(async (tx) => {
+        await tx.execute(sql`lock table contacts in access share mode`)
+        opened()
+        await reading
+      })
+      await open
+      try {
+        await expect(applyRowSecurity(test.owner, registeredCoreTables())).rejects.toThrow()
+      } finally {
+        stop()
+        await reader
+      }
+      await applyRowSecurity(test.owner, registeredCoreTables())
+    }, 30_000)
   })
 
   // The plugin SDK's contactEmail, contactConfirmed and ownedByContact read `contacts` inside a plugin's statement: open

@@ -7,7 +7,7 @@ import { createDb, type Database } from './client.ts'
 import { runMigrations } from './migrate.ts'
 import { DATABASE_ROLES, defaultPrivilegesSql } from './roles.ts'
 import { NARROW_VIEWS, narrowViewSql } from '../upgrades/narrow-views.ts'
-import { applyRowSecurity, registeredCoreTables } from '../upgrades/row-security.ts'
+import { applyRowSecurity, registeredCoreTables, tablePolicySql } from '../upgrades/row-security.ts'
 
 /**
  * Integration-test helper: a fresh, migrated Postgres database per call.
@@ -61,12 +61,12 @@ export const templatePrefix = (slot: number): string => `shade_test_template_${s
 
 /**
  * The template's name: `prefix` and a hash of every migration file and the journal in `folder` and of the roles' default
- * privileges and core's row-level security declarations, so it follows the migrations: a changed or added migration, or a changed journal, makes another name, so a
+ * privileges and core's row-level policies as written, so it follows the migrations: a changed or added migration, or a changed journal, makes another name, so a
  * new template.
  */
 export function templateName(prefix = templatePrefix(SLOT), folder = migrationsFolder): string {
   // What the template is made with besides the migrations: a change here makes a new one too.
-  const hash = createHash('sha256').update(defaultPrivilegesSql(DATABASE_ROLES)).update(JSON.stringify(registeredCoreTables()))
+  const hash = createHash('sha256').update(defaultPrivilegesSql(DATABASE_ROLES)).update(registeredCoreTables().flatMap(table => tablePolicySql(table)).join(';'))
     .update(NARROW_VIEWS.flatMap(view => narrowViewSql(view, [])).join(';'))
   const files = [join('meta', '_journal.json'), ...readdirSync(folder).filter(file => file.endsWith('.sql')).sort()]
   for (const file of files) hash.update(file).update(readFileSync(join(folder, file)))

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
@@ -7,7 +7,7 @@ import { defineModule } from '../../../../kernel/module.ts'
 import { registerModules, setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { log } from '../../../../kernel/log.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { defineEvent, DELIVERY_RETRIES, emitEvent, listFailedEventDeliveries, resendFailedEventDelivery, subscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
+import { defineEvent, deliveriesUnfinished, DELIVERY_RETRIES, emitEvent, listFailedEventDeliveries, resendFailedEventDelivery, subscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { setLimits } from '../../../../features/limits/server/index.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
@@ -153,6 +153,23 @@ describe('delivering events (decision 0014)', () => {
     setModuleSwitch([])
     await runQueuedJobs(ctx())
     expect((await purgeExpired(admin(), later)).events).toBe(1)
+  })
+
+  // More waiting events than one statement takes parameters (65,535): the purge and the rebuild's wait pass them as one.
+  it('purges and waits with more events waiting than a statement takes parameters', async () => {
+    await test.owner.execute(sql`insert into queue_outbox (queue, payload, event_id) select 'probe.backlog', '{}'::jsonb, gen_random_uuid() from generate_series(1, 70000)`)
+    const at = new Date(Date.now() - 30 * 24 * 3600_000)
+    const old = (subjectId: string) => ({ name: 'probe.parcel.sent', source: 'probe', subjectType: 'parcel', subjectId, data: {}, at })
+    const [waiting] = await test.owner.insert(tables.events).values([old('waiting'), old('done')]).returning({ id: tables.events.id })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'probe.backlog', payload: {}, eventId: waiting!.id })
+    try {
+      expect((await purgeExpired(admin(), new Date())).events).toBe(1)
+      expect((await test.owner.select({ subjectId: tables.events.subjectId }).from(tables.events)).map(row => row.subjectId)).toEqual(['waiting'])
+      expect(await deliveriesUnfinished(ctx(), ['probe.parcel.sent'])).toBe(true)
+      expect(await deliveriesUnfinished(ctx(), ['probe.parcel.lost'])).toBe(false)
+    } finally {
+      await test.owner.delete(tables.queueOutbox)
+    }
   })
 
   it('refuses an immediate subscription that names no repair', () => {

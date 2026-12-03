@@ -1,5 +1,7 @@
-import { getTableName, sql } from 'drizzle-orm'
+import { createHash } from 'node:crypto'
+import { eq, getTableName, sql } from 'drizzle-orm'
 import type { Database, DbOrTx } from '../db/client.ts'
+import { advisoryLock } from '../db/locks.ts'
 import type { RowVerb } from '../feature.ts'
 import { KERNEL_OWNER, scopeCheckSql } from '../data/scoped.ts'
 import { moduleSwitches } from '../modules/module-switches.sql.ts'
@@ -9,6 +11,7 @@ import { queueOutbox } from '../queue/queue.sql.ts'
 import { dataMigrationsTable } from './data-migrations.sql.ts'
 import { NARROW_VIEWS, narrowViewSql, type ViewReader } from './narrow-views.ts'
 import { upgradeHistory } from './history.sql.ts'
+import { rowSecurityApplied } from './row-security.sql.ts'
 
 /*
  * Row-level security (decision 0019 point 8.2): every table of the schema is its owner's alone, and Postgres refuses a
@@ -40,7 +43,7 @@ export interface RowTable {
 }
 
 /** The kernel's own tables: written and read as the kernel only (its functions rescope to it). */
-export const KERNEL_TABLES: readonly RowTable[] = [moduleSwitches, idempotencyKeys, providerSettings, queueOutbox, dataMigrationsTable, upgradeHistory]
+export const KERNEL_TABLES: readonly RowTable[] = [moduleSwitches, idempotencyKeys, providerSettings, queueOutbox, dataMigrationsTable, upgradeHistory, rowSecurityApplied]
   .map(table => ({ table: getTableName(table), owner: KERNEL_OWNER, opened: [] }))
 
 let coreTables: readonly RowTable[] | undefined
@@ -74,22 +77,18 @@ export function ownersByVerb(table: RowTable): Record<RowVerb, string[]> {
 /**
  * The statements that put `table`'s policies in place, one per verb: `shade_select` (`using`), `shade_insert` (`with
  * check`), `shade_update` (both) and `shade_delete` (`using`), each passing a statement whose owner is one of the
- * verb's owners in the one tenant. The policies the table had are dropped first (`existing`).
+ * verb's owners in the one tenant. An unguarded table is open to every owner for select alone (`shade_unguarded`): its
+ * writes stay its owner's. The policies the table had are dropped first (`existing`).
  */
 export function tablePolicySql(table: RowTable, existing: readonly string[] = []): string[] {
   const name = `${ident(TABLE_SCHEMA)}.${ident(table.table)}`
-  if (table.unguarded !== undefined) {
-    return [
-      `alter table ${name} enable row level security`,
-      ...existing.map(policy => `drop policy ${ident(policy)} on ${name}`),
-      `create policy shade_unguarded on ${name} for all using (true) with check (true)`
-    ]
-  }
   const owners = ownersByVerb(table)
   return [
     `alter table ${name} enable row level security`,
     ...existing.map(policy => `drop policy ${ident(policy)} on ${name}`),
-    `create policy shade_select on ${name} for select using (${scopeCheckSql(owners.select)})`,
+    table.unguarded !== undefined
+      ? `create policy shade_unguarded on ${name} for select using (true)`
+      : `create policy shade_select on ${name} for select using (${scopeCheckSql(owners.select)})`,
     `create policy shade_insert on ${name} for insert with check (${scopeCheckSql(owners.insert)})`,
     `create policy shade_update on ${name} for update using (${scopeCheckSql(owners.update)}) with check (${scopeCheckSql(owners.update)})`,
     `create policy shade_delete on ${name} for delete using (${scopeCheckSql(owners.delete)})`
@@ -113,6 +112,11 @@ function checked(tables: readonly RowTable[]): Map<string, RowTable> {
   return byName
 }
 
+/** How long the step waits for one table's lock before it gives up: a long reader never holds every statement behind it. */
+const LOCK_TIMEOUT = '10s'
+/** The one row of `row_security_applied`. */
+const APPLIED = 'policies'
+
 /**
  * The row-security step, as the database's owner, in one transaction: every table of the schema gets row-level
  * security, every table in `tables` its policies anew from the declarations, and drizzle's migration history a policy
@@ -120,32 +124,59 @@ function checked(tables: readonly RowTable[]): Map<string, RowTable> {
  * not loaded, a table made by hand) keeps whatever policies it had, or none: nothing for the running role. The narrow
  * views (`narrow-views.ts`) are made anew too, each showing rows only to the readers `viewReaders` names for it
  * (`pluginViewReaders`), none to any other owner. Idempotent.
+ *
+ * Its statements take ACCESS EXCLUSIVE on every table, so it runs only when needed: when the statements it would write
+ * and the policies and views it finds hash to what it last left (`row_security_applied`), it writes nothing. A policy
+ * or a view changed by hand changes the hash, and is written over. One step runs at a time (an advisory lock), and
+ * each table's lock is waited for at most `LOCK_TIMEOUT`: then the step fails, and the start with it.
  */
 export async function applyRowSecurity(owner: Database, tables: readonly RowTable[], viewReaders: readonly ViewReader[] = []): Promise<void> {
   const declared = checked(tables)
   await owner.transaction(async (tx) => {
-    const present = await tx.execute<{ schema: string, table: string, policies: string[] | null }>(sql`
-      select n.nspname as schema, c.relname as table,
-        (select array_agg(p.polname order by p.polname) from pg_policy p where p.polrelid = c.oid) as policies
-      from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where c.relkind in ('r', 'p') and n.nspname in (${TABLE_SCHEMA}, ${HISTORY_SCHEMA})
-      order by n.nspname, c.relname`)
-    const statements: string[] = []
-    for (const row of present) {
-      const policies = row.policies ?? []
-      if (row.schema === HISTORY_SCHEMA) {
-        const name = `${ident(HISTORY_SCHEMA)}.${ident(row.table)}`
-        statements.push(`alter table ${name} enable row level security`, ...policies.map(policy => `drop policy ${ident(policy)} on ${name}`), `create policy shade_read on ${name} for select using (true)`)
-        continue
-      }
-      const table = declared.get(row.table)
-      if (table) statements.push(...tablePolicySql(table, policies))
-      else statements.push(`alter table ${ident(TABLE_SCHEMA)}.${ident(row.table)} enable row level security`)
-    }
-    const tablesPresent = new Set(present.filter(row => row.schema === TABLE_SCHEMA).map(row => row.table))
-    for (const view of NARROW_VIEWS) if (tablesPresent.has(view.from)) statements.push(...narrowViewSql(view, viewReaders.filter(each => each.view === view.view).map(each => each.reader)))
-    await tx.execute(sql.raw(statements.join(';\n')))
+    await advisoryLock(tx, 'row-security')
+    await tx.execute(sql.raw(`set local lock_timeout = '${LOCK_TIMEOUT}'`))
+    const before = await planRowSecurity(tx, declared, viewReaders)
+    const [last] = await tx.select({ hash: rowSecurityApplied.hash }).from(rowSecurityApplied).where(eq(rowSecurityApplied.id, APPLIED))
+    if (last?.hash === before.hash) return
+    await tx.execute(sql.raw(before.statements.join(';\n')))
+    // What the next step finds when nothing changes meanwhile: the statements it would write, and what they left.
+    const { hash } = await planRowSecurity(tx, declared, viewReaders)
+    await tx.insert(rowSecurityApplied).values({ id: APPLIED, hash })
+      .onConflictDoUpdate({ target: rowSecurityApplied.id, set: { hash, appliedAt: new Date() } })
   })
+}
+
+/** The step's statements for the schema as it is, and a hash of them with the policies and narrow views it finds. */
+async function planRowSecurity(tx: DbOrTx, declared: Map<string, RowTable>, viewReaders: readonly ViewReader[]): Promise<{ statements: string[], hash: string }> {
+  const present = await tx.execute<{ schema: string, table: string, secured: boolean, policies: string[] | null, definitions: string[] | null }>(sql`
+    select n.nspname as schema, c.relname as table, c.relrowsecurity as secured,
+      (select array_agg(p.polname order by p.polname) from pg_policy p where p.polrelid = c.oid) as policies,
+      (select array_agg(concat_ws(' ', p.polname, p.polcmd, p.polroles::text, pg_get_expr(p.polqual, p.polrelid), pg_get_expr(p.polwithcheck, p.polrelid)) order by p.polname)
+        from pg_policy p where p.polrelid = c.oid) as definitions
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind in ('r', 'p') and n.nspname in (${TABLE_SCHEMA}, ${HISTORY_SCHEMA})
+    order by n.nspname, c.relname`)
+  const views = await tx.execute<{ view: string, definition: string, options: string[] | null }>(sql`
+    select c.relname as view, pg_get_viewdef(c.oid) as definition, c.reloptions as options
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where c.relkind = 'v' and n.nspname = ${TABLE_SCHEMA} and c.relname in ${NARROW_VIEWS.map(view => view.view)}
+    order by c.relname`)
+  const statements: string[] = []
+  for (const row of present) {
+    const policies = row.policies ?? []
+    if (row.schema === HISTORY_SCHEMA) {
+      const name = `${ident(HISTORY_SCHEMA)}.${ident(row.table)}`
+      statements.push(`alter table ${name} enable row level security`, ...policies.map(policy => `drop policy ${ident(policy)} on ${name}`), `create policy shade_read on ${name} for select using (true)`)
+      continue
+    }
+    const table = declared.get(row.table)
+    if (table) statements.push(...tablePolicySql(table, policies))
+    else statements.push(`alter table ${ident(TABLE_SCHEMA)}.${ident(row.table)} enable row level security`)
+  }
+  const tablesPresent = new Set(present.filter(row => row.schema === TABLE_SCHEMA).map(row => row.table))
+  for (const view of NARROW_VIEWS) if (tablesPresent.has(view.from)) statements.push(...narrowViewSql(view, viewReaders.filter(each => each.view === view.view).map(each => each.reader)))
+  const hash = createHash('sha256').update(JSON.stringify({ statements, present, views })).digest('hex')
+  return { statements, hash }
 }
 
 /**

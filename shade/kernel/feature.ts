@@ -25,8 +25,9 @@ export interface FeatureManifest {
    */
   policies?: readonly TablePolicy[]
   /**
-   * Its tables left open to every owner, each with the reason (decision 0019 point 8.2): row-level security stays on
-   * and their policies pass every statement, so the part's own services check owner and tenant themselves. Only where a
+   * Its tables left open to every owner for reading, each with the reason (decision 0019 point 8.2): row-level security
+   * stays on, their select policy passes every statement and their writes stay the part's own, so the part's own
+   * services check owner and tenant on what they read. Only where a
    * measurement showed the policy's cost; the architecture test keeps the list from growing.
    */
   unguarded?: readonly { table: string, why: string }[]

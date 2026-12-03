@@ -44,6 +44,7 @@ const NOT_SECRET: Record<string, string> = {
   'plugin_kv.key': 'a kv entry\'s name',
   'public_paths.key': 'a path\'s name',
   'queue_outbox.key': 'a job\'s de-duplication key',
+  'row_security_applied.hash': 'the hash of what the row-security step last wrote, to skip it when it would write the same',
   'team_roles.key': 'a team role\'s name',
   'time_rules.key': 'a time rule\'s name'
 }

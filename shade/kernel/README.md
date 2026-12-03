@@ -254,7 +254,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
 - Owners: a table's owner is the module whose part lists it in its `feature.ts` (`tables`), `kernel` for the kernel's
   own and `plugin:<name>` for a plugin's (`db.tables`, `db.collectionTables`). A part opens one of its tables to another
   owner only by declaring it (`policies: [{ table, to, verbs, why }]`, `feature.ts`), and leaves one open to every owner
-  only with `unguarded: [{ table, why }]`, which only the search index does (its policy made search more than four times
+  for reading only with `unguarded: [{ table, why }]` (its writes stay its own), which only the search index does (its policy made search more than four times
   slower; the search service checks owner and tenant itself), held by `UNGUARDED_TABLES` in
   `scripts/architecture/map.ts`, a list that only shrinks. The kernel opens a plugin's tables to `plugins` (select and
   delete: the uninstall's backup, the export, the clean-up), its collection tables to `content`, an account scope or

@@ -156,91 +156,13 @@
       "webhooks"
     ],
     "insert": [
-      "accounts",
-      "admin-shell",
-      "audit",
-      "backups",
-      "business",
-      "channels",
-      "consent",
-      "contacts",
-      "content",
-      "delivery",
-      "email",
-      "errors",
-      "events",
-      "files",
-      "kernel",
-      "kv",
-      "media",
-      "notify",
-      "operations",
-      "plugin:probe",
-      "plugins",
-      "privacy",
-      "programs",
-      "search",
-      "settings",
-      "team",
-      "webhooks"
+      "search"
     ],
     "update": [
-      "accounts",
-      "admin-shell",
-      "audit",
-      "backups",
-      "business",
-      "channels",
-      "consent",
-      "contacts",
-      "content",
-      "delivery",
-      "email",
-      "errors",
-      "events",
-      "files",
-      "kernel",
-      "kv",
-      "media",
-      "notify",
-      "operations",
-      "plugin:probe",
-      "plugins",
-      "privacy",
-      "programs",
-      "search",
-      "settings",
-      "team",
-      "webhooks"
+      "search"
     ],
     "delete": [
-      "accounts",
-      "admin-shell",
-      "audit",
-      "backups",
-      "business",
-      "channels",
-      "consent",
-      "contacts",
-      "content",
-      "delivery",
-      "email",
-      "errors",
-      "events",
-      "files",
-      "kernel",
-      "kv",
-      "media",
-      "notify",
-      "operations",
-      "plugin:probe",
-      "plugins",
-      "privacy",
-      "programs",
-      "search",
-      "settings",
-      "team",
-      "webhooks"
+      "search"
     ]
   },
   "dashboard_layouts": {
@@ -890,6 +812,20 @@
     ]
   },
   "queue_outbox": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "row_security_applied": {
     "select": [
       "kernel"
     ],

@@ -1,6 +1,7 @@
 import { getTableName, isTable, type Table } from 'drizzle-orm'
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
-import type { RowOpening, RowTable } from '../upgrades/row-security.ts'
+import type { Database } from '../db/client.ts'
+import { applyRowSecurity, registeredCoreTables, type RowOpening, type RowTable } from '../upgrades/row-security.ts'
 import { ACCOUNT_ADDRESSES, ORGANISATION_MEMBERSHIPS, TRASHED_ENTRIES, type ViewReader } from '../upgrades/narrow-views.ts'
 import { accountProfileOf, declaredAccountRoles, isPlainObject } from './account-roles.ts'
 import type { AnyPlugin } from './define.ts'
@@ -109,4 +110,13 @@ export function pluginRowTables(plugin: AnyPlugin): RowTable[] {
       ...(profile === table ? [ACCOUNT_PROFILE] : [])
     ]
   }))]
+}
+
+/**
+ * The row-security step for core and `plugins` (decision 0019 point 8.2): core's tables, the plugins' own, their
+ * openings on core's (contacts) and the narrow views they read. The one way both the admin's start and the console's
+ * `migrate` run it, so the two write the same policies.
+ */
+export async function applyPluginRowSecurity(owner: Database, plugins: readonly AnyPlugin[]): Promise<void> {
+  await applyRowSecurity(owner, [...registeredCoreTables(), ...plugins.flatMap(pluginRowTables)], plugins.flatMap(pluginViewReaders))
 }

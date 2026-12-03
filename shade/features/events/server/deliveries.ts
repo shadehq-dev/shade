@@ -1,4 +1,4 @@
-import { and, inArray } from 'drizzle-orm'
+import { and, inArray, sql } from 'drizzle-orm'
 import type { Paginated } from '../../../kernel/common.ts'
 import { afterCommit, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
@@ -83,6 +83,7 @@ export async function resendFailedEventDelivery(ctx: ServiceContext, id: string)
 export async function deliveriesUnfinished(ctx: DataContext, names: readonly string[]): Promise<boolean> {
   const waiting = await eventsWithUnfinishedDelivery(ctx)
   if (!waiting.length) return false
-  const [row] = await db(ctx).select({ id: events.id }).from(events).where(and(inArray(events.name, [...names]), inArray(events.id, waiting))).limit(1)
+  // One array parameter, however many events wait.
+  const [row] = await db(ctx).select({ id: events.id }).from(events).where(and(inArray(events.name, [...names]), sql`${events.id} = any(${sql.param(waiting)}::uuid[])`)).limit(1)
   return !!row
 }
