@@ -4,6 +4,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { INVALID_INPUT, validation } from '../../../kernel/errors.ts'
 import { fieldType, type FieldDescriptor } from '../../../fields/index.ts'
 import { insertSnapshot } from './collections.ts'
+import { db } from './data.ts'
 import { can, idColumn, keyOf, type Key } from './entry-rows.ts'
 import type { ExportedEntry } from './export-rows.ts'
 import { toColumns, writeLists, type Data } from './mapping.ts'
@@ -65,6 +66,8 @@ function prepared(ctx: ServiceContext, slug: string, entry: ExportedEntry): { mo
  * transaction (`tx`). Permission: the collection's `create`; VALIDATION for data its schema refuses.
  */
 export async function importEntryShell(ctx: ServiceContext, tx: DbOrTx, slug: string, entry: ExportedEntry): Promise<void> {
+  // As content, on the import's transaction: the collection's tables are content's, a plugin's opened to it.
+  tx = db({ db: tx })
   const { model, key } = prepared(ctx, slug, entry)
   const data = await validateData(ctx, tx, model, withoutRelations(model.fields, working(entry).data), 'draft', { entryId: String(key), storedData: async () => undefined })
   await tx.insert(model.main.table).values({ ...toColumns(model.fields, data), id: key, createdAt: new Date(entry.createdAt), updatedAt: new Date(entry.updatedAt) } as never)
@@ -77,6 +80,7 @@ export async function importEntryShell(ctx: ServiceContext, tx: DbOrTx, slug: st
  * or references to media or entries that are not there.
  */
 export async function importEntryContent(ctx: ServiceContext, tx: DbOrTx, slug: string, entry: ExportedEntry): Promise<void> {
+  tx = db({ db: tx })
   const { model, key } = prepared(ctx, slug, entry)
   const check = async (data: Data) => {
     const valid = await validateData(ctx, tx, model, data, 'draft', { entryId: String(key), storedData: async () => undefined })

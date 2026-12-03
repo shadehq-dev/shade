@@ -22,8 +22,8 @@ describe('settleDelivery (state machines audit, S2)', () => {
     await test.drop()
   })
 
-  const row = async (id: string) => (await test.db.select().from(deliveries).where(eq(deliveries.id, id)))[0]
-  const add = (id: string, status: string, attempts: number) => test.db.insert(deliveries).values({ id, status, attempts })
+  const row = async (id: string) => (await test.owner.select().from(deliveries).where(eq(deliveries.id, id)))[0]
+  const add = (id: string, status: string, attempts: number) => test.owner.insert(deliveries).values({ id, status, attempts })
 
   it('settles a row still in its claim (sending by default), and only that row', async () => {
     await add('a', 'sending', 1)
@@ -95,8 +95,8 @@ describe('the tries of a delivery sent over the network', () => {
     await test.drop()
   })
 
-  const row = async (id: string) => (await test.db.select().from(tried).where(eq(tried.id, id)))[0]
-  const add = (id: string, status: string, values: Partial<typeof tried.$inferInsert> = {}) => test.db.insert(tried).values({ id, owner: 'a', status, ...values })
+  const row = async (id: string) => (await test.owner.select().from(tried).where(eq(tried.id, id)))[0]
+  const add = (id: string, status: string, values: Partial<typeof tried.$inferInsert> = {}) => test.owner.insert(tried).values({ id, owner: 'a', status, ...values })
   const cutOff = () => new Date(Date.now() - SENDING_CUT_OFF_MS - 1000)
 
   it('claims a delivery in one of the given statuses, or cut off while sending, and counts the try', async () => {
@@ -157,12 +157,12 @@ describe('the tries of a delivery sent over the network', () => {
     for (let i = 1; i <= 5; i++) await add(`a${i}`, 'delivered', { createdAt: new Date(Date.UTC(2026, 0, i)) })
     await add('b1', 'delivered', { owner: 'b' })
     const of = eq(tried.owner, 'a')
-    const first = await deliveryPage(test.db, tried, test.db.select().from(tried).$dynamic(), of, 1, 2)
+    const first = await deliveryPage(test.db, tried, test.owner.select().from(tried).$dynamic(), of, 1, 2)
     expect(first.rows.map(item => item.id)).toEqual(['a5', 'a4'])
     expect(first.total).toBe(5)
-    expect((await deliveryPage(test.db, tried, test.db.select().from(tried).$dynamic(), of, 3, 2)).rows.map(item => item.id)).toEqual(['a1'])
+    expect((await deliveryPage(test.db, tried, test.owner.select().from(tried).$dynamic(), of, 3, 2)).rows.map(item => item.id)).toEqual(['a1'])
     // A page below 1 or not whole is read as the page it rounds down to, at least the first.
-    expect((await deliveryPage(test.db, tried, test.db.select().from(tried).$dynamic(), of, 0, 2)).rows.map(item => item.id)).toEqual(['a5', 'a4'])
-    expect((await deliveryPage(test.db, tried, test.db.select().from(tried).$dynamic(), of, 2.7, 2)).rows.map(item => item.id)).toEqual(['a3', 'a2'])
+    expect((await deliveryPage(test.db, tried, test.owner.select().from(tried).$dynamic(), of, 0, 2)).rows.map(item => item.id)).toEqual(['a5', 'a4'])
+    expect((await deliveryPage(test.db, tried, test.owner.select().from(tried).$dynamic(), of, 2.7, 2)).rows.map(item => item.id)).toEqual(['a3', 'a2'])
   })
 })

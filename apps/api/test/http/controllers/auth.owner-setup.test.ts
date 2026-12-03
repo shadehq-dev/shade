@@ -123,7 +123,7 @@ describe('the owner\'s account through the API', () => {
       // The same code while it works.
       expect(new Set(shown().map(line => /([0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4})/.exec(String(line.msg))![1])).size).toBe(1)
       // The owner is made: the next round finds that out and stops for good.
-      await test.db.$client`insert into team_members (email, name, role) values ('owner@example.org', 'Olga', 'admin')`
+      await test.owner.$client`insert into team_members (email, name, role) values ('owner@example.org', 'Olga', 'admin')`
       await new Promise(resolve => setTimeout(resolve, 80))
       const after = shown().length
       await new Promise(resolve => setTimeout(resolve, 100))

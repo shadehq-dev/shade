@@ -26,8 +26,8 @@ describe('the restore command (decision 0007 point 9.6)', () => {
   beforeEach(async () => {
     live = await createTestDatabase()
     other = await createTestDatabase()
-    await live.db.insert(teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
-    await live.db.insert(pluginFileData).values({ plugin: 'shop', key: 'a.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
+    await live.owner.insert(teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
+    await live.owner.insert(pluginFileData).values({ plugin: 'shop', key: 'a.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
   })
   afterEach(async () => {
     await live.drop()
@@ -37,7 +37,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
   async function backedUp() {
     const bucket = fakeTarget()
     const manifest = await runBackup(context(), {
-      db: live.db, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(live.db), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z')
+      db: live.db, reader: live.owner, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(live.owner), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z')
     })
     return { ...bucket, manifest }
   }
@@ -104,10 +104,10 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     expect(run.out.some(line => line.startsWith('Erasures of personal data made after this backup'))).toBe(true)
     expect(Buffer.concat(run.media).toString()).toBe('tar bytes')
     expect(run.asked).toEqual([])
-    const rows = await other.db.select().from(teamMembers)
+    const rows = await other.owner.select().from(teamMembers)
     expect(rows.map(row => row.email)).toEqual(['anna@example.org'])
     // The instance starts closed (decision 0004 point 14.5): on in the restored database, audited as the restore.
-    expect(await other.db.select().from(maintenance)).toMatchObject([{ on: true, byName: 'system: restore' }])
+    expect(await other.owner.select().from(maintenance)).toMatchObject([{ on: true, byName: 'system: restore' }])
     expect(run.out).toContain('Maintenance mode is on in the restored database: only admins can work until one switches it off (Settings, or node console/maintenance.mjs off).')
     // Nothing the plugins cached from the database that was there before comes back.
     expect(run.cleared).toEqual([true])
@@ -169,11 +169,11 @@ describe('the restore command (decision 0007 point 9.6)', () => {
   it('with --replace and the name typed back, empties the database, restores, and lists the erasures made after the backup', async () => {
     const bucket = await backedUp()
     // The database being replaced has moved on since the backup: a new member, and an erasure made after it.
-    await other.db.insert(teamMembers).values({ email: 'late@example.org', name: 'Late', role: 'editor' })
-    await other.db.insert(auditLog).values({ action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Bob', via: 'admin', createdAt: new Date('2026-11-12T09:00:00Z') })
+    await other.owner.insert(teamMembers).values({ email: 'late@example.org', name: 'Late', role: 'editor' })
+    await other.owner.insert(auditLog).values({ action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Bob', via: 'admin', createdAt: new Date('2026-11-12T09:00:00Z') })
     const run = deps(bucket, other, ['admin.example.org'])
     expect(await runRestore(['restore', bucket.manifest.id, '--replace'], run.real)).toBe(0)
-    expect((await other.db.select().from(teamMembers)).map(row => row.email)).toEqual(['anna@example.org'])
+    expect((await other.owner.select().from(teamMembers)).map(row => row.email)).toEqual(['anna@example.org'])
     expect(run.out).toEqual(expect.arrayContaining([
       '1 erasure was made after this backup and are not in it. Do it again before the instance is used:',
       '  - 2026-11-12T09:00:00.000Z by Bob: Deleted the personal data of a person on their request'
@@ -189,7 +189,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     expect(run.out.at(-1)).toContain('so nothing was changed')
     expect(run.asked).toEqual([])
     expect(await isDatabaseEmpty(other)).toBe(false)
-    expect((await other.db.execute(sql`select count(*)::int as count from team_members`))[0]!.count).toBe(0)
+    expect((await other.owner.execute(sql`select count(*)::int as count from team_members`))[0]!.count).toBe(0)
   })
 
   it('says so, with exit code 2, when what came back differs from the manifest', async () => {
@@ -204,10 +204,10 @@ describe('the restore command (decision 0007 point 9.6)', () => {
   })
 
   it('says which of the media keys an S3 backup recorded are missing from the bucket now, and only looks', async () => {
-    await live.db.insert(media).values({ filename: 'a.png', storageKey: 'media/2026/11/a.png', mime: 'image/png', size: 1, width: 1, height: 1, variants: [{ width: 1, height: 1, format: 'webp', storageKey: 'media/2026/11/a-1.webp', size: 1 }] })
+    await live.owner.insert(media).values({ filename: 'a.png', storageKey: 'media/2026/11/a.png', mime: 'image/png', size: 1, width: 1, height: 1, variants: [{ width: 1, height: 1, format: 'webp', storageKey: 'media/2026/11/a-1.webp', size: 1 }] })
     const bucket = fakeTarget()
     const manifest = await runBackup(context(), {
-      db: live.db, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(live.db), mediaDriver: 's3', migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z')
+      db: live.db, reader: live.owner, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(live.owner), mediaDriver: 's3', migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z')
     })
     expect(manifest.parts.map(part => part.name)).toEqual(['database', 'mediaKeys'])
     expect(manifest.media).toEqual({ driver: 's3', keys: 2 })
@@ -337,7 +337,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
       expect(await runRestore(['check', '--from', file], noBucket)).toBe(0)
       expect(run.out.at(-1)).toBe(`${bucket.manifest.id} checks out: 2 parts, every hash, size and encrypted frame matched.`)
       expect(await runRestore(['restore', '--from', file], noBucket)).toBe(0)
-      expect((await other.db.select().from(teamMembers)).map(row => row.email)).toEqual(['anna@example.org'])
+      expect((await other.owner.select().from(teamMembers)).map(row => row.email)).toEqual(['anna@example.org'])
       // Without a bucket and without --from there is nothing to read.
       expect(await runRestore(['list'], noBucket)).toBe(1)
       expect(run.out.at(-1)).toContain('Give a downloaded backup with --from <file>')

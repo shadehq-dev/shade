@@ -28,7 +28,7 @@ describe('edited lately (decision 0012 point 22.1)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test)
-    const rows = await test.db.insert(tables.teamMembers).values([
+    const rows = await test.owner.insert(tables.teamMembers).values([
       { email: 'admin@example.org', name: 'Admin', role: 'admin' },
       { email: 'ola@example.org', name: 'Ola', role: 'admin' }
     ]).returning()

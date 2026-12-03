@@ -36,6 +36,6 @@ describe('a plugin\'s tables in an export', () => {
     const exporting = scopedDb(test.db, { owner: 'instance-export', tenant: MAIN_TENANT })
     expect(await read(table!.rows(exporting))).toEqual([{ text: 'one' }, { text: 'two' }])
     // The policy holds: the same read as another module sees nothing.
-    expect(await test.db.execute(sql`select text from export_probe_notes`)).toEqual([])
+    expect(await scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }).execute(sql`select text from export_probe_notes`)).toEqual([])
   })
 })

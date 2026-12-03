@@ -3,12 +3,13 @@
  * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
+import { accountsForPlugins, entryTrashForPlugins, organisationMembersForPlugins } from '../kernel/upgrades/narrow-views.ts'
 import { findMediaTypes as mediaTypes, mediaIdsByFilename as mediaIdsByName, publicMediaById } from '../features/media/server/index.ts'
 import { accountsHoldingRole, assignAccountRoleAs } from '../features/accounts/server/roles.ts'
-import { contacts, fiscalRecords, media, teamMembers, accounts, organisationMembers, organisations } from '../exports/tables-all.ts'
+import { contacts, fiscalRecords, media, teamMembers, accounts, organisations } from '../exports/tables-all.ts'
 import { asPlugin, pluginOfContext, principalActorOf, requirePluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
@@ -228,7 +229,8 @@ export function ownedBy(column: PgColumn, account: Pick<PluginAccount, 'id'> | P
   if (account && 'id' in account && typeof account.id === 'string' && account.id) return eq(column, account.id)
   if (account && 'email' in account && typeof account.email === 'string' && account.email.trim()) {
     // Addresses are stored lowercase.
-    return sql`${column} in (select ${accounts.id} from ${accounts} where ${accounts.email} = ${account.email.trim().toLowerCase()})`
+    // Read through the narrow view of accounts (only `id` and `email`), which shows rows to a plugin whose tables refer to accounts.
+    return sql`${column} in (select ${accountsForPlugins.id} from ${accountsForPlugins} where ${accountsForPlugins.email} = ${account.email.trim().toLowerCase()})`
   }
   throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
 }
@@ -336,11 +338,11 @@ export async function accountsWithRole(ctx: ServiceContext, role: string, scope?
 export function ownedByOrganisation(column: PgColumn, account: Pick<PluginAccount, 'id' | 'roles'> | Pick<PluginAccount, 'email'> | null | undefined, ability?: string): SQL {
   if (account && 'id' in account && typeof account.id === 'string' && account.id) {
     if (!ability) throw new Error('ownedByOrganisation needs the ability on an account route: the rows where a role per organisation gives it')
-    const member = sql`${column} in (select ${organisationMembers.organisationId} from ${organisationMembers} where ${organisationMembers.accountId} = ${account.id})`
+    const member = sql`${column} in (select ${organisationMembersForPlugins.organisationId} from ${organisationMembersForPlugins} where ${organisationMembersForPlugins.accountId} = ${account.id})`
     return and(inScope(column, account, ability), member)!
   }
   if (account && 'email' in account && typeof account.email === 'string' && account.email.trim()) {
-    return sql`${column} in (select ${organisationMembers.organisationId} from ${organisationMembers} inner join ${accounts} on ${accounts.id} = ${organisationMembers.accountId} where ${accounts.email} = ${account.email.trim().toLowerCase()})`
+    return sql`${column} in (select ${organisationMembersForPlugins.organisationId} from ${organisationMembersForPlugins} inner join ${accountsForPlugins} on ${accountsForPlugins.id} = ${organisationMembersForPlugins.accountId} where ${accountsForPlugins.email} = ${account.email.trim().toLowerCase()})`
   }
   throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
 }
@@ -410,8 +412,11 @@ export { listPublishedSummaries } from '../features/entries/server/collections.t
  */
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server/index.ts'
 // The trash (decision 0008 point 14): deleting an entry moves it there. A plugin that reads its collections' tables itself
-// leaves out what is in the trash with `notInTrash`, or names it with `trashedEntryIds`.
-export { notInTrash } from '../features/entries/server/index.ts'
+// leaves out what is in the trash with `notInTrash`, or names it with `trashedEntryIds`. `notInTrash` reads the trash's
+// narrow view inside the plugin's own statement (`kernel/upgrades/narrow-views.ts`): rows for a plugin with collections.
+export function notInTrash(collection: string, id: SQLWrapper): SQL {
+  return sql`not exists (select 1 from ${entryTrashForPlugins} where ${entryTrashForPlugins.collection} = ${collection} and ${entryTrashForPlugins.entryId} = ${id}::text)`
+}
 export const trashedEntryIds = handleFirst(entriesInTrash)
 export type { Entry } from '../features/entries/shared/entries.ts'
 // Importing entries from a file (decision 0008 point 15; the import plugin, batch E5): the dry run's check of one save

@@ -19,9 +19,9 @@ describe('token requests', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    const [teamMember] = await test.db.insert(tables.teamMembers).values({ email: 'calls@example.org', name: 'Calls', role: 'admin' }).returning()
+    const [teamMember] = await test.owner.insert(tables.teamMembers).values({ email: 'calls@example.org', name: 'Calls', role: 'admin' }).returning()
     const token = (name: string) => ({ teamMemberId: teamMember!.id, name, tokenHash: name, prefix: name, kind: 'read' as const })
-    const [one, two] = await test.db.insert(tables.apiTokens).values([token('one'), token('two')]).returning()
+    const [one, two] = await test.owner.insert(tables.apiTokens).values([token('one'), token('two')]).returning()
     tokenId = one!.id
     otherId = two!.id
   })
@@ -29,7 +29,7 @@ describe('token requests', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.apiTokenRequests)
+    await test.owner.delete(tables.apiTokenRequests)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, role) })
@@ -45,11 +45,11 @@ describe('token requests', () => {
     ...overrides
   })
 
-  const rowsOf = (id: string) => test.db.select().from(tables.apiTokenRequests).where(eq(tables.apiTokenRequests.tokenId, id))
+  const rowsOf = (id: string) => test.owner.select().from(tables.apiTokenRequests).where(eq(tables.apiTokenRequests.tokenId, id))
 
   it('writes a token\'s calls with their fields, and skips a token that is gone', async () => {
     const gone = '6f1c2d3e-aaaa-4bbb-8ccc-1234567890ab'
-    expect(await writeTokenRequests(test.db, [call(), call({ tokenId: gone })])).toBe(1)
+    expect(await writeTokenRequests(test.owner, [call(), call({ tokenId: gone })])).toBe(1)
     expect(await rowsOf(tokenId)).toEqual([expect.objectContaining({
       tokenId,
       at: new Date('2026-11-14T10:00:00Z'),
@@ -64,12 +64,12 @@ describe('token requests', () => {
   it('keeps at most the newest calls per token, by default 10,000', async () => {
     expect(TOKEN_REQUESTS_KEPT).toBe(10_000)
     const at = (minute: number) => new Date(Date.UTC(2026, 10, 14, 10, minute))
-    await writeTokenRequests(test.db, [1, 2, 3].map(minute => call({ at: at(minute) })), 3)
-    await writeTokenRequests(test.db, [call({ tokenId: otherId, at: at(0) })], 3)
-    await writeTokenRequests(test.db, [4, 5].map(minute => call({ at: at(minute) })), 3)
+    await writeTokenRequests(test.owner, [1, 2, 3].map(minute => call({ at: at(minute) })), 3)
+    await writeTokenRequests(test.owner, [call({ tokenId: otherId, at: at(0) })], 3)
+    await writeTokenRequests(test.owner, [4, 5].map(minute => call({ at: at(minute) })), 3)
     expect((await rowsOf(tokenId)).map(row => row.at.getUTCMinutes()).sort()).toEqual([3, 4, 5])
     // Calls made at the same moment: still the newest three, whichever of them is kept.
-    await writeTokenRequests(test.db, [6, 6].map(minute => call({ at: at(minute) })), 3)
+    await writeTokenRequests(test.owner, [6, 6].map(minute => call({ at: at(minute) })), 3)
     expect((await rowsOf(tokenId)).map(row => row.at.getUTCMinutes()).sort()).toEqual([5, 6, 6])
     // Another token's calls are its own.
     expect(await rowsOf(otherId)).toHaveLength(1)
@@ -129,7 +129,7 @@ describe('token requests', () => {
 
   it('lists a token\'s calls for admins, newest first, by status class and page', async () => {
     const at = (minute: number) => new Date(Date.UTC(2026, 10, 14, 10, minute))
-    await writeTokenRequests(test.db, [
+    await writeTokenRequests(test.owner, [
       call({ at: at(1), status: 200 }),
       call({ at: at(2), status: 401 }),
       call({ at: at(3), status: 503, method: 'POST', route: '/api/v1/data/collections/:slug/entries', durationMs: 900 }),

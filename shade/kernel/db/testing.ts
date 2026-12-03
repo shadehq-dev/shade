@@ -6,6 +6,8 @@ import postgres from 'postgres'
 import { createDb, type Database } from './client.ts'
 import { runMigrations } from './migrate.ts'
 import { DATABASE_ROLES, defaultPrivilegesSql } from './roles.ts'
+import { NARROW_VIEWS, narrowViewSql } from '../upgrades/narrow-views.ts'
+import { applyRowSecurity, registeredCoreTables, tablePolicySql } from '../upgrades/row-security.ts'
 
 /**
  * Integration-test helper: a fresh, migrated Postgres database per call.
@@ -59,12 +61,13 @@ export const templatePrefix = (slot: number): string => `shade_test_template_${s
 
 /**
  * The template's name: `prefix` and a hash of every migration file and the journal in `folder` and of the roles' default
- * privileges, so it follows the migrations: a changed or added migration, or a changed journal, makes another name, so a
+ * privileges and core's row-level policies as written, so it follows the migrations: a changed or added migration, or a changed journal, makes another name, so a
  * new template.
  */
 export function templateName(prefix = templatePrefix(SLOT), folder = migrationsFolder): string {
   // What the template is made with besides the migrations: a change here makes a new one too.
-  const hash = createHash('sha256').update(defaultPrivilegesSql(DATABASE_ROLES))
+  const hash = createHash('sha256').update(defaultPrivilegesSql(DATABASE_ROLES)).update(registeredCoreTables().flatMap(table => tablePolicySql(table)).join(';'))
+    .update(NARROW_VIEWS.flatMap(view => narrowViewSql(view, [])).join(';'))
   const files = [join('meta', '_journal.json'), ...readdirSync(folder).filter(file => file.endsWith('.sql')).sort()]
   for (const file of files) hash.update(file).update(readFileSync(join(folder, file)))
   return `${prefix}${hash.digest('hex').slice(0, 16)}`
@@ -165,6 +168,8 @@ async function makeTemplate(server: string, name: string, prefix: string): Promi
           // As in a deployment's init script: what the owner makes is the running role's and the backup role's.
           await db.$client.unsafe(defaultPrivilegesSql({ ...DATABASE_ROLES, owner: decodeURIComponent(new URL(server).username) }))
           await runMigrations(db, migrationsFolder)
+          // As after a deployment's migrations: every table under row-level security, core's with their policies.
+          await applyRowSecurity(db, registeredCoreTables())
         } finally {
           await db.$client.end()
         }

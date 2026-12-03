@@ -54,13 +54,13 @@ describe('site settings', () => {
   it('keeps the stored fields that fit when one no longer does, and never saves its default over it unseen', async () => {
     // A time zone this runtime's ICU does not know (after a Node upgrade, say), beside fields that still fit.
     const stored = { ...DEFAULT_SETTINGS, siteName: 'Acme', siteUrl: 'https://acme.example.org', languages: { default: 'en', others: [] }, timeZone: 'Mars/Olympus_Mons' }
-    await test.db.insert(tables.settings).values({ id: 1, values: stored })
+    await test.owner.insert(tables.settings).values({ id: 1, values: stored })
     expect(await getSettings(context())).toMatchObject({ siteName: 'Acme', siteUrl: 'https://acme.example.org', languages: { default: 'en' }, timeZone: 'Europe/Amsterdam' })
     // Another change leaves the time zone stored as it was; only setting it replaces it.
     await updateSettings(context(), { siteName: 'Acme BV' })
-    expect((await test.db.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', siteUrl: 'https://acme.example.org', timeZone: 'Mars/Olympus_Mons' })
+    expect((await test.owner.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', siteUrl: 'https://acme.example.org', timeZone: 'Mars/Olympus_Mons' })
     await updateSettings(context(), { timeZone: 'Europe/London' })
-    expect((await test.db.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', timeZone: 'Europe/London' })
+    expect((await test.owner.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', timeZone: 'Europe/London' })
   })
 
   it('no longer keeps a build hook or a Preview address: they are settings of a plugin', async () => {
@@ -70,7 +70,7 @@ describe('site settings', () => {
     expect(settings.siteName).toBe('Voorbeeld')
     expect(settings).not.toHaveProperty('buildHookUrl')
     expect(settings).not.toHaveProperty('previewUrl')
-    expect(JSON.stringify((await test.db.select().from(tables.settings))[0]!.values)).not.toContain('deploy.example.com')
+    expect(JSON.stringify((await test.owner.select().from(tables.settings))[0]!.values)).not.toContain('deploy.example.com')
   })
 
   it('lets every editor read the name, URL and languages, not the rest (decision 15)', async () => {

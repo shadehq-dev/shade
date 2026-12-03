@@ -61,7 +61,7 @@ describe('the site data\'s words', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'de', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
+    await test.owner.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'de', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
   })
   afterEach(async () => {
     configureCoreLocales(CORE_LOCALES)

@@ -5,4 +5,4 @@
 export * from './webhooks.ts'
 export { generateWebhookSecret, webhookHeaders } from './signing.ts'
 // Rotating APP_SECRET (decision 0007 point 12): the signing secrets counted and sealed again.
-export { countOldWebhookSecrets, resealWebhookSecrets } from './secrets-rotation.ts'
+export { countOldWebhookSecrets, resealWebhookSecrets, sampleWebhookSecrets } from './secrets-rotation.ts'

@@ -57,7 +57,7 @@ describe('public addresses (decision 0003, cleanup step 4)', () => {
     const test = await createTestDatabase()
     try {
       const row = (address: PublishedAddress, live = true) => ({ key: `${address.id}:${address.locale}`, path: address.path, live, collection: address.collection, slug: address.slug, title: address.title, noindex: address.noindex, entryPublishedAt: address.publishedAt, entryUpdatedAt: address.updatedAt })
-      await test.db.insert(publicPaths).values([row(at('titles-a', 't1', 'nl', 'titel')), row(at('titles-a', 't1', 'en', 'title')), row(at('titles-a', 't2', 'nl', 'offline'), false)])
+      await test.owner.insert(publicPaths).values([row(at('titles-a', 't1', 'nl', 'titel')), row(at('titles-a', 't1', 'en', 'title')), row(at('titles-a', 't2', 'nl', 'offline'), false)])
       const ctx = { db: test.db } as ServiceContext
       expect([...await addressTitles(ctx, languages, ['t1', 't2', 'missing'])]).toEqual([['t1', 't1']])
       expect((await addressTitles(ctx, languages, [])).size).toBe(0)

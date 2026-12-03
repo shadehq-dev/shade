@@ -17,7 +17,7 @@ describe('holds (decision 0002 point 21.5)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.holds)
+    await test.owner.delete(tables.holds)
   })
 
   const core = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
@@ -191,7 +191,7 @@ describe('holds (decision 0002 point 21.5)', () => {
     const held = await hold(ctx(), { resource: 'sku:A', holders: ['contact:1'], expiresAt: later }, now)
     const after = new Date(later.getTime() + 1000)
     expect(await sweepHolds(core(), after)).toEqual({ expired: 1, lapsed: 0, deleted: 0 })
-    const [row] = await test.db.select().from(tables.holds)
+    const [row] = await test.owner.select().from(tables.holds)
     expect(row).toMatchObject({ id: held.id, status: 'expired', holders: [] })
     expect(await sweepHolds(core(), new Date(after.getTime() + 8 * 24 * 60 * 60_000))).toEqual({ expired: 0, lapsed: 0, deleted: 1 })
   })

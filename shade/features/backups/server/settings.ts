@@ -62,7 +62,7 @@ export async function getBackupOverview(ctx: ServiceContext, environment: Backup
     readBackupSettings(ctx, environment.defaults),
     db(ctx).select().from(backupRuns).orderBy(desc(backupRuns.startedAt)).limit(RUNS_SHOWN)
   ])
-  return { status, busy: await isBackupBusy(db(ctx)), target: environment.target, rehearsalEnabled: environment.rehearsalEnabled, settings, defaults: environment.defaults, runs: runs.map(runRow) }
+  return { status, busy: await isBackupBusy(ctx), target: environment.target, rehearsalEnabled: environment.rehearsalEnabled, settings, defaults: environment.defaults, runs: runs.map(runRow) }
 }
 
 /** Saves when backups run and how many are kept. Needs `settings.update`; audited. The cron is checked here, as the worker will read it. */

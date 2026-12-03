@@ -79,7 +79,7 @@ describe('team service', () => {
     return { teamMember: result.value.teamMember, cookie: cookiesOf(result.headers) }
   }
   const actorOf = async (cookie: Headers) => (await resolveSession(anonymous(), auth, cookie)).value
-  const sessionsOf = (memberId: string) => test.db.select().from(tables.teamSessions).where(eq(tables.teamSessions.memberId, memberId))
+  const sessionsOf = (memberId: string) => test.owner.select().from(tables.teamSessions).where(eq(tables.teamSessions.memberId, memberId))
 
   async function expectCode(promise: Promise<unknown>, code: ErrorCode) {
     await expect(promise).rejects.toMatchObject({ name: 'ShadeError', code })
@@ -145,7 +145,7 @@ describe('team service', () => {
     const ann = await create('ann@example.com', 'admin')
     const { cookie } = await signIn('ann@example.com')
     const setExpiry = (ms: number) =>
-      test.db.update(tables.teamSessions).set({ expiresAt: new Date(Date.now() + ms) }).where(eq(tables.teamSessions.memberId, ann.id))
+      test.owner.update(tables.teamSessions).set({ expiresAt: new Date(Date.now() + ms) }).where(eq(tables.teamSessions.memberId, ann.id))
 
     const fresh = await resolveSession(anonymous(), auth, cookie) // used within the last day: no new cookie
     expect(fresh.value).not.toBeNull()
@@ -259,7 +259,7 @@ describe('team service', () => {
     expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
     const rejected = results.find(r => r.status === 'rejected') as PromiseRejectedResult
     expect(rejected.reason).toMatchObject({ code: 'CONFLICT' })
-    const [left] = await test.db.select({ n: sql<number>`count(*)::int` }).from(tables.teamMembers)
+    const [left] = await test.owner.select({ n: sql<number>`count(*)::int` }).from(tables.teamMembers)
       .where(sql`role = 'admin' and active`)
     expect(left!.n).toBe(1)
   })
@@ -281,7 +281,7 @@ describe('team service', () => {
   it('makes an MCP token wait for its owner\'s role change at the same moment, then refuses it (concurrency pass CP1)', async () => {
     const bot = await create('bot@example.test', 'ai', false)
     let creating: Promise<unknown> | null = null
-    await test.db.transaction(async (tx) => {
+    await test.owner.transaction(async (tx) => {
       // An admin makes the AI account an editor, as updateTeamMember does: the row held, its MCP tokens dropped.
       await tx.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, bot.id)).for('update')
       await tx.delete(tables.apiTokens).where(and(eq(tables.apiTokens.teamMemberId, bot.id), eq(tables.apiTokens.kind, 'mcp')))
@@ -290,7 +290,7 @@ describe('team service', () => {
       await tx.update(tables.teamMembers).set({ role: 'editor' }).where(eq(tables.teamMembers.id, bot.id))
     })
     expect(await creating).toMatchObject({ name: 'ShadeError', code: 'VALIDATION', issues: [{ path: 'kind', key: 'team.errors.mcpNeedsAi' }] })
-    expect(await test.db.select().from(tables.apiTokens).where(eq(tables.apiTokens.teamMemberId, bot.id))).toEqual([])
+    expect(await test.owner.select().from(tables.apiTokens).where(eq(tables.apiTokens.teamMemberId, bot.id))).toEqual([])
   })
 
   it('enforces the createTeamMember rules and stores the password as a credential account', async () => {
@@ -304,7 +304,7 @@ describe('team service', () => {
     await expectCode(createTeamMember(as(ed), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'FORBIDDEN')
     await expectCode(createTeamMember(anonymous(), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'UNAUTHORIZED')
 
-    const [account] = await test.db.select().from(tables.teamCredentials)
+    const [account] = await test.owner.select().from(tables.teamCredentials)
       .where(and(eq(tables.teamCredentials.memberId, ann.id), eq(tables.teamCredentials.providerId, 'credential')))
     expect(await verifyPassword(PASSWORD, account!.password!)).toBe(true)
     const audit = await listAudit(system(), { action: 'team.manage' })
@@ -316,10 +316,10 @@ describe('team service', () => {
     await create('ann@example.com', 'admin')
     expect((await signIn('ann@example.com')).teamMember.role).toBe('admin')
     // `updateTeamMember` removes the password; set by hand, the session itself is still refused.
-    await test.db.update(tables.teamMembers).set({ role: 'ai' }).where(eq(tables.teamMembers.id, ed.id))
+    await test.owner.update(tables.teamMembers).set({ role: 'ai' }).where(eq(tables.teamMembers.id, ed.id))
     await expect(signIn('ed@example.com')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     expect(await sessionsOf(ed.id)).toHaveLength(0)
-    await test.db.update(tables.teamMembers).set({ role: 'editor' }).where(eq(tables.teamMembers.id, ed.id))
+    await test.owner.update(tables.teamMembers).set({ role: 'editor' }).where(eq(tables.teamMembers.id, ed.id))
     expect((await signIn('ed@example.com')).teamMember.role).toBe('editor')
   })
 
@@ -330,7 +330,7 @@ describe('team service', () => {
 
     await updateTeamMember(system(), ed.id, { role: 'ai' })
     expect(await actorOf(cookie)).toBeNull()
-    expect(await test.db.select().from(tables.teamCredentials).where(eq(tables.teamCredentials.memberId, ed.id))).toHaveLength(0)
+    expect(await test.owner.select().from(tables.teamCredentials).where(eq(tables.teamCredentials.memberId, ed.id))).toHaveLength(0)
 
     const token = await createApiToken(system(), { name: 'claude', kind: 'mcp', teamMemberId: ed.id })
     await updateTeamMember(system(), ed.id, { role: 'editor' })
@@ -435,7 +435,7 @@ describe('team service', () => {
     await expectCode(createApiToken(as(ann), { name: 'old', kind: 'read', expiresAt: past }), 'VALIDATION')
     const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
     const expiring = await createApiToken(as(ann), { name: 'soon', kind: 'read', expiresAt: soon })
-    await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, expiring.token.id))
+    await test.owner.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, expiring.token.id))
     expect(await resolveApiToken(anonymous(), expiring.raw, 'content')).toBeNull()
 
     const list = await listApiTokens(as(ann))
@@ -458,7 +458,7 @@ describe('team service', () => {
     client.options.debug = (_connection, query) => {
       if (/^update "api_tokens"/.test(query.trim())) updates.push(query)
     }
-    const lastUsed = async () => (await test.db.select({ at: tables.apiTokens.lastUsedAt }).from(tables.apiTokens).where(eq(tables.apiTokens.id, read.token.id)))[0]!.at
+    const lastUsed = async () => (await test.owner.select({ at: tables.apiTokens.lastUsedAt }).from(tables.apiTokens).where(eq(tables.apiTokens.id, read.token.id)))[0]!.at
     try {
       // Never used: written at the first use; then not again within the minute.
       expect(await resolveApiToken(anonymous(), read.raw, 'content')).not.toBeNull()
@@ -470,7 +470,7 @@ describe('team service', () => {
       expect(await lastUsed()).toEqual(first)
 
       // Older than the interval: written again.
-      await test.db.update(tables.apiTokens).set({ lastUsedAt: new Date(Date.now() - 61_000) }).where(eq(tables.apiTokens.id, read.token.id))
+      await test.owner.update(tables.apiTokens).set({ lastUsedAt: new Date(Date.now() - 61_000) }).where(eq(tables.apiTokens.id, read.token.id))
       updates.length = 0
       expect(await resolveApiToken(anonymous(), read.raw, 'content')).not.toBeNull()
       expect(updates).toHaveLength(1)
@@ -559,9 +559,9 @@ describe('team service', () => {
     const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString()
     const made = await createApiToken(as(ann), { name: 'script', kind: 'automation', expiresAt: soon, actions: ['media.read'] })
     expect(await resolveApiToken(anonymous(), made.raw, 'admin')).not.toBeNull()
-    await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, made.token.id))
+    await test.owner.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.apiTokens.id, made.token.id))
     expect(await resolveApiToken(anonymous(), made.raw, 'admin')).toBeNull()
-    await test.db.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() + 60_000) }).where(eq(tables.apiTokens.id, made.token.id))
+    await test.owner.update(tables.apiTokens).set({ expiresAt: new Date(Date.now() + 60_000) }).where(eq(tables.apiTokens.id, made.token.id))
     await revokeApiToken(as(ann), made.token.id)
     expect(await resolveApiToken(anonymous(), made.raw, 'admin')).toBeNull()
     expect((await listAudit(as(ann), { action: 'tokens.manage' })).items[0]).toMatchObject({ summary: 'Revoked token script', meta: { kind: 'automation' } })
@@ -608,7 +608,7 @@ describe('team service', () => {
     await deleteTeamMember(as(ann), bea.id)
     await expectCode(deleteTeamMember(as(ann), bea.id), 'NOT_FOUND')
     expect((await listTeamMembers(as(ann), {})).items.map(teamMember => teamMember.email)).toEqual(['ann@example.com'])
-    expect(await test.db.$count(tables.apiTokens)).toBe(0)
+    expect(await test.owner.$count(tables.apiTokens)).toBe(0)
 
     // Her audit entry stays, pointing at no one but keeping her name as the record of who did it.
     const own = (await listAudit(as(ann), { search: 'admin language' })).items[0]
@@ -693,7 +693,7 @@ describe('team service', () => {
       expect(principalOf(next)!.actor).toMatchObject({ role: 'editor' })
 
       // What a team role grants is read at every check: a grant taken away counts in the request in flight.
-      await test.db.insert(tables.teamRoles).values({ key: 'reader', name: 'Reader' })
+      await test.owner.insert(tables.teamRoles).values({ key: 'reader', name: 'Reader' })
       setCustomRoles([{ key: 'reader', grants: [{ action: 'media.read' }, { action: 'media.upload' }] }])
       await updateTeamMember(system(), eda.id, { customRole: 'reader' })
       const reader = await requestWith(made.raw)

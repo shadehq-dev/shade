@@ -1,7 +1,7 @@
-import { and, lt, not } from 'drizzle-orm'
+import { and, lt, sql } from 'drizzle-orm'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
-import { eventDeliveryUnfinished } from '../../../kernel/queue/queue.ts'
+import { eventsWithUnfinishedDelivery } from '../../../kernel/queue/queue.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { events } from './events.sql.ts'
 import { db, own } from './data.ts'
@@ -29,5 +29,10 @@ registerRetention({
   help: 'retention.kinds.eventsHelp',
   defaultDays: 7,
   minDays: 1,
-  purge: own(async (db, before) => (await db.delete(events).where(and(lt(events.at, before), not(eventDeliveryUnfinished(events.id)))).returning({ id: events.id })).length)
+  purge: own(async (db, before) => {
+    // The queue's rows are the kernel's: it says which events still wait for a delivery, read in the same transaction,
+    // and they go in as one array parameter, however many there are.
+    const waiting = await eventsWithUnfinishedDelivery({ db })
+    return (await db.delete(events).where(and(lt(events.at, before), sql`${events.id} <> all(${sql.param(waiting)}::uuid[])`)).returning({ id: events.id })).length
+  })
 })

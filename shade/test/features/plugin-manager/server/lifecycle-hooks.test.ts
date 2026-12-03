@@ -90,13 +90,13 @@ describe('the plugin lifecycle hooks', () => {
   })
 
   it('removes a package through the guarded switch-off: a guard blocks it, and otherwise onDisable runs', async () => {
-    await test.db.insert(tables.pluginPackages).values({ name: 'packed', version: '1.0.0', package: {}, signedBy: 'official' })
+    await test.owner.insert(tables.pluginPackages).values({ name: 'packed', version: '1.0.0', package: {}, signedBy: 'official' })
     await setPluginEnabled(admin(), 'packed', { enabled: true })
     await expect(removePluginPackage(admin(), 'packed')).rejects.toMatchObject({ code: 'CONFLICT' })
-    expect((await test.db.select().from(tables.pluginPackages)).map(row => row.name)).toContain('packed')
+    expect((await test.owner.select().from(tables.pluginPackages)).map(row => row.name)).toContain('packed')
     open = false
     await removePluginPackage(admin(), 'packed')
     expect(calls).toContain('packed disable')
-    expect((await test.db.select().from(tables.pluginPackages)).map(row => row.name)).not.toContain('packed')
+    expect((await test.owner.select().from(tables.pluginPackages)).map(row => row.name)).not.toContain('packed')
   })
 })

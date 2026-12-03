@@ -28,6 +28,9 @@ SHADE, admin pages from SHADE's own fields, nothing of a plugin on the site but 
      process, with its own tables, migrations, routes, schedules, admin screens, collections, site part and MCP tools,
      and can do anything that process can; its declaration bounds what core grants it (its `uses`, what it may do as
      itself, its hosts), not what its code can do, and the consent says plainly that it can read and change everything.
+     Its `ctx.db` runs as the plugin, and row-level security lets it reach only its own tables (and SHADE's data only
+     through the SDK's services); that catches a plugin's mistakes, not a hostile plugin, which could get around it
+     from inside the process ([0019](0019-kernel-modules-and-flavours.md) point 8.2.1, built 3 December 2026).
    - **Untrusted**: a sandbox package, run in `workerd` behind a gate (point 7), reaching only what its declaration lists
      and the admin approved. A sandbox package is always untrusted, whoever signed it.
    - A server package neither signed by a trusted key nor approved does not run: its Node code cannot be sandboxed.

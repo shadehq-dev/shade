@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from 'drizzle-orm'
+import { and, eq, gt, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { asPlugin, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -7,14 +7,15 @@ import type { AnyPlugin, ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { isUntrustedPlugin } from '../../../kernel/plugins/loader.ts'
 import { countOldSealed, resealRows, secretKeyId, type SealedCount, type Vault } from '../../../kernel/vault.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { countOldProviderSecrets, readCoreSettings, resealProviderSecrets, writeCoreSettings } from '../../../kernel/providers/index.ts'
+import { countOldProviderSecrets, readCoreSettings, resealProviderSecrets, sampleProviderSecrets, writeCoreSettings } from '../../../kernel/providers/index.ts'
 import { countOldTwoFactorSecrets, resealTwoFactorSecrets, type TeamAuthKeys } from '../../team/server/index.ts'
-import { countOldWebhookSecrets, resealWebhookSecrets } from '../../webhooks/server/index.ts'
+import { countOldWebhookSecrets, resealWebhookSecrets, sampleWebhookSecrets } from '../../webhooks/server/index.ts'
 import { countOldChannelSecrets, resealChannelSecrets } from '../../channels/server/index.ts'
 import type { SecretsRotationStatus } from '../shared/secrets-rotation.ts'
 import { countOldOAuthTokens, resealOAuthTokens } from './oauth.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Rotating APP_SECRET (decision 0007 point 12). The operator sets a new APP_SECRET with the old one in
@@ -40,6 +41,20 @@ const NOT_FINISHED = { keyId: null, at: null }
 
 /** How many rows at a time are sealed again, by default. */
 export const RESEAL_BATCH_SIZE = 100
+
+/**
+ * Up to `limit` rows of each of core's stores sealed with the vault (plugins' secret settings, providers' secrets,
+ * webhook signing secrets), their sealed values, each read by the store's owner: for the doctor's check that they open.
+ * Selects only. The team's two-factor secrets (Better Auth's encryption) and plugins' own tables are not sampled.
+ */
+export async function sampleSealedValues(ctx: DataContext, limit: number): Promise<string[]> {
+  const [pluginRows, providers, webhooks] = await Promise.all([
+    db(ctx).select({ sealed: pluginsTable.secrets }).from(pluginsTable).where(ne(pluginsTable.secrets, {})).limit(limit),
+    sampleProviderSecrets(db(ctx), limit),
+    sampleWebhookSecrets(ctx, limit)
+  ])
+  return [...pluginRows.flatMap(row => Object.values(row.sealed)), ...providers, ...webhooks]
+}
 
 /** Plugins' secret settings not sealed with the vault's current key. */
 async function countOldPluginSecrets(db: DbOrTx, vault: Vault): Promise<number> {

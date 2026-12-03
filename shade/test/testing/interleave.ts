@@ -38,8 +38,9 @@ export function beforeQuery<T extends object>(db: T, verb: Verb, table: object, 
     const original = handle as unknown as Record<string, (...args: unknown[]) => unknown>
     return Object.create(handle, {
       [verb]: {
-        value: (target: object, ...rest: unknown[]) => {
-          const query = original[verb]!.call(handle, target, ...rest) as object
+        // On the receiver, not `handle`: a module's handle made over this one (`db(ctx)`) runs it with its own scope.
+        value: function (this: object, target: object, ...rest: unknown[]) {
+          const query = original[verb]!.call(this, target, ...rest) as object
           if (done || target !== table) return query
           done = true
           return held(query, before)

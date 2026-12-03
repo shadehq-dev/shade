@@ -18,7 +18,7 @@ describe('the database client', () => {
 
   it('writes a Date and an object in a raw sql template (dependency upgrades U4)', async () => {
     const at = new Date('2026-11-13T01:02:03.456Z')
-    const [row] = await test.db.execute(sql`select ${at}::timestamptz = '2026-11-13T01:02:03.456Z'::timestamptz as same, date_trunc('day', ${at}::timestamptz at time zone 'UTC')::date::text as day, ${{ a: 1 }}::jsonb ->> 'a' as a`) as unknown as [{ same: boolean, day: string, a: string }]
+    const [row] = await test.owner.execute(sql`select ${at}::timestamptz = '2026-11-13T01:02:03.456Z'::timestamptz as same, date_trunc('day', ${at}::timestamptz at time zone 'UTC')::date::text as day, ${{ a: 1 }}::jsonb ->> 'a' as a`) as unknown as [{ same: boolean, day: string, a: string }]
     expect(row).toEqual({ same: true, day: '2026-11-13', a: '1' })
   })
 })

@@ -82,19 +82,19 @@ describe('account roles on plugins’ account routes (decision 0009)', () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
     loaded = await loadPlugins([probe!.plugin, reader, flat, forger], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
-    const rows = await test.db.execute<{ id: string, name: string }>(sql`insert into account_probe_places (name) values ('Zuid'), ('Noord') returning id, name`)
+    const rows = await test.owner.execute<{ id: string, name: string }>(sql`insert into account_probe_places (name) values ('Zuid'), ('Noord') returning id, name`)
     places = { a: rows.find(row => row.name === 'Zuid')!.id, b: rows.find(row => row.name === 'Noord')!.id }
-    await test.db.execute(sql`insert into account_probe_tasks (place_id, text) values (${places.a}, 'Zuid: sweep the floor'), (${places.b}, 'Noord: paint the gate')`)
+    await test.owner.execute(sql`insert into account_probe_tasks (place_id, text) values (${places.a}, 'Zuid: sweep the floor'), (${places.b}, 'Noord: paint the gate')`)
   })
   afterAll(async () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.accounts)
+    await test.owner.delete(tables.accounts)
     // Each case counts its rate limits afresh: the instance's Redis, in memory.
     redis = memoryRedis()
-    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
   })
 
   function app() {
@@ -107,7 +107,7 @@ describe('account roles on plugins’ account routes (decision 0009)', () => {
   /** Signs an account up, confirms the address and signs them in: their id and session cookie. */
   async function signedIn(api: ReturnType<typeof app>, email: string, ip: string): Promise<{ id: string, cookie: string }> {
     const { cookie } = await signUpAccount(api.request.bind(api), test.db, email, { 'origin': SITE, 'x-forwarded-for': ip })
-    const [row] = await test.db.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email))
+    const [row] = await test.owner.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email))
     return { id: row!.id, cookie }
   }
 
@@ -182,7 +182,7 @@ describe('account roles on plugins’ account routes (decision 0009)', () => {
     await giveAccountRole(admin(api), toAccountId(fan.id)!, { role: 'flat-roles:fan' })
     expect((await call(api, 'POST', '/flat-roles/give', fan.cookie, { account: { id: bob.id }, role: 'fan' })).status).toBe(403)
     expect((await call(api, 'POST', '/flat-roles/give', fan.cookie, { account: { id: bob.id }, role: 'account-probe:helper', scope: places.a })).status).toBe(403)
-    expect(await test.db.select().from(tables.accountRoles).where(eq(tables.accountRoles.accountId, bob.id))).toEqual([])
+    expect(await test.owner.select().from(tables.accountRoles).where(eq(tables.accountRoles.accountId, bob.id))).toEqual([])
   })
 
   it('gives roles only as the account who called the route: never from a public route, nor as a lead named in the body', async () => {
@@ -194,7 +194,7 @@ describe('account roles on plugins’ account routes (decision 0009)', () => {
     const change = { account: { id: cy.id }, role: 'crew' }
     expect((await call(api, 'POST', '/forger/public-give', '', { by: { id: lea.id }, change })).status).toBe(403)
     expect((await call(api, 'POST', '/forger/give', bob.cookie, { by: { id: lea.id }, change })).status).toBe(403)
-    expect(await test.db.select().from(tables.accountRoles).where(eq(tables.accountRoles.accountId, cy.id))).toEqual([])
+    expect(await test.owner.select().from(tables.accountRoles).where(eq(tables.accountRoles.accountId, cy.id))).toEqual([])
     // Lea herself, on her own request, may.
     expect(await (await call(api, 'POST', '/forger/give', lea.cookie, { change })).json()).toEqual({ changed: true })
   })

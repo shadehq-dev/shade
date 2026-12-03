@@ -25,8 +25,8 @@ describe('team groups (decision 0010 point 19)', () => {
     }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
-  const member = async (name: string) => (await test.db.insert(tables.teamMembers).values({ email: `${name.toLowerCase()}@example.test`, name, role: 'editor' }).returning())[0]!
-  const audit = async (action: string) => (await test.db.select().from(tables.auditLog)).filter(entry => entry.action === action)
+  const member = async (name: string) => (await test.owner.insert(tables.teamMembers).values({ email: `${name.toLowerCase()}@example.test`, name, role: 'editor' }).returning())[0]!
+  const audit = async (action: string) => (await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === action)
 
   it('lets admins make, rename, fill and delete groups, a member in several, each change audited', async () => {
     const [ann, bob] = [await member('Ann'), await member('Bob')]
@@ -74,7 +74,7 @@ describe('team groups (decision 0010 point 19)', () => {
   it('lets a member leave every group when they are deleted', async () => {
     const ann = await member('Ann')
     await createTeamGroup(admin(), { name: 'North', members: [ann.id] })
-    await test.db.delete(tables.teamMembers)
+    await test.owner.delete(tables.teamMembers)
     expect((await listTeamGroups(admin()))[0]!.members).toEqual([])
   })
 })

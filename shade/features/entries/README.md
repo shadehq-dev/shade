@@ -211,7 +211,9 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `shade/test/features/entries/server/publish-many.test.ts` (and the plugin's tests).
 - **Versions waiting to be published** (batch E4 point 2): `server/waiting.ts` keeps who waits for which versions, by
   plugin: trusted plugins say so with the manifest's `keptVersions` (`server/manifest.ts`,
-  experimental: `(db, collection, entryId?)` giving a select of one column of lowercase version ids). `keptVersionsQuery`
+  experimental: `{ tables, versions }`, `versions(db, collection, entryId?)` giving a select of one column of lowercase
+  version ids and `tables` the plugin's own tables it reads, which row-level security opens to content for select,
+  since the purge runs the query as content; `kernel/plugins/row-tables.ts`). `keptVersionsQuery`
   unions them for the versions' retention (`server/kept-data.ts`, inside its DELETE); `versionsAwaitingPublish(db, collection,
   id)` (SDK) lists them for one entry. Keeping a version only while it is the latest is the owner's
   (`lockLatestVersion`, SDK, experimental: the version read again `FOR SHARE`, against a save's `FOR UPDATE`; CONFLICT

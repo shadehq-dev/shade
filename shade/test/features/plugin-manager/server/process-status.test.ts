@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ProcessStatusChange } from '../../../../kernel/processes/supervisor.ts'
 import * as tables from '../../../../exports/tables-all.ts'
@@ -23,11 +24,13 @@ describe('process status (decision 0013 point 12)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.pluginProcessStatus)
-    await test.db.delete(tables.auditLog)
+    await test.owner.delete(tables.pluginProcessStatus)
+    await test.owner.delete(tables.auditLog)
   })
 
   const coordination = memoryCoordination()
+  // The plugins module's own handle, as its health round and schedule give these functions.
+  const plugins = () => scopedDb(test.db, { owner: 'plugins', tenant: MAIN_TENANT })
   const as = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => testContext(test.db, {
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
     messages: coordination.messages
@@ -69,7 +72,7 @@ describe('process status (decision 0013 point 12)', () => {
     await recordProcessStatus(test, change({ plugin: 'other', process: 'sync', mode: 'per-instance' }))
     expect((await listProcessStatus(as(), 'other')).map(row => row.process)).toEqual(['sync'])
     // Its measured health (decision 0013 point 19): a process in backoff or failed counts as unhealthy.
-    expect(await processHealthOf(test.db, 'readme-cards')).toEqual([
+    expect(await processHealthOf(plugins(), 'readme-cards')).toEqual([
       { process: 'presence', status: 'backoff', restarts: 1, healthy: false },
       { process: 'presence', status: 'stopped', restarts: 0, healthy: true }
     ])
@@ -100,11 +103,11 @@ describe('process status (decision 0013 point 12)', () => {
     const requests = await processRestartRequests(test)
     expect([...requests.keys()]).toEqual(['readme-cards:presence'])
     expect(requests.get('readme-cards:presence')).toBeGreaterThan(now - 60_000)
-    const rows = await test.db.select().from(tables.pluginProcessStatus)
+    const rows = await test.owner.select().from(tables.pluginProcessStatus)
     expect(rows.every(row => row.restartRequestedAt !== null)).toBe(true)
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(heard).toEqual(['process-restart'])
-    const [audit] = await test.db.select().from(tables.auditLog)
+    const [audit] = await test.owner.select().from(tables.auditLog)
     expect(audit).toMatchObject({ action: 'plugins.process-restart', targetType: 'plugin', targetId: 'readme-cards', meta: { process: 'presence', workers: 2 } })
     await unsubscribe()
   })
@@ -116,7 +119,7 @@ describe('process status (decision 0013 point 12)', () => {
     await recordProcessStatus(test, change({ holder: 'busy' }))
     // A process running for days changes nothing, but its worker touches its rows every minute.
     await touchProcessStatus(test, 'quiet', new Date(now))
-    expect(await purgeProcessStatus(test.db, new Date(now))).toBe(1)
+    expect(await purgeProcessStatus(plugins(), new Date(now))).toBe(1)
     expect((await listProcessStatus(as(), undefined, new Date(now))).map(row => row.holder).sort()).toEqual(['busy', 'quiet'])
     // A worker that stopped touching its rows shows as not seen.
     expect((await listProcessStatus(as(), undefined, new Date(now + 10 * 60_000))).every(row => !row.seen)).toBe(true)

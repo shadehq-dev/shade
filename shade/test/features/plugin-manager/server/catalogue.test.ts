@@ -108,16 +108,16 @@ describe('the plugin catalogue (decision 0011 point 10)', () => {
     await expect(pluginSetupCatalogue(as('editor'), config())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect((await pluginSetupCatalogue(as(), config()))?.packages).toHaveLength(4)
     // A plugin installed by hand: the instance is set up, nothing to ask.
-    await test.db.insert(pluginPackages).values({ name: 'pages', version: '1.0.0', package: {}, signedBy: 'official' })
+    await test.owner.insert(pluginPackages).values({ name: 'pages', version: '1.0.0', package: {}, signedBy: 'official' })
     expect(await pluginSetupCatalogue(as(), config())).toBeNull()
-    await test.db.delete(pluginPackages).where(eq(pluginPackages.name, 'pages'))
+    await test.owner.delete(pluginPackages).where(eq(pluginPackages.name, 'pages'))
 
     await finishPluginSetup(as(), { skipped: true })
     await finishPluginSetup(as(), { skipped: false })
     expect(await pluginSetupCatalogue(as(), config())).toBeNull()
-    expect(await test.db.select().from(pluginSetup)).toHaveLength(1)
+    expect(await test.owner.select().from(pluginSetup)).toHaveLength(1)
     // Recorded once, as it ended.
-    const entries = await test.db.select().from(auditLog).where(eq(auditLog.action, 'plugins.setup')).orderBy(desc(auditLog.createdAt))
+    const entries = await test.owner.select().from(auditLog).where(eq(auditLog.action, 'plugins.setup')).orderBy(desc(auditLog.createdAt))
     expect(entries.map(entry => entry.summary)).toEqual(['Skipped the first-run plugin step'])
     await expect(finishPluginSetup(as('editor'), { skipped: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })

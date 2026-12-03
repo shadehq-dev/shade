@@ -32,7 +32,7 @@ describe('provider settings storage', () => {
 
   it('seals a secret, replaces it with a string, removes it with null and keeps it when absent', async () => {
     expect(await write({ password: ' geheim123 ', apiKey: 'key-1' })).toEqual(['password', 'apiKey'])
-    const [row] = await test.db.select().from(providerSettings)
+    const [row] = await test.owner.select().from(providerSettings)
     expect(JSON.stringify(row)).not.toContain('geheim123')
     expect(await secrets()).toEqual({ password: 'geheim123', apiKey: 'key-1' })
     expect(await readProviderSettings(test.db, 'test-mail')).toEqual({ settings: { host: 'smtp.example.org' }, secrets: { password: true, apiKey: true } })
@@ -75,7 +75,7 @@ describe('provider settings storage', () => {
     await written
     const second = write({ apiKey: 'key-1' }, {})
     for (let tries = 0; ; tries++) {
-      const [row] = await test.db.execute<{ count: string }>(sql`select count(*)::text as count from pg_locks
+      const [row] = await test.owner.execute<{ count: string }>(sql`select count(*)::text as count from pg_locks
         join pg_stat_activity on pg_stat_activity.pid = pg_locks.pid where not granted and datname = current_database()`)
       if (Number(row!.count) >= 1) break
       if (tries > 200) throw new Error('The second save never waited')
@@ -92,7 +92,7 @@ describe('provider settings storage', () => {
     expect(await readCoreSettings(test.db, 'test-alerts', Rules, fallback)).toEqual(fallback)
     await test.db.transaction(tx => writeCoreSettings(tx, context(), 'test-alerts', { rules: { limits: false } }))
     expect(await readCoreSettings(test.db, 'test-alerts', Rules, fallback)).toEqual({ rules: { limits: false } })
-    await test.db.update(providerSettings).set({ settings: { rules: { limits: 'no' } } }).where(eq(providerSettings.name, 'test-alerts'))
+    await test.owner.update(providerSettings).set({ settings: { rules: { limits: 'no' } } }).where(eq(providerSettings.name, 'test-alerts'))
     expect(await readCoreSettings(test.db, 'test-alerts', Rules, fallback)).toEqual(fallback)
   })
 })

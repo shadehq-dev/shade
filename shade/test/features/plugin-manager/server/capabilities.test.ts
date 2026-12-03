@@ -49,7 +49,7 @@ describe('capability states (decision 0011)', () => {
   })
   beforeEach(async () => {
     setUntrustedPlugins([])
-    for (const table of [tables.untrustedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals]) await test.db.delete(table)
+    for (const table of [tables.untrustedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals]) await test.owner.delete(table)
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
   })
 
@@ -59,7 +59,7 @@ describe('capability states (decision 0011)', () => {
   /** As the runtime does after an install, with the plugins switched on: the bridge answers only a plugin that is on. */
   async function reload() {
     const rows = await listUntrustedPluginRows(test)
-    for (const row of rows) await test.db.insert(tables.plugins).values({ name: row.name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
+    for (const row of rows) await test.owner.insert(tables.plugins).values({ name: row.name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
     setUntrustedPlugins(rows.map(row => untrustedPluginOf(row, noSandbox)))
   }
 
@@ -77,7 +77,7 @@ describe('capability states (decision 0011)', () => {
       message: 'The readme-cards plugin does not have the email capability (not declared)'
     })
     // Counted for the plugin (decision 0011 point 18), never for an account.
-    const [counted] = await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'readme-cards'))
+    const [counted] = await test.owner.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'readme-cards'))
     expect(counted).toMatchObject({ count: 2, lastAction: 'capability.email' })
     // Its kv, which it declares, works.
     await sandboxCall(bridge(), 'readme-cards', 'kv.set', { key: 'stars', value: 12 })
@@ -126,7 +126,7 @@ describe('capability states (decision 0011)', () => {
     expect(await capabilityActive(test, 'readme-cards', 'content')).toBe(true)
     // Past the capability: a read model nobody serves is not there.
     await expect(sandboxCall(bridge(), 'readme-cards', 'content.read', { path: '/nobody/cards' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    const [audited] = await test.db.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'plugins.capability'), eq(tables.auditLog.targetId, 'readme-cards')))
+    const [audited] = await test.owner.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'plugins.capability'), eq(tables.auditLog.targetId, 'readme-cards')))
     expect(audited).toMatchObject({ targetId: 'readme-cards', summary: 'Switched on the content capability of the readme-cards plugin', meta: { capability: 'content', on: true } })
     // The same version again asks nothing, and keeps it on; an update that widens it asks again.
     expect(await checkSandboxPackage(as(), { ...file, version: '1.0.1' })).toMatchObject({ asksForMore: false, consent: { capabilities: expect.arrayContaining([expect.objectContaining({ name: 'content', on: true, asksAgain: false })]) } })
@@ -175,7 +175,7 @@ describe('capability states (decision 0011)', () => {
     const mailer = definePlugin({ name: 'mailer', version: '1.0.0', description: 'Sends email', capabilities: { email: {} } })
     await loadPlugins([mailer], { db: test.db, migrate: false, pluginsDir: '.' })
     // Its update, installed and waiting for a restart, declares http instead of email.
-    await test.db.insert(tables.pluginPackages).values({ name: 'mailer', version: '2.0.0', package: { capabilities: { http: { need: 'required', params: {}, lines: ['GET /hello (public)'] } } }, signedBy: 'rg-digital' })
+    await test.owner.insert(tables.pluginPackages).values({ name: 'mailer', version: '2.0.0', package: { capabilities: { http: { need: 'required', params: {}, lines: ['GET /hello (public)'] } } }, signedBy: 'rg-digital' })
     try {
       const running = forPlugin(as(), 'mailer')
       await expect(requireCapability(running, 'email')).resolves.not.toBeUndefined()
@@ -183,7 +183,7 @@ describe('capability states (decision 0011)', () => {
       // The Plugins page and its switches show the version that was agreed to last: the one waiting.
       expect((await capabilityStates(as(), 'mailer')).capabilities.map(item => item.name)).toEqual(['http'])
     } finally {
-      await test.db.delete(tables.pluginPackages)
+      await test.owner.delete(tables.pluginPackages)
       await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
     }
   })

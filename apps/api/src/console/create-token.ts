@@ -23,10 +23,8 @@ import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { eq } from 'drizzle-orm'
-import { configureLog, createApiToken, isShadeError, type ServiceContext } from '@shadestack/core/services'
+import { configureLog, createApiToken, isShadeError, teamMemberByEmail, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
-import { teamMembers } from '@shadestack/core/tables'
 import { CreateApiTokenInput, type Actor } from '@shadestack/core/schema'
 import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
@@ -176,10 +174,7 @@ export async function runCreateToken(argv: string[], deps: CreateTokenDeps): Pro
 export function databaseDeps(db: ServiceContext['db'], plugins: CreateTokenDeps['plugins'], print: Pick<CreateTokenDeps, 'out' | 'err'> = { out: line => console.log(line), err: line => console.error(line) }): CreateTokenDeps {
   return {
     plugins,
-    member: async (email) => {
-      const [row] = await db.select().from(teamMembers).where(eq(teamMembers.email, email))
-      return row ? { id: row.id, email: row.email, name: row.name, role: row.role, customRole: row.customRole } : null
-    },
+    member: email => teamMemberByEmail({ db }, email),
     create: async (actor, input) => {
       const { raw, token } = await createApiToken(consoleContext(db, 'create-token', actor), input)
       return { id: token.id, raw, prefix: token.prefix }

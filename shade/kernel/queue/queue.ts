@@ -1,6 +1,6 @@
 import { openBreakerIn } from '../breaker.ts'
 import { createRegistry } from '../registry.ts'
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { closeStep, openStep, type ServiceContext } from '../context.ts'
 import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../log-context.ts'
 import { currentTraceParent, span } from '../trace.ts'
@@ -463,11 +463,14 @@ export async function failedJobsByQueue(db: DbOrTx, since: Date): Promise<{ queu
 }
 
 /**
- * Whether the event whose id is `eventId` (a column of the caller's query) still has a delivery waiting or running
- * (decision 0014 point 4): the events' retention keeps such an event until it is delivered or given up.
+ * The ids of the events that still have a delivery waiting or running (decision 0014 point 4), read as the kernel,
+ * whose table the queue's rows are: the events' retention keeps such an event until it is delivered or given up, and
+ * the rebuild waits for them. Few at any time: a delivery's row is finished once it ran or was given up.
  */
-export function eventDeliveryUnfinished(eventId: SQLWrapper): SQL {
-  return sql`exists (select 1 from ${queueOutbox} where ${queueOutbox.eventId} = ${eventId} and ${queueOutbox.finishedAt} is null)`
+export async function eventsWithUnfinishedDelivery(ctx: { db: DbOrTx }): Promise<string[]> {
+  const rows = await kernelData.db(ctx).selectDistinct({ eventId: queueOutbox.eventId }).from(queueOutbox)
+    .where(and(isNotNull(queueOutbox.eventId), isNull(queueOutbox.finishedAt)))
+  return rows.map(row => row.eventId!)
 }
 
 /** One delivery of an event to a subscriber, as its job's row records it (decision 0014 point 4). */

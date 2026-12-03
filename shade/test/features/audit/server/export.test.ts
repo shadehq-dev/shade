@@ -81,8 +81,8 @@ describe('reading the log for an export (decision 0018 point 12)', () => {
       via: 'admin' as const,
       createdAt: sql`'2026-11-10T00:00:00Z'::timestamptz + ${Math.floor(index / 3)} * interval '1 microsecond'`
     }))
-    for (let at = 0; at < rows.length; at += 400) await test.db.insert(auditLog).values(rows.slice(at, at + 400))
-    await test.db.insert(auditLog).values({ action: 'settings.update', targetType: 'user', summary: 'The day after', via: 'admin', createdAt: new Date('2026-11-11T00:00:00Z') })
+    for (let at = 0; at < rows.length; at += 400) await test.owner.insert(auditLog).values(rows.slice(at, at + 400))
+    await test.owner.insert(auditLog).values({ action: 'settings.update', targetType: 'user', summary: 'The day after', via: 'admin', createdAt: new Date('2026-11-11T00:00:00Z') })
 
     const pages: number[] = []
     const ndjson = await text(writeAuditExport(test, { from: '2026-11-10', to: '2026-11-10' }, 'ndjson', entries => pages.push(entries)))
@@ -90,7 +90,7 @@ describe('reading the log for an export (decision 0018 point 12)', () => {
     expect(pages).toEqual([AUDIT_EXPORT_PAGE, AUDIT_EXPORT_PAGE, 3])
     expect(lines).toHaveLength(count)
     expect(new Set(lines.map(line => line.id)).size).toBe(count)
-    const order = await test.db.select({ id: auditLog.id }).from(auditLog).where(sql`${auditLog.createdAt} < '2026-11-11'`).orderBy(asc(auditLog.createdAt), asc(auditLog.id))
+    const order = await test.owner.select({ id: auditLog.id }).from(auditLog).where(sql`${auditLog.createdAt} < '2026-11-11'`).orderBy(asc(auditLog.createdAt), asc(auditLog.id))
     expect(lines.map(line => line.id)).toEqual(order.map(row => row.id))
 
     const csv = await text(writeAuditExport(test, { from: '2026-11-10', to: '2026-11-11', action: 'team.login' }, 'csv'))

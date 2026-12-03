@@ -75,7 +75,7 @@ describe('bulk mail rules', () => {
     subject: 'Please confirm', text: 'Confirm here: {confirmUrl}\n'
   }, now)
   const confirmTokenOf = (message: { text: string }) => new URL(/https:\S+/.exec(message.text)![0]).searchParams.get('token')!
-  const rowOf = async (address: string, list = 'launch', plugin = 'news') => (await test.db.select(withAddress).from(subs)
+  const rowOf = async (address: string, list = 'launch', plugin = 'news') => (await test.owner.select(withAddress).from(subs)
     .where(and(eq(subs.plugin, plugin), eq(subs.list, list), eq(contactEmail(subs.contactId), address))))[0]!
   const bulk = (to: string, list = 'launch', ctx = news()) => sendBulkEmail(ctx, { list, to, subject: 'Launch day', text: 'We are live.', language: 'en', unsubscribeUrl: URLS.unsubscribeUrl })
   /** A subscriber who went through the whole double opt-in. */
@@ -95,7 +95,7 @@ describe('bulk mail rules', () => {
     const pending = await rowOf('ann@example.org')
     expect(pending).toMatchObject({ status: 'pending', consentText: CONSENT, source: '/newsletter', confirmedAt: null })
     // The list keeps the person's contact (decision 0002 point 21.1), unconfirmed until they follow the link.
-    const [contact] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.id, pending.contactId))
+    const [contact] = await test.owner.select().from(tables.contacts).where(eq(tables.contacts.id, pending.contactId))
     expect(contact).toMatchObject({ email: 'ann@example.org', confirmedAt: null })
     expect(pending.requestedAt.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1000)
     // The token is only in the mail: the database keeps its hash.
@@ -108,7 +108,7 @@ describe('bulk mail rules', () => {
     expect(await confirmBulkSubscription(news(), { token: confirmTokenOf(sent[0]!) })).toEqual({ list: 'launch', address: 'ann@example.org', contactId: pending.contactId })
     const confirmed = await rowOf('ann@example.org')
     // Following the link proved the address: the contact is confirmed too (decision 0002 point 24).
-    const [proved] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.id, pending.contactId))
+    const [proved] = await test.owner.select().from(tables.contacts).where(eq(tables.contacts.id, pending.contactId))
     expect(proved!.confirmedAt).toBeInstanceOf(Date)
     expect(confirmed).toMatchObject({ status: 'confirmed', consentText: CONSENT })
     expect(confirmed.confirmedAt).toBeInstanceOf(Date)
@@ -144,7 +144,7 @@ describe('bulk mail rules', () => {
     expect(sent[0]!.to).toEqual(['ann@example.org'])
     expect(sent[0]!.headers).toEqual({ 'List-Unsubscribe': `<${link}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click', 'Precedence': 'bulk' })
     expect(sent[0]!.text).toBe(`We are live.\n\n--\nYou receive this email because you subscribed. Unsubscribe: ${link}`)
-    expect(await test.db.select({ kind: tables.emailLog.kind, source: tables.emailLog.source, status: tables.emailLog.status }).from(tables.emailLog))
+    expect(await test.owner.select({ kind: tables.emailLog.kind, source: tables.emailLog.source, status: tables.emailLog.status }).from(tables.emailLog))
       .toEqual([{ kind: 'transactional', source: 'news', status: 'sent' }, { kind: 'bulk', source: 'news', status: 'sent' }])
     // Left out, the footer is in the site's default language (Dutch in these tests); or Dutch on request.
     await sendBulkEmail(news(), { list: 'launch', to: 'ann@example.org', subject: 'Lancering', text: 'We zijn live.', unsubscribeUrl: URLS.unsubscribeUrl })
@@ -186,8 +186,8 @@ describe('bulk mail rules', () => {
     await subscribe('ann@example.org')
     await subscribe('ann@example.org', 'offers')
     await subscribe('bob@example.org')
-    await recordSuppression(test.db, { kind: 'hard', address: 'ann@example.org', source: 'smtp' })
-    await recordSuppression(test.db, { kind: 'complaint', address: 'bob@example.org', source: 'brevo' })
+    await recordSuppression(test.owner, { kind: 'hard', address: 'ann@example.org', source: 'smtp' })
+    await recordSuppression(test.owner, { kind: 'complaint', address: 'bob@example.org', source: 'brevo' })
     expect(await rowOf('ann@example.org')).toMatchObject({ status: 'bounced', endedBy: 'bounce' })
     expect((await rowOf('ann@example.org', 'offers')).status).toBe('bounced')
     expect(await rowOf('bob@example.org')).toMatchObject({ status: 'complained', endedBy: 'complaint' })
@@ -201,7 +201,7 @@ describe('bulk mail rules', () => {
 
   it('does not send to a confirmed address an admin blocked meanwhile', async () => {
     await subscribe('ann@example.org')
-    await test.db.insert(tables.emailSuppressions).values({ address: 'ann@example.org', reason: 'manual', source: 'admin' })
+    await test.owner.insert(tables.emailSuppressions).values({ address: 'ann@example.org', reason: 'manual', source: 'admin' })
     expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'suppressed' })
     expect(sent).toEqual([])
   })
@@ -225,7 +225,7 @@ describe('bulk mail rules', () => {
     expect(await signUp('victim@example.org', 'launch', news(), new Date(start.getTime() + CONFIRM_COOLDOWN_MS + 1000))).toEqual({ status: 'sent' })
 
     const fill = await findOrAddContacts(test, Array.from({ length: CONFIRMS_PER_HOUR }, (_, i) => `fill${i}@example.org`))
-    await test.db.insert(subs).values(Array.from({ length: CONFIRMS_PER_HOUR }, (_, i) => ({
+    await test.owner.insert(subs).values(Array.from({ length: CONFIRMS_PER_HOUR }, (_, i) => ({
       plugin: 'news', list: 'launch', contactId: fill.get(`fill${i}@example.org`)!, status: 'pending', consentText: CONSENT, unsubscribeToken: `fill-token-${i}`, confirmSentAt: new Date(start.getTime() + CONFIRM_COOLDOWN_MS)
     })))
     sent = []
@@ -248,7 +248,7 @@ describe('bulk mail rules', () => {
 
   it('has its own cap per plugin, which another plugin\'s mail and transactional mail never feel', async () => {
     await subscribe('ann@example.org')
-    await test.db.insert(tables.emailLog).values(Array.from({ length: BULK_PER_DAY }, () => ({ to: ['x@example.org'], subject: 'Old', source: 'news', status: 'sent', kind: 'bulk' })))
+    await test.owner.insert(tables.emailLog).values(Array.from({ length: BULK_PER_DAY }, () => ({ to: ['x@example.org'], subject: 'Old', source: 'news', status: 'sent', kind: 'bulk' })))
     expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'limited' })
     expect((await sendEmail(news(), { to: ['ann@example.org'], subject: 'Your order', text: 'Thanks' })).sent).toEqual(['ann@example.org'])
   })
@@ -257,13 +257,13 @@ describe('bulk mail rules', () => {
     await subscribe('ann@example.org')
     failWith = 'Connection refused'
     expect(await bulk('ann@example.org')).toEqual({ sent: true })
-    expect(await test.db.select({ status: tables.emailLog.status, kind: tables.emailLog.kind }).from(tables.emailLog).where(eq(tables.emailLog.status, 'retrying'))).toEqual([{ status: 'retrying', kind: 'bulk' }])
+    expect(await test.owner.select({ status: tables.emailLog.status, kind: tables.emailLog.kind }).from(tables.emailLog).where(eq(tables.emailLog.status, 'retrying'))).toEqual([{ status: 'retrying', kind: 'bulk' }])
     await unsubscribeBulk(news(), { token: (await rowOf('ann@example.org')).unsubscribeToken })
     failWith = null
     sent = []
     await runQueuedJobs(base(), 1)
     expect(sent).toEqual([])
-    expect(await test.db.select({ status: tables.emailLog.status }).from(tables.emailLog).where(eq(tables.emailLog.kind, 'bulk'))).toEqual([{ status: 'suppressed' }])
+    expect(await test.owner.select({ status: tables.emailLog.status }).from(tables.emailLog).where(eq(tables.emailLog.kind, 'bulk'))).toEqual([{ status: 'suppressed' }])
   })
 
   it('keeps the headers on a retry for someone still subscribed', async () => {
@@ -303,7 +303,7 @@ describe('bulk mail rules', () => {
     const ann = [(await contactIdOf(test, 'ann@example.org'))!]
     expect(JSON.stringify(await source.find(base(), 'ann@example.org', [], ann))).toContain(CONSENT)
     expect(await source.erase!(base(), 'ann@example.org', [], ann)).toBe(1)
-    expect(await test.db.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), 'ann@example.org'))).toEqual([])
-    expect(await test.db.select(withAddress).from(subs)).toHaveLength(1)
+    expect(await test.owner.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), 'ann@example.org'))).toEqual([])
+    expect(await test.owner.select(withAddress).from(subs)).toHaveLength(1)
   })
 })

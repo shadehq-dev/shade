@@ -68,7 +68,7 @@ describe('the Lists screen', () => {
   async function leave(address: string) {
     await signUp(address)
     await confirmLast()
-    const [row] = await test.db.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), address))
+    const [row] = await test.owner.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), address))
     await unsubscribeBulk(news(), { token: row!.unsubscribeToken })
   }
 
@@ -79,8 +79,8 @@ describe('the Lists screen', () => {
     }
     await leave('dirk@example.org')
     await signUp('eva@example.org')
-    await recordSuppression(test.db, { kind: 'manual', address: 'bob@example.org', source: 'admin' })
-    await recordSuppression(test.db, { kind: 'hard', address: 'cleo@example.org', source: 'smtp' })
+    await recordSuppression(test.owner, { kind: 'manual', address: 'bob@example.org', source: 'admin' })
+    await recordSuppression(test.owner, { kind: 'hard', address: 'cleo@example.org', source: 'smtp' })
     await signUp('ann@example.org', asPlugin(base(), 'other'))
     expect(await bulk('ann@example.org')).toEqual({ sent: true })
     await erasePersonalData(base(), { email: 'dirk@example.org' })
@@ -114,7 +114,7 @@ describe('the Lists screen', () => {
       await confirmLast(asPlugin(base(), 'other'))
     }
     const now = new Date('2026-12-02T12:00:00Z')
-    await test.db.insert(tables.emailSuppressions).values([
+    await test.owner.insert(tables.emailSuppressions).values([
       { address: 'bob@example.org', reason: 'soft', source: 'smtp', softCount: 3, until: new Date('2026-12-05T12:00:00Z') },
       { address: 'cleo@example.org', reason: 'soft', source: 'smtp', softCount: 3, until: new Date('2026-12-01T12:00:00Z') },
       { address: 'dina@example.org', reason: 'complaint', source: 'smtp' },

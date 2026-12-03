@@ -34,6 +34,7 @@ describe('backups (decision 0007 point 9)', () => {
   function options(target: BackupTarget, over: Partial<BackupOptions> = {}): BackupOptions {
     return {
       db: test.db,
+      reader: test.owner,
       target,
       key,
       keep: { daily: 7, weekly: 4, monthly: 6 },
@@ -53,7 +54,7 @@ describe('backups (decision 0007 point 9)', () => {
 
   it('stores the dump and the media tar encrypted, then a manifest that says what is in them', async () => {
     const { objects, target } = fakeTarget()
-    await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
+    await test.owner.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
     const now = new Date('2026-11-11T03:00:00Z')
     const manifest = await runBackup(context(), options(target, { now: () => now, media: () => chunks('tar ', 'of uploads') }))
 
@@ -75,9 +76,9 @@ describe('backups (decision 0007 point 9)', () => {
     expect((await readEncrypted(objects.get(`${manifest.id}/database.dump.enc`)!)).toString()).toBe('PGDMP the whole database')
     expect((await readEncrypted(objects.get(`${manifest.id}/media.tar.enc`)!)).toString()).toBe('tar of uploads')
 
-    const [run] = await test.db.select().from(tables.backupRuns)
+    const [run] = await test.owner.select().from(tables.backupRuns)
     expect(run).toMatchObject({ kind: 'backup', outcome: 'ok', backupId: manifest.id, bytes: manifest.parts.reduce((total, part) => total + part.bytes, 0) })
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'backups.run'))
+    const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'backups.run'))
     expect(entry).toMatchObject({ targetId: manifest.id, summary: `Took backup ${manifest.id}` })
   })
 
@@ -89,7 +90,7 @@ describe('backups (decision 0007 point 9)', () => {
         expect(snapshot).toMatch(/^[0-9A-F-]+$/)
         return (async function* () {
           // Another connection writes after the snapshot was exported, as the instance does while a dump runs...
-          await test.db.insert(tables.teamMembers).values({ email: 'late@example.org', name: 'Late', role: 'editor' })
+          await test.owner.insert(tables.teamMembers).values({ email: 'late@example.org', name: 'Late', role: 'editor' })
           // ...and what joins the snapshot (as `pg_dump --snapshot` does) does not see it.
           seenByDump = await test.db.transaction(async (tx) => {
             await tx.execute(sql.raw(`set transaction snapshot '${snapshot}'`))
@@ -102,7 +103,7 @@ describe('backups (decision 0007 point 9)', () => {
     }))
     expect(manifest.tables.team_members).toBe(0)
     expect(seenByDump).toBe(0)
-    expect((await test.db.select().from(tables.teamMembers))).toHaveLength(1)
+    expect((await test.owner.select().from(tables.teamMembers))).toHaveLength(1)
   })
 
   it('stores nothing as good when the dump fails, records why without secrets, and says so in the status and the alert', async () => {
@@ -118,7 +119,7 @@ describe('backups (decision 0007 point 9)', () => {
     await expect(runBackup(context(), failing)).rejects.toThrow('pg_dump failed')
     // The unfinished folder has no manifest, so nothing restores from it.
     expect([...objects.keys()].some(name => name.endsWith('manifest.json.enc'))).toBe(false)
-    const [run] = await test.db.select().from(tables.backupRuns)
+    const [run] = await test.owner.select().from(tables.backupRuns)
     expect(run).toMatchObject({ outcome: 'failed' })
     expect(run!.error).toContain('pg_dump failed')
     expect(run!.error).not.toContain('hunter2')
@@ -133,7 +134,7 @@ describe('backups (decision 0007 point 9)', () => {
     const since = new Date('2026-11-11T02:00:00Z')
     expect(await checkBackups(context(), since, new Date('2026-11-12T04:00:00Z'))).toBe(false)
     expect(await checkBackups(context(), since, new Date('2026-11-12T05:30:00Z'))).toBe(true)
-    const [alert] = await test.db.select().from(tables.securityAlerts).where(eq(tables.securityAlerts.rule, 'backups'))
+    const [alert] = await test.owner.select().from(tables.securityAlerts).where(eq(tables.securityAlerts.rule, 'backups'))
     expect(alert!.items[0]).toBe('No backup has succeeded yet, 26 hours after backups were switched on.')
     expect(alert!.items[1]).toContain('The last attempt failed: pg_dump failed')
     // Throttled: the next check within the hour only counts.
@@ -144,11 +145,11 @@ describe('backups (decision 0007 point 9)', () => {
     const { target } = fakeTarget()
     const since = new Date('2026-11-01T00:00:00Z')
     const first = await runBackup(context(), options(target, { now: () => new Date('2026-11-11T03:00:00Z') }))
-    await test.db.update(tables.backupRuns).set({ finishedAt: new Date('2026-11-11T03:05:00Z') })
+    await test.owner.update(tables.backupRuns).set({ finishedAt: new Date('2026-11-11T03:05:00Z') })
     expect(first.id).toBe('backup-20261111T030000Z')
     expect(await checkBackups(context(), since, new Date('2026-11-12T05:00:00Z'))).toBe(false)
     expect(await checkBackups(context(), since, new Date('2026-11-12T05:10:00Z'))).toBe(true)
-    const [alert] = await test.db.select().from(tables.securityAlerts).where(eq(tables.securityAlerts.rule, 'backups'))
+    const [alert] = await test.owner.select().from(tables.securityAlerts).where(eq(tables.securityAlerts.rule, 'backups'))
     expect(alert!.items).toEqual(['No backup succeeded in the last 26 hours.'])
     expect((await getBackupStatus(context(), true)).lastGoodBackupAt).toBe('2026-11-11T03:05:00.000Z')
   })
@@ -156,9 +157,9 @@ describe('backups (decision 0007 point 9)', () => {
   it('refuses without the right to change settings, and marks a run cut off a day ago as failed', async () => {
     const { target } = fakeTarget()
     await expect(runBackup(context({ id: 'x', role: 'editor', name: 'Ed' }), options(target))).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await test.db.insert(tables.backupRuns).values({ kind: 'backup', startedAt: new Date('2026-11-09T03:00:00Z'), backupId: 'backup-20261109T030000Z' })
+    await test.owner.insert(tables.backupRuns).values({ kind: 'backup', startedAt: new Date('2026-11-09T03:00:00Z'), backupId: 'backup-20261109T030000Z' })
     await runBackup(context(), options(target, { now: () => new Date('2026-11-11T03:00:00Z') }))
-    const runs = await test.db.select().from(tables.backupRuns).orderBy(tables.backupRuns.startedAt)
+    const runs = await test.owner.select().from(tables.backupRuns).orderBy(tables.backupRuns.startedAt)
     expect(runs.map(run => run.outcome)).toEqual(['failed', 'ok'])
     expect(runs[0]!.error).toBe('The run was cut off before it ended')
   })
@@ -201,7 +202,7 @@ describe('backups (decision 0007 point 9)', () => {
   })
 
   it('with S3 media records the keys the media table points at as a part of its own, encrypted and hashed, and none with local media', async () => {
-    await test.db.insert(tables.media).values([
+    await test.owner.insert(tables.media).values([
       { filename: 'a.png', storageKey: 'media/2026/11/a.png', mime: 'image/png', size: 1, width: 1, height: 1, variants: [{ width: 1, height: 1, format: 'webp', storageKey: 'media/2026/11/a-1.webp', size: 1 }] },
       { filename: 'b.png', storageKey: 'media/2026/11/b.png', mime: 'image/png', size: 1, width: 1, height: 1 }
     ])

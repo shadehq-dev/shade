@@ -46,7 +46,7 @@ describe('notify method choices (decision 0002 point 9.6)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.notificationMethodChoices, tables.accounts]) await test.db.delete(table)
+    for (const table of [tables.notificationMethodChoices, tables.accounts]) await test.owner.delete(table)
     ann = (await insertAccounts(test.db, [{ email: 'ann@example.org', name: 'Ann' }]))[0]!.id
     bob = (await insertAccounts(test.db, [{ email: 'bob@example.org', name: 'Bob' }]))[0]!.id
   })
@@ -55,7 +55,7 @@ describe('notify method choices (decision 0002 point 9.6)', () => {
   const ctx = (actor: Actor | null = null) => ({ db: test.db, actor, via: actor ? 'admin' : 'api' }) as ServiceContext
   /** The plugin's account route, for the signed-in `account`. */
   const routeOf = (plugin: string, account: string) => accountRouteContext(asPlugin(ctx(), plugin), { id: account })
-  const choices = async () => (await test.db.select().from(tables.notificationMethodChoices)).map(row => [row.accountId, row.method]).sort()
+  const choices = async () => (await test.owner.select().from(tables.notificationMethodChoices)).map(row => [row.accountId, row.method]).sort()
 
   it('offers the plugin\'s methods, email chosen while the person chose nothing, and keeps their own choice', async () => {
     expect(await notifyChoices(routeOf('clinic', ann), { id: ann })).toEqual([

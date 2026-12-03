@@ -36,7 +36,7 @@ describe('usage limits', () => {
 
   const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, { actor })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
-  const snapshot = (limit: string, used: number, takenAt = new Date()) => test.db.insert(limitUsage).values({ limit, period: '', used, takenAt })
+  const snapshot = (limit: string, used: number, takenAt = new Date()) => test.owner.insert(limitUsage).values({ limit, period: '', used, takenAt })
 
   it('refuses nothing without a limit', async () => {
     await snapshot('entries', 1_000_000)
@@ -72,7 +72,7 @@ describe('usage limits', () => {
     await snapshot('entries', 10, new Date(now.getTime() - 9 * 60_000))
     await expect(assertRoom(test, 'entries', 1, now)).rejects.toMatchObject({ key: 'limits.errors.entries' })
     // Eleven minutes old: not trusted. Counted live, nothing is there (and the Usage card says it is a live count).
-    await test.db.update(limitUsage).set({ takenAt: new Date(now.getTime() - 11 * 60_000) }).where(eq(limitUsage.limit, 'entries'))
+    await test.owner.update(limitUsage).set({ takenAt: new Date(now.getTime() - 11 * 60_000) }).where(eq(limitUsage.limit, 'entries'))
     await expect(assertRoom(test, 'entries', 1, now)).resolves.toBeUndefined()
     expect((await getUsage(admin(), now)).limits.find(row => row.limit === 'entries')).toMatchObject({ used: 0, takenAt: null, level: 0 })
   })
@@ -114,7 +114,7 @@ describe('usage limits', () => {
     await takeUsageSnapshot(test, counters, now)
     // An hour from two months ago is pruned; the alert marks are kept.
     const old = new Date('2026-09-01T10:00:00Z')
-    await test.db.insert(limitUsage).values([
+    await test.owner.insert(limitUsage).values([
       { limit: 'api-requests', period: '2026-09-01T10', used: 40, takenAt: old },
       { limit: 'api-requests', period: 'alert', used: 40, takenAt: old, alerted: '2026-09-01:80' }
     ])
@@ -126,7 +126,7 @@ describe('usage limits', () => {
     expect(of('database').used).toBeGreaterThan(0)
     expect(of('entries').used).toBe(0)
     expect(usage.takenAt).toBe(now.toISOString())
-    const rows = await test.db.select().from(limitUsage).where(eq(limitUsage.limit, 'api-requests'))
+    const rows = await test.owner.select().from(limitUsage).where(eq(limitUsage.limit, 'api-requests'))
     expect(rows.map(row => row.period).sort()).toEqual(['2026-11-11T13', '2026-11-11T14', 'alert'])
   })
 
@@ -148,14 +148,14 @@ describe('usage limits', () => {
     const day = new Date('2026-11-11T09:00:00Z')
     expect(await limitsToAlert(test, day)).toEqual([{ limit: 'entries', level: 80 }])
     expect(await limitsToAlert(test, new Date('2026-11-11T10:00:00Z'))).toEqual([])
-    await test.db.update(limitUsage).set({ used: 10 }).where(and(eq(limitUsage.limit, 'entries'), eq(limitUsage.period, '')))
+    await test.owner.update(limitUsage).set({ used: 10 }).where(and(eq(limitUsage.limit, 'entries'), eq(limitUsage.period, '')))
     expect(await limitsToAlert(test, new Date('2026-11-11T11:00:00Z'))).toEqual([{ limit: 'entries', level: 100 }])
     expect(await limitsToAlert(test, new Date('2026-11-12T08:00:00Z'))).toEqual([{ limit: 'entries', level: 100 }])
   })
 
   it('alerts a limit moving between 80% and 100% once per level that day, not on every round', async () => {
     setLimits({ entries: 10 })
-    const used = (value: number) => test.db.update(limitUsage).set({ used: value }).where(and(eq(limitUsage.limit, 'entries'), eq(limitUsage.period, '')))
+    const used = (value: number) => test.owner.update(limitUsage).set({ used: value }).where(and(eq(limitUsage.limit, 'entries'), eq(limitUsage.period, '')))
     await snapshot('entries', 10)
     expect(await limitsToAlert(test, new Date('2026-11-11T09:00:00Z'))).toEqual([{ limit: 'entries', level: 100 }])
     // Some room made (80%), then full again: nothing more today, neither 80% after 100% nor 100% again.
@@ -178,12 +178,12 @@ describe('usage limits', () => {
   it('keeps the hours of API requests for 62 days, and prunes older ones', async () => {
     const now = new Date('2026-11-11T14:30:00Z')
     const daysAgo = (days: number, minutes = 0) => new Date(now.getTime() - days * 24 * 60 * 60_000 + minutes * 60_000)
-    await test.db.insert(limitUsage).values([
+    await test.owner.insert(limitUsage).values([
       { limit: 'api-requests', period: '2026-09-10T14', used: 1, takenAt: daysAgo(62, 1) },
       { limit: 'api-requests', period: '2026-09-10T13', used: 1, takenAt: daysAgo(62, -1) }
     ])
     await takeUsageSnapshot(test, undefined, now)
-    const rows = await test.db.select({ period: limitUsage.period }).from(limitUsage).where(eq(limitUsage.limit, 'api-requests'))
+    const rows = await test.owner.select({ period: limitUsage.period }).from(limitUsage).where(eq(limitUsage.limit, 'api-requests'))
     expect(rows).toEqual([{ period: '2026-09-10T14' }])
   })
 })

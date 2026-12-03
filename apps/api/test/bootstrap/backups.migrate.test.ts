@@ -58,7 +58,7 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
   /** A plugin's history holding one migration, so the plugin is not a new install. */
   const pluginRan = async (table: string) => {
     await test.owner.execute(sql.raw(`create table drizzle.${table} (id serial primary key, hash text not null, created_at bigint)`))
-    await test.db.execute(sql.raw(`insert into drizzle.${table} (hash, created_at) values ('a', 1700000000000)`))
+    await test.owner.execute(sql.raw(`insert into drizzle.${table} (hash, created_at) values ('a', 1700000000000)`))
   }
   /** The database one migration behind the image: it holds core's migrations, not the image's next one. */
   const oneBehind = () => readJournal(MIGRATIONS)
@@ -72,8 +72,8 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
     expect(folders).toHaveLength(1)
     expect(folders[0]).toMatch(new RegExp(`^backup-\\d{8}T\\d{6}Z-from-${stamp}$`))
     expect(bucket.objects.has(`${folders[0]}/manifest.json.enc`)).toBe(true)
-    expect(await test.db.select().from(backupRuns)).toEqual([])
-    expect(await test.db.select().from(auditLog).where(sql`action = 'backups.run'`)).toEqual([])
+    expect(await test.owner.select().from(backupRuns)).toEqual([])
+    expect(await test.owner.select().from(auditLog).where(sql`action = 'backups.run'`)).toEqual([])
   })
 
   it('takes none when nothing is pending, when the database is new, or when the operator switched it off', async () => {
@@ -87,7 +87,7 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
     expect(off.bucket.objects.size).toBe(0)
 
     // A database that never migrated has nothing in it to keep.
-    await test.db.execute(sql`delete from drizzle.__drizzle_migrations`)
+    await test.owner.execute(sql`delete from drizzle.__drizzle_migrations`)
     const fresh = options(config)
     await backupBefore(config, await corePending(), fresh.options)
     expect(fresh.bucket.objects.size).toBe(0)

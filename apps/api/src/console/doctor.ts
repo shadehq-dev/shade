@@ -18,10 +18,8 @@
  */
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { ne } from 'drizzle-orm'
 import { createDb, runningRoleProblems, type Database } from '@shadestack/core/db'
-import { createVault, openSealed, parseBackupKey, readKeptSecretsCopy } from '@shadestack/core/services'
-import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/tables'
+import { createVault, narrowViewProblems, openSealed, parseBackupKey, readKeptSecretsCopy, rowSecurityProblems, sampleSealedValues as sampleCoreSealedValues } from '@shadestack/core/services'
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
 import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
@@ -80,6 +78,10 @@ export interface DoctorDeps {
 export interface DatabaseState {
   /** Why DATABASE_URL's role may not run SHADE (`runningRoleProblems`): empty when it may. */
   roleProblems: string[]
+  /** The tables without row-level security (`rowSecurityProblems`): empty when every one has it. */
+  noRowSecurity: string[]
+  /** What is wrong with the narrow views of accounts and organisation members (`narrowViewProblems`): empty when nothing. */
+  narrowViews: string[]
   pendingCore: string[]
   lastUpgrade: { shadeTo: string, ranAt: Date, ranBy: string } | null
   keptCopy?: { known: boolean, confirmed: boolean, confirmedAt: string | null }
@@ -286,6 +288,20 @@ export function databaseRoleCheck(state: DatabaseState | Error): DoctorCheck {
   return check('database-role', 'failed', `The API refuses to start: ${state.roleProblems.join('; ')}. Give DATABASE_URL the role that owns nothing (shade_app in the deployment templates), and the owner DATABASE_OWNER_URL.`)
 }
 
+/** Every table has row-level security on (decision 0019 point 8.2); failed with the ones that have not, as the start refuses them. */
+export function rowSecurityCheck(state: DatabaseState | Error): DoctorCheck {
+  if (state instanceof Error) return check('row-security', 'warning', 'Not read: the database could not be read (see the migrations check).')
+  const missing = state.noRowSecurity
+  if (!missing.length && !state.narrowViews.length) return check('row-security', 'ok', 'Every table has row-level security on.')
+  if (!missing.length) {
+    return check('row-security', 'failed', `The narrow views plugins read accounts through are not as made: ${state.narrowViews.join('; ')}. `
+      + 'Run node console/migrate.mjs in the admin container, or start it with MIGRATE_ON_START: the owner makes them again after the migrations.')
+  }
+  const shown = missing.slice(0, 5).join(', ') + (missing.length > 5 ? `, and ${missing.length - 5} more` : '')
+  return check('row-security', 'failed', `Row-level security is off on ${missing.length === 1 ? 'a table' : `${missing.length} tables`} (${shown}): the API refuses to start. `
+    + 'Run node console/migrate.mjs in the admin container, or start it with MIGRATE_ON_START: the owner switches it on after the migrations.')
+}
+
 /** Core's migrations are all applied; failed with the pending ones and how to apply them. */
 export function migrationsCheck(state: DatabaseState | Error): DoctorCheck {
   if (state instanceof Error) return check('migrations', 'failed', state.message)
@@ -352,7 +368,7 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
 /** The migrations and last-upgrade checks, from one read of the database's state (null: DATABASE_URL is not set). */
 async function databaseChecks(read: (() => Promise<DatabaseState>) | null): Promise<DoctorCheck[]> {
   const state = read ? await read().catch((error: unknown) => error instanceof Error ? error : new Error(String(error))) : new Error('Not tried: DATABASE_URL is not set (see the env check).')
-  return [databaseRoleCheck(state), migrationsCheck(state), lastUpgradeCheck(state), keptCopyCheck(state)]
+  return [databaseRoleCheck(state), rowSecurityCheck(state), migrationsCheck(state), lastUpgradeCheck(state), keptCopyCheck(state)]
 }
 
 /**
@@ -361,8 +377,8 @@ async function databaseChecks(read: (() => Promise<DatabaseState>) | null): Prom
  */
 export async function readDatabaseState(db: Database, migrationsDir: string, fingerprint: string | null = null): Promise<DatabaseState> {
   try {
-    const [roleProblems, { core }, [last], keptCopy] = await Promise.all([runningRoleProblems(db), pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 }), readKeptSecretsCopy({ db }, fingerprint)])
-    return { roleProblems, pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null, keptCopy }
+    const [roleProblems, noRowSecurity, narrowViews, { core }, [last], keptCopy] = await Promise.all([runningRoleProblems(db), rowSecurityProblems(db), narrowViewProblems(db), pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 }), readKeptSecretsCopy({ db }, fingerprint)])
+    return { roleProblems, noRowSecurity, narrowViews, pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null, keptCopy }
   } catch (error) {
     // The driver's reason, not drizzle's query text.
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error
@@ -371,28 +387,17 @@ export async function readDatabaseState(db: Database, migrationsDir: string, fin
 }
 
 /**
- * Up to `SEALED_SAMPLE_ROWS` rows of each of core's stores sealed with the vault (plugins' secret settings, providers'
- * secrets, webhook signing secrets), their sealed values. Selects only. The team's two-factor secrets (Better Auth's
- * encryption) and plugins' own tables are not sampled.
+ * Up to `SEALED_SAMPLE_ROWS` rows of each of core's stores sealed with the vault, their sealed values, each read by
+ * the store's owner (core's `sampleSealedValues`). Selects only.
  */
 export async function sampleSealedValues(db: Database): Promise<string[]> {
-  let rows
   try {
-    rows = await Promise.all([
-      db.select({ sealed: plugins.secrets }).from(plugins).where(ne(plugins.secrets, {})).limit(SEALED_SAMPLE_ROWS),
-      db.select({ sealed: providerSettings.secrets }).from(providerSettings).where(ne(providerSettings.secrets, {})).limit(SEALED_SAMPLE_ROWS),
-      db.select({ sealed: webhookEndpoints.secretSealed }).from(webhookEndpoints).limit(SEALED_SAMPLE_ROWS)
-    ])
+    return await sampleCoreSealedValues({ db }, SEALED_SAMPLE_ROWS)
   } catch (error) {
     // The driver's reason (a table that is not there: migrations not run), not drizzle's query text.
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error
     throw new Error(`Cannot read the stored sealed values: ${cause instanceof Error ? cause.message : String(cause)}. Are the migrations applied?`, { cause: error })
   }
-  const [pluginRows, providerRows, webhookRows] = rows
-  return [
-    ...[...pluginRows, ...providerRows].flatMap(row => Object.values(row.sealed)),
-    ...webhookRows.map(row => row.sealed)
-  ]
 }
 
 /** One preflight at `url`, redirects not followed, bounded in time. */

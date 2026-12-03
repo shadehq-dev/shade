@@ -40,19 +40,19 @@ describe('rotating APP_SECRET', () => {
 
   /** Core's stores, sealed with the old key: two plugins' settings, a provider and a webhook address. */
   async function sealedWithTheOldKey() {
-    await test.db.insert(pluginsTable).values([
+    await test.owner.insert(pluginsTable).values([
       { name: 'probe-a', secrets: { apiKey: old.seal('key-a'), other: old.seal('other-a') } },
       { name: 'probe-b', secrets: { apiKey: old.seal('key-b') } },
       { name: 'probe-c', secrets: {} }
     ])
-    await test.db.insert(providerSettings).values({ name: 'email', secrets: { password: old.seal('smtp-password') } })
-    await test.db.insert(webhookEndpoints).values({ url: 'https://hooks.example.org/in', events: ['probe.done'], secretSealed: old.seal('whsec_abc') })
+    await test.owner.insert(providerSettings).values({ name: 'email', secrets: { password: old.seal('smtp-password') } })
+    await test.owner.insert(webhookEndpoints).values({ url: 'https://hooks.example.org/in', events: ['probe.done'], secretSealed: old.seal('whsec_abc') })
   }
 
   /** A plugin keeping sealed tokens in a table of its own, as the fleet plugin will. */
   async function pluginWithItsOwnTable(): Promise<AnyPlugin> {
     await test.owner.execute(sql`create table probe_tokens (id int primary key, token text not null)`)
-    await test.db.execute(sql`insert into probe_tokens values (1, ${old.seal('token-1')}), (2, ${old.seal('token-2')})`)
+    await test.owner.execute(sql`insert into probe_tokens values (1, ${old.seal('token-1')}), (2, ${old.seal('token-2')})`)
     return definePlugin({
       name: 'probe-fleet',
       version: '1.0.0',
@@ -99,13 +99,13 @@ describe('rotating APP_SECRET', () => {
 
     // Everything opens with the new key alone now.
     const fresh = createVault(NEW, PURPOSE)
-    const [a] = await test.db.select().from(pluginsTable).where(sql`${pluginsTable.name} = 'probe-a'`)
+    const [a] = await test.owner.select().from(pluginsTable).where(sql`${pluginsTable.name} = 'probe-a'`)
     expect(fresh.open(a!.secrets.apiKey!)).toBe('key-a')
-    const [email] = await test.db.select().from(providerSettings)
+    const [email] = await test.owner.select().from(providerSettings)
     expect(fresh.open(email!.secrets.password!)).toBe('smtp-password')
-    const [endpoint] = await test.db.select().from(webhookEndpoints)
+    const [endpoint] = await test.owner.select().from(webhookEndpoints)
     expect(fresh.open(endpoint!.secretSealed)).toBe('whsec_abc')
-    const tokens = await test.db.execute<{ token: string }>(sql`select token from probe_tokens order by id`)
+    const tokens = await test.owner.execute<{ token: string }>(sql`select token from probe_tokens order by id`)
     expect(tokens.map(row => fresh.open(row.token))).toEqual(['token-1', 'token-2'])
 
     const [entry] = (await listAudit(context(rotated, { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }), { action: 'secrets.rotate' })).items
@@ -126,7 +126,7 @@ describe('rotating APP_SECRET', () => {
   })
 
   it('leaves a value no key opens as it is, and counts it', async () => {
-    await test.db.insert(providerSettings).values({ name: 'email', secrets: { password: createVault('a-secret-nobody-has-any-more-at-all', PURPOSE).seal('lost') } })
+    await test.owner.insert(providerSettings).values({ name: 'email', secrets: { password: createVault('a-secret-nobody-has-any-more-at-all', PURPOSE).seal('lost') } })
     const result = await rotateSecrets(context(rotated), { keys, plugins: [] })
     expect(result.stores.providers).toEqual({ resealed: 0, unreadable: 1, skipped: 0 })
     expect(result.complete).toBe(false)

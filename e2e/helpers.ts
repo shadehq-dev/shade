@@ -65,11 +65,26 @@ export async function createTeamMember(request: APIRequestContext, member: TeamM
 }
 
 /**
+ * The sign-in rate limit counts per address (`apps/api/src/http/limits.ts`), and every worker signs in from the same
+ * one: under parallel workers the limit is reached and a sign-in stays on /login. So the sign-in request leaves from
+ * an address of the worker's own (TEST-NET-2, by its parallel index), as roles.spec and slots.spec give theirs; a
+ * context that names an address of its own keeps it. Only the browser tests' requests change, never the limit.
+ */
+async function fromWorkerAddress(page: Page) {
+  const address = `198.51.100.${10 + test.info().parallelIndex}`
+  await page.route('**/api/auth/login', async (route) => {
+    const headers = route.request().headers()
+    await route.fallback({ headers: headers['x-forwarded-for'] ? headers : { ...headers, 'x-forwarded-for': address } })
+  })
+}
+
+/**
  * Signs in on the login screen and waits until it is left. `stays` is for a sign-in that is not over at the screen
  * (a second factor to give, a refusal to read): the form is only sent. `at` is the admin's address, for a page whose
  * base URL is another (a site's tests).
  */
 export async function signIn(page: Page, email: string, password: string, options: { stays?: boolean, at?: string } = {}) {
+  await fromWorkerAddress(page)
   await page.goto(`${options.at ?? ''}/login`)
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)

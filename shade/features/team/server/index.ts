@@ -12,7 +12,7 @@ export { existingGroupIds, groupIdsOf, memberGroupsOf } from './groups.ts'
 export { readOwnTheme, storeOwnTheme } from './appearance.ts'
 export { getPinnedPages, setPinnedPages } from './pinned-pages.ts'
 export { readingActorOf } from './actor.ts'
-export { activeAdmins, apiTokenPrefixes, teamMemberNames, teamMembersOf } from './directory.ts'
+export { activeAdmins, apiTokenPrefixes, teamMemberByEmail, teamMemberNames, teamMembersOf } from './directory.ts'
 // The team in an instance's export (decision 0007 point 11).
 export { exportedTeamMembers } from './export.ts'
 // Plugin roles: a removed plugin's roles go, their members deactivated.

@@ -7,6 +7,7 @@ import { fiscalRecordFile, issueFiscalRecord, purgeFiscalRecords } from '../../.
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
@@ -22,7 +23,7 @@ describe('fiscal records (decision 0002 point 21.9)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.fiscalRecords, tables.numberSeries, tables.contacts]) await test.db.delete(table)
+    for (const table of [tables.fiscalRecords, tables.numberSeries, tables.contacts]) await test.owner.delete(table)
     setModuleSwitch([])
   })
 
@@ -50,7 +51,7 @@ describe('fiscal records (decision 0002 point 21.9)', () => {
       await issueFiscalRecord(tx, { series: 'invoices', kind: 'invoice', contentType: 'application/pdf', render: () => pdf('x') })
       throw new Error('the payment failed')
     })).rejects.toThrow('the payment failed')
-    expect(await test.db.select().from(tables.fiscalRecords)).toEqual([])
+    expect(await test.owner.select().from(tables.fiscalRecords)).toEqual([])
     expect((await issue()).number).toBe('2026-0001')
   })
 
@@ -71,11 +72,11 @@ describe('fiscal records (decision 0002 point 21.9)', () => {
     expect(found.kinds.find(kind => kind.key === 'fiscal-records')).toMatchObject({ records: [{ kind: 'invoice', number: kept.number, keptUntil: kept.keptUntil, issuedBy: 'shop' }] })
     const erased = await erasePersonalData(base(), { email: 'ann@example.org' })
     expect(erased.kept).toMatchObject({ 'fiscal-records': 1 })
-    expect(await test.db.select({ id: tables.fiscalRecords.id }).from(tables.fiscalRecords)).toHaveLength(1)
+    expect(await test.owner.select({ id: tables.fiscalRecords.id }).from(tables.fiscalRecords)).toHaveLength(1)
     // Its contact stays with it.
-    expect(await test.db.select({ id: tables.contacts.id }).from(tables.contacts)).toHaveLength(1)
+    expect(await test.owner.select({ id: tables.contacts.id }).from(tables.contacts)).toHaveLength(1)
 
-    expect(await purgeFiscalRecords(test.db, new Date('2033-12-31T22:59:59Z'))).toBe(0)
-    expect(await purgeFiscalRecords(test.db, new Date('2033-12-31T23:00:00Z'))).toBe(1)
+    expect(await purgeFiscalRecords(scopedDb(test.db, { owner: 'business', tenant: MAIN_TENANT }), new Date('2033-12-31T22:59:59Z'))).toBe(0)
+    expect(await purgeFiscalRecords(scopedDb(test.db, { owner: 'business', tenant: MAIN_TENANT }), new Date('2033-12-31T23:00:00Z'))).toBe(1)
   })
 })

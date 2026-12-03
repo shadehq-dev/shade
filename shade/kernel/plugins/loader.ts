@@ -28,6 +28,8 @@ import type { UpgradeBackup } from '../upgrades/backup.ts'
 import { WEBHOOK_SCHEMES } from '../protection/webhooks.ts'
 import { readLocales, setPluginMessages, type MessageCatalogue } from '../messages.ts'
 import { pendingMigrations, pluginMigrationsTable, type MigrationSources } from '../upgrades/migrations.ts'
+import { registeredCoreTables } from '../upgrades/row-security.ts'
+import { applyPluginRowSecurity, pluginRowTables } from './row-tables.ts'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -102,6 +104,14 @@ let installedEpoch = 0
 /** Every installed plugin: those loaded at start (server packages, development folders), then the untrusted ones. */
 export function installedPlugins(): readonly ShadePlugin[] {
   return [...startPlugins, ...untrusted]
+}
+
+/**
+ * The tables row-level security guards in this process: core's and those of the plugins loaded at start. The start
+ * refuses to serve while one of them has it off (`assertRowSecurity`), and the doctor says which.
+ */
+export function guardedTableNames(): string[] {
+  return [...registeredCoreTables(), ...startPlugins.flatMap(pluginRowTables)].map(table => table.table)
 }
 
 /** A route visitors may call (decision 0014): a `account` or `public` route of a plugin that is on. */
@@ -357,7 +367,7 @@ const RESERVED_WORDS: readonly string[] = [
   'catalog', 'setup', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
   // Core tables' first words.
   'audit', 'backup', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media', 'module',
-  'notification', 'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'search', 'security', 'settings', 'tax', 'terms', 'time',
+  'notification', 'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'row', 'search', 'security', 'settings', 'tax', 'terms', 'time',
   'untrusted', 'upgrade', 'vat', 'webhook'
 ]
 
@@ -700,7 +710,8 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
  *    `locales/<language>.json` (`readLocales`; a broken file refuses the load), set once the load succeeded.
  * 3. Migrations (`options.migrate`): when any plugin's are pending, the backup port first (`options.backup`); then each
  *    plugin with `db` runs drizzle's migrator on `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table
- *    `__drizzle_migrations_<snake_name>` (`pluginMigrationsTable`).
+ *    `__drizzle_migrations_<snake_name>` (`pluginMigrationsTable`); then the row-security step writes every table's
+ *    policies, core's and the plugins' (`applyPluginRowSecurity`).
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every feature part registered (the
  *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0011),
  *    and an action SHADE doesn't know refuses the whole load.
@@ -772,6 +783,8 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     // The backup first (decision 0004 point 6): when it fails, nothing is migrated.
     if (Object.keys(migrated).length) await options.backup?.before({ core: [], plugins: migrated })
     for (const { name, folder } of sources) await runMigrations(owner, folder, { migrationsTable: pluginMigrationsTable(name) })
+    // Every table under row-level security, core's and these plugins' policies written anew (decision 0019 point 8.2).
+    await applyPluginRowSecurity(owner, plugins)
   }
 
   let registered: ReturnType<typeof registerCatalog>

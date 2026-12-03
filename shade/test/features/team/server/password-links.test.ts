@@ -32,7 +32,7 @@ describe('password links', () => {
   beforeEach(async () => {
     sent = []
     ports = memoryCoordination()
-    for (const table of [tables.teamLinks, tables.teamVerifications, tables.teamSessions, tables.teamCredentials, tables.providerSettings, tables.auditLog, tables.teamMembers, tables.emailTemplates]) await test.db.delete(table)
+    for (const table of [tables.teamLinks, tables.teamVerifications, tables.teamSessions, tables.teamCredentials, tables.providerSettings, tables.auditLog, tables.teamMembers, tables.emailTemplates]) await test.owner.delete(table)
   })
 
   const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => testContext(test.db, {
@@ -46,12 +46,12 @@ describe('password links', () => {
   const system = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const emailOn = () => updateEmailSettings(system(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
   const tokenIn = (text: string) => /\/reset-password\?token=([\w-]+)/.exec(text)?.[1] ?? ''
-  const passwordOf = async (memberId: string) => (await test.db.select().from(tables.teamCredentials)).find(row => row.memberId === memberId)?.password ?? ''
+  const passwordOf = async (memberId: string) => (await test.owner.select().from(tables.teamCredentials)).find(row => row.memberId === memberId)?.password ?? ''
 
   it('sends a reset link to an active editor, and lets it set a new password once', async () => {
     await emailOn()
     const bea = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
-    await test.db.insert(tables.teamSessions).values({ memberId: bea.id, token: 'session-1', expiresAt: new Date(Date.now() + 60_000) })
+    await test.owner.insert(tables.teamSessions).values({ memberId: bea.id, token: 'session-1', expiresAt: new Date(Date.now() + 60_000) })
 
     expect(await requestPasswordReset(ctx(), { email: 'Bea@Example.org' })).toEqual({ ok: true })
     expect(sent).toHaveLength(1)
@@ -59,11 +59,11 @@ describe('password links', () => {
     expect(sent[0]!.text).toContain('https://admin.example.org/reset-password?token=')
     const token = tokenIn(sent[0]!.text)
     // Only the token's hash is stored.
-    expect(JSON.stringify(await test.db.select().from(tables.teamLinks))).not.toContain(token)
+    expect(JSON.stringify(await test.owner.select().from(tables.teamLinks))).not.toContain(token)
 
     expect(await resetPasswordWithLink(ctx(), { token, newPassword: 'een-nieuw-wachtwoord' })).toEqual({ ok: true })
     expect(await verifyPassword('een-nieuw-wachtwoord', await passwordOf(bea.id))).toBe(true)
-    expect(await test.db.$count(tables.teamSessions)).toBe(0) // every session ended
+    expect(await test.owner.$count(tables.teamSessions)).toBe(0) // every session ended
     await expect(resetPasswordWithLink(ctx(), { token, newPassword: 'nog-een-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'token', key: 'team.errors.linkInvalid' }] })
 
     const entries = (await listAudit(system(), { action: 'team.password' })).items.map(item => item.summary)
@@ -105,7 +105,7 @@ describe('password links', () => {
     const asAnn = ctx({ id: admin.id, role: 'admin', name: 'Ann' })
     const cas = await createTeamMember(asAnn, { email: 'cas@example.org', name: 'Cas', role: 'editor', password: 'een-lang-wachtwoord' })
     await updateTeamMember(asAnn, cas.id, { name: 'Cas de Vries' })
-    const eventsOf = (id: string) => test.db.select().from(tables.events).where(and(eq(tables.events.name, 'team.member.email-changed'), eq(tables.events.subjectId, id))).orderBy(tables.events.at)
+    const eventsOf = (id: string) => test.owner.select().from(tables.events).where(and(eq(tables.events.name, 'team.member.email-changed'), eq(tables.events.subjectId, id))).orderBy(tables.events.at)
     expect(await eventsOf(cas.id)).toEqual([])
 
     // An admin's edit, and the member's own change once the new address confirmed it.
@@ -121,7 +121,7 @@ describe('password links', () => {
   })
 
   /** The password links stored for a member. */
-  const linksOf = (memberId: string) => test.db.select().from(tables.teamLinks)
+  const linksOf = (memberId: string) => test.owner.select().from(tables.teamLinks)
     .where(and(eq(tables.teamLinks.kind, 'password'), eq(tables.teamLinks.memberId, memberId)))
 
   it('sends no link to an address that changed between the request and the link (concurrency pass CP1)', async () => {
@@ -149,7 +149,7 @@ describe('password links', () => {
     const change = /\/confirm-email\?token=([\w-]+)/.exec(sent[0]!.text)?.[1] ?? ''
     let confirmed = false
     let confirming: Promise<void> | null = null
-    await test.db.transaction(async (tx) => {
+    await test.owner.transaction(async (tx) => {
       // A link being issued: the member's row held while its address is checked, and the link stored.
       await tx.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, bea.id)).for('share')
       await tx.insert(tables.teamLinks).values({ kind: 'password', key: 'issued-meanwhile', memberId: bea.id, expiresAt: new Date(Date.now() + 60_000) })
@@ -181,7 +181,7 @@ describe('password links', () => {
   it('never tells whether an account exists, and sends nothing to unknown, inactive or AI team members', async () => {
     await emailOn()
     await createTeamMember(system(), { email: 'old@example.org', name: 'Old', role: 'editor', password: 'een-oud-wachtwoord' })
-    await test.db.update(tables.teamMembers).set({ active: false })
+    await test.owner.update(tables.teamMembers).set({ active: false })
     await createTeamMember(system(), { email: 'bot@example.org', name: 'Bot', role: 'ai' })
     for (const email of ['nobody@example.org', 'old@example.org', 'bot@example.org']) expect(await requestPasswordReset(ctx(), { email })).toEqual({ ok: true })
     expect(sent).toEqual([])
@@ -191,7 +191,7 @@ describe('password links', () => {
     await emailOn()
     const bea = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
     await requestPasswordReset(ctx(), { email: 'bea@example.org' })
-    await test.db.update(tables.teamLinks).set({ expiresAt: new Date(Date.now() - 1000) })
+    await test.owner.update(tables.teamLinks).set({ expiresAt: new Date(Date.now() - 1000) })
     await expect(resetPasswordWithLink(ctx(), { token: tokenIn(sent[0]!.text), newPassword: 'een-nieuw-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(resetPasswordWithLink(ctx(), { token: 'x'.repeat(43), newPassword: 'een-nieuw-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await verifyPassword('een-oud-wachtwoord', await passwordOf(bea.id))).toBe(true)
@@ -203,10 +203,10 @@ describe('password links', () => {
     const asAnn = ctx({ id: admin.id, role: 'admin', name: 'Ann' })
     await expect(sendInvitation(asAnn, cas.id)).rejects.toMatchObject({ code: 'CONFLICT' }) // email not set up
     await emailOn()
-    await test.db.update(tables.teamMembers).set({ locale: 'nl' })
+    await test.owner.update(tables.teamMembers).set({ locale: 'nl' })
     expect(await sendInvitation(asAnn, cas.id)).toEqual({ ok: true })
     expect(sent[0]).toMatchObject({ to: ['cas@example.org'], subject: 'Je bent uitgenodigd voor het beheer van My site' })
-    const [link] = await test.db.select().from(tables.teamLinks)
+    const [link] = await test.owner.select().from(tables.teamLinks)
     expect(link!.expiresAt.getTime() - Date.now()).toBeGreaterThan(6 * 24 * 60 * 60 * 1000)
     await resetPasswordWithLink(ctx(), { token: tokenIn(sent[0]!.text), newPassword: 'mijn-eerste-wachtwoord' })
     expect(await verifyPassword('mijn-eerste-wachtwoord', await passwordOf(cas.id))).toBe(true)
@@ -218,7 +218,7 @@ describe('password links', () => {
 
   it('invites a new teamMember right away when asked (decision 16)', async () => {
     await expect(createTeamMember(system(), { email: 'eva@example.org', name: 'Eva', role: 'editor', invite: true })).rejects.toMatchObject({ code: 'CONFLICT' })
-    expect(await test.db.$count(tables.teamMembers)).toBe(0) // nothing created without email
+    expect(await test.owner.$count(tables.teamMembers)).toBe(0) // nothing created without email
     await emailOn()
     await expect(createTeamMember(system(), { email: 'eva@example.org', name: 'Eva', role: 'editor', password: 'een-lang-wachtwoord', invite: true })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'invite' }] })
     await expect(createTeamMember(system(), { email: 'bot@example.org', name: 'Bot', role: 'ai', invite: true })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -237,7 +237,7 @@ describe('password links', () => {
     } } } })
     const eva = await createTeamMember(failing, { email: 'eva@example.org', name: 'Eva', role: 'editor', invite: true })
     expect(eva).toMatchObject({ email: 'eva@example.org', invitationSent: false })
-    expect(await test.db.$count(tables.teamMembers)).toBe(1)
+    expect(await test.owner.$count(tables.teamMembers)).toBe(1)
     // Sent again from the list once email works.
     expect(await sendInvitation(system(), eva.id)).toEqual({ ok: true })
     expect(sent.at(-1)).toMatchObject({ to: ['eva@example.org'] })
@@ -269,7 +269,7 @@ describe('password links', () => {
 
   it('sends the wording an admin edited, in each member\'s language, and the default in the other (decision 0013 point 23)', async () => {
     await emailOn()
-    await test.db.insert(tables.emailTemplates).values([
+    await test.owner.insert(tables.emailTemplates).values([
       { template: 'team.invite', language: 'nl', subject: 'Welkom, {name}', body: 'Kies je wachtwoord voor {siteName}: {link}' },
       { template: 'team.password-reset', language: 'nl', subject: 'Reset voor {name}', body: 'Nieuw wachtwoord: {link}' },
       { template: 'team.email-change', language: 'nl', subject: 'Bevestig {name}', body: 'Bevestig hier: {link}' },
@@ -277,8 +277,8 @@ describe('password links', () => {
     ])
     const dutch = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
     const english = await createTeamMember(system(), { email: 'cas@example.org', name: 'Cas', role: 'editor' })
-    await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.id, dutch.id))
-    await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.id, english.id))
+    await test.owner.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.id, dutch.id))
+    await test.owner.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.id, english.id))
 
     await sendInvitation(system(), dutch.id)
     await sendInvitation(system(), english.id)

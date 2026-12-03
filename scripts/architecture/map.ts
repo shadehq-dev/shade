@@ -205,6 +205,15 @@ export const MODULE_CHECKS_OTHERS_ACTION: Readonly<Record<string, Readonly<Recor
 }
 
 /**
+ * The tables left open to every owner under row-level security (`unguarded` in a part's `feature.ts`, decision 0019
+ * point 8.2), by exported name, with the reason. Each costs the policy more than the 10% the restructure allows, so its
+ * owner's services check owner and tenant themselves. The list may only shrink; a new entry is a change in review.
+ */
+export const UNGUARDED_TABLES: Readonly<Record<string, string>> = {
+  searchDocuments: 'a policy evaluated on every ranked row made search more than four times slower (3 December 2026); the search service is its only door'
+}
+
+/**
  * Where an always-on module needs a switched one (decision 0019 point 3), by module: `{ from: { to: reason } }`. It is
  * safe today because a switched module stays loaded while off (only its routes and background work stop), and each
  * pair is inverted (a registration the switched module makes, or an event on the bus) when its modules are ported. The
@@ -351,11 +360,14 @@ export const RAW_CLIENT_USERS: readonly string[] = [
 export const DEEP_HANDLE_IMPORTS: readonly string[] = []
 
 /**
- * The module files (relative to `shade/`) that take a plugin's callback and so may scope a handle to the plugin with
- * `pluginDb` or `pluginCallback` (`kernel/context.ts`): nowhere else does module code run as a plugin.
+ * The module files (relative to `shade/`) that take a plugin's callback, or run a statement on a plugin's own table for
+ * it, and so may scope a handle to the plugin with `pluginDb` or `pluginCallback` (`kernel/context.ts`): nowhere else
+ * does module code run as a plugin.
  */
 export const PLUGIN_SCOPERS: readonly string[] = [
+  'business/lifecycle/server/lifecycle.ts',
   'features/entries/server/field-checks.ts',
+  'features/entries/server/publish-many.ts',
   'features/entries/server/publish-checks.ts',
   'features/entries/server/save-checks.ts',
   'features/entries/server/waiting.ts',

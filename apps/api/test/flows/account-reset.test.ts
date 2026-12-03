@@ -32,7 +32,7 @@ describe('an account’s link to choose a password', () => {
     test = await createTestDatabase()
     // The instance's Redis, in memory: the rate limits count on it, afresh with each database.
     redis = memoryRedis()
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.restoreAllMocks()
@@ -44,7 +44,7 @@ describe('an account’s link to choose a password', () => {
    * SHADE writes them (`sendAccountMail`) and caught by the email driver instead of sent: what lands in the inbox.
    */
   async function app(inbox: Sent[]) {
-    await test.db.insert(tables.providerSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
+    await test.owner.insert(tables.providerSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
     const runtime = testRuntime({}, { redis })
     const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send: async (message: Sent) => void inbox.push(message) } }
     const sendMail = (mail: AccountMail) => sendAccountMail(ctx, mail)
@@ -66,9 +66,9 @@ describe('an account’s link to choose a password', () => {
 
   /** An account with a confirmed address and PASSWORD. */
   async function visitor(email = 'vera@example.test') {
-    const [row] = await test.db.insert(tables.accounts).values({ email, name: 'Vera' }).returning()
-    await test.db.insert(tables.accountLogins).values({ id: row!.id, email: row!.email, name: row!.name, emailVerified: true })
-    await test.db.insert(tables.accountCredentials).values({ providerAccountId: row!.id, providerId: 'credential', accountId: row!.id, password: await hashPassword(PASSWORD, { line: 'accounts' }) })
+    const [row] = await test.owner.insert(tables.accounts).values({ email, name: 'Vera' }).returning()
+    await test.owner.insert(tables.accountLogins).values({ id: row!.id, email: row!.email, name: row!.name, emailVerified: true })
+    await test.owner.insert(tables.accountCredentials).values({ providerAccountId: row!.id, providerId: 'credential', accountId: row!.id, password: await hashPassword(PASSWORD, { line: 'accounts' }) })
     return row!
   }
 
@@ -143,7 +143,7 @@ describe('an account’s link to choose a password', () => {
 
       expect((await accountPost(api, '/password-reset/confirm', { token, password: 'een-nieuw-wachtwoord' })).status).toBe(200)
       expect((await accountPost(api, '/sign-in', { email: 'vera@example.test', password: 'een-nieuw-wachtwoord' })).status).toBe(200)
-      const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.password-link'))
+      const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.password-link'))
       expect(entry).toMatchObject({ targetId: vera.id, via: 'admin' })
     })
 

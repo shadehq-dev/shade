@@ -102,12 +102,12 @@ describe('plugins\' subscriptions (decision 0014)', () => {
     setPluginSwitch(['entry-probe', 'shop', 'ledger'], ['entry-probe', 'shop', 'ledger'])
     await deliver()
     expect(heard.map(entry => entry.what)).toEqual(['saved'])
-    const [delivery] = await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'plugin:ledger:on:entries.entry.saved'))
+    const [delivery] = await test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'plugin:ledger:on:entries.entry.saved'))
     expect(delivery).toMatchObject({ outcome: 'done', attempts: 1 })
   })
 
   it('hears nothing while subscribe is refused, and tries again when the check itself fails', async () => {
-    const savedOn = () => test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'plugin:ledger:on:entries.entry.saved'))
+    const savedOn = () => test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'plugin:ledger:on:entries.entry.saved'))
     try {
       // An optional subscribe an admin left off: the capability's own refusal, so the delivery is done unheard.
       setCapabilityCheck(async (ctx, capability) => {

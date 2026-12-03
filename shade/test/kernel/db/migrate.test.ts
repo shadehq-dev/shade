@@ -25,15 +25,15 @@ describe('runMigrations on an earlier history', () => {
 
   it('fails with a reset message when core\'s history lacks the baseline', async () => {
     const [baseline] = await readJournal(CORE)
-    await test.db.$client.unsafe(`delete from drizzle.__drizzle_migrations where created_at = ${baseline!.when}`)
-    await test.db.$client.unsafe(`insert into drizzle.__drizzle_migrations (hash, created_at) values ('0071_team_role_grants', 1763300000000)`)
+    await test.owner.$client.unsafe(`delete from drizzle.__drizzle_migrations where created_at = ${baseline!.when}`)
+    await test.owner.$client.unsafe(`insert into drizzle.__drizzle_migrations (hash, created_at) values ('0071_team_role_grants', 1763300000000)`)
     await expect(runMigrations(test.owner, CORE)).rejects.toThrow(/earlier migration history.*Reset it/s)
   })
 
   it('fails the same way for a plugin\'s history', async () => {
     const table = pluginMigrationsTable('loader-test')
     await test.owner.$client.unsafe(`create table drizzle.${table} (id serial primary key, hash text not null, created_at bigint)`)
-    await test.db.$client.unsafe(`insert into drizzle.${table} (hash, created_at) values ('old', 1)`)
+    await test.owner.$client.unsafe(`insert into drizzle.${table} (hash, created_at) values ('old', 1)`)
     await expect(runMigrations(test.owner, PLUGIN, { migrationsTable: table })).rejects.toThrow(/earlier migration history/)
   })
 })

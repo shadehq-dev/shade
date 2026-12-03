@@ -1,6 +1,5 @@
 import { and, eq, gt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { SCHEDULE_LEASE_TTL_MS } from '../../../kernel/schedules/scheduler.ts'
@@ -11,6 +10,7 @@ import { backupRuns } from './backup-runs.sql.ts'
 import type { BackupEnvironment } from './settings.ts'
 import { inTransaction } from '../../../kernel/context.ts'
 import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * "Back up now" (decision 0007 point 9, step 3). The admin container has no worker and no backup engine running, so the button
@@ -62,10 +62,11 @@ const manualQueue = defineQueue<Record<string, never>>({
 })
 
 /** Whether a backup is running, or one is asked for and not started yet: the button waits for neither. */
-export async function isBackupBusy(db: DbOrTx): Promise<boolean> {
-  const [running] = await db.select({ id: backupRuns.id }).from(backupRuns)
+export async function isBackupBusy(ctx: DataContext): Promise<boolean> {
+  const handle = db(ctx)
+  const [running] = await handle.select({ id: backupRuns.id }).from(backupRuns)
     .where(and(eq(backupRuns.kind, 'backup'), eq(backupRuns.outcome, 'running'), gt(backupRuns.startedAt, new Date(Date.now() - RUNNING_STALE_MS)))).limit(1)
-  return !!running || await jobUnfinished(db, manualQueue, JOB_KEY)
+  return !!running || await jobUnfinished(handle, manualQueue, JOB_KEY)
 }
 
 /**
@@ -78,7 +79,7 @@ export async function requestBackupNow(ctx: ServiceContext, environment: Pick<Ba
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     // The same check as the card's: a double click is one job (the key), a run under way is a conflict.
-    if (await isBackupBusy(tx)) throw conflict({ key: 'backups.errors.busy' }, 'A backup is running or already asked for')
+    if (await isBackupBusy(inTx)) throw conflict({ key: 'backups.errors.busy' }, 'A backup is running or already asked for')
     await enqueue(tx, manualQueue, {}, { key: JOB_KEY })
     await recordAudit(inTx, ctx, { action: 'backups.request', targetType: 'backup', targetId: null, summary: 'Asked for a backup now', meta: { reason: 'manual' } })
   })

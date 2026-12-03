@@ -52,8 +52,8 @@ describe('organisations (decision 0009)', () => {
   beforeEach(async () => {
     sent = []
     counters = memoryCoordination().counters
-    for (const table of [tables.organisations, tables.accounts, tables.codes, tables.providerSettings, tables.settings, tables.auditLog]) await test.db.delete(table)
-    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'en', others: [] }, defaultSeo: { titleTemplate: '%s' } } })
+    for (const table of [tables.organisations, tables.accounts, tables.codes, tables.providerSettings, tables.settings, tables.auditLog]) await test.owner.delete(table)
+    await test.owner.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'en', others: [] }, defaultSeo: { titleTemplate: '%s' } } })
     await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
     await updateAccountSettings(ctx(), { enabled: true })
   })
@@ -87,7 +87,7 @@ describe('organisations (decision 0009)', () => {
   async function organisationWith(owner: { id: AccountId, email: string }, others: [{ id: AccountId, email: string }, 'manager' | 'member'][] = []) {
     const made = await createOrganisation(ctx(), { name: 'Voorbeeld Holding', owner: owner.email })
     for (const [who, rank] of others) {
-      await test.db.insert(tables.organisationMembers).values({ organisationId: made.id as never, accountId: who.id, rank })
+      await test.owner.insert(tables.organisationMembers).values({ organisationId: made.id as never, accountId: who.id, rank })
     }
     return made.id
   }
@@ -167,7 +167,7 @@ describe('organisations (decision 0009)', () => {
     expect(await useLink(site(), link)).toMatchObject({ status: 'open', title: 'First an account with bea@example.org' })
     const bea = await account('bea@example.org', { confirmed: false })
     expect(await useLink(site(), link)).toMatchObject({ status: 'open', title: 'First an account with bea@example.org' })
-    await test.db.update(tables.accountLogins).set({ emailVerified: true }).where(eq(tables.accountLogins.id, bea.id))
+    await test.owner.update(tables.accountLogins).set({ emailVerified: true }).where(eq(tables.accountLogins.id, bea.id))
     expect(await useLink(site(), link)).toMatchObject({ status: 'closed', title: 'You joined Voorbeeld Holding' })
     expect(await members(id)).toEqual(['owner:o@example.org', 'manager:bea@example.org'])
     expect((await getOrganisation(ctx(), id)).invites).toEqual([])
@@ -189,7 +189,7 @@ describe('organisations (decision 0009)', () => {
 
     await inviteToOrganisation(ctx(), TEAM, id, { email: 'bea@example.org' })
     const third = lastLink()
-    await test.db.update(tables.organisationInvites).set({ expiresAt: new Date(Date.now() - 1000) })
+    await test.owner.update(tables.organisationInvites).set({ expiresAt: new Date(Date.now() - 1000) })
     expect((await getOrganisation(ctx(), id)).invites).toMatchObject([{ expired: true }])
     expect(await useLink(site(), third)).toMatchObject({ status: 'invalid' })
   })
@@ -207,8 +207,8 @@ describe('organisations (decision 0009)', () => {
     const early = await account('early@example.org')
     const later = await account('later@example.org')
     const id = await organisationWith(owner, [[early, 'member'], [later, 'manager']])
-    await test.db.update(tables.organisationMembers).set({ createdAt: day(1) }).where(eq(tables.organisationMembers.accountId, early.id))
-    await test.db.update(tables.organisationMembers).set({ createdAt: day(5) }).where(eq(tables.organisationMembers.accountId, later.id))
+    await test.owner.update(tables.organisationMembers).set({ createdAt: day(1) }).where(eq(tables.organisationMembers.accountId, early.id))
+    await test.owner.update(tables.organisationMembers).set({ createdAt: day(5) }).where(eq(tables.organisationMembers.accountId, later.id))
 
     // The admin deletes the owner: the longest-standing manager takes over, though a member joined earlier.
     await deleteAccount(ctx(), owner.id)
@@ -244,7 +244,7 @@ describe('organisations (decision 0009)', () => {
     await expect(organisationKept(site(), as(member), id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await deleteOrganisation(ctx(), TEAM, id)
     expect(await myOrganisations(site(), member)).toEqual([])
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Deleted an organisation'))
+    const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Deleted an organisation'))
     expect(entry).toMatchObject({ action: 'accounts.organisations', targetType: 'organisation', targetId: id })
   })
 })

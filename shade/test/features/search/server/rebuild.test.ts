@@ -44,15 +44,15 @@ describe('rebuilding the search index (decision 0008 point 12.4)', () => {
     for (let index = 0; index <= REBUILD_PAGE; index++) ids.push((await createEntry(admin(), POSTS, { data: { title: `Bericht ${index}`, slug: `bericht-${index}` } })).id)
     // Indexed already: the schedule would queue nothing, the button builds it all the same.
     for (const id of ids) await indexEntry(admin(), POSTS, id)
-    await test.db.delete(tables.queueOutbox)
+    await test.owner.delete(tables.queueOutbox)
     expect(await searchRebuildStatus(admin())).toEqual({ rebuilding: false, indexed: 0 })
 
     expect(await rebuildSearchIndex(admin())).toEqual({ rebuilding: true, indexed: 0 })
-    const queued = await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'search.rebuild'))
+    const queued = await test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'search.rebuild'))
     expect(queued.map(row => row.key)).toContain(`rebuild:${POSTS}`)
     // Asked again while it runs: the chains under way go on, none starts over.
     expect(await rebuildSearchIndex(admin())).toEqual({ rebuilding: true, indexed: 0 })
-    expect(await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'search.rebuild'))).toHaveLength(queued.length)
+    expect(await test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'search.rebuild'))).toHaveLength(queued.length)
 
     // The first page of each collection: the posts' first 20 entries, and the next page waiting.
     await runQueuedJobs(admin())
@@ -62,7 +62,7 @@ describe('rebuilding the search index (decision 0008 point 12.4)', () => {
     for (let round = 0; round < 10 && (await runQueuedJobs(admin())).length; round++);
     expect(await searchRebuildStatus(admin())).toEqual({ rebuilding: false, indexed: 0 })
 
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'search.rebuild'))
+    const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'search.rebuild'))
     expect(entry).toMatchObject({ targetType: 'search-index', summary: 'Rebuilt the search index' })
   })
 

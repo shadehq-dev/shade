@@ -184,9 +184,8 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   `DATABASE_URL` role that is a superuser, bypasses row-level security, or owns a table, a schema or the database, and
   one that is a member of such a role (`pg_has_role(..., 'MEMBER')`: it could act as it); the doctor's `database-role`
   check reports the same.
-- Not yet: the running role may write drizzle's migration history (the default privileges cannot leave one schema
-  out). A REVOKE on the history tables after each migration run belongs with the step that makes row-level security's
-  policies, which runs as the owner.
+- The running role reads drizzle's migration history and writes none of it: the row-level security step below gives
+  the history tables row-level security with one read policy, `shade_read`.
 - Who holds which address: `DATABASE_URL` every container role; `DATABASE_OWNER_URL` the admin and `all` roles (core's
   and plugins' migrations, the backup before them; `Runtime.ownerDb`) and the console's `migrate` and `restore`;
   `DATABASE_BACKUP_URL` the worker and `all` (`pg_dump`, the backup's snapshot; `Runtime.backupDb`). The config empties
@@ -215,7 +214,9 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   contexts) carry the kernel's handle; `forPlugin` and `asPlugin` scope theirs to `plugin:<name>`, traced as before;
   `withDb` keeps the scope of the context it replaces. A principal records its tenant beside its actor. A request's own
   context (`baseContext` in the API: the admin's routes and the public routes outside the content API) still carries
-  the unscoped handle; it is scoped as modules move onto their `db(ctx)` accessors, before row-level security is on.
+  the unscoped handle, which no module uses as it is: every module reaches the database through its `db(ctx)`
+  accessor, scoped to its name, and a statement sent on the unscoped handle itself sees and writes nothing under
+  row-level security.
   `inReadOnlyTransaction(ctx, work)` runs a whole request in one read-only transaction: the API's content routes use it
   (`apps/api/src/routes/content.ts`, all but the two that write: `/site`, which logs a new consent configuration, and
   `/data/:name`, whose plugin sources may), so `BEGIN`, the settings and the first statement leave together and the
@@ -243,6 +244,51 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   killed statement), `shade/test/kernel/context.test.ts`, `shade/test/features/settings/server/settings.test.ts` and
   the rule's canaries in `test/scripts/architecture/architecture.test.ts`.
 
+## Row-level security (decision 0019 points 8.2 and 12)
+
+- Every table has row-level security and policies that pass a statement only when the scoped handle runs it as the
+  table's owner in the one tenant: `current_setting('shade.owner', true)` one of the owners allowed and
+  `current_setting('shade.tenant', true) = 'main'`, in one sub-select per policy so Postgres evaluates it once per
+  statement (`scopeCheckSql`, `data/scoped.ts`). A statement run without the handle, or for another tenant, sees no
+  rows and writes none; deny by default.
+- Owners: a table's owner is the module whose part lists it in its `feature.ts` (`tables`), `kernel` for the kernel's
+  own and `plugin:<name>` for a plugin's (`db.tables`, `db.collectionTables`). A part opens one of its tables to another
+  owner only by declaring it (`policies: [{ table, to, verbs, why }]`, `feature.ts`), and leaves one open to every owner
+  for reading only with `unguarded: [{ table, why }]` (its writes stay its own), which only the search index does (its policy made search more than four times
+  slower; the search service checks owner and tenant itself), held by `UNGUARDED_TABLES` in
+  `scripts/architecture/map.ts`, a list that only shrinks. The kernel opens a plugin's tables to `plugins` (select and
+  delete: the uninstall's backup, the export, the clean-up), its collection tables to `content`, an account scope or
+  profile table, or one whose rows go with an organisation (counted before one is deleted), to `accounts`, and the
+  tables its `keptVersions` names to `content` for select; `contacts` goes to each plugin whose tables refer to it, for
+  select (`plugins/row-tables.ts`).
+- Narrow views (`upgrades/narrow-views.ts`): the SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read
+  `accounts_for_plugins` (`id`, `email`) and `organisation_members_for_plugins` (`organisation_id`, `account_id`)
+  instead of the tables. The row-security step makes them anew as the owner, who owns the tables and so sees their rows
+  past the policies, with `security_barrier`, filtered on the statement's owner being a plugin whose tables refer to
+  accounts or organisations (`pluginViewReaders`); every other owner gets no rows, and every privilege but select is
+  taken back so only the owner writes through them. Plugins get no policy on `accounts` or `organisation_members`. A
+  column grant can't do this: every owner runs as the one running role. A third, `entry_trash_for_plugins`
+  (`collection`, `entry_id`), shows the trash to a plugin with collections, for the SDK's `notInTrash` in its read of its
+  own collection's tables. The doctor's `row-security` check reports a
+  missing view, one without its barrier, one showing another column or one another role may write
+  (`narrowViewProblems`).
+- `upgrades/row-security.ts`: `applyRowSecurity(owner, tables, viewReaders)` runs as the owner in one transaction after core's and
+  plugins' migrations (the admin's start with `MIGRATE_ON_START`, the console's `migrate`, installing or updating a
+  plugin): it switches row-level security on for every table of the schema, drops SHADE's policies and writes them again
+  from the declarations, so it is idempotent and never in the migration history. A table no declaration names keeps
+  row-level security and no policy: shut to the running role. `exports/row-security.ts` gathers core's tables from every
+  part's `feature.ts` (`coreRowTables`), and `registeredCoreTables` holds them for the loader.
+- `assertRowSecurity`: every container's start (`apps/api/src/bootstrap/start.ts`) refuses a guarded table without
+  row-level security, naming it; the doctor's `row-security` check reports the same (`rowSecurityProblems`).
+- It guards against a bug in a module, not hostile code: anything in the API's process, a trusted plugin included, could
+  set another owner itself (decision 0011 point 1). The backup role bypasses it, since `pg_dump` must read every row;
+  foreign keys' cascades run as the table's owner role, so erasing an account still removes a plugin's rows that point
+  at it.
+- Tests: `shade/test/kernel/upgrades/row-security.test.ts` (the row-level decision table against the committed
+  `row-security.snapshot.json`: a change that moves it changes who may touch which table; an unscoped statement and
+  another tenant; openings per verb; cascades; declarations that contradict themselves) and
+  `shade/test/kernel/data/kernel-owner.test.ts`.
+
 ## The console's doctor (decision 0007 point 13)
 
 - `node console/doctor.mjs [--json]` (`apps/api/src/console/doctor.ts`), run in each container whose environment is to
@@ -253,7 +299,8 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   within 3 seconds), `sealed-values` (up to 20 rows of each store sealed with the vault, opened with `APP_SECRET` and
   then with `APP_SECRET_PREVIOUS`, counted as opened of tried; the database's reach is part of it; two-factor secrets
   and plugins' own tables are not tried) and `backup-key` (`SHADE_BACKUP_KEY` usable when backups are on, a failure
-  without it, a warning while backups are off). A missing `APP_SECRET_PREVIOUS` is fine. Exit code 1 when a check
+  without it, a warning while backups are off) and `row-security` (a table of the schema with row-level security
+  off, as the start refuses it). A missing `APP_SECRET_PREVIOUS` is fine. Exit code 1 when a check
   failed, else 0; `--json` prints `{ ok, checks: [{ name, status, message }] }`. Every message passes a filter that
   hides the secret variables' values and the URLs' passwords.
 - Tests: `apps/api/test/console/doctor.test.ts`, `doctor.database.test.ts` and `doctor.sealed.test.ts`.

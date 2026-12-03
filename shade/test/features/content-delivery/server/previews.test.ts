@@ -80,7 +80,7 @@ describe('core previews (C14)', () => {
     const pluginToken = createPreviewTokens(SECRET).sign({ plugin: 'website', subject: post.id, versionId: post.meta.latestVersionId! }).token
     await expect(readContentPreview(reader(), { token: pluginToken })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     // Eva switched off: her links open nothing.
-    await test.db.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, evaId))
+    await test.owner.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, evaId))
     await expect(readContentPreview(reader(), { token })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
@@ -193,7 +193,7 @@ describe('core previews (C14)', () => {
   })
 
   it('needs a frontend with a preview route, a collection with a public API and a saved version', async () => {
-    await test.db.update(tables.frontends).set({ previewPath: null })
+    await test.owner.update(tables.frontends).set({ previewPath: null })
     const post = await createEntry(eva, POSTS, { data: { title: 'Nowhere to show', slug: 'nowhere', date: '2026-12-01' } })
     await expect(createEntryPreview(eva, POSTS, post.id, {})).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(createFrontend(system(), { name: 'Bad', address: 'https://bad.example.org', previewPath: 'preview?x=1' })).rejects.toMatchObject({ code: 'VALIDATION' })

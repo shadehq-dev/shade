@@ -67,10 +67,10 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
     useBreakers(null)
     received.length = 0
     answer = { status: 200, body: { success: true } }
-    await test.db.delete(tables.purgeTargets)
-    await test.db.delete(tables.frontends)
-    await test.db.delete(tables.queueOutbox)
-    await test.db.delete(tables.errorLog)
+    await test.owner.delete(tables.purgeTargets)
+    await test.owner.delete(tables.frontends)
+    await test.owner.delete(tables.queueOutbox)
+    await test.owner.delete(tables.errorLog)
   })
 
   const ctx = (actor: Actor | null = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
@@ -96,9 +96,9 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
 
   const cloudflareTarget = (fronts: 'site' | 'api' | 'media' = 'site', name = 'Cloudflare') => createPurgeTarget(admin(), { name, fronts, driver: 'cloudflare', cdnId: ZONE.toUpperCase(), token: TOKEN })
   const bodies = () => received.map(call => JSON.parse(call.body) as Record<string, unknown>)
-  const row = async (id: string) => (await test.db.select().from(tables.purgeTargets).where(eq(tables.purgeTargets.id, id)))[0]!
+  const row = async (id: string) => (await test.owner.select().from(tables.purgeTargets).where(eq(tables.purgeTargets.id, id)))[0]!
   /** Lets the minute since a target's last purge pass. */
-  const aMinuteLater = async (id: string) => test.db.update(tables.purgeTargets).set({ lastPurgeAt: new Date(Date.now() - MIN_GAP_MS - 1000) }).where(eq(tables.purgeTargets.id, id))
+  const aMinuteLater = async (id: string) => test.owner.update(tables.purgeTargets).set({ lastPurgeAt: new Date(Date.now() - MIN_GAP_MS - 1000) }).where(eq(tables.purgeTargets.id, id))
 
   it('is added and removed by admins only, the token sealed and never returned, audited as a settings change', async () => {
     await expect(createPurgeTarget(editor(), { name: 'CF', fronts: 'site', driver: 'cloudflare', cdnId: ZONE, token: TOKEN })).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -123,7 +123,7 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
     await expect(deletePurgeTarget(editor(), created.target.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await deletePurgeTarget(admin(), created.target.id)
     await expect(deletePurgeTarget(admin(), created.target.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    const audit = (await test.db.select().from(tables.auditLog)).filter(entry => entry.targetType === 'purge-target')
+    const audit = (await test.owner.select().from(tables.auditLog)).filter(entry => entry.targetType === 'purge-target')
     expect(audit.map(entry => [entry.action, entry.summary])).toEqual(expect.arrayContaining([
       ['settings.update', 'Added the purge target Cloudflare (cloudflare, site)'],
       ['settings.update', 'Removed the purge target Cloudflare']
@@ -241,7 +241,7 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
     expect(bodies()).toEqual([{ hosts: ['built.example.org'] }])
     expect((await listFrontends(admin())).find(frontend => frontend.id === built.id)).toMatchObject({ lastBuild: { ok: true, error: null } })
     await expect(reportFrontendBuild(builder(), '00000000-0000-4000-8000-0000000000a1', { ok: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    expect((await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'build.report').map(entry => entry.summary))
+    expect((await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'build.report').map(entry => entry.summary))
       .toEqual(expect.arrayContaining(['Build of Built failed: astro build exited with 1', 'Build of Built succeeded']))
 
     // SHADE's own site: after its builder's `succeeded` report (the website plugin's report route calls this).
@@ -279,7 +279,7 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
     expect(received).toHaveLength(PURGE_RETRIES + 1)
     const [listed] = await listPurgeTargets(admin())
     expect(listed).toMatchObject({ id: target.id, waiting: true, lastPurge: { ok: false, error: 'token', status: 403 } })
-    const [group] = await test.db.select().from(tables.errorLog)
+    const [group] = await test.owner.select().from(tables.errorLog)
     expect(group).toMatchObject({ scope: 'purge: Zone CDN' })
     expect(JSON.stringify(group)).not.toContain('secret details')
     expect(JSON.stringify(group)).not.toContain(TOKEN)
@@ -304,16 +304,16 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
 
   it('clears every cache now for those who may rebuild, at once, audited; with none set it says so and does nothing', async () => {
     // No caches set: nothing queued, nothing claimed in the audit log, and the answer says none.
-    const before = (await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'rebuild.trigger').length
+    const before = (await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'rebuild.trigger').length
     expect(await clearCachesNow(editor())).toEqual({ targets: 0 })
-    expect((await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'rebuild.trigger')).toHaveLength(before)
-    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    expect((await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'rebuild.trigger')).toHaveLength(before)
+    expect(await test.owner.select().from(tables.queueOutbox)).toEqual([])
 
     await cloudflareTarget('site')
     await expect(clearCachesNow(ctx({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'AI' }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await clearCachesNow(editor())).toEqual({ targets: 1 })
     await runQueuedJobs(system())
     expect(bodies()).toEqual([{ hosts: ['localhost:4321'] }])
-    expect((await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'rebuild.trigger').map(entry => entry.summary)).toContain('Cleared the caches now (1 target)')
+    expect((await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'rebuild.trigger').map(entry => entry.summary)).toContain('Cleared the caches now (1 target)')
   })
 })

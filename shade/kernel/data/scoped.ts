@@ -35,6 +35,19 @@ export const MAIN_TENANT = 'main'
 /** The owner of the kernel's own statements, and of the contexts it makes for core's work. */
 export const KERNEL_OWNER = 'kernel'
 
+/**
+ * The condition of a row-level security policy (`kernel/upgrades/row-security.ts`): the statement's owner is one of
+ * `owners` and its tenant the one there is. One sub-select answering one boolean, so Postgres reads the two settings
+ * once per statement (an init plan), never once per row. A statement made without the scoped handle names no owner
+ * (`current_setting(…, true)` answers null) and passes no policy. The owners are checked names, written into the SQL.
+ */
+export function scopeCheckSql(owners: readonly string[]): string {
+  if (!owners.length) return 'false'
+  for (const owner of owners) if (!OWNER.test(owner)) throw new Error(`scopeCheckSql: ${JSON.stringify(owner)} is no module's or plugin's name`)
+  const list = owners.map(owner => `'${owner}'`).join(', ')
+  return `(select current_setting('shade.owner', true) in (${list}) and current_setting('shade.tenant', true) = '${MAIN_TENANT}')`
+}
+
 /** Who a handle's statements run as: a module's name, `plugin:<name>` or the kernel, in the tenant. */
 export interface Scope {
   readonly owner: string
@@ -125,6 +138,14 @@ export function scopedDb<D extends DbOrTx>(db: D, scope: Scope): D {
   return make(db, db, lane, { owner: scope.owner, tenant: scope.tenant }, false)
 }
 
+/**
+ * `db` with its statements run as `owner` in the one tenant: for a test's fixtures, which fill and read a module's
+ * tables as that module, as the module's own functions would under row-level security.
+ */
+export function asOwner<D extends DbOrTx>(db: D, owner: string): D {
+  return scopedDb(db, { owner, tenant: MAIN_TENANT })
+}
+
 /** The scope `db`'s statements run with, or undefined for a raw handle. */
 export function scopeOf(db: object): Scope | undefined {
   return madeOf(db)?.scope
@@ -143,6 +164,9 @@ function make<D extends object>(over: D, raw: object, lane: Lane | null, scope: 
   const session = sessionOver(client, base)
   const scoped = Object.create(over, {
     session: { value: session },
+    // drizzle's `_.session` (on a database, not a transaction) stays the raw one on purpose: drizzle reads it only to
+    // open `$count` and the relational builders' sessions, which `session` and `query` here replace, and no SHADE code
+    // reaches `_`. Statements sent through it would run unscoped, and row-level security refuses them every row.
     query: { value: relationalOver((over as { query?: Record<string, object> }).query, session) },
     transaction: { value: (work: Work, config?: PgTransactionConfig) => transaction(entry, work, config) },
     $client: {

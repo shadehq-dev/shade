@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from 'drizzle-orm'
+import { and, eq, gt, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../db/index.ts'
 import { countOldSealed, resealRows, type SealedCount, type Vault } from '../vault.ts'
 import { providerSettings } from './providers.sql.ts'
@@ -14,6 +14,13 @@ export async function countOldProviderSecrets(db: DbOrTx, vault: Vault): Promise
   db = kernelData.db({ db })
   const rows = await db.select({ key: providerSettings.name, sealed: providerSettings.secrets }).from(providerSettings)
   return countOldSealed(vault, rows)
+}
+
+/** Up to `limit` providers' sealed secrets, for the doctor's check that they open (`sampleSealedValues`). */
+export async function sampleProviderSecrets(db: DbOrTx, limit: number): Promise<string[]> {
+  const rows = await kernelData.db({ db }).select({ sealed: providerSettings.secrets }).from(providerSettings)
+    .where(ne(providerSettings.secrets, {})).limit(limit)
+  return rows.flatMap(row => Object.values(row.sealed))
 }
 
 /** Seals every provider's secrets again with the vault's current key, `batchSize` rows at a time. */

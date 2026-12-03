@@ -15,7 +15,7 @@ describe('locations (decision 0002 point 21.3)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.locations, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.locations, tables.auditLog]) await test.owner.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, 'Admin') })
@@ -29,7 +29,7 @@ describe('locations (decision 0002 point 21.3)', () => {
     const second = await createLocation(ctx(), { name: 'Voorbeeld Gouda', address: address('Gouda') })
     expect(second.main).toBe(false)
     expect((await mainLocation(ctx()))?.id).toBe(first.id)
-    expect((await test.db.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(['locations.create', 'locations.create'])
+    expect((await test.owner.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(['locations.create', 'locations.create'])
   })
 
   it('keeps exactly one main location as it moves and as locations go', async () => {

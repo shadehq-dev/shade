@@ -125,7 +125,7 @@ describe('the webhook, its confirmation and the hourly run', () => {
   })
 
   it('shows the webhook address once, keeps it sealed, and a new one replaces it', async () => {
-    const [row] = await test.db.select().from(tables.providerSettings)
+    const [row] = await test.owner.select().from(tables.providerSettings)
     expect(JSON.stringify(row)).not.toContain(token)
     expect((await getEmailSettings(context())).webhook).toEqual({ set: true, address: null, eventLately: false })
     const renewed = await renewEmailWebhook(context())
@@ -147,7 +147,7 @@ describe('the webhook, its confirmation and the hourly run', () => {
   })
 
   it('makes one webhook address when two saves choose Brevo at the same moment (the concurrency pass)', async () => {
-    await test.db.delete(tables.providerSettings)
+    await test.owner.delete(tables.providerSettings)
     const brevo = { driver: 'brevo' as const, fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: '', port: 587, secure: false, username: '' }, brevoApiKey: 'xkeysib' }
     // Both saves start before either stored a token, lined up at the providers' lock.
     const lock = await holdLock(test.db, 'providers')
@@ -175,7 +175,7 @@ describe('the webhook, its confirmation and the hourly run', () => {
     await handleEmailWebhook(context(), token, { 'event': 'hard_bounce', 'email': 'gone@example.org', 'message-id': '<Hallo>' })
     await runQueuedJobs(context())
     expect((await suppressedAmong(test, ['gone@example.org'])).size).toBe(1)
-    expect((await test.db.select().from(tables.emailLog)).map(row => row.status)).toEqual(['bounced'])
+    expect((await test.owner.select().from(tables.emailLog)).map(row => row.status)).toEqual(['bounced'])
     expect((await getEmailSettings(context())).webhook!.eventLately).toBe(true)
   })
 

@@ -27,7 +27,7 @@ describe('recording a refusal', () => {
     targetId: 'probe',
     summary: 'Refused requests to probe'
   })
-  const entries = () => test.db.select().from(auditLog)
+  const entries = () => test.owner.select().from(auditLog)
 
   it('makes 1,000 refusals of one subject in a window one entry, and records the next window and another subject', async () => {
     const { counters } = memoryCoordination()

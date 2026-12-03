@@ -21,11 +21,11 @@ describe('tax (decision 0002 point 21.6)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.vatRates, tables.taxSettings, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.vatRates, tables.taxSettings, tables.auditLog]) await test.owner.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, 'Admin') })
-  const actions = async () => (await test.db.select().from(tables.auditLog)).map(entry => [entry.action, entry.summary])
+  const actions = async () => (await test.owner.select().from(tables.auditLog)).map(entry => [entry.action, entry.summary])
   const german = async (now?: Date) => (await listVatRates(ctx(), now)).countries.find(entry => entry.country === 'DE')!.standard
 
   describe('the business’s VAT rates', () => {
@@ -46,7 +46,7 @@ describe('tax (decision 0002 point 21.6)', () => {
       expect((await vatRatesAt(ctx())).DE.standard).toBe(19)
       // Setting the default again keeps no row of its own.
       await setVatRate(ctx(), { country: 'NL', kind: 'standard', rate: 21 })
-      expect(await test.db.select().from(tables.vatRates)).toEqual([])
+      expect(await test.owner.select().from(tables.vatRates)).toEqual([])
       expect(await actions()).toEqual([
         ['tax.vat-rates.update', 'VAT rate DE standard: 19% → 20%'],
         ['tax.vat-rates.update', 'VAT rate DE standard: back to the default 19%'],

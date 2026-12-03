@@ -16,7 +16,7 @@ describe('the queue report', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const event = '00000000-0000-4000-8000-0000000000e1'
-    await test.db.insert(tables.queueOutbox).values([
+    await test.owner.insert(tables.queueOutbox).values([
       { queue: 'email.send', payload: { to: 'someone@example.org' }, createdAt: at(-2), runAt: at(1) },
       { queue: 'email.send', payload: {}, createdAt: at(-1), sentAt: at(-1) },
       { queue: 'email.send', payload: {}, finishedAt: at(-1), outcome: 'cancelled' },

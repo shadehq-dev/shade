@@ -228,7 +228,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     await expect(installPluginPackage(ctx(), signed(), trusting({ capabilities: { accounts: { on: true } } }))).rejects.toMatchObject({ code: 'VALIDATION' })
     // A required capability cannot be left off.
     await expect(installPluginPackage(ctx(), signed(), trusting({ capabilities: { http: { on: false } } }))).rejects.toMatchObject({ code: 'VALIDATION' })
-    expect(await test.db.$count(tables.pluginPackages)).toBe(0)
+    expect(await test.owner.$count(tables.pluginPackages)).toBe(0)
   })
 
   it('waits with a removal for an install in flight, so the install never asks consent against a version removed meanwhile (the concurrency pass)', async () => {
@@ -251,7 +251,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     expect(await listPluginPackages(ctx(), {})).toMatchObject({ restartPending: true, packages: [{ name: 'dev-probe', version: '0.0.1', signedBy: 'rg-digital', active: false }] })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: false, packages: [{ active: true }] })
     // What was agreed to is the plugin's capabilities' state (decision 0011).
-    expect(await test.db.select({ capability: tables.pluginCapabilities.capability, state: tables.pluginCapabilities.state }).from(tables.pluginCapabilities)).toEqual([{ capability: 'http', state: 'active' }])
+    expect(await test.owner.select({ capability: tables.pluginCapabilities.capability, state: tables.pluginCapabilities.state }).from(tables.pluginCapabilities)).toEqual([{ capability: 'http', state: 'active' }])
 
     // The same capabilities as the installed version: nothing new to agree to.
     const update = signed({ version: '0.0.2' })
@@ -259,7 +259,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     expect(await installPluginPackage(ctx(), update, trusting())).toMatchObject({ replaces: 'installed', previousVersion: '0.0.1' })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: true, packages: [{ version: '0.0.2', active: false }] })
 
-    const audit = await test.db.select().from(tables.auditLog)
+    const audit = await test.owner.select().from(tables.auditLog)
     expect(audit.map(entry => entry.summary)).toEqual(expect.arrayContaining([
       'Installed the dev-probe package 0.0.1 (trusted, signed by rg-digital)',
       'Updated the dev-probe package from 0.0.1 to 0.0.2 (trusted, signed by rg-digital)'
@@ -282,7 +282,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     expect(await installPluginPackage(ctx(), more, trusting({ capabilities: { http: { on: true }, accounts: { on: true }, personalData: { on: true } } }))).toMatchObject({ version: '0.0.3' })
     // Back to a version that can do less: nothing to agree to, and what it no longer declares is forgotten.
     expect(await installPluginPackage(ctx(), update, trusting())).toMatchObject({ version: '0.0.2', asksForMore: false })
-    expect((await test.db.select({ capability: tables.pluginCapabilities.capability }).from(tables.pluginCapabilities)).map(row => row.capability)).toEqual(['http'])
+    expect((await test.owner.select({ capability: tables.pluginCapabilities.capability }).from(tables.pluginCapabilities)).map(row => row.capability)).toEqual(['http'])
   })
 
   it('asks again when an update’s own actor may do more (decision 0011)', async () => {
@@ -381,7 +381,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     await expect(inspectPluginPackage(ctx(), declaring({ name: 'stranger', version: '0.1.0', uses: ['collections.shelf-items.read'] }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'uses', message: 'stranger uses collections.shelf-items.read, a collection of shelf, which stranger does not require' }] })
 
     // The audit records what it builds on and which shared collections it uses.
-    const installs = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.install'))
+    const installs = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.install'))
     expect(installs.find(entry => entry.targetId === 'reader')?.meta).toMatchObject({ requires: { shelf: '^1.0.0' }, sharedUses: [{ plugin: 'shelf', collection: 'shelf-items', actions: ['read'] }] })
 
     // Whose collection it is comes from what the plugins share, not only from the slug: shelf may name one
@@ -421,29 +421,29 @@ describe('plugin packages with full access (decision 0011)', () => {
     expect(await inspectPluginPackage(ctx(), contracting)).toMatchObject({ name: 'ledger' })
     // Its schema migrations ran: from now on its marks count.
     await test.owner.execute(sql.raw('create table drizzle.__drizzle_migrations_ledger (id serial primary key, hash text not null, created_at bigint)'))
-    await test.db.execute(sql.raw(`insert into drizzle.__drizzle_migrations_ledger (hash, created_at) values ('a', 1700000000000)`))
+    await test.owner.execute(sql.raw(`insert into drizzle.__drizzle_migrations_ledger (hash, created_at) values ('a', 1700000000000)`))
     try {
       await installPluginPackage(ctx(), declaring({ name: 'ledger', version: '1.0.0' }), trusting())
-      await test.db.insert(tables.dataMigrationsTable).values({ id: 'ledger:prices', version: 2, state: 'running' })
+      await test.owner.insert(tables.dataMigrationsTable).values({ id: 'ledger:prices', version: 2, state: 'running' })
       await expect(installPluginPackage(ctx(), contracting, trusting())).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('its data migration prices must be done at version 2 or later first (version 2 is running)') })
-      expect(await test.db.select({ version: tables.pluginPackages.version }).from(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'ledger'))).toEqual([{ version: '1.0.0' }])
-      await test.db.update(tables.dataMigrationsTable).set({ state: 'done', finishedAt: new Date() }).where(eq(tables.dataMigrationsTable.id, 'ledger:prices'))
+      expect(await test.owner.select({ version: tables.pluginPackages.version }).from(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'ledger'))).toEqual([{ version: '1.0.0' }])
+      await test.owner.update(tables.dataMigrationsTable).set({ state: 'done', finishedAt: new Date() }).where(eq(tables.dataMigrationsTable.id, 'ledger:prices'))
       expect(await installPluginPackage(ctx(), contracting, trusting())).toMatchObject({ version: '2.0.0' })
     } finally {
-      await test.db.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'ledger'))
-      await test.db.delete(tables.dataMigrationsTable)
+      await test.owner.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'ledger'))
+      await test.owner.delete(tables.dataMigrationsTable)
       await test.owner.execute(sql.raw('drop table if exists drizzle.__drizzle_migrations_ledger'))
     }
   })
 
   it('refuses the name of an untrusted plugin installed since this process started (decision 0011)', async () => {
     // In untrusted_plugins, not yet in this process's catalog: a sandbox upload another container took.
-    await test.db.insert(tables.untrustedPlugins).values({ name: 'dev-probe', version: '1.0.0', code: '', manifest: {} as never })
+    await test.owner.insert(tables.untrustedPlugins).values({ name: 'dev-probe', version: '1.0.0', code: '', manifest: {} as never })
     try {
       await expect(inspectPluginPackage(ctx(), signed())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'name', message: 'An untrusted dev-probe plugin is installed; remove it first' }] })
       await expect(installPluginPackage(ctx(), signed(), trusting())).rejects.toMatchObject({ code: 'VALIDATION' })
     } finally {
-      await test.db.delete(tables.untrustedPlugins)
+      await test.owner.delete(tables.untrustedPlugins)
     }
   })
 
@@ -469,14 +469,14 @@ describe('plugin packages with full access (decision 0011)', () => {
       await expect(installPluginPackage(ctx(), signed(claim), trusting())).rejects.toMatchObject({ code: 'VALIDATION' })
     }
     // And one stored with a claim is left out at start as not a package SHADE reads.
-    await test.db.insert(tables.pluginPackages).values({ name: 'claims-trust', version: '0.0.1', package: signed({ name: 'claims-trust', trusted: true } as Partial<PluginPackage>) as unknown as Record<string, unknown>, signedBy: 'rg-digital' })
+    await test.owner.insert(tables.pluginPackages).values({ name: 'claims-trust', version: '0.0.1', package: signed({ name: 'claims-trust', trusted: true } as Partial<PluginPackage>) as unknown as Record<string, unknown>, signedBy: 'rg-digital' })
     try {
       const { packages, skipped, trust } = await pluginPackagesForStart(test, trustedPluginKeys)
       expect(packages.map(item => item.name)).toEqual(['dev-probe'])
       expect(skipped).toEqual([{ name: 'claims-trust', version: '0.0.1', reason: 'invalid', detail: '"trusted" is not allowed: SHADE decides whether a plugin is trusted, never the plugin' }])
       expect(Object.keys(trust)).toEqual(['dev-probe'])
     } finally {
-      await test.db.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'claims-trust'))
+      await test.owner.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'claims-trust'))
     }
   })
 
@@ -488,7 +488,7 @@ describe('plugin packages with full access (decision 0011)', () => {
       'not-signed': { ...pkg, name: 'not-signed' },
       'not-a-package': { format: 2, name: 'not-a-package' }
     }
-    await test.db.insert(tables.pluginPackages).values(Object.entries(broken).map(([name, file]) => ({ name, version: '0.0.1', package: file as Record<string, unknown>, signedBy: 'rg-digital' })))
+    await test.owner.insert(tables.pluginPackages).values(Object.entries(broken).map(([name, file]) => ({ name, version: '0.0.1', package: file as Record<string, unknown>, signedBy: 'rg-digital' })))
     try {
       const { packages, skipped } = await pluginPackagesForStart(test, trustedPluginKeys)
       expect(packages.map(item => item.name)).toEqual(['dev-probe'])
@@ -518,23 +518,23 @@ describe('plugin packages with full access (decision 0011)', () => {
       expect(later.packages.find(item => item.name === 'dev-probe')).toMatchObject({ active: false, leftOut: null })
       expect(later.restartPending).toBe(true)
     } finally {
-      for (const name of Object.keys(broken)) await test.db.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, name))
+      for (const name of Object.keys(broken)) await test.owner.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, name))
     }
   })
 
   it('removes a package, which stops after a restart, and restarts on request', async () => {
     // A removed package doesn't stay on (architecture review, bug 7); its settings stay.
-    await test.db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: { kept: true } })
+    await test.owner.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: { kept: true } })
     // Its team roles go, and their members are deactivated, kept with their history (plugin roles).
-    await test.db.insert(tables.teamRoles).values({ key: 'dev-probe.clerk', name: 'Clerk', plugin: 'dev-probe' })
-    const [carl] = await test.db.insert(tables.teamMembers).values({ email: 'carl@example.test', name: 'Carl', role: 'editor', customRole: 'dev-probe.clerk' }).returning()
+    await test.owner.insert(tables.teamRoles).values({ key: 'dev-probe.clerk', name: 'Clerk', plugin: 'dev-probe' })
+    const [carl] = await test.owner.insert(tables.teamMembers).values({ email: 'carl@example.test', name: 'Carl', role: 'editor', customRole: 'dev-probe.clerk' }).returning()
     await removePluginPackage(ctx(), 'dev-probe')
-    expect(await test.db.select({ enabled: tables.plugins.enabled, settings: tables.plugins.settings }).from(tables.plugins).where(eq(tables.plugins.name, 'dev-probe')))
+    expect(await test.owner.select({ enabled: tables.plugins.enabled, settings: tables.plugins.settings }).from(tables.plugins).where(eq(tables.plugins.name, 'dev-probe')))
       .toEqual([{ enabled: false, settings: { kept: true } }])
-    expect(await test.db.select().from(tables.teamRoles).where(eq(tables.teamRoles.plugin, 'dev-probe'))).toEqual([])
-    expect(await test.db.select({ active: tables.teamMembers.active, customRole: tables.teamMembers.customRole }).from(tables.teamMembers).where(eq(tables.teamMembers.id, carl!.id)))
+    expect(await test.owner.select().from(tables.teamRoles).where(eq(tables.teamRoles.plugin, 'dev-probe'))).toEqual([])
+    expect(await test.owner.select({ active: tables.teamMembers.active, customRole: tables.teamMembers.customRole }).from(tables.teamMembers).where(eq(tables.teamMembers.id, carl!.id)))
       .toEqual([{ active: false, customRole: null }])
-    expect((await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.remove'))).map(entry => entry.meta)).toContainEqual({ version: '0.0.2', roles: 1, deactivated: 1 })
+    expect((await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.remove'))).map(entry => entry.meta)).toContainEqual({ version: '0.0.2', roles: 1, deactivated: 1 })
     await expect(removePluginPackage(ctx(), 'dev-probe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.2' })).toEqual({ packages: [], restartPending: true })
 

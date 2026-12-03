@@ -23,7 +23,7 @@ describe('frontends', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.frontends)
+    await test.owner.delete(tables.frontends)
   })
 
   const as = (role: 'admin' | 'editor'): ServiceContext => testContext(test.db, { actor: testActor(role) })
@@ -39,20 +39,20 @@ describe('frontends', () => {
     // The webhook's path usually holds a token: shown masked, and sending the mask back keeps it.
     expect(changed).toMatchObject({ name: 'Voorbeeld app', buildHookUrl: 'https://deploy.example.test/••••••••' })
     await updateFrontend(as('admin'), app.id, { name: 'Voorbeeld app', address: 'https://app.example.org', buildHookUrl: changed.buildHookUrl })
-    expect((await test.db.select().from(tables.frontends))[0]!.buildHookUrl).toBe('https://deploy.example.test/hook')
+    expect((await test.owner.select().from(tables.frontends))[0]!.buildHookUrl).toBe('https://deploy.example.test/hook')
     expect(await frontendOrigins(test)).toEqual(['https://app.example.org'])
     expect((await listFrontends(as('admin'))).map(frontend => frontend.name)).toEqual(['Voorbeeld app'])
 
     await deleteFrontend(as('admin'), app.id)
     await expect(deleteFrontend(as('admin'), app.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    const audit = await test.db.select().from(tables.auditLog)
+    const audit = await test.owner.select().from(tables.auditLog)
     expect(audit.filter(entry => entry.targetType === 'frontend').map(entry => entry.summary)).toEqual(expect.arrayContaining([expect.stringContaining('Added the frontend App'), expect.stringContaining('Removed the frontend Voorbeeld app')]))
   })
 
   it('refuses a change from a form loaded before someone else changed the frontend; a rebuild meanwhile is no change (the concurrency pass)', async () => {
     const app = await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org' })
     // A rebuild writes how it went on the frontend: that is not a change to what the form edits.
-    await test.db.insert(tables.buildHookDeliveries).values({ frontendId: app.id, status: 'sent', reasons: ['Published a page'], finishedAt: new Date() })
+    await test.owner.insert(tables.buildHookDeliveries).values({ frontendId: app.id, status: 'sent', reasons: ['Published a page'], finishedAt: new Date() })
     const renamed = await updateFrontend(as('admin'), app.id, { name: 'Voorbeeld app', address: 'https://app.example.org', baseUpdatedAt: app.updatedAt })
     // The second admin's form, loaded before, still has the old name: its build hook save would put it back.
     await expect(updateFrontend(as('admin'), app.id, { name: 'App', address: 'https://app.example.org', buildHookUrl: 'https://deploy.example.test/hook', baseUpdatedAt: app.updatedAt }))
@@ -74,7 +74,7 @@ describe('frontends', () => {
     await updateFrontend(as('admin'), app.id, { name: 'App site', address: 'https://app.example.org', buildHookUrl: app.buildHookUrl })
 
     // A public http build hook stored before the rule: it still loads, with its problem for the form.
-    const [old] = await test.db.insert(tables.frontends).values({ name: 'Old', origin: 'https://old.example.org', buildHookUrl: 'http://deploy.example.test/hook' }).returning()
+    const [old] = await test.owner.insert(tables.frontends).values({ name: 'Old', origin: 'https://old.example.org', buildHookUrl: 'http://deploy.example.test/hook' }).returning()
     const listed = (await listFrontends(as('admin'))).find(frontend => frontend.id === old!.id)
     expect(listed).toMatchObject({ buildHookUrl: 'http://deploy.example.test/••••••••', buildHookProblem: 'https' })
     // Saving it again with the mask is refused by the same rule, until the hook is changed or cleared.
@@ -93,14 +93,14 @@ describe('frontends', () => {
     const message = 'The build hook answered with a redirect to https://api.vercel.com. Update the build hook address to the new one.'
     const [moved] = await listFrontends(as('admin'))
     expect(moved!.lastRebuild).toMatchObject({ ok: false, error: message })
-    const logged = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.scope, 'rebuild: Moved'))
+    const logged = await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.scope, 'rebuild: Moved'))
     expect(logged).toMatchObject([{ source: 'api', message }])
     expect(JSON.stringify(logged)).not.toMatch(/prj_secret|token=abc|secret-token/)
   })
 
   it('never lets a frontend’s build hook reach an internal address, the site runner’s /rebuild included, even when one is stored', async () => {
     // Stored past the schema (an old row, a direct write): the call refuses them all the same.
-    await test.db.insert(tables.frontends).values([
+    await test.owner.insert(tables.frontends).values([
       { name: 'Runner', origin: 'https://runner.example.org', buildHookUrl: 'http://shade-site:8081/rebuild?token=abc' },
       { name: 'Inside', origin: 'https://inside.example.org', buildHookUrl: 'https://deployer.example.test/rebuild' },
       { name: 'Metadata', origin: 'https://metadata.example.org', buildHookUrl: 'https://169.254.169.254/latest' }
@@ -172,7 +172,7 @@ describe('frontends', () => {
   it('calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0012)', async () => {
     await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', buildHookUrl: 'https://deploy.example.test/app' })
     // The editor who asked first: the build hooks' log keeps who, so it is a team member.
-    await test.db.insert(tables.teamMembers).values({ id: '11111111-1111-4111-8111-111111111111', email: 'anna@example.org', name: 'Anna', role: 'editor' }).onConflictDoNothing()
+    await test.owner.insert(tables.teamMembers).values({ id: '11111111-1111-4111-8111-111111111111', email: 'anna@example.org', name: 'Anna', role: 'editor' }).onConflictDoNothing()
     const called: string[] = []
     const send = async (url: URL) => {
       called.push(url.href)
@@ -199,7 +199,7 @@ describe('frontends', () => {
       expect(called).toEqual(['https://deploy.example.test/app', 'site-builder'])
       expect(heard).toEqual([{ plugin: 'site-builder', burst: { reasons: ['Published a page', 'Published a post'], requestedById: '11111111-1111-4111-8111-111111111111' } }])
       expect(errors).toMatchObject([{ message: 'The site runner is down' }])
-      expect(await test.db.select().from(tables.buildHookDeliveries)).toMatchObject([{ status: 'sent', reasons: ['Published a page', 'Published a post'], requestedById: '11111111-1111-4111-8111-111111111111' }])
+      expect(await test.owner.select().from(tables.buildHookDeliveries)).toMatchObject([{ status: 'sent', reasons: ['Published a page', 'Published a post'], requestedById: '11111111-1111-4111-8111-111111111111' }])
     } finally {
       clearRebuildTargets()
       setPluginSwitch([], [])

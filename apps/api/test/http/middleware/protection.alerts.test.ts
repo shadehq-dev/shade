@@ -24,7 +24,7 @@ describe('the rate-limited alert rule', () => {
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} }
   })
-  const refused = (route: string, at: Date) => test.db.insert(tables.auditLog)
+  const refused = (route: string, at: Date) => test.owner.insert(tables.auditLog)
     .values({ action: 'protection.rate-limited', targetType: 'route', targetId: route, summary: `Refused requests to ${route}`, via: 'admin', createdAt: at })
 
   it('raises when three clients are refused within an hour, and names how many routes', async () => {

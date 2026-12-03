@@ -5,4 +5,4 @@ export { listProviders, missingDependencies, neededBy, readPluginsOnWith, readyP
 export { derivedKey, storedDerivedKey } from './derived-key.ts'
 export { lockProviderSettings, readProviderSecrets, readProviderSettings, readCoreSettings, writeProviderSettings, writeCoreSettings } from './settings.ts'
 // Rotating APP_SECRET (decision 0007 point 12): the providers' secrets counted and sealed again.
-export { countOldProviderSecrets, resealProviderSecrets } from './secrets-rotation.ts'
+export { countOldProviderSecrets, resealProviderSecrets, sampleProviderSecrets } from './secrets-rotation.ts'

@@ -21,7 +21,7 @@ describe('signed links served by SHADE (decision 0002 point 21.8)', () => {
   })
   beforeEach(async () => {
     done = []
-    for (const table of [tables.codes, tables.frontends, tables.providerSettings]) await test.db.delete(table)
+    for (const table of [tables.codes, tables.frontends, tables.providerSettings]) await test.owner.delete(table)
     setPluginSwitch(['bookings'], ['bookings'])
     // A plugin's purpose, as its manifest part `links` registers it: words as data, and the change with the link's use.
     registerLinkPurpose('bookings', 'booking-cancel', {
@@ -53,7 +53,7 @@ describe('signed links served by SHADE (decision 0002 point 21.8)', () => {
     const { token, url } = await issueLink(plugin(), { purpose: 'booking-cancel', subject: 'b1', expiresInMs: HOUR })
     expect(url).toBe(`https://api.example.org/api/v1/account/links?owner=bookings&purpose=booking-cancel&token=${token}`)
 
-    await test.db.insert(tables.frontends).values([{ name: 'B shop', origin: 'https://shop.example.org', linksPath: '/links' }, { name: 'A app', origin: 'https://app.example.org', linksPath: '/l' }])
+    await test.owner.insert(tables.frontends).values([{ name: 'B shop', origin: 'https://shop.example.org', linksPath: '/links' }, { name: 'A app', origin: 'https://app.example.org', linksPath: '/l' }])
     const again = await issueLink(plugin(), { purpose: 'booking-cancel', subject: 'b1', expiresInMs: HOUR })
     expect(again.url).toBe(`https://app.example.org/l?owner=bookings&purpose=booking-cancel&token=${again.token}`)
   })
@@ -83,8 +83,8 @@ describe('signed links served by SHADE (decision 0002 point 21.8)', () => {
   it('answers an invalid link in the language of the site, or in English when that language has no visitor texts yet', async () => {
     const link = { owner: 'bookings', purpose: 'booking-cancel', token: 'wrong' }
     const withDefault = async (code: string) => {
-      await test.db.delete(tables.settings)
-      await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: code, others: [] }, defaultSeo: { titleTemplate: '%s' } } })
+      await test.owner.delete(tables.settings)
+      await test.owner.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: code, others: [] }, defaultSeo: { titleTemplate: '%s' } } })
       return viewLink(base(), link)
     }
     expect(await withDefault('nl-BE')).toMatchObject({ status: 'invalid', language: 'nl', title: 'Deze link werkt niet' })

@@ -16,12 +16,12 @@ describe('the confirmed copy of the kept secrets', () => {
   const OTHER = 'b'.repeat(64)
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.teamMembers).values({ id: owner.id, email: 'owner@example.org', name: 'Owner', role: 'admin' })
+    await test.owner.insert(tables.teamMembers).values({ id: owner.id, email: 'owner@example.org', name: 'Owner', role: 'admin' })
   })
   afterEach(async () => {
     await test.drop()
   })
-  const audited = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetType, 'kept-secrets'))
+  const audited = () => test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.targetType, 'kept-secrets'))
 
   it('is not confirmed until the owner confirms it, is audited, and stops counting once the secrets change', async () => {
     expect(await readKeptSecretsCopy(test, FIRST)).toEqual({ known: true, confirmed: false, confirmedAt: null })
@@ -31,7 +31,7 @@ describe('the confirmed copy of the kept secrets', () => {
     const [entry] = await audited()
     expect(entry).toMatchObject({ action: 'settings.update', actorId: owner.id, targetId: 'kept-secrets' })
     // Only the hash is stored.
-    expect((await test.db.select().from(tables.backupSecretsCopy))[0]).toMatchObject({ fingerprint: FIRST, confirmedBy: owner.id })
+    expect((await test.owner.select().from(tables.backupSecretsCopy))[0]).toMatchObject({ fingerprint: FIRST, confirmedBy: owner.id })
     // The same values again: nothing new to audit.
     await confirmKeptSecretsCopy(testContext(test.db, { actor: owner }), FIRST)
     expect(await audited()).toHaveLength(1)

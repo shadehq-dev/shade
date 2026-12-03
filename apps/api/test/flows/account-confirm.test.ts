@@ -32,7 +32,7 @@ describe('confirming an account’s address', () => {
     // The instance's Redis, in memory: the rate limits count on it, afresh with each database.
     redis = memoryRedis()
     mails = []
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     await test.drop()
@@ -49,7 +49,7 @@ describe('confirming an account’s address', () => {
    * caught by the email driver instead of sent: what lands in the account's inbox. `send` replaces the driver.
    */
   async function appWithInbox(inbox: Sent[], send = async (message: Sent) => void inbox.push(message)) {
-    await test.db.insert(tables.providerSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
+    await test.owner.insert(tables.providerSettings).values({ name: 'email', settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@example.test', smtp: { host: 'smtp.example.test', port: 587, secure: false, username: '' } } })
     const runtime = testRuntime({}, { redis })
     const ctx = { ...baseContext(runtime, 'api'), db: test.db, mail: { send } }
     const accountAuth = createAccountAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: mail => sendAccountMail(ctx, mail) })
@@ -78,7 +78,7 @@ describe('confirming an account’s address', () => {
       expect(opened.headers.getSetCookie(), path).toEqual([])
     }
     // The site's page with the token, opened by a scanner, is a static page: it confirms nothing either.
-    const [ann] = await test.db.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, 'ann@example.test'))
+    const [ann] = await test.owner.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, 'ann@example.test'))
     expect(ann!.emailVerified).toBe(false)
 
     // The stranger still can't sign in, so gets no session and none of the data kept for Ann's address.
@@ -128,17 +128,17 @@ describe('confirming an account’s address', () => {
     const wrong = await post(api, '/confirm', { token, password: 'een-ander-wachtwoord' })
     expect(wrong.status).toBe(401)
     expect(wrong.headers.getSetCookie()).toEqual([])
-    const [before] = await test.db.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, 'ann@example.test'))
+    const [before] = await test.owner.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, 'ann@example.test'))
     expect(before!.emailVerified).toBe(false)
 
     // The right one confirms the address and signs in.
     const confirmed = await post(api, '/confirm', { token, password: 'een-lang-wachtwoord' })
     expect(confirmed.status).toBe(200)
-    const [after] = await test.db.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, 'ann@example.test'))
+    const [after] = await test.owner.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, 'ann@example.test'))
     expect(after!.emailVerified).toBe(true)
     expect((await get(api, '/data', { cookie: cookieOf(confirmed) })).status).toBe(200)
     expect((await post(api, '/sign-in', { email: 'ann@example.test', password: 'een-lang-wachtwoord' })).status).toBe(200)
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.confirm'))
+    const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.confirm'))
     expect(entry).toMatchObject({ targetId: after!.id, via: 'api', actorId: null })
   })
 
@@ -150,10 +150,10 @@ describe('confirming an account’s address', () => {
     const again = await post(api, '/sign-up', { name: 'Ann', email: 'ann@example.test', password: 'nog-een-wachtwoord', back: `${SITE}/account` })
     expect([fresh.status, again.status]).toEqual([200, 200])
     expect(await again.json()).toEqual(await fresh.json())
-    const [ann] = await test.db.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, 'ann@example.test'))
+    const [ann] = await test.owner.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, 'ann@example.test'))
     expect(ann!.emailVerified).toBe(false)
     // The email log is the email part's own table, read here as the Email screen lists it.
-    const logged = await test.db.execute<{ to: string[], source: string, status: string }>(sql`select "to", source, status from email_log order by created_at`)
+    const logged = await test.owner.execute<{ to: string[], source: string, status: string }>(sql`select "to", source, status from email_log order by created_at`)
     expect([...logged]).toEqual([
       { to: ['ann@example.test'], source: 'accounts', status: 'failed' },
       { to: ['ann@example.test'], source: 'accounts', status: 'failed' }
@@ -170,9 +170,9 @@ describe('confirming an account’s address', () => {
     expect((await post(api, '/confirm', { token })).status).toBe(422)
     expect((await post(api, '/confirm', { token, password: 'x'.repeat(257) })).status).toBe(422)
 
-    await test.db.update(tables.providerSettings).set({ settings: { enabled: false } }).where(eq(tables.providerSettings.name, 'accounts'))
+    await test.owner.update(tables.providerSettings).set({ settings: { enabled: false } }).where(eq(tables.providerSettings.name, 'accounts'))
     expect((await post(api, '/confirm', { token, password: 'een-lang-wachtwoord' })).status).toBe(404)
-    const [ann] = await test.db.select().from(tables.accountLogins)
+    const [ann] = await test.owner.select().from(tables.accountLogins)
     expect(ann!.emailVerified).toBe(false)
   })
 
@@ -182,7 +182,7 @@ describe('confirming an account’s address', () => {
     for (let i = 0; i < 10; i++) expect((await post(api, '/confirm', { token: 'x.y.z', password: 'een-wachtwoord' }, one)).status).toBe(422)
     const refused = await post(api, '/confirm', { token: 'x.y.z', password: 'een-wachtwoord' }, one)
     expect(refused.status).toBe(429)
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'protection.rate-limited'))
+    const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'protection.rate-limited'))
     expect(entry).toMatchObject({ targetId: 'account.confirm', via: 'api' })
   })
 
@@ -193,7 +193,7 @@ describe('confirming an account’s address', () => {
     for (let i = 0; i < 10; i++) expect((await post(api, '/confirm', { token, password: `gok-${i}-wachtwoord` })).status).toBe(401)
     const refused = await post(api, '/confirm', { token, password: 'een-lang-wachtwoord' })
     expect(refused.status).toBe(429)
-    const [ann] = await test.db.select().from(tables.accountLogins)
+    const [ann] = await test.owner.select().from(tables.accountLogins)
     expect(ann!.emailVerified).toBe(false)
   })
 })

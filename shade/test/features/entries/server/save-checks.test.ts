@@ -84,8 +84,8 @@ describe('save checks', () => {
   it('undoes what a check wrote when the save is refused', async () => {
     await createEntry(context('Ann'), POSTS, { data: { title: 'Untouched', slug: 'tidy-me' } })
     await expect(createEntry(context('Ann'), PAGES, { data: { title: 'X', slug: 'taken' } })).rejects.toMatchObject({ code: 'VALIDATION' })
-    expect((await test.db.select().from(entryProbePosts))[0]!.title).toBe('Untouched')
+    expect((await test.owner.select().from(entryProbePosts))[0]!.title).toBe('Untouched')
     await createEntry(context('Ann'), PAGES, { data: { title: 'Y', slug: 'free' } })
-    expect((await test.db.select().from(entryProbePosts))[0]!.title).toBe('Tidied')
+    expect((await test.owner.select().from(entryProbePosts))[0]!.title).toBe('Tidied')
   })
 })

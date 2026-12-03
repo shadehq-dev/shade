@@ -28,8 +28,8 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     scratch = await createTestDatabase()
     // The scratch database starts empty, as the operator's is.
     await emptyDatabase({ db: scratch.owner })
-    await live.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
-    await live.db.insert(tables.pluginFileData).values({ plugin: 'shop', key: 'invoices/1.pdf', contentType: 'application/pdf', size: 5, body: new Uint8Array([37, 80, 68, 70, 45]) })
+    await live.owner.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
+    await live.owner.insert(tables.pluginFileData).values({ plugin: 'shop', key: 'invoices/1.pdf', contentType: 'application/pdf', size: 5, body: new Uint8Array([37, 80, 68, 70, 45]) })
   })
   afterEach(async () => {
     await live.drop()
@@ -41,10 +41,11 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     const bucket = fakeTarget()
     const manifest = await runBackup(context(), {
       db: live.db,
+      reader: live.owner,
       target: bucket.target,
       key,
       keep: { daily: 7, weekly: 4, monthly: 6 },
-      dump: () => rowsDump(live.db),
+      dump: () => rowsDump(live.owner),
       mediaDriver: 'local',
       media: () => chunks('tar bytes'),
       migrations: stampedMigrations,
@@ -56,7 +57,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
 
   it('lists the backups newest first, opens their manifests, and says which cannot be opened', async () => {
     const first = await backedUp('2026-11-10T03:00:00Z')
-    await runBackup(context(), { db: live.db, target: first.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => chunks('x'), mediaDriver: 's3', migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z') })
+    await runBackup(context(), { db: live.db, reader: live.owner, target: first.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => chunks('x'), mediaDriver: 's3', migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z') })
     // An unfinished folder (no manifest) is not a backup.
     first.objects.set('backup-20261111T040000Z/database.dump.enc', new Uint8Array([1]))
     const listed = await listBackups(first.source)
@@ -134,15 +135,15 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     expect(result).toMatchObject({ backupId: manifest.id })
     expect(result!.tables).toBeGreaterThan(30)
     expect(await isDatabaseEmpty({ db: scratch.owner })).toBe(true)
-    const [run] = await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
+    const [run] = await live.owner.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
     expect(run).toMatchObject({ outcome: 'ok', backupId: manifest.id, tables: result!.tables })
-    const [entry] = await live.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'backups.rehearse'))
+    const [entry] = await live.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'backups.rehearse'))
     expect(entry).toMatchObject({ targetId: manifest.id })
   })
 
   it('does nothing and records nothing when there is no backup yet', async () => {
     expect(await rehearse({ target: fakeTarget().target, key })).toBeNull()
-    expect(await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))).toEqual([])
+    expect(await live.owner.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))).toEqual([])
   })
 
   it('fails, before restoring anything, for a backup that was changed', async () => {
@@ -156,7 +157,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
       restored = true
     })).rejects.toThrow(/does not match its manifest/)
     expect(restored).toBe(false)
-    const [run] = await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
+    const [run] = await live.owner.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
     expect(run).toMatchObject({ outcome: 'failed' })
     expect(run!.error).toContain('does not match its manifest')
   })
@@ -167,7 +168,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
       dump.team_members = []
     }))).rejects.toThrow('The restored database does not match the backup: The table team_members has 0 rows, the backup 1')
     expect(await isDatabaseEmpty({ db: scratch.owner })).toBe(true)
-    const [run] = await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
+    const [run] = await live.owner.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
     expect(run!.outcome).toBe('failed')
   })
 
@@ -201,20 +202,20 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     await expect(rehearse(source, rowsSink(scratch.owner, (dump) => {
       dump.team_members = []
     }))).rejects.toThrow()
-    const [run] = await live.db.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
+    const [run] = await live.owner.select().from(tables.backupRuns).where(eq(tables.backupRuns.kind, 'rehearsal'))
     const finished = run!.finishedAt!
     const since = new Date(finished.getTime() - 3_600_000)
     // A good backup at this moment (just taken), so only the rehearsal is wrong.
-    await live.db.update(tables.backupRuns).set({ finishedAt: finished }).where(eq(tables.backupRuns.kind, 'backup'))
+    await live.owner.update(tables.backupRuns).set({ finishedAt: finished }).where(eq(tables.backupRuns.kind, 'backup'))
     expect(await checkBackups(context(), since, new Date(finished.getTime() + 5 * 60_000))).toBe(true)
-    const [alert] = await live.db.select().from(tables.securityAlerts).where(eq(tables.securityAlerts.rule, 'backups'))
+    const [alert] = await live.owner.select().from(tables.securityAlerts).where(eq(tables.securityAlerts.rule, 'backups'))
     expect(alert!.items[0]).toContain('The restore rehearsal of backup-20261111T030000Z failed')
-    await live.db.delete(tables.securityAlerts)
+    await live.owner.delete(tables.securityAlerts)
     expect(await checkBackups(context(), since, new Date(finished.getTime() + 25 * 60_000))).toBe(false)
   })
 
   it('lists the erasures made after a moment, for an admin to do again', async () => {
-    await live.db.insert(tables.auditLog).values([
+    await live.owner.insert(tables.auditLog).values([
       { action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Anna', via: 'admin', createdAt: new Date('2026-11-10T12:00:00Z') },
       { action: 'privacy.erase', targetType: 'person', summary: 'Deleted the personal data of a person on their request', actorName: 'Bob', via: 'admin', createdAt: new Date('2026-11-11T12:00:00Z') },
       { action: 'team.login', targetType: 'team_member', summary: 'Signed in', via: 'admin', createdAt: new Date('2026-11-11T13:00:00Z') }

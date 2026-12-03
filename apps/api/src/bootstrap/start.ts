@@ -5,7 +5,7 @@ import { accountUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
 import { waitForMigrations, waitForStagedPackages } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
-import { issueOwnerSetupCode, log, logHereOnly, OWNER_CODE_MS, ownerSetupOpen, SHADE_VERSION, switchInStagedPackages, systemContext, useBreakers, useOutboundCounters } from '@shadestack/core/services'
+import { assertRowSecurity, guardedTableNames, issueOwnerSetupCode, log, logHereOnly, OWNER_CODE_MS, ownerSetupOpen, SHADE_VERSION, switchInStagedPackages, systemContext, useBreakers, useOutboundCounters } from '@shadestack/core/services'
 import { baseContext } from '../http/context.ts'
 
 /**
@@ -13,7 +13,7 @@ import { baseContext } from '../http/context.ts'
  * row-level security applies to), the Redis check, core migrations (admin role, MIGRATE_ON_START, after the backup, as
  * the owner), then the plugins (their own migrations after the backup, or the wait for them;
  * permissions, routes), then the content model, which may hold plugins' collections; the container that migrated
- * writes a row of the upgrade history; last the process follows other containers' changes through messages. Each
+ * writes a row of the upgrade history; every table it uses must have row-level security on; last the process follows other containers' changes through messages. Each
  * step is logged, so a start that hangs shows where. The schedules start after this, on the worker container role
  * (bootstrap/worker.ts, from server.ts).
  */
@@ -59,6 +59,8 @@ export async function start(runtime: Runtime): Promise<void> {
     log.info('loading plugins')
     await runtime.plugins()
   }
+  // Every table this process uses has row-level security on, or the start stops (decision 0019 point 8.2).
+  await assertRowSecurity(runtime.db, guardedTableNames())
   // What other containers change (the plugin switch, roles, the sandbox, the Site URL) is announced through Redis
   // (decision 0007 point 3), with a re-read every 60 seconds in case a message is lost.
   log.info('following changes from other containers')

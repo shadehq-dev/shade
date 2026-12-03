@@ -17,6 +17,11 @@ export async function countOldWebhookSecrets(ctx: DataContext, vault: Vault): Pr
   return countOldSealed(vault, (await sealedRows(db(ctx))).map(row => ({ key: row.key, sealed: { secret: row.secret } })))
 }
 
+/** Up to `limit` addresses' sealed signing secrets, for the doctor's check that they open (`sampleSealedValues`). */
+export async function sampleWebhookSecrets(ctx: DataContext, limit: number): Promise<string[]> {
+  return (await sealedRows(db(ctx)).limit(limit)).map(row => row.secret)
+}
+
 /** Seals every address's signing secret again with the vault's current key, `batchSize` addresses at a time. */
 export async function resealWebhookSecrets(ctx: DataContext, vault: Vault, batchSize: number): Promise<SealedCount> {
   return resealRows(vault, batchSize,

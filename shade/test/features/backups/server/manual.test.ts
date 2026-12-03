@@ -22,7 +22,7 @@ describe('"Back up now" (decision 0007 point 9, step 3)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.teamMembers).values({ id: admin.id, email: 'ann@example.org', name: 'Ann', role: 'admin' })
+    await test.owner.insert(tables.teamMembers).values({ id: admin.id, email: 'ann@example.org', name: 'Ann', role: 'admin' })
   })
   afterEach(async () => {
     provideManualBackup(null)
@@ -32,21 +32,21 @@ describe('"Back up now" (decision 0007 point 9, step 3)', () => {
   it('asks for a backup once, audited, and refuses an editor, an instance with no target and a second asking', async () => {
     await expect(requestBackupNow(context(editor), { enabled: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(requestBackupNow(context(), { enabled: false })).rejects.toMatchObject({ code: 'VALIDATION' })
-    expect(await isBackupBusy(test.db)).toBe(false)
+    expect(await isBackupBusy(test)).toBe(false)
 
     await requestBackupNow(context(), { enabled: true })
-    expect(await isBackupBusy(test.db)).toBe(true)
+    expect(await isBackupBusy(test)).toBe(true)
     await expect(requestBackupNow(context(), { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
-    expect(await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'backups.manual'))).toHaveLength(1)
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'backups.request'))
+    expect(await test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'backups.manual'))).toHaveLength(1)
+    const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'backups.request'))
     expect(entry).toMatchObject({ summary: 'Asked for a backup now', actorName: 'Ann' })
   })
 
   it('refuses while a backup is running, and not once it is finished', async () => {
-    const [run] = await test.db.insert(tables.backupRuns).values({ kind: 'backup', startedAt: new Date() }).returning()
-    expect(await isBackupBusy(test.db)).toBe(true)
+    const [run] = await test.owner.insert(tables.backupRuns).values({ kind: 'backup', startedAt: new Date() }).returning()
+    expect(await isBackupBusy(test)).toBe(true)
     await expect(requestBackupNow(context(), { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
-    await test.db.update(tables.backupRuns).set({ outcome: 'ok', finishedAt: new Date() }).where(eq(tables.backupRuns.id, run!.id))
+    await test.owner.update(tables.backupRuns).set({ outcome: 'ok', finishedAt: new Date() }).where(eq(tables.backupRuns.id, run!.id))
     await requestBackupNow(context(), { enabled: true })
   })
 
