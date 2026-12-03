@@ -26,11 +26,14 @@ in `shade/ARCHITECTURE.md`.
   reached (the name is followed through `export … from`, `export *` and import-then-export); a foreign key, the owner
   itself and the gatherer (`shade/exports/tables-all.ts`) are allowed. There is no rule on cycles between modules:
   modules start in one order the kernel sets, never in the order of their needs.
-- **The contexts**: `contexts.ts` fails on a context built by hand (decision 0010 point 16.2): an object literal in core
-  or in `apps/api/src` that sets `actor` with `systemActor(…)`, `pluginActor(…)` or `programActor(…)` and also holds `via` or
-  `db`, or spreads another object. Contexts come from the kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`;
-  `kernel/context.ts`, the one file exempt). An audit entry (`actor` beside `action`) is data and passes; tests are
-  exempt. No baseline: every finding is fixed.
+- **The contexts**: `contexts.ts` fails on a context built by hand (decision 0010 point 16.2), in core and in `apps/api/src`:
+  an object literal giving `actor` the answer of `systemActor(…)`, `pluginActor(…)`, `programActor(…)` or `pluginReader(…)`
+  (directly, as a descriptor for `Object.create`, through a local variable, shorthand included, or in `Object.assign`),
+  and an assignment `x.actor = …` of one. It follows aliased imports and namespace calls. An audit entry (`actor` beside
+  `action`) and `{ actor, tokenId }` are data and pass, as does a hand-written actor object; tests and `kernel/context.ts`
+  are exempt. Contexts come from the kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`, `pluginReaderContext`).
+  The API's request contexts that take a plugin's actor by assignment are on `HAND_BUILT_CONTEXTS` (`map.ts`), by file with a
+  count and a reason; that list only shrinks, like the baseline.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with
   the TypeScript parser (literals only), never imports them, and has no baseline: every finding is fixed. It fails on a
   front door imported of a part not in `needs`, or one in `needs` not imported (so a module enters another only

@@ -1,9 +1,9 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { changelogBetween } from '../shared/changelog.ts'
-import { pluginReader, teamMemberIdOf } from '../../../kernel/actor.ts'
+import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { asc, eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { asPlugin, forPlugin, systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { asPlugin, pluginReaderContext, systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, fromZodError, notFound, parseInput, refusedPlugin, refusedReason, validation } from '../../../kernel/errors.ts'
@@ -629,7 +629,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
   await assertUntrusted(ctx.db, plugin)
   const need = (capability: 'kv' | 'content' | 'email' | 'realtime' | 'notify') => needCapability(ctx.db, plugin, capability)
   // The plugin's own reader (as its read models read): the plugin's actor, reading only, recorded as its context.
-  const reader = forPlugin(Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true }, via: { value: 'api', enumerable: true } }) as ServiceContext, plugin)
+  const reader = pluginReaderContext(ctx as ServiceContext, plugin, 'api')
 
   switch (method) {
     case 'kv.get':

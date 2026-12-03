@@ -69,7 +69,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
   `system: <name>` (`system: content-delivery.build-hooks.sweep`, `system: retention`); over a plugin's context it is
   no plugin's (`pluginOfContext` answers null). Where there is no context to start from (a process's thread, the
-  rebuild trigger without one), `rootContext(db, name, ports)` builds it with the kernel's logger and tracer, and
+  rebuild trigger without one), `rootContext(db, name, ports)` builds it with the kernel's logger and tracer, `pluginReaderContext` makes a plugin's reader context, and
   `scripts/architecture/contexts.ts` fails on any other object that makes an actor by hand. A new background job adds what it needs to `SYSTEM_ACTIONS` in the
   same change.
 - **MCP's ceiling (point 15).** `isMcpForbidden` (`../features/ai/README.md`) reads `CEILINGS.ai`.

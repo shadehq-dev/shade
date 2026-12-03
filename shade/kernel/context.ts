@@ -1,5 +1,5 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
-import { pluginActor, systemActor, teamMemberIdOf, type Actor, type Via } from './actor.ts'
+import { pluginActor, pluginReader, systemActor, teamMemberIdOf, type Actor, type Via } from './actor.ts'
 import type { Database, DbOrTx } from './db/index.ts'
 import { tracedDb } from './db/traced.ts'
 import { log, loggerFor, type Logger } from './log.ts'
@@ -375,10 +375,10 @@ export function systemContext<C extends ServiceContext>(ctx: C, name: string, vi
  * behind it, a worker thread's first context. Acting as the system actor (`systemActor`), audited as `system: <name>`,
  * holding exactly what the system holds, with the kernel's logger and tracer (so its lines carry the request id of the
  * work they run in). `ports` are the rest of what the work needs (files, vault, mail, queue…), copied with their getters
- * so a lazy port stays lazy; `db`, `actor`, `plugin` and `via` (`'cli'` unless `ports` gives one) are never taken from it.
+ * so a lazy port stays lazy; `db`, `actor`, `plugin`, `log` and `trace` are never taken from it, and `via` is `'cli'` unless `ports` gives one.
  * Where there is a context to start from, use `systemContext` instead.
  */
-export function rootContext(db: Database, name: string, ports: Partial<Omit<ServiceContext, 'db' | 'actor' | 'plugin'>> = {}): ServiceContext {
+export function rootContext(db: Database, name: string, ports: Partial<Omit<ServiceContext, 'db' | 'actor' | 'plugin' | 'log' | 'trace'>> = {}): ServiceContext {
   const kept = Object.getOwnPropertyDescriptors(ports) as PropertyDescriptorMap
   delete kept.plugin
   const context = Object.defineProperties({}, {
@@ -391,4 +391,16 @@ export function rootContext(db: Database, name: string, ports: Partial<Omit<Serv
   }) as ServiceContext
   pluginContexts.set(context, null)
   return context
+}
+
+/**
+ * The context a plugin's read models and sandbox bridge run with (decision 0012): `ctx` acting as the plugin's reader
+ * (`pluginReader`: the plugin's own actor, reading only), recorded as made for the plugin (`forPlugin`). Without
+ * spreading, so lazy parts stay lazy. `via` replaces the way in when given.
+ */
+export function pluginReaderContext<C extends ServiceContext>(ctx: C, plugin: string, via?: Via): C {
+  return forPlugin(Object.create(ctx, {
+    actor: { value: pluginReader(plugin), enumerable: true },
+    ...(via ? { via: { value: via, enumerable: true } } : {})
+  }) as C, plugin)
 }

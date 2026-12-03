@@ -5,7 +5,7 @@ import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileR
 import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, HAND_BUILT_CONTEXTS, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -471,6 +471,38 @@ describe('the architecture checks', () => {
       expect(found('const upkeep = { actor: systemActor(\'x\'), via: \'cli\' as const }')).toEqual(['x.ts:1'])
       expect(found('const a = { ...ctx, actor: systemActor(\'x\') }')).toEqual(['x.ts:1'])
       expect(found('run(() => ({ db, actor: systemActor(\'x\') }))')).toEqual(['x.ts:1'])
+    })
+
+    it('finds the descriptor form of Object.create and defineProperties, and Object.assign', () => {
+      expect(found('Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { actor: { value: systemActor(\'x\') }, via: { value: \'api\' } })')).toEqual(['x.ts:1'])
+      expect(found('Object.assign(ctx, { actor: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+    })
+
+    it('finds pluginReader, an assignment, and a shorthand actor filled by a maker in the same function', () => {
+      expect(found('const a = { db, actor: pluginReader(\'x\'), via: \'api\' }')).toEqual(['x.ts:1'])
+      expect(found('ctx.actor = pluginActor(name)')).toEqual(['x.ts:1'])
+      expect(found('ctx.actor = programActor(\'x\', [])')).toEqual(['x.ts:1'])
+      expect(found('function f() { const actor = systemActor(\'x\'); return { db, actor } }')).toEqual(['x.ts:1'])
+      expect(found('function f() { const reader = pluginReader(\'x\'); return Object.create(ctx, { actor: { value: reader } }) }')).toEqual(['x.ts:1'])
+      // A variable from elsewhere is not a maker's.
+      expect(found('function f(actor) { return { db, actor } }')).toEqual([])
+      expect(found('ctx.actor = session.value')).toEqual([])
+    })
+
+    it('finds a maker imported under another name or called through a namespace', () => {
+      expect(found('import { systemActor as sa } from \'./actor.ts\'\nconst a = { db, actor: sa(\'x\') }')).toEqual(['x.ts:2'])
+      expect(found('import * as kernel from \'./actor.ts\'\nctx.actor = kernel.pluginActor(\'x\')')).toEqual(['x.ts:2'])
+      expect(found('import * as kernel from \'./actor.ts\'\nconst a = { actor: kernel.systemActor(\'x\') }')).toEqual(['x.ts:2'])
+    })
+
+    it('counts the API’s listed places, and fails on more, fewer or a missing file', () => {
+      const empty = { files: [], imports: [] }
+      const listed = (count: number) => ({ ...HAND_BUILT_CONTEXTS, 'apps/api/src/http/controllers/plugins.ts': { count } })
+      expect(contextFindings(empty, listed(2))).toEqual([])
+      expect(contextFindings(empty, listed(1)).length).toBeGreaterThan(0)
+      expect(contextFindings(empty, listed(3))[0]).toContain('lower its count')
+      expect(contextFindings(empty, { ...HAND_BUILT_CONTEXTS, 'apps/api/src/gone.ts': { count: 1 } })[0]).toContain('not found')
     })
 
     it('lets audit data, a made actor kept for later and a context from the kernel through', () => {

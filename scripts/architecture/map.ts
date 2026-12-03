@@ -250,3 +250,17 @@ export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'te
  * names of the admins who gave them). Never accepted, never in the baseline.
  */
 export const SEPARATE_PARTS: readonly (readonly [string, string])[] = [['team', 'accounts']]
+
+/**
+ * Contexts the API still makes by hand (decision 0010 point 16.2, `contexts.ts`), by file, with how many places and why.
+ * Each is `baseContext(runtime, 'api')` with the plugin's own actor assigned on it for a request that nobody signed in
+ * for; the request's context is the one object the middleware, the rate limits and the account binding all share, so
+ * moving the assignment into a kernel builder would change how a request is handled. The list may only shrink: a file
+ * with fewer places than listed fails the test until its count is lowered or the line taken out, and a new one is a
+ * change in review.
+ */
+export const HAND_BUILT_CONTEXTS: Readonly<Record<string, { count: number, reason: string }>> = {
+  'apps/api/src/http/controllers/plugins.ts': { count: 2, reason: 'a plugin route nobody signed in for, and a plugin\'s account route, run on the request\'s own context with the plugin\'s actor (decision 0011)' },
+  'apps/api/src/http/controllers/sockets.ts': { count: 1, reason: 'a plugin\'s socket upgrade runs on the request\'s own context with the plugin\'s actor' },
+  'apps/api/src/http/sockets.ts': { count: 1, reason: 'a message on an open plugin socket runs on a fresh request context with the plugin\'s actor and the visitor\'s account bound' }
+}
