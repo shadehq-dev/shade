@@ -365,6 +365,8 @@ ${list(found)}`).toEqual([])
       expect(uses('features/a/server/x.ts', 'const tables = Object.values(plugin.db?.tables ?? {})\nconst more = plugin.db.tables').handles).toEqual([])
       expect(uses('features/a/server/x.ts', 'if (!plugin.db?.collectionTables) return\nregister(plugin.db.collectionTables)').handles).toEqual([])
       expect(uses('features/a/server/x.ts', 'const rows = plugin.db.select()\nconst tables = plugin.db?.tablesOf').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
+      // Read by its name as a string, too.
+      expect(uses('features/a/server/x.ts', 'await ctx[\'db\'].select()\nawait ctx[`db`].select()').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
     })
 
     it('lets a handle through to pluginDb only when that is kernel/context.ts\'s', () => {
@@ -378,6 +380,9 @@ ${list(found)}`).toEqual([])
       const lookalike = 'const pluginDb = (db: DbOrTx, plugin: string) => db\nawait check(pluginDb(ctx.db, plugin))'
       expect(scoped('features/a/server/x.ts', lookalike)).toEqual(['features/a/server/x.ts:2'])
       expect(scoped('features/a/server/x.ts', `import { pluginDb as scope } from '../../../kernel/context.ts'\n${lookalike}`)).toEqual(['features/a/server/x.ts:3'])
+      // A file that may scope to a plugin gets no exemption for a lookalike of its own either.
+      expect(scoped('features/entries/server/save-checks.ts', lookalike)).toEqual(['features/entries/server/save-checks.ts:2'])
+      expect(scoped('features/entries/server/save-checks.ts', 'function pluginDb(db: DbOrTx) { return db }\nawait check(pluginDb(ctx.db))')).toEqual(['features/entries/server/save-checks.ts:2'])
     })
 
     it('finds another part\'s accessor and a module\'s accessor made outside its own file', () => {
@@ -426,6 +431,10 @@ ${list(found)}`).toEqual([])
       expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const wrap = (cb) => own(cb)')).toEqual(['features/a/server/x.ts:2'])
       expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function handleOf(ctx) { if (ctx) return db(ctx) }')).toEqual(['features/a/server/x.ts:2'])
       expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport default function (ctx) { return { db } }')).toEqual(['features/a/server/x.ts:2'])
+      // Through a local name bound to one first.
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function handleOf(ctx) { const h = db(ctx); return h }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport const handleOf = (ctx) => { let h; h = db(ctx); const k = h; return { k } }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function rowsOf(ctx) { const h = db(ctx); return h.select() }')).toEqual([])
       // The module's own callback and a query's answer are no handle sent on.
       expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const source = { find: own(async (db, ids) => db.select()) }')).toEqual([])
       expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function rows(ctx) { return db(ctx).select() }')).toEqual([])
@@ -443,6 +452,12 @@ ${list(found)}`).toEqual([])
       expect(imports('features/a/server/x.ts', 'const { scopedDb } = await import(\'../../../kernel/data/scoped.ts\')')).toEqual(['features/a/server/x.ts:1'])
       expect(imports('features/a/server/x.ts', 'const made = await import(\'../../../kernel/data/module-data.ts\')')).toEqual(['features/a/server/x.ts:1'])
       expect(imports('features/a/server/data.ts', 'const made = await import(\'../../../kernel/data/module-data.ts\')')).toEqual([])
+    })
+
+    it('finds a literal dynamic import of kernel/context.ts outside the files that may scope to a plugin', () => {
+      const dynamic = (file: string) => moduleDataUses(file, 'const { pluginDb } = await import(\'../../../kernel/context.ts\')', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
+      expect(dynamic('features/a/server/x.ts')).toEqual(['features/a/server/x.ts:1'])
+      expect(dynamic('features/entries/server/save-checks.ts')).toEqual([])
     })
 
     it('finds a function that takes a handle first imported from inside a module, but not through its door or as a type', () => {
