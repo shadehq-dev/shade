@@ -131,13 +131,22 @@ describe('SHADE’s architecture', () => {
     ])
   })
 
+  // Source files only: not the folders tests and builds write (`.data` holds the API's built plugin modules).
+  const ownerScanned = (file: string) => /\.(ts|mts|mjs|vue)$/.test(file) && !/(^|\/)(node_modules|test|\.nuxt|\.output|\.data|dist)\//.test(file)
+
+  it('leaves build output out of the owner-address scan', () => {
+    expect(ownerScanned('apps/api/.data/plugin-modules-dist-x/fake.js')).toBe(false)
+    expect(ownerScanned('apps/api/.data/plugin-modules-dist-x/server.mjs')).toBe(false)
+    expect(ownerScanned('apps/api/src/config.ts')).toBe(true)
+  })
+
   // Decision 0007 point 9: the database owner's address and handle are used where the schema changes, and nowhere else.
   it('uses the database owner\'s address only in the files OWNER_USERS lists, and lists none that does not', () => {
     const repo = new URL('../../../', import.meta.url)
     const USE = /\.DATABASE_OWNER_URL\b|\bDATABASE_OWNER_URL\s*:|\bownerDb\b/
     const using = ['apps', 'shade', 'e2e', 'scripts', 'packages']
       .flatMap(dir => readdirSync(new URL(dir, repo), { recursive: true, encoding: 'utf8' }).map(file => `${dir}/${file.replaceAll('\\', '/')}`))
-      .filter(file => /\.(ts|mts|mjs|vue)$/.test(file) && !/(^|\/)(node_modules|test|\.nuxt|\.output|dist)\//.test(file))
+      .filter(file => ownerScanned(file))
       .filter(file => USE.test(readFileSync(new URL(file, repo), 'utf8')))
       .sort()
     expect(using, 'Only the files in OWNER_USERS (scripts/architecture/map.ts) use DATABASE_OWNER_URL or ownerDb; the list only shrinks').toEqual([...OWNER_USERS].sort())
