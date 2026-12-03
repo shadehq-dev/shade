@@ -19,7 +19,9 @@ export {
 } from './tables-all.ts'
 
 // Permissions: the tests set the roles and the other actions by hand.
-export { assertCan, customRoleOf, registerCollectionActions, resetPermissions, roleGrants, setCustomRoles } from '../kernel/permissions.ts'
+export { assertCan, customRoleOf, resetPermissions } from '../kernel/permissions.ts'
+export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
+export { roleGrants, setCustomRoles } from '../features/team/shared/roles.ts'
 export { registerCollections } from '../features/entries/shared/registry.ts'
 
 // Plugins, features and maintenance: switched on and off without the admin.

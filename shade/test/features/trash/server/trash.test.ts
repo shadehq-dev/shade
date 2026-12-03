@@ -9,7 +9,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import type { ErrorCode } from '../../../../kernel/common.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
-import { setCustomRoles } from '../../../../kernel/permissions.ts'
+import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry } from '../../../../features/entries/server/collections.ts'

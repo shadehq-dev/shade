@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { pluginActor, pluginReader, programActor, systemActor, type Actor, type ApiTokenKind } from '../../kernel/actor.ts'
-import { classesOf, decide, listActions, listSteps, registerActions, registerCollectionActions, resetPermissions, setCustomRoles, setPluginGrants, type DecideTarget, type Decision } from '../../kernel/permissions.ts'
+import { classesOf, decide, listActions, listSteps, registerActions, resetPermissions, setPluginGrants, type DecideTarget, type Decision } from '../../kernel/permissions.ts'
+import { registerCollectionActions } from '../../features/entries/shared/permissions.ts'
+import { setCustomRoles } from '../../features/team/shared/roles.ts'
 import { setPluginSwitch } from '../../kernel/plugins/switch.ts'
 
 /*

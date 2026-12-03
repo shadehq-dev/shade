@@ -3,8 +3,9 @@ import { ACTION_CLASSES, KERNEL_ACTIONS, type Action } from '../../kernel/action
 import { MODULE_PERMISSIONS, type CoreStep } from '../../exports/permissions.ts'
 import type { ModulePermissions } from '../../kernel/module.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, classesOf, customRoleOf, dataTokenActions, declaredNamespaces, decide, entriesConditionOf, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, givableRolesOf, listActions, listSteps, mayHold, registerActions, registerCollectionActions, registerModulePermissions, resetPermissions, ROLE_PERMISSIONS, roleGrants, roleView, setCustomRoles, setPluginGrants, systemActions } from '../../kernel/permissions.ts'
-import { isAssignable } from '../../features/team/shared/roles.ts'
+import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, TOKEN_PRESETS, classesOf, conditionOf, customRoleOf, declaredNamespaces, decide, entriesConditionOf, givableRolesOf, isRegistered, listActions, listSteps, mayHold, registerActions, registerModuleActions, registerModulePermissions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, systemActions, unregisterActions } from '../../kernel/permissions.ts'
+import { collectionVerbClasses, dataTokenActions, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, registerCollectionActions } from '../../features/entries/shared/permissions.ts'
+import { roleGrants, roleView, setCustomRoles, isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, programActor, systemActor } from '../../kernel/actor.ts'
 import { refusedAction, refusedPlugin, refusedReason, ShadeError } from '../../kernel/errors.ts'
 // Collections with a site's pages (decision 0012: no longer built in): the entry-probe fixture's.
@@ -450,10 +451,13 @@ describe('the classes of every action (decision 0010 point 4)', () => {
     registerCollectionActions(probeCollections)
     registerActions('probe', { 'probe.read': [] } as never)
     for (const action of listActions()) expect(Array.isArray(classesOf(action)), action).toBe(true)
+    // The classes are those registered: a collection's carry its verb's, and are none until it is registered.
+    expect(classesOf('collections.entry-probe-notes.publish')).toEqual(['never-ai'])
+    expect(classesOf('collections.anything.publish')).toEqual([])
     // Publishing and deleting are never the AI's, in every collection, registered or not.
-    expect(classesOf('collections.anything.publish')).toEqual(['never-ai'])
-    expect(classesOf('collections.anything.delete')).toEqual(['never-ai'])
-    expect(classesOf('collections.anything.update')).toEqual([])
+    expect(collectionVerbClasses('collections.anything.publish')).toEqual(['never-ai'])
+    expect(collectionVerbClasses('collections.anything.delete')).toEqual(['never-ai'])
+    expect(collectionVerbClasses('collections.anything.update')).toEqual([])
   })
 
   it('refuses to custom roles exactly what stayed with admins', () => {
@@ -706,5 +710,69 @@ describe('the modules declare their own permissions (decision 0019 point 1.3)', 
     expect(() => fresh.registerActions('shop', { 'shop.read': [] } as never)).toThrow('No module has declared its permissions')
     expect(() => loader.reservedNames()).toThrow('No module has declared its permissions')
     vi.resetModules()
+  })
+})
+
+describe('actions a module registers as they come (decision 0010 point 4)', () => {
+  afterEach(() => resetPermissions())
+  const ai = actor('ai')
+  const overMcp = { ...ai, token: { kind: 'mcp' as const, actions: [] } }
+  const lift = { class: 'never-ai', surface: 'mcp' } as const
+
+  it('never lets a plugin declare a lift (canary)', () => {
+    expect(() => registerActions('probe', { 'probe.items.delete': { classes: ['never-ai'], lift } } as never, { ai: ['probe.items.delete'] } as never)).toThrow('Action "probe.items.delete" declares a lift: only a module may lift a class')
+    expect(listActions()).not.toContain('probe.items.delete')
+    expect(declaredNamespaces()).not.toContain('probe')
+  })
+
+  it('keeps their classes, lifts one over its surface alone, and gives core\'s own work what they say', () => {
+    registerModuleActions('content', {
+      'collections.parts.read': { classes: [], system: true },
+      'collections.parts.delete': { classes: ['never-ai'], lift }
+    }, { ai: ['collections.parts.read', 'collections.parts.delete'] })
+    expect(classesOf('collections.parts.delete')).toEqual(['never-ai'])
+    expect(can(overMcp, 'collections.parts.delete' as Action)).toBe(true)
+    expect(can(ai, 'collections.parts.delete' as Action)).toBe(false)
+    expect(decide({ ...ai, token: { kind: 'data', actions: ['collections.parts.delete'] } }, 'collections.parts.delete')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-ai' })
+    expect(mayHold('ai', 'collections.parts.delete')).toBe(false)
+    expect(mayHold('ai', 'collections.parts.delete', ['mcp'])).toBe(true)
+    expect(can(systemActor('probe'), 'collections.parts.read' as Action)).toBe(true)
+    expect(can(systemActor('probe'), 'collections.parts.delete' as Action)).toBe(false)
+    // Forgotten with their lift and their system grant, and registered again as new.
+    unregisterActions(['collections.parts.read', 'collections.parts.delete'])
+    expect(isRegistered('collections.parts.delete')).toBe(false)
+    expect(systemActions()).not.toContain('collections.parts.read')
+    registerModuleActions('content', { 'collections.parts.delete': { classes: ['never-ai'] } })
+    expect(can(overMcp, 'collections.parts.delete' as Action)).toBe(false)
+  })
+
+  it('lifts never-ai over MCP alone: only the ai ceiling holds never-ai, and only the MCP token has the mcp surface', () => {
+    expect(Object.entries(CEILINGS).filter(([, classes]) => classes.includes('never-ai')).map(([holder]) => holder)).toEqual(['ai'])
+    expect(Object.entries(TOKEN_PRESETS).filter(([, preset]) => preset.surfaces.includes('mcp')).map(([kind]) => kind)).toEqual(['mcp'])
+  })
+
+  it('refuses a pattern with the g or y flag, which keeps its place between calls', () => {
+    for (const registers of [/^sticky\./g, /^sticky\./y]) {
+      const declaration: ModulePermissions = { module: 'sticky', namespaces: ['sticky'], actions: {}, registers }
+      expect(() => registerModulePermissions([declaration])).toThrow('Module "sticky" registers its actions by a pattern with the g or y flag')
+    }
+  })
+
+  it('refuses a module that declared nothing, a name its declaration does not register, and a lift of a class the action lacks', () => {
+    expect(() => registerModuleActions('probe', { 'probe.thing': { classes: [] } })).toThrow('Module "probe" has not declared its permissions')
+    expect(() => registerModuleActions('content', { 'content.write': { classes: [] } })).toThrow('Action "content.write" is not named as the module "content" registers its actions')
+    expect(() => registerModuleActions('content', { 'collections.parts.burn': { classes: [] } })).toThrow('is not named as the module "content" registers its actions')
+    expect(() => registerModuleActions('content', { 'collections.parts.update': { classes: [], lift } }, { ai: ['collections.parts.update'] })).toThrow('Action "collections.parts.update" lifts never-ai, which is not one of its classes')
+    expect(() => registerModuleActions('content', { 'collections.parts.publish': { classes: ['never-ai'] } }, { ai: ['collections.parts.publish'] })).toThrow('Cannot grant "collections.parts.publish" to the ai role: it is never-ai')
+    expect(listActions().filter(action => action.startsWith('collections.'))).toEqual([])
+  })
+
+  it('reads a grant\'s conditions, whatever the action', () => {
+    registerCollectionActions([{ slug: 'notes' }] as never)
+    setCustomRoles([{ key: 'clerk', grants: [{ action: 'collections.notes.update', entries: 'own', fields: { body: 'read' } }] }])
+    const clerk = { ...actor('editor'), customRole: 'clerk' }
+    expect(conditionOf(clerk, 'collections.notes.update')).toEqual({ action: 'collections.notes.update', entries: 'own', fields: { body: 'read' } })
+    expect(conditionOf(clerk, 'collections.notes.read')).toBeNull()
+    expect(conditionOf(actor('editor'), 'collections.notes.update')).toBeNull()
   })
 })

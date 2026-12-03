@@ -10,8 +10,9 @@ import { ENTRY_POINTS, KERNEL, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_
  * - the module a declaration names is the module of the part it sits in, and declares once;
  * - every action and step it declares starts with one of its own namespaces, and no namespace has two declarers (the
  *   kernel's own, `KERNEL_ACTIONS` in `kernel/actions.ts`, counts as one);
- * - no file of the kernel writes a module's action or step as a string, except where `KERNEL_NAMES_MODULE_ACTION`
- *   (`map.ts`) names the file with its reason, a list that only shrinks;
+ * - no file of the kernel writes a module's action or step as a string, nor one in a namespace whose actions the module
+ *   registers as they come (a namespace it declares no action in: content's `collections`), except where
+ *   `KERNEL_NAMES_MODULE_ACTION` (`map.ts`) names the file with its reason, a list that only shrinks;
  * - an action or step a module's code checks by name (a string literal in a call of `can`, `assertCan` or `decide`) is
  *   its own, one of a module its part's `feature.ts` needs, a shared gate (`shared` in its declaration), or a pair
  *   `MODULE_CHECKS_OTHERS_ACTION` (`map.ts`) lists with its reason, a list that only shrinks.
@@ -86,12 +87,12 @@ function kernelActions(source: string): string[] {
   return []
 }
 
-/** Every string literal in a file, with its line. */
+/** Every string literal in a file, and the head of every template string (`collections.${slug}…`), with its line. */
 function stringsIn(file: string, source: string): { text: string, line: number }[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   const found: { text: string, line: number }[] = []
   const visit = (node: ts.Node): void => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) found.push({ text: node.text, line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1 })
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || (ts.isTemplateHead(node) && ts.isTemplateExpression(node.parent))) found.push({ text: node.text, line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1 })
     ts.forEachChild(node, visit)
   }
   visit(sf)
@@ -142,6 +143,7 @@ export function permissionFindings(graph: Graph, read: (file: string) => string,
   if (graph.files.includes(KERNEL_ACTIONS_FILE)) for (const action of kernelActions(read(KERNEL_ACTIONS_FILE))) claim(action.split('.')[0]!, 'the kernel', KERNEL_ACTIONS_FILE)
 
   const declared = new Map<string, string>()
+  const namespaceModules = new Map<string, string>()
   const declaredBy = new Map<string, string>()
   const shared = new Set<string>()
   for (const file of graph.files) {
@@ -156,7 +158,10 @@ export function permissionFindings(graph: Graph, read: (file: string) => string,
     if (declaredBy.has(declaration.module)) found.add(`${file}: the module "${declaration.module}" declares its permissions in ${declaredBy.get(declaration.module)} too`)
     declaredBy.set(declaration.module, file)
     if (!declaration.namespaces.length) found.add(`${file}: declares no namespace`)
-    for (const namespace of declaration.namespaces) claim(namespace, `the module "${declaration.module}"`, file)
+    for (const namespace of declaration.namespaces) {
+      claim(namespace, `the module "${declaration.module}"`, file)
+      namespaceModules.set(namespace, declaration.module)
+    }
     for (const name of declaration.names) {
       if (!declaration.namespaces.some(namespace => name.startsWith(`${namespace}.`))) found.add(`${file}: "${name}" starts with none of the module's namespaces (${declaration.namespaces.join(', ')})`)
       declared.set(name, declaration.module)
@@ -167,11 +172,18 @@ export function permissionFindings(graph: Graph, read: (file: string) => string,
     }
   }
 
+  // A namespace a module declares no action in: its actions are registered as they come (`registerModuleActions`).
+  const names = [...declared.keys()]
+  const coming = new Map([...namespaceModules].filter(([namespace, module]) => owners.get(namespace) === `the module "${module}"` && !names.some(name => name.startsWith(`${namespace}.`))))
+  const moduleOfName = (text: string): string | undefined => {
+    const dot = text.indexOf('.')
+    return declared.get(text) ?? (dot > 0 ? coming.get(text.slice(0, dot)) : undefined)
+  }
   const used = new Set<string>()
   for (const file of graph.files) {
     if (partOf(file) !== KERNEL || !file.endsWith('.ts')) continue
     for (const { text, line } of stringsIn(file, read(file))) {
-      const module = declared.get(text)
+      const module = moduleOfName(text)
       if (!module) continue
       if (exceptions[text]?.[file]) used.add(`${text} ${file}`)
       else found.add(`${file}:${line}: names "${text}", an action of the module "${module}"; the kernel names no module's action (decision 0019 point 1.3): let the module declare what the kernel needs`)

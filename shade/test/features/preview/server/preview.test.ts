@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { setCustomRoles } from '../../../../kernel/permissions.ts'
+import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signCorePreviewToken, signPreviewToken, verifyCorePreviewToken, verifyPreviewToken } from '../../../../features/preview/server/preview.ts'

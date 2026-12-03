@@ -68,15 +68,24 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   check; every other action is checked by its own module or one that needs it (the architecture test). A namespace has one
   declarer (`declaredNamespaces`), and a plugin may not take one as its name (`reservedNames`). The kernel's own
   action is `modules.manage` (`KERNEL_ACTIONS`). The architecture test holds the declarations to their modules and
-  namespaces and keeps module action names out of the kernel (`scripts/architecture/permissions.ts`).
+  namespaces and keeps module action names out of the kernel, a collection's (`collections.…`) too
+  (`scripts/architecture/permissions.ts`).
+- **Actions registered as they come.** A module whose actions follow its data registers them with
+  `registerModuleActions(module, actions, grants)`, each named as its declaration's `registers` pattern says, with its
+  classes, and on its own say a `system` grant and a **lift** (`ActionLift`: one class that does not hold over one token
+  surface). Content registers every collection's this way (`registerCollectionActions`,
+  `features/entries/shared/permissions.ts`); `unregisterActions` forgets them with their lift and system grant. A
+  plugin's `registerActions` refuses a lift, so no plugin lifts a class for itself.
 - **Classes and ceilings (point 4).** `ACTION_CLASSES` (`kernel/actions.ts`) and each declaration's `actions`: every
   core action with its classes, so a new core action fails to compile until they are decided (`CoreAction` is the
   union of the declarations' keys); the actions of class `admin`
-  are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14). A
-  collection's classes come from its verb (publish and delete are `never-ai`; for a collection whose definition says
-  `aiDeletes`, `decide` lifts it from delete over the AI member's MCP token, and entries' `can()` asks for a context
-  core made for the owning plugin, decision 0010 point 4) and its definition's `classes`; a plugin's from
-  `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load without them. `CEILINGS`
+  are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14).
+  `classesOf` reads only what was registered. A collection's classes are content's: its verb's (publish and delete
+  are `never-ai`) and its definition's `classes`, registered with it; for a collection whose definition says
+  `aiDeletes`, content declares its delete with the lift `{ class: 'never-ai', surface: 'mcp' }`, so `decide` lets the
+  AI member's MCP token hold it, and entries' `can()` asks for a context core made for the owning plugin (decision 0010
+  point 4). A plugin's classes come from `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load
+  without them. `CEILINGS`
   (`kernel/permissions.ts`) is the table of what each holder may never hold; a token is checked as itself and as its
   member's role.
 - **Steps (point 4).** Each declaration's `steps` (`isStep`, `listSteps`): the team's `team.sign-in` (never the AI)
@@ -89,14 +98,18 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   `../features/settings/README.md`). The refusal's reason reaches the audit (`refusal.permission`) and the Roles screen's
   `explainPermission`.
 - **Tokens (point 5).** `TOKEN_PRESETS` (surfaces and own set per kind; what only one kind holds, a build token's
-  `build.report`, is the declaring module's `tokenOnly`), `dataTokenActions(grants)` and
-  `isDataTokenCollection` (no collection that is `linkable`, the site's pages, for a data token) in `permissions.ts`.
-- **Conditions (points 2, 8, 18 and 19).** `fieldRulesOf`, `entryLimitOf`, `roleView` and `roleGrants` in
-  `permissions.ts`; the SDK's `conditionsOf(ctx, action)` (`plugin-sdk/server.ts`, experimental) returns the
-  `entries` condition as a filter for a plugin's own tables.
+  `build.report`, is the declaring module's `tokenOnly`) in `permissions.ts`; a data token's own set is content's
+  (`dataTokenActions(grants)`, and `isDataTokenCollection`: no collection that is `linkable`, the site's pages).
+- **Conditions (points 2, 8, 18 and 19).** The kernel keeps `Grant` with its condition kinds (`fields`, `entries`,
+  `roles`), `conditionOf(actor, action)` (the grant of the actor's custom role), `entriesConditionOf`,
+  `withinEntryLimit`, `canOnEntry` and `givableRolesOf` (the `roles` condition of `team.roles.give`). What a condition
+  means for an action is its module's: content's `fieldRulesOf`, `entryLimitOf`, `fieldRuleProblem` and
+  `entryLimitProblem` (`features/entries/shared/permissions.ts`), the team's `roleView` and `roleGrants` for the Roles
+  screen (`features/team/shared/roles.ts`); the SDK's `conditionsOf(ctx, action)` (`plugin-sdk/server.ts`,
+  experimental) returns the `entries` condition as a filter for a plugin's own tables.
 - **The system (point 16).** Each declaration's `system` (`systemActions()`: `content.read`, `media.read`,
   `settings.read`, `settings.update`, `errors.read`, `plugins.read`, `plugins.manage`, `email.send`) and reading every
-  collection, never writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
+  collection, which content registers as `system` with each collection's `read`; never writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
   `system: <name>` (`system: content-delivery.build-hooks.sweep`, `system: retention`); over a plugin's context it is
   no plugin's (`pluginOfContext` answers null). Where there is no context to start from (a process's thread, the
   rebuild trigger without one), `rootContext(db, name, ports)` builds it with the kernel's logger and tracer, and
