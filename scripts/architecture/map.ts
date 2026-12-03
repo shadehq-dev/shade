@@ -360,11 +360,14 @@ export const RAW_CLIENT_USERS: readonly string[] = [
 export const DEEP_HANDLE_IMPORTS: readonly string[] = []
 
 /**
- * The module files (relative to `shade/`) that take a plugin's callback and so may scope a handle to the plugin with
- * `pluginDb` or `pluginCallback` (`kernel/context.ts`): nowhere else does module code run as a plugin.
+ * The module files (relative to `shade/`) that take a plugin's callback, or run a statement on a plugin's own table for
+ * it, and so may scope a handle to the plugin with `pluginDb` or `pluginCallback` (`kernel/context.ts`): nowhere else
+ * does module code run as a plugin.
  */
 export const PLUGIN_SCOPERS: readonly string[] = [
+  'business/lifecycle/server/lifecycle.ts',
   'features/entries/server/field-checks.ts',
+  'features/entries/server/publish-many.ts',
   'features/entries/server/publish-checks.ts',
   'features/entries/server/save-checks.ts',
   'features/entries/server/waiting.ts',

@@ -7,7 +7,7 @@ import { idempotencyKeys } from '../protection/protection.sql.ts'
 import { providerSettings } from '../providers/providers.sql.ts'
 import { queueOutbox } from '../queue/queue.sql.ts'
 import { dataMigrationsTable } from './data-migrations.sql.ts'
-import { NARROW_VIEWS, narrowViewSql } from './narrow-views.ts'
+import { NARROW_VIEWS, narrowViewSql, type ViewReader } from './narrow-views.ts'
 import { upgradeHistory } from './history.sql.ts'
 
 /*
@@ -118,10 +118,10 @@ function checked(tables: readonly RowTable[]): Map<string, RowTable> {
  * security, every table in `tables` its policies anew from the declarations, and drizzle's migration history a policy
  * that lets the running role read it and write nothing. A table that is in the schema and not in `tables` (a plugin
  * not loaded, a table made by hand) keeps whatever policies it had, or none: nothing for the running role. The narrow
- * views of `accounts` and `organisation_members` are made anew too, showing rows to `viewReaders` only (the plugins
- * whose tables refer to accounts or organisations, `pluginViewReaders`), none to any other owner. Idempotent.
+ * views (`narrow-views.ts`) are made anew too, each showing rows only to the readers `viewReaders` names for it
+ * (`pluginViewReaders`), none to any other owner. Idempotent.
  */
-export async function applyRowSecurity(owner: Database, tables: readonly RowTable[], viewReaders: readonly string[] = []): Promise<void> {
+export async function applyRowSecurity(owner: Database, tables: readonly RowTable[], viewReaders: readonly ViewReader[] = []): Promise<void> {
   const declared = checked(tables)
   await owner.transaction(async (tx) => {
     const present = await tx.execute<{ schema: string, table: string, policies: string[] | null }>(sql`
@@ -143,7 +143,7 @@ export async function applyRowSecurity(owner: Database, tables: readonly RowTabl
       else statements.push(`alter table ${ident(TABLE_SCHEMA)}.${ident(row.table)} enable row level security`)
     }
     const tablesPresent = new Set(present.filter(row => row.schema === TABLE_SCHEMA).map(row => row.table))
-    for (const view of NARROW_VIEWS) if (tablesPresent.has(view.from)) statements.push(...narrowViewSql(view, viewReaders))
+    for (const view of NARROW_VIEWS) if (tablesPresent.has(view.from)) statements.push(...narrowViewSql(view, viewReaders.filter(each => each.view === view.view).map(each => each.reader)))
     await tx.execute(sql.raw(statements.join(';\n')))
   })
 }

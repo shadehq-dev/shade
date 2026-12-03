@@ -1,6 +1,7 @@
 import { getTableName, isTable, type Table } from 'drizzle-orm'
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
 import type { RowOpening, RowTable } from '../upgrades/row-security.ts'
+import { ACCOUNT_ADDRESSES, ORGANISATION_MEMBERSHIPS, TRASHED_ENTRIES, type ViewReader } from '../upgrades/narrow-views.ts'
 import { accountProfileOf, declaredAccountRoles, isPlainObject } from './account-roles.ts'
 import type { AnyPlugin } from './define.ts'
 import { snakeName } from './names.ts'
@@ -49,15 +50,20 @@ function refersToContacts(tables: readonly Table[]): boolean {
 const ACCOUNT_TABLES = new Set(['accounts', 'organisations'])
 
 /**
- * The owners the narrow views of `accounts` and `organisation_members` show rows to (`kernel/upgrades/narrow-views.ts`):
- * the plugin, when one of its tables refers to an account or an organisation (`accountReference`,
- * `organisationReference`), which is what the SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read them
- * for; none otherwise. The foreign key is the declaration, as for contacts.
+ * The narrow views (`kernel/upgrades/narrow-views.ts`) the plugin reads: those of `accounts` and `organisation_members`
+ * when one of its tables refers to an account or an organisation (`accountReference`, `organisationReference`), which is
+ * what the SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read them for, the foreign key being the
+ * declaration as for contacts; that of the trash when it has collections, for the SDK's `notInTrash`. None otherwise.
  */
-export function pluginViewReaders(plugin: AnyPlugin): string[] {
-  const own = [...Object.values(plugin.db?.tables ?? {}), ...tablesIn(plugin.db?.collectionTables)]
+export function pluginViewReaders(plugin: AnyPlugin): ViewReader[] {
+  const reader = `plugin:${plugin.name}`
+  const collectionTables = tablesIn(plugin.db?.collectionTables)
+  const own = [...Object.values(plugin.db?.tables ?? {}), ...collectionTables]
   const refers = own.some(table => getTableConfig(table as PgTable).foreignKeys.some(key => ACCOUNT_TABLES.has(getTableName(key.reference().foreignTable))))
-  return refers ? [`plugin:${plugin.name}`] : []
+  return [
+    ...refers ? [ACCOUNT_ADDRESSES, ORGANISATION_MEMBERSHIPS].map(view => ({ view: view.view, reader })) : [],
+    ...collectionTables.length ? [{ view: TRASHED_ENTRIES.view, reader }] : []
+  ]
 }
 
 /** Every table in a collection's set of tables (`main`, `versions`, its children and locales, at any depth). */

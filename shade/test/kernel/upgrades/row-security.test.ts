@@ -76,7 +76,7 @@ describe('row-level security', () => {
     const table = await decisionTable()
     expect(Object.keys(table).sort()).toEqual(registeredCoreTables().map(row => row.table).sort())
     const views = await narrowViews()
-    expect(Object.keys(views)).toEqual(NARROW_VIEWS.map(view => `${view.view} (view)`))
+    expect(Object.keys(views)).toEqual(NARROW_VIEWS.map(view => `${view.view} (view)`).sort())
     await expect(`${JSON.stringify({ ...table, ...views }, null, 2)}\n`).toMatchFileSnapshot('./row-security.snapshot.json')
   })
 
@@ -174,7 +174,7 @@ describe('row-level security', () => {
   // organisations, none for any other owner, and never `accounts` or `organisation_members` themselves.
   it('shows the narrow views of accounts to a plugin whose tables refer to them, and nothing else to anyone', async () => {
     const all = await import('../../../exports/tables-all.ts')
-    const { ownedBy, ownedByOrganisation } = await import('../../../plugin-sdk/server.ts')
+    const { notInTrash, ownedBy, ownedByOrganisation } = await import('../../../plugin-sdk/server.ts')
     const plugin = (name: string, refers: 'account' | 'organisation' | null) => ({
       name,
       db: {
@@ -187,9 +187,11 @@ describe('row-level security', () => {
         }
       }
     }) as unknown as AnyPlugin
-    expect(pluginViewReaders(plugin('rls-accounts', 'account'))).toEqual(['plugin:rls-accounts'])
-    expect(pluginViewReaders(plugin('rls-organisations', 'organisation'))).toEqual(['plugin:rls-organisations'])
+    const withPages = { name: 'rls-pages', db: { collectionTables: { pages: { main: pgTable('rls_pages_main', { id: uuid('id').primaryKey() }) } } } } as unknown as AnyPlugin
+    expect(pluginViewReaders(plugin('rls-accounts', 'account'))).toEqual([{ view: 'accounts_for_plugins', reader: 'plugin:rls-accounts' }, { view: 'organisation_members_for_plugins', reader: 'plugin:rls-accounts' }])
+    expect(pluginViewReaders(plugin('rls-organisations', 'organisation')).map(each => each.reader)).toEqual(['plugin:rls-organisations', 'plugin:rls-organisations'])
     expect(pluginViewReaders(plugin('rls-none', null))).toEqual([])
+    expect(pluginViewReaders(withPages)).toEqual([{ view: 'entry_trash_for_plugins', reader: 'plugin:rls-pages' }])
     // No policy on the tables themselves for any plugin.
     for (const name of ['rls-accounts', 'rls-organisations', 'rls-none']) {
       const refers = name === 'rls-none' ? null : name === 'rls-accounts' ? 'account' : 'organisation'
@@ -199,13 +201,14 @@ describe('row-level security', () => {
     const [account] = await test.owner.insert(all.accounts).values({ email: 'narrow-view@example.org', name: 'Narrow' }).returning({ id: all.accounts.id })
     const [organisation] = await test.owner.insert(all.organisations).values({ name: 'Narrow view' }).returning({ id: all.organisations.id })
     await test.owner.insert(all.organisationMembers).values({ organisationId: organisation!.id, accountId: account!.id, rank: 'owner' })
+    await test.owner.insert(all.entryTrash).values({ collection: 'rls-pages', entryId: account!.id, title: 'Trashed' })
     const as = (owner: string) => scopedDb(test.db, { owner, tenant: MAIN_TENANT })
     const column = uuid('owner_id')
     const condition = (where: ReturnType<typeof sql>) => sql`select count(*)::int as count from (values (${account!.id}::uuid), (${organisation!.id}::uuid)) as rls_probe_owned(owner_id) where ${where}`
     const count = async (owner: string, query: ReturnType<typeof sql>) => (await as(owner).execute<{ count: number }>(query))[0]!.count
     const probe = pgTable('rls_probe_owned', { ownerId: column })
     try {
-      await applyRowSecurity(test.owner, registeredCoreTables(), ['plugin:rls-accounts', 'plugin:rls-organisations'])
+      await applyRowSecurity(test.owner, registeredCoreTables(), [plugin('rls-accounts', 'account'), plugin('rls-organisations', 'organisation'), withPages].flatMap(pluginViewReaders))
       // A referring plugin's conditions work.
       expect(await count('plugin:rls-accounts', condition(ownedBy(probe.ownerId, { email: 'Narrow-View@example.org' })))).toBe(1)
       expect(await count('plugin:rls-organisations', condition(ownedByOrganisation(probe.ownerId, { email: 'narrow-view@example.org' })))).toBe(1)
@@ -215,6 +218,10 @@ describe('row-level security', () => {
         expect(await count(owner, condition(ownedBy(probe.ownerId, { email: 'narrow-view@example.org' }))), owner).toBe(0)
         expect(await count(owner, sql`select count(*)::int as count from organisation_members_for_plugins`), owner).toBe(0)
       }
+      // A plugin with collections sees the trash's ids through its view, and leaves trashed entries out; one without sees none.
+      expect(await count('plugin:rls-pages', condition(notInTrash('rls-pages', probe.ownerId)))).toBe(1)
+      expect(await count('plugin:rls-accounts', condition(notInTrash('rls-pages', probe.ownerId)))).toBe(2)
+      expect(await count('plugin:rls-pages', sql`select count(*)::int as count from entry_trash`)).toBe(0)
       // The tables themselves stay closed to every plugin.
       for (const owner of ['plugin:rls-accounts', 'plugin:rls-organisations']) {
         expect(await count(owner, sql`select count(*)::int as count from accounts`), owner).toBe(0)
@@ -223,8 +230,9 @@ describe('row-level security', () => {
       // The views show their two columns and nothing else, and nobody but their owner writes through them.
       const columns = await test.db.execute<{ view: string, column: string }>(sql`
         select table_name as view, column_name as column from information_schema.columns
-        where table_schema = 'public' and table_name in ('accounts_for_plugins', 'organisation_members_for_plugins') order by table_name, ordinal_position`)
-      expect(columns.map(row => `${row.view}.${row.column}`)).toEqual(['accounts_for_plugins.id', 'accounts_for_plugins.email', 'organisation_members_for_plugins.organisation_id', 'organisation_members_for_plugins.account_id'])
+        where table_schema = 'public' and table_name in ('accounts_for_plugins', 'organisation_members_for_plugins', 'entry_trash_for_plugins') order by table_name, ordinal_position`)
+      expect(columns.map(row => `${row.view}.${row.column}`)).toEqual(['accounts_for_plugins.id', 'accounts_for_plugins.email', 'entry_trash_for_plugins.collection', 'entry_trash_for_plugins.entry_id', 'organisation_members_for_plugins.organisation_id', 'organisation_members_for_plugins.account_id'])
+      expect(await refusal(as('plugin:rls-pages').execute(sql`delete from entry_trash_for_plugins`))).toMatch(/permission denied/)
       expect(await refusal(as('plugin:rls-accounts').execute(sql`select password from accounts_for_plugins`))).toMatch(/does not exist/)
       expect(await refusal(as('plugin:rls-accounts').execute(sql`update accounts_for_plugins set email = email`))).toMatch(/permission denied/)
       expect(await refusal(as('plugin:rls-organisations').execute(sql`delete from organisation_members_for_plugins`))).toMatch(/permission denied/)
@@ -237,6 +245,7 @@ describe('row-level security', () => {
       expect(() => narrowViewSql(ACCOUNT_ADDRESSES, ['content'])).toThrow(/no plugin/)
     } finally {
       await applyRowSecurity(test.owner, registeredCoreTables())
+      await test.owner.delete(all.entryTrash).where(eq(all.entryTrash.collection, 'rls-pages'))
       await test.owner.delete(all.organisations).where(eq(all.organisations.id, organisation!.id))
       await test.owner.delete(all.accounts).where(eq(all.accounts.id, account!.id))
     }

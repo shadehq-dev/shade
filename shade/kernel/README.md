@@ -267,7 +267,9 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   past the policies, with `security_barrier`, filtered on the statement's owner being a plugin whose tables refer to
   accounts or organisations (`pluginViewReaders`); every other owner gets no rows, and every privilege but select is
   taken back so only the owner writes through them. Plugins get no policy on `accounts` or `organisation_members`. A
-  column grant can't do this: every owner runs as the one running role. The doctor's `row-security` check reports a
+  column grant can't do this: every owner runs as the one running role. A third, `entry_trash_for_plugins`
+  (`collection`, `entry_id`), shows the trash to a plugin with collections, for the SDK's `notInTrash` in its read of its
+  own collection's tables. The doctor's `row-security` check reports a
   missing view, one without its barrier, one showing another column or one another role may write
   (`narrowViewProblems`).
 - `upgrades/row-security.ts`: `applyRowSecurity(owner, tables, viewReaders)` runs as the owner in one transaction after core's and

@@ -1541,6 +1541,14 @@
     "securityBarrier": true,
     "select": []
   },
+  "entry_trash_for_plugins (view)": {
+    "columns": [
+      "collection",
+      "entry_id"
+    ],
+    "securityBarrier": true,
+    "select": []
+  },
   "organisation_members_for_plugins (view)": {
     "columns": [
       "organisation_id",

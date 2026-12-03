@@ -128,7 +128,10 @@ production, so no migration is needed. It changes the shape only: the stack, the
         owner makes in the same step, `accounts_for_plugins` (`id`, `email`) and `organisation_members_for_plugins`
         (`organisation_id`, `account_id`), with `security_barrier`: they show rows to a plugin whose tables refer to
         accounts or organisations, none to any other owner, and no role but the owner writes through them; a column
-        grant could not do it, since every owner runs as the one running role. The owner writes the policies
+        grant could not do it, since every owner runs as the one running role. A third, `entry_trash_for_plugins`
+        (`collection`, `entry_id`), shows the trash to a plugin with collections for the SDK's `notInTrash`, which is
+        what `trashedEntryIds` already answers any plugin. Core functions that work on a plugin's own rows for it (a
+        lifecycle's `move`, `publishMany`'s `around`) run those statements as that plugin. The owner writes the policies
         after core's and plugins' migrations, anew from the declarations each time, never into the migration history.
         Deny by default: a table nobody declares gets row-level security and no policy, a statement run without the
         handle sees and writes nothing, and every container refuses to start while a guarded table has row-level

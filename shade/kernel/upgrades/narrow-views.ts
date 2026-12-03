@@ -10,8 +10,10 @@ import { scopeCheckSql } from '../data/scoped.ts'
  * would open whole rows. Instead the row-security step makes two views of only the columns those conditions use, owned
  * by the database's owner (who owns the tables, so the views see their rows past the tables' policies) and filtered on
  * the statement's owner: a plugin whose tables refer to accounts or organisations sees rows, every other owner none.
- * Plugins get no policy on `accounts` or `organisation_members` themselves. `security_barrier` keeps a caller's own
- * conditions from running before the view's filter; only the view's owner may write through them.
+ * Plugins get no policy on `accounts` or `organisation_members` themselves. A third shows the trash's collections and
+ * entry ids (what the SDK's `trashedEntryIds` answers any plugin) to the plugins with collections, for `notInTrash` in
+ * a plugin's read of its own collection. `security_barrier` keeps a caller's own conditions from running before the
+ * view's filter; only the view's owner may write through them.
  */
 
 /** One narrow view: its name, the table it reads and the only columns it shows. */
@@ -23,7 +25,14 @@ export interface NarrowView {
 
 export const ACCOUNT_ADDRESSES: NarrowView = { view: 'accounts_for_plugins', from: 'accounts', columns: ['id', 'email'] }
 export const ORGANISATION_MEMBERSHIPS: NarrowView = { view: 'organisation_members_for_plugins', from: 'organisation_members', columns: ['organisation_id', 'account_id'] }
-export const NARROW_VIEWS: readonly NarrowView[] = [ACCOUNT_ADDRESSES, ORGANISATION_MEMBERSHIPS]
+export const TRASHED_ENTRIES: NarrowView = { view: 'entry_trash_for_plugins', from: 'entry_trash', columns: ['collection', 'entry_id'] }
+export const NARROW_VIEWS: readonly NarrowView[] = [ACCOUNT_ADDRESSES, ORGANISATION_MEMBERSHIPS, TRASHED_ENTRIES]
+
+/** One owner a narrow view shows rows to: `reader` (`plugin:<name>`) reads `view`. */
+export interface ViewReader {
+  readonly view: string
+  readonly reader: string
+}
 
 /** The views as the SDK's conditions read them; made by the row-security step, never by a migration. */
 export const accountsForPlugins = pgView(ACCOUNT_ADDRESSES.view, {
@@ -33,6 +42,10 @@ export const accountsForPlugins = pgView(ACCOUNT_ADDRESSES.view, {
 export const organisationMembersForPlugins = pgView(ORGANISATION_MEMBERSHIPS.view, {
   organisationId: uuid('organisation_id').notNull(),
   accountId: uuid('account_id').notNull()
+}).existing()
+export const entryTrashForPlugins = pgView(TRASHED_ENTRIES.view, {
+  collection: text('collection').notNull(),
+  entryId: text('entry_id').notNull()
 }).existing()
 
 const ident = (name: string): string => `"${name.replaceAll('"', '""')}"`

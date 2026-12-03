@@ -3,10 +3,10 @@
  * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
-import { accountsForPlugins, organisationMembersForPlugins } from '../kernel/upgrades/narrow-views.ts'
+import { accountsForPlugins, entryTrashForPlugins, organisationMembersForPlugins } from '../kernel/upgrades/narrow-views.ts'
 import { findMediaTypes as mediaTypes, mediaIdsByFilename as mediaIdsByName, publicMediaById } from '../features/media/server/index.ts'
 import { accountsHoldingRole, assignAccountRoleAs } from '../features/accounts/server/roles.ts'
 import { contacts, fiscalRecords, media, teamMembers, accounts, organisations } from '../exports/tables-all.ts'
@@ -412,8 +412,11 @@ export { listPublishedSummaries } from '../features/entries/server/collections.t
  */
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server/index.ts'
 // The trash (decision 0008 point 14): deleting an entry moves it there. A plugin that reads its collections' tables itself
-// leaves out what is in the trash with `notInTrash`, or names it with `trashedEntryIds`.
-export { notInTrash } from '../features/entries/server/index.ts'
+// leaves out what is in the trash with `notInTrash`, or names it with `trashedEntryIds`. `notInTrash` reads the trash's
+// narrow view inside the plugin's own statement (`kernel/upgrades/narrow-views.ts`): rows for a plugin with collections.
+export function notInTrash(collection: string, id: SQLWrapper): SQL {
+  return sql`not exists (select 1 from ${entryTrashForPlugins} where ${entryTrashForPlugins.collection} = ${collection} and ${entryTrashForPlugins.entryId} = ${id}::text)`
+}
 export const trashedEntryIds = handleFirst(entriesInTrash)
 export type { Entry } from '../features/entries/shared/entries.ts'
 // Importing entries from a file (decision 0008 point 15; the import plugin, batch E5): the dry run's check of one save
