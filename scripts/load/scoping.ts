@@ -143,9 +143,9 @@ async function get(port: number, path: string): Promise<number> {
 /** The two API processes: the same build and database, one as the owner (the baseline), one as `shade_app`. */
 async function startBoth() {
   const extra = (prefix: string) => ({ MIGRATE_ON_START: 'false', SHADE_LIMIT_ENTRIES: '1000000', REDIS_PREFIX: `scoping-${prefix}:` })
-  const owner = await startApi(info, PORTS.owner, 'admin', extra('owner'))
+  const owner = await startApi(info, PORTS.owner, 'admin', extra('owner'), 'owner')
   running.push(owner.child)
-  const app = await startApi({ ...info, databaseUrl: appUrl(info) }, PORTS.app, 'admin', extra('app'))
+  const app = await startApi(info, PORTS.app, 'admin', extra('app'))
   running.push(app.child)
   return [owner.child, app.child]
 }
