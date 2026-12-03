@@ -15,6 +15,8 @@ import { ENTRY_POINTS, KERNEL, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_
  * - an action or step a module's code checks by name (a string literal in a call of `can`, `assertCan` or `decide`) is
  *   its own, one of a module its part's `feature.ts` needs, a shared gate (`shared` in its declaration), or a pair
  *   `MODULE_CHECKS_OTHERS_ACTION` (`map.ts`) lists with its reason, a list that only shrinks.
+ * Only string literals passed to `can`, `assertCan` and `decide` are checked: an action passed through a variable, a
+ * nav's `requires:` or `definePageMeta({ can })` is not, and the service's own `assertCan` is what enforces access.
  */
 
 /** Where a module declares its permissions, inside one of its parts. */

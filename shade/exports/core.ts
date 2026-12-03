@@ -20,6 +20,7 @@ export {
   bindRequestMember,
   forPlugin,
   systemContext,
+  rootContext,
   type ServiceContext
 } from '../kernel/context.ts'
 // The structured logger and the request id of what is running (decision 0018 point 11).

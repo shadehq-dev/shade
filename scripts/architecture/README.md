@@ -26,6 +26,17 @@ in `shade/ARCHITECTURE.md`.
   reached (the name is followed through `export … from`, `export *` and import-then-export); a foreign key, the owner
   itself and the gatherer (`shade/exports/tables-all.ts`) are allowed. There is no rule on cycles between modules:
   modules start in one order the kernel sets, never in the order of their needs.
+- **The contexts**: `contexts.ts` enforces decision 0010 point 16.2 in core and in `apps/api/src`: outside the kernel, no
+  context or object is given an actor from the kernel's actor makers (`systemActor(…)`, `pluginActor(…)`,
+  `programActor(…)`, `pluginReader(…)`), nor an `actor` through a context descriptor. It finds an object literal with
+  `actor` set to a maker's answer (directly, through a local variable, shorthand included, as a descriptor value, or in
+  `Object.assign`), an assignment `x.actor = …` or `x['actor'] = …` of one, any `actor` key in a descriptor passed to
+  `Object.create` or `Object.defineProperties`, and `Object.defineProperty(x, 'actor', …)`. It follows aliased imports and
+  namespace calls. An audit entry (`actor` beside `action` and `summary`) and exactly `{ actor, tokenId }` are data and
+  pass; a hand-written actor object is out of scope, and tests and `kernel/context.ts` are exempt. Contexts come from the
+  kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`, `pluginReaderContext`). The exceptions are counted places
+  in `HAND_BUILT_CONTEXTS` (`map.ts`), by file with a count and a reason (the API's request contexts, a member's run, a
+  preview's reader); that list only shrinks, like the baseline.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with
   the TypeScript parser (literals only), never imports them, and has no baseline: every finding is fixed. It fails on a
   front door imported of a part not in `needs`, or one in `needs` not imported (so a module enters another only
@@ -43,7 +54,9 @@ in `shade/ARCHITECTURE.md`.
   the file with its reason. It also fails on a module's code checking by name (a literal in `can`, `assertCan` or
   `decide`) an action of a module its part's `feature.ts` does not need, unless the action is a shared gate (`shared`
   in its declaration) or `MODULE_CHECKS_OTHERS_ACTION` (`map.ts`) lists the pair with its reason. Both lists only
-  shrink: an entry the code no longer needs fails until it is taken out, and the test pins their entries.
+  shrink: an entry the code no longer needs fails until it is taken out, and the test pins their entries. Only string
+  literals passed to `can`, `assertCan` and `decide` are checked: an action passed through a variable, a nav's
+  `requires:` or `definePageMeta({ can })` is not, and the service's own `assertCan` is what enforces access.
 - **The baseline ratchet**: `baseline.json` lists what still breaks the rules; it has been empty since 11 November
   2026 (no imports past a front door, no imports of another part's table, no cycles). A new violation fails the test;
   a fixed one still listed fails too, until `pnpm architecture:baseline` (`baseline.ts`) takes it out. That command

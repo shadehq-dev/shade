@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginReader } from '../../../kernel/actor.ts'
-import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { pluginReaderContext, type ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { PUBLISHED_ONLY } from '../../preview/server/index.ts'
@@ -123,7 +122,7 @@ export function matchPluginRead(path: string): { plugin: string, route: PluginRe
  */
 export function readContext(ctx: ServiceContext, plugin: string): ServiceContext {
   assertCan(ctx.actor, 'content.read')
-  return forPlugin(Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true } }) as ServiceContext, plugin)
+  return pluginReaderContext(ctx, plugin)
 }
 
 /**
