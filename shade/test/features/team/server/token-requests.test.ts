@@ -68,6 +68,9 @@ describe('token requests', () => {
     await writeTokenRequests(test.db, [call({ tokenId: otherId, at: at(0) })], 3)
     await writeTokenRequests(test.db, [4, 5].map(minute => call({ at: at(minute) })), 3)
     expect((await rowsOf(tokenId)).map(row => row.at.getUTCMinutes()).sort()).toEqual([3, 4, 5])
+    // Calls made at the same moment: still the newest three, whichever of them is kept.
+    await writeTokenRequests(test.db, [6, 6].map(minute => call({ at: at(minute) })), 3)
+    expect((await rowsOf(tokenId)).map(row => row.at.getUTCMinutes()).sort()).toEqual([5, 6, 6])
     // Another token's calls are its own.
     expect(await rowsOf(otherId)).toHaveLength(1)
   })
