@@ -4,6 +4,7 @@ import type { DbOrTx } from '../db/index.ts'
 import { serviceUnavailable } from '../errors.ts'
 import type { Counters } from '../ports.ts'
 import { idempotencyKeys } from './protection.sql.ts'
+import { kernelData } from '../data/module-data.ts'
 
 /*
  * Request protection the API applies around routes (apps/api/src/http/middleware/protection.ts): rate limits and
@@ -88,6 +89,7 @@ export type IdempotencyStart
  * A row freed between the insert and the read (the first request failed) is claimed on a second insert.
  */
 export async function startIdempotent(db: DbOrTx, key: string, route: string, requestHash: string, now = new Date()): Promise<IdempotencyStart> {
+  db = kernelData.db({ db })
   const thisKey = and(eq(idempotencyKeys.key, key), eq(idempotencyKeys.route, route))
   await db.delete(idempotencyKeys).where(and(thisKey, lt(idempotencyKeys.createdAt, new Date(now.getTime() - IDEMPOTENCY_TTL_MS))))
   for (let round = 0; round < 2; round++) {
@@ -117,6 +119,7 @@ const claimOf = (key: string, route: string, claimedAt: Date) =>
 
 /** Stores the response of the claim made at `claimedAt`, for replays. */
 export async function finishIdempotent(db: DbOrTx, key: string, route: string, claimedAt: Date, status: number, body: string): Promise<void> {
+  db = kernelData.db({ db })
   await db.update(idempotencyKeys)
     .set({ status: 'done', responseStatus: status, responseBody: body })
     .where(claimOf(key, route, claimedAt))
@@ -124,6 +127,7 @@ export async function finishIdempotent(db: DbOrTx, key: string, route: string, c
 
 /** Releases the claim made at `claimedAt` after a failure (5xx or an exception), so the client may retry with the same key. */
 export async function abandonIdempotent(db: DbOrTx, key: string, route: string, claimedAt: Date): Promise<void> {
+  db = kernelData.db({ db })
   await db.delete(idempotencyKeys).where(claimOf(key, route, claimedAt))
 }
 
@@ -141,5 +145,6 @@ export function clientKey(secret: string, value: string): string {
 
 /** Deletes the stored keys older than `before` (retention's period, `request-protection`); returns how many. */
 export async function purgeIdempotencyKeys(db: DbOrTx, before: Date): Promise<number> {
+  db = kernelData.db({ db })
   return (await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, before)).returning({ key: idempotencyKeys.key })).length
 }

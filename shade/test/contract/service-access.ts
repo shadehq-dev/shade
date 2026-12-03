@@ -644,7 +644,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   requirementsOf: internal('what a checked package builds on, read inside a service that checked already (installing, approving, switching to a kept version; decision 0012)'),
   stagedPackagesForPlan: internal('the ranges of the staged server packages for the update preview, read inside previewUpdate, which checked upgrades.preview, or by the update-preview command an operator runs (batch UP2)'),
   stagedToSwitchIn: internal('which staged packages fit the running SHADE, read at start by a container waiting for the admin to switch them in (batch UP2)'),
-  switchInStagedPackages: internal('switches in the staged packages on the container that migrates, at start, before the plugins load (decision 0004 point 6, batch UP2); no person asks for it'),
+  switchInStagedPackages: open(`${CORE_WORK}: switches in the staged packages on the container that migrates, at start, before the plugins load (decision 0004 point 6); no person asks for it`),
   summaryOf: internal('what installing a checked package would do, read inside a service that checked already (installing or approving, decision 0011)'),
   touchProcessStatus: internal(`${CORE_WORK}: the worker marks its processes' rows as seen`),
   untrustedPluginsVersion: internal(PLUGIN_LOADER),

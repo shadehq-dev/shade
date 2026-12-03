@@ -9,7 +9,7 @@ import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { deepHandleImports, handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
 import { moduleDataFindings, moduleDataUses, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
-import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, UNSCOPED_FILES, DEEP_HANDLE_IMPORTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -301,7 +301,6 @@ ${list(found)}`).toEqual([])
 
   // Decision 0019 point 8.1: a module's front door takes the caller's context, and the module runs its statements as itself.
   describe('the module handle rule', () => {
-    const UNSCOPED_PIN = 4
     const DEEP_HANDLE_PIN = 0
 
     it('exports no front-door function that takes a database handle first', () => {
@@ -316,13 +315,12 @@ ${list(found)}`).toEqual([])
 
     const data = moduleDataFindings(graph, fileReader(SHADE_ROOT))
 
-    it('reads a handle off a context only in the files UNSCOPED_FILES lists, and lists none that does not', () => {
-      expect(data.unscoped, `${OWN_HANDLE_ONLY}\nThe list only shrinks.`).toEqual([...UNSCOPED_FILES].sort())
+    it('reads a handle off a context in no module file', () => {
+      expect(data.unscoped, `${OWN_HANDLE_ONLY}\n${list(data.unscoped)}`).toEqual([])
     })
 
-    // The lists only shrink: a new entry fails here, and a removed one lowers the pin with it.
-    it('keeps the shrink-only lists at their pinned length', () => {
-      expect(UNSCOPED_FILES.length, 'UNSCOPED_FILES only shrinks: lower the pin when an entry goes').toBe(UNSCOPED_PIN)
+    // The list only shrinks: a new entry fails here, and a removed one lowers the pin with it.
+    it('keeps the shrink-only list at its pinned length', () => {
       expect(DEEP_HANDLE_IMPORTS.length, 'DEEP_HANDLE_IMPORTS only shrinks: lower the pin when an entry goes').toBe(DEEP_HANDLE_PIN)
     })
 
@@ -367,6 +365,8 @@ ${list(found)}`).toEqual([])
       expect(uses('features/a/server/x.ts', 'const tables = Object.values(plugin.db?.tables ?? {})\nconst more = plugin.db.tables').handles).toEqual([])
       expect(uses('features/a/server/x.ts', 'if (!plugin.db?.collectionTables) return\nregister(plugin.db.collectionTables)').handles).toEqual([])
       expect(uses('features/a/server/x.ts', 'const rows = plugin.db.select()\nconst tables = plugin.db?.tablesOf').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
+      // Read by its name as a string, too.
+      expect(uses('features/a/server/x.ts', 'await ctx[\'db\'].select()\nawait ctx[`db`].select()').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
     })
 
     it('lets a handle through to pluginDb only when that is kernel/context.ts\'s', () => {
@@ -380,6 +380,9 @@ ${list(found)}`).toEqual([])
       const lookalike = 'const pluginDb = (db: DbOrTx, plugin: string) => db\nawait check(pluginDb(ctx.db, plugin))'
       expect(scoped('features/a/server/x.ts', lookalike)).toEqual(['features/a/server/x.ts:2'])
       expect(scoped('features/a/server/x.ts', `import { pluginDb as scope } from '../../../kernel/context.ts'\n${lookalike}`)).toEqual(['features/a/server/x.ts:3'])
+      // A file that may scope to a plugin gets no exemption for a lookalike of its own either.
+      expect(scoped('features/entries/server/save-checks.ts', lookalike)).toEqual(['features/entries/server/save-checks.ts:2'])
+      expect(scoped('features/entries/server/save-checks.ts', 'function pluginDb(db: DbOrTx) { return db }\nawait check(pluginDb(ctx.db))')).toEqual(['features/entries/server/save-checks.ts:2'])
     })
 
     it('finds another part\'s accessor and a module\'s accessor made outside its own file', () => {
@@ -428,6 +431,10 @@ ${list(found)}`).toEqual([])
       expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const wrap = (cb) => own(cb)')).toEqual(['features/a/server/x.ts:2'])
       expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function handleOf(ctx) { if (ctx) return db(ctx) }')).toEqual(['features/a/server/x.ts:2'])
       expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport default function (ctx) { return { db } }')).toEqual(['features/a/server/x.ts:2'])
+      // Through a local name bound to one first.
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function handleOf(ctx) { const h = db(ctx); return h }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport const handleOf = (ctx) => { let h; h = db(ctx); const k = h; return { k } }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function rowsOf(ctx) { const h = db(ctx); return h.select() }')).toEqual([])
       // The module's own callback and a query's answer are no handle sent on.
       expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const source = { find: own(async (db, ids) => db.select()) }')).toEqual([])
       expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function rows(ctx) { return db(ctx).select() }')).toEqual([])
@@ -445,6 +452,12 @@ ${list(found)}`).toEqual([])
       expect(imports('features/a/server/x.ts', 'const { scopedDb } = await import(\'../../../kernel/data/scoped.ts\')')).toEqual(['features/a/server/x.ts:1'])
       expect(imports('features/a/server/x.ts', 'const made = await import(\'../../../kernel/data/module-data.ts\')')).toEqual(['features/a/server/x.ts:1'])
       expect(imports('features/a/server/data.ts', 'const made = await import(\'../../../kernel/data/module-data.ts\')')).toEqual([])
+    })
+
+    it('finds a literal dynamic import of kernel/context.ts outside the files that may scope to a plugin', () => {
+      const dynamic = (file: string) => moduleDataUses(file, 'const { pluginDb } = await import(\'../../../kernel/context.ts\')', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
+      expect(dynamic('features/a/server/x.ts')).toEqual(['features/a/server/x.ts:1'])
+      expect(dynamic('features/entries/server/save-checks.ts')).toEqual([])
     })
 
     it('finds a function that takes a handle first imported from inside a module, but not through its door or as a type', () => {

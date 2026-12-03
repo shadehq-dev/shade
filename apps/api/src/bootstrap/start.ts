@@ -5,7 +5,8 @@ import { accountUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
 import { waitForMigrations, waitForStagedPackages } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
-import { issueOwnerSetupCode, log, logHereOnly, OWNER_CODE_MS, ownerSetupOpen, SHADE_VERSION, switchInStagedPackages, useBreakers, useOutboundCounters } from '@shadestack/core/services'
+import { issueOwnerSetupCode, log, logHereOnly, OWNER_CODE_MS, ownerSetupOpen, SHADE_VERSION, switchInStagedPackages, systemContext, useBreakers, useOutboundCounters } from '@shadestack/core/services'
+import { baseContext } from '../http/context.ts'
 
 /**
  * Start-up, before the first request is served: the database checks (it answers, and DATABASE_URL's role is one that
@@ -132,7 +133,7 @@ function printOwnerLinkBlock(url: string, code: string, expires: number, repeatM
  * dropped, and why; a dropped package goes to the error log too, under its plugin.
  */
 async function switchInStaged(runtime: Runtime): Promise<void> {
-  const { switched, dropped } = await switchInStagedPackages(runtime)
+  const { switched, dropped } = await switchInStagedPackages(systemContext(baseContext(runtime, 'cli'), 'staged packages'))
   for (const { name, from, to } of switched) log.info(`staged package switched in: ${name} ${from} to ${to}`)
   for (const { name, version, problem } of dropped) {
     log.warn(`not switching in the staged ${name} package ${version}: ${problem}`)

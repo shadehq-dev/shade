@@ -1,4 +1,4 @@
-import { asPlugin, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
 import { exportedEmailTemplates } from '../../email/server/index.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { collectionSchemaOf, exportEntriesPage } from '../../entries/server/index.ts'
@@ -71,7 +71,7 @@ export function mediaFileName(filename: string): string {
  */
 export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins: readonly ExportedPlugin[], scope: InstanceExportScope = 'instance'): Promise<void> {
   const handle = db(ctx)
-  const site = await readSiteSettings(withDb(ctx, handle))
+  const site = await readSiteSettings(ctx)
 
   // collections/: every collection's declaration and entries (plugins' too, point 4).
   for (const collection of [...listCollections()].sort((a, b) => a.slug.localeCompare(b.slug))) {
@@ -81,7 +81,7 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
 
   // media/: the library, then each original that is in storage.
   await sink.write('media/media.ndjson', ndjson(mediaRows(ctx, site.languages.default)))
-  for await (const { media, storageKey } of exportedMedia(withDb(ctx, handle), site.languages.default)) {
+  for await (const { media, storageKey } of exportedMedia(ctx, site.languages.default)) {
     await sink.stored(`media/files/${media.id}/${mediaFileName(media.filename)}`, media.size, {
       exists: () => ctx.files.exists(storageKey),
       read: () => ctx.files.get(storageKey)
@@ -89,21 +89,21 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
   }
 
   if (scope === 'instance') {
-    await sink.write('team.ndjson', ndjson(exportedTeamMembers(withDb(ctx, handle))))
-    await sink.write('accounts.ndjson', ndjson(exportedAccounts(withDb(ctx, handle))))
+    await sink.write('team.ndjson', ndjson(exportedTeamMembers(ctx)))
+    await sink.write('accounts.ndjson', ndjson(exportedAccounts(ctx)))
   }
 
   // settings.json: the site's and each provider's, never a secret (they are stored apart), and the wording admins gave
   // core's emails (decision 0013 point 23).
   const providers: Record<string, unknown> = {}
   for (const provider of [...listProviders()].sort((a, b) => a.name.localeCompare(b.name))) providers[provider.name] = (await readProviderSettings(handle, provider.name)).settings
-  await sink.write('settings.json', prettyJson({ site, providers, emailTemplates: await exportedEmailTemplates(withDb(ctx, handle)) }))
+  await sink.write('settings.json', prettyJson({ site, providers, emailTemplates: await exportedEmailTemplates(ctx) }))
 
   // plugins/<name>/: the plugin's own files (trusted, with `export`), or SHADE's default; a content export only its settings.
   for (const { plugin, untrusted } of plugins) {
     const folder = `plugins/${plugin.name}`
     if (scope === 'content') {
-      await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(withDb(ctx, handle), plugin)))
+      await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(ctx, plugin)))
       continue
     }
     if (plugin.export && !untrusted) {
@@ -117,9 +117,9 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
       })
       continue
     }
-    await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(withDb(ctx, handle), plugin)))
+    await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(ctx, plugin)))
     for (const table of pluginTables(plugin)) await sink.write(`${folder}/tables/${table.name}.ndjson`, ndjson(table.rows(handle)))
-    for (const [table, rows] of Object.entries(await pluginOwnedRows(withDb(ctx, handle), plugin))) await sink.write(`${folder}/core/${table}.ndjson`, ndjson(rows))
+    for (const [table, rows] of Object.entries(await pluginOwnedRows(ctx, plugin))) await sink.write(`${folder}/core/${table}.ndjson`, ndjson(rows))
   }
 }
 

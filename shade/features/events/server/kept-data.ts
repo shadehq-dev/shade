@@ -4,7 +4,7 @@ import { mentionsAddress, registerPersonalData } from '../../privacy/server/inde
 import { eventDeliveryUnfinished } from '../../../kernel/queue/queue.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { events } from './events.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What the bus keeps of an event (decision 0014): the event, for 7 days by default, then purged, as the queue keeps a
@@ -18,9 +18,9 @@ const naming = (email: string) => mentionsAddress(events.data, email)
 registerPersonalData({
   key: 'events',
   label: 'privacy.kinds.events',
-  find: async (ctx, email) => (await ctx.db.select({ name: events.name, data: events.data, at: events.at }).from(events).where(naming(email)))
+  find: async (ctx, email) => (await db(ctx).select({ name: events.name, data: events.data, at: events.at }).from(events).where(naming(email)))
     .map(row => ({ ...row, at: toIso(row.at) })),
-  erase: async (ctx, email) => (await ctx.db.delete(events).where(naming(email)).returning({ id: events.id })).length
+  erase: async (ctx, email) => (await db(ctx).delete(events).where(naming(email)).returning({ id: events.id })).length
 })
 
 registerRetention({

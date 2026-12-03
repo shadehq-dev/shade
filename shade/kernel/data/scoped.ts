@@ -79,6 +79,8 @@ interface RawSession {
   client: object
   dialect: PgDialect
   options: object
+  /** The tables the relational queries know (`drizzle(client, { schema })`); none for SHADE's own handle. */
+  schema: ConstructorParameters<typeof PostgresJsSession<postgres.Sql, Record<string, never>, Record<string, never>>>[2]
 }
 
 /** drizzle's transaction callback and options, as `Database['transaction']` takes them. */
@@ -138,8 +140,10 @@ function make<D extends object>(over: D, raw: object, lane: Lane | null, scope: 
   const base = rawSession(raw)
   const client = lane ? laneClient(lane, scope) : poolClient(base.client as postgres.Sql, scope)
   const entry: Made = { raw, lane, scope, readOnly }
+  const session = sessionOver(client, base)
   const scoped = Object.create(over, {
-    session: { value: sessionOver(client, base) },
+    session: { value: session },
+    query: { value: relationalOver((over as { query?: Record<string, object> }).query, session) },
     transaction: { value: (work: Work, config?: PgTransactionConfig) => transaction(entry, work, config) },
     $client: {
       get() {
@@ -152,11 +156,20 @@ function make<D extends object>(over: D, raw: object, lane: Lane | null, scope: 
 }
 
 /**
+ * drizzle's relational queries (`db.query.<table>.findMany(…)`) over `session`: each table's builder holds the session
+ * it was made with, so the scoped handle gives each one over its own session, or they would run on the raw one.
+ */
+function relationalOver(query: Record<string, object> | undefined, session: object): Record<string, object> | undefined {
+  if (!query) return query
+  return Object.fromEntries(Object.entries(query).map(([table, builder]) => [table, Object.create(builder, { session: { value: session } }) as object]))
+}
+
+/**
  * A drizzle session over `client`, which answers `unsafe(…)` as postgres.js does: all drizzle's session and prepared
  * queries ask of it (`transaction` is the handle's own). Hence the cast: it is no full `postgres.Sql`.
  */
 function sessionOver(client: ScopedClient, base: RawSession): PostgresJsSession<postgres.Sql, Record<string, never>, Record<string, never>> {
-  return new PostgresJsSession(client as unknown as postgres.Sql, base.dialect, undefined, base.options)
+  return new PostgresJsSession(client as unknown as postgres.Sql, base.dialect, base.schema, base.options)
 }
 
 /**
@@ -166,8 +179,8 @@ function sessionOver(client: ScopedClient, base: RawSession): PostgresJsSession<
  */
 function transactionOver(sql: postgres.ReservedSql | postgres.TransactionSql, base: RawSession): Tx {
   // postgres.js 4's `TransactionSql` is not a `Sql` in its types, as drizzle's declarations expect.
-  const session = new PostgresJsSession(sql as unknown as postgres.Sql, base.dialect, undefined, base.options)
-  return new PostgresJsTransaction(base.dialect, session as unknown as ConstructorParameters<typeof PostgresJsTransaction>[1], undefined) as unknown as Tx
+  const session = new PostgresJsSession(sql as unknown as postgres.Sql, base.dialect, base.schema, base.options)
+  return new PostgresJsTransaction(base.dialect, session as unknown as ConstructorParameters<typeof PostgresJsTransaction>[1], base.schema) as unknown as Tx
 }
 
 const elsewhere = (sql: postgres.TransactionSql): Lane => ({ sql, own: false, begin: null, owner: undefined, pending: [], ended: false, failed: false, savepoints: 0 })

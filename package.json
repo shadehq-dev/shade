@@ -52,8 +52,7 @@
     "security:scan": "node scripts/security-scan.mjs",
     "test:e2e:affected": "node scripts/e2e-affected.mjs",
     "perf": "node scripts/load/perf.mjs",
-    "perf:postgres-valkey": "node scripts/load/pg-valkey.mjs",
-    "perf:scoping": "node scripts/load/scoping.mjs"
+    "perf:postgres-valkey": "node scripts/load/pg-valkey.mjs"
   },
   "devDependencies": {
     "@nuxt/eslint-config": "^1.17.0",

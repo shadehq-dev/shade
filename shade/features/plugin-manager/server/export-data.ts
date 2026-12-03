@@ -5,7 +5,7 @@ import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -44,7 +44,7 @@ export async function pluginSettingsWithoutSecrets(ctx: DataContext, plugin: Sha
 
 /** A plugin's own tables, each with its rows a page at a time (in the order Postgres keeps them, stable in a snapshot). */
 export function pluginTables(plugin: ShadePlugin): { name: string, rows: (db: DbOrTx) => AsyncGenerator<Record<string, unknown>> }[] {
-  return Object.values(plugin.db?.tables ?? {}).map((table: PgTable) => ({ name: getTableName(table), rows: db => tableRows(db, table) }))
+  return Object.values(plugin.db?.tables ?? {}).map((table: PgTable) => ({ name: getTableName(table), rows: own(db => tableRows(db, table)) }))
 }
 
 async function* tableRows(db: DbOrTx, table: PgTable): AsyncGenerator<Record<string, unknown>> {

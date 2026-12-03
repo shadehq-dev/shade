@@ -52,8 +52,9 @@ const fitsRunning = (stored: Record<string, unknown>) => typeof stored.shade ===
  * switched in and what was dropped. Infrastructure, with no actor or permission check: the upgrade history's row for
  * this start names the new versions.
  */
-export async function switchInStagedPackages(ctx: DataContext): Promise<{ switched: { name: string, from: string, to: string }[], dropped: { name: string, version: string, problem: string }[] }> {
-  return db(ctx).transaction(async (tx) => {
+export async function switchInStagedPackages(ctx: ServiceContext): Promise<{ switched: { name: string, from: string, to: string }[], dropped: { name: string, version: string, problem: string }[] }> {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, 'plugin-packages')
     const switched: { name: string, from: string, to: string }[] = []
     const dropped: { name: string, version: string, problem: string }[] = []

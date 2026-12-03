@@ -7,10 +7,9 @@ import { ENTRY_POINTS, FRONT_DOORS, KERNEL, PLUGIN_SCOPERS } from './map.ts'
  * A module reaches the database through its own handle (decision 0019 point 8.1): in a module's code (a part that is
  * neither the kernel nor an entry point; tests are left out), statements run through `db(ctx)` from the part's own
  * `server/data.ts`, which is `moduleData(<its module>)`. So, in a module's code:
- * - no `.db` is read off a context or anything else (`ctx.db`, `const { db } = ctx`) but to hand it straight to
+ * - no `.db` is read off a context or anything else (`ctx.db`, `ctx['db']`, `const { db } = ctx`) but to hand it straight to
  *   `pluginDb(…)` imported from `kernel/context.ts`, which scopes it to a plugin, or to read a plugin's declared
- *   tables (`plugin.db?.tables`, `plugin.db?.collectionTables`): the files that still do are listed in UNSCOPED_FILES (scripts/architecture/map.ts),
- *   which only shrinks;
+ *   tables (`plugin.db?.tables`, `plugin.db?.collectionTables`);
  * - no other part's `server/data.ts` is imported: another module's accessor would run the statements as that module;
  * - `moduleData(` is called only in the part's own `server/data.ts`, with its module's name written out, and only that
  *   file imports a value from `kernel/data/module-data.ts` (types such as `DataContext` may be imported anywhere);
@@ -22,8 +21,8 @@ import { ENTRY_POINTS, FRONT_DOORS, KERNEL, PLUGIN_SCOPERS } from './map.ts'
  *   reaching it would run its statements as this module;
  * - `pluginDb` and `pluginCallback` (`kernel/context.ts`) are imported only by the files PLUGIN_SCOPERS (`map.ts`) lists,
  *   the ones that take a plugin's callback;
- * - neither `kernel/data/scoped.ts` nor (outside `server/data.ts`) `kernel/data/module-data.ts` is loaded with a
- *   literal dynamic `import()`.
+ * - neither `kernel/data/scoped.ts` nor (outside `server/data.ts`) `kernel/data/module-data.ts` nor (outside
+ *   PLUGIN_SCOPERS) `kernel/context.ts` is loaded with a literal dynamic `import()`.
  */
 
 /** The kernel file that makes a module's accessor. */
@@ -72,8 +71,8 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
     else if (bindings) for (const each of bindings.elements) if (!each.isTypeOnly) fromData.add(each.name.text)
   }
   // The local names `pluginDb` from `kernel/context.ts` is bound to (`import { pluginDb as scope }`, or a namespace's
-  // `.pluginDb`): only a handle handed straight to it is rescoped; a lookalike of the file's own is not.
-  const pluginDbNames = new Set<string>(PLUGIN_SCOPERS.includes(file) ? ['pluginDb'] : [])
+  // `.pluginDb`): only a handle handed straight to it is rescoped; a lookalike of the file's own is not, in any file.
+  const pluginDbNames = new Set<string>()
   const contextNamespaces = new Set<string>()
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || resolveIn(files, file, statement.moduleSpecifier.text) !== CONTEXT) continue
@@ -93,31 +92,41 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
    * there: `db(ctx)` is a handle, `own(callback)` runs someone else's code as the module; `own(async (db) => …)` is the
    * module's own.
    */
-  const sendsData = (expression: ts.Expression | undefined): boolean => {
+  const sendsData = (expression: ts.Expression | undefined, locals: ReadonlySet<string> = new Set()): boolean => {
     if (!expression) return false
-    if (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression)) return sendsData(expression.expression)
-    if (isDataName(expression)) return true
+    if (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression)) return sendsData(expression.expression, locals)
+    if (isDataName(expression) || (ts.isIdentifier(expression) && locals.has(expression.text))) return true
     if (ts.isObjectLiteralExpression(expression)) {
-      return expression.properties.some(each => (ts.isShorthandPropertyAssignment(each) && fromData.has(each.name.text))
-        || (ts.isPropertyAssignment(each) && sendsData(each.initializer)) || (ts.isSpreadAssignment(each) && sendsData(each.expression)))
+      return expression.properties.some(each => (ts.isShorthandPropertyAssignment(each) && (fromData.has(each.name.text) || locals.has(each.name.text)))
+        || (ts.isPropertyAssignment(each) && sendsData(each.initializer, locals)) || (ts.isSpreadAssignment(each) && sendsData(each.expression, locals)))
     }
-    if (ts.isArrayLiteralExpression(expression)) return expression.elements.some(each => sendsData(ts.isSpreadElement(each) ? each.expression : each))
+    if (ts.isArrayLiteralExpression(expression)) return expression.elements.some(each => sendsData(ts.isSpreadElement(each) ? each.expression : each, locals))
     if (ts.isCallExpression(expression) && isDataName(expression.expression)) {
       const [first] = expression.arguments
       return !first || !(ts.isArrowFunction(first) || ts.isFunctionExpression(first))
     }
     return false
   }
-  /** Whether a function sends a value of the accessor file out through what it returns. */
+  /**
+   * Whether a function sends a value of the accessor file out through what it returns, directly or through a local
+   * name it bound to one first (`const handle = db(ctx); return handle`).
+   */
   const returnsData = (fn: ts.SignatureDeclaration): boolean => {
     if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) return sendsData(fn.body)
     const body = (fn as ts.FunctionLikeDeclarationBase).body
     if (!body) return false
+    // The function's own names that hold one, in the order they are bound (a function inside answers for itself).
+    const locals = new Set<string>()
+    const bind = (node: ts.Node): void => {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && sendsData(node.initializer, locals)) locals.add(node.name.text)
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.left) && sendsData(node.right, locals)) locals.add(node.left.text)
+      if (!ts.isFunctionLike(node)) ts.forEachChild(node, bind)
+    }
+    ts.forEachChild(body, bind)
     let found = false
     const look = (node: ts.Node): void => {
       if (found) return
-      if (ts.isReturnStatement(node) && sendsData(node.expression)) found = true
-      // A function inside answers for itself.
+      if (ts.isReturnStatement(node) && sendsData(node.expression, locals)) found = true
       else if (!ts.isFunctionLike(node)) ts.forEachChild(node, look)
     }
     ts.forEachChild(body, look)
@@ -134,7 +143,7 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const [specifier] = node.arguments
       const target = specifier && ts.isStringLiteralLike(specifier) ? resolveIn(files, file, specifier.text) : undefined
-      if (target === SCOPED || (target === MODULE_DATA && pathInPart(file) !== DATA_FILE)) crossed.push(lineOf(source, node))
+      if (target === SCOPED || (target === MODULE_DATA && pathInPart(file) !== DATA_FILE) || (target === CONTEXT && !PLUGIN_SCOPERS.includes(file))) crossed.push(lineOf(source, node))
     }
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       const target = resolveIn(files, file, node.moduleSpecifier.text)
@@ -149,6 +158,8 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
       && (node.exportClause.elements.some(each => !each.isTypeOnly && fromData.has((each.propertyName ?? each.name).text)) || (door && valueNames(node).includes('db')))) {
       crossed.push(lineOf(source, node))
     } else if (ts.isPropertyAccessExpression(node) && node.name.text === 'db' && !scopedToPlugin(node) && !declaredTables(node)) {
+      handles.push(lineOf(source, node))
+    } else if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === 'db') {
       handles.push(lineOf(source, node))
     } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) && (node.propertyName ?? node.name).getText(source) === 'db' && !madeByModuleData(node.parent)) {
       handles.push(lineOf(source, node))
@@ -191,7 +202,7 @@ function valueNames(node: ts.ImportDeclaration | ts.ExportDeclaration): string[]
 }
 
 /**
- * Every module file's use of a handle: `unscoped` lists the files that read `.db` (held against UNSCOPED_FILES),
+ * Every module file's use of a handle: `unscoped` lists the files that read `.db` (the test wants none),
  * `crossed` the `file:line` of each import of another part's accessor or `moduleData(` call outside the part's own one.
  */
 export function moduleDataFindings(graph: Graph, read: (file: string) => string): { unscoped: string[], crossed: string[] } {

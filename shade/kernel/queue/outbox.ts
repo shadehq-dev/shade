@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../db/index.ts'
 import { queueOutbox } from './queue.sql.ts'
+import { kernelData } from '../data/module-data.ts'
 
 /*
  * The outbox's rows as the operations module's queue part reads, takes back and purges them (decision 0019 point 1.3:
@@ -13,6 +14,7 @@ import { queueOutbox } from './queue.sql.ts'
  * finished job is. Its queue and whether it was sent, or null when it finished already or there is no such job.
  */
 export async function cancelOutboxJob(tx: DbOrTx, id: string): Promise<{ queue: string, sentAt: Date | null } | null> {
+  tx = kernelData.db({ db: tx })
   const [job] = await tx.update(queueOutbox).set({ finishedAt: new Date(), outcome: 'cancelled', payload: {} })
     .where(and(eq(queueOutbox.id, id), isNull(queueOutbox.finishedAt)))
     .returning({ queue: queueOutbox.queue, sentAt: queueOutbox.sentAt })
@@ -21,6 +23,7 @@ export async function cancelOutboxJob(tx: DbOrTx, id: string): Promise<{ queue: 
 
 /** The finished jobs (done or given up) that finished before `before`, purged; how many. */
 export async function purgeFinishedJobs(db: DbOrTx, before: Date): Promise<number> {
+  db = kernelData.db({ db })
   return (await db.delete(queueOutbox)
     .where(and(isNotNull(queueOutbox.finishedAt), lt(queueOutbox.finishedAt, before)))
     .returning({ id: queueOutbox.id })).length
@@ -28,6 +31,7 @@ export async function purgeFinishedJobs(db: DbOrTx, before: Date): Promise<numbe
 
 /** The jobs waiting or running, on the outbox's partial index. */
 export async function countUnfinishedJobs(db: DbOrTx): Promise<number> {
+  db = kernelData.db({ db })
   const [row] = await db.select({ value: count() }).from(queueOutbox).where(isNull(queueOutbox.finishedAt))
   return row?.value ?? 0
 }
@@ -37,6 +41,7 @@ export async function countUnfinishedJobs(db: DbOrTx): Promise<number> {
  * not finished and the newest `limit` that gave up since then, never their data.
  */
 export async function readOutbox(db: DbOrTx, options: { since: Date, limit: number }) {
+  db = kernelData.db({ db })
   const { since, limit } = options
   const recent = gte(queueOutbox.finishedAt, since)
   const [counts, pending, failed] = await Promise.all([
