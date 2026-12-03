@@ -227,6 +227,11 @@ export interface TestInstanceOptions {
 export interface TestInstance {
   db: Database
   /**
+   * The database owner's handle, past row-level security: for a test's own set-up and checks of rows (core's tables, or
+   * the plugin's own outside its code). The plugin's code gets `ctx()`, whose statements run as the plugin.
+   */
+  owner: Database
+  /**
    * A context as the plugin's code gets it, acting for `role` (`null`: nobody signed in): the plugin's own (`plugin`,
    * default the first given), with files refused, a rebuild that does nothing and the harness's vault.
    */
@@ -267,6 +272,7 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   return {
     db: test.db,
+    owner: test.owner,
     ctx: (role = 'admin', { plugin = names[0]!, extra = {} } = {}) => {
       // Who acts is recorded by the kernel (`bindPrincipal`), as for a request: an `actor` in `extra` replaces the role's.
       const { actor = role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null, ...rest } = { ...options.context?.(), ...extra } as Partial<ServiceContext>
@@ -359,11 +365,12 @@ export { holdLock, outcomeOf, untilWaiting } from './tools/lock-waits.ts'
  * set-up, not for what a settings save does.
  */
 export async function setPluginSettings(db: Database, plugin: string, settings: Record<string, unknown>): Promise<void> {
-  await db.update(pluginsTable).set({ settings }).where(eq(pluginsTable.name, plugin))
+  // As the plugins module saves them: the row is its own under row-level security.
+  await scopedDb(db, { owner: 'plugins', tenant: MAIN_TENANT }).update(pluginsTable).set({ settings }).where(eq(pluginsTable.name, plugin))
 }
 
 /** Agrees to a capability for a plugin in a test, as an admin does on the consent screen: active, with its parameters. */
 export async function grantCapability(db: Database, plugin: string, capability: string, params: Record<string, unknown> = {}): Promise<void> {
-  await db.insert(pluginCapabilitiesTable).values({ plugin, capability, state: 'active', params })
+  await scopedDb(db, { owner: 'plugins', tenant: MAIN_TENANT }).insert(pluginCapabilitiesTable).values({ plugin, capability, state: 'active', params })
     .onConflictDoUpdate({ target: [pluginCapabilitiesTable.plugin, pluginCapabilitiesTable.capability], set: { state: 'active', reason: null, params } })
 }
