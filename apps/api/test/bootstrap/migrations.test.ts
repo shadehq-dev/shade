@@ -2,6 +2,8 @@ import type { Database } from '@shadestack/core/db'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { pluginStagedPackages } from '@shadestack/core/testing'
 import { readJournal } from '@shadestack/core/upgrades'
+import type { SQL } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createLifecycle } from '../../src/bootstrap/lifecycle.ts'
@@ -14,7 +16,12 @@ describe('waitForMigrations', () => {
   const core = { core: MIGRATIONS }
   /** A database whose drizzle history tables hold these rows by table, which may change while the container waits. */
   const dbWith = (rows: (table: string) => { created_at: string }[]) => ({
-    $client: { unsafe: async (query: string) => rows(/drizzle\."([^"]+)"/.exec(query)?.[1] ?? '') }
+    execute: async (query: SQL) => {
+      const { sql, params } = new PgDialect().sqlToQuery(query)
+      // Every history table is there; what it holds is `rows`'.
+      if (sql.includes('to_regclass')) return [{ found: params[0] }]
+      return rows(/drizzle\."([^"]+)"/.exec(sql)?.[1] ?? '')
+    }
   }) as unknown as Database
   const stamps = async (folder: string) => (await readJournal(folder)).map(entry => ({ created_at: String(entry.when) }))
 
