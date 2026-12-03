@@ -363,6 +363,7 @@ ${list(found)}`).toEqual([])
       expect(uses('features/a/server/x.ts', 'await ctx.db.select()').handles).toEqual(['features/a/server/x.ts:1'])
       expect(uses('features/a/server/x.ts', 'const { db } = ctx\nfunction f({ db: handle }: Ctx) {}').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
       expect(uses('features/a/server/x.ts', 'await db(ctx).select()\nawait f({ db: tx }, ctx)').handles).toEqual([])
+      expect(uses('features/a/server/x.ts', 'await check(pluginDb(context.db, plugin))').handles).toEqual([])
     })
 
     it('finds another part\'s accessor and a module\'s accessor made outside its own file', () => {
@@ -391,7 +392,33 @@ ${list(found)}`).toEqual([])
       expect(imports('features/a/server/index.ts', 'export * from \'./data.ts\'')).toEqual(['features/a/server/index.ts:1'])
       expect(imports('features/a/server/index.ts', 'import { db as handle } from \'./data.ts\'\nexport { handle as db }')).toEqual(['features/a/server/index.ts:2'])
       expect(imports('features/a/index.ts', 'export { db as moduleDb } from \'./server/data.ts\'')).toEqual(['features/a/index.ts:1'])
-      expect(imports('features/a/server/x.ts', 'export { db } from \'./data.ts\'')).toEqual([])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nawait db(ctx).select()')).toEqual([])
+    })
+
+    it('finds a value of the accessor file sent on in any other way', () => {
+      // `own` re-exported, from a door or from any file an `export *` chain could carry to one.
+      expect(imports('features/a/server/index.ts', 'export { own } from \'./data.ts\'')).toEqual(['features/a/server/index.ts:1'])
+      expect(imports('features/a/server/x.ts', 'export { db } from \'./data.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'export * from \'./data.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      // A name bound to it, exported under another name or as a namespace.
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport const x = db')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import * as data from \'./data.ts\'\nexport { data }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import * as data from \'./data.ts\'\nexport const run = data.own')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport default own')).toEqual(['features/a/server/x.ts:2'])
+      // Types of it are not values.
+      expect(imports('features/a/server/index.ts', 'export type { DataContext } from \'../../../kernel/data/module-data.ts\'')).toEqual([])
+    })
+
+    it('lets only the files that take a callback of a plugin scope a handle to the plugin', () => {
+      const scoping = (file: string) => moduleDataUses(file, 'import { pluginDb } from \'../../../kernel/context.ts\'', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
+      expect(scoping('features/a/server/x.ts')).toEqual(['features/a/server/x.ts:1'])
+      expect(scoping('features/entries/server/save-checks.ts')).toEqual([])
+    })
+
+    it('finds a literal dynamic import of the scoping and the accessor maker', () => {
+      expect(imports('features/a/server/x.ts', 'const { scopedDb } = await import(\'../../../kernel/data/scoped.ts\')')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'const made = await import(\'../../../kernel/data/module-data.ts\')')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/data.ts', 'const made = await import(\'../../../kernel/data/module-data.ts\')')).toEqual([])
     })
 
     it('finds a function that takes a handle first imported from inside a module, but not through its door or as a type', () => {

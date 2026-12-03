@@ -53,7 +53,10 @@ in `shade/ARCHITECTURE.md`.
   scripts/architecture/handles.ts` prints both. `module-data.ts` reads module code (neither the kernel nor an entry
   point, tests left out): it fails on an import of another part's `server/data.ts`, on `moduleData(` anywhere but the
   part's own `server/data.ts` with its module's name written out, on a value imported from `kernel/data/module-data.ts`
-  anywhere but there (types may be), on an import of `scopedDb`, and on a front door that re-exports `db`. The files
+  anywhere but there (types may be), on an import of `scopedDb` (a literal dynamic `import()` too), on any value of the
+  part's `server/data.ts` sent on (a re-export, `export *`, an exported name or namespace bound to it), on a front door
+  that re-exports `db`, and on `pluginDb` or `pluginCallback` imported outside `PLUGIN_SCOPERS` (`map.ts`). A `.db`
+  handed straight to `pluginDb(…)` is rescoped, not read. The files
   that still read `.db` must be exactly `UNSCOPED_FILES` (`map.ts`). Both lists only shrink: the test pins their
   length, so a new entry fails and a removed one lowers the pin with it.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with

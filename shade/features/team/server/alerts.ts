@@ -41,7 +41,7 @@ registerAlertRule({
     en: 'Someone was made an admin or an admin again, someone\'s role changed, or a custom role was created or changed.',
     nl: 'Iemand is (weer) beheerder gemaakt, iemands rol is gewijzigd, of een eigen rol is gemaakt of gewijzigd.'
   },
-  check: audited(async db => ({
+  check: own(audited(async db => ({
     any: [
       { action: ['roles.create', 'roles.update'] },
       {
@@ -55,7 +55,7 @@ registerAlertRule({
         }]
       }
     ]
-  }))
+  })))
 })
 
 /** Permission refusals by one account within an hour that make a surge. */
