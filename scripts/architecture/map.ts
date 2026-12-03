@@ -303,6 +303,7 @@ export const OWNER_USERS: readonly string[] = [
   'apps/api/src/console/restore.ts',
   'e2e/server.ts',
   'e2e/site-server.ts',
+  // The load tests' seed: it migrates and seeds as the owner by design, and starts the API as a deployment does.
   'scripts/load/seed.ts',
   'shade/drizzle.config.ts'
 ]
