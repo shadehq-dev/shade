@@ -4,6 +4,7 @@ import { requirePluginOfContext, type ServiceContext } from '../../../kernel/con
 import { localParts } from '../../../kernel/time.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { numberSeries } from './numbering.sql.ts'
+import { db } from './data.ts'
 
 /*
  * Numbering (decision 0002 point 21.7): gap-free series per plugin per year, such as an invoice series
@@ -40,10 +41,10 @@ export async function nextNumber(ctx: ServiceContext, series: string, options: N
   if (typeof series !== 'string' || !SERIES.test(series)) throw new Error(`A series is named with small letters, digits and hyphens: "${String(series)}" is not`)
   const digits = options.digits ?? 4
   if (!Number.isInteger(digits) || digits < 1 || digits > 12) throw new Error('A number has 1 to 12 digits')
-  if (!(ctx.db instanceof PgTransaction)) throw new Error('nextNumber needs a transaction (inTransaction, or withDb on one): outside one a rollback could leave a gap')
+  if (!(db(ctx) instanceof PgTransaction)) throw new Error('nextNumber needs a transaction (inTransaction, or withDb on one): outside one a rollback could leave a gap')
   const { timeZone } = await readSiteSettings(ctx)
   const year = Number(localParts(options.at ?? new Date(), timeZone).date.slice(0, 4))
-  const [row] = await ctx.db.insert(numberSeries).values({ owner, series, year, last: 1 })
+  const [row] = await db(ctx).insert(numberSeries).values({ owner, series, year, last: 1 })
     .onConflictDoUpdate({ target: [numberSeries.owner, numberSeries.series, numberSeries.year], set: { last: sql`${numberSeries.last} + 1` } })
     .returning({ last: numberSeries.last })
   const sequence = row!.last

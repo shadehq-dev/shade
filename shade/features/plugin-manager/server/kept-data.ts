@@ -3,7 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { pluginBackups } from './plugins.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What the plugin manager keeps about people, and for how long (decision 0017): the backups of uninstalled
@@ -17,7 +17,7 @@ registerPersonalData({
   key: 'plugin-backups',
   label: 'privacy.kinds.pluginBackups',
   keepReason: 'privacy.kinds.pluginBackupsKept',
-  find: async (ctx, email) => (await ctx.db.select({ plugin: pluginBackups.plugin, version: pluginBackups.version, createdAt: pluginBackups.createdAt })
+  find: async (ctx, email) => (await db(ctx).select({ plugin: pluginBackups.plugin, version: pluginBackups.version, createdAt: pluginBackups.createdAt })
     .from(pluginBackups).where(mentionsAddress(pluginBackups.data, email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })

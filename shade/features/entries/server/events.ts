@@ -13,6 +13,7 @@ import { resolveModel, type Model } from './model.ts'
 import { titleOf } from './title.ts'
 import { loadTranslations } from './translations.ts'
 import { readVersion } from './versions.ts'
+import { db } from './data.ts'
 
 /**
  * What an entry event stores (decision 0014 point 8: never the entry itself, which may pass 64 KB): its collection, the
@@ -49,13 +50,13 @@ async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<EntryE
   const { collection, versionId, locale } = event.data as EntryEventData
   const model = resolveModel(collection)
   const key = keyOf(model, event.subject.id)
-  const rows = await ctx.db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
+  const rows = await db(ctx).select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
   if (!rows[0]) return { ...event.data as EntryEventData, entry: null }
-  const [current] = await readEntries(ctx.db, model, rows)
+  const [current] = await readEntries(db(ctx), model, rows)
   let entry = current!
-  let translations = locale ? (await loadTranslations(ctx.db, model.main, model.fields, rows))[0] ?? {} : {}
+  let translations = locale ? (await loadTranslations(db(ctx), model.main, model.fields, rows))[0] ?? {} : {}
   if (versionId && model.versions) {
-    const version = await readVersion(ctx.db, model, key, versionId)
+    const version = await readVersion(db(ctx), model, key, versionId)
     entry = { ...entry, data: version.data }
     translations = version.translations
   }

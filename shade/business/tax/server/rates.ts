@@ -12,6 +12,7 @@ import { EU_COUNTRIES, isEuCountry, type EuCountry } from '../../locations/share
 import { EU_VAT_RATES, EU_VAT_RATES_AS_OF, VAT_KINDS, type VatKind, type VatRateTable } from '../shared/rates.ts'
 import { VatRateChange, type VatRatesView } from '../shared/settings.ts'
 import { taxSettings, vatRates } from './tax.sql.ts'
+import { db } from './data.ts'
 
 /*
  * The business's VAT rates (decision 0002 point 21.6; moved from commerce, V1a): the defaults (`EU_VAT_RATES`, dated
@@ -47,7 +48,7 @@ function ratesInForce(rows: readonly Pick<Row, 'country' | 'kind' | 'rate' | 'pe
  * For trusted plugins' code (the SDK's `vatRatesAt`), in the caller's transaction when there is one.
  */
 export async function vatRatesAt(ctx: { db: DbOrTx }, at = new Date()): Promise<VatRateTable> {
-  const rows = await ctx.db.select().from(vatRates)
+  const rows = await db(ctx).select().from(vatRates)
   if (!rows.length) return EU_VAT_RATES
   return ratesInForce(rows, at, (await readSiteSettings(ctx)).timeZone)
 }
@@ -55,7 +56,7 @@ export async function vatRatesAt(ctx: { db: DbOrTx }, at = new Date()): Promise<
 /** The VAT rates screen: per country and kind the default, the business's own rate in force, a pending one; and the VIES switch. Permission `settings.read`. */
 export async function listVatRates(ctx: ServiceContext, now = new Date()): Promise<VatRatesView> {
   assertCan(ctx.actor, 'settings.read')
-  const [rows, { timeZone }, [settings]] = await Promise.all([ctx.db.select().from(vatRates), readSiteSettings(ctx), ctx.db.select().from(taxSettings)])
+  const [rows, { timeZone }, [settings]] = await Promise.all([db(ctx).select().from(vatRates), readSiteSettings(ctx), db(ctx).select().from(taxSettings)])
   return {
     asOf: EU_VAT_RATES_AS_OF,
     timeZone,
@@ -96,7 +97,8 @@ export async function setVatRate(ctx: ServiceContext, input: z.input<typeof VatR
   }
   const fallback = EU_VAT_RATES[country][kind]
 
-  await inTransaction(ctx, async ({ db: tx }) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.select().from(vatRates).where(and(eq(vatRates.country, country), eq(vatRates.kind, kind))).for('update')
     const before = row ? settled(row, now, timeZone) : { rate: null, pendingRate: null, pendingFrom: null }
     const after = { ...before }

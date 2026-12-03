@@ -3,7 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { notifications } from './notify.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What notifications keep about people, and for how long (decision 0017): whom each is for and what it says. A person's
@@ -16,10 +16,10 @@ const to = (email: string) => sql`lower(${notifications.recipient}) = ${email.to
 registerPersonalData({
   key: 'notifications',
   label: 'privacy.kinds.notifications',
-  find: async (ctx, email) => (await ctx.db.select({ plugin: notifications.plugin, subject: notifications.subject, text: notifications.body, status: notifications.status, sendAt: notifications.sendAt })
+  find: async (ctx, email) => (await db(ctx).select({ plugin: notifications.plugin, subject: notifications.subject, text: notifications.body, status: notifications.status, sendAt: notifications.sendAt })
     .from(notifications).where(to(email)))
     .map(row => ({ ...row, sendAt: toIso(row.sendAt) })),
-  erase: async (ctx, email) => (await ctx.db.delete(notifications).where(to(email)).returning({ id: notifications.id })).length
+  erase: async (ctx, email) => (await db(ctx).delete(notifications).where(to(email)).returning({ id: notifications.id })).length
 })
 
 registerRetention({

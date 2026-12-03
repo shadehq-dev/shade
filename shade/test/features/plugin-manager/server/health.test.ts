@@ -87,7 +87,7 @@ describe('plugin health (decision 0013)', () => {
   it('builds a plugin\'s health from its processes, schedules, dead letters, route and sandbox errors and failed webhooks, for trusted and untrusted plugins alike', async () => {
     const now = new Date()
     // Healthy: a running process, a schedule that ran fine and one that never ran, few errors.
-    await recordProcessStatus(test.db, { plugin: 'shop', process: 'presence', holder: 'w1', mode: 'singleton', status: 'running', restarts: 1, lastError: null, lastErrorAt: null, startedAt: now.getTime(), note: null, connections: [], at: now.getTime() })
+    await recordProcessStatus(test, { plugin: 'shop', process: 'presence', holder: 'w1', mode: 'singleton', status: 'running', restarts: 1, lastError: null, lastErrorAt: null, startedAt: now.getTime(), note: null, connections: [], at: now.getTime() })
     await recordScheduleRun(coordination.cache, 'shop.sync', { ok: true, at: now.getTime() })
     await recordError(context(null), { source: 'api', plugin: 'shop', error: new Error('The provider answered 502') }, now)
     const [healthy] = await listPluginHealth(context(), 'shop', now)
@@ -106,7 +106,7 @@ describe('plugin health (decision 0013)', () => {
     })
 
     // Unhealthy: the process failed, a schedule's last run failed, and errors piled up.
-    await recordProcessStatus(test.db, { plugin: 'shop', process: 'presence', holder: 'w1', mode: 'singleton', status: 'failed', restarts: 10, lastError: 'gone', lastErrorAt: now.getTime(), startedAt: null, note: null, connections: [], at: now.getTime() })
+    await recordProcessStatus(test, { plugin: 'shop', process: 'presence', holder: 'w1', mode: 'singleton', status: 'failed', restarts: 10, lastError: 'gone', lastErrorAt: now.getTime(), startedAt: null, note: null, connections: [], at: now.getTime() })
     await recordScheduleRun(coordination.cache, 'shop.tidy', { ok: false, at: now.getTime() })
     for (let i = 1; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'api', plugin: 'shop', error: new Error('The provider answered 502') }, now)
     // What a browser sent is anyone's text: not counted.

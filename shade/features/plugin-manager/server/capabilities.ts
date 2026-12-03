@@ -1,9 +1,10 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, eq, notInArray, sql } from 'drizzle-orm'
-import { pluginOfContext, stepCache, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { pluginOfContext, stepCache, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { notFound, parseInput, permissionRefused, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import {
@@ -43,6 +44,7 @@ import { pluginOutboundLimits } from './outbound-limits.sql.ts'
 import { pluginPackages } from './packages.sql.ts'
 import { sandboxCapabilitiesOf } from './sandbox-capabilities.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
+import { db } from './data.ts'
 
 /*
  * Each plugin's capabilities on this instance (decision 0011): the consent generated from the declaration, their
@@ -216,10 +218,10 @@ async function instanceCapabilityEnvironment(db: DbOrTx): Promise<CapabilityEnvi
 /** A plugin's capabilities with their states, for the Plugins page. Permission: `plugins.read`. NOT_FOUND for an unknown plugin. */
 export async function capabilityStates(ctx: ServiceContext, plugin: string, given?: CapabilityEnvironment): Promise<PluginCapabilitiesView> {
   assertCan(ctx.actor, 'plugins.read')
-  const declared = await declaredOf(ctx.db, plugin)
+  const declared = await declaredOf(db(ctx), plugin)
   if (!declared) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
-  const env = given ?? await instanceCapabilityEnvironment(ctx.db)
-  const rows = new Map((await ctx.db.select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
+  const env = given ?? await instanceCapabilityEnvironment(db(ctx))
+  const rows = new Map((await db(ctx).select().from(pluginCapabilities).where(eq(pluginCapabilities.plugin, plugin))).map(row => [row.capability, row]))
   const capabilities: PluginCapabilityView[] = []
   for (const name of capabilityNames()) {
     const entry = declared.resolved[name]
@@ -242,7 +244,8 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
   const { on } = parseInput(SetOptionalCapabilityInput, input)
   const name = CapabilityNameSchema.safeParse(capability)
   if (!name.success) throw notFound({ key: 'pluginManager.errors.capabilityNotFound' }, 'Capability not found')
-  const view = await ctx.db.transaction(async (tx): Promise<PluginCapabilityView> => {
+  const view = await inTransaction(ctx, async (inTx): Promise<PluginCapabilityView> => {
+    const tx = db(inTx)
     // One change at a time, as installs and switches (`shade:plugins`).
     await advisoryLock(tx, 'plugins')
     const declared = await declaredOf(tx, plugin)
@@ -322,7 +325,7 @@ function runningDeclaration(untrusted: UntrustedManifest | null, stored: { capab
 }
 
 /** The plugin's `RunState` for `ctx`'s request or step: read once there, every time without one. */
-const runStateOf = (ctx: { db: DbOrTx }, plugin: string): Promise<RunState> => runStates.read(ctx, plugin, () => readRunState(ctx.db, plugin))
+const runStateOf = (ctx: { db: DbOrTx }, plugin: string): Promise<RunState> => runStates.read(ctx, plugin, () => readRunState(db(ctx), plugin))
 
 /**
  * Forgets what `ctx`'s request or step read of the plugins' capabilities: after a write of the plugin manager (an
@@ -382,7 +385,7 @@ const refusal = (plugin: string, capability: CapabilityName, why: string) =>
 /** True when the plugin core made `ctx` for has `capability` active; true for core's own contexts (no plugin). */
 export async function hasCapability(ctx: ServiceContext, capability: CapabilityName): Promise<boolean> {
   const plugin = pluginOfContext(ctx)
-  return !plugin || (await capabilityOf(ctx.db, await runStateOf(ctx, plugin), capability)).why === null
+  return !plugin || (await capabilityOf(db(ctx), await runStateOf(ctx, plugin), capability)).why === null
 }
 
 /**
@@ -396,7 +399,7 @@ export async function hasCapability(ctx: ServiceContext, capability: CapabilityN
 export async function activeCapabilityParams(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {
   const plugin = pluginOfContext(ctx)
   if (!plugin) return null
-  const found = await capabilityOf(ctx.db, await runStateOf(ctx, plugin), capability)
+  const found = await capabilityOf(db(ctx), await runStateOf(ctx, plugin), capability)
   if (found.why !== null) throw refusal(plugin, capability, found.why)
   return found.entry.params
 }
@@ -414,13 +417,13 @@ export async function needCapability(db: DbOrTx, plugin: string, capability: Cap
 }
 
 /** Whether a plugin has `capability` active, without refusing (the dispatcher's 404 for skipped routes, the gate's hosts). */
-export async function capabilityActive(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<boolean> {
-  return (await missingReason(db, plugin, capability)) === null
+export async function capabilityActive(ctx: DataContext, plugin: string, capability: CapabilityName): Promise<boolean> {
+  return (await missingReason(db(ctx), plugin, capability)) === null
 }
 
 /** A plugin's resolved declaration and trust as this instance knows it (for the bridge's hosts), or null. */
-export async function declaredCapabilities(db: DbOrTx, plugin: string): Promise<Declared | null> {
-  return declaredOf(db, plugin)
+export async function declaredCapabilities(ctx: DataContext, plugin: string): Promise<Declared | null> {
+  return declaredOf(db(ctx), plugin)
 }
 
 // The providers behind a capability (email, payments, kv) sit below the plugin manager: they ask the kernel, which asks

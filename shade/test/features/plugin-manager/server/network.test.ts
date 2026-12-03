@@ -250,8 +250,8 @@ describe('pluginFetch (decision 0011 point 13)', () => {
   })
 
   it('refuses a call at once over the plugin\'s limit, never sends it, and counts no refusal (decision 0011 point 13)', async () => {
-    expect(await outboundLimitOf(test.db, 'fetcher')).toBe(120)
-    expect(await outboundLimitOf(test.db, 'limited')).toBe(2)
+    expect(await outboundLimitOf(test, 'fetcher')).toBe(120)
+    expect(await outboundLimitOf(test, 'limited')).toBe(2)
     await pluginFetch(own('limited'), 'https://api.example.test/1')
     await pluginFetch(own('limited'), 'https://api.example.test/2')
     const error = await pluginFetch(own('limited'), 'https://api.example.test/3').catch((caught: unknown) => caught)
@@ -271,8 +271,8 @@ describe('pluginFetch (decision 0011 point 13)', () => {
     await setOutboundLimit(admin, { plugin: 'fetcher', callsPerMinute: 1 })
     // A plugin that declared 2 and an admin who said 1: the lowest holds; an admin's 50 would not raise a declared 2.
     await setOutboundLimit(admin, { plugin: 'limited', callsPerMinute: 50 })
-    expect(await outboundLimitOf(test.db, 'fetcher')).toBe(1)
-    expect(await outboundLimitOf(test.db, 'limited')).toBe(2)
+    expect(await outboundLimitOf(test, 'fetcher')).toBe(1)
+    expect(await outboundLimitOf(test, 'limited')).toBe(2)
     await pluginFetch(own('fetcher'), 'https://api.example.test/1')
     await expect(pluginFetch(own('fetcher'), 'https://api.example.test/2')).rejects.toMatchObject({ reason: 'throttled' })
     const page = await listOutboundCalls(admin)
@@ -281,6 +281,6 @@ describe('pluginFetch (decision 0011 point 13)', () => {
     expect(page.limits.find(entry => entry.plugin === 'limited')).toEqual({ plugin: 'limited', limit: 2, declared: 2, admin: 50 })
     expect((await test.db.select().from(tables.auditLog)).filter(row => row.action === 'plugins.outbound-limit')).toHaveLength(2)
     await setOutboundLimit(admin, { plugin: 'fetcher', callsPerMinute: null })
-    expect(await outboundLimitOf(test.db, 'fetcher')).toBe(120)
+    expect(await outboundLimitOf(test, 'fetcher')).toBe(120)
   })
 })

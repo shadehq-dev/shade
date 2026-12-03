@@ -3,7 +3,7 @@ import { changelogBetween } from '../shared/changelog.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { asc, eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { asPlugin, pluginReaderContext, systemContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { asPlugin, pluginReaderContext, systemContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
@@ -222,7 +222,7 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
   const scheduleProblems = (manifest.schedules ?? []).flatMap(sandboxScheduleProblems)
   if (scheduleProblems.length) throw new Error(`Untrusted plugin "${row.name}": ${scheduleProblems.join('; ')}`)
   const schedules = (manifest.schedules ?? []).map(schedule => pluginScheduleOf(schedule, async (ctx, signal) => {
-    if (await capabilityActive(ctx.db, row.name, 'schedule')) await sandbox.schedule(row.name, schedule.name, signal)
+    if (await capabilityActive(ctx, row.name, 'schedule')) await sandbox.schedule(row.name, schedule.name, signal)
   }))
   const resolved = readCapabilities(manifest)
   return {
@@ -251,7 +251,7 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
 export async function stopUntrustedPlugin(ctx: ServiceContext, name: string, reason: string): Promise<void> {
   const system = systemContext(ctx, 'sandbox')
   const t = untrustedPlugins
-  const [row] = await ctx.db.select({ name: t.name }).from(t).where(eq(t.name, name))
+  const [row] = await moduleDb(ctx).select({ name: t.name }).from(t).where(eq(t.name, name))
   if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   await switchPlugin(system, name, false, { reason }, async (tx) => {
     await tx.update(t).set({ stoppedReason: reason, updatedAt: new Date() }).where(eq(t.name, name))
@@ -262,8 +262,8 @@ export async function stopUntrustedPlugin(ctx: ServiceContext, name: string, rea
 // ── Reading and checking ────────────────────────────────────────────────────────────────────────────────────
 
 /** Every untrusted plugin with its code, for the sandbox and the catalog. No permission check: never sent out. */
-export async function listUntrustedPluginRows(db: DbOrTx): Promise<UntrustedRow[]> {
-  return db.select().from(untrustedPlugins).orderBy(asc(untrustedPlugins.name))
+export async function listUntrustedPluginRows(ctx: DataContext): Promise<UntrustedRow[]> {
+  return moduleDb(ctx).select().from(untrustedPlugins).orderBy(asc(untrustedPlugins.name))
 }
 
 /**
@@ -281,8 +281,8 @@ export async function untrustedSwitchState(ctx: DataContext): Promise<string> {
 }
 
 /** Changes whenever a plugin is installed, updated or removed: other processes compare it to reload. */
-export async function untrustedPluginsVersion(db: DbOrTx): Promise<string> {
-  const [row] = await db.select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${untrustedPlugins.updatedAt})::text` }).from(untrustedPlugins)
+export async function untrustedPluginsVersion(ctx: DataContext): Promise<string> {
+  const [row] = await moduleDb(ctx).select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${untrustedPlugins.updatedAt})::text` }).from(untrustedPlugins)
   return `${row?.count ?? 0}:${row?.last ?? ''}`
 }
 
@@ -294,7 +294,7 @@ async function untrustedAllowed(db: DbOrTx): Promise<boolean> {
 /** Whether untrusted plugins are allowed, and which signing keys this instance trusts. Permission: `plugins.read`. */
 export async function getUntrustedPluginSettings(ctx: ServiceContext): Promise<UntrustedPluginSettingsInfo> {
   assertCan(ctx.actor, 'plugins.read')
-  return { allowUntrusted: await untrustedAllowed(ctx.db), trustedKeys: (ctx.trustedPluginKeys ?? []).map(key => key.name) }
+  return { allowUntrusted: await untrustedAllowed(moduleDb(ctx)), trustedKeys: (ctx.trustedPluginKeys ?? []).map(key => key.name) }
 }
 
 /**
@@ -306,7 +306,7 @@ async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<Pl
   const signature = file && typeof file === 'object' && !Array.isArray(file)
     ? signatureOf(file as Record<string, unknown>, ctx.trustedPluginKeys ?? [])
     : { status: 'unsigned' as const, key: null }
-  if (signature.status !== 'trusted' && !await untrustedAllowed(ctx.db)) throw forbidden({ key: 'pluginManager.errors.untrustedNotAllowed' }, 'Untrusted plugins are not allowed on this instance')
+  if (signature.status !== 'trusted' && !await untrustedAllowed(moduleDb(ctx))) throw forbidden({ key: 'pluginManager.errors.untrustedNotAllowed' }, 'Untrusted plugins are not allowed on this instance')
   return signature
 }
 
@@ -314,7 +314,8 @@ async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<Pl
 export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: z.input<typeof UntrustedPluginSettings>): Promise<UntrustedPluginSettings> {
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUntrusted } = parseInput(UntrustedPluginSettings, input)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = moduleDb(inTx)
     // The installs' lock: an install in flight checks the setting again under it, so none lands after it is unchecked.
     await advisoryLock(tx, 'plugins')
     await tx.insert(untrustedPluginSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx) })
@@ -414,9 +415,9 @@ export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): P
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
-  await assertNoServerPackageNamed(ctx.db, plugin.name)
-  const [installed] = await ctx.db.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
-  return consentOf(plugin, installed, signature, installed ? await optionalOn(ctx.db, plugin.name) : new Set())
+  await assertNoServerPackageNamed(moduleDb(ctx), plugin.name)
+  const [installed] = await moduleDb(ctx).select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
+  return consentOf(plugin, installed, signature, installed ? await optionalOn(moduleDb(ctx), plugin.name) : new Set())
 }
 
 /**
@@ -437,7 +438,8 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   const signedBy = signature.status === 'trusted' ? signature.key : null
   if (confirm.trim() !== plugin.name) throw validation({ key: 'pluginManager.errors.typeNameToConfirm' }, 'Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
-  const asked = await ctx.db.transaction(async (tx) => {
+  const asked = await inTransaction(ctx, async (inTx) => {
+    const tx = moduleDb(inTx)
     // Server packages are stored under `plugin-packages`, then `plugins`: the same order here, so one of this name
     // can't be stored at the same time.
     await advisoryLock(tx, 'plugin-packages')
@@ -484,7 +486,8 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
 export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, input: z.input<typeof RemoveUntrustedPluginInput>): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const { confirm } = parseInput(RemoveUntrustedPluginInput, input)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = moduleDb(inTx)
     await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
@@ -507,7 +510,7 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
 /** An untrusted plugin's kv, to save before removing it. Permission: `plugins.manage`. Audit `plugins.export`. */
 export async function exportUntrustedPluginData(ctx: ServiceContext, name: string): Promise<{ plugin: string, version: string, data: Record<string, unknown> }> {
   assertCan(ctx.actor, 'plugins.manage')
-  const [row] = await ctx.db.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
+  const [row] = await moduleDb(ctx).select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
   if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   const items = await kvRowsOf(ctx, name)
   await recordAuditAlone(ctx, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the untrusted ${name} plugin`, meta: { items: items.length } })
@@ -550,8 +553,8 @@ async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
 export async function allowedHostsOf(ctx: DataContext, plugin: string): Promise<string[]> {
   const db = moduleDb(ctx)
   if (await untrustedState(db, plugin) !== 'on') return []
-  const declared = await declaredCapabilities(db, plugin)
-  if (declared?.trust !== 'untrusted' || !declared.resolved.network || !await capabilityActive(db, plugin, 'network')) return []
+  const declared = await declaredCapabilities(ctx, plugin)
+  if (declared?.trust !== 'untrusted' || !declared.resolved.network || !await capabilityActive(ctx, plugin, 'network')) return []
   return hostsOf(declared.resolved)
 }
 
@@ -594,9 +597,9 @@ async function kvCall(ctx: BridgeContext, plugin: string, method: string, params
 
 /** The plugin's own settings, secrets opened, from its manifest (the catalog need not be loaded). */
 async function settingsOf(ctx: BridgeContext, plugin: string): Promise<Record<string, unknown>> {
-  const [untrusted] = await ctx.db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
+  const [untrusted] = await moduleDb(ctx).select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
   if (!untrusted) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
-  const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, plugin))
+  const [row] = await moduleDb(ctx).select().from(pluginsTable).where(eq(pluginsTable.name, plugin))
   const values: Record<string, unknown> = { ...row?.settings }
   for (const key of untrusted.manifest.settings?.secrets ?? []) {
     values[key] = openSealed(ctx.vault, row?.secrets[key])
@@ -631,8 +634,8 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * VALIDATION for bad parameters.
  */
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
-  await assertUntrusted(ctx.db, plugin)
-  const need = (capability: 'kv' | 'content' | 'email' | 'realtime' | 'notify') => needCapability(ctx.db, plugin, capability)
+  await assertUntrusted(moduleDb(ctx), plugin)
+  const need = (capability: 'kv' | 'content' | 'email' | 'realtime' | 'notify') => needCapability(moduleDb(ctx), plugin, capability)
   // The plugin's own reader (as its read models read): the plugin's actor, reading only, recorded as its context.
   const reader = pluginReaderContext(ctx as ServiceContext, plugin, 'api')
 

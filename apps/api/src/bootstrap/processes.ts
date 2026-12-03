@@ -47,9 +47,9 @@ export async function wantedProcesses(runtime: Runtime): Promise<WantedProcess[]
   const wanted: WantedProcess[] = []
   for (const plugin of plugins) {
     if (!plugin.processes?.length || plugin.sandbox || !isPluginOn(plugin.name)) continue
-    if (!await capabilityActive(runtime.db, plugin.name, 'process')) continue
+    if (!await capabilityActive(runtime, plugin.name, 'process')) continue
     // What the admin agreed to: the declaration of the signed package (or of the development folder).
-    const declared = await declaredCapabilities(runtime.db, plugin.name)
+    const declared = await declaredCapabilities(runtime, plugin.name)
     if (declared?.trust !== 'trusted') continue
     const params = (declared.resolved.process?.params as { processes?: Record<string, ProcessParams> } | undefined)?.processes ?? {}
     for (const process of plugin.processes) {
@@ -109,7 +109,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
     holder: options.holder,
     clock,
     budgetMb: config.SHADE_PROCESSES_MEMORY_MB,
-    onStatus: change => recordProcessStatus(runtime.db, change),
+    onStatus: change => recordProcessStatus(runtime, change),
     onCrash: (crash) => {
       log.error(`${crash.plugin}:${crash.process} stopped (${crash.restarts} restart${crash.restarts === 1 ? '' : 's'}): ${crash.error}`)
       void runtime.reportError({ source: `plugin:${crash.plugin}`, plugin: crash.plugin, scope: `process:${crash.process}`, error: crashError(crash) })
@@ -127,9 +127,9 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
     channels: ['plugins'],
     ...(options.clock ? { clock: options.clock } : {}),
     reread: async () => {
-      await refreshPluginSwitch(runtime.db)
+      await refreshPluginSwitch(runtime)
       await supervisor.sync(await wantedProcesses(runtime))
-      const requests = await processRestartRequests(runtime.db)
+      const requests = await processRestartRequests(runtime)
       if (seen) {
         for (const [key, at] of requests) {
           if (at <= (seen.get(key) ?? 0)) continue
@@ -150,7 +150,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
   let touching = true
   let timer: unknown
   const touch = async () => {
-    await touchProcessStatus(runtime.db, options.holder).catch(() => {})
+    await touchProcessStatus(runtime, options.holder).catch(() => {})
     if (touching) timer = clock.setTimeout(() => void touch(), PROCESS_STATUS_TOUCH_MS)
   }
   timer = clock.setTimeout(() => void touch(), PROCESS_STATUS_TOUCH_MS)

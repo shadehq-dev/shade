@@ -1,5 +1,5 @@
 import type * as z from 'zod'
-import { pluginReaderContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inReadOnlyTransaction, pluginReaderContext, type ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { PUBLISHED_ONLY } from '../../preview/server/index.ts'
@@ -134,10 +134,7 @@ export function readContext(ctx: ServiceContext, plugin: string): ServiceContext
  */
 export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: (reader: ServiceContext) => Promise<T>, options: { publishedOnly?: boolean } = {}): Promise<T> {
   const reader = readContext(ctx, plugin)
-  return reader.db.transaction(
-    tx => read(Object.create(reader, { db: { value: tx, enumerable: true }, ...(options.publishedOnly ? { [PUBLISHED_ONLY]: { value: true } } : {}) }) as ServiceContext),
-    { accessMode: 'read only' }
-  )
+  return inReadOnlyTransaction(reader, inTx => read(options.publishedOnly ? Object.create(inTx, { [PUBLISHED_ONLY]: { value: true } }) as ServiceContext : inTx))
 }
 
 /**

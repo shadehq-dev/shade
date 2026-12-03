@@ -1,6 +1,7 @@
 import { rootContext, type ServiceContext } from '../../../kernel/context.ts'
 import { sendEmail } from '../../email/server/index.ts'
 import { registerNotificationMethod } from './methods.ts'
+import { db } from './data.ts'
 
 /*
  * Email, notify's first notification method (decision 0002 point 9.6): the email service's own send (SMTP or Brevo), behind the
@@ -12,7 +13,7 @@ import { registerNotificationMethod } from './methods.ts'
  * for the email service's secrets and the test driver. The notify capability covers its notification methods, so the plugin needs
  * no `email` of its own.
  */
-const methodContext = (ctx: ServiceContext): ServiceContext => rootContext(ctx.db, 'notify', {
+const methodContext = (ctx: ServiceContext): ServiceContext => rootContext(db(ctx), 'notify', {
   via: ctx.via,
   ...(ctx.vault ? { vault: ctx.vault } : {}),
   ...(ctx.mail ? { mail: ctx.mail } : {})

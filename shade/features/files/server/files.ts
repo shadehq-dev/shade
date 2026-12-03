@@ -9,7 +9,7 @@ import { pluginFileData } from './files.sql.ts'
 import { assertRoom } from '../../limits/server/index.ts'
 // What private files count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
 import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
@@ -88,7 +88,8 @@ export function pluginFiles(ctx: ServiceContext): PluginFiles {
       if (body.byteLength > PLUGIN_FILE_MAX_BYTES) throw validation({ key: 'files.errors.tooLarge' }, 'A file is at most 25 MB')
       const { plugin, maxBytes } = await checked(ctx)
       // A savepoint inside the change's own transaction when it gave one.
-      await ctx.db.transaction(async (tx) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         // One writer per plugin at a time: two can't both take the last bytes.
         await advisoryLock(tx, `files:${plugin}`)
         const [used] = await tx.select({ bytes: sql<number>`coalesce(sum(${t.size}), 0)::bigint` }).from(t)
@@ -105,21 +106,21 @@ export function pluginFiles(ctx: ServiceContext): PluginFiles {
     async get(key) {
       const name = checkedKey(key)
       const { plugin } = await checked(ctx)
-      const [row] = await ctx.db.select({ ...info, body: t.body }).from(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
+      const [row] = await db(ctx).select({ ...info, body: t.body }).from(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
       return row ? isoOf(row) : null
     },
 
     async delete(key) {
       const name = checkedKey(key)
       const { plugin } = await checked(ctx)
-      await ctx.db.delete(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
+      await db(ctx).delete(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
     },
 
     async list(options = {}) {
       const { prefix, limit, cursor } = keyPage(options, PLUGIN_FILE_MAX_KEY_LENGTH)
       const { plugin } = await checked(ctx)
       // In byte order, as kv's: a cursor means the same in both.
-      const rows = await ctx.db.select(info).from(t)
+      const rows = await db(ctx).select(info).from(t)
         .where(and(eq(t.plugin, plugin), like(t.key, startsWithPattern(prefix)), cursor ? sql`${t.key} collate "C" > ${cursor}` : undefined))
         .orderBy(asc(sql`${t.key} collate "C"`)).limit(limit + 1)
       const files = rows.slice(0, limit).map(isoOf)

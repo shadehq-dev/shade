@@ -9,7 +9,8 @@ import { recordAudit } from '../../../features/audit/server/index.ts'
 import { isVatNumberOf, normalizeVatNumber } from '../shared/supply.ts'
 import { VatNumberCheckInput, type VatNumberCheck } from '../shared/settings.ts'
 import { taxSettings } from './tax.sql.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * Checking a VAT number in VIES (decision 0002 point 21.6, decision 0002 point 25): the European Commission's register of
@@ -41,7 +42,8 @@ async function viesOn(db: DbOrTx): Promise<boolean> {
 export async function setVatNumberCheck(ctx: ServiceContext, input: z.input<typeof VatNumberCheckInput>): Promise<{ vies: boolean }> {
   assertCan(ctx.actor, 'settings.update')
   const { vies } = parseInput(VatNumberCheckInput, input)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const values = { vies, updatedAt: new Date(), updatedBy: teamMemberIdOf(ctx) }
     await tx.insert(taxSettings).values({ id: true, ...values }).onConflictDoUpdate({ target: taxSettings.id, set: values })
     await recordAudit(withDb(ctx, tx), ctx, { action: 'tax.vies.update', targetType: 'tax-settings', targetId: 'vies', summary: vies ? 'VAT numbers are checked in VIES' : 'VAT numbers are no longer checked in VIES', meta: { vies } })
@@ -71,7 +73,7 @@ async function askVies(country: string, number: string): Promise<boolean | null>
  */
 export async function checkVatNumber(ctx: { db: DbOrTx }, country: string, vatNumber: string): Promise<VatNumberCheck> {
   const formatted = isVatNumberOf(country, vatNumber)
-  if (!await viesOn(ctx.db)) return { valid: formatted, checkedBy: 'format' }
+  if (!await viesOn(db(ctx))) return { valid: formatted, checkedBy: 'format' }
   if (!formatted) return { valid: false, checkedBy: 'format' }
   let answer: boolean | null
   try {

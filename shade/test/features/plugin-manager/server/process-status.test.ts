@@ -51,11 +51,11 @@ describe('process status (decision 0013 point 12)', () => {
   })
 
   it('writes each worker\'s status of a process, with its last error scrubbed and cut to 500 characters', async () => {
-    await recordProcessStatus(test.db, change({ status: 'starting' }))
-    await recordProcessStatus(test.db, change({ holder: 'worker-b', status: 'stopped', note: 'standby on worker-a' }))
+    await recordProcessStatus(test, change({ status: 'starting' }))
+    await recordProcessStatus(test, change({ holder: 'worker-b', status: 'stopped', note: 'standby on worker-a' }))
     // A crash whose message carries a token, an address and a key: none of it is kept.
     const error = `Discord refused Bearer abcdefghijklmnopqrstuvwxyz0123456789 for ops@example.com at 10.1.2.3 with sk_live_${'a'.repeat(24)} ${'x'.repeat(600)}`
-    await recordProcessStatus(test.db, change({ status: 'backoff', restarts: 1, lastError: error, lastErrorAt: now }))
+    await recordProcessStatus(test, change({ status: 'backoff', restarts: 1, lastError: error, lastErrorAt: now }))
     const rows = await listProcessStatus(as())
     expect(rows.map(row => [row.holder, row.status, row.restarts, row.note])).toEqual([
       ['worker-a', 'backoff', 1, null],
@@ -66,7 +66,7 @@ describe('process status (decision 0013 point 12)', () => {
     expect(first?.lastError).toMatch(/^Discord refused Bearer \[token\] for \[email\] at \[ip\] with \[token\] x+$/)
     expect(first).toMatchObject({ mode: 'singleton', seen: true, lastErrorAt: new Date(now).toISOString(), startedAt: new Date(now).toISOString() })
     // One plugin's only.
-    await recordProcessStatus(test.db, change({ plugin: 'other', process: 'sync', mode: 'per-instance' }))
+    await recordProcessStatus(test, change({ plugin: 'other', process: 'sync', mode: 'per-instance' }))
     expect((await listProcessStatus(as(), 'other')).map(row => row.process)).toEqual(['sync'])
     // Its measured health (decision 0013 point 19): a process in backoff or failed counts as unhealthy.
     expect(await processHealthOf(test.db, 'readme-cards')).toEqual([
@@ -77,27 +77,27 @@ describe('process status (decision 0013 point 12)', () => {
 
   it('keeps the connections of a process with the status, their errors scrubbed (decision 0014 point 13.4)', async () => {
     const connections = [{ kind: 'websocket' as const, target: 'wss://feed.example.test', state: 'reconnecting' as const, reconnects: 2, lastError: 'wss://feed.example.test could not be reached for ops@example.com at 10.1.2.3' }]
-    await recordProcessStatus(test.db, change({ connections }))
+    await recordProcessStatus(test, change({ connections }))
     const [row] = await listProcessStatus(as())
     expect(row?.connections).toEqual([{ ...connections[0], lastError: 'wss://feed.example.test could not be reached for [email] at [ip]' }])
-    await recordProcessStatus(test.db, change({ status: 'stopped' }))
+    await recordProcessStatus(test, change({ status: 'stopped' }))
     expect((await listProcessStatus(as()))[0]?.connections).toEqual([])
   })
 
   it('lists processes for plugins.read and restarts one for plugins.manage only, on every worker, through the plugins message', async () => {
-    await recordProcessStatus(test.db, change({ status: 'failed', restarts: 11, lastError: 'boom', lastErrorAt: now }))
-    await recordProcessStatus(test.db, change({ holder: 'worker-b', status: 'stopped', note: 'standby on worker-a' }))
+    await recordProcessStatus(test, change({ status: 'failed', restarts: 11, lastError: 'boom', lastErrorAt: now }))
+    await recordProcessStatus(test, change({ holder: 'worker-b', status: 'stopped', note: 'standby on worker-a' }))
     await expect(listProcessStatus(as(null))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(listProcessStatus(as('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(requestProcessRestart(as('editor'), 'readme-cards', 'presence')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(requestProcessRestart(as(), 'readme-cards', 'nothing')).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    expect(await processRestartRequests(test.db)).toEqual(new Map())
+    expect(await processRestartRequests(test)).toEqual(new Map())
 
     const heard: string[] = []
     const unsubscribe = await coordination.messages.subscribe('plugins', message => heard.push(message.kind))
     await requestProcessRestart(as(), 'readme-cards', 'presence')
     // Asked for in Postgres, on every worker's row; the message only says "re-read".
-    const requests = await processRestartRequests(test.db)
+    const requests = await processRestartRequests(test)
     expect([...requests.keys()]).toEqual(['readme-cards:presence'])
     expect(requests.get('readme-cards:presence')).toBeGreaterThan(now - 60_000)
     const rows = await test.db.select().from(tables.pluginProcessStatus)
@@ -111,11 +111,11 @@ describe('process status (decision 0013 point 12)', () => {
 
   it('deletes the rows of workers not seen for a day, and keeps those their worker still touches', async () => {
     const dayAgo = now - 86_400_000 - 1_000
-    await recordProcessStatus(test.db, change({ holder: 'gone', at: dayAgo }))
-    await recordProcessStatus(test.db, change({ holder: 'quiet', at: dayAgo }))
-    await recordProcessStatus(test.db, change({ holder: 'busy' }))
+    await recordProcessStatus(test, change({ holder: 'gone', at: dayAgo }))
+    await recordProcessStatus(test, change({ holder: 'quiet', at: dayAgo }))
+    await recordProcessStatus(test, change({ holder: 'busy' }))
     // A process running for days changes nothing, but its worker touches its rows every minute.
-    await touchProcessStatus(test.db, 'quiet', new Date(now))
+    await touchProcessStatus(test, 'quiet', new Date(now))
     expect(await purgeProcessStatus(test.db, new Date(now))).toBe(1)
     expect((await listProcessStatus(as(), undefined, new Date(now))).map(row => row.holder).sort()).toEqual(['busy', 'quiet'])
     // A worker that stopped touching its rows shows as not seen.

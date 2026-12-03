@@ -301,8 +301,8 @@ ${list(found)}`).toEqual([])
 
   // Decision 0019 point 8.1: a module's front door takes the caller's context, and the module runs its statements as itself.
   describe('the module handle rule', () => {
-    const UNSCOPED_PIN = 142
-    const DEEP_HANDLE_PIN = 23
+    const UNSCOPED_PIN = 66
+    const DEEP_HANDLE_PIN = 9
 
     it('exports no front-door function that takes a database handle first', () => {
       const found = handleExports(graph, fileReader(SHADE_ROOT)).map(each => `${each.door}: ${each.name}(${each.first}) ← ${each.declaredIn}`)

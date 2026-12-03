@@ -11,6 +11,7 @@ import { isAccount } from '../../privacy/server/index.ts'
 import { pluginKvData } from './kv.sql.ts'
 import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { inTransaction } from '../../../kernel/context.ts'
 
 /*
  * kv (decision 0013 point 14; decision 0007 point 4): every plugin's own key-value storage with atomic counters,
@@ -173,7 +174,7 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
     async get<T extends KvValue = KvValue>(key: string): Promise<T | null> {
       const name = storedKey(scope, checkedKey(key))
       await check()
-      const [row] = await ctx.db.select({ value: t.value, counter: t.counter }).from(t).where(and(inScope(scope), eq(t.key, name), live()))
+      const [row] = await db(ctx).select({ value: t.value, counter: t.counter }).from(t).where(and(inScope(scope), eq(t.key, name), live()))
       if (!row) return null
       return (row.counter ?? row.value ?? null) as T | null
     },
@@ -187,7 +188,8 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
       const expected = 'ifUnchanged' in options && options.ifUnchanged !== undefined ? JSON.stringify(checkedValue(options.ifUnchanged, { ...limits, maxValueBytes: Number.MAX_SAFE_INTEGER })) : undefined
       const changed = () => conflict({ key: 'kv.errors.changed', params: { key } }, `The value of "${key}" changed since it was read: read it again and redo the change`)
       const expiresAt = ttlMs === undefined ? null : sql`now() + ${`${ttlMs} milliseconds`}::interval`
-      await ctx.db.transaction(async (tx) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         // A key it has already: no place taken, no lock. Conditional: only while it holds what was read (as `get` reads
         // it: an expired key is missing, a counter its count); a write that commits first makes this one match nothing.
         const unchanged = expected === undefined
@@ -208,14 +210,14 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
     async delete(key) {
       const name = storedKey(scope, checkedKey(key))
       await check()
-      await ctx.db.delete(t).where(and(inScope(scope), eq(t.key, name)))
+      await db(ctx).delete(t).where(and(inScope(scope), eq(t.key, name)))
     },
 
     async list(options = {}) {
       const { prefix, limit, cursor } = keyPage(options, KV_MAX_KEY_LENGTH)
       await check()
       const after = cursor ? [sql`${t.key} collate "C" > ${storedKey(scope, cursor)}`] : []
-      const rows = await ctx.db.select({ key: t.key, updatedAt: t.updatedAt }).from(t)
+      const rows = await db(ctx).select({ key: t.key, updatedAt: t.updatedAt }).from(t)
         .where(and(inScope(scope), like(t.key, startsWithPattern(storedKey(scope, prefix))), live(), ...after))
         .orderBy(asc(sql`${t.key} collate "C"`)).limit(limit + 1)
       const page = rows.slice(0, limit).map(row => ({ key: ownKey(scope, row.key), updatedAt: row.updatedAt.toISOString() }))
@@ -228,11 +230,12 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
       const limits = await check()
       const expired = sql`(${t.expiresAt} is not null and ${t.expiresAt} <= now())`
       // A counter it has: one statement, the row locked while it adds, so concurrent increments all count.
-      const [counted] = await ctx.db.update(t).set({ counter: sql`${t.counter} + ${step}`, updatedAt: sql`now()` })
+      const [counted] = await db(ctx).update(t).set({ counter: sql`${t.counter} + ${step}`, updatedAt: sql`now()` })
         .where(and(inScope(scope), eq(t.key, name), sql`${t.counter} is not null`, sql`not ${expired}`, sql`abs(${t.counter} + ${step}) <= ${MAX_COUNT}`))
         .returning({ counter: t.counter })
       if (counted) return counted.counter!
-      return ctx.db.transaction(async (tx) => {
+      return inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         await roomForOneMore(tx, scope, limits)
         // A new counter, or one that expired; the same upsert counts on when another call made it meanwhile.
         const [row] = await tx.insert(t).values({ plugin: scope.plugin, key: name, accountId: scope.accountId, value: null, counter: step, expiresAt: null, updatedAt: sql`now()` })

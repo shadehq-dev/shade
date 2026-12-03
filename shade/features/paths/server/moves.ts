@@ -119,7 +119,8 @@ const storedColumns = {
 export async function followPublicPaths(ctx: ServiceContext, published?: { collection: string, id: string }): Promise<AddressMove[]> {
   const moves: AddressMove[] = []
   if (!published && await allStored(ctx)) return moves
-  await inTransaction(ctx, async ({ db: tx }) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, 'paths.moves')
     // The caller's context with the system as actor, on this transaction; the rest is read through, only when used.
     const here = withDb(ctx, tx)
@@ -177,7 +178,7 @@ export async function followEveryAddress(ctx: ServiceContext): Promise<AddressMo
 async function allStored(ctx: ServiceContext): Promise<boolean> {
   const system = systemContext(ctx, 'paths.moves', ctx.via)
   const addresses = await sourceAddresses(system, languagesOf(await readSiteSettings(ctx)))
-  const rows = await ctx.db.select(storedColumns).from(publicPaths)
+  const rows = await db(ctx).select(storedColumns).from(publicPaths)
   const stored = new Map(rows.map(row => [row.key, row]))
   if (!addresses.every(address => storedAs(stored.get(keyOf(address)), address))) return false
   const now = new Set(addresses.map(keyOf))
@@ -208,7 +209,8 @@ const rebuildsHere = (ctx: ServiceContext) => buildsHere(ctx.rebuild)
 // removes the entry's.
 // Durable (decision 0014): delivered on the worker after the commit, even when the request that deleted it stopped.
 subscribe('entries.entry.deleted', 'paths.moves', async (ctx, event) => {
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, 'paths.moves')
     await tx.delete(publicPaths).where(like(publicPaths.key, `${event.subject.id}:%`))
   })
@@ -262,7 +264,7 @@ extendExternalView('entries.entry.', async (ctx, event, data) => {
   // Where it is public now, read as the system; else where it was last public (an unpublish, a deletion).
   const now = (await entryPaths(systemContext(ctx, 'paths.moves', ctx.via), languages, [{ collection: String(data.collection), id: event.subject.id }], locale)).get(event.subject.id)
   if (now) return { ...data, path: now }
-  const [row] = await ctx.db.select({ path: publicPaths.path }).from(publicPaths).where(sql`${publicPaths.key} = ${`${event.subject.id}:${locale}`}`)
+  const [row] = await db(ctx).select({ path: publicPaths.path }).from(publicPaths).where(sql`${publicPaths.key} = ${`${event.subject.id}:${locale}`}`)
   return { ...data, path: row?.path ?? null }
 })
 

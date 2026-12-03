@@ -448,16 +448,16 @@ describe('plugin packages with full access (decision 0011)', () => {
   })
 
   it('loads at start only what still checks out against the trusted keys', async () => {
-    expect((await pluginPackagesForStart(test.db, trustedPluginKeys)).packages.map(item => `${item.name}@${item.version}`)).toEqual(['dev-probe@0.0.2'])
-    const later = await pluginPackagesForStart(test.db, [{ name: 'rg-digital', publicKey: other.publicKey }])
+    expect((await pluginPackagesForStart(test, trustedPluginKeys)).packages.map(item => `${item.name}@${item.version}`)).toEqual(['dev-probe@0.0.2'])
+    const later = await pluginPackagesForStart(test, [{ name: 'rg-digital', publicKey: other.publicKey }])
     expect(later.packages).toEqual([])
     expect(later.skipped).toEqual([{ name: 'dev-probe', version: '0.0.2', reason: 'signature', detail: 'Not signed by rg-digital as it is now' }])
   })
 
   it('works trust out from the package and the trusted keys, and refuses a package that claims it (decision 0011)', async () => {
     // At start, each package that still checks out with the trust `trustOf` worked out: the Plugins page's badge.
-    expect((await pluginPackagesForStart(test.db, trustedPluginKeys)).trust).toEqual({ 'dev-probe': { level: 'trusted', by: 'signature', key: 'rg-digital' } })
-    expect((await pluginPackagesForStart(test.db, [])).trust).toEqual({})
+    expect((await pluginPackagesForStart(test, trustedPluginKeys)).trust).toEqual({ 'dev-probe': { level: 'trusted', by: 'signature', key: 'rg-digital' } })
+    expect((await pluginPackagesForStart(test, [])).trust).toEqual({})
     // A package never says it is trusted: signed or not, one that tries is refused, naming the key.
     for (const key of ['trust', 'trusted', 'approval']) {
       const claim = { [key]: key === 'approval' ? { id: 'a1' } : true } as Partial<PluginPackage>
@@ -471,7 +471,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     // And one stored with a claim is left out at start as not a package SHADE reads.
     await test.db.insert(tables.pluginPackages).values({ name: 'claims-trust', version: '0.0.1', package: signed({ name: 'claims-trust', trusted: true } as Partial<PluginPackage>) as unknown as Record<string, unknown>, signedBy: 'rg-digital' })
     try {
-      const { packages, skipped, trust } = await pluginPackagesForStart(test.db, trustedPluginKeys)
+      const { packages, skipped, trust } = await pluginPackagesForStart(test, trustedPluginKeys)
       expect(packages.map(item => item.name)).toEqual(['dev-probe'])
       expect(skipped).toEqual([{ name: 'claims-trust', version: '0.0.1', reason: 'invalid', detail: '"trusted" is not allowed: SHADE decides whether a plugin is trusted, never the plugin' }])
       expect(Object.keys(trust)).toEqual(['dev-probe'])
@@ -490,7 +490,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     }
     await test.db.insert(tables.pluginPackages).values(Object.entries(broken).map(([name, file]) => ({ name, version: '0.0.1', package: file as Record<string, unknown>, signedBy: 'rg-digital' })))
     try {
-      const { packages, skipped } = await pluginPackagesForStart(test.db, trustedPluginKeys)
+      const { packages, skipped } = await pluginPackagesForStart(test, trustedPluginKeys)
       expect(packages.map(item => item.name)).toEqual(['dev-probe'])
       expect(skipped).toEqual([
         { name: 'not-a-package', version: '0.0.1', reason: 'invalid', detail: expect.any(String) },
@@ -538,10 +538,10 @@ describe('plugin packages with full access (decision 0011)', () => {
     await expect(removePluginPackage(ctx(), 'dev-probe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.2' })).toEqual({ packages: [], restartPending: true })
 
-    expect(await latestRestartRequest(test.db)).toBeNull()
+    expect(await latestRestartRequest(test)).toBeNull()
     await expect(requestRestart(ctx('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const { requestedAt } = await requestRestart(ctx())
-    expect((await latestRestartRequest(test.db))?.toISOString()).toBe(requestedAt)
+    expect((await latestRestartRequest(test))?.toISOString()).toBe(requestedAt)
   })
 
   it('counts an install and a removal in the request that makes them, though it keeps what it read (decision 0019 point 8.3)', async () => {

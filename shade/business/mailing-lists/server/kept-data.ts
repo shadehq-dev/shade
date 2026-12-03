@@ -5,7 +5,7 @@ import { registerPersonalData } from '../../../features/privacy/server/index.ts'
 import { registerRetention } from '../../../features/retention/server/index.ts'
 import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
 import './state.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What the mailing lists keep about people (decision 0017), registered by the lists themselves (cleanup step 5), so
@@ -25,7 +25,7 @@ registerPersonalData({
   keepReason: 'privacy.kinds.emailObjectionKept',
   find: async (ctx, email, _accountIds, contactIds) => {
     const rows = contactIds.length
-      ? (await ctx.db.select({ plugin: subs.plugin, list: subs.list, status: subs.status, consentText: subs.consentText, source: subs.source, requestedAt: subs.requestedAt, confirmedAt: subs.confirmedAt, unsubscribedAt: subs.unsubscribedAt })
+      ? (await db(ctx).select({ plugin: subs.plugin, list: subs.list, status: subs.status, consentText: subs.consentText, source: subs.source, requestedAt: subs.requestedAt, confirmedAt: subs.confirmedAt, unsubscribedAt: subs.unsubscribedAt })
           .from(subs).where(inArray(subs.contactId, [...contactIds])))
           .map(row => ({ ...row, requestedAt: toIso(row.requestedAt), confirmedAt: row.confirmedAt ? toIso(row.confirmedAt) : null, unsubscribedAt: row.unsubscribedAt ? toIso(row.unsubscribedAt) : null }))
       : []
@@ -34,10 +34,10 @@ registerPersonalData({
   },
   erase: async (ctx, email, _accountIds, contactIds) => {
     if (!contactIds.length) return 0
-    const [left] = await ctx.db.select({ id: subs.id }).from(subs)
+    const [left] = await db(ctx).select({ id: subs.id }).from(subs)
       .where(and(inArray(subs.contactId, [...contactIds]), inArray(subs.status, ['unsubscribed', 'complained']))).limit(1)
     if (left) await keepObjection(ctx, email)
-    return (await ctx.db.delete(subs).where(inArray(subs.contactId, [...contactIds])).returning({ id: subs.id })).length
+    return (await db(ctx).delete(subs).where(inArray(subs.contactId, [...contactIds])).returning({ id: subs.id })).length
   }
 })
 

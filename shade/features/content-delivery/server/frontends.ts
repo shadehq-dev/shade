@@ -3,6 +3,7 @@ import type * as z from 'zod'
 import { inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
@@ -19,7 +20,7 @@ import type { BuildHookDelivery } from '../shared/build-hooks.ts'
 import { ReportFrontendBuildInput } from '../shared/purge-targets.ts'
 import './purge-targets.ts'
 import { frontends as frontendsTable } from './frontends.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * More than one frontend (decision 0016): sites besides SHADE's own that show its content. Admins list them in the
@@ -65,16 +66,16 @@ async function frontendsOf(db: DbOrTx, rows: Row[]): Promise<Frontend[]> {
 /** Every frontend. Permission `settings.read`. */
 export async function listFrontends(ctx: ServiceContext): Promise<Frontend[]> {
   assertCan(ctx.actor, 'settings.read')
-  return frontendsOf(ctx.db, await ctx.db.select().from(frontendsTable).orderBy(asc(frontendsTable.name)))
+  return frontendsOf(db(ctx), await db(ctx).select().from(frontendsTable).orderBy(asc(frontendsTable.name)))
 }
 
 /** The frontends' origins, for the account API's CORS. No permission check: never sent out. */
-export async function frontendOrigins(db: DbOrTx): Promise<string[]> {
-  return (await db.select({ origin: frontendsTable.origin }).from(frontendsTable)).map(row => row.origin)
+export async function frontendOrigins(ctx: DataContext): Promise<string[]> {
+  return (await db(ctx).select({ origin: frontendsTable.origin }).from(frontendsTable)).map(row => row.origin)
 }
 
 async function checkOrigin(ctx: ServiceContext, origin: string, except?: string): Promise<void> {
-  const [taken] = await ctx.db.select({ id: frontendsTable.id }).from(frontendsTable).where(eq(frontendsTable.origin, origin))
+  const [taken] = await db(ctx).select({ id: frontendsTable.id }).from(frontendsTable).where(eq(frontendsTable.origin, origin))
   if (taken && taken.id !== except) throw conflict({ key: 'contentDelivery.errors.frontendListed' }, 'This frontend is listed already')
 }
 
@@ -84,14 +85,15 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
   const { name, address, buildHookUrl, previewPath, linksPath } = parseInput(FrontendInput, input)
   const origin = new URL(address).origin
   await checkOrigin(ctx, origin)
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [created] = await tx.insert(frontendsTable).values({ name, origin, buildHookUrl, previewPath, linksPath }).returning()
     await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
     return created!
   })
   // Every container reads the frontends' origins again (CORS on the account API's routes; decision 0007 point 3).
   announce(ctx, 'site', 'frontends')
-  return (await frontendsOf(ctx.db, [row]))[0]!
+  return (await frontendsOf(db(ctx), [row]))[0]!
 }
 
 /**
@@ -104,7 +106,8 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
   const { name, address, buildHookUrl, previewPath, linksPath, baseUpdatedAt } = parseInput(UpdateFrontendInput, input)
   const origin = new URL(address).origin
   await checkOrigin(ctx, origin, id)
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const key = normalizeUuid(id)
     const [stored] = key ? await tx.select().from(frontendsTable).where(eq(frontendsTable.id, key)).for('update') : []
     if (!stored) throw notFound({ key: 'contentDelivery.errors.frontendNotFound' }, 'Frontend not found')
@@ -124,13 +127,14 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
     return updated!
   })
   announce(ctx, 'site', 'frontends')
-  return (await frontendsOf(ctx.db, [row]))[0]!
+  return (await frontendsOf(db(ctx), [row]))[0]!
 }
 
 /** Removes a frontend. Permission `settings.update`. NOT_FOUND. Audit `settings.update`. */
 export async function deleteFrontend(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'settings.update')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [deleted] = await tx.delete(frontendsTable).where(eq(frontendsTable.id, id)).returning()
     if (!deleted) throw notFound({ key: 'contentDelivery.errors.frontendNotFound' }, 'Frontend not found')
     await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Removed the frontend ${deleted.name}` })
@@ -150,7 +154,7 @@ export async function reportFrontendBuild(ctx: ServiceContext, id: string, input
   const { ok, error } = parseInput(ReportFrontendBuildInput, input)
   const key = normalizeUuid(id)
   const row = await inTransaction(ctx, async (inTx) => {
-    const tx = inTx.db
+    const tx = db(inTx)
     const buildError = ok ? null : (error ?? 'The build failed')
     const [updated] = key ? await tx.update(frontendsTable).set({ lastBuildAt: new Date(), lastBuildOk: ok, lastBuildError: buildError }).where(eq(frontendsTable.id, key)).returning() : []
     if (!updated) throw notFound({ key: 'contentDelivery.errors.frontendNotFound' }, 'Frontend not found')
@@ -160,7 +164,7 @@ export async function reportFrontendBuild(ctx: ServiceContext, id: string, input
     if (ok) await emitEvent(inTx, 'content-delivery.build.succeeded', { type: 'frontend', id: updated.id }, {})
     return updated
   })
-  return (await frontendsOf(ctx.db, [row]))[0]!
+  return (await frontendsOf(db(ctx), [row]))[0]!
 }
 
 /**

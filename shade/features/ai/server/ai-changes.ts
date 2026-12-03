@@ -11,6 +11,7 @@ import { columnName, listCollections } from '../../entries/shared/index.ts'
 import { getEntry, restoreEntryVersion } from '../../entries/server/index.ts'
 import { column, notInTrash, resolveModel, writtenByAi, type Model } from '../../entries/server/index.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
+import { db } from './data.ts'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */
 const ParsedAiChangeQuery = AiChangeQuery.extend({ pendingOnly: z.union([z.boolean(), z.stringbool()]).optional() })
@@ -54,7 +55,7 @@ async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[],
   const parts = partsOf(model)
   // An entry in the trash has nothing to publish or revert until it is restored (decision 0008 point 14).
   const where = and(writtenByAi(model.slug, parts.id), notInTrash(model.slug, parts.mainId), ...conditions)
-  const query = ctx.db
+  const query = db(ctx)
     .select({
       versionId: parts.id,
       entryId: parts.parent,
@@ -72,7 +73,7 @@ async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[],
     .orderBy(desc(parts.created))
   const [rows, [total]] = await Promise.all([
     query.limit(limit),
-    ctx.db.select({ value: count() }).from(parts.versions).innerJoin(parts.main, eq(parts.mainId, parts.parent)).where(where)
+    db(ctx).select({ value: count() }).from(parts.versions).innerJoin(parts.main, eq(parts.mainId, parts.parent)).where(where)
   ])
   const names = await teamMemberNames(ctx, rows.map(row => row.authorId as string | null))
   return {
@@ -165,9 +166,9 @@ export async function revertAiChange(ctx: ServiceContext, versionId: string, que
   if (!model) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
   const parts = partsOf(model)
   const id = normalizeUuid(versionId)
-  const [version] = id ? await ctx.db.select({ id: parts.id, entryId: parts.parent, createdAt: parts.created }).from(parts.versions).where(and(eq(parts.id, id), writtenByAi(model.slug, parts.id))) : []
+  const [version] = id ? await db(ctx).select({ id: parts.id, entryId: parts.parent, createdAt: parts.created }).from(parts.versions).where(and(eq(parts.id, id), writtenByAi(model.slug, parts.id))) : []
   if (!version) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
-  const [previous] = await ctx.db.select({ id: parts.id }).from(parts.versions)
+  const [previous] = await db(ctx).select({ id: parts.id }).from(parts.versions)
     .where(and(eq(parts.parent, version.entryId as string), lt(parts.created, version.createdAt as Date)))
     .orderBy(desc(parts.created))
     .limit(1)

@@ -14,6 +14,7 @@ import { followPublicPaths } from '../../paths/server/index.ts'
 import './rebuild-events.ts'
 import { log } from '../../../kernel/log.ts'
 import { isMaintenanceOn, onMaintenanceChange } from '../../../kernel/maintenance.ts'
+import { db } from './data.ts'
 
 // The rebuild port is the kernel's (kernel/ports.ts); `createRebuildTrigger` implements it.
 export type { RebuildTrigger }
@@ -79,11 +80,11 @@ export interface RebuildTriggerOptions {
 const noRebuild: RebuildTrigger = { request: () => {}, flush: async () => {} }
 
 export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTrigger {
-  const { db } = options
+  const handle = db(options)
   const debounceMs = options.debounceMs ?? 30_000
   const maxWaitMs = Math.max(debounceMs, options.maxWaitMs ?? 120_000)
   const onError = options.onError ?? ((error: unknown) => log.error('rebuild failed', { error }))
-  const pending = options.pending ?? (() => deliveriesUnfinished({ db }, ['paths.addresses.moved']))
+  const pending = options.pending ?? (() => deliveriesUnfinished({ db: handle }, ['paths.addresses.moved']))
   const pendingPollMs = options.pendingPollMs ?? 1_000
 
   /** Waits while what a build must follow is under way, at most `maxWaitMs`; a check that fails waits no longer. */
@@ -100,13 +101,13 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   let running: Promise<void> = Promise.resolve()
 
   /** The system's context, or the kernel's root context as the system (no files, no hooks) when there is none (decision 0010 point 16.2). */
-  const systemContext = () => options.context?.() ?? rootContext(db, 'rebuild')
+  const systemContext = () => options.context?.() ?? rootContext(handle, 'rebuild')
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {
     // Other frontends rebuild too (decision 0016); each call is kept in the build hooks' log, and a failure goes to the
     // error log too (decision 0018), in the words the frontend shows (a redirect says where to and what to do). A
     // database that fails here goes to `onError`, and the plugins' targets still run.
-    await rebuildFrontends(db, { reasons: burst, requestedById }, options.network, async (name, error) => {
+    await rebuildFrontends(handle, { reasons: burst, requestedById }, options.network, async (name, error) => {
       await recordError(systemContext(), { source: 'api', scope: `rebuild: ${name}`.slice(0, 200), error: new Error(error) })
     }).catch(onError)
     // A purge is one more step of the burst (decision 0016 point 11.1): the caches in front of the API and of frontends

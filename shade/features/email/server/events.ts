@@ -9,6 +9,7 @@ import { announceJobs, defineQueue, enqueue } from '../../../kernel/queue/queue.
 import { readProviderSecrets } from '../../../kernel/providers/index.ts'
 import { driverFor, isConfigured, PROVIDER, stored, WEBHOOK_SECRET } from './drivers/chosen.ts'
 import { markLogEntry, noteEmailEvent, recordSuppression } from './suppressions.ts'
+import { db } from './data.ts'
 
 /*
  * Bounces and complaints from Brevo (decision 0013 point 22.1). Its webhook is a hint only: Brevo signs nothing, so SHADE
@@ -37,21 +38,21 @@ async function assertToken(ctx: ServiceContext, token: string): Promise<void> {
  */
 export async function handleEmailWebhook(ctx: ServiceContext, token: string, body: unknown): Promise<void> {
   await assertToken(ctx, token)
-  const { settings, secrets } = await stored(ctx.db)
+  const { settings, secrets } = await stored(db(ctx))
   if (settings?.driver !== 'brevo' || !isConfigured(settings, secrets)) return
   const driver = await driverFor(ctx, settings)
   const event = driver.parseEvent?.(body) ?? null
   if (!event) return
   await noteEmailEvent(ctx.cache)
   if (event.kind === 'soft') return
-  await enqueue(ctx.db, emailEventsQueue, { event, waits: 0 })
+  await enqueue(db(ctx), emailEventsQueue, { event, waits: 0 })
   await afterCommit(ctx, () => announceJobs(ctx))
 }
 
 /** Records a confirmed event: the address blocked (or counted), and the log entry of its message moved. */
 async function apply(ctx: ServiceContext, event: EmailEvent, now: Date): Promise<void> {
-  await recordSuppression(ctx.db, { kind: event.kind, address: event.address, source: 'brevo' }, now)
-  if (event.messageId) await markLogEntry(ctx.db, event.messageId, event.kind)
+  await recordSuppression(db(ctx), { kind: event.kind, address: event.address, source: 'brevo' }, now)
+  if (event.messageId) await markLogEntry(db(ctx), event.messageId, event.kind)
 }
 
 /** Confirms one hard bounce or complaint with Brevo, then records it. A `429` comes back after Brevo's reset time. */
@@ -62,7 +63,7 @@ export const emailEventsQueue = defineQueue<{ event: EmailEvent, waits: number }
   backoffMs: 60_000,
   timeoutMs: 30_000,
   handle: async (ctx, { event, waits }) => {
-    const { settings, secrets } = await stored(ctx.db)
+    const { settings, secrets } = await stored(db(ctx))
     if (settings?.driver !== 'brevo' || !isConfigured(settings, secrets)) return
     const driver = await driverFor(ctx, settings)
     if (!driver.confirmEvent) return
@@ -72,7 +73,7 @@ export const emailEventsQueue = defineQueue<{ event: EmailEvent, waits: number }
     } catch (error) {
       if (!(error instanceof EmailRateLimitedError) || waits >= MAX_WAITS) throw error
       // Brevo asks to wait: the same confirmation, once its limit resets.
-      await enqueue(ctx.db, emailEventsQueue, { event, waits: waits + 1 }, { runAt: new Date(now.getTime() + error.retryAfterMs) })
+      await enqueue(db(ctx), emailEventsQueue, { event, waits: waits + 1 }, { runAt: new Date(now.getTime() + error.retryAfterMs) })
       await afterCommit(ctx, () => announceJobs(ctx))
     }
   },
@@ -87,7 +88,7 @@ export const emailEventsQueue = defineQueue<{ event: EmailEvent, waits: number }
  * nothing.
  */
 export async function checkEmailEvents(ctx: ServiceContext, now = new Date()): Promise<number> {
-  const { settings, secrets } = await stored(ctx.db)
+  const { settings, secrets } = await stored(db(ctx))
   if (settings?.driver !== 'brevo' || !isConfigured(settings, secrets)) return 0
   const driver = await driverFor(ctx, settings)
   if (!driver.recentEvents) return 0

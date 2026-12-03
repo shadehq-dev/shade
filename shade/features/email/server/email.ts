@@ -3,7 +3,7 @@ import { count, desc, eq } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
-import { afterCommit, pluginOfContext, systemContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { afterCommit, pluginOfContext, systemContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery } from '../../../kernel/deliveries.ts'
 import { conflict, forbidden, parseInput } from '../../../kernel/errors.ts'
@@ -52,7 +52,7 @@ export async function isEmailConfigured(ctx: DataContext): Promise<boolean> {
  */
 export async function getEmailSettings(ctx: ServiceContext): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.read')
-  const { settings, secrets } = await stored(ctx.db)
+  const { settings, secrets } = await stored(db(ctx))
   const needed = settings?.driver === 'brevo' ? (secrets.brevoApiKey ? 'brevoApiKey' : null) : (settings && secrets.smtpPassword ? 'smtpPassword' : null)
   const secretUnreadable = needed !== null && !(await readProviderSecrets(ctx, PROVIDER, [needed]))[needed]
   const webhook = settings?.driver === 'brevo'
@@ -78,7 +78,8 @@ async function newWebhookToken(tx: DbOrTx, ctx: ServiceContext): Promise<string>
  */
 export async function renewEmailWebhook(ctx: ServiceContext): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.update')
-  const token = await ctx.db.transaction(async (tx) => {
+  const token = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // Locked before it reads: a settings change saved meanwhile is kept (the concurrency pass).
     await lockProviderSettings(tx, PROVIDER)
     const { settings } = await stored(tx)
@@ -102,7 +103,8 @@ registerProviderSetup({ name: PROVIDER, configured: own(db => isEmailConfigured(
 export async function updateEmailSettings(ctx: ServiceContext, input: z.input<typeof UpdateEmailSettingsInput>): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const { smtpPassword, brevoApiKey, ...settings } = parseInput(UpdateEmailSettingsInput, input)
-  const token = await ctx.db.transaction(async (tx) => {
+  const token = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await withProviderLock(tx)
     // Read under the lock: of two saves choosing Brevo at once, only the first makes the address (the concurrency pass).
     const hadToken = !!(await readProviderSecrets({ db: tx, vault: ctx.vault }, PROVIDER, [WEBHOOK_SECRET]))[WEBHOOK_SECRET]
@@ -206,7 +208,7 @@ const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation
 
 export async function deliverEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}, bulk?: BulkDelivery): Promise<SendEmailResult> {
   // Mail leaves at once and cannot be called back: sent from inside a transaction that then rolls back, it would go out for a change that never happened.
-  if (ctx.db instanceof PgTransaction) throw new Error('Email is sent outside a transaction: send it from afterCommit, or after the transaction')
+  if (db(ctx) instanceof PgTransaction) throw new Error('Email is sent outside a transaction: send it from afterCommit, or after the transaction')
   const plugin = await assertMaySend(ctx, options)
   const source = plugin ?? options.source
   if (!source) throw new Error('Core\'s own email names its source')
@@ -248,7 +250,7 @@ async function assertMaySend(ctx: ServiceContext, options: SendEmailOptions): Pr
 /** Logs a refusal before sending as `failed`, with what of the recipients and the subject can be read, and gives the error to throw. */
 async function logRefusal(ctx: ServiceContext, input: unknown, label: EmailLabel, error: unknown): Promise<unknown> {
   const raw = (input ?? {}) as { to?: unknown, subject?: unknown }
-  await ctx.db.insert(emailLog).values({ kind: label.kind,
+  await db(ctx).insert(emailLog).values({ kind: label.kind,
     to: Array.isArray(raw.to) ? raw.to.filter((value): value is string => typeof value === 'string').slice(0, 50) : [],
     subject: typeof raw.subject === 'string' ? raw.subject.slice(0, 200) : '',
     source: label.source,
@@ -269,7 +271,7 @@ async function parsedMessage(ctx: ServiceContext, input: unknown, label: EmailLa
 
 /** The stored settings, CONFLICT (logged) while email is not set up: no settings, or no mail port and a driver not ready. */
 async function readySettings(ctx: ServiceContext, input: unknown, label: EmailLabel): Promise<EmailSettings> {
-  const { settings, secrets } = await stored(ctx.db)
+  const { settings, secrets } = await stored(db(ctx))
   if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw await logRefusal(ctx, input, label, conflict({ key: 'email.errors.notSetUp' }, 'Email is not set up'))
   return settings
 }
@@ -279,7 +281,7 @@ async function unblockedRecipients(ctx: ServiceContext, message: z.output<typeof
   const blocked = options.link ? new Set<string>() : await suppressedAmong(ctx, message.to)
   const suppressed = message.to.filter(address => blocked.has(address.toLowerCase()))
   if (suppressed.length) {
-    await ctx.db.insert(emailLog).values({ kind: label.kind, to: suppressed, subject: message.subject, source: label.source, status: 'suppressed', error: `Blocked: ${suppressed.join(', ')}`.slice(0, 500) })
+    await db(ctx).insert(emailLog).values({ kind: label.kind, to: suppressed, subject: message.subject, source: label.source, status: 'suppressed', error: `Blocked: ${suppressed.join(', ')}`.slice(0, 500) })
   }
   return { to: message.to.filter(address => !blocked.has(address.toLowerCase())), suppressed }
 }
@@ -290,7 +292,7 @@ async function unblockedRecipients(ctx: ServiceContext, message: z.output<typeof
  */
 async function overDayLimit(ctx: ServiceContext, message: z.output<typeof EmailMessage>, label: EmailLabel, plugin: string | null, options: SendEmailOptions, bulk: BulkDelivery | undefined): Promise<boolean> {
   if (bulk || options.link || (!plugin && LIMIT_EXEMPT.has(label.source)) || await hasRoom(ctx, 'emails-per-day')) return false
-  await ctx.db.insert(emailLog).values({ kind: label.kind, to: message.to, subject: message.subject, source: label.source, status: 'limited', error: 'Over the instance\'s emails-per-day limit' })
+  await db(ctx).insert(emailLog).values({ kind: label.kind, to: message.to, subject: message.subject, source: label.source, status: 'limited', error: 'Over the instance\'s emails-per-day limit' })
   return true
 }
 
@@ -308,8 +310,8 @@ async function sendNow(ctx: ServiceContext, settings: EmailSettings, delivery: D
 
 /** A mail server's permanent refusal: hard bounces, never tried again, and blocked; the test email (`retry: false`) throws it. */
 async function bounced(ctx: ServiceContext, error: EmailRejectedError, { message, label, suppressed, options }: Delivery): Promise<SendEmailResult> {
-  for (const address of error.addresses) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp', code: error.code })
-  await ctx.db.insert(emailLog).values({ kind: label.kind, to: message.to, subject: message.subject, source: label.source, status: 'bounced', error: reasonOf(error) })
+  for (const address of error.addresses) await recordSuppression(db(ctx), { kind: 'hard', address, source: 'smtp', code: error.code })
+  await db(ctx).insert(emailLog).values({ kind: label.kind, to: message.to, subject: message.subject, source: label.source, status: 'bounced', error: reasonOf(error) })
   if (options.retry === false) throw error
   return { sent: message.to.filter(address => !error.addresses.includes(address.toLowerCase())), suppressed: [...suppressed, ...error.addresses], limited: false }
 }
@@ -320,7 +322,7 @@ async function bounced(ctx: ServiceContext, error: EmailRejectedError, { message
  */
 async function failedDelivery(ctx: ServiceContext, error: unknown, { message, label, suppressed, options, bulk }: Delivery): Promise<SendEmailResult> {
   const retry = options.retry !== false && !options.link
-  const [entry] = await ctx.db.insert(emailLog).values({ kind: label.kind,
+  const [entry] = await db(ctx).insert(emailLog).values({ kind: label.kind,
     to: message.to,
     subject: message.subject,
     source: label.source,
@@ -328,7 +330,7 @@ async function failedDelivery(ctx: ServiceContext, error: unknown, { message, la
     error: reasonOf(error)
   }).returning({ id: emailLog.id })
   if (retry) {
-    await enqueue(ctx.db, emailQueue, { logId: entry!.id, message, ...(bulk ? { bulk } : {}) })
+    await enqueue(db(ctx), emailQueue, { logId: entry!.id, message, ...(bulk ? { bulk } : {}) })
     await afterCommit(ctx, () => announceJobs(ctx))
   }
   if (options.retry === false) throw error
@@ -342,10 +344,10 @@ async function failedDelivery(ctx: ServiceContext, error: unknown, { message, la
 
 /** Logs the email as sent; recipients the server refused at once while the others got it are hard bounces. A link mail lifts its addresses' bounces. */
 async function recordSent(ctx: ServiceContext, sent: SentEmail, { message, label, suppressed, options }: Delivery): Promise<SendEmailResult> {
-  await ctx.db.insert(emailLog).values({ kind: label.kind, to: message.to, subject: message.subject, source: label.source, status: 'sent', error: null, providerMessageId: sent.messageId ?? null })
+  await db(ctx).insert(emailLog).values({ kind: label.kind, to: message.to, subject: message.subject, source: label.source, status: 'sent', error: null, providerMessageId: sent.messageId ?? null })
   const rejected = sent.rejected ?? []
-  for (const address of rejected) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp' })
-  if (options.link) await liftAfterLinkDelivery(ctx.db, message.to.filter(address => !rejected.includes(address.toLowerCase())))
+  for (const address of rejected) await recordSuppression(db(ctx), { kind: 'hard', address, source: 'smtp' })
+  if (options.link) await liftAfterLinkDelivery(db(ctx), message.to.filter(address => !rejected.includes(address.toLowerCase())))
   return { sent: message.to.filter(address => !rejected.includes(address.toLowerCase())), suppressed: [...suppressed, ...rejected], limited: false }
 }
 
@@ -378,43 +380,43 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
   backoffMs: 60_000,
   timeoutMs: 30_000,
   handle: async (ctx, { logId, message, bulk }, { attempt }) => {
-    const [entry] = await ctx.db.select({ status: emailLog.status }).from(emailLog).where(eq(emailLog.id, logId))
+    const [entry] = await db(ctx).select({ status: emailLog.status }).from(emailLog).where(eq(emailLog.id, logId))
     if (entry?.status !== 'retrying') return
     try {
-      const { settings, secrets } = await stored(ctx.db)
+      const { settings, secrets } = await stored(db(ctx))
       if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
       // An address blocked while the email waited is skipped now too (decision 0013 point 22.3; link mail is never queued).
       const blocked = await suppressedAmong(ctx, message.to)
       // Bulk mail also waits for no one who left the list meanwhile (decision 0013 point 24).
-      if (bulk && !(await confirmedAmong(ctx.db, bulk, message.to)).length) for (const address of message.to) blocked.add(address.toLowerCase())
+      if (bulk && !(await confirmedAmong(db(ctx), bulk, message.to)).length) for (const address of message.to) blocked.add(address.toLowerCase())
       // Nor anyone erased since with an objection kept (`objections.ts`).
       if (bulk) for (const address of await objectedAmong(ctx, message.to)) blocked.add(address)
       const to = message.to.filter(address => !blocked.has(address.toLowerCase()))
       if (!to.length) {
-        await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'suppressed', error: `Blocked: ${message.to.join(', ')}`.slice(0, 500), attempts: attempt + 1 }, { status: 'retrying' })
+        await settleDelivery(db(ctx), emailLog, eq(emailLog.id, logId), { status: 'suppressed', error: `Blocked: ${message.to.join(', ')}`.slice(0, 500), attempts: attempt + 1 }, { status: 'retrying' })
         return
       }
       const sent = (await (await driverFor(ctx, settings)).send({ ...message, to, ...(bulk ? { headers: bulk.headers } : {}), from: { name: settings.fromName, address: settings.fromAddress } })) ?? {}
-      for (const address of sent.rejected ?? []) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp' })
-      if (sent.messageId) await ctx.db.update(emailLog).set({ providerMessageId: sent.messageId }).where(eq(emailLog.id, logId))
+      for (const address of sent.rejected ?? []) await recordSuppression(db(ctx), { kind: 'hard', address, source: 'smtp' })
+      if (sent.messageId) await db(ctx).update(emailLog).set({ providerMessageId: sent.messageId }).where(eq(emailLog.id, logId))
     } catch (error) {
       if (error instanceof EmailRejectedError) {
         // Hard bounces (decision 0013 point 22): blocked, and not tried again.
-        for (const address of error.addresses) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp', code: error.code })
-        await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'bounced', error: reasonOf(error), attempts: attempt + 1 }, { status: 'retrying' })
+        for (const address of error.addresses) await recordSuppression(db(ctx), { kind: 'hard', address, source: 'smtp', code: error.code })
+        await settleDelivery(db(ctx), emailLog, eq(emailLog.id, logId), { status: 'bounced', error: reasonOf(error), attempts: attempt + 1 }, { status: 'retrying' })
         return
       }
       // The provider's breaker is open (decision 0018 point 13.8): nothing was sent and the try is not counted; the queue waits.
       if (openBreakerIn(error)) throw error
-      await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { attempts: attempt + 1, error: reasonOf(error) }, { status: 'retrying' })
+      await settleDelivery(db(ctx), emailLog, eq(emailLog.id, logId), { attempts: attempt + 1, error: reasonOf(error) }, { status: 'retrying' })
       throw error
     }
     // An email that went out is sent, also when a slower try gave the entry up meanwhile: what happened wins. Never over
     // an entry already sent (a try that finishes twice).
-    await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'sent', error: null, attempts: attempt + 1 }, { status: ['retrying', 'failed'] })
+    await settleDelivery(db(ctx), emailLog, eq(emailLog.id, logId), { status: 'sent', error: null, attempts: attempt + 1 }, { status: ['retrying', 'failed'] })
   },
   giveUp: async (ctx, { logId }, error) => {
-    await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'failed', error: reasonOf(error) }, { status: 'retrying' })
+    await settleDelivery(db(ctx), emailLog, eq(emailLog.id, logId), { status: 'failed', error: reasonOf(error) }, { status: 'retrying' })
   }
 })
 
@@ -427,7 +429,7 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
   assertCan(ctx.actor, 'settings.update')
   const { to } = parseInput(SendTestEmailInput, input)
   // In the admin language of whoever sends it (English when they chose none), from core's locale files.
-  const language = (ctx.actor ? await editorLanguages().byId(ctx.db, ctx.actor.id) : null) ?? 'en'
+  const language = (ctx.actor ? await editorLanguages().byId(db(ctx), ctx.actor.id) : null) ?? 'en'
   const words = messagesFrom(coreCatalogue(), language, 'en', 'SHADE')
   await sendSettingsTest(ctx, to, { subject: words.t('testEmail.subject'), text: words.t('testEmail.body') })
   return { ok: true }
@@ -459,8 +461,8 @@ export async function listEmailLog(ctx: ServiceContext, query: z.input<typeof Em
   const { limit, offset } = pageOf(parsed)
   const where = parsed.status ? eq(emailLog.status, parsed.status) : undefined
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(emailLog).where(where).orderBy(desc(emailLog.createdAt)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(emailLog).where(where)
+    db(ctx).select().from(emailLog).where(where).orderBy(desc(emailLog.createdAt)).limit(limit).offset(offset),
+    db(ctx).select({ value: count() }).from(emailLog).where(where)
   ])
   return {
     items: rows.map(row => ({

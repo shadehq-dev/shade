@@ -57,7 +57,7 @@ describe('the plugin lifecycle hooks', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     await loadPlugins([hooked, brittle, packed], { db: test.db, migrate: false, pluginsDir: '.' })
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
   })
   afterAll(async () => {
     setPluginSwitch([], [])

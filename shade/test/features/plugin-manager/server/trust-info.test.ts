@@ -50,7 +50,7 @@ describe('trust on the Plugins page (decision 0011)', () => {
     // A sandbox package signed by a key the instance trusts installs while untrusted plugins are off; it stays
     // untrusted (decision 0011 point 7).
     await installSandboxPackage(as(), { file: signPluginFile(sandboxPackage, keys.privateKeyPem, 'rg-digital'), confirm: 'weather' })
-    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
+    setUntrustedPlugins((await listUntrustedPluginRows(test)).map(row => untrustedPluginOf(row, noSandbox)))
   })
   afterAll(async () => {
     setUntrustedPlugins([])

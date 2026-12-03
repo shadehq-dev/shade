@@ -37,9 +37,9 @@ describe('pages-probe: an untrusted plugin\'s admin page', () => {
   it('saves what an editor sets on its page into the plugin\'s own kv, where its code reads it', async () => {
     await updateUntrustedPluginSettings(admin(), { allowUntrusted: true })
     await installSandboxPackage(admin(), { file: pagesProbe, confirm: 'pages-probe' })
-    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
+    setUntrustedPlugins((await listUntrustedPluginRows(test)).map(row => untrustedPluginOf(row, noSandbox)))
     await setPluginEnabled(admin(), 'pages-probe', { enabled: true })
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
     expect(await listUntrustedPluginPages(admin())).toEqual([{ plugin: 'pages-probe', slug: 'banner', title: { en: 'Notice banner', nl: 'Mededelingsbalk' }, icon: 'i-lucide-megaphone' }])
     await saveUntrustedPluginPage(admin(), 'pages-probe', 'banner', { values: { text: 'Gesloten op 25 december', colour: 'red' } })
     expect(await sandboxCall({ db: test.db } as never, 'pages-probe', 'kv.get', { key: 'admin:banner' })).toEqual({ text: 'Gesloten op 25 december', colour: 'red' })

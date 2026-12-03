@@ -76,7 +76,7 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
     const plugin = schedule.plugin
     if (!plugin || installedPlugins().find(other => other.name === plugin)?.capabilities?.schedule?.need !== 'optional') return schedule
     return { ...schedule, run: async (ctx, signal) => {
-      if (await capabilityActive(ctx.db, plugin, 'schedule')) await schedule.run(ctx, signal)
+      if (await capabilityActive(ctx, plugin, 'schedule')) await schedule.run(ctx, signal)
     } }
   })
   // Core's own (each part registers its schedule where it lives, `registerCoreSchedule`), the plugins' health

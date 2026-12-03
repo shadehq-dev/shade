@@ -6,7 +6,8 @@ import { announceJobs, unfinishedJobs } from '../../../kernel/queue/queue.ts'
 import type { SearchRebuildStatus } from '../shared/index.ts'
 import { queueBuilds, rebuildQueue } from './jobs.ts'
 import { searchDocuments } from './search.sql.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * Building the index again from Settings (decision 0008 point 12.4): an admin's button for an index that went wrong
@@ -20,7 +21,8 @@ import { withDb } from '../../../kernel/context.ts'
  */
 export async function rebuildSearchIndex(ctx: ServiceContext): Promise<SearchRebuildStatus> {
   assertCan(ctx.actor, 'settings.update')
-  const queued = await ctx.db.transaction(async (tx) => {
+  const queued = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const collections = await queueBuilds(tx, async () => true)
     await recordAudit(withDb(ctx, tx), ctx, { action: 'search.rebuild', targetType: 'search-index', summary: 'Rebuilt the search index', meta: { collections } })
     return collections
@@ -32,12 +34,12 @@ export async function rebuildSearchIndex(ctx: ServiceContext): Promise<SearchReb
 /** Whether a build is under way, and how many entries it indexed since the oldest one began. Admins only. */
 export async function searchRebuildStatus(ctx: ServiceContext): Promise<SearchRebuildStatus> {
   assertCan(ctx.actor, 'settings.update')
-  const jobs = await unfinishedJobs(ctx.db, rebuildQueue)
+  const jobs = await unfinishedJobs(db(ctx), rebuildQueue)
   if (!jobs.length) return { rebuilding: false, indexed: 0 }
   // ISO times sort as text; a job queued before builds carried their start counts nothing.
   const startedAt = jobs.map(job => job.startedAt).filter(at => at !== undefined).sort()[0]
   if (startedAt === undefined) return { rebuilding: true, indexed: 0 }
-  const [row] = await ctx.db.select({ indexed: sql<number>`count(distinct (${searchDocuments.collection}, ${searchDocuments.entryId}))::int` })
+  const [row] = await db(ctx).select({ indexed: sql<number>`count(distinct (${searchDocuments.collection}, ${searchDocuments.entryId}))::int` })
     .from(searchDocuments).where(gte(searchDocuments.indexedAt, new Date(startedAt)))
   return { rebuilding: true, indexed: row?.indexed ?? 0 }
 }

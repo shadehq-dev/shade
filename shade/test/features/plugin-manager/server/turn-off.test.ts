@@ -52,7 +52,7 @@ describe('the plugin switch as an event', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     await loadPlugins([shop, listener], { db: test.db, migrate: false, pluginsDir: '.' })
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
   })
   afterAll(async () => {
     setPluginSwitch([], [])
@@ -156,7 +156,7 @@ describe('the plugin switch and the address list', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     await loadPlugins([mapper], { db: test.db, migrate: false, pluginsDir: '.' })
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
   })
   afterAll(async () => {
     setPluginSwitch([], [])

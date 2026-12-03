@@ -10,7 +10,8 @@ import { recordAudit } from '../../../features/audit/server/index.ts'
 import { normalizePostcode } from '../shared/addresses.ts'
 import { LocationInput, UpdateLocationInput, type Location } from '../shared/locations.ts'
 import { locations } from './locations.sql.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * Locations (decision 0002 point 21.3): the places of the business with their addresses, on the Locations screen in
@@ -55,7 +56,7 @@ const notFoundError = () => notFound({ key: 'locations.errors.notFound' }, 'Loca
 /** Every location, the main one first, then the oldest. Permission `settings.read`. */
 export async function listLocations(ctx: ServiceContext): Promise<Location[]> {
   assertCan(ctx.actor, 'settings.read')
-  const rows = await ctx.db.select().from(locations).orderBy(desc(locations.main), asc(locations.createdAt), asc(locations.id))
+  const rows = await db(ctx).select().from(locations).orderBy(desc(locations.main), asc(locations.createdAt), asc(locations.id))
   return rows.map(toLocation)
 }
 
@@ -64,7 +65,7 @@ export async function listLocations(ctx: ServiceContext): Promise<Location[]> {
  * trusted plugins' code (the SDK's `mainLocation`), in the caller's transaction when there is one.
  */
 export async function mainLocation(ctx: { db: DbOrTx }): Promise<Location | null> {
-  const [row] = await ctx.db.select().from(locations).where(eq(locations.main, true))
+  const [row] = await db(ctx).select().from(locations).where(eq(locations.main, true))
   return row ? toLocation(row) : null
 }
 
@@ -75,7 +76,8 @@ export async function mainLocation(ctx: { db: DbOrTx }): Promise<Location | null
 export async function createLocation(ctx: ServiceContext, input: z.input<typeof LocationInput>): Promise<Location> {
   assertCan(ctx.actor, 'settings.update')
   const parsed = parseInput(LocationInput, input)
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockMain(tx)
     const [current] = await tx.select({ id: locations.id }).from(locations).where(eq(locations.main, true))
     const main = !current || parsed.main === true
@@ -97,7 +99,8 @@ export async function updateLocation(ctx: ServiceContext, id: string, input: z.i
   const parsed = parseInput(UpdateLocationInput, input)
   const key = normalizeUuid(id)
   if (!key) throw notFoundError()
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockMain(tx)
     const [current] = await tx.select().from(locations).where(eq(locations.id, key)).for('update')
     if (!current) throw notFoundError()
@@ -119,7 +122,8 @@ export async function deleteLocation(ctx: ServiceContext, id: string): Promise<v
   assertCan(ctx.actor, 'settings.update')
   const key = normalizeUuid(id)
   if (!key) throw notFoundError()
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockMain(tx)
     const [row] = await tx.delete(locations).where(eq(locations.id, key)).returning()
     if (!row) throw notFoundError()

@@ -65,7 +65,7 @@ describe('pluginKv (decision 0013)', () => {
       confirm: name
     })
     await test.db.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
-    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
+    setUntrustedPlugins((await listUntrustedPluginRows(test)).map(row => untrustedPluginOf(row, noSandbox)))
   }
 
   it('makes each call of a trusted plugin kv a span with the plugin, never the key or the value (decision 0018 point 11.3)', async () => {
