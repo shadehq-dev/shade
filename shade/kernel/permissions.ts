@@ -67,7 +67,8 @@ export interface ModuleAction {
 /**
  * Who owns an action or a step (decision 0010 point 7): the kernel, the module that declares or registers it, or the
  * plugin that declares it (its own actions, and its collections' as content registers them). `decide` asks the owner
- * whether it is switched off. The two kinds are decision 0019's sources: a module is built in, a plugin installed.
+ * whether it is switched off. The two kinds are the sources of decision 0019 point 15.1: a module is built in, a plugin
+ * installed.
  */
 export type ActionOwner = { kind: 'kernel' } | { kind: 'module', name: string } | { kind: 'plugin', name: string }
 
@@ -274,8 +275,8 @@ export function registerActions<N extends string>(
  */
 function declareActions(declarer: string, owner: ActionOwner, namespaces: readonly string[], actions: Readonly<Record<string, unknown>>, roleGrants: Readonly<Partial<Record<string, readonly string[]>>>, stepClasses: Readonly<Record<string, unknown>> = {}, ownLifts: ReadonlyMap<string, ActionLift> = new Map(), pluginOwners: ReadonlyMap<string, string> = new Map()): void {
   for (const namespace of namespaces) {
-    const owner = namespaceOwners.get(namespace)
-    if (owner !== undefined && owner !== declarer) throw new Error(`Namespace "${namespace}" is already declared by ${owner}`)
+    const namespaceOwner = namespaceOwners.get(namespace)
+    if (namespaceOwner !== undefined && namespaceOwner !== declarer) throw new Error(`Namespace "${namespace}" is already declared by ${namespaceOwner}`)
   }
   const declared = [...Object.entries(actions), ...Object.entries(stepClasses)]
   for (const [action, classes] of declared) {

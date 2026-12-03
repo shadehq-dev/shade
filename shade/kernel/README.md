@@ -97,7 +97,9 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   declares it or registers it as it comes (off or paused, `moduleState`, `kernel/module-switch.ts`), or the plugin
   that declares it (off, `isPluginOn`, `kernel/plugins/switch.ts`); content registers a plugin's collections' actions
   as that plugin's (`ModuleAction.plugin`). `unregisterActions` and `resetPermissions` forget the owners with the
-  actions. An action's name never says its owner: `pluginOf` reads only data sources' names and collection slugs.
+  actions. An action's name never says its owner: `pluginOf` reads only data sources' names and collection slugs, and
+  a slug from the declaring plugin the content model recorded (`setCollectionOwners`) before any name rule, so a
+  collection's data source and paths are hidden exactly when its actions are refused.
   `can`, `assertCan` and `canOnEntry` (the entry as target) wrap it; `assertSignedIn` and `assertInPerson` refuse the
   system and tokens. Maintenance is the request's check before any service (`allowTeamMember`,
   `../features/settings/README.md`). The refusal's reason reaches the audit (`refusal.permission`) and the Roles

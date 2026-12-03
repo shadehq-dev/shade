@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { isAvailable, isPluginOn, pluginOf, setCatalogSwitch, setPluginSwitch } from '../../../kernel/plugins/switch.ts'
+import { isAvailable, isPluginOn, pluginOf, setCatalogSwitch, setCollectionOwners, setPluginSwitch } from '../../../kernel/plugins/switch.ts'
 
 describe('pluginOf (architecture review, bug 4)', () => {
-  afterEach(() => setPluginSwitch([], []))
+  afterEach(() => {
+    setPluginSwitch([], [])
+    setCollectionOwners([])
+  })
 
   it('gives a collection to the plugin with the longest matching name, so shop and shop-extra don’t collide', () => {
     setPluginSwitch(['shop', 'shop-extra'], ['shop-extra'])
@@ -14,6 +17,17 @@ describe('pluginOf (architecture review, bug 4)', () => {
     expect(pluginOf('posts')).toBeUndefined()
     // A collection's action is not read by its name: its owner is recorded as it registers (`ownerOf`).
     expect(pluginOf('collections.shop-extra-items.read')).toBeUndefined()
+  })
+
+  it('gives a collection the content model recorded to its declarer before any name rule', () => {
+    setPluginSwitch(['shop', 'shop-extra'], ['shop-extra'])
+    setCollectionOwners([['shop-extra-notes', 'shop']])
+    expect(pluginOf('shop-extra-notes')).toBe('shop')
+    expect(isAvailable('shop-extra-notes')).toBe(false)
+    // A slug it does not know still goes by name.
+    expect(pluginOf('shop-extra-items')).toBe('shop-extra')
+    setCollectionOwners([])
+    expect(pluginOf('shop-extra-notes')).toBe('shop-extra')
   })
 })
 

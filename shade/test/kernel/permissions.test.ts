@@ -561,6 +561,14 @@ describe('one owner per action (decision 0010 point 7)', () => {
     expect(decide(admin, 'collections.shop-news.read')).toEqual({ allowed: true })
   })
 
+  it('refuses a plugin\'s actions as switched off once a set switch does not know the plugin', () => {
+    registerActions('ghost', { 'ghost.things.read': [] } as never)
+    registerCollectionActions([{ slug: 'ghost-notes', plugin: 'ghost' }])
+    setPluginSwitch(['shop'], ['shop'])
+    expect(decide(actor('admin'), 'ghost.things.read')).toEqual({ allowed: false, reason: 'switched-off' })
+    expect(decide(actor('admin'), 'collections.ghost-notes.read')).toEqual({ allowed: false, reason: 'switched-off' })
+  })
+
   it('forgets the owner of an action unregistered, so a plugin loaded again owns only what it registers', () => {
     registerActions('shop', { 'shop.orders.read': [] } as never)
     registerCollectionActions([{ slug: 'shop-items', plugin: 'shop' }])

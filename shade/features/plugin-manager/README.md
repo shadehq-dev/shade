@@ -41,7 +41,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 - **Kernel:** `shade/kernel/plugins/define.ts` (the manifest type, `definePlugin`), `loader.ts`
   (`validatePlugin`, and `pluginProblems`, its list without throwing, for the console's `plugin check`; `loadPlugins`, `activeMcpTools`, `matchPluginRoute`), `shade/kernel/schedules/scheduler.ts`
   (`Scheduler`, which runs the schedules on the worker container role), `switch.ts`
-  (`setPluginSwitch`, `isPluginOn`, `pluginOf`, `isAvailable`), `compat.ts` (`satisfiesVersion`, `isVersionRange`:
+  (`setPluginSwitch`, `isPluginOn`, `setCollectionOwners`, `pluginOf`, `isAvailable`), `compat.ts` (`satisfiesVersion`, `isVersionRange`:
   the SHADE versions a plugin works with, its manifest's `shade`, decision 0011; `isRangeWithinMajor`: the ranges
   `requires` takes, an exact version, `^` or `~`, decision 0012) and `shade/kernel/version.ts`
   (`SHADE_VERSION`). A plugin's session route may declare `personal: true` (decision 0002 point 8): a signed-in
