@@ -3,7 +3,7 @@ import { PgTransaction, pgTable, text } from 'drizzle-orm/pg-core'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { afterCommit, forPlugin, inReadOnlyTransaction, inTransaction, pluginCallback, rootContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
-import { isReadOnlyTransaction, KERNEL_OWNER, MAIN_TENANT, scopedDb, scopeOf } from '../../../kernel/data/scoped.ts'
+import { isReadOnlyTransaction, KERNEL_OWNER, MAIN_TENANT, scopeCheckSql, scopedDb, scopeOf } from '../../../kernel/data/scoped.ts'
 import { moduleData } from '../../../kernel/data/module-data.ts'
 import type { Database, DbOrTx, Tx } from '../../../kernel/db/client.ts'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
@@ -326,5 +326,75 @@ describe('the scoped database handle', () => {
       expect(await relational(tx)).toEqual({ owner: 'content' })
       expect(await relational(as('plugin:shop', tx))).toEqual({ owner: 'plugin:shop' })
     })
+  })
+
+  /** Every statement `work` sends through the pool's connections, framing included, in order. */
+  const sentBy = async (work: () => Promise<unknown>) => {
+    const sent: string[] = []
+    const client = test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
+    client.options.debug = (_connection, query) => void sent.push(query.trim())
+    try {
+      await work()
+    } finally {
+      client.options.debug = undefined
+    }
+    return sent
+  }
+  /** A request's context: no one scoped its handle. */
+  const unscoped = () => ({ db: test.db, actor: null, via: 'test' }) as unknown as ServiceContext
+
+  it('opens inTransaction on a context no one scoped itself: BEGIN goes with the first statement\'s settings, sent again only when the owner changes', async () => {
+    const content = moduleData('content')
+    const sent = await sentBy(() => inTransaction(unscoped(), async (txCtx) => {
+      await content.db(txCtx).execute(sql`insert into notes values ('one')`)
+      await content.db(txCtx).execute(sql`insert into notes values ('two')`)
+      await as('plugin:shop', txCtx.db).execute(sql`select 1`)
+      await inTransaction(txCtx, async inner => content.db(inner).execute(sql`select 2`))
+    }))
+    expect(sent).toEqual([
+      'begin; select set_config(\'shade.owner\', \'content\', true), set_config(\'shade.tenant\', \'main\', true)',
+      'insert into notes values (\'one\')',
+      'insert into notes values (\'two\')',
+      expect.stringMatching(/^select set_config\('shade\.owner'/),
+      'select 1',
+      'savepoint shade_1',
+      expect.stringMatching(/^select set_config\('shade\.owner'/),
+      'select 2',
+      'release savepoint shade_1',
+      'commit'
+    ])
+    expect(await notes()).toEqual(['one', 'two'])
+  })
+
+  it('runs no statement in inTransaction with an owner it was not given: the unscoped context\'s own handle names none, whoever ran before', async () => {
+    const check = scopeCheckSql(['content'])
+    await test.owner.execute(sql.raw(`create table owned (text text not null); alter table owned enable row level security; create policy owned on owned using (${check}) with check (${check}); grant select, insert on owned to shade_app`))
+    const content = moduleData('content')
+    await content.db({ db: test.db }).execute(sql`insert into owned values ('mine')`)
+    const rows = async (db: DbOrTx) => (await db.execute<{ n: number }>(sql`select count(*)::int as n from owned`))[0]!.n
+    await inTransaction(unscoped(), async (txCtx) => {
+      expect(await rows(txCtx.db)).toBe(0)
+      expect(await rows(content.db(txCtx))).toBe(1)
+      // The content module's settings are still in the transaction: the unscoped handle clears them for its statement.
+      expect(await owner(txCtx.db)).toBeFalsy()
+      expect(await rows(txCtx.db)).toBe(0)
+      expect(await rows(as('plugin:shop', txCtx.db))).toBe(0)
+      expect(await rows(content.db(txCtx))).toBe(1)
+      expect(scopeOf(txCtx.db)).toBeUndefined()
+    })
+  })
+
+  it('fails the transaction, and writes nothing, when its settings fail', async () => {
+    await test.owner.execute(sql`revoke execute on function pg_catalog.set_config(text, text, boolean) from public`)
+    const content = moduleData('content')
+    // The first statement's (sent with BEGIN), on the pool, and a later owner's in a transaction.
+    expect(await failure(inTransaction(unscoped(), async txCtx => content.db(txCtx).execute(sql`insert into notes values ('gone')`)))).toMatch(/permission denied/)
+    expect(await failure(content.db({ db: test.db }).execute(sql`insert into notes values ('gone')`))).toMatch(/permission denied/)
+    expect(await failure(inTransaction(unscoped(), async (txCtx) => {
+      await txCtx.db.execute(sql`insert into notes values ('gone')`)
+      await content.db(txCtx).execute(sql`insert into notes values ('gone too')`)
+    }))).toMatch(/permission denied/)
+    expect(await notes()).toEqual([])
+    expect(await leftOpen()).toBe(0)
   })
 })

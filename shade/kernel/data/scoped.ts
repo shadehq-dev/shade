@@ -23,6 +23,9 @@ import { log } from '../log.ts'
  *   read-only transaction's `COMMIT` is not waited for: the connection goes back to the pool once it is answered. Once
  *   a statement in it failed (and no savepoint's rollback undid that) it is waited for, so a commit that answers
  *   `ROLLBACK` fails the transaction as a read-write one's does.
+ * - A transaction opened on a handle no one scoped (a request's context, through `inTransaction`) is opened the same way
+ *   (`unscopedTransaction`): `BEGIN` goes with the first module's settings, and the context's own handle on it names no
+ *   owner, so its statements see no row, as the raw handle's do.
  * - On a transaction opened elsewhere (drizzle's or postgres.js's own `transaction`), the handle does not know what
  *   ran on it, so the settings go with every statement.
  *
@@ -58,6 +61,8 @@ export interface Scope {
 const OWNER = /^(plugin:)?[a-z][a-z0-9-]*$/
 const ISOLATION_LEVELS = new Set(['read uncommitted', 'read committed', 'repeatable read', 'serializable'])
 const ACCESS_MODES = new Set(['read only', 'read write'])
+/** No owner: the scope of an unscoped context's handle on a transaction the scoped handle opened. No policy passes it. */
+const NOBODY: Scope = Object.freeze({ owner: '', tenant: '' })
 const SETTINGS = 'select set_config(\'shade.owner\', $1::text, true), set_config(\'shade.tenant\', $2::text, true)'
 
 /** Where the statements of a transaction's handles go. */
@@ -148,7 +153,20 @@ export function asOwner<D extends DbOrTx>(db: D, owner: string): D {
 
 /** The scope `db`'s statements run with, or undefined for a raw handle. */
 export function scopeOf(db: object): Scope | undefined {
-  return madeOf(db)?.scope
+  const scope = madeOf(db)?.scope
+  return scope === NOBODY ? undefined : scope
+}
+
+/**
+ * A transaction on `db`, a database handle no one scoped, opened as a scoped handle opens one: a module's handle on it
+ * sends `BEGIN` with its settings and its first statement, and its settings again only when the owner changes, where a
+ * transaction drizzle opened would need them with every statement. The handle `work` gets names no owner: its own
+ * statements see no row under row-level security, as the raw handle's, whichever owner ran before them. Any other
+ * handle (scoped, a transaction, a test's stand-in) opens its transaction as it does.
+ */
+export function unscopedTransaction<T>(db: DbOrTx, work: (tx: Tx) => Promise<T>, config?: PgTransactionConfig): Promise<T> {
+  if (madeOf(db) || db instanceof PgTransaction || !findSession(db)) return db.transaction(work, config)
+  return open({ raw: db, lane: null, scope: NOBODY, readOnly: false }, work as Work, config) as Promise<T>
 }
 
 /** Whether `db` is a scoped handle on a read-only transaction (opened read-only, or a read-only savepoint of one). */
@@ -292,7 +310,8 @@ function laneClient(lane: Lane, scope: Scope): ScopedClient {
     if (lane.ended) throw new Error('This transaction is over: its handle runs nothing more')
     const sent = lane.pending.splice(0)
     if (lane.begin !== null) {
-      sent.push(send(lane.sql, opening(lane.begin, scope)))
+      // Nobody's first statement needs no settings: a transaction just begun has none.
+      sent.push(send(lane.sql, scope === NOBODY ? lane.begin : opening(lane.begin, scope)))
       lane.begin = null
       lane.owner = scope.owner
     } else if (!lane.own || lane.owner !== scope.owner) {

@@ -201,9 +201,11 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
 
 - `data/scoped.ts`: `scopedDb(db, { owner, tenant })` gives a drizzle handle whose every statement runs in a transaction
   that names its owner and tenant on the connection (`set_config('shade.owner' | 'shade.tenant', …, true)`, local to
-  the transaction). A statement on its own reserves a connection and sends `BEGIN`, the settings, the statement and
-  `COMMIT` together; inside a transaction the settings go once, with `BEGIN`, and again only when another owner's handle
-  runs on it or a savepoint that set them rolls back. The isolation level and access mode go into `BEGIN`; a nested
+  the transaction). A statement on its own goes with the settings as one batch (one implicit transaction, one round
+  trip); inside a transaction the settings go once, with `BEGIN` and the first statement, and again only when another
+  owner's handle runs on it or a savepoint that set them rolls back. `inTransaction` on a context no one scoped (a
+  request's) opens its transaction the same way (`unscopedTransaction`): the context's own handle on it names no owner,
+  so its statements see no row, whichever module's ran before. The isolation level and access mode go into `BEGIN`; a nested
   transaction keeps its outer one's (it refuses an isolation level of its own, and a read-only one stays read-only). The
   owner is `kernel` or a module's name (`plugin:<name>` for a plugin); the tenant is `main`, the only one today, and any
   other is refused. Drizzle's relational queries (`db.query.<table>`, on a database made with a schema) run through the
