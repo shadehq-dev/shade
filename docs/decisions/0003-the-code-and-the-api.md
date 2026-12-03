@@ -164,7 +164,13 @@ like a plugin's health and alert (point 20).
       nothing. A list that showed names reads its own rows, asks for the names once and merges them in memory; where
       that shows in a measured hot path, the owner offers a service that returns the joined shape. Alert rules pass
       filters, not SQL. Where a lower part needs a higher one's answer (errors needs the team's people), it defines the
-      question and the higher part registers the answer.
+      question and the higher part registers the answer. Postgres holds the same line under row-level security
+      ([0019](0019-kernel-modules-and-flavours.md) point 8.2): a part opens one of its tables to another module only by
+      declaring it in its `feature.ts` (`policies`, with the verbs and why), and the declarations are the exceptions to
+      this point. As built (3 December 2026), core declares none between its own modules: every cross-module read goes
+      through the owner's front door; the declared exceptions are the kernel's for plugins' tables (the plugin
+      manager's backup, export and clean-up, content's collection tables, accounts' scope and profile tables) and the
+      search index, which is open to every module ([0019](0019-kernel-modules-and-flavours.md) point 8.2.1).
     - 20.3. **Events where the caller needs no answer.** A part that only tells others something happened emits an
       event (written in its transaction and heard by subscribers, [0014](0014-one-event-bus-and-realtime.md)) instead
       of calling into them. A call stays a call where the caller needs the answer in its transaction (a publish check, a

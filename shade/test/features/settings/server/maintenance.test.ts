@@ -36,7 +36,7 @@ describe('maintenance mode\'s switch', () => {
     actor: testActor(role, role === 'admin' ? 'Anna Admin' : 'Eddie Editor'),
     messages
   })
-  const audit = () => test.db.select().from(tables.auditLog).then(rows => rows.filter(row => row.action.startsWith('maintenance.')).map(row => [row.action, row.summary, row.actorName]))
+  const audit = () => test.owner.select().from(tables.auditLog).then(rows => rows.filter(row => row.action.startsWith('maintenance.')).map(row => [row.action, row.summary, row.actorName]))
 
   it('is the admin role\'s only: never an editor\'s, never part of a custom role', async () => {
     expect(can({ role: 'admin' }, 'maintenance.manage')).toBe(true)
@@ -61,7 +61,7 @@ describe('maintenance mode\'s switch', () => {
     const off = await setMaintenanceMode(context(), { on: false, message: 'ignored' })
     expect(off).toEqual({ on: false, message: null, since: null, by: null, forced: false })
     expect(isMaintenanceOn()).toBe(false)
-    const [row] = await test.db.select().from(tables.maintenance).where(eq(tables.maintenance.id, 1))
+    const [row] = await test.owner.select().from(tables.maintenance).where(eq(tables.maintenance.id, 1))
     expect(row).toMatchObject({ on: false, message: null, since: null, byName: null })
     expect(await audit()).toEqual([
       ['maintenance.on', 'Switched maintenance mode on', 'Anna Admin'],

@@ -98,7 +98,7 @@ describe('downloading a backup (decision 0007 point 10)', () => {
 
   async function backUp(at: string) {
     return runBackup(system(), {
-      db: test.db, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(test.db), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date(at)
+      db: test.db, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(test.owner), mediaDriver: 'local', media: () => chunks('tar bytes'), migrations: stampedMigrations, now: () => new Date(at)
     })
   }
   const ticketFor = async (id: string) => (await confirmTakeData(as(ann), producer(), identity(annCookie), { password: PASSWORD, code: code(), options: { id } })).ticket
@@ -181,9 +181,9 @@ describe('downloading a backup (decision 0007 point 10)', () => {
 
   it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0013 point 23)', async () => {
     await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
-    await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
-    await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
-    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.backup-downloaded', language: 'nl', subject: 'Back-up {backup} door {who}', body: '{who} nam {backup} mee ({takenAt}).' })
+    await test.owner.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
+    await test.owner.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
+    await test.owner.insert(tables.emailTemplates).values({ template: 'alerts.backup-downloaded', language: 'nl', subject: 'Back-up {backup} door {who}', body: '{who} nam {backup} mee ({takenAt}).' })
     const manifest = await backUp('2026-11-11T03:00:00Z')
     await download(await ticketFor(manifest.id))
     expect(sent.find(message => message.to.includes('ann@example.com'))).toMatchObject({ subject: `Back-up ${manifest.id} door Ann`, text: `Ann nam ${manifest.id} mee (${manifest.createdAt}).` })

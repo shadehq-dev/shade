@@ -2,14 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
-import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
+import { featureFindings, hasManifest, manifestNeeds, manifestPath, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
 import { permissionFindings } from '../../../scripts/architecture/permissions.ts'
 import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from '../../../scripts/architecture/scoped.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { deepHandleImports, handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
 import { moduleDataFindings, moduleDataUses, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
-import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS, UNGUARDED_TABLES } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -974,10 +974,10 @@ describe('the architecture checks', () => {
   })
 
   it('reads a feature manifest from its literals and refuses anything else', () => {
-    expect(parseManifest('export default defineFeature({ needs: [\'audit\'], tables: [\'a\', \'b\'], referenceable: [\'a\'] })')).toEqual({ needs: ['audit'], tables: ['a', 'b'], referenceable: ['a'] })
+    expect(parseManifest('export default defineFeature({ needs: [\'audit\'], tables: [\'a\', \'b\'], referenceable: [\'a\'] })')).toEqual({ needs: ['audit'], tables: ['a', 'b'], referenceable: ['a'], policies: [], unguarded: [] })
     // The switch moved to the module list: a part no longer says it is optional.
     expect(parseManifest('export default defineFeature({ optional: true, needs: [], tables: [] })')).toMatch(/`optional` is gone/)
-    expect(parseManifest('export default defineFeature({ needs: [], tables: [] })')).toEqual({ needs: [], tables: [], referenceable: [] })
+    expect(parseManifest('export default defineFeature({ needs: [], tables: [] })')).toEqual({ needs: [], tables: [], referenceable: [], policies: [], unguarded: [] })
     expect(parseManifest('const needs = []\nexport default defineFeature({ needs, tables: [] })')).toMatch(/plain properties/)
     expect(parseManifest('export default defineFeature({ needs: [] })')).toMatch(/required/)
     expect(parseManifest('export default {}')).toMatch(/defineFeature/)
@@ -1030,6 +1030,35 @@ describe('the architecture checks', () => {
       'features/media/feature.ts: needs itself',
       'features/team/feature.ts: it must be `export default defineFeature({ … })`'
     ])
+  })
+
+  // Decision 0019 point 8.2: a part opens or leaves unguarded only its own tables, and leaves none unguarded the map does not list.
+  it('finds row-level policies on a table the part does not own and an unguarded table nobody listed', () => {
+    const parts = { kernel: PARTS.kernel!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media! }
+    const policy = (table: string) => `{ table: '${table}', to: 'content', verbs: ['select'], why: 'a reason' }`
+    const sources: Record<string, string> = {
+      'features/audit/feature.ts': `export default defineFeature({ needs: [], tables: ['auditLog'], policies: [${policy('auditLog')}] })`,
+      'features/audit/server/audit.sql.ts': `export const auditLog = pgTable('audit_log', {})`,
+      'features/team/feature.ts': `export default defineFeature({ needs: [], tables: ['apiTokens'], policies: [${policy('media')}], unguarded: [{ table: 'apiTokens', why: 'no' }] })`,
+      'features/team/server/team.sql.ts': `export const apiTokens = pgTable('api_tokens', {})`,
+      'features/media/feature.ts': `export default defineFeature({ needs: [], tables: ['media'], unguarded: [{ table: 'auditLog', why: 'no' }] })`,
+      'features/media/server/media.sql.ts': `export const media = pgTable('media', {})`
+    }
+    expect(featureFindings({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', parts)).toEqual([
+      'features/media/feature.ts: leaves "auditLog" unguarded, which is not in tables',
+      'features/team/feature.ts: leaves "apiTokens" unguarded, which UNGUARDED_TABLES (scripts/architecture/map.ts) does not list: every table is guarded by row-level security',
+      'features/team/feature.ts: opens "media" in policies, which is not in tables'
+    ])
+    expect(parseManifest(`export default defineFeature({ needs: [], tables: [], policies: ['auditLog'] })`)).toMatch(/object literals/)
+  })
+
+  it('lists only tables a part still leaves unguarded (the list only shrinks)', () => {
+    const read = fileReader(SHADE_ROOT)
+    const unguarded = Object.keys(PARTS).filter(name => hasManifest(name)).flatMap((name) => {
+      const manifest = parseManifest(read(manifestPath(name)))
+      return typeof manifest === 'string' ? [] : manifest.unguarded
+    })
+    expect(Object.keys(UNGUARDED_TABLES).filter(table => !unguarded.includes(table)), 'Take these out of UNGUARDED_TABLES').toEqual([])
   })
 
   it('lets the baseline only shrink: new findings fail, fixed ones must leave it, a shrunk cycle replaces the bigger one', () => {

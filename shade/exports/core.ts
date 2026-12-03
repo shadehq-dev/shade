@@ -550,6 +550,8 @@ export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus
 // Core's queues (decision 0013 point 15): the worker's relay and consumer run them.
 // Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.
 export { dataMigrationRecords, queueDataMigrations } from '../kernel/upgrades/data-migration-runner.ts'
+export { applyRowSecurity, assertRowSecurity, registeredCoreTables, rowSecurityProblems } from '../kernel/upgrades/row-security.ts'
+export { guardedTableNames } from '../kernel/plugins/loader.ts'
 export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../features/data-migrations/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, queueNames, relayOutbox, settleJob } from '../kernel/queue/queue.ts'
 export { pluginOfJobQueue } from '../kernel/queue/plugin-jobs.ts'

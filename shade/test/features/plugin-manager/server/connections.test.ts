@@ -86,13 +86,13 @@ describe('ctx.connections (decision 0014 point 13)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.pluginRefusals)
+    await test.owner.delete(tables.pluginRefusals)
   })
 
   const as = (): ServiceContext => testContext(test.db)
   const own = (plugin = 'feeds') => asPlugin(as(), plugin)
   const refusals = async (plugin = 'feeds') =>
-    (await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, plugin)))[0]?.count ?? 0
+    (await test.owner.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, plugin)))[0]?.count ?? 0
   const handlers = { message: () => {} }
 
   it('opens a stream to a declared host, as the plugin, and closes it with the process', async () => {

@@ -130,7 +130,7 @@ describe('custom roles', () => {
 
   it('answers CONFLICT, not a database error, for a role made with the same key at the same moment (concurrency pass CP1)', async () => {
     let creating: Promise<unknown> | null = null
-    await test.db.transaction(async (tx) => {
+    await test.owner.transaction(async (tx) => {
       // Another admin's create of the same key, not yet committed.
       await tx.insert(tables.teamRoles).values({ key: blogEditor.key, name: 'Other', description: '', grants: [] })
       creating = createCustomRole(admin(), blogEditor).catch((error: unknown) => error)
@@ -189,7 +189,7 @@ describe('custom roles', () => {
     const actor = { id: eva.id, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ actions: [...blogActions, 'collections.entry-probe-posts.publish'] }) })
     expect(can(actor, 'collections.entry-probe-posts.publish' as Action)).toBe(true)
-    const audit = (await test.db.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
+    const audit = (await test.owner.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
     expect(audit?.meta).toEqual({ added: ['collections.entry-probe-posts.publish'], removed: [] })
 
     expect((await updateTeamMember(admin(), eva.id, { customRole: null })).customRole).toBeNull()
@@ -211,7 +211,7 @@ describe('custom roles', () => {
     const changed = await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ fieldRules: { 'entry-probe-posts': { excerpt: 'read' }, 'entry-probe-pages': {} } }) })
     expect(roleView(changed.grants).fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'read' } })
     expect(fieldRulesOf(actor, 'entry-probe-posts')).toEqual({ excerpt: 'read' })
-    const audit = (await test.db.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
+    const audit = (await test.owner.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
     expect(audit?.meta).toEqual({ added: [], removed: [], grants: ['create', 'read', 'update'].map(verb => ({ action: `collections.entry-probe-posts.${verb}`, fields: { excerpt: 'read' } })) })
     // An update sends the whole grants: grants without conditions take the rules off.
     expect(roleView((await updateCustomRole(admin(), 'blog-editor', blogEditor)).grants).fieldRules).toEqual({})
@@ -230,7 +230,7 @@ describe('custom roles', () => {
     expect(roleView(created.grants).entryLimits).toEqual({ 'entry-probe-posts': 'own' })
     const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     expect(entryLimitOf(actor, 'entry-probe-posts')).toBe('own')
-    const audit = async (action: string) => (await test.db.select().from(tables.auditLog)).find(entry => entry.action === action)?.meta
+    const audit = async (action: string) => (await test.owner.select().from(tables.auditLog)).find(entry => entry.action === action)?.meta
     expect(await audit('roles.create')).toMatchObject({ grants: expect.arrayContaining([{ action: 'collections.entry-probe-posts.update', entries: 'own' }]) })
 
     expect(roleView((await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ entryLimits: { 'entry-probe-posts': 'group' } }) })).grants).entryLimits).toEqual({ 'entry-probe-posts': 'group' })
@@ -374,10 +374,10 @@ describe('plugin roles', () => {
     await loadPlugins([], { db: unusedDb, migrate: false })
     expect(await test.db.transaction(tx => removePluginRoles({ db: tx }, admin(), 'my-shop'))).toEqual({ roles: 2, deactivated: 1 })
     expect(await listCustomRoles(admin())).toEqual([])
-    const rows = await test.db.select().from(tables.teamMembers)
+    const rows = await test.owner.select().from(tables.teamMembers)
     expect(rows.find(row => row.id === mia.id)).toMatchObject({ active: false, customRole: null, role: 'editor', needsRole: true })
     expect(rows.find(row => row.id === eva.id)).toMatchObject({ active: true, needsRole: false })
-    const audit = await test.db.select().from(tables.auditLog)
+    const audit = await test.owner.select().from(tables.auditLog)
     expect(audit.filter(entry => entry.action === 'roles.delete').map(entry => entry.targetId).sort()).toEqual(['my-shop.clerk', 'my-shop.manager'])
     expect(audit.find(entry => entry.action === 'team.manage' && entry.targetId === mia.id && entry.summary.startsWith('Deactivated'))?.meta).toMatchObject({ plugin: 'my-shop', changes: { active: { from: true, to: false } } })
   })
@@ -405,7 +405,7 @@ describe('plugin roles', () => {
     setPluginSwitch(['my-shop'], [])
     await start(shop())
     expect((await roleOf('my-shop.manager'))?.teamMembers).toBe(1)
-    expect((await test.db.select().from(tables.teamMembers)).find(row => row.id === mia.id)).toMatchObject({ active: true, customRole: 'my-shop.manager' })
+    expect((await test.owner.select().from(tables.teamMembers)).find(row => row.id === mia.id)).toMatchObject({ active: true, customRole: 'my-shop.manager' })
   })
 
   it('leaves the roles of a plugin that did not load alone', async () => {
@@ -420,6 +420,6 @@ describe('plugin roles', () => {
     const carl = await createTeamMember(admin(), { email: 'carl@example.test', name: 'Carl', role: 'editor', customRole: 'my-shop.clerk' })
     await start(shop({ manager: { ...ROLES.manager, required: ['my-shop.orders.read', 'my-shop.orders.refund', { action: 'team.roles.give', roles: ['manager'] }] } }))
     expect(await roleOf('my-shop.clerk')).toBeUndefined()
-    expect((await test.db.select().from(tables.teamMembers)).find(row => row.id === carl.id)).toMatchObject({ active: false, customRole: null })
+    expect((await test.owner.select().from(tables.teamMembers)).find(row => row.id === carl.id)).toMatchObject({ active: false, customRole: null })
   })
 })

@@ -46,18 +46,18 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.pluginOauthGrants, tables.pluginOauthStates, tables.auditLog, tables.plugins, tables.pluginBackups]) await test.db.delete(table)
+    for (const table of [tables.pluginOauthGrants, tables.pluginOauthStates, tables.auditLog, tables.plugins, tables.pluginBackups]) await test.owner.delete(table)
     mock = mockAuthorizationServer(REDIRECT)
     restore = stubPluginNetwork({ resolve: async () => ['8.8.8.8'], send: (url, request) => mock.send(url, request) })
     runtime = testRuntimeOn(test.db, { env: { SHADE_API_URL: ADMIN }, redis: redis = memoryRedis(), plugins: loaded, teamAuth: ADMIN })
     const system = systemContext(test.db)
     for (const name of ['anna', 'bram']) {
-      const exists = (await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, `${name}@example.test`))).length
+      const exists = (await test.owner.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, `${name}@example.test`))).length
       if (!exists) await createTeamMember(system, { email: `${name}@example.test`, name, role: 'admin', password: 'een-lang-genoeg-wachtwoord' })
       cookies[name] = await signInTeam((path, init) => send(path, init), `${name}@example.test`)
     }
     await updatePluginSettings(admin(), 'oauth-probe', { values: { mockClientId: MOCK_CLIENT_ID, mockClientSecret: MOCK_CLIENT_SECRET } })
-    await test.db.update(tables.plugins).set({ enabled: true }).where(eq(tables.plugins.name, 'oauth-probe'))
+    await test.owner.update(tables.plugins).set({ enabled: true }).where(eq(tables.plugins.name, 'oauth-probe'))
   })
   afterEach(() => restore())
 
@@ -80,8 +80,8 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     return response
   }
   const me = (who = 'anna') => send('/api/plugins/oauth-probe/me', { headers: as(who) })
-  const audits = async (action: string) => (await test.db.select().from(tables.auditLog)).filter(entry => entry.action === action)
-  const grant = async () => (await test.db.select().from(tables.pluginOauthGrants))[0]
+  const audits = async (action: string) => (await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === action)
+  const grant = async () => (await test.owner.select().from(tables.pluginOauthGrants))[0]
   /** Waits until `done` holds (at most 5 s). */
   async function until(done: () => boolean) {
     for (let waited = 0; !done(); waited += 20) {
@@ -262,11 +262,11 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
   it('revokes the tokens at the provider when the plugin is uninstalled, and never backs them up', async () => {
     await connect()
     const refresh = mock.issued[1]!
-    await test.db.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'oauth-probe'))
+    await test.owner.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'oauth-probe'))
     await uninstallPlugin(admin(), 'oauth-probe', { confirm: 'oauth-probe' })
     expect(mock.calls.revoked).toEqual([refresh])
     expect(await grant()).toBeUndefined()
-    const [backup] = await test.db.select().from(tables.pluginBackups)
+    const [backup] = await test.owner.select().from(tables.pluginBackups)
     for (const issued of mock.issued) expect(JSON.stringify(backup)).not.toContain(issued)
     expect((await audits('plugins.uninstall'))[0]?.meta).toMatchObject({ oauthAccounts: 1 })
   })

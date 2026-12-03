@@ -137,8 +137,8 @@ describe('the Trash screen and its period (decision 0008 point 14)', () => {
     expect(await purgeExpired(admin(), new Date(now + 29 * DAY_MS))).toEqual({ events: 1 })
     // Both pages go in one run: the one that links first, then the one it linked to.
     expect(await purgeExpired(admin(), new Date(now + 31 * DAY_MS))).toEqual({ trash: 3 })
-    expect(await test.db.select().from(tables.entryTrash)).toEqual([])
-    expect((await test.db.select().from(tables.mediaOrphans)).map(row => row.storageKey)).toContain(image.storageKey)
+    expect(await test.owner.select().from(tables.entryTrash)).toEqual([])
+    expect((await test.owner.select().from(tables.mediaOrphans)).map(row => row.storageKey)).toContain(image.storageKey)
 
     const later = await createPage('Later', 'later')
     await deleteEntry(admin(), PAGES, later.id)
@@ -152,13 +152,13 @@ describe('the Trash screen and its period (decision 0008 point 14)', () => {
     for (const [minutesAgo, name] of [[3, 'een'], [2, 'twee'], [1, 'drie']] as const) {
       const image = await uploadMedia(admin(), { filename: `${name}.jpg`, data: await photo() })
       await deleteMedia(admin(), image.id)
-      await test.db.update(tables.media).set({ deletedAt: new Date(Date.now() - minutesAgo * 60_000) }).where(eq(tables.media.id, image.id))
+      await test.owner.update(tables.media).set({ deletedAt: new Date(Date.now() - minutesAgo * 60_000) }).where(eq(tables.media.id, image.id))
       images.push(image)
     }
     const later = new Date(Date.now() + DAY_MS)
     expect(await purgeExpiredMedia(test, later, 2)).toBe(2)
-    expect((await test.db.select({ id: tables.media.id }).from(tables.media)).map(row => row.id)).toEqual([images[2]!.id])
+    expect((await test.owner.select({ id: tables.media.id }).from(tables.media)).map(row => row.id)).toEqual([images[2]!.id])
     expect(await purgeExpiredMedia(test, later, 2)).toBe(1)
-    expect(await test.db.select().from(tables.media)).toEqual([])
+    expect(await test.owner.select().from(tables.media)).toEqual([])
   })
 })

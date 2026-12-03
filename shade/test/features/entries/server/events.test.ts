@@ -50,7 +50,7 @@ describe('entry events (decision 0014)', () => {
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} }
   })
-  const stored = async (): Promise<ShadeEvent[]> => (await test.db.select().from(tables.events).orderBy(asc(tables.events.at), asc(tables.events.depth))).map(row => ({
+  const stored = async (): Promise<ShadeEvent[]> => (await test.owner.select().from(tables.events).orderBy(asc(tables.events.at), asc(tables.events.depth))).map(row => ({
     id: row.id, name: row.name, source: row.source, subject: { type: row.subjectType, id: row.subjectId }, at: row.at.toISOString(), causedBy: row.causedBy, requestId: row.requestId, data: row.data
   }))
 
@@ -102,7 +102,7 @@ describe('entry events (decision 0014)', () => {
   })
 
   it('names the language of a translation, and its full view reads the entry in it', async () => {
-    await test.db.insert(tables.settings).values({
+    await test.owner.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never
     })

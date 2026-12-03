@@ -1,0 +1,146 @@
+import { sql } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { coreRowTables, FEATURES } from '../../../exports/row-security.ts'
+import { MAIN_TENANT, scopedDb } from '../../../kernel/data/scoped.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { applyRowSecurity, assertRowSecurity, registeredCoreTables, ROW_VERBS, rowSecurityProblems, tablePolicySql, type RowTable } from '../../../kernel/upgrades/row-security.ts'
+
+/*
+ * Row-level security (decision 0019 point 8.2): every table its owner's alone, opened only by a declaration, and checked
+ * by Postgres for the running role whatever the code does. The row-level decision table below is read from the policies
+ * the template database holds, owner by owner: the snapshot beside this file is committed, and a change that moves it
+ * changes which module may touch which table, and says so in its pull request.
+ */
+
+/** What Postgres answered a statement drizzle wraps: the cause's message, or '' when it went through. */
+async function refusal(statement: Promise<unknown>): Promise<string> {
+  try {
+    await statement
+    return ''
+  } catch (error) {
+    return error instanceof Error && error.cause instanceof Error ? error.cause.message : String(error)
+  }
+}
+
+describe('row-level security', () => {
+  let test: TestDatabase
+  beforeAll(async () => {
+    test = await createTestDatabase()
+  })
+  afterAll(async () => {
+    await test.drop()
+  })
+
+  /** Every table's verbs and the owners each passes, as Postgres evaluates the policies the template holds. */
+  async function decisionTable(): Promise<Record<string, Record<string, string[]>>> {
+    const policies = await test.owner.execute<{ table: string, verb: string, expr: string }>(sql`
+      select c.relname as table, p.polcmd as verb, coalesce(pg_get_expr(p.polwithcheck, p.polrelid), pg_get_expr(p.polqual, p.polrelid)) as expr
+      from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' order by c.relname, p.polname`)
+    const verbs: Record<string, string[]> = { 'r': ['select'], 'a': ['insert'], 'w': ['update'], 'd': ['delete'], '*': [...ROW_VERBS] }
+    const owners = [...new Set(registeredCoreTables().flatMap(table => [table.owner, ...table.opened.map(opening => opening.to)])), 'plugin:probe'].sort()
+    const table: Record<string, Record<string, string[]>> = {}
+    for (const owner of owners) {
+      const answers = await test.db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('shade.owner', ${owner}, true), set_config('shade.tenant', ${MAIN_TENANT}, true)`)
+        const [row] = await tx.execute<{ answers: boolean[] }>(sql.raw(`select array[${policies.map(policy => `(${policy.expr})`).join(', ')}]::boolean[] as answers`))
+        return row!.answers
+      })
+      policies.forEach((policy, index) => {
+        if (!answers[index]) return
+        for (const verb of verbs[policy.verb]!) ((table[policy.table] ??= {})[verb] ??= []).push(owner)
+      })
+    }
+    return Object.fromEntries(Object.entries(table).map(([name, byVerb]) => [name, Object.fromEntries(ROW_VERBS.filter(verb => byVerb[verb]).map(verb => [verb, byVerb[verb]!]))]))
+  }
+
+  it('gives every table of core the policies its declarations say, as the committed snapshot does', async () => {
+    const table = await decisionTable()
+    expect(Object.keys(table).sort()).toEqual(registeredCoreTables().map(row => row.table).sort())
+    await expect(`${JSON.stringify(table, null, 2)}\n`).toMatchFileSnapshot('./row-security.snapshot.json')
+  })
+
+  it('leaves no table of the schema without row-level security', async () => {
+    expect(await rowSecurityProblems(test.db)).toEqual([])
+    await expect(assertRowSecurity(test.db, registeredCoreTables().map(row => row.table))).resolves.toBeUndefined()
+  })
+
+  it('lets an unscoped statement and another tenant see and write nothing, and the running role not write the migration history', async () => {
+    expect(await test.db.execute(sql`select * from module_switches`)).toHaveLength(0)
+    expect(await refusal(test.db.execute(sql`insert into module_switches (name, enabled) values ('content', true)`))).toMatch(/row-level security/)
+    const kernel = scopedDb(test.db, { owner: 'kernel', tenant: MAIN_TENANT })
+    await kernel.execute(sql`insert into module_switches (name, enabled) values ('content', true)`)
+    expect(await kernel.execute(sql`select * from module_switches`)).toHaveLength(1)
+    expect(await test.db.execute(sql`select * from module_switches`)).toHaveLength(0)
+    // The handle refuses another tenant; sent by hand, Postgres does.
+    expect(() => scopedDb(test.db, { owner: 'kernel', tenant: 'other' })).toThrow(/unknown tenant/)
+    const other = await test.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('shade.owner', 'kernel', true), set_config('shade.tenant', 'other', true)`)
+      return tx.execute(sql`select * from module_switches`)
+    })
+    expect(other).toHaveLength(0)
+    expect((await test.db.execute(sql`select count(*)::int as rows from drizzle.__drizzle_migrations`))[0]).toMatchObject({ rows: expect.any(Number) })
+    expect(await refusal(test.db.execute(sql`insert into drizzle.__drizzle_migrations (hash, created_at) values ('x', 1)`))).toMatch(/row-level security|permission denied/)
+    await test.owner.execute(sql`delete from module_switches`)
+  })
+
+  it('leaves the search table open to every owner, its service guarding it', async () => {
+    const search = coreRowTables().find(row => row.table === 'search_documents')!
+    expect(search.unguarded).toMatch(/search/)
+    expect(tablePolicySql(search)).toContain('create policy shade_unguarded on "public"."search_documents" for all using (true) with check (true)')
+    expect(coreRowTables().filter(row => row.unguarded !== undefined).map(row => row.table)).toEqual(['search_documents'])
+  })
+
+  it('gives every table core exports an owner, and refuses a part that opens a table not its own', () => {
+    const tables = coreRowTables()
+    expect(new Set(tables.map(row => row.table)).size).toBe(tables.length)
+    const media = FEATURES.media!
+    expect(() => coreRowTables({ ...FEATURES, media: { ...media, policies: [{ table: 'auditLog', to: 'content', verbs: ['select'], why: 'x' }] } })).toThrow(/media opens auditLog, which is not one of its tables/)
+    expect(() => coreRowTables({ ...FEATURES, media: { ...media, tables: [] } })).toThrow(/no part lists/)
+  })
+
+  describe('on tables of its own', () => {
+    const notes = (opened: RowTable['opened']): RowTable => ({ table: 'rls_probe_notes', owner: 'plugin:probe', opened })
+    const people: RowTable = { table: 'rls_probe_people', owner: 'accounts', opened: [] }
+    const as = (owner: string) => scopedDb(test.db, { owner, tenant: MAIN_TENANT })
+
+    beforeAll(async () => {
+      await test.owner.execute(sql`create table rls_probe_people (id int primary key)`)
+      await test.owner.execute(sql`create table rls_probe_notes (id int primary key, person int references rls_probe_people (id) on delete cascade)`)
+      await test.owner.execute(sql`grant select, insert, update, delete on rls_probe_people, rls_probe_notes to shade_app`)
+    })
+
+    it('opens a table to another owner only for the verbs declared, and shuts it again when the declaration goes', async () => {
+      await applyRowSecurity(test.owner, [...registeredCoreTables(), people, notes([{ to: 'plugins', verbs: ['select', 'delete'], why: 'the clean-up' }])])
+      await as('accounts').execute(sql`insert into rls_probe_people values (1)`)
+      await as('plugin:probe').execute(sql`insert into rls_probe_notes values (1, 1)`)
+      expect(await as('plugins').execute(sql`select id from rls_probe_notes`)).toHaveLength(1)
+      expect(await refusal(as('plugins').execute(sql`insert into rls_probe_notes values (2, 1)`))).toMatch(/row-level security/)
+      expect(await as('content').execute(sql`select id from rls_probe_notes`)).toHaveLength(0)
+
+      await applyRowSecurity(test.owner, [...registeredCoreTables(), people, notes([])])
+      expect(await as('plugins').execute(sql`select id from rls_probe_notes`)).toHaveLength(0)
+      expect(await as('plugin:probe').execute(sql`select id from rls_probe_notes`)).toHaveLength(1)
+    })
+
+    it('still erases a plugin\'s rows through a cascading foreign key when their account goes', async () => {
+      await applyRowSecurity(test.owner, [...registeredCoreTables(), people, notes([])])
+      await as('accounts').execute(sql`delete from rls_probe_people where id = 1`)
+      expect(await test.owner.execute(sql`select id from rls_probe_notes`)).toHaveLength(0)
+    })
+
+    it('keeps a table nobody declared shut to the running role, and refuses a declaration that contradicts itself', async () => {
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      await test.owner.execute(sql`insert into rls_probe_people values (3)`)
+      expect(await as('accounts').execute(sql`select id from rls_probe_people`)).toHaveLength(1)
+      await test.owner.execute(sql`create table rls_probe_loose (id int)`)
+      await test.owner.execute(sql`grant select on rls_probe_loose to shade_app`)
+      await test.owner.execute(sql`insert into rls_probe_loose values (1)`)
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      expect(await as('kernel').execute(sql`select id from rls_probe_loose`)).toHaveLength(0)
+      await expect(applyRowSecurity(test.owner, [people, { ...people, owner: 'team' }])).rejects.toThrow(/two owners/)
+      await expect(applyRowSecurity(test.owner, [{ ...people, opened: [{ to: 'accounts', verbs: ['select'], why: 'x' }] }])).rejects.toThrow(/its own owner/)
+      await expect(applyRowSecurity(test.owner, [{ ...people, opened: [{ to: 'team', verbs: ['select'], why: ' ' }] }])).rejects.toThrow(/no reason/)
+    })
+  })
+})

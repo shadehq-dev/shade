@@ -162,11 +162,12 @@ function beforeSelect(db: DbOrTx, first: () => Promise<unknown>): DbOrTx {
       return typeof value === 'function' ? (...args: unknown[]) => delayed((value as (...args: unknown[]) => object).apply(target, args)) : value
     }
   })
+  // On the receiver: the kernel's handle made over this one (`kernelData.db`) runs its statements with its own scope.
   return new Proxy(db, {
-    get(target, prop) {
-      const value: unknown = Reflect.get(target, prop)
-      if (prop === 'select') return (...args: unknown[]) => delayed((value as (...args: unknown[]) => object).apply(target, args))
-      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value
+    get(target, prop, receiver) {
+      const value: unknown = Reflect.get(target, prop, receiver)
+      if (prop === 'select') return (...args: unknown[]) => delayed((value as (...args: unknown[]) => object).apply(receiver, args))
+      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(receiver) : value
     }
   })
 }

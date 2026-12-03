@@ -75,8 +75,8 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
   })
   beforeEach(async () => {
     redis = memoryRedis()
-    await test.db.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'live-echo'))
-    await test.db.insert(tables.pluginCapabilities).values({ plugin: 'live-echo', capability: 'realtime', state: 'active' })
+    await test.owner.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'live-echo'))
+    await test.owner.insert(tables.pluginCapabilities).values({ plugin: 'live-echo', capability: 'realtime', state: 'active' })
   })
 
   function app() {
@@ -193,10 +193,10 @@ describe('realtime updates of plugins’ route answers (decision 0014 point 11)'
 
   it('answers as usual while the optional realtime capability is off, and keeps how many streams one address opens in check', async () => {
     const { api } = app()
-    await test.db.update(tables.pluginCapabilities).set({ state: 'skipped', reason: 'admin' }).where(and(eq(tables.pluginCapabilities.plugin, 'live-echo'), eq(tables.pluginCapabilities.capability, 'realtime')))
+    await test.owner.update(tables.pluginCapabilities).set({ state: 'skipped', reason: 'admin' }).where(and(eq(tables.pluginCapabilities.plugin, 'live-echo'), eq(tables.pluginCapabilities.capability, 'realtime')))
     const off = await stream(api, '/note?id=n1')
     expect(off.headers.get('content-type')).toContain('application/json')
-    await test.db.update(tables.pluginCapabilities).set({ state: 'active' })
+    await test.owner.update(tables.pluginCapabilities).set({ state: 'active' })
     const open = await Promise.all(Array.from({ length: REALTIME_STREAMS_PER_IP }, () => stream(api, '/note?id=n1', '203.0.113.81')))
     expect(open.map(response => response.status)).toEqual(open.map(() => 200))
     expect((await stream(api, '/note?id=n1', '203.0.113.81')).status).toBe(429)

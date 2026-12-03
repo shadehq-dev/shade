@@ -143,7 +143,7 @@ describe('the rebuild trigger and the address index', () => {
     await publishEntry(ctx, PAGES, page.id, {})
     await followPublicPaths(ctx)
     // As if something the events miss changed what the sources say: the index no longer holds the page.
-    await test.db.delete(tables.publicPaths)
+    await test.owner.delete(tables.publicPaths)
     const seen: string[][] = []
     setPluginSwitch(['entry-probe', 'site-builder'], ['entry-probe', 'site-builder'])
     registerRebuildTarget('site-builder', async () => void seen.push((await publicAddresses(ctx, languagesOf(await readSiteSettings(test)))).map(address => address.path)))

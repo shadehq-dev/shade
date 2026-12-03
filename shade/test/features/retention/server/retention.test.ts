@@ -33,7 +33,7 @@ describe('retention', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.emailLog, tables.auditLog, tables.idempotencyKeys, tables.providerSettings, tables.retentionPeriods]) await test.db.delete(table)
+    for (const table of [tables.emailLog, tables.auditLog, tables.idempotencyKeys, tables.providerSettings, tables.retentionPeriods]) await test.owner.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => testContext(test.db, {
@@ -41,8 +41,8 @@ describe('retention', () => {
     via: 'cli'
   })
 
-  const email = (createdAt: Date) => test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Hallo Ann', source: 'test', status: 'sent', createdAt })
-  const audit = (createdAt: Date) => test.db.insert(tables.auditLog).values({ action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'admin', createdAt })
+  const email = (createdAt: Date) => test.owner.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Hallo Ann', source: 'test', status: 'sent', createdAt })
+  const audit = (createdAt: Date) => test.owner.insert(tables.auditLog).values({ action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'admin', createdAt })
 
   it('lists every kind with its period, default and minimum', async () => {
     const { kinds } = await getRetention(ctx())
@@ -88,15 +88,15 @@ describe('retention', () => {
     await email(daysAgo(89))
     await audit(daysAgo(800))
     await audit(daysAgo(10))
-    await test.db.insert(tables.idempotencyKeys).values([
+    await test.owner.insert(tables.idempotencyKeys).values([
       { key: 'yesterday', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(2) },
       { key: 'today', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: NOW }
     ])
 
     const deleted = await purgeExpired(ctx('admin', 'retention.purge'), NOW)
     expect(deleted).toEqual({ 'email-log': 1, 'audit-log': 1, 'request-protection': 1 })
-    expect(await test.db.$count(tables.emailLog)).toBe(1)
-    expect((await test.db.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['today'])
+    expect(await test.owner.$count(tables.emailLog)).toBe(1)
+    expect((await test.owner.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['today'])
 
     const purges = (await listAudit(ctx(), { action: 'retention.purge' })).items
     expect(purges.map(item => item.targetId).sort()).toEqual(['audit-log', 'email-log', 'request-protection'])
@@ -107,40 +107,40 @@ describe('retention', () => {
   })
 
   it('deletes API tokens 90 days after they expired, never tokens without an expiry', async () => {
-    const [user] = await test.db.insert(tables.teamMembers).values({ email: 'build@example.org', name: 'Build', role: 'editor' }).returning()
+    const [user] = await test.owner.insert(tables.teamMembers).values({ email: 'build@example.org', name: 'Build', role: 'editor' }).returning()
     const token = (name: string, expiresAt: Date | null) => ({ teamMemberId: user!.id, name, tokenHash: name, prefix: name, kind: 'read' as const, expiresAt })
-    await test.db.insert(tables.apiTokens).values([token('long-gone', daysAgo(91)), token('just-expired', daysAgo(10)), token('forever', null)])
+    await test.owner.insert(tables.apiTokens).values([token('long-gone', daysAgo(91)), token('just-expired', daysAgo(10)), token('forever', null)])
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-tokens': 1 })
-    expect((await test.db.select().from(tables.apiTokens)).map(row => row.name).sort()).toEqual(['forever', 'just-expired'])
+    expect((await test.owner.select().from(tables.apiTokens)).map(row => row.name).sort()).toEqual(['forever', 'just-expired'])
   })
 
   it('deletes a token\'s calls 30 days after they were made, at least 7, following the admin\'s period (KA9)', async () => {
     expect((await getRetention(ctx())).kinds.find(kind => kind.key === 'token-requests')).toMatchObject({ days: 30, defaultDays: 30, minDays: 7, fixed: false })
-    const [user] = await test.db.insert(tables.teamMembers).values({ email: 'calls@example.org', name: 'Calls', role: 'editor' }).returning()
-    const [token] = await test.db.insert(tables.apiTokens).values({ teamMemberId: user!.id, name: 'calls', tokenHash: 'calls', prefix: 'calls', kind: 'read' }).returning()
+    const [user] = await test.owner.insert(tables.teamMembers).values({ email: 'calls@example.org', name: 'Calls', role: 'editor' }).returning()
+    const [token] = await test.owner.insert(tables.apiTokens).values({ teamMemberId: user!.id, name: 'calls', tokenHash: 'calls', prefix: 'calls', kind: 'read' }).returning()
     const call = (at: Date) => ({ tokenId: token!.id, at, method: 'GET', route: '/api/v1/content/collections', status: 200, durationMs: 5, clientKey: null })
-    await test.db.insert(tables.apiTokenRequests).values([call(daysAgo(31)), call(daysAgo(20)), call(daysAgo(1))])
+    await test.owner.insert(tables.apiTokenRequests).values([call(daysAgo(31)), call(daysAgo(20)), call(daysAgo(1))])
     expect(await previewPurge(ctx(), NOW)).toMatchObject({ 'token-requests': 1 })
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'token-requests': 1 })
     await updateRetention(ctx(), { days: { 'token-requests': 7 } })
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'token-requests': 1 })
-    expect((await test.db.select().from(tables.apiTokenRequests)).map(row => row.at)).toEqual([daysAgo(1)])
+    expect((await test.owner.select().from(tables.apiTokenRequests)).map(row => row.at)).toEqual([daysAgo(1)])
     await updateRetention(ctx(), { days: { 'token-requests': 30 } })
   })
 
   it('deletes sign-ins a day after they expired, editors’ and visitors’ (architecture review, bug 8)', async () => {
-    const [user] = await test.db.insert(tables.teamMembers).values({ email: 'sessions@example.org', name: 'Sessions', role: 'editor' }).returning()
-    const [visitor] = await test.db.insert(tables.accounts).values({ email: 'visitor-sessions@example.org', name: 'Visitor' }).returning()
-    await test.db.insert(tables.teamSessions).values([{ token: 'old', memberId: user!.id, expiresAt: daysAgo(2) }, { token: 'live', memberId: user!.id, expiresAt: NOW }])
-    await test.db.insert(tables.accountSessions).values([{ token: 'old', accountId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', accountId: visitor!.id, expiresAt: NOW }])
-    await test.db.insert(tables.teamVerifications).values({ identifier: 'reset', value: 'x', expiresAt: daysAgo(2) })
-    await test.db.insert(tables.teamLinks).values({ kind: 'password', key: 'old', memberId: user!.id, expiresAt: daysAgo(2) })
-    await test.db.insert(tables.accountVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
+    const [user] = await test.owner.insert(tables.teamMembers).values({ email: 'sessions@example.org', name: 'Sessions', role: 'editor' }).returning()
+    const [visitor] = await test.owner.insert(tables.accounts).values({ email: 'visitor-sessions@example.org', name: 'Visitor' }).returning()
+    await test.owner.insert(tables.teamSessions).values([{ token: 'old', memberId: user!.id, expiresAt: daysAgo(2) }, { token: 'live', memberId: user!.id, expiresAt: NOW }])
+    await test.owner.insert(tables.accountSessions).values([{ token: 'old', accountId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', accountId: visitor!.id, expiresAt: NOW }])
+    await test.owner.insert(tables.teamVerifications).values({ identifier: 'reset', value: 'x', expiresAt: daysAgo(2) })
+    await test.owner.insert(tables.teamLinks).values({ kind: 'password', key: 'old', memberId: user!.id, expiresAt: daysAgo(2) })
+    await test.owner.insert(tables.accountVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
     // Editors' sign-ins are accounts' kind, visitors' their own (cleanup step 5).
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 3, 'expired-account-sessions': 1 })
-    expect((await test.db.select().from(tables.teamSessions)).map(row => row.token)).toEqual(['live'])
-    expect((await test.db.select().from(tables.accountSessions)).map(row => row.token)).toEqual(['live'])
-    expect(await test.db.$count(tables.accountVerifications)).toBe(1)
+    expect((await test.owner.select().from(tables.teamSessions)).map(row => row.token)).toEqual(['live'])
+    expect((await test.owner.select().from(tables.accountSessions)).map(row => row.token)).toEqual(['live'])
+    expect(await test.owner.$count(tables.accountVerifications)).toBe(1)
   })
 
   it('keeps the old versions a plugin waits to publish (its keptVersions, E4 point 2)', async () => {
@@ -151,7 +151,7 @@ describe('retention', () => {
       waited = entry.meta.latestVersionId!.toUpperCase()
       const dropped = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 2' }, baseVersionId: entry.meta.latestVersionId })).meta.latestVersionId!
       const latest = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 3' }, baseVersionId: dropped })).meta.latestVersionId!
-      await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
+      await test.owner.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
       expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 1 })
       expect((await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()).toEqual([entry.meta.latestVersionId!, latest].sort())
     } finally {
@@ -165,18 +165,18 @@ describe('retention', () => {
     try {
       const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan-race', date: '2026-01-01' } })
       const kept = entry.meta.latestVersionId!
-      await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
+      await test.owner.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
       // Before the purge deletes, the plugin keeps the version and the entry is saved again: it is no longer the latest.
       let latest = ''
       const meanwhile = async () => {
-        await test.db.insert(tables.pluginKvData).values({ plugin: 'entry-probe', key: 'kept', value: kept })
+        await test.owner.insert(tables.pluginKvData).values({ plugin: 'entry-probe', key: 'kept', value: kept })
         latest = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 2' }, baseVersionId: kept })).meta.latestVersionId!
       }
       const purging = contextBeforeQuery(ctx('admin', 'retention.purge'), 'delete', entryProbePostsVersions, meanwhile)
       await purgeExpired(purging, NOW)
       expect((await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()).toEqual([kept, latest].sort())
       // Not kept any more: the next purge takes it, so the other tests find the old versions as they left them.
-      await test.db.delete(tables.pluginKvData)
+      await test.owner.delete(tables.pluginKvData)
       await purgeExpired(ctx('admin', 'retention.purge'), NOW)
     } finally {
       resetEntryProbe()
@@ -192,15 +192,15 @@ describe('retention', () => {
       const third = await saveEntry(ctx(), POSTS, entry.id, { data: { ...second.data, title: 'Nieuws 3' }, baseVersionId: second.meta.latestVersionId })
       const fourth = await saveEntry(ctx(), POSTS, entry.id, { data: { ...third.data, title: 'Nieuws 4' }, baseVersionId: third.meta.latestVersionId })
       // Every version is three years old now.
-      await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
+      await test.owner.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
 
       // The AI's marks: one of a version this purge removes, one of a version it keeps.
-      await test.db.insert(tables.entryAiVersions).values([{ collection: POSTS, versionId: third.meta.latestVersionId! }, { collection: POSTS, versionId: fourth.meta.latestVersionId! }])
+      await test.owner.insert(tables.entryAiVersions).values([{ collection: POSTS, versionId: third.meta.latestVersionId! }, { collection: POSTS, versionId: fourth.meta.latestVersionId! }])
 
       expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 2 })
       const left = (await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()
       expect(left).toEqual([second.meta.latestVersionId, fourth.meta.latestVersionId].sort())
-      expect((await test.db.select().from(tables.entryAiVersions)).map(row => row.versionId)).toEqual([fourth.meta.latestVersionId])
+      expect((await test.owner.select().from(tables.entryAiVersions)).map(row => row.versionId)).toEqual([fourth.meta.latestVersionId])
     } finally {
       resetEntryProbe()
     }
@@ -227,11 +227,11 @@ describe('retention', () => {
   })
 
   it('cleans up uninstall backups and request protection', async () => {
-    await test.db.insert(tables.pluginBackups).values([
+    await test.owner.insert(tables.pluginBackups).values([
       { plugin: 'bookings', version: '1', rows: 1, data: {}, createdAt: daysAgo(91) },
       { plugin: 'shop', version: '1', rows: 1, data: {}, createdAt: daysAgo(10) }
     ])
-    await test.db.insert(tables.idempotencyKeys).values([
+    await test.owner.insert(tables.idempotencyKeys).values([
       { key: 'old', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(2) },
       { key: 'older', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(3) },
       { key: 'new', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: NOW }
@@ -241,8 +241,8 @@ describe('retention', () => {
     const due = { 'plugin-backups': 1, 'request-protection': 2 }
     expect(await previewPurge(ctx(), NOW)).toEqual(due)
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual(due)
-    expect((await test.db.select().from(tables.pluginBackups)).map(row => row.plugin)).toEqual(['shop'])
-    expect((await test.db.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['new'])
+    expect((await test.owner.select().from(tables.pluginBackups)).map(row => row.plugin)).toEqual(['shop'])
+    expect((await test.owner.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['new'])
     expect(await previewPurge(ctx(), NOW)).toEqual({})
     await expect(previewPurge(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })

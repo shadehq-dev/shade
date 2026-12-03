@@ -16,7 +16,7 @@ describe('an admin\'s values in a plugin\'s kv', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(pluginKvData)
+    await test.owner.delete(pluginKvData)
   })
 
   it('reads none until one is written, then the value with when it was written', async () => {
@@ -48,11 +48,11 @@ describe('an admin\'s values in a plugin\'s kv', () => {
   })
 
   it('makes whatever the key held a plain value of its own that never expires', async () => {
-    await test.db.insert(pluginKvData).values({ plugin: 'shop', key: 'admin:settings', counter: 3, expiresAt: new Date(Date.now() + 60_000), accountId: '11111111-1111-4111-8111-111111111111' })
+    await test.owner.insert(pluginKvData).values({ plugin: 'shop', key: 'admin:settings', counter: 3, expiresAt: new Date(Date.now() + 60_000), accountId: '11111111-1111-4111-8111-111111111111' })
     // A value an account holds is not the admin's: reading gives none.
     expect(await readAdminKvValue(test, 'shop', 'admin:settings')).toBeNull()
     await writeAdminKvValue(test, 'shop', 'admin:settings', { greeting: 'Hallo' })
-    const [row] = await test.db.select().from(pluginKvData)
+    const [row] = await test.owner.select().from(pluginKvData)
     expect(row).toMatchObject({ value: { greeting: 'Hallo' }, counter: null, accountId: null, expiresAt: null })
   })
 })

@@ -33,7 +33,7 @@ describe('core\'s events to webhooks (decision 0014)', () => {
     received.length = 0
     test ??= await createTestDatabase()
     await loadEntryProbe(test)
-    for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.events]) await test.db.delete(table)
+    for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.events]) await test.owner.delete(table)
     setWebhookSeams({
       resolve: async () => ['8.8.8.8'],
       send: async (_url: URL, request: OutboundRequest) => {
@@ -63,9 +63,9 @@ describe('core\'s events to webhooks (decision 0014)', () => {
     await deliver()
     expect(received).toEqual([{ type: 'entries.entry.published', data: { collection: PAGES, versionId: expect.any(String), status: 'published', title: 'Over ons', path: '/over-ons' } }])
     // Delivered to the webhooks again (a worker that died after writing): no second message.
-    const [event] = await test.db.select().from(tables.events).where(eq(tables.events.name, 'entries.entry.published'))
+    const [event] = await test.owner.select().from(tables.events).where(eq(tables.events.name, 'entries.entry.published'))
     expect(event).toBeDefined()
-    await test.db.insert(tables.queueOutbox).values({ queue: 'events:webhooks.send', payload: { event: event!.id }, eventId: event!.id })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'events:webhooks.send', payload: { event: event!.id }, eventId: event!.id })
     await deliver()
     expect(received).toHaveLength(1)
   })
@@ -79,7 +79,7 @@ describe('core\'s events to webhooks (decision 0014)', () => {
     expect(received[0]!.data).not.toHaveProperty('content')
 
     // Drafts no longer asked for: the address's saved events stop too.
-    await test.db.update(tables.webhookEndpoints).set({ sendDrafts: false })
+    await test.owner.update(tables.webhookEndpoints).set({ sendDrafts: false })
     received.length = 0
     await saveEntry(admin(), PAGES, page.id, { data: { title: 'Concept 2', slug: 'concept' }, baseVersionId: page.meta.latestVersionId })
     await deliver()

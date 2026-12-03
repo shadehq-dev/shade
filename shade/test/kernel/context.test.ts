@@ -33,7 +33,7 @@ describe('a context on a transaction', () => {
     })
     return { ctx: asPlugin(base, 'shop'), opened: () => opened }
   }
-  const notes = async () => (await test.db.execute<{ text: string }>(sql`select text from notes`)).map(row => row.text)
+  const notes = async () => (await test.owner.execute<{ text: string }>(sql`select text from notes`)).map(row => row.text)
 
   it('keeps the plugin, and leaves the lazy parts lazy', async () => {
     const { ctx, opened } = plugin()

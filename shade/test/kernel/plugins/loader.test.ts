@@ -626,13 +626,13 @@ describe('loadPlugins', () => {
     const test = await createTestDatabase()
     try {
       const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
-      const exists = async () => (await test.db.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
+      const exists = async () => (await test.owner.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
       await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, migrate: false, pluginsDir })
       expect(await exists()).toBeNull()
       resetPermissions()
       await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, owner: test.owner, migrate: true, pluginsDir })
       expect(await exists()).toBe('loader_test_items')
-      const history = await test.db.execute<{ found: string | null }>(sql`select to_regclass('drizzle.__drizzle_migrations_loader_test') as found`)
+      const history = await test.owner.execute<{ found: string | null }>(sql`select to_regclass('drizzle.__drizzle_migrations_loader_test') as found`)
       expect(history[0]?.found).toBe('drizzle.__drizzle_migrations_loader_test')
     } finally {
       await test.drop()
@@ -645,7 +645,7 @@ describe('loadPlugins', () => {
       resetPermissions()
       const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
       const plugin = () => testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })
-      const exists = async () => (await test.db.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
+      const exists = async () => (await test.owner.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
       const failing = { before: vi.fn(async () => {
         throw new Error('the backup failed')
       }) }
@@ -685,7 +685,7 @@ describe('loadPlugins', () => {
         pluginsDir: fileURLToPath(new URL('../../../kernel/plugins/nowhere', import.meta.url)),
         pluginDirs: { 'loader-test': `${pluginsDir}/loader-test` }
       })
-      expect((await test.db.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found).toBe('loader_test_items')
+      expect((await test.owner.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found).toBe('loader_test_items')
     } finally {
       await test.drop()
     }

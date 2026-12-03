@@ -55,7 +55,7 @@ describe('collection service', () => {
   let test: TestDatabase
   let rebuilds: string[]
   /** The events the changes wrote (decision 0014): what the plugins hear in `on`. */
-  const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
+  const eventNames = async () => (await test.owner.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
     resetEntryProbe()
@@ -119,7 +119,7 @@ describe('collection service', () => {
   it('publishing the version that is already live changes nothing: no new time, audit or event', async () => {
     const page = await createPage('Al live', 'al-live')
     const first = await publishEntry(admin(), PAGES, page.id, {})
-    const audits = async () => (await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'collections.pages.publish'))).length
+    const audits = async () => (await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'collections.pages.publish'))).length
     const events = async () => (await eventNames()).filter(name => name === 'entries.entry.published').length
     const [auditsBefore, eventsBefore] = [await audits(), await events()]
     const again = await publishEntry(admin(), PAGES, page.id, {})
@@ -344,7 +344,7 @@ describe('collection service', () => {
   })
 
   it('checks references exist on save and alt text on publish', async () => {
-    const [image] = await test.db.insert(tables.media).values({
+    const [image] = await test.owner.insert(tables.media).values({
       filename: 'team.jpg', storageKey: 'media/2026/10/team.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10
     }).returning()
     const missing = '6d7f9a10-0000-4000-8000-000000000000'
@@ -357,14 +357,14 @@ describe('collection service', () => {
     const altError = await expectCode(publishEntry(admin(), PAGES, page.id, {}), 'VALIDATION')
     expect(altError.issues).toEqual([{ path: 'data.seo.image', message: 'Image "team.jpg" needs alt text before publishing' }])
 
-    await test.db.update(tables.media).set({ alt: 'The team' }).where(eq(tables.media.id, image!.id))
+    await test.owner.update(tables.media).set({ alt: 'The team' }).where(eq(tables.media.id, image!.id))
     await publishEntry(admin(), PAGES, page.id, {})
     // The database backstop: media in use cannot be deleted.
-    await expect(test.db.delete(tables.media).where(eq(tables.media.id, image!.id))).rejects.toThrow()
+    await expect(test.owner.delete(tables.media).where(eq(tables.media.id, image!.id))).rejects.toThrow()
   })
 
   it('republishing a live version runs only the collection checks: a deleted media row changes nothing', async () => {
-    const [image] = await test.db.insert(tables.media).values({
+    const [image] = await test.owner.insert(tables.media).values({
       filename: 'team.jpg', storageKey: 'media/2026/10/team.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'The team'
     }).returning()
     const page = await createEntry(admin(), PAGES, { data: { title: 'Team', slug: 'team', seo: { image: { mediaId: image!.id } } } })
@@ -374,7 +374,7 @@ describe('collection service', () => {
       await tx.execute(sql`set local session_replication_role = replica`)
       await tx.delete(tables.media).where(eq(tables.media.id, image!.id))
     })
-    const audits = async () => (await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'collections.pages.publish'))).length
+    const audits = async () => (await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'collections.pages.publish'))).length
     const before = await audits()
     const again = await publishEntry(admin(), PAGES, page.id, {})
     expect(again.meta.publishedAt).toBe(first.meta.publishedAt)
@@ -382,7 +382,7 @@ describe('collection service', () => {
   })
 
   it('checks that media is the kind its field takes; a json field\'s check decides for its value', async () => {
-    const [pdf, photo] = await test.db.insert(tables.media).values([
+    const [pdf, photo] = await test.owner.insert(tables.media).values([
       { filename: 'menu.pdf', storageKey: 'media/2026/10/menu.pdf', mime: 'application/pdf', size: 1, width: 0, height: 0 },
       { filename: 'team.jpg', storageKey: 'media/2026/10/team2.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Team' }
     ]).returning()

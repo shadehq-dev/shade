@@ -21,7 +21,7 @@ describe('data sources', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test)
-    await test.db.insert(tables.settings).values({
+    await test.owner.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never
     })

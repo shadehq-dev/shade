@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { pluginCallback, type ServiceContext } from '../../../kernel/context.ts'
+import { forPlugin, pluginCallback, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { SiteSettings } from '../../settings/shared/index.ts'
@@ -79,7 +79,17 @@ const live = (entry: { plugin?: string }) => !entry.plugin || isPluginOn(entry.p
  * (the `paths` feature part), whose sources count only while it is on.
  */
 export function registerAddressSource(source: AddressSource, plugin?: string): void {
-  sources.set(source.name, { ...(plugin ? { plugin } : {}), source })
+  sources.set(source.name, plugin ? { plugin, source: asPlugin(source, plugin) } : { source })
+}
+
+/** A plugin's source, run as the plugin (`forPlugin`): its handle reaches the plugin's own tables, as row-level security asks. */
+function asPlugin(source: AddressSource, plugin: string): AddressSource {
+  // Called through `source` each time, so a source replaced or spied on after it registered is the one run.
+  return {
+    ...source,
+    list: (ctx, languages) => source.list(forPlugin(ctx, plugin), languages),
+    ...(source.moved ? { moved: (ctx: ServiceContext, languages: PublishedLanguages, entry: { collection: string, id: string }) => source.moved!(forPlugin(ctx, plugin), languages, entry) } : {})
+  }
 }
 
 /** Adds a plugin's item paths (the `paths` feature part). */

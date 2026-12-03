@@ -72,14 +72,14 @@ describe('signing in when the password cannot be checked', () => {
   const login = (api: Awaited<ReturnType<typeof app>>, password: string) => postJson(api, '/api/auth/login', { email: 'ann@example.com', password }, { 'x-forwarded-for': '203.0.113.7' })
   /** A user with a confirmed address and PASSWORD, and accounts on. */
   async function visitor() {
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
-    const [row] = await test.db.insert(tables.accounts).values({ email: 'vera@example.com', name: 'Vera' }).returning()
-    await test.db.insert(tables.accountLogins).values({ id: row!.id, email: row!.email, name: row!.name, emailVerified: true })
-    await test.db.insert(tables.accountCredentials).values({ providerAccountId: row!.id, providerId: 'credential', accountId: row!.id, password: await hashPassword(PASSWORD) })
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    const [row] = await test.owner.insert(tables.accounts).values({ email: 'vera@example.com', name: 'Vera' }).returning()
+    await test.owner.insert(tables.accountLogins).values({ id: row!.id, email: row!.email, name: row!.name, emailVerified: true })
+    await test.owner.insert(tables.accountCredentials).values({ providerAccountId: row!.id, providerId: 'credential', accountId: row!.id, password: await hashPassword(PASSWORD) })
   }
   // Each from an address of its own: the visitor sign-in budget is per IP.
   const accountLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => postJson(api, '/api/v1/account/sign-in', { email: 'vera@example.com', password }, { 'origin': SITE, 'x-forwarded-for': ip })
-  const failedSignIns = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'team.login-failed'))
+  const failedSignIns = () => test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'team.login-failed'))
 
   it('answers a server error recorded in the error log, not "wrong password"', async () => {
     const api = await app()
@@ -87,7 +87,7 @@ describe('signing in when the password cannot be checked', () => {
     const res = await login(api, PASSWORD)
     expect(res.status).toBe(500)
     expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/auth/login' }]))
+    await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/auth/login' }]))
     expect(await failedSignIns()).toEqual([])
 
     // Once hashing works again the right password signs in, and a wrong one is still a wrong password.
@@ -105,13 +105,13 @@ describe('signing in when the password cannot be checked', () => {
     const res = await accountLogin(api, PASSWORD)
     expect(res.status).toBe(500)
     expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/account/sign-in' }]))
+    await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/account/sign-in' }]))
 
     // Once hashing works again the right password signs in, and a wrong one is a refusal, not logged.
     scryptControl.failing = false
     expect((await accountLogin(api, PASSWORD)).status).toBe(200)
     expect((await accountLogin(api, 'not the password at all')).status).toBe(401)
-    expect(await test.db.select().from(tables.errorLog)).toHaveLength(1)
+    expect(await test.owner.select().from(tables.errorLog)).toHaveLength(1)
   })
 
   it('answers 503 when the line of visitors is full, recorded in the error log, while an editor still gets in', async () => {
@@ -126,7 +126,7 @@ describe('signing in when the password cannot be checked', () => {
     const res = await accountLogin(api, PASSWORD)
     expect(res.status).toBe(503)
     expect(await res.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Too many passwords are being checked at once. Try again in a moment.', key: 'team.errors.passwordsBusy' } })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/account/sign-in' }]))
+    await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/account/sign-in' }]))
 
     // The team's line is not full: an editor waits their turn (ahead of the accounts) and signs in.
     const editor = login(api, PASSWORD)
@@ -151,9 +151,9 @@ describe('signing in when the password cannot be checked', () => {
     expect(answers.map(res => res.status)).toEqual([503, 503, 503])
     expect(answers.map(res => res.headers.get('retry-after'))).toEqual(['5', '5', '5'])
     // One row in the error log for the burst, its count 1: the other two were not reported.
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ count: 1 }]))
+    await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ count: 1 }]))
     await new Promise(resolve => setTimeout(resolve, 100))
-    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ count: 1 }])
+    expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ count: 1 }])
 
     scryptControl.failing = true
     releaseHashes()

@@ -1,0 +1,1534 @@
+{
+  "account_credentials": {
+    "select": [
+      "accounts"
+    ],
+    "insert": [
+      "accounts"
+    ],
+    "update": [
+      "accounts"
+    ],
+    "delete": [
+      "accounts"
+    ]
+  },
+  "account_logins": {
+    "select": [
+      "accounts"
+    ],
+    "insert": [
+      "accounts"
+    ],
+    "update": [
+      "accounts"
+    ],
+    "delete": [
+      "accounts"
+    ]
+  },
+  "account_roles": {
+    "select": [
+      "accounts"
+    ],
+    "insert": [
+      "accounts"
+    ],
+    "update": [
+      "accounts"
+    ],
+    "delete": [
+      "accounts"
+    ]
+  },
+  "account_sessions": {
+    "select": [
+      "accounts"
+    ],
+    "insert": [
+      "accounts"
+    ],
+    "update": [
+      "accounts"
+    ],
+    "delete": [
+      "accounts"
+    ]
+  },
+  "account_verifications": {
+    "select": [
+      "accounts"
+    ],
+    "insert": [
+      "accounts"
+    ],
+    "update": [
+      "accounts"
+    ],
+    "delete": [
+      "accounts"
+    ]
+  },
+  "accounts": {
+    "select": [
+      "accounts"
+    ],
+    "insert": [
+      "accounts"
+    ],
+    "update": [
+      "accounts"
+    ],
+    "delete": [
+      "accounts"
+    ]
+  },
+  "organisation_invites": {
+    "select": [
+      "accounts"
+    ],
+    "insert": [
+      "accounts"
+    ],
+    "update": [
+      "accounts"
+    ],
+    "delete": [
+      "accounts"
+    ]
+  },
+  "organisation_members": {
+    "select": [
+      "accounts"
+    ],
+    "insert": [
+      "accounts"
+    ],
+    "update": [
+      "accounts"
+    ],
+    "delete": [
+      "accounts"
+    ]
+  },
+  "organisations": {
+    "select": [
+      "accounts"
+    ],
+    "insert": [
+      "accounts"
+    ],
+    "update": [
+      "accounts"
+    ],
+    "delete": [
+      "accounts"
+    ]
+  },
+  "search_documents": {
+    "select": [
+      "accounts",
+      "admin-shell",
+      "audit",
+      "backups",
+      "business",
+      "channels",
+      "consent",
+      "contacts",
+      "content",
+      "delivery",
+      "email",
+      "errors",
+      "events",
+      "files",
+      "kernel",
+      "kv",
+      "media",
+      "notify",
+      "operations",
+      "plugin:probe",
+      "plugins",
+      "privacy",
+      "programs",
+      "search",
+      "settings",
+      "team",
+      "webhooks"
+    ],
+    "insert": [
+      "accounts",
+      "admin-shell",
+      "audit",
+      "backups",
+      "business",
+      "channels",
+      "consent",
+      "contacts",
+      "content",
+      "delivery",
+      "email",
+      "errors",
+      "events",
+      "files",
+      "kernel",
+      "kv",
+      "media",
+      "notify",
+      "operations",
+      "plugin:probe",
+      "plugins",
+      "privacy",
+      "programs",
+      "search",
+      "settings",
+      "team",
+      "webhooks"
+    ],
+    "update": [
+      "accounts",
+      "admin-shell",
+      "audit",
+      "backups",
+      "business",
+      "channels",
+      "consent",
+      "contacts",
+      "content",
+      "delivery",
+      "email",
+      "errors",
+      "events",
+      "files",
+      "kernel",
+      "kv",
+      "media",
+      "notify",
+      "operations",
+      "plugin:probe",
+      "plugins",
+      "privacy",
+      "programs",
+      "search",
+      "settings",
+      "team",
+      "webhooks"
+    ],
+    "delete": [
+      "accounts",
+      "admin-shell",
+      "audit",
+      "backups",
+      "business",
+      "channels",
+      "consent",
+      "contacts",
+      "content",
+      "delivery",
+      "email",
+      "errors",
+      "events",
+      "files",
+      "kernel",
+      "kv",
+      "media",
+      "notify",
+      "operations",
+      "plugin:probe",
+      "plugins",
+      "privacy",
+      "programs",
+      "search",
+      "settings",
+      "team",
+      "webhooks"
+    ]
+  },
+  "dashboard_layouts": {
+    "select": [
+      "admin-shell"
+    ],
+    "insert": [
+      "admin-shell"
+    ],
+    "update": [
+      "admin-shell"
+    ],
+    "delete": [
+      "admin-shell"
+    ]
+  },
+  "audit_log": {
+    "select": [
+      "audit"
+    ],
+    "insert": [
+      "audit"
+    ],
+    "update": [
+      "audit"
+    ],
+    "delete": [
+      "audit"
+    ]
+  },
+  "backup_runs": {
+    "select": [
+      "backups"
+    ],
+    "insert": [
+      "backups"
+    ],
+    "update": [
+      "backups"
+    ],
+    "delete": [
+      "backups"
+    ]
+  },
+  "backup_secrets_copy": {
+    "select": [
+      "backups"
+    ],
+    "insert": [
+      "backups"
+    ],
+    "update": [
+      "backups"
+    ],
+    "delete": [
+      "backups"
+    ]
+  },
+  "backup_settings": {
+    "select": [
+      "backups"
+    ],
+    "insert": [
+      "backups"
+    ],
+    "update": [
+      "backups"
+    ],
+    "delete": [
+      "backups"
+    ]
+  },
+  "codes": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "fiscal_records": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "hold_claims": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "holds": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "locations": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "mailing_list_subscriptions": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "number_series": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "tax_settings": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "terms_acceptances": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "time_rules": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "vat_rates": {
+    "select": [
+      "business"
+    ],
+    "insert": [
+      "business"
+    ],
+    "update": [
+      "business"
+    ],
+    "delete": [
+      "business"
+    ]
+  },
+  "channel_deliveries": {
+    "select": [
+      "channels"
+    ],
+    "insert": [
+      "channels"
+    ],
+    "update": [
+      "channels"
+    ],
+    "delete": [
+      "channels"
+    ]
+  },
+  "channels": {
+    "select": [
+      "channels"
+    ],
+    "insert": [
+      "channels"
+    ],
+    "update": [
+      "channels"
+    ],
+    "delete": [
+      "channels"
+    ]
+  },
+  "consent_configurations": {
+    "select": [
+      "consent"
+    ],
+    "insert": [
+      "consent"
+    ],
+    "update": [
+      "consent"
+    ],
+    "delete": [
+      "consent"
+    ]
+  },
+  "consent_receipts": {
+    "select": [
+      "consent"
+    ],
+    "insert": [
+      "consent"
+    ],
+    "update": [
+      "consent"
+    ],
+    "delete": [
+      "consent"
+    ]
+  },
+  "contacts": {
+    "select": [
+      "contacts"
+    ],
+    "insert": [
+      "contacts"
+    ],
+    "update": [
+      "contacts"
+    ],
+    "delete": [
+      "contacts"
+    ]
+  },
+  "entry_ai_versions": {
+    "select": [
+      "content"
+    ],
+    "insert": [
+      "content"
+    ],
+    "update": [
+      "content"
+    ],
+    "delete": [
+      "content"
+    ]
+  },
+  "entry_groups": {
+    "select": [
+      "content"
+    ],
+    "insert": [
+      "content"
+    ],
+    "update": [
+      "content"
+    ],
+    "delete": [
+      "content"
+    ]
+  },
+  "entry_trash": {
+    "select": [
+      "content"
+    ],
+    "insert": [
+      "content"
+    ],
+    "update": [
+      "content"
+    ],
+    "delete": [
+      "content"
+    ]
+  },
+  "public_paths": {
+    "select": [
+      "content"
+    ],
+    "insert": [
+      "content"
+    ],
+    "update": [
+      "content"
+    ],
+    "delete": [
+      "content"
+    ]
+  },
+  "build_hook_deliveries": {
+    "select": [
+      "delivery"
+    ],
+    "insert": [
+      "delivery"
+    ],
+    "update": [
+      "delivery"
+    ],
+    "delete": [
+      "delivery"
+    ]
+  },
+  "frontends": {
+    "select": [
+      "delivery"
+    ],
+    "insert": [
+      "delivery"
+    ],
+    "update": [
+      "delivery"
+    ],
+    "delete": [
+      "delivery"
+    ]
+  },
+  "preview_shares": {
+    "select": [
+      "delivery"
+    ],
+    "insert": [
+      "delivery"
+    ],
+    "update": [
+      "delivery"
+    ],
+    "delete": [
+      "delivery"
+    ]
+  },
+  "purge_targets": {
+    "select": [
+      "delivery"
+    ],
+    "insert": [
+      "delivery"
+    ],
+    "update": [
+      "delivery"
+    ],
+    "delete": [
+      "delivery"
+    ]
+  },
+  "email_log": {
+    "select": [
+      "email"
+    ],
+    "insert": [
+      "email"
+    ],
+    "update": [
+      "email"
+    ],
+    "delete": [
+      "email"
+    ]
+  },
+  "email_objections": {
+    "select": [
+      "email"
+    ],
+    "insert": [
+      "email"
+    ],
+    "update": [
+      "email"
+    ],
+    "delete": [
+      "email"
+    ]
+  },
+  "email_suppressions": {
+    "select": [
+      "email"
+    ],
+    "insert": [
+      "email"
+    ],
+    "update": [
+      "email"
+    ],
+    "delete": [
+      "email"
+    ]
+  },
+  "email_templates": {
+    "select": [
+      "email"
+    ],
+    "insert": [
+      "email"
+    ],
+    "update": [
+      "email"
+    ],
+    "delete": [
+      "email"
+    ]
+  },
+  "error_log": {
+    "select": [
+      "errors"
+    ],
+    "insert": [
+      "errors"
+    ],
+    "update": [
+      "errors"
+    ],
+    "delete": [
+      "errors"
+    ]
+  },
+  "error_log_hours": {
+    "select": [
+      "errors"
+    ],
+    "insert": [
+      "errors"
+    ],
+    "update": [
+      "errors"
+    ],
+    "delete": [
+      "errors"
+    ]
+  },
+  "permission_refusals": {
+    "select": [
+      "errors"
+    ],
+    "insert": [
+      "errors"
+    ],
+    "update": [
+      "errors"
+    ],
+    "delete": [
+      "errors"
+    ]
+  },
+  "plugin_refusals": {
+    "select": [
+      "errors"
+    ],
+    "insert": [
+      "errors"
+    ],
+    "update": [
+      "errors"
+    ],
+    "delete": [
+      "errors"
+    ]
+  },
+  "security_alert_checks": {
+    "select": [
+      "errors"
+    ],
+    "insert": [
+      "errors"
+    ],
+    "update": [
+      "errors"
+    ],
+    "delete": [
+      "errors"
+    ]
+  },
+  "security_alert_rules": {
+    "select": [
+      "errors"
+    ],
+    "insert": [
+      "errors"
+    ],
+    "update": [
+      "errors"
+    ],
+    "delete": [
+      "errors"
+    ]
+  },
+  "security_alerts": {
+    "select": [
+      "errors"
+    ],
+    "insert": [
+      "errors"
+    ],
+    "update": [
+      "errors"
+    ],
+    "delete": [
+      "errors"
+    ]
+  },
+  "events": {
+    "select": [
+      "events"
+    ],
+    "insert": [
+      "events"
+    ],
+    "update": [
+      "events"
+    ],
+    "delete": [
+      "events"
+    ]
+  },
+  "plugin_files": {
+    "select": [
+      "files"
+    ],
+    "insert": [
+      "files"
+    ],
+    "update": [
+      "files"
+    ],
+    "delete": [
+      "files"
+    ]
+  },
+  "data_migrations": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "idempotency_keys": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "module_switches": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "provider_settings": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "queue_outbox": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "upgrade_history": {
+    "select": [
+      "kernel"
+    ],
+    "insert": [
+      "kernel"
+    ],
+    "update": [
+      "kernel"
+    ],
+    "delete": [
+      "kernel"
+    ]
+  },
+  "plugin_kv": {
+    "select": [
+      "kv"
+    ],
+    "insert": [
+      "kv"
+    ],
+    "update": [
+      "kv"
+    ],
+    "delete": [
+      "kv"
+    ]
+  },
+  "media": {
+    "select": [
+      "media"
+    ],
+    "insert": [
+      "media"
+    ],
+    "update": [
+      "media"
+    ],
+    "delete": [
+      "media"
+    ]
+  },
+  "media_locales": {
+    "select": [
+      "media"
+    ],
+    "insert": [
+      "media"
+    ],
+    "update": [
+      "media"
+    ],
+    "delete": [
+      "media"
+    ]
+  },
+  "media_orphans": {
+    "select": [
+      "media"
+    ],
+    "insert": [
+      "media"
+    ],
+    "update": [
+      "media"
+    ],
+    "delete": [
+      "media"
+    ]
+  },
+  "notification_method_choices": {
+    "select": [
+      "notify"
+    ],
+    "insert": [
+      "notify"
+    ],
+    "update": [
+      "notify"
+    ],
+    "delete": [
+      "notify"
+    ]
+  },
+  "notifications": {
+    "select": [
+      "notify"
+    ],
+    "insert": [
+      "notify"
+    ],
+    "update": [
+      "notify"
+    ],
+    "delete": [
+      "notify"
+    ]
+  },
+  "limit_usage": {
+    "select": [
+      "operations"
+    ],
+    "insert": [
+      "operations"
+    ],
+    "update": [
+      "operations"
+    ],
+    "delete": [
+      "operations"
+    ]
+  },
+  "instance_restarts": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_approvals": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_backups": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_capabilities": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_health_checks": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_oauth_grants": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_oauth_states": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_outbound_limits": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_package_pending": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_packages": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_previous_packages": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_process_status": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_setup": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugin_staged_packages": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "plugins": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "untrusted_plugin_settings": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "untrusted_plugins": {
+    "select": [
+      "plugins"
+    ],
+    "insert": [
+      "plugins"
+    ],
+    "update": [
+      "plugins"
+    ],
+    "delete": [
+      "plugins"
+    ]
+  },
+  "retention_periods": {
+    "select": [
+      "privacy"
+    ],
+    "insert": [
+      "privacy"
+    ],
+    "update": [
+      "privacy"
+    ],
+    "delete": [
+      "privacy"
+    ]
+  },
+  "programs": {
+    "select": [
+      "programs"
+    ],
+    "insert": [
+      "programs"
+    ],
+    "update": [
+      "programs"
+    ],
+    "delete": [
+      "programs"
+    ]
+  },
+  "maintenance": {
+    "select": [
+      "settings"
+    ],
+    "insert": [
+      "settings"
+    ],
+    "update": [
+      "settings"
+    ],
+    "delete": [
+      "settings"
+    ]
+  },
+  "settings": {
+    "select": [
+      "settings"
+    ],
+    "insert": [
+      "settings"
+    ],
+    "update": [
+      "settings"
+    ],
+    "delete": [
+      "settings"
+    ]
+  },
+  "api_token_requests": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "api_tokens": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_credentials": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_group_members": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_groups": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_links": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_logins": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_member_runs": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_members": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_passkeys": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_roles": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_sessions": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_two_factors": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "team_verifications": {
+    "select": [
+      "team"
+    ],
+    "insert": [
+      "team"
+    ],
+    "update": [
+      "team"
+    ],
+    "delete": [
+      "team"
+    ]
+  },
+  "webhook_deliveries": {
+    "select": [
+      "webhooks"
+    ],
+    "insert": [
+      "webhooks"
+    ],
+    "update": [
+      "webhooks"
+    ],
+    "delete": [
+      "webhooks"
+    ]
+  },
+  "webhook_endpoints": {
+    "select": [
+      "webhooks"
+    ],
+    "insert": [
+      "webhooks"
+    ],
+    "update": [
+      "webhooks"
+    ],
+    "delete": [
+      "webhooks"
+    ]
+  }
+}

@@ -43,7 +43,7 @@ describe('what a capability check reads (decision 0019 point 8.3)', () => {
   })
   beforeEach(async () => {
     useOutboundCounters(memoryCoordination().counters)
-    for (const table of [tables.pluginCapabilities, tables.pluginOutboundLimits, tables.pluginRefusals]) await test.db.delete(table)
+    for (const table of [tables.pluginCapabilities, tables.pluginOutboundLimits, tables.pluginRefusals]) await test.owner.delete(table)
   })
 
   /** The statements sent to Postgres while `work` runs, without the scoped handle's transaction and settings. */

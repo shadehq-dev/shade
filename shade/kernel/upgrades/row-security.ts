@@ -1,0 +1,168 @@
+import { getTableName, sql } from 'drizzle-orm'
+import type { Database, DbOrTx } from '../db/client.ts'
+import type { RowVerb } from '../feature.ts'
+import { KERNEL_OWNER, scopeCheckSql } from '../data/scoped.ts'
+import { moduleSwitches } from '../modules/module-switches.sql.ts'
+import { idempotencyKeys } from '../protection/protection.sql.ts'
+import { providerSettings } from '../providers/providers.sql.ts'
+import { queueOutbox } from '../queue/queue.sql.ts'
+import { dataMigrationsTable } from './data-migrations.sql.ts'
+import { upgradeHistory } from './history.sql.ts'
+
+/*
+ * Row-level security (decision 0019 point 8.2): every table of the schema is its owner's alone, and Postgres refuses a
+ * statement run as anyone else. The owner of a table is the module whose part declares it (`kernel` for the kernel's
+ * own, `plugin:<name>` for a plugin's); a part opens a table to another owner only by declaring it (`policies` in its
+ * `feature.ts`, the kernel for plugins' tables). The step below is run by the database's owner after core's and
+ * plugins' migrations, regenerated every time from the declarations and never written into a migration, so the
+ * history carries no policy. A table it does not know gets row-level security and no policy: nothing for the running
+ * role. The running role is checked at every start (`assertRunningRole`, `db/roles.ts`) and so is this step's work
+ * (`assertRowSecurity`).
+ */
+
+export const ROW_VERBS: readonly RowVerb[] = ['select', 'insert', 'update', 'delete']
+
+/** A table opened to an owner besides its own, with its reason. */
+export interface RowOpening {
+  readonly to: string
+  readonly verbs: readonly RowVerb[]
+  readonly why: string
+}
+
+/** A table under row-level security: its name in the database, its owner and whom else it is opened to. */
+export interface RowTable {
+  readonly table: string
+  readonly owner: string
+  readonly opened: readonly RowOpening[]
+  /** Open to every owner, for this reason (`unguarded` in a part's `feature.ts`): its owner's services guard it. */
+  readonly unguarded?: string
+}
+
+/** The kernel's own tables: written and read as the kernel only (its functions rescope to it). */
+export const KERNEL_TABLES: readonly RowTable[] = [moduleSwitches, idempotencyKeys, providerSettings, queueOutbox, dataMigrationsTable, upgradeHistory]
+  .map(table => ({ table: getTableName(table), owner: KERNEL_OWNER, opened: [] }))
+
+let coreTables: readonly RowTable[] | undefined
+
+/** Core's tables with their owners and openings, registered once at start (`exports/register-modules.ts`). */
+export function registerCoreTables(tables: readonly RowTable[]): void {
+  coreTables = tables
+}
+
+/** What `registerCoreTables` was given; throws before it was, so nothing runs with core's tables unguarded. */
+export function registeredCoreTables(): readonly RowTable[] {
+  if (!coreTables) throw new Error('Row-level security: core\'s tables are not registered (exports/register-modules.ts)')
+  return coreTables
+}
+
+/** The schemas the step guards: SHADE's tables, and drizzle's migration history (read by all, written by the owner). */
+const TABLE_SCHEMA = 'public'
+const HISTORY_SCHEMA = 'drizzle'
+
+const ident = (name: string): string => `"${name.replaceAll('"', '""')}"`
+
+/** Each verb's owners: the table's own and every opening that names the verb. */
+export function ownersByVerb(table: RowTable): Record<RowVerb, string[]> {
+  const owners = Object.fromEntries(ROW_VERBS.map(verb => [verb, [table.owner]])) as Record<RowVerb, string[]>
+  for (const opening of table.opened) {
+    for (const verb of opening.verbs) if (!owners[verb].includes(opening.to)) owners[verb].push(opening.to)
+  }
+  return owners
+}
+
+/**
+ * The statements that put `table`'s policies in place, one per verb: `shade_select` (`using`), `shade_insert` (`with
+ * check`), `shade_update` (both) and `shade_delete` (`using`), each passing a statement whose owner is one of the
+ * verb's owners in the one tenant. The policies the table had are dropped first (`existing`).
+ */
+export function tablePolicySql(table: RowTable, existing: readonly string[] = []): string[] {
+  const name = `${ident(TABLE_SCHEMA)}.${ident(table.table)}`
+  if (table.unguarded !== undefined) {
+    return [
+      `alter table ${name} enable row level security`,
+      ...existing.map(policy => `drop policy ${ident(policy)} on ${name}`),
+      `create policy shade_unguarded on ${name} for all using (true) with check (true)`
+    ]
+  }
+  const owners = ownersByVerb(table)
+  return [
+    `alter table ${name} enable row level security`,
+    ...existing.map(policy => `drop policy ${ident(policy)} on ${name}`),
+    `create policy shade_select on ${name} for select using (${scopeCheckSql(owners.select)})`,
+    `create policy shade_insert on ${name} for insert with check (${scopeCheckSql(owners.insert)})`,
+    `create policy shade_update on ${name} for update using (${scopeCheckSql(owners.update)}) with check (${scopeCheckSql(owners.update)})`,
+    `create policy shade_delete on ${name} for delete using (${scopeCheckSql(owners.delete)})`
+  ]
+}
+
+/** Every declaration as the step reads it, checked: one owner per table, openings only to another owner. */
+function checked(tables: readonly RowTable[]): Map<string, RowTable> {
+  const byName = new Map<string, RowTable>()
+  for (const table of tables) {
+    const before = byName.get(table.table)
+    if (before && before.owner !== table.owner) throw new Error(`Row-level security: table ${table.table} has two owners, ${before.owner} and ${table.owner}`)
+    if (table.unguarded !== undefined && !table.unguarded.trim()) throw new Error(`Row-level security: table ${table.table} is unguarded with no reason`)
+    if (table.unguarded !== undefined && table.opened.length) throw new Error(`Row-level security: table ${table.table} is unguarded and opened too`)
+    for (const opening of table.opened) {
+      if (opening.to === table.owner) throw new Error(`Row-level security: table ${table.table} is opened to its own owner ${table.owner}`)
+      if (!opening.why.trim()) throw new Error(`Row-level security: table ${table.table}'s opening to ${opening.to} gives no reason`)
+    }
+    byName.set(table.table, before ? { ...before, opened: [...before.opened, ...table.opened] } : table)
+  }
+  return byName
+}
+
+/**
+ * The row-security step, as the database's owner, in one transaction: every table of the schema gets row-level
+ * security, every table in `tables` its policies anew from the declarations, and drizzle's migration history a policy
+ * that lets the running role read it and write nothing. A table that is in the schema and not in `tables` (a plugin
+ * not loaded, a table made by hand) keeps whatever policies it had, or none: nothing for the running role. Idempotent.
+ */
+export async function applyRowSecurity(owner: Database, tables: readonly RowTable[]): Promise<void> {
+  const declared = checked(tables)
+  await owner.transaction(async (tx) => {
+    const present = await tx.execute<{ schema: string, table: string, policies: string[] | null }>(sql`
+      select n.nspname as schema, c.relname as table,
+        (select array_agg(p.polname order by p.polname) from pg_policy p where p.polrelid = c.oid) as policies
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p') and n.nspname in (${TABLE_SCHEMA}, ${HISTORY_SCHEMA})
+      order by n.nspname, c.relname`)
+    const statements: string[] = []
+    for (const row of present) {
+      const policies = row.policies ?? []
+      if (row.schema === HISTORY_SCHEMA) {
+        const name = `${ident(HISTORY_SCHEMA)}.${ident(row.table)}`
+        statements.push(`alter table ${name} enable row level security`, ...policies.map(policy => `drop policy ${ident(policy)} on ${name}`), `create policy shade_read on ${name} for select using (true)`)
+        continue
+      }
+      const table = declared.get(row.table)
+      if (table) statements.push(...tablePolicySql(table, policies))
+      else statements.push(`alter table ${ident(TABLE_SCHEMA)}.${ident(row.table)} enable row level security`)
+    }
+    await tx.execute(sql.raw(statements.join(';\n')))
+  })
+}
+
+/**
+ * The tables of `tables` (every table of the schema when not given) that exist without row-level security switched
+ * on, by name: the start refuses to run with any (`assertRowSecurity`) and the doctor reports them. A declared table
+ * that does not exist yet is not one.
+ */
+export async function rowSecurityProblems(db: DbOrTx, tables?: readonly string[]): Promise<string[]> {
+  if (tables && !tables.length) return []
+  const rows = await db.execute<{ table: string }>(sql`
+    select c.relname as table from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = ${TABLE_SCHEMA} and c.relkind in ('r', 'p') and not c.relrowsecurity
+      ${tables ? sql`and c.relname in ${[...tables]}` : sql``}
+    order by c.relname`)
+  return rows.map(row => row.table)
+}
+
+/** Throws when a table of `tables` has no row-level security: the start stops rather than run without it. */
+export async function assertRowSecurity(db: DbOrTx, tables: readonly string[]): Promise<void> {
+  const missing = await rowSecurityProblems(db, tables)
+  if (!missing.length) return
+  const shown = missing.slice(0, 5).join(', ') + (missing.length > 5 ? `, and ${missing.length - 5} more` : '')
+  throw new Error(`Row-level security is off on ${missing.length === 1 ? 'a table' : `${missing.length} tables`} (${shown}). `
+    + 'The owner switches it on after the migrations: run the console\'s migrate, or start the admin container with MIGRATE_ON_START.')
+}

@@ -54,7 +54,7 @@ describe('private files of plugins (decision 0013 point 17)', () => {
   })
   beforeEach(async () => {
     setPluginSwitch(['shop', 'other', 'quiet'], ['shop', 'other', 'quiet'])
-    for (const table of [tables.pluginFileData, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.pluginFileData, tables.auditLog]) await test.owner.delete(table)
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }

@@ -46,7 +46,7 @@ describe('search (decision 0008 point 12)', () => {
   const post = (title: string, extra: Record<string, unknown> = {}) =>
     createEntry(admin(), POSTS, { data: { title, slug: title.toLowerCase().replace(/\W+/g, '-'), ...extra } })
   const publish = async (id: string) => publishEntry(admin(), POSTS, id, {})
-  const documents = () => test.db.select().from(tables.searchDocuments)
+  const documents = () => test.owner.select().from(tables.searchDocuments)
   const titles = async (search: string) => (await listEntries(admin(), POSTS, { search, sort: undefined })).items.map(item => String(item.data.title))
 
   it('never finds an entry by a field the team member\'s role hides (decision 0010 point 18)', async () => {
@@ -135,7 +135,7 @@ describe('search (decision 0008 point 12)', () => {
 
   it('gives one word being typed newest first, and ranks anything else among the newest matches (point 12.6)', async () => {
     /** Index rows written as the indexer would, published in Dutch: `title` weighs most, `body` least. */
-    const indexed = (rows: { id: string, title: string, body: string, at: string }[]) => test.db.execute(sql`
+    const indexed = (rows: { id: string, title: string, body: string, at: string }[]) => test.owner.execute(sql`
       insert into search_documents (collection, entry_id, language, kind, title, parts, vector, fingerprint, entry_at)
       select ${POSTS}, r.id, 'nl', 'published', r.title, '[]'::jsonb,
         setweight(to_tsvector('dutch', r.title), 'A') || setweight(to_tsvector('dutch', r.body), 'D'), 'test', r.at::timestamptz
@@ -162,7 +162,7 @@ describe('search (decision 0008 point 12)', () => {
 
   it('shortens a prefix in the language of the search', async () => {
     const matches = async (language: string, text: string, query: string) => {
-      const [row] = await test.db.execute<{ found: boolean }>(sql`select to_tsvector(${language}::regconfig, ${text}) @@ ${queryOf(language === 'dutch' ? 'nl' : 'en', query)} as found`)
+      const [row] = await test.owner.execute<{ found: boolean }>(sql`select to_tsvector(${language}::regconfig, ${text}) @@ ${queryOf(language === 'dutch' ? 'nl' : 'en', query)} as found`)
       return row!.found
     }
     expect(await matches('english', 'They were running fast', 'ru')).toBe(true)
@@ -175,7 +175,7 @@ describe('search (decision 0008 point 12)', () => {
     const entry = await post('Café de Zon')
     await publish(entry.id)
     await indexEntry(admin(), POSTS, entry.id)
-    const [row] = await test.db.execute<{ found: string }>(sql`select search_normalize('Café') as found`)
+    const [row] = await test.owner.execute<{ found: string }>(sql`select search_normalize('Café') as found`)
     // The migration creates unaccent when it may; the test server (Postgres' own image) allows it.
     expect(row!.found).toBe('Cafe')
     expect((await searchPublished(reader(), { q: 'cafe' })).items.map(item => item.title)).toEqual(['Café de Zon'])
@@ -282,7 +282,7 @@ describe('search (decision 0008 point 12)', () => {
   it('gets each change of an entry as a delivery, and takes the entry out when it is deleted', async () => {
     const entry = await post('Te verwijderen')
     await publish(entry.id)
-    const queued = () => test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'events:search.index'))
+    const queued = () => test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'events:search.index'))
     // Create, publish: one delivery each, written with the change (decision 0014).
     expect(await queued()).toHaveLength(2)
     await indexEntry(admin(), POSTS, entry.id)
@@ -299,7 +299,7 @@ describe('search (decision 0008 point 12)', () => {
       await publish(entry.id)
       entries.push(entry)
     }
-    const waiting = () => test.db.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, 'search.rebuild'), eq(tables.queueOutbox.key, `rebuild:${POSTS}`)))
+    const waiting = () => test.owner.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, 'search.rebuild'), eq(tables.queueOutbox.key, `rebuild:${POSTS}`)))
     expect(await queueRebuilds(admin())).toContain(POSTS)
     expect(await waiting()).toHaveLength(1)
 
@@ -319,7 +319,7 @@ describe('search (decision 0008 point 12)', () => {
   it('builds a collection through the worker\'s jobs, a page at a time, each page queuing the next', async () => {
     const entries = []
     for (let index = 0; index <= REBUILD_PAGE; index++) entries.push(await post(`Bericht ${index}`))
-    await test.db.delete(tables.queueOutbox)
+    await test.owner.delete(tables.queueOutbox)
     expect(await queueRebuilds(admin())).toContain(POSTS)
     // The first page, then the rest: the next page replaces the page that ran, under the collection's key.
     expect(await runQueuedJobs(admin())).toEqual(['search.rebuild'])

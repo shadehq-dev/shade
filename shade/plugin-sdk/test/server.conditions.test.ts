@@ -34,7 +34,7 @@ describe('conditionsOf (decision 0010 point 8)', () => {
   })
 
   it('gives the member and, for a group condition, their groups; null when the grant reaches every row', async () => {
-    const [clerk] = await test.db.insert(tables.teamMembers).values({ email: 'cleo@example.test', name: 'Cleo', role: 'editor' }).returning()
+    const [clerk] = await test.owner.insert(tables.teamMembers).values({ email: 'cleo@example.test', name: 'Cleo', role: 'editor' }).returning()
     const north = await createTeamGroup(context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }), { name: 'North', members: [clerk!.id] })
     const ctx = context({ id: clerk!.id, role: 'editor', name: 'Cleo', customRole: 'clerk' })
 
@@ -50,7 +50,7 @@ describe('conditionsOf (decision 0010 point 8)', () => {
   })
 
   it('reads the member’s groups once a request, from the principal the request was made with', async () => {
-    const [clerk] = await test.db.insert(tables.teamMembers).values({ email: 'cleo@example.test', name: 'Cleo', role: 'editor' }).returning()
+    const [clerk] = await test.owner.insert(tables.teamMembers).values({ email: 'cleo@example.test', name: 'Cleo', role: 'editor' }).returning()
     const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
     const north = await createTeamGroup(admin(), { name: 'North', members: [clerk!.id] })
     const cleo = { id: clerk!.id, role: 'editor' as const, name: 'Cleo', customRole: 'clerk' }

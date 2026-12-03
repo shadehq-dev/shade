@@ -20,15 +20,15 @@ describe('an address named in stored JSON', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.events, tables.webhookDeliveries, tables.webhookEndpoints, tables.channelDeliveries, tables.channels, tables.pluginBackups, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.events, tables.webhookDeliveries, tables.webhookEndpoints, tables.channelDeliveries, tables.channels, tables.pluginBackups, tables.auditLog]) await test.owner.delete(table)
   })
 
   const ctx = () => testContext(test.db, { actor: testActor('admin', 'Admin') })
 
   /** The values (JSON) that name `email`, of a set stored as event data. */
   async function matching(email: string, values: unknown[]) {
-    await test.db.insert(tables.events).values(values.map((data, index) => ({ name: 'test.event', source: 'test', subjectType: 't', subjectId: String(index), data })))
-    const rows = await test.db.select({ data: tables.events.data }).from(tables.events).where(mentionsAddress(tables.events.data, email))
+    await test.owner.insert(tables.events).values(values.map((data, index) => ({ name: 'test.event', source: 'test', subjectType: 't', subjectId: String(index), data })))
+    const rows = await test.owner.select({ data: tables.events.data }).from(tables.events).where(mentionsAddress(tables.events.data, email))
     return rows.map(row => row.data)
   }
 
@@ -144,12 +144,12 @@ describe('an address named in stored JSON', () => {
   describe('the text scan before the walk', () => {
     /** Every stored value with the ids `mentionsAddress` and the walk alone find for `email`; values given as strings are JSON text, stored as Postgres reads it. */
     async function both(email: string, values: unknown[]) {
-      await test.db.delete(tables.events)
+      await test.owner.delete(tables.events)
       for (const [index, value] of values.entries()) {
         const data = typeof value === 'string' ? sql`${value}::jsonb` : sql`${JSON.stringify(value)}::jsonb`
-        await test.db.execute(sql`insert into events (name, source, subject_type, subject_id, data) values ('test.event', 'test', 't', ${String(index)}, ${data})`)
+        await test.owner.execute(sql`insert into events (name, source, subject_type, subject_id, data) values ('test.event', 'test', 't', ${String(index)}, ${data})`)
       }
-      const ids = async (where: SQL) => (await test.db.select({ id: tables.events.subjectId }).from(tables.events).where(where)).map(row => Number(row.id)).sort((a, b) => a - b)
+      const ids = async (where: SQL) => (await test.owner.select({ id: tables.events.subjectId }).from(tables.events).where(where)).map(row => Number(row.id)).sort((a, b) => a - b)
       return { scanned: await ids(mentionsAddress(tables.events.data, email)), walked: await ids(walkFor(tables.events.data, email)) }
     }
 
@@ -205,7 +205,7 @@ describe('an address named in stored JSON', () => {
   })
 
   it('exports and erases only the events that name the whole address', async () => {
-    await test.db.insert(tables.events).values([
+    await test.owner.insert(tables.events).values([
       { name: 'a', source: 'test', subjectType: 't', subjectId: '1', data: { to: 'Ann <ann@shop.nl>' } },
       { name: 'b', source: 'test', subjectType: 't', subjectId: '2', data: { to: 'joann@shop.nl' } },
       { name: 'c', source: 'test', subjectType: 't', subjectId: '3', data: { to: 'ann@shop.nl.example.org' } }
@@ -213,41 +213,41 @@ describe('an address named in stored JSON', () => {
     const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
     expect(found.kinds.find(kind => kind.key === 'events')!.records).toEqual([expect.objectContaining({ name: 'a' })])
     expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).deleted).toMatchObject({ events: 1 })
-    expect((await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name).sort()).toEqual(['b', 'c'])
+    expect((await test.owner.select({ name: tables.events.name }).from(tables.events)).map(row => row.name).sort()).toEqual(['b', 'c'])
   })
 
   it('exports and erases only the webhook deliveries that name the whole address', async () => {
-    const [endpoint] = await test.db.insert(tables.webhookEndpoints).values({ url: 'https://hooks.example.org/x', events: ['test.event'], secretSealed: 'x' }).returning()
-    await test.db.insert(tables.webhookDeliveries).values([
+    const [endpoint] = await test.owner.insert(tables.webhookEndpoints).values({ url: 'https://hooks.example.org/x', events: ['test.event'], secretSealed: 'x' }).returning()
+    await test.owner.insert(tables.webhookDeliveries).values([
       { endpointId: endpoint!.id, plugin: 'test', event: 'a', payload: { to: 'Ann <ann@shop.nl>' }, status: 'delivered' },
       { endpointId: endpoint!.id, plugin: 'test', event: 'b', payload: { to: 'joann@shop.nl' }, status: 'delivered' }
     ])
     const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
     expect(found.kinds.find(kind => kind.key === 'webhook-deliveries')!.records).toEqual([expect.objectContaining({ event: 'a' })])
     expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).deleted).toMatchObject({ 'webhook-deliveries': 1 })
-    expect((await test.db.select({ event: tables.webhookDeliveries.event }).from(tables.webhookDeliveries)).map(row => row.event)).toEqual(['b'])
+    expect((await test.owner.select({ event: tables.webhookDeliveries.event }).from(tables.webhookDeliveries)).map(row => row.event)).toEqual(['b'])
   })
 
   it('exports and erases only the channel deliveries that name the whole address', async () => {
-    const [channel] = await test.db.insert(tables.channels).values({ name: 'c', transport: 'webhook', target: { url: 'https://hooks.example.org/x' }, kinds: ['test'], secretSealed: 'x' }).returning()
-    await test.db.insert(tables.channelDeliveries).values([
+    const [channel] = await test.owner.insert(tables.channels).values({ name: 'c', transport: 'webhook', target: { url: 'https://hooks.example.org/x' }, kinds: ['test'], secretSealed: 'x' }).returning()
+    await test.owner.insert(tables.channelDeliveries).values([
       { channelId: channel!.id, plugin: 'test', kind: 'a', message: { text: 'Mail ann@shop.nl.' }, status: 'delivered' },
       { channelId: channel!.id, plugin: 'test', kind: 'b', message: { text: 'Mail ann@shop.nl.evil.org' }, status: 'delivered' }
     ])
     const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
     expect(found.kinds.find(kind => kind.key === 'channel-deliveries')!.records).toEqual([expect.objectContaining({ kind: 'a' })])
     expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).deleted).toMatchObject({ 'channel-deliveries': 1 })
-    expect((await test.db.select({ kind: tables.channelDeliveries.kind }).from(tables.channelDeliveries)).map(row => row.kind)).toEqual(['b'])
+    expect((await test.owner.select({ kind: tables.channelDeliveries.kind }).from(tables.channelDeliveries)).map(row => row.kind)).toEqual(['b'])
   })
 
   it('finds only the plugin backups that name the whole address, and keeps them', async () => {
-    await test.db.insert(tables.pluginBackups).values([
+    await test.owner.insert(tables.pluginBackups).values([
       { plugin: 'bookings', version: '1', rows: 1, data: { bookings: [{ email: 'Ann <ann@shop.nl>' }] } },
       { plugin: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'joann@shop.nl' }] } }
     ])
     const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
     expect(found.kinds.find(kind => kind.key === 'plugin-backups')!.records).toEqual([expect.objectContaining({ plugin: 'bookings' })])
     expect((await erasePersonalData(ctx(), { email: 'ann@shop.nl' })).kept).toEqual({ 'plugin-backups': 1 })
-    expect(await test.db.$count(tables.pluginBackups)).toBe(2)
+    expect(await test.owner.$count(tables.pluginBackups)).toBe(2)
   })
 })

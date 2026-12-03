@@ -34,7 +34,7 @@ describe('accounts', () => {
   })
   beforeEach(async () => {
     mails = []
-    await test.db.delete(tables.accounts)
+    await test.owner.delete(tables.accounts)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role) })
@@ -57,7 +57,7 @@ describe('accounts', () => {
   const resetTokenOf = (mail: AccountMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('reset')!
   /** Better Auth's own confirmation link, as a mail scanner or a stranger would try it. */
   const verifyLink = (token: string) => `/verify-email?token=${token}&callbackURL=${encodeURIComponent(`${SITE}/account`)}`
-  const verified = async (email: string) => (await test.db.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, email)))[0]?.emailVerified
+  const verified = async (email: string) => (await test.owner.select().from(tables.accountLogins).where(eq(tables.accountLogins.email, email)))[0]?.emailVerified
 
   it('signs up, confirms with the link and the password, then signs in; an unconfirmed account cannot', async () => {
     expect((await post('/sign-up/email', { name: 'Ann de Vries', email: 'Ann@Example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/en/account` })).ok).toBe(true)
@@ -82,8 +82,8 @@ describe('accounts', () => {
     const confirmed = await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
     const session = await (await get('/get-session', { cookie: cookiesOf(new Response(null, { headers: confirmed.headers })) })).json() as { user: { email: string, emailVerified: boolean } }
     expect(session.user).toMatchObject({ email: 'ann@example.org', emailVerified: true })
-    const [ann] = await test.db.select().from(tables.accounts).where(eq(tables.accounts.email, 'ann@example.org'))
-    const [entry] = await test.db.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'accounts.confirm'), eq(tables.auditLog.targetId, ann!.id)))
+    const [ann] = await test.owner.select().from(tables.accounts).where(eq(tables.accounts.email, 'ann@example.org'))
+    const [entry] = await test.owner.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'accounts.confirm'), eq(tables.auditLog.targetId, ann!.id)))
     expect(entry).toMatchObject({ summary: 'An account confirmed their address with the link and their password', via: 'api', actorId: null })
     expect(JSON.stringify(entry)).not.toContain('ann@example.org')
 
@@ -91,7 +91,7 @@ describe('accounts', () => {
     expect(signedIn.ok).toBe(true)
     expect(cookiesOf(signedIn)).toMatch(/^shade_account\.session_token=/)
     // Signing in proved the address: its contact is confirmed and linked to the account (decision 0002 point 24.3).
-    const [contact] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.email, 'ann@example.org'))
+    const [contact] = await test.owner.select().from(tables.contacts).where(eq(tables.contacts.email, 'ann@example.org'))
     expect(contact).toMatchObject({ accountId: ann!.id })
     expect(contact!.confirmedAt).not.toBeNull()
     // A spent link still only signs in with the password.
@@ -106,7 +106,7 @@ describe('accounts', () => {
       const refused = await post('/sign-up/email', { name: 'Bob', email: 'bob@example.org', password: 'een-lang-wachtwoord' })
       expect(refused.status).toBe(409)
       expect(await refused.json()).toMatchObject({ code: 'LIMIT_USERS', key: 'limits.errors.accounts' })
-      expect(await test.db.select({ email: tables.accounts.email }).from(tables.accounts)).toEqual([{ email: 'ann@example.org' }])
+      expect(await test.owner.select({ email: tables.accounts.email }).from(tables.accounts)).toEqual([{ email: 'ann@example.org' }])
     } finally {
       setLimits()
     }
@@ -125,7 +125,7 @@ describe('accounts', () => {
         await held
       })
       const signUps = ['ann', 'bob'].map(name => post('/sign-up/email', { name, email: `${name}@example.org`, password: 'een-lang-wachtwoord' }))
-      const waiting = async () => Number((await test.db.execute<{ count: string }>(sql`select count(*)::text as count from pg_locks
+      const waiting = async () => Number((await test.owner.execute<{ count: string }>(sql`select count(*)::text as count from pg_locks
         where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())`))[0]!.count)
       for (let tries = 0; await waiting() < 2; tries++) {
         if (tries > 200) throw new Error('The sign-ups never reached the lock')
@@ -136,7 +136,7 @@ describe('accounts', () => {
       const answers = await Promise.all(signUps)
       expect(answers.map(answer => answer.status).sort()).toEqual([200, 409])
       expect(await answers.find(answer => answer.status === 409)!.json()).toMatchObject({ key: 'limits.errors.accounts' })
-      expect(await test.db.$count(tables.accounts)).toBe(1)
+      expect(await test.owner.$count(tables.accounts)).toBe(1)
       // Only the one that stayed got a confirmation email.
       expect(mails.map(mail => mail.kind)).toEqual(['verify'])
     } finally {
@@ -157,7 +157,7 @@ describe('accounts', () => {
     const reached = await (await auth()).api.verifyEmail({ query: { token }, request: new Request(`${API}/api/v1/account/auth${verifyLink(token)}`), asResponse: true })
     expect(reached.status).toBe(403)
     expect(await verified('ann@example.org')).toBe(false)
-    expect(await test.db.$count(tables.accountSessions)).toBe(0)
+    expect(await test.owner.$count(tables.accountSessions)).toBe(0)
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
   })
 
@@ -174,12 +174,12 @@ describe('accounts', () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     const first = tokenOf(mails[0]!)
     // The account is gone, and one is made again with the same address and even the same password.
-    await test.db.delete(tables.accounts)
+    await test.owner.delete(tables.accounts)
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     // The first account's link is no longer a link for this address: refused as one, not as a wrong password.
     await expect(confirm(first, 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await verified('ann@example.org')).toBe(false)
-    expect(await test.db.$count(tables.accountSessions)).toBe(0)
+    expect(await test.owner.$count(tables.accountSessions)).toBe(0)
     // The new account's own link confirms it.
     expect(tokenOf(mails[1]!)).not.toBe(first)
     expect((await confirm(tokenOf(mails[1]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])
@@ -192,18 +192,18 @@ describe('accounts', () => {
     const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
 
     // What a plugin keeps for her (kv's forAccount) goes with her account.
-    const [ann] = await test.db.select().from(tables.accounts)
-    await test.db.insert(tables.pluginKvData).values([{ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] }, { plugin: 'shop', key: 'stock', value: 3 }])
+    const [ann] = await test.owner.select().from(tables.accounts)
+    await test.owner.insert(tables.pluginKvData).values([{ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] }, { plugin: 'shop', key: 'stock', value: 3 }])
     // A session signed in two hours ago is not fresh: deleting needs the password then.
-    await test.db.update(tables.accountSessions).set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+    await test.owner.update(tables.accountSessions).set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
     expect((await post('/delete-user', {}, { cookie })).ok).toBe(false)
-    expect(await test.db.$count(tables.accounts)).toBe(1)
+    expect(await test.owner.$count(tables.accounts)).toBe(1)
     expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
-    expect(await test.db.$count(tables.accounts)).toBe(0)
-    expect((await test.db.select().from(tables.pluginKvData)).map(row => row.key)).toEqual(['stock'])
-    await test.db.delete(tables.pluginKvData)
+    expect(await test.owner.$count(tables.accounts)).toBe(0)
+    expect((await test.owner.select().from(tables.pluginKvData)).map(row => row.key)).toEqual(['stock'])
+    await test.owner.delete(tables.pluginKvData)
 
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.delete'))
+    const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.delete'))
     expect(entry).toMatchObject({ summary: 'An account deleted their own account', via: 'api', actorId: null })
     expect(JSON.stringify(entry)).not.toContain('ann@example.org')
   })
@@ -217,21 +217,21 @@ describe('accounts', () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
     const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
-    const [ann] = await test.db.select().from(tables.accounts)
-    await test.db.insert(tables.pluginKvData).values({ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] })
+    const [ann] = await test.owner.select().from(tables.accounts)
+    await test.owner.insert(tables.pluginKvData).values({ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] })
     // The erase fails: the account stays, so asking again (or an admin's erase by address) still finds it all.
     expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(false)
-    expect(await test.db.$count(tables.accounts)).toBe(1)
+    expect(await test.owner.$count(tables.accounts)).toBe(1)
     failing = false
     // Nothing else went either: she is still signed in, and asks again.
     expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
-    expect(await test.db.$count(tables.accounts)).toBe(0)
-    expect(await test.db.$count(tables.pluginKvData)).toBe(0)
+    expect(await test.owner.$count(tables.accounts)).toBe(0)
+    expect(await test.owner.$count(tables.pluginKvData)).toBe(0)
   })
 
   it('resets a forgotten password by email', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
-    await test.db.update(tables.accountLogins).set({ emailVerified: true })
+    await test.owner.update(tables.accountLogins).set({ emailVerified: true })
     expect((await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })).ok).toBe(true)
     const reset = mails.find(mail => mail.kind === 'reset')!
     // The link is the site's account page with the token in the fragment only: a browser never sends a fragment, so
@@ -287,8 +287,8 @@ describe('accounts', () => {
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).ok).toBe(false)
     // The old confirmation link no longer helps the stranger either.
     await expect(confirm(token, 'het-wachtwoord-van-een-ander')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-    const [ann] = await test.db.select().from(tables.accounts).where(eq(tables.accounts.email, 'ann@example.org'))
-    const audit = await test.db.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'accounts.confirm'), eq(tables.auditLog.targetId, ann!.id)))
+    const [ann] = await test.owner.select().from(tables.accounts).where(eq(tables.accounts.email, 'ann@example.org'))
+    const audit = await test.owner.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'accounts.confirm'), eq(tables.auditLog.targetId, ann!.id)))
     expect(audit).toMatchObject([{ summary: 'An account confirmed their address by choosing a new password', via: 'api', actorId: null }])
   })
 
@@ -303,14 +303,14 @@ describe('accounts', () => {
     const sessionOf = async (cookie: string) => await (await get('/get-session', { cookie })).json() as unknown
     expect(await sessionOf(first)).toBeNull()
     expect(await sessionOf(second)).toBeNull()
-    expect(await test.db.$count(tables.accountSessions)).toBe(0)
+    expect(await test.owner.$count(tables.accountSessions)).toBe(0)
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(false)
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-nieuw-wachtwoord' })).ok).toBe(true)
   })
 
   it('keeps accounts out of the admin: an editor session is not an account session, and the other way round', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
-    await test.db.update(tables.accountLogins).set({ emailVerified: true })
+    await test.owner.update(tables.accountLogins).set({ emailVerified: true })
     const visitor = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
     const editors = teamBetterAuth({ db: test.db, secret: SECRET, baseURL: API })
     expect(await editors.api.getSession({ headers: new Headers({ cookie: visitor }) })).toBeNull()
@@ -355,7 +355,7 @@ describe('accounts', () => {
       await held
     })
     await isLocked
-    const waiting = async () => Number((await test.db.execute<{ count: string }>(sql`select count(*)::text as count from pg_locks
+    const waiting = async () => Number((await test.owner.execute<{ count: string }>(sql`select count(*)::text as count from pg_locks
       join pg_stat_activity on pg_stat_activity.pid = pg_locks.pid where not granted and datname = current_database()`))[0]!.count)
     const until = async (done: () => Promise<boolean>) => {
       for (let tries = 0; !await done(); tries++) {
@@ -406,14 +406,14 @@ describe('accounts', () => {
     expect((await listAccounts(ctx(), {})).items[0]!.emailVerified).toBe(false)
 
     // Signed in on a shared computer: end every session.
-    await test.db.update(tables.accountLogins).set({ emailVerified: true })
+    await test.owner.update(tables.accountLogins).set({ emailVerified: true })
     await expect(resendAccountConfirmation(ctx(), ann.id, async () => {})).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(true)
     expect((await listAccounts(ctx(), {})).items[0]!.sessions).toBe(1)
     expect(await signOutAccount(ctx(), ann.id)).toEqual({ ended: 1 })
     expect((await listAccounts(ctx(), {})).items[0]!.sessions).toBe(0)
 
-    const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, ann.id))
+    const audit = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, ann.id))
     expect(audit.map(entry => entry.action).sort()).toEqual(['accounts.confirmation', 'accounts.password-link', 'accounts.sign-out', 'accounts.update'])
     expect(audit.find(entry => entry.action === 'accounts.password-link')).toMatchObject({ summary: 'Sent an account a link to choose a password', via: 'admin' })
     expect(JSON.stringify(audit)).not.toContain('ann@example.org')
@@ -452,8 +452,8 @@ describe('account emails', () => {
   it('sends the wording an admin edited in the language of the page, else the default (decision 0013 point 23)', async () => {
     sent = []
     await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
-    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } })
-    await test.db.insert(tables.emailTemplates).values([
+    await test.owner.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } })
+    await test.owner.insert(tables.emailTemplates).values([
       { template: 'accounts.confirm', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Hoi {name}, bevestig: {link}' },
       { template: 'accounts.account-exists', language: 'nl', subject: 'Al een account', body: 'Kies een wachtwoord: {link}' },
       { template: 'accounts.password-reset', language: 'en', subject: 'Reset for {name}', body: 'Choose one: {link}' }

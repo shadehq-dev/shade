@@ -11,7 +11,7 @@ describe('visitor routes', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     redis = testRedis()
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     await redis.close()
@@ -40,7 +40,7 @@ describe('visitor routes', () => {
     expect(refused.headers.get('retry-after')).toBeTruthy()
     // The burst is in the audit log once, without the address, however long it goes on.
     await signIn(one, '203.0.113.7')
-    const entries = await test.db.select().from(tables.auditLog)
+    const entries = await test.owner.select().from(tables.auditLog)
     expect(entries).toMatchObject([{ action: 'protection.rate-limited', targetId: 'account.auth.sign-in', via: 'api', actorId: null }])
     expect(JSON.stringify(entries)).not.toContain('203.0.113.7')
     // Another visitor is not affected.
@@ -54,7 +54,7 @@ describe('visitor routes', () => {
   })
 
   it('lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0016)', async () => {
-    await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
+    await test.owner.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
     const preflight = (origin: string) => app().request('/api/v1/account/links/peek', {
       method: 'OPTIONS',
       headers: { 'origin': origin, 'access-control-request-method': 'POST', 'x-forwarded-for': '203.0.113.20' }
@@ -65,7 +65,7 @@ describe('visitor routes', () => {
   })
 
   it('sends the accounts\' cookies to the Site URL\'s origin only, never another frontend (decision 0009 point 3; security review S6)', async () => {
-    await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
+    await test.owner.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
     const preflight = (origin: string, path: string) => app().request(path, {
       method: 'OPTIONS',
       headers: { 'origin': origin, 'access-control-request-method': 'GET', 'x-forwarded-for': '203.0.113.21' }

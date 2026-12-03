@@ -24,7 +24,7 @@ describe('system status (decision 0018 point 11.8)', () => {
   let coordination = memoryCoordination()
   beforeEach(async () => {
     coordination = memoryCoordination()
-    for (const table of [tables.queueOutbox, tables.backupRuns, tables.emailLog]) await test.db.delete(table)
+    for (const table of [tables.queueOutbox, tables.backupRuns, tables.emailLog]) await test.owner.delete(table)
   })
   afterEach(() => setLimits())
 
@@ -42,7 +42,7 @@ describe('system status (decision 0018 point 11.8)', () => {
   })
 
   it('counts waiting jobs per queue, their oldest, and the jobs that gave up in the last 7 days', async () => {
-    await test.db.insert(tables.queueOutbox).values([
+    await test.owner.insert(tables.queueOutbox).values([
       { queue: 'probe.jobs', payload: {}, runAt: ago(10 * 60_000) },
       { queue: 'probe.jobs', payload: {}, runAt: ago(60_000) },
       // Not due yet: it is not waiting.
@@ -90,21 +90,21 @@ describe('system status (decision 0018 point 11.8)', () => {
     const keptSecrets = { generated: ['APP_SECRET', 'SHADE_BACKUP_KEY'], fingerprint: 'f'.repeat(64) }
     expect((await getSystemStatus(context(), { here: false, backups: false, keptSecrets }, now)).backups.keptCopy).toEqual({ generated: keptSecrets.generated, known: true, confirmed: false, confirmedAt: null })
     expect((await getSystemStatus(context(), { here: false, backups: true }, now)).backups).toMatchObject({ enabled: true, last: null, stale: true })
-    await test.db.insert(tables.backupRuns).values([
+    await test.owner.insert(tables.backupRuns).values([
       { kind: 'backup', outcome: 'ok', backupId: 'backup-a', bytes: 2048, startedAt: ago(30 * HOUR), finishedAt: ago(30 * HOUR) },
       { kind: 'backup', outcome: 'failed', error: 'Bucket refused', startedAt: ago(6 * HOUR), finishedAt: ago(6 * HOUR) }
     ])
     let status = await getSystemStatus(context(), { here: false, backups: true }, now)
     expect(status.backups).toMatchObject({ enabled: true, lastGoodAt: ago(30 * HOUR).toISOString(), stale: true })
     expect(status.backups.last).toMatchObject({ outcome: 'failed', error: 'Bucket refused', at: ago(6 * HOUR).toISOString() })
-    await test.db.insert(tables.backupRuns).values({ kind: 'backup', outcome: 'ok', backupId: 'backup-b', bytes: 4096, startedAt: ago(HOUR), finishedAt: ago(HOUR) })
+    await test.owner.insert(tables.backupRuns).values({ kind: 'backup', outcome: 'ok', backupId: 'backup-b', bytes: 4096, startedAt: ago(HOUR), finishedAt: ago(HOUR) })
     status = await getSystemStatus(context(), { here: false, backups: true }, now)
     expect(status.backups).toMatchObject({ lastGoodAt: ago(HOUR).toISOString(), stale: false, last: { outcome: 'ok', bytes: 4096 } })
   })
 
   it('counts the emails sent and bounced since midnight in the site\'s time zone, bulk mail too', async () => {
     const entry = (status: string, createdAt: Date, kind = 'transactional') => ({ to: ['ann@example.org'], subject: 'Hello', source: 'test', status, kind, createdAt })
-    await test.db.insert(tables.emailLog).values([
+    await test.owner.insert(tables.emailLog).values([
       entry('sent', ago(HOUR)),
       entry('sent', ago(2 * HOUR), 'bulk'),
       entry('retrying', ago(HOUR)),

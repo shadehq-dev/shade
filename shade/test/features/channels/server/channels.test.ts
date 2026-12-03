@@ -75,7 +75,7 @@ describe('channels (decision 0013)', () => {
     answer = 200
     useBreakers(null)
     setPluginSwitch(['desk', 'quiet'], ['desk', 'quiet'])
-    for (const table of [tables.channels, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.db.delete(table)
+    for (const table of [tables.channels, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.owner.delete(table)
   })
 
   const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
@@ -126,14 +126,14 @@ describe('channels (decision 0013)', () => {
     for (const secret of ['secret-part', 'syt_bot_token', hook.secret!]) expect(shown).not.toContain(secret)
     // A change without the token keeps it; the kind of chat stays.
     await updateChannel(ctx(), matrix.channel.id, { transport: 'matrix', name: 'Ops desk', server: 'https://matrix.example', room: '!ops:matrix.example', kinds: ['desk.ticket', 'desk.closed'] })
-    const [row] = await test.db.select().from(tables.channels).where(eq(tables.channels.id, matrix.channel.id))
+    const [row] = await test.owner.select().from(tables.channels).where(eq(tables.channels.id, matrix.channel.id))
     expect(vault.open(row!.secretSealed)).toBe('syt_bot_token')
     await expect(updateChannel(ctx(), matrix.channel.id, { transport: 'slack', name: 'Ops', url: SLACK, kinds: ['desk.ticket'] })).rejects.toMatchObject({ code: 'VALIDATION' })
     // A form loaded before someone else's change is refused.
     await expect(updateChannel(ctx(), slack.channel.id, { transport: 'slack', name: 'Steun', kinds: ['desk.ticket'], baseUpdatedAt: '2020-01-01T00:00:00.000Z' })).rejects.toMatchObject({ code: 'CONFLICT' })
     await deleteChannel(ctx(), hook.channel.id)
     expect((await listChannels(ctx())).map(channel => channel.name)).toEqual(['Support', 'Ops desk'])
-    expect((await test.db.select().from(tables.auditLog)).map(entry => entry.action).sort()).toEqual(['channels.create', 'channels.create', 'channels.create', 'channels.delete', 'channels.update'])
+    expect((await test.owner.select().from(tables.auditLog)).map(entry => entry.action).sort()).toEqual(['channels.create', 'channels.create', 'channels.create', 'channels.delete', 'channels.update'])
   })
 
   it('sends a plugin\'s message with its change to each channel that takes it, drawn for its chat and escaped', async () => {
@@ -154,7 +154,7 @@ describe('channels (decision 0013)', () => {
       await sendChannelMessage(txCtx, 'ticket', TICKET)
       throw new Error('rolled back')
     })).rejects.toThrow('rolled back')
-    expect(await test.db.select().from(tables.channelDeliveries)).toEqual([])
+    expect(await test.owner.select().from(tables.channelDeliveries)).toEqual([])
 
     expect(await send('ticket', TICKET)).toEqual({ channels: 4 })
     expect(received.map(request => `${request.method} ${new URL(request.url).host}`).sort()).toEqual(['POST crm.example', 'POST discord.example', 'POST hooks.slack.example', 'PUT matrix.example'])
@@ -183,7 +183,7 @@ describe('channels (decision 0013)', () => {
 
     const webhook = to('crm.example')
     expect(JSON.parse(webhook.body)).toMatchObject({ type: 'desk.ticket', data: TICKET })
-    const [hookRow] = await test.db.select().from(tables.channels).where(eq(tables.channels.id, hook.channel.id))
+    const [hookRow] = await test.owner.select().from(tables.channels).where(eq(tables.channels.id, hook.channel.id))
     const secret = vault.open(hookRow!.secretSealed)
     expect(webhook.headers['webhook-signature']).toBe(signWebhook(secret, webhook.headers['webhook-id']!, Number(webhook.headers['webhook-timestamp']), webhook.body))
 
@@ -209,7 +209,7 @@ describe('channels (decision 0013)', () => {
     }
     let [delivery] = (await listChannelDeliveries(ctx(), channel.id)).items
     expect(delivery).toMatchObject({ status: 'failed', attempts: CHANNEL_RETRIES + 1, responseStatus: 503 })
-    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ plugin: 'desk', scope: 'channels.deliver' }])
+    expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ plugin: 'desk', scope: 'channels.deliver' }])
     answer = 200
     await resendChannelDelivery(ctx(), channel.id, delivery!.id)
     await runQueuedJobs(ctx())
@@ -225,7 +225,7 @@ describe('channels (decision 0013)', () => {
     expect(received).toHaveLength(1)
     expect(received[0]!.body).toContain('A test message from SHADE')
     expect(received[0]!.body).toContain('https://admin.example/channels')
-    expect((await test.db.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(expect.arrayContaining(['channels.resend', 'channels.test']))
+    expect((await test.owner.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(expect.arrayContaining(['channels.resend', 'channels.test']))
   })
 
   it('never sends into the server\'s own network', async () => {
@@ -245,6 +245,6 @@ describe('channels (decision 0013)', () => {
     await erasePersonalData(ctx(), { email: 'ann@example.org' })
     expect((await listChannelDeliveries(ctx(), channel.id)).items.map(item => item.title)).toEqual(['Another ticket'])
     await deleteChannel(ctx(), channel.id)
-    expect(await test.db.select().from(tables.channelDeliveries)).toEqual([])
+    expect(await test.owner.select().from(tables.channelDeliveries)).toEqual([])
   })
 })

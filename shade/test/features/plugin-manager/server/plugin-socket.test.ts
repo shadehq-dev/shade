@@ -69,7 +69,7 @@ describe('pluginSocket (decision 0014 point 13.6)', () => {
   })
   beforeEach(async () => {
     useOutboundCounters(null)
-    await test.db.delete(tables.pluginRefusals)
+    await test.owner.delete(tables.pluginRefusals)
     remote = undefined
     peerCloses = []
     sent = []
@@ -78,7 +78,7 @@ describe('pluginSocket (decision 0014 point 13.6)', () => {
 
   const own = (plugin = 'gateway-bot'): ServiceContext => asPlugin(testContext(test.db), plugin)
   const refusals = async (plugin = 'gateway-bot') =>
-    (await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, plugin)))[0]?.count ?? 0
+    (await test.owner.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, plugin)))[0]?.count ?? 0
   const process = (plugin = 'gateway-bot') => withProcessConnections(own(plugin), {
     timings: FAST,
     webSocket: async (request, on): Promise<WebSocketPeer> => {

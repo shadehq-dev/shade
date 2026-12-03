@@ -56,7 +56,7 @@ describe('adding a passkey', () => {
     const other = await signInAs('ann@example.com')
     await expect(assertPasskeyAdditionAllowed({ db: test.db }, auth, other)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Five minutes later it is gone.
-    await test.db.update(tables.teamLinks).set({ expiresAt: new Date(Date.now() - 1000) })
+    await test.owner.update(tables.teamLinks).set({ expiresAt: new Date(Date.now() - 1000) })
     await expect(assertPasskeyAdditionAllowed({ db: test.db }, auth, cookie)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 

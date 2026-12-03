@@ -27,7 +27,7 @@ describe('codes and signed links (decision 0002 point 21.8)', () => {
   })
   beforeEach(async () => {
     vault = createVault(OLD_SECRET, 'shade:plugin-settings')
-    for (const table of [tables.codes, tables.contacts, tables.providerSettings]) await test.db.delete(table)
+    for (const table of [tables.codes, tables.contacts, tables.providerSettings]) await test.owner.delete(table)
   })
 
   const base = (): ServiceContext => testContext(test.db, { vault, actor: testActor('admin', 'System') })
@@ -37,7 +37,7 @@ describe('codes and signed links (decision 0002 point 21.8)', () => {
   it('keeps only a keyed hash, and opens its subject for its own owner and purpose only', async () => {
     const token = await issueToken(plugin(), { purpose: 'appointment-cancel', subject: 'a1', expiresInMs: HOUR })
     expect(token).toMatch(/^[\w-]{43}$/)
-    const [row] = await test.db.select().from(tables.codes)
+    const [row] = await test.owner.select().from(tables.codes)
     expect(row).toMatchObject({ owner: 'bookings', purpose: 'appointment-cancel', subject: 'a1', uses: 0, maxUses: 1 })
     expect(JSON.stringify(row)).not.toContain(token)
     // Not a plain hash: a database dump alone can't be used to check guesses.
@@ -72,7 +72,7 @@ describe('codes and signed links (decision 0002 point 21.8)', () => {
     const token = await issueToken(plugin(), { purpose: 'ticket', subject: 't1', expiresInMs: HOUR, maxUses: 3 })
     const results = await Promise.all(Array.from({ length: 10 }, () => redeemToken(plugin(), { purpose: 'ticket', secret: token })))
     expect(results.filter(Boolean)).toHaveLength(3)
-    const [row] = await test.db.select().from(tables.codes)
+    const [row] = await test.owner.select().from(tables.codes)
     expect(row!.uses).toBe(3)
   })
 
@@ -80,13 +80,13 @@ describe('codes and signed links (decision 0002 point 21.8)', () => {
     const contactId = await findOrAddContact(base(), { email: 'ann@example.org' })
     const token = await issueToken(plugin(), { purpose: 'appointment-confirm', subject: 'a1', expiresInMs: HOUR, contactId })
     await peekToken(plugin(), { purpose: 'appointment-confirm', secret: token })
-    const contact = async () => (await test.db.select().from(tables.contacts).where(eq(tables.contacts.id, contactId)))[0]!
+    const contact = async () => (await test.owner.select().from(tables.contacts).where(eq(tables.contacts.id, contactId)))[0]!
     expect((await contact()).confirmedAt).toBeNull()
     await redeemToken(plugin(), { purpose: 'appointment-confirm', secret: token })
     expect((await contact()).confirmedAt).toBeInstanceOf(Date)
     // The codes go with the contact.
-    await test.db.delete(tables.contacts)
-    expect(await test.db.select().from(tables.codes)).toEqual([])
+    await test.owner.delete(tables.contacts)
+    expect(await test.owner.select().from(tables.codes)).toEqual([])
   })
 
   it('issues typed codes in the readable alphabet and reads back what a person types', async () => {
@@ -177,6 +177,6 @@ describe('codes and signed links (decision 0002 point 21.8)', () => {
     await issueToken(plugin(), { purpose: 'x', subject: 'fresh', expiresInMs: HOUR }, now)
     const target = retentionTargets().find(entry => entry.key === 'codes')!
     expect(await target.purge!(test.db, new Date(now.getTime() - HOUR), now)).toBe(2)
-    expect((await test.db.select().from(tables.codes)).map(row => row.subject)).toEqual(['fresh'])
+    expect((await test.owner.select().from(tables.codes)).map(row => row.subject)).toEqual(['fresh'])
   })
 })

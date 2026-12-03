@@ -18,7 +18,7 @@ describe('the admin theme', () => {
   })
 
   const member = async (role: 'admin' | 'editor'): Promise<ServiceContext> => {
-    const [row] = await test.db.insert(tables.teamMembers).values({ email: `${role}@example.com`, name: role, role }).returning()
+    const [row] = await test.owner.insert(tables.teamMembers).values({ email: `${role}@example.com`, name: role, role }).returning()
     return testContext(test.db, { actor: { ...testActor(role, role), id: row!.id } })
   }
   const expectCode = (promise: Promise<unknown>, code: string) => expect(promise).rejects.toMatchObject({ code })

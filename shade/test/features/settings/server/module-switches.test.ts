@@ -40,7 +40,7 @@ describe('switching switchable modules', () => {
     actor: testActor(role, role),
     messages
   })
-  const auditOf = () => test.db.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })
+  const auditOf = () => test.owner.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })
     .from(tables.auditLog).where(eq(tables.auditLog.targetType, 'module'))
 
   it('lists the eight switchable modules, all on at first', async () => {
@@ -58,7 +58,7 @@ describe('switching switchable modules', () => {
     expect(offModules()).toEqual(['webhooks'])
     expect(published).toEqual([['modules', { kind: 'disabled' }]])
     expect(await listOffModules(ctx)).toEqual(['webhooks'])
-    expect(await test.db.select().from(tables.moduleSwitches)).toMatchObject([{ name: 'webhooks', enabled: false }])
+    expect(await test.owner.select().from(tables.moduleSwitches)).toMatchObject([{ name: 'webhooks', enabled: false }])
 
     await setModule(ctx, 'webhooks', { enabled: true })
     expect(isModuleOn('webhooks')).toBe(true)
@@ -91,7 +91,7 @@ describe('switching switchable modules', () => {
     await expect(setModule(context(), 'kernel', { enabled: false })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(setModule(context(), 'nothing', { enabled: false })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(setModule(context(), 'webhooks', { enabled: 'no' } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
-    expect(await test.db.select().from(tables.moduleSwitches)).toEqual([])
+    expect(await test.owner.select().from(tables.moduleSwitches)).toEqual([])
     expect(published).toEqual([])
   })
 
@@ -115,7 +115,7 @@ describe('switching switchable modules', () => {
       const resumed = await resumeModule(context(), 'webhooks')
       expect(resumed.find(each => each.name === 'webhooks')).toMatchObject({ state: 'on', pausedAt: null, pausedReason: [] })
       expect(moduleState('webhooks')).toBe('on')
-      const [row] = await test.db.select().from(tables.moduleSwitches)
+      const [row] = await test.owner.select().from(tables.moduleSwitches)
       expect(row).toMatchObject({ name: 'webhooks', pausedAt: null, pausedReason: null })
       expect(row!.resumedAt!.getTime()).toBeGreaterThanOrEqual(before - 1000)
       expect(published.at(-1)).toEqual(['modules', { kind: 'resumed' }])
@@ -141,7 +141,7 @@ describe('switching switchable modules', () => {
       await setModule(context(), 'webhooks', { enabled: true })
       expect(moduleState('webhooks')).toBe('on')
       // On again starts fresh: the fault boundary counts from now on, as after a resume.
-      expect(await test.db.select().from(tables.moduleSwitches)).toMatchObject([{ pausedAt: null, pausedReason: null, resumedAt: expect.any(Date) }])
+      expect(await test.owner.select().from(tables.moduleSwitches)).toMatchObject([{ pausedAt: null, pausedReason: null, resumedAt: expect.any(Date) }])
     })
   })
 })

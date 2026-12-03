@@ -37,7 +37,7 @@ describe('roles per organisation (decision 0009)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.organisations, tables.accounts, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.organisations, tables.accounts, tables.auditLog]) await test.owner.delete(table)
   })
 
   const ctx = (): ServiceContext => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
@@ -54,8 +54,8 @@ describe('roles per organisation (decision 0009)', () => {
   }
   /** An organisation with these members, in this order. */
   async function organisation(name: string, members: [{ id: AccountId }, 'owner' | 'manager' | 'member'][]) {
-    const [row] = await test.db.insert(tables.organisations).values({ name }).returning()
-    for (const [who, rank] of members) await test.db.insert(tables.organisationMembers).values({ organisationId: row!.id, accountId: who.id, rank })
+    const [row] = await test.owner.insert(tables.organisations).values({ name }).returning()
+    for (const [who, rank] of members) await test.owner.insert(tables.organisationMembers).values({ organisationId: row!.id, accountId: who.id, rank })
     return row!.id
   }
   /** What an account route of the probe hands its handler: the account with its roles, read now. */
@@ -80,7 +80,7 @@ describe('roles per organisation (decision 0009)', () => {
       { accountId: member.id, roles: ['organisation-probe:client'] },
       { accountId: manager.id, roles: ['organisation-probe:editor'] }
     ]))
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.roles'))
+    const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.roles'))
     expect(entry).toMatchObject({ targetType: 'account' })
 
     // Whom the plugin tells: who holds its role in that organisation, confirmed, while a member.
@@ -98,13 +98,13 @@ describe('roles per organisation (decision 0009)', () => {
     const [owner, client] = [await account('o@example.org'), await account('c@example.org')]
     const acme = await organisation('Acme', [[owner, 'owner'], [client, 'member']])
     const other = await organisation('Other', [[owner, 'owner']])
-    await test.db.insert(organisationProbeDocuments).values([{ organisationId: acme, title: 'Acme invoice' }, { organisationId: other, title: 'Other invoice' }])
+    await test.owner.insert(organisationProbeDocuments).values([{ organisationId: acme, title: 'Acme invoice' }, { organisationId: other, title: 'Other invoice' }])
     await changeOrganisationRole(site(), owner.id, acme, { account: client.id, role: 'organisation-probe:client' })
 
     expect((await listDocuments(site(), await asRoute(client))).map(document => document.title)).toEqual(['Acme invoice'])
     // A client reads, but does not write.
     await expect(addDocument(site(), await asRoute(client), { organisation: acme, title: 'Mine' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await test.db.select().from(organisationProbeDocuments).where(eq(organisationProbeDocuments.title, 'Mine'))).toEqual([])
+    expect(await test.owner.select().from(organisationProbeDocuments).where(eq(organisationProbeDocuments.title, 'Mine'))).toEqual([])
     // A role given in one organisation is no role in another, even with a forged scope in hand.
     const forged = await asRoute(client)
     expect((await listDocuments(site(), { ...forged, roles: forged.roles.map(role => ({ ...role, scope: other })) })).map(document => document.title)).toEqual([])
@@ -127,8 +127,8 @@ describe('roles per organisation (decision 0009)', () => {
     expect((await organisationKept(site(), { account: owner.id }, acme)).kinds).toContainEqual({ key: 'organisation-probe.organisation_probe_documents', label: 'Documents (test)', count: 1 })
 
     await deleteOrganisation(site(), { account: owner.id }, acme)
-    expect(await test.db.select().from(organisationProbeDocuments)).toEqual([])
-    expect(await test.db.select().from(tables.accountRoles).where(sql`${tables.accountRoles.scopeTable} = 'organisation'`)).toEqual([])
+    expect(await test.owner.select().from(organisationProbeDocuments)).toEqual([])
+    expect(await test.owner.select().from(tables.accountRoles).where(sql`${tables.accountRoles.scopeTable} = 'organisation'`)).toEqual([])
   })
 
   it('refuses a plugin whose organisation\'s rows no personal data source lists', () => {

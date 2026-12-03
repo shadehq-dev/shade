@@ -67,7 +67,7 @@ describe('pendingMigrations', () => {
     // An older image on a newer database: the database holds more than the image carries.
     journal.entries.pop()
     writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(journal))
-    await test.db.$client.unsafe(`insert into drizzle.__drizzle_migrations (hash, created_at) values ('newer', ${last.when + 1000})`)
+    await test.owner.$client.unsafe(`insert into drizzle.__drizzle_migrations (hash, created_at) values ('newer', ${last.when + 1000})`)
     expect((await pendingMigrations(test.db, { core: folder })).core).toEqual([])
   })
 

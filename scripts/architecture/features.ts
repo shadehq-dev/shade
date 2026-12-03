@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import { partOf, pathInPart, type Graph } from './graph.ts'
 import { exportedTables, foreignKeys, tableOwners } from './tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, ENTRY_POINTS, FRONT_DOORS, KERNEL, PARTS, type Part } from './map.ts'
+import { ALWAYS_NEEDS_SWITCHED, ENTRY_POINTS, FRONT_DOORS, KERNEL, PARTS, UNGUARDED_TABLES, type Part } from './map.ts'
 
 /*
  * The feature manifests (decision 0003, point 20.4): every part apart from the kernel and the entry points has a
@@ -10,7 +10,9 @@ import { ALWAYS_NEEDS_SWITCHED, ENTRY_POINTS, FRONT_DOORS, KERNEL, PARTS, type P
  * - `needs` lists the parts whose front doors the feature imports, exactly (the kernel is every part's);
  * - `tables` lists the tables the feature owns (declared in its `*.sql.ts` files, or given to it by `TABLE_OWNERS`), exactly;
  * - another part's `*.sql.ts` holds a foreign key only to a table the owner lists in `referenceable`;
- * - a front door exports no table that its owner does not list in `referenceable` (`shade/exports/tables-all.ts` gathers them all).
+ * - a front door exports no table that its owner does not list in `referenceable` (`shade/exports/tables-all.ts` gathers them all);
+ * - `policies` (a table opened to another owner under row-level security) and `unguarded` (a table open to every owner)
+ *   name only the part's own tables, and `unguarded` only those `UNGUARDED_TABLES` lists, a list that only shrinks.
  * The kernel has no manifest: it is the base everything plugs into, not a feature, and it is never switched off.
  * Nothing here goes in the baseline: a finding is fixed, not listed.
  */
@@ -19,6 +21,10 @@ export interface FeatureManifest {
   needs: string[]
   tables: string[]
   referenceable: string[]
+  /** The tables its `policies` open to another owner, by exported name. */
+  policies: string[]
+  /** The tables it leaves open to every owner (`unguarded`), by exported name. */
+  unguarded: string[]
 }
 
 /** Whether the part has a manifest: every part but the kernel and the entry points (which assemble the others). */
@@ -33,6 +39,19 @@ export const manifestPath = (name: string, parts: Record<string, Part> = PARTS) 
 const strings = (node: ts.Expression): string[] | null =>
   ts.isArrayLiteralExpression(node) && node.elements.every(ts.isStringLiteral) ? node.elements.map(element => (element as ts.StringLiteral).text) : null
 
+/** The `table` of each object of an array literal (`policies`, `unguarded`), or null when one has none or it is no literal. */
+const tablesOf = (node: ts.Expression): string[] | null => {
+  if (!ts.isArrayLiteralExpression(node)) return null
+  const tables: string[] = []
+  for (const element of node.elements) {
+    if (!ts.isObjectLiteralExpression(element)) return null
+    const table = element.properties.find((property): property is ts.PropertyAssignment => ts.isPropertyAssignment(property) && ts.isIdentifier(property.name) && property.name.text === 'table')
+    if (!table || !ts.isStringLiteral(table.initializer)) return null
+    tables.push(table.initializer.text)
+  }
+  return tables
+}
+
 /** The manifest a `feature.ts` declares, or why it can't be read. Only literals are understood: the check never runs the file. */
 export function parseManifest(source: string): FeatureManifest | string {
   const sf = ts.createSourceFile('feature.ts', source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
@@ -40,7 +59,7 @@ export function parseManifest(source: string): FeatureManifest | string {
   const call = exported?.expression
   const object = call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === 'defineFeature' ? call.arguments[0] : undefined
   if (!object || !ts.isObjectLiteralExpression(object)) return 'it must be `export default defineFeature({ … })`'
-  const manifest: FeatureManifest = { needs: [], tables: [], referenceable: [] }
+  const manifest: FeatureManifest = { needs: [], tables: [], referenceable: [], policies: [], unguarded: [] }
   const seen = new Set<string>()
   for (const property of object.properties) {
     if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) return 'defineFeature takes plain properties (`needs: [...]`)'
@@ -50,6 +69,10 @@ export function parseManifest(source: string): FeatureManifest | string {
     else if (name === 'needs' || name === 'tables' || name === 'referenceable') {
       const list = strings(property.initializer)
       if (!list) return `\`${name}\` is an array of string literals`
+      manifest[name] = list
+    } else if (name === 'policies' || name === 'unguarded') {
+      const list = tablesOf(property.initializer)
+      if (!list) return `\`${name}\` is an array of object literals, each with a string literal \`table\``
       manifest[name] = list
     } else return `unknown property \`${name}\``
   }
@@ -108,6 +131,11 @@ function manifestFindings(manifests: Manifests, parts: Record<string, Part>, fou
       else if (need === name) found.add(`${path}: needs itself`)
     }
     for (const table of manifest.referenceable) if (!manifest.tables.includes(table)) found.add(`${path}: "${table}" is referenceable but not in tables`)
+    for (const table of manifest.policies) if (!manifest.tables.includes(table)) found.add(`${path}: opens "${table}" in policies, which is not in tables`)
+    for (const table of manifest.unguarded) {
+      if (!manifest.tables.includes(table)) found.add(`${path}: leaves "${table}" unguarded, which is not in tables`)
+      else if (!UNGUARDED_TABLES[table]) found.add(`${path}: leaves "${table}" unguarded, which UNGUARDED_TABLES (scripts/architecture/map.ts) does not list: every table is guarded by row-level security`)
+    }
   }
 }
 

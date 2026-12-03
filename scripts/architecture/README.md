@@ -70,7 +70,10 @@ in `shade/ARCHITECTURE.md`.
   `referenceable`; a feature missing from `shade/exports/features.ts`. On the modules, it fails on a part in no module
   or in two, a module listing the kernel, an entry point or no part, and an always-on module needing a switched one
   (a part's `needs` naming a part of it) where `ALWAYS_NEEDS_SWITCHED` doesn't list the pair. That list only shrinks:
-  a pair the code no longer has fails until it is taken out, and the test caps its length.
+  a pair the code no longer has fails until it is taken out, and the test caps its length. Row-level security's
+  declarations (decision 0019 point 8.2): `policies` and `unguarded` name only the part's own tables, and a table left
+  `unguarded` must be in `UNGUARDED_TABLES` (`map.ts`), a list that only shrinks: one no part leaves unguarded fails
+  until it is taken out.
 - **The modules' permissions**: `permissions.ts` reads each module's `shared/permissions.ts`
   (`defineModulePermissions`) and the kernel's `KERNEL_ACTIONS` with the TypeScript parser, never imports them, and has
   no baseline. It fails on a declaration whose module is not the module of its part, a module declaring twice, an

@@ -63,7 +63,7 @@ describe('newsletter-probe: a plugin\'s mailing list through the public SDK', ()
     return route.handler(asPlugin(admin(), 'newsletter-probe'), { params: {}, query: {}, body: undefined, headers: {}, ip: '203.0.113.9', ...request }) as Promise<unknown>
   }
   const tokenIn = (link: string) => new URL(link).searchParams.get('token')!
-  const rowOf = async (address: string) => (await test.db.select(withAddress).from(subs)).find(row => row.address === address)!
+  const rowOf = async (address: string) => (await test.owner.select(withAddress).from(subs)).find(row => row.address === address)!
 
   it('runs the whole flow: sign-up, double opt-in, a mail, one-click unsubscribe, and nothing after', async () => {
     sent = []
@@ -103,14 +103,14 @@ describe('newsletter-probe: a plugin\'s mailing list through the public SDK', ()
       await call('POST', '/subscribe', { body: { address: 'bob@example.org', list } })
       await call('POST', '/confirm', { query: { token: tokenIn(/https:\S+/.exec(sent.at(-1)!.text)![0]) } })
     }
-    const offers = (await test.db.select(withAddress).from(subs)).find(row => row.address === 'bob@example.org' && row.list === 'offers')!
+    const offers = (await test.owner.select(withAddress).from(subs)).find(row => row.address === 'bob@example.org' && row.list === 'offers')!
     await call('POST', '/unsubscribe', { query: { token: offers.unsubscribeToken } })
     sent = []
     expect(await call('POST', '/send', { body: { to: 'bob@example.org', list: 'offers', subject: 'x', text: 'y' } })).toEqual({ sent: false, reason: 'not-subscribed' })
     expect(await call('POST', '/send', { body: { to: 'bob@example.org', list: 'launch', subject: 'x', text: 'y' } })).toEqual({ sent: true })
 
     // A hard bounce ends the address everywhere, and a sign-up while the block stands sends nothing.
-    await recordSuppression(test.db, { kind: 'hard', address: 'bob@example.org', source: 'smtp' })
+    await recordSuppression(test.owner, { kind: 'hard', address: 'bob@example.org', source: 'smtp' })
     sent = []
     expect(await call('POST', '/send', { body: { to: 'bob@example.org', list: 'launch', subject: 'x', text: 'y' } })).toEqual({ sent: false, reason: 'not-subscribed' })
     expect(await call('POST', '/subscribe', { body: { address: 'bob@example.org', list: 'launch' } })).toEqual({ ok: true })

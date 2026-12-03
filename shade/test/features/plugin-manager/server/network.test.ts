@@ -129,16 +129,16 @@ describe('pluginFetch (decision 0011 point 13)', () => {
     useOutboundCounters(memoryCoordination().counters)
     answers = () => [PUBLIC]
     seen.length = 0
-    for (const table of [tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.pluginOutboundLimits]) await test.db.delete(table)
+    for (const table of [tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.pluginOutboundLimits]) await test.owner.delete(table)
   })
 
   const as = (): ServiceContext => testContext(test.db, { vault })
   const own = (plugin = 'fetcher') => asPlugin(as(), plugin)
   const refusals = async (plugin = 'fetcher') =>
-    (await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, plugin)))[0]?.count ?? 0
+    (await test.owner.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, plugin)))[0]?.count ?? 0
   /** The hook setting, as an admin sets it on the Plugins page (a secret, sealed). */
   const setHook = async (url: string) => {
-    await test.db.insert(tables.plugins).values({ name: 'fetcher', enabled: true, settings: {}, secrets: { hookUrl: vault.seal(url) } } as never)
+    await test.owner.insert(tables.plugins).values({ name: 'fetcher', enabled: true, settings: {}, secrets: { hookUrl: vault.seal(url) } } as never)
       .onConflictDoUpdate({ target: tables.plugins.name, set: { secrets: { hookUrl: vault.seal(url) } } as never })
   }
   const refused = (message: string) => ({ code: 'FORBIDDEN', message })
@@ -279,7 +279,7 @@ describe('pluginFetch (decision 0011 point 13)', () => {
     expect(page.calls).toEqual([{ plugin: 'fetcher', host: 'api.example.test', calls: 2, throttled: 1, limit: 1 }])
     expect(page.limits.find(entry => entry.plugin === 'fetcher')).toEqual({ plugin: 'fetcher', limit: 1, declared: null, admin: 1 })
     expect(page.limits.find(entry => entry.plugin === 'limited')).toEqual({ plugin: 'limited', limit: 2, declared: 2, admin: 50 })
-    expect((await test.db.select().from(tables.auditLog)).filter(row => row.action === 'plugins.outbound-limit')).toHaveLength(2)
+    expect((await test.owner.select().from(tables.auditLog)).filter(row => row.action === 'plugins.outbound-limit')).toHaveLength(2)
     await setOutboundLimit(admin, { plugin: 'fetcher', callsPerMinute: null })
     expect(await outboundLimitOf(test, 'fetcher')).toBe(120)
   })

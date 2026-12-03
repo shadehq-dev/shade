@@ -390,7 +390,7 @@ describe('MCP tools (runtime)', () => {
       expect(refused.isError).toBe(true)
       expect(refused.content[0]!.text).toMatch(/maximum of 100000 elements/)
       expect((await getEntry(admin(), PAGES, page.id)).meta.latestVersionId).toBe(page.meta.latestVersionId)
-      expect(await test.db.select().from(tables.errorLog)).toEqual([])
+      expect(await test.owner.select().from(tables.errorLog)).toEqual([])
     })
 
     it('refuses every tool to anyone but an AI team member with its MCP token: an AI context without one gets nothing', async () => {
@@ -429,14 +429,14 @@ describe('MCP tools (runtime)', () => {
       expect(denied.isError).toBe(true)
       expect(denied.content[0]!.text).toMatch(/^FORBIDDEN: .*collections\.entry-probe-cards\.update/)
       // Counted for the ai user, like a refusal over the API (decision 0018), and not an error for the log.
-      await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: ai.id, count: 1, lastAction: 'collections.entry-probe-cards.update' }]))
+      await vi.waitFor(async () => expect(await test.owner.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: ai.id, count: 1, lastAction: 'collections.entry-probe-cards.update' }]))
 
       const page = await pageWithSections()
       const invalid = await callTool('update_draft_entry', { collection: PAGES, id: page.id, data: { title: 42 }, baseVersionId: page.meta.latestVersionId })
       expect(invalid.isError).toBe(true)
       expect(invalid.content[0]!.text).toMatch(/^VALIDATION: /)
       expect((await getEntry(admin(), PAGES, page.id)).meta.latestVersionId).toBe(page.meta.latestVersionId)
-      expect(await test.db.select().from(tables.errorLog)).toEqual([])
+      expect(await test.owner.select().from(tables.errorLog)).toEqual([])
     })
 
     it('records a tool that fails inside in the error log, and tells the model only "Internal error"', async () => {
@@ -453,8 +453,8 @@ describe('MCP tools (runtime)', () => {
       }) as McpToolSpec] }
       const result = await callTool('explode')
       expect(result).toMatchObject({ isError: true, content: [{ text: 'Internal error' }] })
-      await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', scope: 'mcp:explode', name: 'TypeError', message: 'Cannot read properties of undefined (reading "blocks")' }]))
-      expect(await test.db.select().from(tables.permissionRefusals)).toEqual([])
+      await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'api', scope: 'mcp:explode', name: 'TypeError', message: 'Cannot read properties of undefined (reading "blocks")' }]))
+      expect(await test.owner.select().from(tables.permissionRefusals)).toEqual([])
       failing.mockRestore()
     })
   })

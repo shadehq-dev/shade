@@ -58,7 +58,7 @@ describe('reports of plugins’ admin parts', () => {
 
   it('records a part an installed plugin has, as that plugin’s error, and answers 204', async () => {
     expect((await post(app(), report)).status).toBe(204)
-    expect(await test.db.select({ source: tables.errorLog.source, scope: tables.errorLog.scope }).from(tables.errorLog)).toEqual([{ source: 'plugin:slot-probe', scope: 'widget broken' }])
+    expect(await test.owner.select({ source: tables.errorLog.source, scope: tables.errorLog.scope }).from(tables.errorLog)).toEqual([{ source: 'plugin:slot-probe', scope: 'widget broken' }])
   })
 
   it('refuses anyone not signed in, a plugin acting as itself, parts nobody has and input that is off', async () => {
@@ -69,7 +69,7 @@ describe('reports of plugins’ admin parts', () => {
     expect((await post(app(), { ...report, part: 'page' })).status).toBe(422)
     expect((await post(app(), { ...report, path: 'nope' })).status).toBe(422)
     expect((await post(app(), '{nope')).status).toBe(422)
-    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    expect(await test.owner.select().from(tables.errorLog)).toEqual([])
   })
 
   it('takes at most 16 KB, and 30 reports per account in ten minutes', async () => {

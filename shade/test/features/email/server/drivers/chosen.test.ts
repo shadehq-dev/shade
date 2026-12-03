@@ -18,7 +18,7 @@ describe('the chosen email driver', () => {
   const brevo: EmailSettings = { ...smtp, driver: 'brevo', smtp: { ...smtp.smtp, host: '' } }
   const ctx = (mail?: EmailDriver): ServiceContext => testContext(test.db, { via: 'cli', vault, ...(mail ? { mail } : {}) })
   const save = (settings: unknown, secrets: Record<string, string> = {}) =>
-    test.db.insert(providerSettings).values({ name: PROVIDER, settings: settings as Record<string, unknown>, secrets }).onConflictDoUpdate({ target: providerSettings.name, set: { settings: settings as Record<string, unknown>, secrets } })
+    test.owner.insert(providerSettings).values({ name: PROVIDER, settings: settings as Record<string, unknown>, secrets }).onConflictDoUpdate({ target: providerSettings.name, set: { settings: settings as Record<string, unknown>, secrets } })
 
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -27,7 +27,7 @@ describe('the chosen email driver', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(providerSettings)
+    await test.owner.delete(providerSettings)
   })
 
   it('reads no settings before they are saved, or when what is stored no longer checks out', async () => {

@@ -175,7 +175,7 @@ describe('taking a copy of the instance\'s data (decision 0007 point 10)', () =>
 
   it('refuses until email is set up, so every admin is always told', async () => {
     const ticket = await ticketFor(alpha)
-    await test.db.delete(providerSettings)
+    await test.owner.delete(providerSettings)
     expect(await takeDataFactors(as(ann), alpha)).toEqual({ twoFactor: true, passkey: false, email: false, perDay: TAKE_DATA_PER_DAY })
     const refused = { code: 'CONFLICT', key: 'team.takeData.errors.emailNotSetUp' }
     await expect(confirmTakeData(as(ann), alpha, identity(annCookie), { password: PASSWORD, code: code(), options: { word: 'hello' } })).rejects.toMatchObject(refused)

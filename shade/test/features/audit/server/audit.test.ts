@@ -21,7 +21,7 @@ describe('listing the audit log', () => {
   const at = (createdAt: string, action: string) => ({ action, targetType: 'user', summary: createdAt, via: 'admin' as const, createdAt: new Date(createdAt) })
 
   it('keeps whole days in UTC, both ends included', async () => {
-    await test.db.insert(auditLog).values([
+    await test.owner.insert(auditLog).values([
       at('2026-11-09T23:59:59.999Z', 'team.login'),
       at('2026-11-10T00:00:00.000Z', 'team.login'),
       at('2026-11-10T23:59:59.999Z', 'team.login'),
@@ -35,27 +35,27 @@ describe('listing the audit log', () => {
   })
 
   it('lists the recorded actions once each, sorted, and refuses a malformed action when recording', async () => {
-    await test.db.insert(auditLog).values([at('2026-11-10T00:00:00Z', 'team.login'), at('2026-11-10T01:00:00Z', 'team.login'), at('2026-11-10T02:00:00Z', 'collections.pages.publish')])
+    await test.owner.insert(auditLog).values([at('2026-11-10T00:00:00Z', 'team.login'), at('2026-11-10T01:00:00Z', 'team.login'), at('2026-11-10T02:00:00Z', 'collections.pages.publish')])
     expect(await listAuditActions(as('admin'))).toEqual(['collections.pages.publish', 'team.login'])
     await expect(test.db.transaction(tx => recordAudit({ db: tx }, as('admin'), { action: 'Not An Action', targetType: 'user', summary: 'x' }))).rejects.toThrow('Invalid audit action')
-    expect(await test.db.$count(auditLog)).toBe(3)
+    expect(await test.owner.$count(auditLog)).toBe(3)
   })
 
   it('records only in a transaction, so the entry goes with the change it is about', async () => {
     const entry = { action: 'settings.update', targetType: 'settings', summary: 'Changed the site name' }
     const nobody = { actor: null, via: 'admin' as const }
     await expect(recordAudit(test, nobody, entry)).rejects.toThrow('outside a transaction')
-    expect(await test.db.$count(auditLog)).toBe(0)
+    expect(await test.owner.$count(auditLog)).toBe(0)
     await expect(test.db.transaction(async (tx) => {
       await recordAudit({ db: tx }, nobody, entry)
       throw new Error('The change failed')
     })).rejects.toThrow('The change failed')
-    expect(await test.db.$count(auditLog)).toBe(0)
+    expect(await test.owner.$count(auditLog)).toBe(0)
     await test.db.transaction(tx => recordAudit({ db: tx }, nobody, entry))
-    expect(await test.db.$count(auditLog)).toBe(1)
+    expect(await test.owner.$count(auditLog)).toBe(1)
     // The exception, for what no SHADE transaction holds (Better Auth's own writes, an email that went): one of its own.
     await recordAuditAlone(test, nobody, entry)
-    expect(await test.db.$count(auditLog)).toBe(2)
+    expect(await test.owner.$count(auditLog)).toBe(2)
   })
 
   it('needs audit.read', async () => {

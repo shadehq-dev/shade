@@ -49,11 +49,11 @@ describe('entries by slug, one language\'s text and the room left (decision 0008
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test)
-    await test.db.insert(tables.settings).values({
+    await test.owner.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never
     })
-    const [eva] = await test.db.insert(tables.teamMembers).values({ email: 'eva@example.org', name: 'Eva', role: 'editor' }).returning()
+    const [eva] = await test.owner.insert(tables.teamMembers).values({ email: 'eva@example.org', name: 'Eva', role: 'editor' }).returning()
     editor = { id: eva!.id, role: 'editor', name: 'Eva' }
   })
   afterEach(async () => {

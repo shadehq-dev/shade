@@ -91,7 +91,7 @@ describe('the read slot', () => {
   afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
+    await test.owner.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
     await loadEntryProbe(test, { plugins: [shelf] })
   })
   afterEach(async () => {
@@ -108,23 +108,23 @@ describe('the read slot', () => {
     expect(await readPluginModel(token(), '/shelf/posts')).toEqual({ actor: { id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:shelf', plugin: 'shelf', readOnly: true }, total: 1 })
     // Never a write, though its uses list one and the token is an admin's.
     await expect(readPluginModel(token(), '/shelf/write')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await test.db.$count(tables.auditLog)).toBe(1)
+    expect(await test.owner.$count(tables.auditLog)).toBe(1)
     // Nothing its uses don't list: another plugin's drafts.
     await expect(readPluginModel(token(), '/shelf/drafts')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('runs a read model and a site part in a read-only transaction, so not even its own SQL writes', async () => {
     await expect(readPluginModel(token(), '/shelf/raw')).rejects.toMatchObject({ cause: expect.objectContaining({ code: READ_ONLY_TRANSACTION }) })
-    await test.db.update(tables.settings).set({ values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'de', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
+    await test.owner.update(tables.settings).set({ values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'de', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
     await expect(getPublicSite(token(), 'de')).rejects.toMatchObject({ cause: expect.objectContaining({ code: READ_ONLY_TRANSACTION }) })
-    const made = await test.db.execute(sql`select to_regclass('shelf_raw') as raw, to_regclass('shelf_site') as site`)
+    const made = await test.owner.execute(sql`select to_regclass('shelf_raw') as raw, to_regclass('shelf_site') as site`)
     expect([...made][0]).toEqual({ raw: null, site: null })
   })
 
   it('keeps the transaction read-only when the read model\'s first statement asks for read-write', async () => {
     // Postgres: "transaction read-write mode must be set before any query", and core already ran one.
     await expect(readPluginModel(token(), '/shelf/reopen')).rejects.toMatchObject({ cause: expect.objectContaining({ code: ACTIVE_SQL_TRANSACTION }) })
-    const made = await test.db.execute(sql`select to_regclass('shelf_reopen') as reopen`)
+    const made = await test.owner.execute(sql`select to_regclass('shelf_reopen') as reopen`)
     expect([...made][0]).toEqual({ reopen: null })
   })
 

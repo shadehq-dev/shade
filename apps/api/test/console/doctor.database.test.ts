@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runningRoleProblems } from '@shadestack/core/db'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { databaseRoleCheck, readDatabaseState } from '../../src/console/doctor.ts'
+import { databaseRoleCheck, readDatabaseState, rowSecurityCheck } from '../../src/console/doctor.ts'
 
 /* The doctor's migrations and last-upgrade checks on a real database: core's pending migrations and the newest upgrade row, read only. */
 describe('the doctor\'s database state, on the database', () => {
@@ -16,11 +16,12 @@ describe('the doctor\'s database state, on the database', () => {
   afterEach(() => test.drop())
 
   it('finds nothing pending on a migrated database, and the newest upgrade row', async () => {
-    expect(await readDatabaseState(test.db, CORE_MIGRATIONS)).toEqual({ roleProblems: [], pendingCore: [], lastUpgrade: null, keptCopy: { known: false, confirmed: false, confirmedAt: null } })
-    await test.db.execute(sql`insert into upgrade_history (shade_from, shade_to, ran_by, ran_at) values
+    expect(await readDatabaseState(test.db, CORE_MIGRATIONS)).toEqual({ roleProblems: [], noRowSecurity: [], pendingCore: [], lastUpgrade: null, keptCopy: { known: false, confirmed: false, confirmedAt: null } })
+    await test.owner.execute(sql`insert into upgrade_history (shade_from, shade_to, ran_by, ran_at) values
       (null, '0.0.9', 'admin@web-1', '2026-11-01T08:00:00Z'), ('0.0.9', '0.1.0', 'admin@web-2', '2026-11-20T09:30:00Z')`)
     expect(await readDatabaseState(test.db, CORE_MIGRATIONS)).toEqual({
       roleProblems: [],
+      noRowSecurity: [],
       pendingCore: [],
       lastUpgrade: { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-2' },
       keptCopy: { known: false, confirmed: false, confirmedAt: null }
@@ -29,7 +30,7 @@ describe('the doctor\'s database state, on the database', () => {
 
   it('names core\'s migrations the database has not applied', async () => {
     const [newest] = await test.db.execute<{ created_at: string }>(sql`select created_at from drizzle.__drizzle_migrations order by created_at desc limit 1`)
-    await test.db.execute(sql`delete from drizzle.__drizzle_migrations where created_at = ${newest!.created_at}`)
+    await test.owner.execute(sql`delete from drizzle.__drizzle_migrations where created_at = ${newest!.created_at}`)
     const { pendingCore } = await readDatabaseState(test.db, CORE_MIGRATIONS)
     expect(pendingCore).toHaveLength(1)
   })
@@ -49,6 +50,14 @@ describe('the doctor\'s database state, on the database', () => {
     } finally {
       await test.owner.execute(sql.raw(`drop table owned_here; drop role ${member}; drop role ${owning}`))
     }
+  })
+
+  it('fails the row-security check for a table with row-level security off, as the start refuses it (decision 0019 point 8.2)', async () => {
+    expect(rowSecurityCheck(await readDatabaseState(test.db, CORE_MIGRATIONS))).toMatchObject({ name: 'row-security', status: 'ok' })
+    await test.owner.execute(sql`alter table module_switches disable row level security`)
+    const state = await readDatabaseState(test.db, CORE_MIGRATIONS)
+    expect(state.noRowSecurity).toEqual(['module_switches'])
+    expect(rowSecurityCheck(state)).toMatchObject({ name: 'row-security', status: 'failed', message: expect.stringContaining('Row-level security is off on a table (module_switches)') })
   })
 
   it('says why when the upgrade history cannot be read, without the query drizzle sent', async () => {

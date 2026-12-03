@@ -245,14 +245,14 @@ const LinkClaims = z.looseObject({ email: z.unknown().optional(), updateTo: z.un
  * - UNAUTHORIZED: the password is not the account's.
  * Returns Better Auth's answer headers (the session cookie), to pass on. Audited as `accounts.confirm`.
  */
-export async function confirmAccountAddress(auth: AccountBetterAuth, db: Database, raw: ConfirmAccountAddressInput, headers: Headers): Promise<{ headers: Headers }> {
+export async function confirmAccountAddress(auth: AccountBetterAuth, database: Database, raw: ConfirmAccountAddressInput, headers: Headers): Promise<{ headers: Headers }> {
   const input = parseInput(ConfirmAccountAddressInput, raw)
   // The link's claims as Better Auth signed them, each read as unknown (`verifyJWT` gives null for a link it refuses).
   const payload = LinkClaims.safeParse(await verifyJWT(input.token, auth.options.secret ?? '')).data
   // A link for changing an address carries more (`updateTo`, `requestType`); accounts cannot change theirs.
   const email = typeof payload?.email === 'string' && payload.updateTo === undefined && payload.requestType === undefined ? payload.email.toLowerCase() : null
   if (!email) throw validation({ key: 'accounts.errors.linkExpired' }, 'This link no longer works')
-  const [user] = await db.select({ id: accountLogins.id, emailVerified: accountLogins.emailVerified, hash: accountCredentials.password })
+  const [user] = await db({ db: database }).select({ id: accountLogins.id, emailVerified: accountLogins.emailVerified, hash: accountCredentials.password })
     .from(accountLogins)
     .leftJoin(accountCredentials, and(eq(accountCredentials.accountId, accountLogins.id), eq(accountCredentials.providerId, 'credential')))
     .where(eq(accountLogins.email, email))
@@ -265,7 +265,7 @@ export async function confirmAccountAddress(auth: AccountBetterAuth, db: Databas
     if (!user.emailVerified) {
       // Without a request: Better Auth's own check (`beforeEmailVerification`) lets only this call through.
       await auth.api.verifyEmail({ query: { token: input.token } })
-      await recordAuditAlone({ db }, { actor: null, via: 'api' }, { action: 'accounts.confirm', targetType: 'account', targetId: user.id, summary: 'An account confirmed their address with the link and their password' })
+      await recordAuditAlone({ db: database }, { actor: null, via: 'api' }, { action: 'accounts.confirm', targetType: 'account', targetId: user.id, summary: 'An account confirmed their address with the link and their password' })
     }
     const signedIn = await auth.api.signInEmail({ body: { email, password: input.password }, headers, returnHeaders: true })
     return { headers: signedIn.headers }

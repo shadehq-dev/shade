@@ -21,13 +21,13 @@ describe('the build hooks\' delivery log', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.buildHookDeliveries)
-    await test.db.delete(tables.frontends)
-    const [frontend] = await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.org', buildHookUrl: 'https://deploy.example.test/ok' }).returning()
+    await test.owner.delete(tables.buildHookDeliveries)
+    await test.owner.delete(tables.frontends)
+    const [frontend] = await test.owner.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.org', buildHookUrl: 'https://deploy.example.test/ok' }).returning()
     frontendId = frontend!.id
   })
 
-  const rows = () => test.db.select().from(tables.buildHookDeliveries)
+  const rows = () => test.owner.select().from(tables.buildHookDeliveries)
   const burst = { reasons: ['Published a page'], requestedById: null }
 
   it('keeps every frontend call of a rebuild with the burst\'s reasons, sent or failed', async () => {
@@ -53,7 +53,7 @@ describe('the build hooks\' delivery log', () => {
     const result = await deliverBuildHook(test, { plugin: 'site-builder' }, burst, async () => {
       expect(await rows()).toMatchObject([{ plugin: 'site-builder', status: 'pending', finishedAt: null }])
       // SHADE stopped during the call, as far as the sweep can tell: a minute and more ago.
-      await test.db.update(tables.buildHookDeliveries).set({ createdAt: new Date(Date.now() - 5 * 60_000) })
+      await test.owner.update(tables.buildHookDeliveries).set({ createdAt: new Date(Date.now() - 5 * 60_000) })
       expect(await sweepBuildHookDeliveries(test.db)).toBe(1)
       return { ok: true, status: 200, error: null }
     })
@@ -63,7 +63,7 @@ describe('the build hooks\' delivery log', () => {
 
   it('sweeps only the calls cut off during their call', async () => {
     const ago = (ms: number) => new Date(Date.now() - ms)
-    await test.db.insert(tables.buildHookDeliveries).values([
+    await test.owner.insert(tables.buildHookDeliveries).values([
       { frontendId, status: 'pending', reasons: ['before a restart'], createdAt: ago(5 * 60_000) },
       { plugin: 'site-builder', status: 'pending', reasons: ['under way'], createdAt: new Date() },
       { frontendId, status: 'sent', reasons: ['old, sent'], createdAt: ago(5 * 60_000) },
@@ -82,7 +82,7 @@ describe('the build hooks\' delivery log', () => {
 
   it('gives a builder\'s report to its owner\'s calls made before the build started, once, never another owner\'s', async () => {
     const at = (minutes: number) => new Date(Date.UTC(2026, 10, 18, 10, minutes))
-    await test.db.insert(tables.buildHookDeliveries).values([
+    await test.owner.insert(tables.buildHookDeliveries).values([
       { frontendId, status: 'sent', reasons: ['early'], createdAt: at(0) },
       { frontendId, status: 'failed', reasons: ['hook down'], createdAt: at(1) },
       { frontendId, status: 'sent', reasons: ['during the build'], createdAt: at(5) },
@@ -102,13 +102,13 @@ describe('the build hooks\' delivery log', () => {
 
   it('goes with its frontend', async () => {
     await deliverBuildHook(test, { frontendId }, burst, async () => ({ ok: true, status: 200, error: null }))
-    await test.db.delete(tables.frontends).where(eq(tables.frontends.id, frontendId))
+    await test.owner.delete(tables.frontends).where(eq(tables.frontends.id, frontendId))
     expect(await rows()).toEqual([])
   })
 
   it('keeps the calls of the retention period, and always each owner\'s newest', async () => {
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000)
-    await test.db.insert(tables.buildHookDeliveries).values([
+    await test.owner.insert(tables.buildHookDeliveries).values([
       { frontendId, status: 'sent', reasons: ['frontend, a year ago'], createdAt: daysAgo(365) },
       { frontendId, status: 'sent', reasons: ['frontend, last month'], createdAt: daysAgo(30) },
       { plugin: 'site-builder', status: 'sent', reasons: ['site, a year ago'], createdAt: daysAgo(365) },

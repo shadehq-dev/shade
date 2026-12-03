@@ -61,7 +61,7 @@ describe('versions waiting to be published', () => {
     /** Whether a statement of another connection waits for a lock. */
     const waitingForLock = async () => {
       for (let tries = 0; tries < 100; tries++) {
-        const [row] = await test.db.execute<{ waiting: number }>(sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)
+        const [row] = await test.owner.execute<{ waiting: number }>(sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)
         if (row!.waiting > 0) return 'waiting'
         await new Promise(resolve => setTimeout(resolve, 20))
       }

@@ -45,7 +45,7 @@ describe('the modules\' fault boundary (decision 0003 point 20.6)', () => {
     coordination = memoryCoordination()
     published = []
     setModuleSwitch([])
-    for (const table of [tables.queueOutbox, tables.moduleSwitches, tables.errorLogHours, tables.errorLog, tables.securityAlerts, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.queueOutbox, tables.moduleSwitches, tables.errorLogHours, tables.errorLog, tables.securityAlerts, tables.auditLog]) await test.owner.delete(table)
   })
   afterEach(() => {
     setModuleSwitch([])
@@ -77,8 +77,8 @@ describe('the modules\' fault boundary (decision 0003 point 20.6)', () => {
     for (let i = 0; i < count; i++) await recordError(context(null), { source: 'job', scope: `${part}.job`, feature: part, error: new Error('Broke') }, at)
   }
   const healthOf = async (module: string, now = new Date()) => (await measureModules(test.db, coordination.cache, schedules, now)).find(row => row.module === module)!
-  const stored = (module: string) => test.db.select().from(tables.moduleSwitches).where(eq(tables.moduleSwitches.name, module))
-  const auditActions = async () => (await test.db.select({ action: tables.auditLog.action }).from(tables.auditLog).where(eq(tables.auditLog.targetType, 'module'))).map(row => row.action)
+  const stored = (module: string) => test.owner.select().from(tables.moduleSwitches).where(eq(tables.moduleSwitches.name, module))
+  const auditActions = async () => (await test.owner.select({ action: tables.auditLog.action }).from(tables.auditLog).where(eq(tables.auditLog.targetType, 'module'))).map(row => row.action)
 
   it('measures every module by name with its state, healthy while nothing fails, and no part on its own', async () => {
     const list = await measureModules(test.db, coordination.cache, schedules, new Date())
@@ -156,7 +156,7 @@ describe('the modules\' fault boundary (decision 0003 point 20.6)', () => {
     expect(await runModuleHealth(host())).toEqual(['webhooks'])
     expect(await stored('webhooks')).toMatchObject([{ pausedReason: [{ kind: 'schedule', schedule: 'webhooks.sweep' }] }])
 
-    await test.db.insert(tables.queueOutbox).values({ queue: 'webhooks.deliver', payload: {}, finishedAt: new Date(), outcome: 'gave-up', attempts: 5 })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'webhooks.deliver', payload: {}, finishedAt: new Date(), outcome: 'gave-up', attempts: 5 })
     // Already paused: nothing new.
     expect(await runModuleHealth(host())).toEqual([])
     expect((await healthOf('webhooks')).measured.failedJobs).toBe(1)
@@ -199,7 +199,7 @@ describe('the modules\' fault boundary (decision 0003 point 20.6)', () => {
   it('starts fresh when a paused module is switched off and on again: its old failures do not pause it again', async () => {
     await fail('webhooks', 12)
     await recordScheduleRun(coordination.cache, 'webhooks.sweep', { ok: false, at: Date.now() - 1000 })
-    await test.db.insert(tables.queueOutbox).values({ queue: 'webhooks.deliver', payload: {}, finishedAt: new Date(Date.now() - 1000), outcome: 'gave-up', attempts: 5 })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'webhooks.deliver', payload: {}, finishedAt: new Date(Date.now() - 1000), outcome: 'gave-up', attempts: 5 })
     expect(await runModuleHealth(host())).toEqual(['webhooks'])
     await setModule(context(), 'webhooks', { enabled: false })
     await setModule(context(), 'webhooks', { enabled: true })

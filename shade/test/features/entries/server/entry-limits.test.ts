@@ -42,12 +42,12 @@ describe('entry limits and entry groups (decision 0010 point 19)', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test)
-    await test.db.insert(tables.settings).values({
+    await test.owner.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
     })
     // The role's row, for the members' foreign key; what it allows is set in memory (`limit`).
-    await test.db.insert(tables.teamRoles).values({ key: 'writer', name: 'Writer' })
+    await test.owner.insert(tables.teamRoles).values({ key: 'writer', name: 'Writer' })
     limit(null)
   })
   afterEach(async () => {
@@ -63,7 +63,7 @@ describe('entry limits and entry groups (decision 0010 point 19)', () => {
   const context = (actor: ServiceContext['actor']): ServiceContext => testContext(test.db, { actor })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const member = async (name: string): Promise<Actor> => {
-    const [row] = await test.db.insert(tables.teamMembers).values({ email: `${name.toLowerCase()}@example.test`, name, role: 'editor', customRole: 'writer' }).returning()
+    const [row] = await test.owner.insert(tables.teamMembers).values({ email: `${name.toLowerCase()}@example.test`, name, role: 'editor', customRole: 'writer' }).returning()
     return { id: row!.id, role: 'editor', name, customRole: 'writer' }
   }
   const post = (as: ServiceContext, title: string) => createEntry(as, POSTS, { data: { title, slug: title.toLowerCase().replace(/\W+/g, '-') } })
@@ -210,7 +210,7 @@ describe('entry limits and entry groups (decision 0010 point 19)', () => {
     expect(await mayChange(ann, byCas.id)).toBe(false)
     expect(await setEntryGroups(admin(), POSTS, byCas.id, { groups: [south.id, north.id] })).toEqual([north.id, south.id].sort())
     expect(await mayChange(ann, byCas.id)).toBe(true)
-    const audit = (await test.db.select().from(tables.auditLog)).find(entry => entry.action === `collections.${POSTS}.groups`)
+    const audit = (await test.owner.select().from(tables.auditLog)).find(entry => entry.action === `collections.${POSTS}.groups`)
     expect(audit).toMatchObject({ targetId: byCas.id, meta: { added: [north.id], removed: [] } })
     await expect(setEntryGroups(admin(), POSTS, byCas.id, { groups: ['00000000-0000-4000-8000-00000000000a'] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'groups' }] })
     // Admins only: not the member, not an editor with the defaults.
@@ -231,6 +231,6 @@ describe('entry limits and entry groups (decision 0010 point 19)', () => {
     const { byBob } = await team()
     await deleteEntry(admin(), POSTS, byBob.id)
     await purgeEntry(admin(), POSTS, byBob.id)
-    expect((await test.db.select().from(tables.entryGroups)).filter(row => row.entryId === byBob.id)).toEqual([])
+    expect((await test.owner.select().from(tables.entryGroups)).filter(row => row.entryId === byBob.id)).toEqual([])
   })
 })

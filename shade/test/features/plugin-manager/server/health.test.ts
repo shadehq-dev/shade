@@ -53,7 +53,7 @@ describe('plugin health (decision 0013)', () => {
     coordination = memoryCoordination()
     ownAnswer = async () => ({ ok: true })
     sandboxAnswer = async () => ({ ok: true })
-    for (const table of [tables.pluginHealthChecks, tables.pluginProcessStatus, tables.errorLogHours, tables.errorLog, tables.securityAlerts, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.pluginHealthChecks, tables.pluginProcessStatus, tables.errorLogHours, tables.errorLog, tables.securityAlerts, tables.auditLog]) await test.owner.delete(table)
     await loadPlugins([shop, blog], { db: test.db, migrate: false, pluginsDir: '.' })
     setUntrustedPlugins([weather()])
     setPluginSwitch(['shop', 'blog', 'weather'], ['shop', 'blog', 'weather'])
@@ -136,7 +136,7 @@ describe('plugin health (decision 0013)', () => {
     const started = Date.now()
     await runHealthChecks(host({ timeoutMs: 100 }), new AbortController().signal)
     expect(Date.now() - started).toBeLessThan(2000)
-    const rows = await test.db.select().from(tables.pluginHealthChecks).orderBy(tables.pluginHealthChecks.plugin)
+    const rows = await test.owner.select().from(tables.pluginHealthChecks).orderBy(tables.pluginHealthChecks.plugin)
     expect(rows.map(row => [row.plugin, row.ok, row.outcome, row.note])).toEqual([['shop', false, 'timeout', null], ['weather', false, 'timeout', null]])
     expect((await pluginHealth(context(), 'shop')).problems).toEqual([{ kind: 'own-check', outcome: 'timeout' }])
 
@@ -146,7 +146,7 @@ describe('plugin health (decision 0013)', () => {
     }
     sandboxAnswer = async () => 'fine' as never
     await runHealthChecks(host(), new AbortController().signal)
-    const after = await test.db.select().from(tables.pluginHealthChecks).orderBy(tables.pluginHealthChecks.plugin)
+    const after = await test.owner.select().from(tables.pluginHealthChecks).orderBy(tables.pluginHealthChecks.plugin)
     expect(after.map(row => [row.plugin, row.ok, row.outcome, row.note])).toEqual([
       ['shop', false, 'failed', 'The key for [email] expired'],
       ['weather', false, 'failed', 'The check answered something other than { ok, note }']
@@ -182,7 +182,7 @@ describe('plugin health (decision 0013)', () => {
     expect(await round()).toEqual([])
     clock += 5 * minute
     expect(await round()).toEqual(['shop'])
-    const [alert] = await test.db.select().from(tables.securityAlerts)
+    const [alert] = await test.owner.select().from(tables.securityAlerts)
     expect(alert).toMatchObject({ rule: 'plugin-health', items: ['The plugin shop has needed attention for 10 minutes: the plugin itself reports a problem (its message is on the Plugins page). See the plugin on the Plugins page; if it lasts, contact its developer.'] })
     // The plugin's own words never reach the alert.
     expect(JSON.stringify(alert)).not.toContain('email everyone')

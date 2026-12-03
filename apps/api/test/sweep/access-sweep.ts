@@ -124,7 +124,7 @@ export function accessSweep(file: string): void {
       credentials.set('mcp', await token('mcp', ai.id))
       // An MCP token whose owner is no longer an ai user (made an admin after the token was given).
       credentials.set('mcp-admin', await token('mcp', formerAi.id))
-      await test.db.update(tables.teamMembers).set({ role: 'admin' }).where(eq(tables.teamMembers.id, formerAi.id))
+      await test.owner.update(tables.teamMembers).set({ role: 'admin' }).where(eq(tables.teamMembers.id, formerAi.id))
       for (const actor of ['admin', 'editor', 'custom'] as const) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
       // An admin's automation token (decision 0010 point 14), made as an admin makes one, on the admin API: it may read
       // and upload media, read and edit the posts, and read the settings and the plugins, nothing else.
@@ -136,10 +136,10 @@ export function accessSweep(file: string): void {
       expect(automation.status, await automation.clone().text()).toBe(201)
       credentials.set('automation', { authorization: `Bearer ${(await automation.json() as { raw: string }).raw}` })
       credentials.set('anonymous', {})
-      await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+      await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
       credentials.set('account', { cookie: await accountSignIn('vera@example.test') })
       await accountSignIn('olga@example.test')
-      const idOf = async (email: string) => (await test.db.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email)))[0]!.id
+      const idOf = async (email: string) => (await test.owner.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email)))[0]!.id
       accountId = await idOf('vera@example.test')
       otherAccountId = await idOf('olga@example.test')
       // The webhook's signing secret, set as an admin sets it (stored sealed).
@@ -162,7 +162,7 @@ export function accessSweep(file: string): void {
     const accountSignIn = async (email: string) => (await signUpAccount(request, test.db, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() }, 'Visitor')).cookie
     const accountSignInAgain = async (email: string) => signInAccount(request, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() })
 
-    const seedNote = async (owner: string) => (await test.db.insert(accountProbeNotes).values({ accountId: owner, text: 'Seeded' }).returning())[0]!.id
+    const seedNote = async (owner: string) => (await test.owner.insert(accountProbeNotes).values({ accountId: owner, text: 'Seeded' }).returning())[0]!.id
 
     /**
    * The variants of a route, made for each call: a note of the sweep's user or another's, a signed webhook, a real MCP call.
@@ -293,7 +293,7 @@ export function accessSweep(file: string): void {
       expect((await upload(ADMIN)).status).toBe(201)
       // What it does is its owner's, through the API: the admin, by id (the sweep's profile call may have renamed them).
       const [entry] = (await listAudit(system, { action: 'media.upload' })).items
-      const [owner] = await test.db.select({ id: tables.teamMembers.id }).from(tables.teamMembers).where(eq(tables.teamMembers.email, 'admin@example.test'))
+      const [owner] = await test.owner.select({ id: tables.teamMembers.id }).from(tables.teamMembers).where(eq(tables.teamMembers.email, 'admin@example.test'))
       expect(entry).toMatchObject({ actorId: owner!.id, via: 'api' })
     })
 

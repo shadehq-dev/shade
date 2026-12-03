@@ -82,11 +82,11 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.accounts)
-    await test.db.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'socket-chat'))
-    await test.db.insert(tables.pluginCapabilities).values([{ plugin: 'socket-chat', capability: 'realtime', state: 'active' }, { plugin: 'socket-chat', capability: 'accounts', state: 'active' }])
-    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.delete(tables.accounts)
+    await test.owner.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'socket-chat'))
+    await test.owner.insert(tables.pluginCapabilities).values([{ plugin: 'socket-chat', capability: 'realtime', state: 'active' }, { plugin: 'socket-chat', capability: 'accounts', state: 'active' }])
+    await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
     setPluginSwitch([], [])
     setModuleSwitch([])
     redis = memoryRedis()
@@ -115,7 +115,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
   /** Signs an account up, confirms the address, gives them the `member` role and signs them in. */
   async function member(app: Awaited<ReturnType<typeof start>>, email: string, role = true) {
     const { cookie } = await signUpAccount(app.request.bind(app), test.db, email, { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' })
-    const [row] = await test.db.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email))
+    const [row] = await test.owner.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email))
     const memberships = role ? await giveAccountRole(admin(), toAccountId(row!.id)!, { role: 'socket-chat:member' }) : []
     return { id: row!.id, cookie, membership: memberships[0] }
   }

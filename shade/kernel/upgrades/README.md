@@ -60,6 +60,10 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
     version and state, for `contractAfter` and the upgrade plan) and `pluginDataMigrationsRunSince` (switching to a
     kept plugin version) are infrastructure reads.
   - Uninstalling a plugin forgets its tasks' rows (`registerPluginOwnedData`, key `data-migrations`).
+- **Row-level security** (`row-security.ts`): `applyRowSecurity`, run as the owner after core's and plugins' migrations,
+  switches row-level security on for every table and writes the policies anew from the declarations, in one
+  transaction and never into the migration history; `assertRowSecurity` and `rowSecurityProblems` for the start and
+  the doctor. The kernel's README has the whole of it ("Row-level security").
 - **The plan** (`plan.ts`): `upgradePlan(target, state)`, pure: the migrations the target will run, the plugins that will
   not fit (`shade` range, `requires`), the data migrations still open and the `contractAfter` marks that block, and
   `ready`; a plugin left out for its range is not there for those that require it. The update preview

@@ -57,7 +57,7 @@ describe('team sign-in through an identity provider (decision 0009 point 10)', (
   /** A team member, with a password or (by default) none, as one who was invited. */
   async function member(runtime: Runtime, input: { email: string, role?: 'admin' | 'editor' | 'ai', password?: string, active?: boolean }) {
     const created = await createTeamMember(system(runtime), { email: input.email, name: 'Ada', role: input.role ?? 'editor', ...(input.password ? { password: input.password } : {}) })
-    if (input.active === false) await test.db.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, created.id))
+    if (input.active === false) await test.owner.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, created.id))
     return created
   }
 
@@ -80,7 +80,7 @@ describe('team sign-in through an identity provider (decision 0009 point 10)', (
     expect(location.origin + location.pathname).toBe(`${admin}/login`)
     expect(location.searchParams.get('error')).toBeTruthy()
   }
-  const audits = (action: string) => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, action))
+  const audits = (action: string) => test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, action))
 
   it('lists the providers for the sign-in page, and starts with PKCE, state and a nonce, asking only openid email profile', async () => {
     const { api } = app()
@@ -97,7 +97,7 @@ describe('team sign-in through an identity provider (decision 0009 point 10)', (
   it('signs an invited team member in by their verified address, accepts the invitation and keeps no provider tokens', async () => {
     const { api, runtime } = app()
     const ada = await member(runtime, { email: 'Ada@example.org' })
-    await test.db.insert(tables.teamLinks).values({ kind: 'password', key: 'invitation-hash', memberId: ada.id, expiresAt: new Date(Date.now() + 60_000) })
+    await test.owner.insert(tables.teamLinks).values({ kind: 'password', key: 'invitation-hash', memberId: ada.id, expiresAt: new Date(Date.now() + 60_000) })
 
     const answer = await signInThrough(api, verified('ada@example.org'))
     expect(answer.status).toBe(302)
@@ -105,12 +105,12 @@ describe('team sign-in through an identity provider (decision 0009 point 10)', (
     const me = await api.request('/api/auth/me', { headers: { cookie: cookieOf(answer) } })
     expect((await me.json() as { id: string }).id).toBe(ada.id)
 
-    const [link] = await test.db.select().from(tables.teamCredentials).where(and(eq(tables.teamCredentials.memberId, ada.id), eq(tables.teamCredentials.providerId, 'keycloak')))
+    const [link] = await test.owner.select().from(tables.teamCredentials).where(and(eq(tables.teamCredentials.memberId, ada.id), eq(tables.teamCredentials.providerId, 'keycloak')))
     expect(link).toMatchObject({ providerAccountId: 'realm-user-1', accessToken: null, refreshToken: null, idToken: null })
-    expect(await test.db.select().from(tables.teamLinks).where(eq(tables.teamLinks.memberId, ada.id))).toEqual([])
+    expect(await test.owner.select().from(tables.teamLinks).where(eq(tables.teamLinks.memberId, ada.id))).toEqual([])
     expect((await audits('team.login')).map(entry => entry.meta)).toEqual([expect.objectContaining({ method: 'oidc' })])
     // The provider's name is not taken over.
-    expect((await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, ada.id)))[0]!.name).toBe('Ada')
+    expect((await test.owner.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, ada.id)))[0]!.name).toBe('Ada')
 
     // A second sign-in goes by the link.
     expect((await signInThrough(api, verified('ada@example.org'))).headers.get('location')).toBe(`${runtime.config.adminUrl}/`)
@@ -127,8 +127,8 @@ describe('team sign-in through an identity provider (decision 0009 point 10)', (
     refusedTo(await signInThrough(api, { sub: 'u', email: 'ada@example.org', email_verified: false }), admin)
     refusedTo(await signInThrough(api, verified('off@example.org', 'u2')), admin)
     refusedTo(await signInThrough(api, verified('bot@example.org', 'u3')), admin)
-    expect(await test.db.select().from(tables.teamCredentials).where(eq(tables.teamCredentials.providerId, 'keycloak'))).toEqual([])
-    expect(await test.db.select().from(tables.teamSessions)).toEqual([])
+    expect(await test.owner.select().from(tables.teamCredentials).where(eq(tables.teamCredentials.providerId, 'keycloak'))).toEqual([])
+    expect(await test.owner.select().from(tables.teamSessions)).toEqual([])
     const failed = await audits('team.login-failed')
     expect(failed).toHaveLength(5)
     expect(failed.map(entry => entry.meta)).toEqual(Array(5).fill(expect.objectContaining({ method: 'oidc', provider: 'keycloak' })))
@@ -139,7 +139,7 @@ describe('team sign-in through an identity provider (decision 0009 point 10)', (
     await member(runtime, { email: 'ada@example.org' })
     refusedTo(await signInThrough(api, verified('ada@example.org'), { key: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey }), runtime.config.adminUrl)
     refusedTo(await signInThrough(api, verified('ada@example.org'), { state: 'forged' }), runtime.config.adminUrl)
-    expect(await test.db.select().from(tables.teamSessions)).toEqual([])
+    expect(await test.owner.select().from(tables.teamSessions)).toEqual([])
   })
 
   it('ends the link when the team member\'s address changes, and refuses the provider\'s account for the new one until it matches', async () => {
@@ -147,7 +147,7 @@ describe('team sign-in through an identity provider (decision 0009 point 10)', (
     const ada = await member(runtime, { email: 'ada@example.org' })
     await signInThrough(api, verified('ada@example.org'))
     await updateTeamMember(system(runtime), ada.id, { email: 'ada.l@example.org' })
-    expect(await test.db.select().from(tables.teamCredentials).where(eq(tables.teamCredentials.providerId, 'keycloak'))).toEqual([])
+    expect(await test.owner.select().from(tables.teamCredentials).where(eq(tables.teamCredentials.providerId, 'keycloak'))).toEqual([])
     // The provider still says the old address: no one has it now.
     refusedTo(await signInThrough(api, verified('ada@example.org')), runtime.config.adminUrl)
     expect((await signInThrough(api, verified('ada.l@example.org'))).headers.get('location')).toBe(`${runtime.config.adminUrl}/`)
@@ -182,7 +182,7 @@ describe('team sign-in through an identity provider (decision 0009 point 10)', (
       })
       // No reset link for the editor: the provider is how they sign in.
       expect((await postJson(api, '/api/auth/forgot-password', { email: 'ed@example.org' }, IP)).status).toBe(200)
-      expect(await test.db.select().from(tables.teamLinks).where(eq(tables.teamLinks.kind, 'password'))).toEqual([])
+      expect(await test.owner.select().from(tables.teamLinks).where(eq(tables.teamLinks.kind, 'password'))).toEqual([])
       // The editor signs in through the provider.
       const signedIn = await signInThrough(api, verified('ed@example.org'))
       expect(signedIn.headers.get('location')).toBe(`${runtime.config.adminUrl}/`)

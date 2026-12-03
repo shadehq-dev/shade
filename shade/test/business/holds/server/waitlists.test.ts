@@ -19,9 +19,9 @@ describe('waitlists, a feature of holds (decision 0002 point 21.5)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.holdClaims)
-    await test.db.delete(tables.holds)
-    await test.db.delete(tables.events)
+    await test.owner.delete(tables.holdClaims)
+    await test.owner.delete(tables.holds)
+    await test.owner.delete(tables.events)
   })
 
   const core = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
@@ -73,7 +73,7 @@ describe('waitlists, a feature of holds (decision 0002 point 21.5)', () => {
     expect(await acceptOffer(ctx(), first.id, after)).toBeNull()
     expect((await groupClaims(ctx(), 'appointment:1'))[0]).toMatchObject({ status: 'lapsed', holder: null })
     // The expired offer told the plugin its room came free: the next claim gets it.
-    const freed = await test.db.select().from(tables.events).where(eq(tables.events.name, 'holds.hold.freed'))
+    const freed = await test.owner.select().from(tables.events).where(eq(tables.events.name, 'holds.hold.freed'))
     expect(freed.map(event => event.data)).toEqual([{ owner: 'salon', resource, quantity: 1, start: slot.start.toISOString(), end: slot.end.toISOString() }])
     expect((await offerNext(ctx(), resource, { capacity: 1, during: slot, offerMinutes: 30 }, after)).map(offer => offer.claim.id)).toEqual([second.id])
   })
@@ -91,7 +91,7 @@ describe('waitlists, a feature of holds (decision 0002 point 21.5)', () => {
   it('tells only the plugin whose hold was freed', async () => {
     const own = await hold(ctx(), { resource, expiresAt: later }, now)
     await releaseHold(ctx(), own.id, now)
-    const [event] = await test.db.select().from(tables.events).where(eq(tables.events.name, 'holds.hold.freed'))
+    const [event] = await test.owner.select().from(tables.events).where(eq(tables.events.name, 'holds.hold.freed'))
     const heard = { id: event!.id, name: event!.name, subject: { type: 'hold', id: own.id }, data: event!.data } as Parameters<typeof pluginHears>[0]
     expect([pluginHears(heard, 'salon'), pluginHears(heard, 'shop')]).toEqual([true, false])
   })

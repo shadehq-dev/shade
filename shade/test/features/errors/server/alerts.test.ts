@@ -44,11 +44,11 @@ describe('security alerts (decision 0018)', () => {
     T = Math.floor(Date.now() / (60 * MINUTE)) * 60 * MINUTE + 10 * MINUTE
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(T)
-    await test.db.insert(tables.providerSettings).values({
+    await test.owner.insert(tables.providerSettings).values({
       name: 'email',
       settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } }
     })
-    await test.db.insert(tables.teamMembers).values([
+    await test.owner.insert(tables.teamMembers).values([
       { email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' },
       { email: 'bob@example.org', name: 'Bob', role: 'admin', locale: 'en' },
       { email: 'old@example.org', name: 'Old', role: 'admin', active: false },
@@ -80,11 +80,11 @@ describe('security alerts (decision 0018)', () => {
   }
   /** An audit entry at a given time, as the service that did it would have written it. */
   const audit = (action: string, summary: string, when: Date, meta?: Record<string, unknown>, who: { actorId?: string, actorName?: string, targetType?: string, targetId?: string } = {}) =>
-    test.db.insert(tables.auditLog).values({ action, targetType: who.targetType ?? 'test', targetId: who.targetId ?? null, actorId: who.actorId ?? null, actorName: who.actorName ?? null, summary, meta: meta ?? null, via: 'admin', createdAt: when })
-  const user = async (email: string) => (await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, email)))[0]!
+    test.owner.insert(tables.auditLog).values({ action, targetType: who.targetType ?? 'test', targetId: who.targetId ?? null, actorId: who.actorId ?? null, actorName: who.actorName ?? null, summary, meta: meta ?? null, via: 'admin', createdAt: when })
+  const user = async (email: string) => (await test.owner.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, email)))[0]!
 
   it('emails the wording an admin edited in each admin\'s language, else the default (decision 0013 point 23)', async () => {
-    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.security', language: 'nl', subject: 'Let op: {title} ({siteName})', body: '{items}\n\n— {title}' })
+    await test.owner.insert(tables.emailTemplates).values({ template: 'alerts.security', language: 'nl', subject: 'Let op: {title} ({siteName})', body: '{items}\n\n— {title}' })
     for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('team.login-failed', 'Failed sign-in', at(0.5), { email: `user${i % 3}@example.org`, ipHash: 'h' })
     await checkAlerts(context(), at(1))
     const dutch = sent.find(message => message.to.includes('anna@example.org'))!
@@ -138,11 +138,11 @@ describe('security alerts (decision 0018)', () => {
     expect(alerts.find(alert => alert.rule === 'admins')).toMatchObject({ count: 2 })
     expect(alerts.find(alert => alert.rule === 'plugins')!.items[0]).toContain('shop')
     // Each new alert is in the audit log.
-    expect((await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'errors.alert')).toHaveLength(3)
+    expect((await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'errors.alert')).toHaveLength(3)
   })
 
   it('raises a surge of permission refusals and a new error group', async () => {
-    const [ed] = await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, 'ed@example.org'))
+    const [ed] = await test.owner.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, 'ed@example.org'))
     for (let i = 0; i < REFUSAL_SURGE - 1; i++) await recordPermissionRefusal(test, { kind: 'permission', actor: { id: ed!.id, role: 'editor', name: ed!.name }, action: 'settings.update' }, at(0.5))
     await recordError(context(null), { source: 'api', error: new Error('Something broke') }, at(0.5))
     // A warning is listed, never alerted (decision 0018 point 2).
@@ -168,9 +168,9 @@ describe('security alerts (decision 0018)', () => {
     // Every active admin hears it in their own language, and the alert is about no account.
     expect(sent.find(message => message.to.includes('anna@example.org'))!.subject).toContain('Veel geweigerde acties door één plugin')
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('the plugin shop acting as itself')
-    expect((await test.db.select().from(tables.securityAlerts))[0]!.actorIds).toEqual([])
+    expect((await test.owner.select().from(tables.securityAlerts))[0]!.actorIds).toEqual([])
     // Never counted for the accounts' rule: a plugin's actor is no account.
-    expect(await test.db.select().from(tables.permissionRefusals)).toEqual([])
+    expect(await test.owner.select().from(tables.permissionRefusals)).toEqual([])
   })
 
   it('counts a plugin’s refusal reported from its job or hook for that plugin', async () => {
@@ -183,14 +183,14 @@ describe('security alerts (decision 0018)', () => {
     await recordError(context(null), { source: 'job', plugin: 'shop', scope: 'shop.sync', error: refusal }, at(0.5))
     // A plain error of the same plugin is no refusal.
     await recordError(context(null), { source: 'job', plugin: 'shop', scope: 'shop.sync', error: new Error('Timed out') }, at(0.5))
-    expect(await test.db.select({ plugin: tables.pluginRefusals.plugin, count: tables.pluginRefusals.count, lastAction: tables.pluginRefusals.lastAction }).from(tables.pluginRefusals))
+    expect(await test.owner.select({ plugin: tables.pluginRefusals.plugin, count: tables.pluginRefusals.count, lastAction: tables.pluginRefusals.lastAction }).from(tables.pluginRefusals))
       .toEqual([{ plugin: 'shop', count: 1, lastAction: 'collections.posts.publish' }])
   })
 
   it('skips the plugin refusal rule when an admin switched it off', async () => {
     const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
     await updateAlertRules(context(admin), { rules: { 'plugin-refusals': false } })
-    expect(await test.db.select({ targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId }).from(tables.auditLog)
+    expect(await test.owner.select({ targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId }).from(tables.auditLog)
       .where(eq(tables.auditLog.action, 'settings.update'))).toEqual([{ targetType: 'alerts', targetId: 'alerts' }])
     sent.length = 0
     for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'shop', action: 'collections.posts.publish' }, at(0.5))
@@ -210,7 +210,7 @@ describe('security alerts (decision 0018)', () => {
     }
     await updateAlertRules(context(admin), { rules: { 'new-error': false } })
     expect((await getAlertRules(context(admin))).rules.find(rule => rule.rule === 'new-error')!.on).toBe(false)
-    const [entry] = (await test.db.select().from(tables.auditLog)).filter(row => row.action === 'settings.update')
+    const [entry] = (await test.owner.select().from(tables.auditLog)).filter(row => row.action === 'settings.update')
     expect(entry).toMatchObject({ targetId: 'alerts', meta: { changed: { 'new-error': false } } })
     // The admins heard about it (see below); what follows is about the check.
     expect(sent).toHaveLength(2)
@@ -218,7 +218,7 @@ describe('security alerts (decision 0018)', () => {
 
     await recordError(context(null), { source: 'api', error: new Error('Quiet') }, at(0.5))
     await audit('plugins.install', 'Installed the plugin shop 1.0.0', at(0.5))
-    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'email'))
+    await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'email'))
     expect(await checkAlerts(context(), at(1))).toEqual(['plugins'])
     expect(sent).toEqual([])
     expect(await listAlerts(context())).toMatchObject([{ rule: 'plugins', emailedAt: null }])
@@ -281,7 +281,7 @@ describe('security alerts (decision 0018)', () => {
     },
     // A new group each time: another name.
     // A team member's address blocked after a hard bounce (decision 0013 point 22): named, never by the address.
-    'email-suppressed': async minute => recordSuppression(test.db, { kind: 'hard', address: (await user('ed@example.org')).email, source: 'smtp' }, at(minute)),
+    'email-suppressed': async minute => recordSuppression(test.owner, { kind: 'hard', address: (await user('ed@example.org')).email, source: 'smtp' }, at(minute)),
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute)),
     // A breaker that has been open for ten minutes at that minute (decision 0018 point 13.11).
     'outside-service': async (minute) => {
@@ -465,8 +465,8 @@ describe('security alerts (decision 0018)', () => {
     const seen: { alerts: number, checked: unknown }[] = []
     const watching: ServiceContext = { ...context(), mail: { send: async (message) => {
       sent.push(message)
-      const [mark] = await test.db.select().from(tables.securityAlertChecks)
-      seen.push({ alerts: (await test.db.select().from(tables.securityAlerts)).length, checked: mark?.checkedAt?.toISOString() })
+      const [mark] = await test.owner.select().from(tables.securityAlertChecks)
+      seen.push({ alerts: (await test.owner.select().from(tables.securityAlerts)).length, checked: mark?.checkedAt?.toISOString() })
     } } }
     expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'plugins'])
     logged.restore()
@@ -503,7 +503,7 @@ describe('security alerts (decision 0018)', () => {
     let visible = -1
     const ctx: ServiceContext = { ...context(), mail: { send: async (message) => {
       sent.push(message)
-      visible = (await test.db.select().from(tables.securityAlerts)).length
+      visible = (await test.owner.select().from(tables.securityAlerts)).length
     } } }
     // The job checks at the current time: a minute after the last check.
     vi.setSystemTime(at(1))
@@ -529,7 +529,7 @@ describe('security alerts (decision 0018)', () => {
   })
 
   it('finds the alerts about an editor by the account\'s id, never by a name other text contains', async () => {
-    const [al] = await test.db.insert(tables.teamMembers).values({ email: 'al@example.org', name: 'Al', role: 'editor' }).returning()
+    const [al] = await test.owner.insert(tables.teamMembers).values({ email: 'al@example.org', name: 'Al', role: 'editor' }).returning()
     const bob = await user('bob@example.org')
     // Text with "Al" in it, by and about nobody called Al.
     await audit('plugins.install', 'Already installed: the Alerts helper', at(0.5), undefined, { actorId: bob.id, actorName: 'Bob' })

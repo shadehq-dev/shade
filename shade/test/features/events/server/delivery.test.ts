@@ -54,13 +54,13 @@ describe('delivering events (decision 0014)', () => {
     heard.length = 0
     failing = 0
     setModuleSwitch([])
-    for (const table of [tables.queueOutbox, tables.events, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.queueOutbox, tables.events, tables.auditLog]) await test.owner.delete(table)
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', log } as unknown as ServiceContext, 'probe')
   const admin = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin', log } as unknown as ServiceContext)
   const parcel = { type: 'parcel', id: 'P-1' }
   const send = (data: object = { weight: 2 }) => inTransaction(ctx(), tx => emitEvent(tx, 'probe.parcel.sent', parcel, data))
-  const deliveries = () => test.db.select().from(tables.queueOutbox).orderBy(tables.queueOutbox.queue)
+  const deliveries = () => test.owner.select().from(tables.queueOutbox).orderBy(tables.queueOutbox.queue)
 
   it('writes one delivery per durable subscriber with the event, and runs the immediate one once it committed', async () => {
     const event = await send()
@@ -118,14 +118,14 @@ describe('delivering events (decision 0014)', () => {
     heard.length = 0
     await runQueuedJobs(ctx())
     expect(heard.map(entry => entry.key)).toEqual(['probe.ledger'])
-    expect(await test.db.select({ action: tables.auditLog.action, targetId: tables.auditLog.targetId }).from(tables.auditLog)).toEqual([{ action: 'events.resend', targetId: event.id }])
+    expect(await test.owner.select({ action: tables.auditLog.action, targetId: tables.auditLog.targetId }).from(tables.auditLog)).toEqual([{ action: 'events.resend', targetId: event.id }])
   })
 
   it('refuses to send again a delivery whose event was purged, and lists it without its event', async () => {
     failing = DELIVERY_RETRIES + 1
     const event = await send()
     for (let attempt = 1; attempt <= DELIVERY_RETRIES + 1; attempt++) await runQueuedJobs(ctx(), attempt)
-    await test.db.delete(tables.events).where(eq(tables.events.id, event.id))
+    await test.owner.delete(tables.events).where(eq(tables.events.id, event.id))
     const [failed] = (await listFailedEventDeliveries(admin())).items
     expect(failed).toMatchObject({ event: null, subscriber: 'probe.ledger' })
     await expect(resendFailedEventDelivery(admin(), failed!.id)).rejects.toMatchObject({ code: 'CONFLICT', key: 'events.errors.eventGone' })
@@ -140,7 +140,7 @@ describe('delivering events (decision 0014)', () => {
   it('makes an event emitted by a subscriber the child of the one it handles', async () => {
     const lost = await inTransaction(ctx(), tx => emitEvent(tx, 'probe.parcel.lost', parcel, {}))
     await runQueuedJobs(ctx())
-    const [child] = await test.db.select().from(tables.events).where(eq(tables.events.name, 'probe.parcel.sent'))
+    const [child] = await test.owner.select().from(tables.events).where(eq(tables.events.name, 'probe.parcel.sent'))
     expect(child).toMatchObject({ parentId: lost.id, depth: 1, data: { by: 'claims' } })
   })
 

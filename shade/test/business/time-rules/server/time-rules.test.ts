@@ -15,7 +15,7 @@ describe('time rules (decision 0002 point 21.4)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.timeRules)
+    await test.owner.delete(tables.timeRules)
   })
 
   const core = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
@@ -33,7 +33,7 @@ describe('time rules (decision 0002 point 21.4)', () => {
   it('saves rules, audited, drops exceptions that are over, and refuses a save over a newer one', async () => {
     const saved = await saveTimeRules(ctx(), 'default', { week: [day, day, day, day, day, [], []], exceptions: [{ kind: 'closed', date: '2026-01-01' }, { kind: 'closed', date: '2026-12-25', every: 'year' }], baseUpdatedAt: null }, now)
     expect(saved.rules.exceptions.map(exception => exception.date)).toEqual(['2026-12-25'])
-    expect((await test.db.select().from(tables.auditLog)).some(entry => entry.action === 'time-rules.update')).toBe(true)
+    expect((await test.owner.select().from(tables.auditLog)).some(entry => entry.action === 'time-rules.update')).toBe(true)
     // A screen that read none, or an older save, is refused.
     await expect(saveTimeRules(ctx(), 'default', { baseUpdatedAt: null }, now)).rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
     await expect(saveTimeRules(ctx(), 'default', { baseUpdatedAt: '2020-01-01T00:00:00.000Z' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })

@@ -22,8 +22,8 @@ describe('contacts (decision 0002 point 24)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.execute(sql`delete from kept_orders`)
-    for (const table of [tables.contacts, tables.accounts, tables.auditLog]) await test.db.delete(table)
+    await test.owner.execute(sql`delete from kept_orders`)
+    for (const table of [tables.contacts, tables.accounts, tables.auditLog]) await test.owner.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, 'Admin') })
@@ -53,10 +53,10 @@ describe('contacts (decision 0002 point 24)', () => {
     await confirmContact(ctx(), 'not-an-id')
 
     // Signing in confirms and links; a new address gets its contact then.
-    await confirmAccountContact(test.db, { id: user!.id, email: user!.email })
+    await confirmAccountContact(test.owner, { id: user!.id, email: user!.email })
     expect(await getContact(ctx(), id)).toMatchObject({ accountId: user!.id, confirmedAt: confirmed.confirmedAt })
-    await confirmAccountContact(test.db, { id: user!.id, email: 'Ann.New@example.org' })
-    const [moved] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.email, 'ann.new@example.org'))
+    await confirmAccountContact(test.owner, { id: user!.id, email: 'Ann.New@example.org' })
+    const [moved] = await test.owner.select().from(tables.contacts).where(eq(tables.contacts.email, 'ann.new@example.org'))
     expect(moved).toMatchObject({ accountId: user!.id })
     expect(moved!.confirmedAt).not.toBeNull()
   })
@@ -73,7 +73,7 @@ describe('contacts (decision 0002 point 24)', () => {
   it('finds and erases a person by contact; a contact rows the law keeps refer to stays, counted as kept', async () => {
     const ann = await findOrAddContact(ctx(), { email: 'ann@example.org' })
     const bob = await findOrAddContact(ctx(), { email: 'bob@example.org' })
-    await test.db.execute(sql`insert into kept_orders (contact_id, paid) values (${ann}, true), (${ann}, false), (${bob}, false)`)
+    await test.owner.execute(sql`insert into kept_orders (contact_id, paid) values (${ann}, true), (${ann}, false), (${bob}, false)`)
     // As a plugin's source: unpaid orders may go, paid ones the law keeps.
     registerPersonalData({
       key: 'test-orders',
@@ -98,7 +98,7 @@ describe('contacts (decision 0002 point 24)', () => {
       })
       // Bob's only order may go: then his contact goes too. Nobody else's is touched.
       expect(await erasePersonalData(ctx(), { email: 'bob@example.org' })).toEqual({ deleted: { 'test-orders': 1, 'contacts': 1 }, kept: {} })
-      expect((await test.db.select().from(tables.contacts)).map(row => row.email)).toEqual(['ann@example.org'])
+      expect((await test.owner.select().from(tables.contacts)).map(row => row.email)).toEqual(['ann@example.org'])
     } finally {
       unregisterPersonalData('test-orders')
     }
@@ -106,7 +106,7 @@ describe('contacts (decision 0002 point 24)', () => {
 
   it('finds the contacts linked to the account with the address, whatever their own address', async () => {
     const [user] = await insertAccounts(test.db, [{ email: 'ann@example.org', name: 'Ann' }])
-    await confirmAccountContact(test.db, { id: user!.id, email: 'old@example.org' })
+    await confirmAccountContact(test.owner, { id: user!.id, email: 'old@example.org' })
     const found = await findPersonalData(ctx(), { email: 'ann@example.org' })
     expect(found.kinds.find(kind => kind.key === 'contacts')?.records).toEqual([expect.objectContaining({ email: 'old@example.org' })])
   })

@@ -22,7 +22,7 @@ describe('listPublishedSummaries', () => {
     // Posts keep their summary out of the public API.
     const hidden = { ...probePosts, publicApi: { fields: ['title', 'slug', 'date'] } }
     await loadEntryProbe(test, { collections: [hidden], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? hidden : collection)) } })
-    await test.db.insert(tables.settings).values({
+    await test.owner.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] }, defaultSeo: { titleTemplate: '%s' } } as never
     })
@@ -55,8 +55,8 @@ describe('listPublishedSummaries', () => {
   it('writes its dates as the full read does, with microseconds in the database and an offset other than UTC', async () => {
     const about = await page('Over ons', 'over-ons')
     const model = resolveModel(PAGES)
-    await test.db.execute(sql`update ${model.main.table} set published_at = '2026-11-01 10:11:12.123987+02'::timestamptz`)
-    await test.db.execute(sql`update ${model.versions!.table} set version_created_at = '2026-11-03 00:00:00.9996+05:30'::timestamptz`)
+    await test.owner.execute(sql`update ${model.main.table} set published_at = '2026-11-01 10:11:12.123987+02'::timestamptz`)
+    await test.owner.execute(sql`update ${model.versions!.table} set version_created_at = '2026-11-03 00:00:00.9996+05:30'::timestamptz`)
     const [summary] = await listPublishedSummaries(admin(), PAGES, {})
     const full = (await listPublicEntries(admin(), PAGES, {})).items.find(item => item.id === about.id)!
     expect(summary).toMatchObject({ id: about.id, publishedAt: '2026-11-01T08:11:12.123Z', updatedAt: '2026-11-02T18:30:00.999Z' })

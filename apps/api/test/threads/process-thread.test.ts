@@ -27,9 +27,9 @@ describe('runProcessThread', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.pluginKvData)
-    await test.db.delete(tables.plugins)
-    await test.db.insert(tables.plugins).values({ name: 'process-probe', enabled: true, settings: {} })
+    await test.owner.delete(tables.pluginKvData)
+    await test.owner.delete(tables.plugins)
+    await test.owner.insert(tables.plugins).values({ name: 'process-probe', enabled: true, settings: {} })
   })
 
   const data = (process: string): ProcessThreadData => ({
@@ -61,11 +61,11 @@ describe('runProcessThread', () => {
   it('runs a trusted plugin\'s process as the plugin\'s own actor until it is stopped, then ends with code 0', async () => {
     const counter = run('counter')
     // Its kv is the plugin's own: written through the context the thread made for it (pluginOfContext).
-    await until(async () => (await test.db.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'process-probe'), eq(tables.pluginKvData.key, 'starts')))).length === 1)
+    await until(async () => (await test.owner.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'process-probe'), eq(tables.pluginKvData.key, 'starts')))).length === 1)
     expect(counter.posted).toEqual([{ type: 'ready' }])
     counter.stop()
     expect(await counter.exited).toBe(0)
-    const rows = await test.db.select().from(tables.pluginKvData).where(eq(tables.pluginKvData.plugin, 'process-probe')).orderBy(tables.pluginKvData.key)
+    const rows = await test.owner.select().from(tables.pluginKvData).where(eq(tables.pluginKvData.plugin, 'process-probe')).orderBy(tables.pluginKvData.key)
     expect(rows.map(({ key, value, counter }) => ({ key, value, counter }))).toEqual([
       // The plugin's own actor (what its `uses` lists, nothing more), with its singleton lease's token, and the connections only a process's context has (decision 0014 point 13).
       { key: 'started-as', value: { role: 'plugin', plugin: 'process-probe', leaseToken: 7, hasConnections: true }, counter: null },
@@ -89,7 +89,7 @@ describe('runProcessThread', () => {
       await until(() => counter.posted.length > 0)
       expect(isPluginOn('process-probe')).toBe(true)
       // Switched off in another container: the row changes and the message comes.
-      await test.db.update(tables.plugins).set({ enabled: false })
+      await test.owner.update(tables.plugins).set({ enabled: false })
       await messages.publish('plugins', { kind: 'switched' })
       await until(() => !isPluginOn('process-probe'))
     } finally {

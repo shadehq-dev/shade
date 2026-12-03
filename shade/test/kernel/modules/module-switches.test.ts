@@ -46,7 +46,7 @@ describe('the module switch in the kernel', () => {
     messages
   })
   const system = () => systemContext(context(), 'modules.health')
-  const auditOf = () => test.db.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })
+  const auditOf = () => test.owner.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })
     .from(tables.auditLog).where(eq(tables.auditLog.targetType, 'module'))
   const reason = [{ kind: 'errors' as const, count: 12 }]
 
@@ -59,7 +59,7 @@ describe('the module switch in the kernel', () => {
   })
 
   it('ignores a stored row for a module that cannot be switched off or paused', async () => {
-    await test.db.insert(tables.moduleSwitches).values([{ name: 'audit', enabled: false }, { name: 'files', enabled: false }, { name: 'content', pausedAt: new Date(), pausedReason: reason }])
+    await test.owner.insert(tables.moduleSwitches).values([{ name: 'audit', enabled: false }, { name: 'files', enabled: false }, { name: 'content', pausedAt: new Date(), pausedReason: reason }])
     await refreshModuleSwitch(test.db)
     expect(offModules()).toEqual(['files'])
     expect(pausedModules()).toEqual([])
@@ -69,7 +69,7 @@ describe('the module switch in the kernel', () => {
   it('refuses a row whose name no module has at start, and leaves the switch as it was', async () => {
     await setModule(context(), 'webhooks', { enabled: false })
     // A part's name is no module's: the switch is keyed by module.
-    await test.db.insert(tables.moduleSwitches).values([{ name: 'entries', enabled: false }, { name: 'ghost', enabled: false }])
+    await test.owner.insert(tables.moduleSwitches).values([{ name: 'entries', enabled: false }, { name: 'ghost', enabled: false }])
     await expect(refreshModuleSwitch(test.db, { atStart: true })).rejects.toThrow('The module switch has rows for "entries", "ghost", which no module in shade/exports/modules.ts has')
     expect(offModules()).toEqual(['webhooks'])
   })
@@ -79,7 +79,7 @@ describe('the module switch in the kernel', () => {
     const undoLog = configureLog({ write: line => void lines.push(line) })
     try {
       await setModule(context(), 'webhooks', { enabled: false })
-      await test.db.insert(tables.moduleSwitches).values([{ name: 'ghost', enabled: false }])
+      await test.owner.insert(tables.moduleSwitches).values([{ name: 'ghost', enabled: false }])
       setModuleSwitch([])
       await refreshModuleSwitch(test.db)
       expect(offModules()).toEqual(['webhooks'])
@@ -98,7 +98,7 @@ describe('the module switch in the kernel', () => {
     expect(moduleState('webhooks')).toBe('paused')
     expect(pausedModules()).toEqual(['webhooks'])
     expect(published).toEqual([['modules', { kind: 'paused' }]])
-    expect(await test.db.select().from(tables.moduleSwitches)).toMatchObject([{ name: 'webhooks', enabled: true, pausedReason: reason }])
+    expect(await test.owner.select().from(tables.moduleSwitches)).toMatchObject([{ name: 'webhooks', enabled: true, pausedReason: reason }])
     const listed = (await listModules(context())).find(each => each.name === 'webhooks')
     expect(listed).toMatchObject({ enabled: true, state: 'paused', pausedReason: reason })
     expect(listed?.pausedAt).toEqual(expect.any(String))
@@ -127,6 +127,6 @@ describe('the module switch in the kernel', () => {
     setModuleSwitchAudit(null)
     await expect(pauseModule(system(), 'webhooks', reason)).rejects.toThrow('No audit writer is installed')
     expect(moduleState('webhooks')).toBe('on')
-    expect(await test.db.select().from(tables.moduleSwitches)).toEqual([])
+    expect(await test.owner.select().from(tables.moduleSwitches)).toEqual([])
   })
 })

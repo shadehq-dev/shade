@@ -19,8 +19,8 @@ describe('terms acceptance (decision 0002 point 21.11)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.termsAcceptances)
-    await test.db.delete(tables.contacts)
+    await test.owner.delete(tables.termsAcceptances)
+    await test.owner.delete(tables.contacts)
   })
 
   const base = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
@@ -33,7 +33,7 @@ describe('terms acceptance (decision 0002 point 21.11)', () => {
     const accepted = await acceptTerms(ctx(), { terms: 'checkout', text: ` ${text} `, contactId, subject: { type: 'order', id: 'o-1' }, withdrawal: 'goods', at })
     expect(accepted).toMatchObject({ version: termsVersion(text), acceptedAt: '2026-11-18T10:00:00.000Z' })
     expect(accepted.version).toMatch(/^[0-9a-f]{16}$/)
-    const [row] = await test.db.select().from(tables.termsAcceptances)
+    const [row] = await test.owner.select().from(tables.termsAcceptances)
     expect(row).toMatchObject({ owner: 'shop', terms: 'checkout', text, contactId, subjectType: 'order', subjectId: 'o-1', withdrawal: 'goods' })
     // Another text is another version.
     expect(termsVersion('I agree to the terms and conditions.')).not.toBe(accepted.version)
@@ -45,7 +45,7 @@ describe('terms acceptance (decision 0002 point 21.11)', () => {
     const found = await findPersonalData(base(), { email: 'ann@example.org' })
     expect(found.kinds.find(kind => kind.key === 'terms-acceptances')).toMatchObject({ erasable: false, records: [{ terms: 'checkout', text, for: 'order', by: 'shop' }] })
     expect((await erasePersonalData(base(), { email: 'ann@example.org' })).kept).toMatchObject({ 'terms-acceptances': 1 })
-    expect(await test.db.select({ id: tables.contacts.id }).from(tables.contacts)).toHaveLength(1)
+    expect(await test.owner.select({ id: tables.contacts.id }).from(tables.contacts)).toHaveLength(1)
   })
 
   it('refuses a made-up context and malformed input', async () => {

@@ -23,6 +23,9 @@ import { ENTRY_POINTS, FRONT_DOORS, KERNEL, PLUGIN_SCOPERS } from './map.ts'
  *   the ones that take a plugin's callback;
  * - neither `kernel/data/scoped.ts` nor (outside `server/data.ts`) `kernel/data/module-data.ts` nor (outside
  *   PLUGIN_SCOPERS) `kernel/context.ts` is loaded with a literal dynamic `import()`.
+ * Not caught, left to review: `ctx[key]` with `key` a constant holding `'db'`, and a `db` read off a local that was
+ * itself destructured from a context (`const { inner } = ctx; inner.db`). Row-level security refuses what such a
+ * statement does to another owner's table (`kernel/upgrades/row-security.ts`).
  */
 
 /** The kernel file that makes a module's accessor. */

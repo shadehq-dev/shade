@@ -52,10 +52,10 @@ describe('the create-member command', () => {
   it('makes an AI account without asking for a password, audited as the console', async () => {
     expect(await runCreateMember(['--email', 'Assistant@Example.org', '--name', 'Assistant', '--role', 'ai'], deps())).toBe(0)
     expect(asked).toEqual([])
-    const [member] = await test.db.select().from(teamMembers).where(eq(teamMembers.email, 'assistant@example.org'))
+    const [member] = await test.owner.select().from(teamMembers).where(eq(teamMembers.email, 'assistant@example.org'))
     expect(member).toMatchObject({ role: 'ai', active: true })
     expect(out[0]).toMatch(/^Created AI account assistant@example\.org .*create-token --email assistant@example\.org --kind mcp/)
-    const [audit] = await test.db.select().from(auditLog).where(eq(auditLog.targetId, member!.id))
+    const [audit] = await test.owner.select().from(auditLog).where(eq(auditLog.targetId, member!.id))
     expect(audit).toMatchObject({ via: 'cli' })
   })
 
@@ -74,7 +74,7 @@ describe('the create-member command', () => {
 
   it('prints the member made as one JSON object with --json, and nothing else on stdout', async () => {
     expect(await runCreateMember(['--email', 'Ai@Example.org', '--name', 'Assistant', '--role', 'ai', '--json'], deps())).toBe(0)
-    const [member] = await test.db.select().from(teamMembers).where(eq(teamMembers.email, 'ai@example.org'))
+    const [member] = await test.owner.select().from(teamMembers).where(eq(teamMembers.email, 'ai@example.org'))
     expect(out).toEqual([JSON.stringify({ id: member!.id, email: 'ai@example.org', role: 'ai' })])
 
     // Refused: nothing on stdout, the reason on stderr.

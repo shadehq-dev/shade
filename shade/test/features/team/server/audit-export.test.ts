@@ -129,9 +129,9 @@ describe('exporting the audit log (decision 0018 point 12)', () => {
 
   it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0013 point 23)', async () => {
     await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
-    await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
-    await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
-    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.audit-exported', language: 'nl', subject: 'Auditlog door {who}', body: '{who}: {format} van {from} tot {to}: {entries} ({sha256})' })
+    await test.owner.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
+    await test.owner.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
+    await test.owner.insert(tables.emailTemplates).values({ template: 'alerts.audit-exported', language: 'nl', subject: 'Auditlog door {who}', body: '{who}: {format} van {from} tot {to}: {entries} ({sha256})' })
     const started = await exportWith(await ticketFor())
     await read(started.body)
     expect(sent.find(message => message.to.includes('ann@example.com'))).toMatchObject({ subject: 'Auditlog door Ann', text: `Ann: CSV van ${TODAY} tot ${TODAY}: ${String(started.result.entries)} (${String(started.result.sha256)})` })
@@ -184,7 +184,7 @@ describe('exporting the audit log (decision 0018 point 12)', () => {
 
   it('refuses until email is set up, so every admin is always told', async () => {
     const ticket = await ticketFor()
-    await test.db.delete(providerSettings)
+    await test.owner.delete(providerSettings)
     expect(await takeDataFactors(as(ann), auditDataProducer)).toEqual({ twoFactor: true, passkey: false, email: false, perDay: AUDIT_EXPORTS_PER_DAY, earliest: TODAY })
     const refused = { code: 'CONFLICT', key: 'team.takeData.errors.emailNotSetUp' }
     await expect(ticketFor()).rejects.toMatchObject(refused)

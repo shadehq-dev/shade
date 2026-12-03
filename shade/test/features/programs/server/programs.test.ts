@@ -130,7 +130,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
       await expect(programPasskeyOptions(ctx, identity(annCookie))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     }
     await expect(listPrograms(context(null))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-    expect(await test.db.select().from(programs)).toEqual([])
+    expect(await test.owner.select().from(programs)).toEqual([])
   })
 
   it('checks a declaration: its shape, its ports and the actions it uses, each problem by itself', async () => {
@@ -151,7 +151,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
       { path: 'capabilities.uses.4', key: 'programs.errors.useForbidden' },
       { path: 'capabilities.uses.5', key: 'programs.errors.useUnknown' }
     ])
-    expect(await test.db.select().from(programs)).toEqual([])
+    expect(await test.owner.select().from(programs)).toEqual([])
   })
 
   it('registers a declaration as pending: nothing runs, no token, audited programs.register', async () => {
@@ -160,7 +160,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
     // Normalised: the defaults filled in.
     expect(program.declaration.limits.pids).toBe(256)
     expect(await listPrograms(as(ann))).toEqual([program])
-    expect(await test.db.select().from(apiTokens)).toEqual([])
+    expect(await test.owner.select().from(apiTokens)).toEqual([])
     const [audit] = (await listAudit(system(), { action: 'programs.register' })).items
     expect(audit).toMatchObject({ targetId: 'model', actorName: 'Ann', meta: { uses: ['content.read', 'media.read', 'media.update'], hosts: ['api.example.com'] } })
     // A new declaration replaces a pending one.
@@ -216,7 +216,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
     expect(can(actor, privateAction('read'))).toBe(false)
 
     // What it does is audited as the program, with no team member behind it.
-    const [image] = await test.db.insert(media).values({ filename: 'a.png', storageKey: 'a.png', mime: 'image/png', size: 1, width: 1, height: 1 }).returning()
+    const [image] = await test.owner.insert(media).values({ filename: 'a.png', storageKey: 'a.png', mime: 'image/png', size: 1, width: 1, height: 1 }).returning()
     await updateMedia(context(actor), image!.id, { alt: 'A tagged image' })
     const [changed] = (await listAudit(system(), { targetId: image!.id })).items
     expect(changed).toMatchObject({ actorName: 'program:model', actorId: null })
@@ -225,7 +225,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
 
     // Listed with the tokens, revoked only with its program; no one makes one on the Tokens screen.
     expect((await listApiTokens(as(ann))).find(row => row.kind === 'program')).toMatchObject({ name: 'model', teamMemberId: ann.id })
-    const [row] = await test.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'program'))
+    const [row] = await test.owner.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'program'))
     await expect(revokeApiToken(as(ann), row!.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(createApiToken(as(ann), { name: 'Sneaky', kind: 'program' as never })).rejects.toMatchObject({ code: 'VALIDATION' })
 
@@ -240,7 +240,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
     const revoked = await revokeProgram(as(ann), 'model')
     expect(revoked).toMatchObject({ status: 'revoked', tokenPrefix: null })
     expect(await resolveApiToken(system(), token, 'data')).toBeNull()
-    expect(await test.db.select().from(apiTokens)).toEqual([])
+    expect(await test.owner.select().from(apiTokens)).toEqual([])
     const [audit] = (await listAudit(system(), { action: 'programs.revoke' })).items
     expect(audit).toMatchObject({ targetId: 'model', actorName: 'Ann' })
     await expect(revokeProgram(as(ann), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.notApproved' })
@@ -276,7 +276,7 @@ describe('the client\'s programs (decision 0006 point 2)', () => {
   it('ends the token when the admin who approved it is deactivated, as every token of theirs', async () => {
     await registerProgram(as(ann), { declaration: declaration() })
     const { token } = await approveAsAnn()
-    await test.db.update(teamMembers).set({ active: false }).where(eq(teamMembers.id, ann.id))
+    await test.owner.update(teamMembers).set({ active: false }).where(eq(teamMembers.id, ann.id))
     expect(await resolveApiToken(system(), token, 'data')).toBeNull()
     // The screen says so: approved, with a token that stopped.
     expect((await listPrograms(system())).find(program => program.name === 'model')).toMatchObject({ status: 'approved', tokenStopped: true })

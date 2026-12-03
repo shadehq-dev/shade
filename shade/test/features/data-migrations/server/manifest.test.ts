@@ -75,7 +75,7 @@ describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
     expect(dataMigrationIds()).toContain('shop:prices')
     expect(await queueDataMigrations(ctx())).toEqual(['shop:prices'])
     for (let round = 0; round < 5; round++) await runQueuedJobs(ctx(), 1, new Date(Date.now() + 3600_000))
-    const [row] = await test.db.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, 'shop:prices'))
+    const [row] = await test.owner.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, 'shop:prices'))
     expect(row).toMatchObject({ state: 'done', processed: 15, total: 15 })
     expect(actors).toEqual(['plugin:shop', 'plugin:shop'])
     expect(await probeRowsFilled(test.db)).toEqual({ filled: 15, twice: 0 })
@@ -87,11 +87,11 @@ describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
     await loadPlugins([off], { db: test.db, migrate: false, pluginsDir: '.' })
     expect(await queueDataMigrations(ctx())).toEqual(['shop:prices'])
     for (let attempt = 1; attempt <= 8; attempt++) await runQueuedJobs(ctx(), attempt, new Date(Date.now() + 3600_000))
-    const [waiting] = await test.db.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, 'shop:prices'))
+    const [waiting] = await test.owner.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, 'shop:prices'))
     expect(waiting).toMatchObject({ version: 2, state: 'pending', processed: 0, attempts: 0, lastError: null })
     setPluginSwitch(['shop'], ['shop'])
     for (let round = 0; round < 5; round++) await runQueuedJobs(ctx(), 1, new Date(Date.now() + 3600_000))
-    const [done] = await test.db.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, 'shop:prices'))
+    const [done] = await test.owner.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, 'shop:prices'))
     expect(done).toMatchObject({ version: 2, state: 'done', processed: 15 })
 
     const owned = pluginOwnedData().find(data => data.key === 'data-migrations')!

@@ -18,7 +18,7 @@ describe('member runs (decision 0010 point 11)', () => {
 
   beforeEach(async () => {
     test = await createTestDatabase()
-    member = (await test.db.insert(tables.teamMembers).values({ email: 'eva@example.org', name: 'Eva', role: 'editor' }).returning())[0]!
+    member = (await test.owner.insert(tables.teamMembers).values({ email: 'eva@example.org', name: 'Eva', role: 'editor' }).returning())[0]!
   })
   afterEach(async () => {
     setUntrustedPlugins([])
@@ -49,14 +49,14 @@ describe('member runs (decision 0010 point 11)', () => {
   it('reads the member\'s role as it is at each step: a role changed mid-run counts at once', async () => {
     const run = await startMemberRun(session())
     expect((await actAsTeamMember(job(), run)).actor).toMatchObject({ role: 'editor' })
-    await test.db.insert(tables.teamRoles).values({ key: 'clerk', name: 'Clerk' })
-    await test.db.update(tables.teamMembers).set({ customRole: 'clerk' }).where(eq(tables.teamMembers.id, member.id))
+    await test.owner.insert(tables.teamRoles).values({ key: 'clerk', name: 'Clerk' })
+    await test.owner.update(tables.teamMembers).set({ customRole: 'clerk' }).where(eq(tables.teamMembers.id, member.id))
     expect((await actAsTeamMember(job(), run)).actor).toEqual({ id: member.id, role: 'editor', name: 'Eva', customRole: 'clerk' })
   })
 
   it('refuses a member no longer active', async () => {
     const run = await startMemberRun(session())
-    await test.db.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, member.id))
+    await test.owner.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, member.id))
     await expect(actAsTeamMember(job(), run)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.errors.memberRunInactive' })
   })
 
@@ -72,7 +72,7 @@ describe('member runs (decision 0010 point 11)', () => {
     await expect(actAsTeamMember(job('shop'), theirs)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'team.errors.memberRunNotFound' })
     await expect(actAsTeamMember(job(), member.id)).rejects.toMatchObject({ key: 'team.errors.memberRunNotFound' })
     await expect(actAsTeamMember(job(), 'not-an-id')).rejects.toMatchObject({ key: 'team.errors.memberRunNotFound' })
-    expect(await test.db.select().from(tables.teamMemberRuns)).toHaveLength(1)
+    expect(await test.owner.select().from(tables.teamMemberRuns)).toHaveLength(1)
   })
 
   it('refuses an untrusted plugin, and a context SHADE did not make for a plugin', async () => {
@@ -88,8 +88,8 @@ describe('member runs (decision 0010 point 11)', () => {
     await startMemberRun(session('blog'))
     const forget = pluginOwnedData().find(data => data.key === 'member-runs')!
     expect(await forget.forget(test.db, 'shop')).toEqual({ memberRuns: 1 })
-    expect((await test.db.select().from(tables.teamMemberRuns)).map(run => run.plugin)).toEqual(['blog'])
-    await test.db.delete(tables.teamMembers).where(eq(tables.teamMembers.id, member.id))
-    expect(await test.db.select().from(tables.teamMemberRuns)).toEqual([])
+    expect((await test.owner.select().from(tables.teamMemberRuns)).map(run => run.plugin)).toEqual(['blog'])
+    await test.owner.delete(tables.teamMembers).where(eq(tables.teamMembers.id, member.id))
+    expect(await test.owner.select().from(tables.teamMemberRuns)).toEqual([])
   })
 })

@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, runMigrations, type Database } from '@shadestack/core/db'
 import { listUpgrades, pendingMigrations, recordUpgrade, type PendingMigrations } from '@shadestack/core/upgrades'
-import { SHADE_VERSION } from '@shadestack/core/services'
+import { applyRowSecurity, registeredCoreTables, SHADE_VERSION } from '@shadestack/core/services'
 import { upgradeBackupFor } from '../bootstrap/backups.ts'
 import { checkDatabase } from '../bootstrap/start.ts'
 import { loadConfig } from '../config.ts'
@@ -104,7 +104,11 @@ async function main(argv: string[]): Promise<number> {
         await backup.before(pending)
         return backup.taken()
       },
-      migrate: () => runMigrations(owner, config.MIGRATIONS_DIR),
+      migrate: async () => {
+        await runMigrations(owner, config.MIGRATIONS_DIR)
+        // Core's tables get their policies anew; plugins' keep theirs until the admin's start loads them.
+        await applyRowSecurity(owner, registeredCoreTables())
+      },
       record: (applied, backupId) => recordCoreMigrations(db, applied, backupId, `console@${hostname()}`),
       out: line => console.log(line),
       err: line => console.error(line)

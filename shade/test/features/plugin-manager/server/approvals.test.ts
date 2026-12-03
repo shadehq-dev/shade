@@ -125,7 +125,7 @@ describe('the approval flow (decision 0011)', () => {
       await expect(revokePluginApproval(ctx, OFF, '00000000-0000-4000-8000-0000000000a1')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     }
     // Nothing was stored, nothing audited.
-    expect(await test.db.select().from(pluginPackagePending)).toEqual([])
+    expect(await test.owner.select().from(pluginPackagePending)).toEqual([])
     expect((await listAudit(system(), {})).items.filter(item => item.action.startsWith('plugins.'))).toEqual([])
   })
 
@@ -276,7 +276,7 @@ describe('the approval flow (decision 0011)', () => {
     // The new use left unticked: refused, and the ticket stays for the corrected consent.
     await expect(approve([])).rejects.toMatchObject({ code: 'VALIDATION' })
     await approve(['media.read'])
-    expect((await test.db.select().from(pluginPackages).where(eq(pluginPackages.name, 'approve-probe')))[0]?.version).toBe('1.0.0')
+    expect((await test.owner.select().from(pluginPackages).where(eq(pluginPackages.name, 'approve-probe')))[0]?.version).toBe('1.0.0')
     expect((await listAudit(system(), { action: 'plugins.approve-failed' })).items).toEqual([])
   })
 
@@ -290,14 +290,14 @@ describe('the approval flow (decision 0011)', () => {
     const before = Date.now()
     const approvalId = await approveAsAnn(file)
 
-    const [approval] = await test.db.select().from(pluginApprovals).where(eq(pluginApprovals.id, approvalId))
+    const [approval] = await test.owner.select().from(pluginApprovals).where(eq(pluginApprovals.id, approvalId))
     expect(approval).toMatchObject({ name: 'approve-probe', version: '1.0.0', hash: packageHash(file), approvedBy: ann.id, revokedAt: null })
     expect(approval!.approvedAt.getTime()).toBeGreaterThanOrEqual(before - 1000)
     expect(approval!.checks).toMatchObject({ findings: review.checks.findings })
     // Installed without a signature, with its approval; no longer waiting.
-    const [installed] = await test.db.select().from(pluginPackages).where(eq(pluginPackages.name, 'approve-probe'))
+    const [installed] = await test.owner.select().from(pluginPackages).where(eq(pluginPackages.name, 'approve-probe'))
     expect(installed).toMatchObject({ version: '1.0.0', signedBy: null, approvalId, installedBy: ann.id })
-    expect(await test.db.select().from(pluginPackagePending)).toEqual([])
+    expect(await test.owner.select().from(pluginPackagePending)).toEqual([])
     expect((await listPluginPackages(as(ann), {})).packages[0]).toMatchObject({ signedBy: null, approval: { approvedBy: 'Ann', revoked: false } })
 
     const [audit] = (await listAudit(system(), { action: 'plugins.approve' })).items
@@ -319,7 +319,7 @@ describe('the approval flow (decision 0011)', () => {
     const second = serverPackage('1.1.0')
     await submitForApproval(as(ann), ON, second)
     expect((await start()).packages.map(pkg => pkg.version)).toEqual(['1.0.0'])
-    expect((await test.db.select().from(pluginPackages))[0]).toMatchObject({ version: '1.0.0' })
+    expect((await test.owner.select().from(pluginPackages))[0]).toMatchObject({ version: '1.0.0' })
 
     await approveAsAnn(second)
     expect((await start()).packages.map(pkg => pkg.version)).toEqual(['1.1.0'])
@@ -331,7 +331,7 @@ describe('the approval flow (decision 0011)', () => {
     await submitForApproval(as(ann), ON, file)
     await approveAsAnn(file)
     // The stored file changed behind SHADE's back: its hash is no longer the approved one.
-    await test.db.update(pluginPackages).set({ package: { ...file, files: { 'plugin.mjs': `${file.files['plugin.mjs']} ` } } }).where(eq(pluginPackages.name, 'approve-probe'))
+    await test.owner.update(pluginPackages).set({ package: { ...file, files: { 'plugin.mjs': `${file.files['plugin.mjs']} ` } } }).where(eq(pluginPackages.name, 'approve-probe'))
     const { packages, skipped } = await pluginPackagesForStart(test, [], { approvalsOn: true })
     expect(packages).toEqual([])
     expect(skipped).toEqual([{ name: 'approve-probe', version: '1.0.0', reason: 'approval', detail: 'This version of approve-probe is not the one an admin approved' }])
@@ -366,20 +366,20 @@ describe('the approval flow (decision 0011)', () => {
     await expect(revokePluginApproval(as(ed), ON, approvalId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(listPendingApprovals(as(ed), ON)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(revokePluginApproval(context(null), ON, approvalId)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-    expect((await test.db.select().from(pluginApprovals))[0]).toMatchObject({ revokedAt: null })
+    expect((await test.owner.select().from(pluginApprovals))[0]).toMatchObject({ revokedAt: null })
   })
 
   it('leaves a revoked package out at the next start, with the reason', async () => {
     const file = serverPackage()
     await submitForApproval(as(ann), ON, file)
     const approvalId = await approveAsAnn(file)
-    await test.db.insert(pluginsTable).values({ name: 'approve-probe', enabled: true })
+    await test.owner.insert(pluginsTable).values({ name: 'approve-probe', enabled: true })
     const published: string[] = []
     await ports.messages.subscribe('plugins', message => published.push(message.kind))
 
     await revokePluginApproval(as(ann), ON, approvalId)
     // Switched off at once, in every container: its processes and schedules stop with it.
-    expect((await test.db.select().from(pluginsTable))[0]).toMatchObject({ enabled: false })
+    expect((await test.owner.select().from(pluginsTable))[0]).toMatchObject({ enabled: false })
     await clock.advance(0)
     expect(published).toContain('disabled')
     expect((await listAudit(system(), { action: 'plugins.revoke' })).items[0]).toMatchObject({ targetId: 'approve-probe', meta: { approvalId, hash: packageHash(file) } })
@@ -407,6 +407,6 @@ describe('the approval flow (decision 0011)', () => {
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'signature' }] })
     // And an unsigned package can't be installed around the approval.
     await expect(installPluginPackage(as(ann), serverPackage(), trusting())).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('approve') })
-    expect(await test.db.select().from(pluginPackagePending)).toEqual([])
+    expect(await test.owner.select().from(pluginPackagePending)).toEqual([])
   })
 })

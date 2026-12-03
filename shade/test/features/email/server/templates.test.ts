@@ -73,7 +73,7 @@ describe('email templates', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     sent = []
-    const [admin] = await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
+    const [admin] = await test.owner.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
     adminId = admin!.id
   })
   afterEach(async () => {
@@ -100,7 +100,7 @@ describe('email templates', () => {
     // English is still the default.
     expect((await composeEmail(test, 'team.invite', 'en', values)).subject).toBe('You are invited to the admin of Voorbeeld')
     // Only the edited one is stored.
-    expect(await test.db.select().from(tables.emailTemplates)).toHaveLength(1)
+    expect(await test.owner.select().from(tables.emailTemplates)).toHaveLength(1)
   })
 
   it('refuses a body without its required placeholder, or with one the email does not fill', async () => {
@@ -116,7 +116,7 @@ describe('email templates', () => {
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'body', params: { placeholder: 'newEmail' } }] })
     await expect(updateEmailTemplate(context(), 'team.nothing', 'en', invite)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(updateEmailTemplate(context(), 'team.invite', 'de', invite)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    expect(await test.db.select().from(tables.emailTemplates)).toEqual([])
+    expect(await test.owner.select().from(tables.emailTemplates)).toEqual([])
   })
 
   it('keeps a subject on one line, and sends plain text only', async () => {
@@ -131,13 +131,13 @@ describe('email templates', () => {
     const edited = await updateEmailTemplate(context(), 'team.invite', 'en', invite)
     const reset = await resetEmailTemplate(context(), 'team.invite', 'en', { baseUpdatedAt: edited.languages.en!.updatedAt })
     expect(reset.languages.en).toMatchObject({ edited: false, updatedAt: null, subject: 'You are invited to the admin of {siteName}' })
-    expect(await test.db.select().from(tables.emailTemplates)).toEqual([])
+    expect(await test.owner.select().from(tables.emailTemplates)).toEqual([])
 
     await updateEmailTemplate(context(), 'team.invite', 'en', invite)
     await updateEmailTemplate(context(), 'team.invite', 'en', reset.languages.en!.default)
-    expect(await test.db.select().from(tables.emailTemplates)).toEqual([])
+    expect(await test.owner.select().from(tables.emailTemplates)).toEqual([])
 
-    const audit = (await test.db.select().from(tables.auditLog)).filter(row => row.action === 'email.templates.update')
+    const audit = (await test.owner.select().from(tables.auditLog)).filter(row => row.action === 'email.templates.update')
     expect(audit.map(row => row.meta)).toEqual([{ change: 'edit', language: 'en' }, { change: 'reset', language: 'en' }, { change: 'edit', language: 'en' }, { change: 'reset', language: 'en' }])
     expect(audit[0]).toMatchObject({ targetType: 'email-template', targetId: 'team.invite' })
   })
@@ -160,7 +160,7 @@ describe('email templates', () => {
     const second = await updateEmailTemplate(context(), 'team.invite', 'en', { ...invite, subject: 'Second', baseUpdatedAt: first.languages.en!.updatedAt })
     await expect(updateEmailTemplate(context(), 'team.invite', 'en', { ...invite, baseUpdatedAt: first.languages.en!.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(resetEmailTemplate(context(), 'team.invite', 'en', { baseUpdatedAt: first.languages.en!.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT' })
-    const [row] = await test.db.select().from(tables.emailTemplates)
+    const [row] = await test.owner.select().from(tables.emailTemplates)
     expect(row?.subject).toBe('Second')
     expect(second.languages.en!.updatedAt).not.toBe(first.languages.en!.updatedAt)
   })
@@ -171,10 +171,10 @@ describe('email templates', () => {
     expect(sent).toMatchObject([{ to: ['anna@example.org'], subject: 'Welkom bij Voorbeeld', text: 'Hoi Ann de Vries,\n\nKlik: https://admin.example.org/reset-password?token=voorbeeld' }])
     expect((await listEmailLog(context(), {})).items).toMatchObject([{ source: 'test', subject: 'Welkom bij Voorbeeld' }])
     // Nothing was saved by testing it.
-    expect(await test.db.select().from(tables.emailTemplates)).toEqual([])
+    expect(await test.owner.select().from(tables.emailTemplates)).toEqual([])
     await expect(sendEmailTemplateTest(context(), 'team.invite', { language: 'nl', subject: 'x', body: 'no link' })).rejects.toMatchObject({ code: 'VALIDATION' })
     // An actor without an address of their own (the console, a token's system actor) has nowhere to send it.
-    await test.db.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, adminId))
+    await test.owner.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, adminId))
     await expect(sendEmailTemplateTest(context(), 'team.invite', { language: 'nl', ...invite })).rejects.toMatchObject({ code: 'CONFLICT', key: 'email.errors.noOwnAddress' })
   })
 
@@ -190,7 +190,7 @@ describe('email templates', () => {
   describe('a third language (batch ES2)', () => {
     let dir: string
     beforeEach(async () => {
-      await test.db.insert(tables.settings).values({
+      await test.owner.insert(tables.settings).values({
         id: 1,
         values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never
       })
@@ -225,7 +225,7 @@ describe('email templates', () => {
   })
 
   it('passes over an edit that no longer fits its placeholders for the default', async () => {
-    await test.db.insert(tables.emailTemplates).values({ template: 'team.invite', language: 'en', subject: 'Hi', body: 'No link here' })
+    await test.owner.insert(tables.emailTemplates).values({ template: 'team.invite', language: 'en', subject: 'Hi', body: 'No link here' })
     const filled = await composeEmail(test, 'team.invite', 'en', { name: 'Ann', siteName: 'Voorbeeld', link: 'https://x.example.org' })
     expect(filled.text).toContain('https://x.example.org')
   })

@@ -23,14 +23,14 @@ describe('personal data per person', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.accounts, tables.emailLog, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.accounts, tables.emailLog, tables.auditLog]) await test.owner.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, 'Admin') })
 
   async function seed() {
-    await test.db.insert(tables.accounts).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }])
-    await test.db.insert(tables.emailLog).values([
+    await test.owner.insert(tables.accounts).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }])
+    await test.owner.insert(tables.emailLog).values([
       { to: ['ann@example.org'], subject: 'Bevestig je e-mailadres', source: 'accounts', status: 'sent' },
       { to: ['info@example.org'], subject: 'Nieuw bericht', source: 'test', status: 'sent' }
     ])
@@ -52,7 +52,7 @@ describe('personal data per person', () => {
     expect(await erasePersonalData(ctx(), { email: 'ann@example.org' })).toEqual({ deleted: { 'account-account': 1, 'email-log': 1 }, kept: {} })
     expect((await findPersonalData(ctx(), { email: 'ann@example.org' })).kinds).toEqual([])
     expect((await findPersonalData(ctx(), { email: 'bob@example.org' })).kinds.map(kind => kind.key).sort()).toEqual(['account-account'])
-    expect(await test.db.$count(tables.emailLog)).toBe(1)
+    expect(await test.owner.$count(tables.emailLog)).toBe(1)
 
     const [entry] = (await listAudit(ctx(), { action: 'privacy.erase' })).items
     expect(entry).toMatchObject({ summary: 'Deleted the personal data of a person on their request', meta: { deleted: { 'email-log': 1 } } })
@@ -104,7 +104,7 @@ describe('personal data per person', () => {
         summary: 'Deleted no personal data of a person on their request: a source failed',
         meta: { failed: 'probe.outside', deleted: {} }
       })
-      expect(await test.db.$count(tables.emailLog)).toBe(2)
+      expect(await test.owner.$count(tables.emailLog)).toBe(2)
     } finally {
       unregisterPersonalData('probe.outside')
     }
@@ -125,19 +125,19 @@ describe('personal data per person', () => {
   })
 
   it('finds a person in uninstalled plugins\' backups, and keeps the backup whole', async () => {
-    await test.db.insert(tables.pluginBackups).values([
+    await test.owner.insert(tables.pluginBackups).values([
       { plugin: 'bookings', version: '1', rows: 2, data: { bookings: [{ name: 'Cas', email: 'Cas@Example.org' }, { name: 'Dirk', email: 'dirk@example.org' }] } },
       { plugin: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'dirk@example.org' }] } }
     ])
     const found = await findPersonalData(ctx(), { email: 'cas@example.org' })
     expect(found.kinds).toEqual([{ key: 'plugin-backups', label: 'privacy.kinds.pluginBackups', records: [expect.objectContaining({ plugin: 'bookings' })], erasable: false, keepReason: 'privacy.kinds.pluginBackupsKept' }])
     expect(await erasePersonalData(ctx(), { email: 'cas@example.org' })).toEqual({ deleted: {}, kept: { 'plugin-backups': 1 } })
-    expect(await test.db.$count(tables.pluginBackups)).toBe(2)
+    expect(await test.owner.$count(tables.pluginBackups)).toBe(2)
   })
 
   it('finds an editor’s account and what they did, and keeps both (architecture review, bug 8)', async () => {
-    const [editor] = await test.db.insert(tables.teamMembers).values({ email: 'Eva@Example.org', name: 'Eva', role: 'editor' }).returning()
-    await test.db.insert(tables.auditLog).values([
+    const [editor] = await test.owner.insert(tables.teamMembers).values({ email: 'Eva@Example.org', name: 'Eva', role: 'editor' }).returning()
+    await test.owner.insert(tables.auditLog).values([
       { actorId: editor!.id, actorName: 'Eva', action: 'pages.publish', targetType: 'page', summary: 'Published Home', via: 'admin' },
       { action: 'team.login', targetType: 'team-member', summary: 'Signed in', via: 'admin' }
     ])
@@ -145,7 +145,7 @@ describe('personal data per person', () => {
     expect(Object.fromEntries(found.kinds.map(kind => [kind.key, kind.records.length]))).toEqual({ 'editor-account': 1, 'audit-log': 1 })
     expect(found.kinds.find(kind => kind.key === 'audit-log')!.records).toEqual([expect.objectContaining({ action: 'pages.publish', summary: 'Published Home' })])
     expect(await erasePersonalData(ctx(), { email: 'eva@example.org' })).toEqual({ deleted: {}, kept: { 'editor-account': 1, 'audit-log': 1 } })
-    expect(await test.db.$count(tables.teamMembers, eq(tables.teamMembers.id, editor!.id))).toBe(1)
+    expect(await test.owner.$count(tables.teamMembers, eq(tables.teamMembers.id, editor!.id))).toBe(1)
   })
 
   it('hands a user their own data, only for a verified address', async () => {
