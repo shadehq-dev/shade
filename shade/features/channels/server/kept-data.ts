@@ -3,7 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { channelDeliveries } from './channels.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What channels keep about people, and for how long (decision 0017): the delivery log keeps each message as the plugin
@@ -16,10 +16,10 @@ const naming = (email: string) => mentionsAddress(channelDeliveries.message, ema
 registerPersonalData({
   key: 'channel-deliveries',
   label: 'privacy.kinds.channelDeliveries',
-  find: async (ctx, email) => (await ctx.db.select({ kind: channelDeliveries.kind, status: channelDeliveries.status, message: channelDeliveries.message, createdAt: channelDeliveries.createdAt })
+  find: async (ctx, email) => (await db(ctx).select({ kind: channelDeliveries.kind, status: channelDeliveries.status, message: channelDeliveries.message, createdAt: channelDeliveries.createdAt })
     .from(channelDeliveries).where(naming(email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
-  erase: async (ctx, email) => (await ctx.db.delete(channelDeliveries).where(naming(email)).returning({ id: channelDeliveries.id })).length
+  erase: async (ctx, email) => (await db(ctx).delete(channelDeliveries).where(naming(email)).returning({ id: channelDeliveries.id })).length
 })
 
 registerRetention({

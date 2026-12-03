@@ -149,7 +149,7 @@ async function main(): Promise<void> {
     },
     followRestarts: since => followRestartRequests({
       messages: runtime.redis.ports.messages,
-      latest: () => latestRestartRequest(runtime.db),
+      latest: () => latestRestartRequest(runtime),
       startedAt: since,
       onRequest: () => {
         if (config.restartOnRequest) shutdown('restart requested')

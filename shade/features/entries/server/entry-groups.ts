@@ -17,8 +17,8 @@ import { entryGroups } from './entry-groups.sql.ts'
 import { loadData, type Row } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { titleOf } from './title.ts'
-import { withDb } from '../../../kernel/context.ts'
-import { own } from './data.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db, own } from './data.ts'
 
 /*
  * Entry groups and entry limits (decision 0010 point 19). An entry belongs to the team groups its creator was in when it
@@ -103,9 +103,9 @@ export async function assertMayChangeEntry(ctx: ServiceContext, slug: string, id
   const model = resolveModel(slug)
   if (model.singleton || !entryLimitOf(ctx.actor, slug)) return
   const key = keyOf(model, id)
-  const [row] = await ctx.db.select({ createdBy: column(model.main.table, 'created_by') }).from(model.main.table).where(eq(idColumn(model), key)) as { createdBy: string | null }[]
+  const [row] = await db(ctx).select({ createdBy: column(model.main.table, 'created_by') }).from(model.main.table).where(eq(idColumn(model), key)) as { createdBy: string | null }[]
   if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-  await assertWithinLimit(ctx, ctx.db, model, key, row.createdBy, verb)
+  await assertWithinLimit(ctx, db(ctx), model, key, row.createdBy, verb)
 }
 
 /** The ids of the groups an entry belongs to. Permission: `team.manage` and the collection's read. NOT_FOUND. */
@@ -115,9 +115,9 @@ export async function getEntryGroups(ctx: ServiceContext, slug: string, id: stri
   can(ctx, model, 'read')
   const key = keyOf(model, id)
   if (model.singleton) return []
-  const [row] = await ctx.db.select({ id: idColumn(model) }).from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model)))
+  const [row] = await db(ctx).select({ id: idColumn(model) }).from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model)))
   if (!row) throw notFoundIn(model)
-  return (await groupsOfEntries(ctx.db, slug, [String(key)])).get(String(key)) ?? []
+  return (await groupsOfEntries(db(ctx), slug, [String(key)])).get(String(key)) ?? []
 }
 
 const notFoundIn = (model: Model) => notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
@@ -134,7 +134,8 @@ export async function setEntryGroups(ctx: ServiceContext, slug: string, id: stri
   const { groups: chosen } = parseInput(EntryGroupsInput, input)
   const key = keyOf(model, id)
   if (model.singleton) throw validation({ key: 'entries.errors.singletonGroups', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: it belongs to no group`)
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row: Row | undefined = await lockRow(tx, model, key)
     if (!row) throw notFoundIn(model)
     const wanted = [...new Set(chosen.map(group => group.toLowerCase()))].sort()

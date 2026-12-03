@@ -11,7 +11,7 @@ import { deleteOrRemember, findRow, usageOf } from './rows.ts'
 import { media as mediaTable, mediaOrphans } from './media.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
 
 /*
  * Media's part of the trash (decision 0008 point 14). Deleting an item moves it to the trash: it leaves the library,
@@ -35,7 +35,8 @@ const stillUsed = (filename: string, usage: { title: string, trashed?: true }[])
  */
 export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'media.delete')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const current = await findRow(tx, id, true)
     const usage = await usageOf(tx, current.id)
     if (usage.length) throw stillUsed(current.filename, usage)
@@ -54,7 +55,8 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
 /** Puts a media item in the trash back in the library, as it was. Permission `media.delete`. NOT_FOUND. Audit `media.untrash`. */
 export async function restoreMedia(ctx: ServiceContext, id: string): Promise<Media> {
   assertCan(ctx.actor, 'media.delete')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const current = await findRow(tx, id, true, 'trash')
     await tx.update(mediaTable).set({ deletedAt: null, deletedBy: null }).where(eq(mediaTable.id, current.id))
     await recordAudit(withDb(ctx, tx), ctx, {
@@ -78,7 +80,8 @@ export async function restoreMedia(ctx: ServiceContext, id: string): Promise<Med
  */
 export async function purgeMedia(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'media.delete')
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const current = await findRow(tx, id, true, 'trash')
     const usage = await usageOf(tx, current.id, { trashed: true })
     if (usage.length) throw stillUsed(current.filename, usage)

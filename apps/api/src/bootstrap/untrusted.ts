@@ -63,9 +63,9 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
       steps[name] = Date.now() - at
       at = Date.now()
     }
-    const version = await untrustedPluginsVersion(db)
+    const version = await untrustedPluginsVersion({ db })
     if (version !== untrustedVersion) {
-      const rows = await listUntrustedPluginRows(db)
+      const rows = await listUntrustedPluginRows({ db })
       // One plugin that no longer passes the checks (a trusted plugin took its name) is left out, not all of them.
       const accepted: ShadePlugin[] = []
       for (const row of rows) {
@@ -86,7 +86,7 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
       untrustedVersion = version
     }
     step('reading the untrusted plugins')
-    await refreshPluginSwitch(db)
+    await refreshPluginSwitch({ db })
     step('reading the switches')
     // The worker calls off the schedules of plugins switched off or removed before their sandbox stops (decision 0011 point 20).
     tell('switched')

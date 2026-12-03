@@ -40,7 +40,7 @@ describe('frontends', () => {
     expect(changed).toMatchObject({ name: 'Voorbeeld app', buildHookUrl: 'https://deploy.example.test/••••••••' })
     await updateFrontend(as('admin'), app.id, { name: 'Voorbeeld app', address: 'https://app.example.org', buildHookUrl: changed.buildHookUrl })
     expect((await test.db.select().from(tables.frontends))[0]!.buildHookUrl).toBe('https://deploy.example.test/hook')
-    expect(await frontendOrigins(test.db)).toEqual(['https://app.example.org'])
+    expect(await frontendOrigins(test)).toEqual(['https://app.example.org'])
     expect((await listFrontends(as('admin'))).map(frontend => frontend.name)).toEqual(['Voorbeeld app'])
 
     await deleteFrontend(as('admin'), app.id)

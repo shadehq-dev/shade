@@ -47,7 +47,7 @@ export async function waitForStagedPackages(runtime: { db: Database, lifecycle: 
   const { db, lifecycle } = runtime
   const everyMs = options.everyMs ?? 5000
   const started = Date.now()
-  let staged = await stagedToSwitchIn(db)
+  let staged = await stagedToSwitchIn({ db })
   while (staged.length) {
     if (lifecycle.stopping) return
     lifecycle.migrations = 'waiting'
@@ -59,7 +59,7 @@ export async function waitForStagedPackages(runtime: { db: Database, lifecycle: 
     }
     log.info(`waiting for the admin container to switch in ${staged.length} staged package${staged.length === 1 ? '' : 's'}`)
     await new Promise(resolve => setTimeout(resolve, everyMs))
-    staged = await stagedToSwitchIn(db)
+    staged = await stagedToSwitchIn({ db })
   }
   lifecycle.migrations = 'applied'
 }

@@ -9,6 +9,7 @@ import { reasonOf } from './failure-reason.ts'
 import { resolveModel } from './model.ts'
 import type { Prechecked } from './publish-checks.ts'
 import { titleOf } from './title.ts'
+import { db } from './data.ts'
 
 /*
  * Publishing several entries at once, all or nothing (`@shadestack/plugin-sdk/server`, experimental; E4 point 1, what a
@@ -109,7 +110,8 @@ export async function publishMany(ctx: ServiceContext, items: PublishManyItem[],
   const parsed = parseInput(PublishManyItems, items)
   const prechecked = await precheckItems(ctx, parsed)
   let flush = async () => {}
-  await inTransaction(ctx, async ({ db: tx }) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const deferred = deferredContext(ctx, tx)
     flush = deferred.flush
     const publish = async () => {

@@ -12,7 +12,8 @@ import { pluginSetup } from './catalogue.sql.ts'
 import { pluginPackages } from './packages.sql.ts'
 import { signatureOf } from './signatures.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * The plugin catalogue and the first-run step (decision 0011 point 10). The operator puts a folder in the image
@@ -84,11 +85,11 @@ export async function readPluginCatalogue(ctx: Pick<ServiceContext, 'trustedPlug
 
 /** Whether the step is still to come: not gone through, and no plugin installed (by hand, say). */
 async function setupOpen(ctx: ServiceContext): Promise<boolean> {
-  const [finished] = await ctx.db.select({ id: pluginSetup.id }).from(pluginSetup).limit(1)
+  const [finished] = await db(ctx).select({ id: pluginSetup.id }).from(pluginSetup).limit(1)
   if (finished) return false
-  const [trusted] = await ctx.db.select({ name: pluginPackages.name }).from(pluginPackages).limit(1)
+  const [trusted] = await db(ctx).select({ name: pluginPackages.name }).from(pluginPackages).limit(1)
   if (trusted) return false
-  const [untrusted] = await ctx.db.select({ name: untrustedPlugins.name }).from(untrustedPlugins).limit(1)
+  const [untrusted] = await db(ctx).select({ name: untrustedPlugins.name }).from(untrustedPlugins).limit(1)
   return !untrusted
 }
 
@@ -121,7 +122,8 @@ export async function cataloguePackageFile(ctx: ServiceContext, config: Catalogu
 export async function finishPluginSetup(ctx: ServiceContext, input: unknown): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const { skipped } = parseInput(FinishPluginSetupInput, input)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.insert(pluginSetup).values({ id: 1, finishedBy: teamMemberIdOf(ctx) }).onConflictDoNothing().returning()
     if (!row) return
     await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.setup', targetType: 'plugin', summary: skipped ? 'Skipped the first-run plugin step' : 'Went through the first-run plugin step' })

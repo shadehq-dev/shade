@@ -11,7 +11,7 @@ import * as z from 'zod'
 import { defineEvent, emitEvents } from '../../../features/events/server/index.ts'
 import { realtimeChannel } from '../../../features/realtime/server/index.ts'
 import { holdClaims, holds } from './holds.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * Holds (decision 0002 point 21.5): a plugin holds N of one of its resources until an expiry, or a time range of it,
@@ -219,7 +219,7 @@ export async function heldCount(ctx: ServiceContext, resource: string, options: 
   const owner = requirePluginOfContext(ctx, 'heldCount')
   assertKey(resource, 'A resource')
   assertRange(options.during)
-  return countHeld(ctx.db, owner, resource, options)
+  return countHeld(db(ctx), owner, resource, options)
 }
 
 /**
@@ -231,7 +231,7 @@ export async function heldRanges(ctx: ServiceContext, resource: string, options:
   const owner = requirePluginOfContext(ctx, 'heldRanges')
   assertKey(resource, 'A resource')
   assertRange(options.during)
-  return rangesHeld(ctx.db, owner, resource, options)
+  return rangesHeld(db(ctx), owner, resource, options)
 }
 
 /**
@@ -243,7 +243,7 @@ export async function heldCounts(ctx: ServiceContext, resources: readonly string
   for (const resource of resources) assertKey(resource, 'A resource')
   const counts = new Map(resources.map(resource => [resource, 0]))
   if (!resources.length) return counts
-  const rows = await ctx.db.select({ resource: holds.resource, held: sql<number>`sum(${holds.quantity})::int` }).from(holds)
+  const rows = await db(ctx).select({ resource: holds.resource, held: sql<number>`sum(${holds.quantity})::int` }).from(holds)
     .where(and(eq(holds.owner, owner), inArray(holds.resource, [...new Set(resources)]), counting(options.at ?? new Date())))
     .groupBy(holds.resource)
   for (const row of rows) counts.set(row.resource, row.held)
@@ -274,11 +274,11 @@ export async function hold(ctx: ServiceContext, input: HoldInput, now = new Date
   if (!(input.expiresAt instanceof Date) || !(input.expiresAt > now)) throw new Error('A hold expires after now')
 
   return inTransaction(ctx, async (inTx) => {
-    for (const holder of holders) await advisoryLock(inTx.db, `holds:holder:${owner}:${holder}`)
-    await advisoryLock(inTx.db, `holds:resource:${owner}:${input.resource}`)
+    for (const holder of holders) await advisoryLock(db(inTx), `holds:holder:${owner}:${holder}`)
+    await advisoryLock(db(inTx), `holds:resource:${owner}:${input.resource}`)
     if (input.quota !== undefined) {
       for (const holder of holders) {
-        const [row] = await inTx.db.select({ running: sql<number>`count(*)::int` }).from(holds).where(and(
+        const [row] = await db(inTx).select({ running: sql<number>`count(*)::int` }).from(holds).where(and(
           eq(holds.owner, owner),
           eq(holds.resource, input.resource),
           counting(now),
@@ -290,12 +290,12 @@ export async function hold(ctx: ServiceContext, input: HoldInput, now = new Date
       }
     }
     if (input.capacity !== undefined) {
-      const available = Math.max(input.capacity - await countHeld(inTx.db, owner, input.resource, { during: input.during, bufferMinutes: input.bufferMinutes, at: now }), 0)
+      const available = Math.max(input.capacity - await countHeld(db(inTx), owner, input.resource, { during: input.during, bufferMinutes: input.bufferMinutes, at: now }), 0)
       if (available < quantity) {
         throw conflict({ key: 'holds.errors.full', params: { available } }, available ? `Only ${available} left` : 'None left')
       }
     }
-    const [row] = await inTx.db.insert(holds).values({
+    const [row] = await db(inTx).insert(holds).values({
       owner,
       resource: input.resource,
       quantity,
@@ -322,7 +322,7 @@ const ownHold = (owner: string, id: string): SQL => and(eq(holds.owner, owner), 
 export async function confirmHold(ctx: ServiceContext, id: string, options: { taken?: boolean } = {}, now = new Date()): Promise<Hold | null> {
   const owner = requirePluginOfContext(ctx, 'confirmHold')
   const from = or(and(eq(holds.status, 'held'), gt(holds.expiresAt, now)), options.taken ? eq(holds.status, 'confirmed') : undefined)
-  const [row] = await ctx.db.update(holds).set({
+  const [row] = await db(ctx).update(holds).set({
     status: options.taken ? 'taken' : 'confirmed',
     expiresAt: null,
     confirmedAt: sql`coalesce(${holds.confirmedAt}, ${now.toISOString()}::timestamptz)`,
@@ -337,7 +337,7 @@ export async function confirmHold(ctx: ServiceContext, id: string, options: { ta
 async function release(ctx: ServiceContext, owner: string, where: SQL, now: Date): Promise<Hold[]> {
   return inTransaction(ctx, async (inTx) => {
     // Held ones already past their expiry freed their room then: the sweep tells of those.
-    const rows = await inTx.db.update(holds).set({ status: 'released', expiresAt: null, holders: [], endedAt: now })
+    const rows = await db(inTx).update(holds).set({ status: 'released', expiresAt: null, holders: [], endedAt: now })
       .where(and(eq(holds.owner, owner), inArray(holds.status, ['held', 'confirmed']), where)).returning()
     await changed(inTx, owner, rows.map(row => row.resource))
     await freed(inTx, rows)
@@ -367,7 +367,7 @@ export async function extendGroup(ctx: ServiceContext, group: string, expiresAt:
   const owner = requirePluginOfContext(ctx, 'extendGroup')
   assertKey(group, 'A group')
   if (!(expiresAt > now)) throw new Error('extendGroup needs an expiry in the future')
-  const rows = await ctx.db.update(holds).set({ expiresAt })
+  const rows = await db(ctx).update(holds).set({ expiresAt })
     .where(and(eq(holds.owner, owner), eq(holds.group, group), eq(holds.status, 'held'), gt(holds.expiresAt, now))).returning()
   return rows.map(toHold)
 }
@@ -376,7 +376,7 @@ export async function extendGroup(ctx: ServiceContext, group: string, expiresAt:
 export async function groupHolds(ctx: ServiceContext, group: string): Promise<Hold[]> {
   const owner = requirePluginOfContext(ctx, 'groupHolds')
   assertKey(group, 'A group')
-  const rows = await ctx.db.select().from(holds).where(and(eq(holds.owner, owner), eq(holds.group, group))).orderBy(asc(holds.resource), asc(holds.createdAt))
+  const rows = await db(ctx).select().from(holds).where(and(eq(holds.owner, owner), eq(holds.group, group))).orderBy(asc(holds.resource), asc(holds.createdAt))
   return rows.map(toHold)
 }
 

@@ -18,6 +18,7 @@ import { FAILED_JOBS_WINDOW_MS, HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTH
 import type { HealthCheckOutcome, HealthProblem, PluginHealth } from '../shared/health.ts'
 import { pluginHealthChecks } from './health.sql.ts'
 import { processHealthOf } from './process-status.ts'
+import { db } from './data.ts'
 
 /*
  * Each plugin's health (decision 0013 point 19; plugin platform design §4.9): measured by SHADE from what core
@@ -79,7 +80,7 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin
 export async function listPluginHealth(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<PluginHealth[]> {
   assertCan(ctx.actor, 'plugins.read')
   const plugins = installedPlugins().filter(candidate => plugin === undefined || candidate.name === plugin)
-  return Promise.all(plugins.map(candidate => measure(ctx.db, ctx.cache, candidate, now)))
+  return Promise.all(plugins.map(candidate => measure(db(ctx), ctx.cache, candidate, now)))
 }
 
 /** One plugin's health (`plugins.read`); NOT_FOUND for a plugin that is not installed. */
@@ -158,7 +159,7 @@ export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal
     if (typeof plugin.health !== 'function') return
     const result = await runCheck(plugin.health, host.contextFor(plugin.name), signal, host.timeoutMs ?? HEALTH_CHECK_TIMEOUT_MS)
     const values = { ...result, checkedAt: now() }
-    await host.db.insert(pluginHealthChecks).values({ plugin: plugin.name, ...values })
+    await db(host).insert(pluginHealthChecks).values({ plugin: plugin.name, ...values })
       .onConflictDoUpdate({ target: pluginHealthChecks.plugin, set: values })
   }))
   signal.throwIfAborted()
@@ -166,7 +167,7 @@ export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal
   const alerts: { plugin: string, line: string }[] = []
   for (const plugin of plugins) {
     const at = now()
-    const health = await measure(host.db, host.cache, plugin, at)
+    const health = await measure(db(host), host.cache, plugin, at)
     if (!host.cache) continue
     if (health.healthy) {
       await host.cache.delete(unhealthyKey(plugin.name))

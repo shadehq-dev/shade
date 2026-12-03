@@ -17,6 +17,7 @@ import { isCdnDriver, PurgeTargetInput, ROUTES_CACHE_TAG, TEST_CACHE_TAG, type P
 import { frontends as frontendsTable } from './frontends.sql.ts'
 import { PURGE_DRIVERS, type PurgeRequest, type PurgeResult } from './purge/index.ts'
 import { purgeTargets, type PendingPurge } from './purge-targets.sql.ts'
+import { db } from './data.ts'
 
 /*
  * Purging frontends' HTTP caches on publish (decision 0016 point 11).
@@ -85,7 +86,7 @@ function targetOf(row: Row): PurgeTarget {
 /** Every purge target, without its token. Permission `settings.read`. */
 export async function listPurgeTargets(ctx: ServiceContext): Promise<PurgeTarget[]> {
   assertCan(ctx.actor, 'settings.read')
-  return (await ctx.db.select().from(purgeTargets).orderBy(asc(purgeTargets.name), asc(purgeTargets.createdAt))).map(targetOf)
+  return (await db(ctx).select().from(purgeTargets).orderBy(asc(purgeTargets.name), asc(purgeTargets.createdAt))).map(targetOf)
 }
 
 /**
@@ -99,12 +100,13 @@ export async function createPurgeTarget(ctx: ServiceContext, input: z.input<type
   if (!ctx.vault) throw new Error('Purge targets need the vault (APP_SECRET) to keep their tokens')
   const frontendId = parsed.fronts === 'frontend' ? normalizeUuid(parsed.frontendId ?? '') : null
   if (parsed.fronts === 'frontend') {
-    const [frontend] = frontendId ? await ctx.db.select({ id: frontendsTable.id }).from(frontendsTable).where(eq(frontendsTable.id, frontendId)) : []
+    const [frontend] = frontendId ? await db(ctx).select({ id: frontendsTable.id }).from(frontendsTable).where(eq(frontendsTable.id, frontendId)) : []
     if (!frontend) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'frontendId', message: 'Choose the frontend', key: 'contentDelivery.errors.purgeFrontend' }])
   }
   const secret = parsed.driver === 'webhook' ? generateWebhookSecret() : null
   const token = secret ?? parsed.token!
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [created] = await tx.insert(purgeTargets).values({
       name: parsed.name,
       fronts: parsed.fronts,
@@ -124,7 +126,8 @@ export async function createPurgeTarget(ctx: ServiceContext, input: z.input<type
 export async function deletePurgeTarget(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'settings.update')
   const key = normalizeUuid(id)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [deleted] = key ? await tx.delete(purgeTargets).where(eq(purgeTargets.id, key)).returning() : []
     if (!deleted) throw notFound({ key: 'contentDelivery.errors.purgeTargetNotFound' }, 'Purge target not found')
     await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'purge-target', targetId: deleted.id, summary: `Removed the purge target ${deleted.name}` })
@@ -139,10 +142,10 @@ export async function deletePurgeTarget(ctx: ServiceContext, id: string): Promis
 export async function testPurgeTarget(ctx: ServiceContext, id: string): Promise<PurgeOutcome> {
   assertCan(ctx.actor, 'settings.update')
   const key = normalizeUuid(id)
-  const [row] = key ? await ctx.db.select().from(purgeTargets).where(eq(purgeTargets.id, key)) : []
+  const [row] = key ? await db(ctx).select().from(purgeTargets).where(eq(purgeTargets.id, key)) : []
   if (!row) throw notFound({ key: 'contentDelivery.errors.purgeTargetNotFound' }, 'Purge target not found')
   const result = await send(ctx, row, { hosts: [], tags: [TEST_CACHE_TAG], urls: [] })
-  return recordOutcome(ctx.db, row, result, null)
+  return recordOutcome(db(ctx), row, result, null)
 }
 
 /**
@@ -152,7 +155,7 @@ export async function testPurgeTarget(ctx: ServiceContext, id: string): Promise<
  */
 export async function clearCachesNow(ctx: ServiceContext): Promise<{ targets: number }> {
   assertCan(ctx.actor, 'rebuild.trigger')
-  const rows = await ctx.db.select().from(purgeTargets)
+  const rows = await db(ctx).select().from(purgeTargets)
   if (!rows.length) return { targets: 0 }
   await recordAuditAlone(ctx, ctx, { action: 'rebuild.trigger', targetType: 'purge-target', summary: `Cleared the caches now (${rows.length} target${rows.length === 1 ? '' : 's'})` })
   return { targets: await queuePurges(ctx, rows, everything, { now: true }) }
@@ -166,7 +169,7 @@ const everything = (row: Row): PendingPurge => (row.fronts === 'api' ? { tags: [
  * (rendered on request). A site or frontend with a builder waits for its `succeeded` report. Never throws.
  */
 export async function purgeAfterBurst(ctx: ServiceContext): Promise<void> {
-  const rows = await ctx.db.select({ target: purgeTargets, buildHookUrl: frontendsTable.buildHookUrl })
+  const rows = await db(ctx).select({ target: purgeTargets, buildHookUrl: frontendsTable.buildHookUrl })
     .from(purgeTargets).leftJoin(frontendsTable, eq(frontendsTable.id, purgeTargets.frontendId))
   const due = rows.filter(row => row.target.fronts === 'api' || (row.target.fronts === 'frontend' && !row.buildHookUrl)).map(row => row.target)
   await queuePurges(ctx, due, everything)
@@ -203,12 +206,12 @@ export async function purgeSiteCaches(ctx: ServiceContext): Promise<void> {
 // report still purges.
 subscribe('content-delivery.build.succeeded', 'content-delivery.purge', async (ctx, event) => {
   const which = event.subject.type === 'site' ? eq(purgeTargets.fronts, 'site') : eq(purgeTargets.frontendId, event.subject.id)
-  await queuePurges(ctx, await ctx.db.select().from(purgeTargets).where(which), everything)
+  await queuePurges(ctx, await db(ctx).select().from(purgeTargets).where(which), everything)
 })
 
 // Deleted media files (point 11.3, erasure): their addresses purged on the media's targets.
 subscribe('media.file.deleted', 'content-delivery.purge', async (ctx, event) => {
-  await queuePurges(ctx, await ctx.db.select().from(purgeTargets).where(eq(purgeTargets.fronts, 'media')), () => ({ urls: [(event.data as { url: string }).url] }))
+  await queuePurges(ctx, await db(ctx).select().from(purgeTargets).where(eq(purgeTargets.fronts, 'media')), () => ({ urls: [(event.data as { url: string }).url] }))
 })
 
 /** `add` merged into what waits (`pending`): too many addresses become everything on the host. */
@@ -232,7 +235,8 @@ async function queuePurges(ctx: ServiceContext, rows: readonly Row[], what: (row
   let queued = 0
   for (const row of rows) {
     try {
-      await ctx.db.transaction(async (tx) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         const [locked] = await tx.select().from(purgeTargets).where(eq(purgeTargets.id, row.id)).for('update')
         if (!locked) return
         await tx.update(purgeTargets).set({ pending: mergePending(locked.pending, what(locked)), pendingSeq: sql`${purgeTargets.pendingSeq} + 1` }).where(eq(purgeTargets.id, locked.id))
@@ -253,7 +257,7 @@ async function hostOf(ctx: ServiceContext, row: Row): Promise<string | null> {
     if (row.fronts === 'site') return new URL((await readSiteSettings(ctx)).siteUrl).host
     if (row.fronts === 'media') return new URL(ctx.files.url('purge')).host
     if (row.fronts === 'frontend' && row.frontendId) {
-      const [frontend] = await ctx.db.select({ origin: frontendsTable.origin }).from(frontendsTable).where(eq(frontendsTable.id, row.frontendId))
+      const [frontend] = await db(ctx).select({ origin: frontendsTable.origin }).from(frontendsTable).where(eq(frontendsTable.id, row.frontendId))
       return frontend ? new URL(frontend.origin).host : null
     }
   } catch {
@@ -307,17 +311,17 @@ export const purgeQueue = defineQueue<{ target: string }>({
   backoffMs: PURGE_BACKOFF_MS,
   timeoutMs: 55_000,
   handle: async (ctx, { target }, { attempt, last }) => {
-    const [row] = await ctx.db.select().from(purgeTargets).where(eq(purgeTargets.id, target))
+    const [row] = await db(ctx).select().from(purgeTargets).where(eq(purgeTargets.id, target))
     if (!row?.pending) return
     if (attempt === 1 && row.lastPurgeAt && Date.now() - row.lastPurgeAt.getTime() < MIN_GAP_MS) {
-      await enqueue(ctx.db, purgeQueue, { target }, { key: target, runAt: nextRunAt(row.lastPurgeAt) })
+      await enqueue(db(ctx), purgeQueue, { target }, { key: target, runAt: nextRunAt(row.lastPurgeAt) })
       announceJobs(ctx)
       return
     }
     const request = await requestOf(ctx, row, row.pending)
     // "Everything" with no host to clear it on would go out empty and read as done: it fails instead.
     const result: PurgeResult = row.pending.everything && !request.hosts.length ? { ok: false, error: 'host', status: null } : await send(ctx, row, request)
-    await recordOutcome(ctx.db, row, result, row.pendingSeq)
+    await recordOutcome(db(ctx), row, result, row.pendingSeq)
     if (result.ok) return
     // The host's breaker is open (decision 0018 point 13.8): nothing was sent; the queue waits for it.
     if (result.open) throw result.open
@@ -325,7 +329,7 @@ export const purgeQueue = defineQueue<{ target: string }>({
     else throw new Error(`The purge of ${row.name} did not get through: ${ERROR_WORDS[result.error]}`)
   },
   giveUp: async (ctx, { target }, error) => {
-    const [row] = await ctx.db.select().from(purgeTargets).where(eq(purgeTargets.id, target))
+    const [row] = await db(ctx).select().from(purgeTargets).where(eq(purgeTargets.id, target))
     if (row) await recordError(ctx, { source: 'api', scope: `purge: ${row.name}`.slice(0, 200), error }).catch(() => null)
   }
 })

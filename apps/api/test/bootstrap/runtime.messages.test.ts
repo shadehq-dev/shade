@@ -190,7 +190,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     let restarts = 0
     const follower = followRestartRequests({
       messages: b.redis.ports.messages,
-      latest: () => latestRestartRequest(test.db),
+      latest: () => latestRestartRequest(test),
       startedAt: new Date(),
       onRequest: () => void restarts++
     })

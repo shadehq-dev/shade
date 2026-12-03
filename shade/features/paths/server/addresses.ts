@@ -109,7 +109,7 @@ const byPath = (a: PublishedAddress, b: PublishedAddress) => a.path.localeCompar
 export async function publicAddresses(ctx: ServiceContext, languages: PublishedLanguages): Promise<PublishedAddress[]> {
   const locales = new Set([languages.default, ...languages.visible])
   const covered = new Map<string, boolean>()
-  const rows = await ctx.db.select({
+  const rows = await db(ctx).select({
     key: publicPaths.key,
     path: publicPaths.path,
     collection: publicPaths.collection,

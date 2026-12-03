@@ -124,7 +124,7 @@ export function createBridge(options: BridgeOptions): Hono {
         ...(method === 'GET' || method === 'HEAD' ? {} : { body: await c.req.arrayBuffer() })
       }, { check: url => egressVerdict(url, hosts) }, {
         owner: `plugin:${plugin}`,
-        callsPerMinute: await outboundLimitOf(options.ctx.db, plugin),
+        callsPerMinute: await outboundLimitOf(options.ctx, plugin),
         ...(send ? { send: (url, request) => send(url, { method: request.method, headers: request.headers, ...(request.body ? { body: request.body } : {}), redirect: 'manual', signal: request.signal }) } : {}),
         ...(options.resolve ? { resolve: options.resolve } : {})
       })

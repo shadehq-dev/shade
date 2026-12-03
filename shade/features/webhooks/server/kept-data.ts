@@ -3,7 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { webhookDeliveries } from './webhooks.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What outgoing webhooks keep about people, and for how long (decision 0017): the delivery log keeps what each event
@@ -17,10 +17,10 @@ const naming = (email: string) => mentionsAddress(webhookDeliveries.payload, ema
 registerPersonalData({
   key: 'webhook-deliveries',
   label: 'privacy.kinds.webhookDeliveries',
-  find: async (ctx, email) => (await ctx.db.select({ event: webhookDeliveries.event, status: webhookDeliveries.status, data: webhookDeliveries.payload, createdAt: webhookDeliveries.createdAt })
+  find: async (ctx, email) => (await db(ctx).select({ event: webhookDeliveries.event, status: webhookDeliveries.status, data: webhookDeliveries.payload, createdAt: webhookDeliveries.createdAt })
     .from(webhookDeliveries).where(naming(email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
-  erase: async (ctx, email) => (await ctx.db.delete(webhookDeliveries).where(naming(email)).returning({ id: webhookDeliveries.id })).length
+  erase: async (ctx, email) => (await db(ctx).delete(webhookDeliveries).where(naming(email)).returning({ id: webhookDeliveries.id })).length
 })
 
 registerRetention({

@@ -311,7 +311,7 @@ describe('the approval flow (decision 0011)', () => {
     const first = serverPackage()
     await submitForApproval(as(ann), ON, first)
     await approveAsAnn(first)
-    const start = () => pluginPackagesForStart(test.db, [], { approvalsOn: true })
+    const start = () => pluginPackagesForStart(test, [], { approvalsOn: true })
     expect((await start()).packages.map(pkg => pkg.version)).toEqual(['1.0.0'])
     expect((await start()).trust['approve-probe']).toMatchObject({ level: 'trusted', by: 'approval', hash: packageHash(first), approvedBy: ann.id })
 
@@ -332,7 +332,7 @@ describe('the approval flow (decision 0011)', () => {
     await approveAsAnn(file)
     // The stored file changed behind SHADE's back: its hash is no longer the approved one.
     await test.db.update(pluginPackages).set({ package: { ...file, files: { 'plugin.mjs': `${file.files['plugin.mjs']} ` } } }).where(eq(pluginPackages.name, 'approve-probe'))
-    const { packages, skipped } = await pluginPackagesForStart(test.db, [], { approvalsOn: true })
+    const { packages, skipped } = await pluginPackagesForStart(test, [], { approvalsOn: true })
     expect(packages).toEqual([])
     expect(skipped).toEqual([{ name: 'approve-probe', version: '1.0.0', reason: 'approval', detail: 'This version of approve-probe is not the one an admin approved' }])
   })
@@ -341,7 +341,7 @@ describe('the approval flow (decision 0011)', () => {
     const file = serverPackage()
     await submitForApproval(as(ann), ON, file)
     await approveAsAnn(file)
-    const { packages, skipped, trust } = await pluginPackagesForStart(test.db, [], { approvalsOn: false })
+    const { packages, skipped, trust } = await pluginPackagesForStart(test, [], { approvalsOn: false })
     expect(packages).toEqual([])
     expect(trust).toEqual({})
     expect(skipped[0]).toMatchObject({ reason: 'approval', detail: 'Approvals are switched off on this instance (SHADE_PLUGIN_APPROVAL), so a package an admin approved does not run' })
@@ -386,7 +386,7 @@ describe('the approval flow (decision 0011)', () => {
     expect(await checkAlerts(system())).toContain('plugins')
     await expect(revokePluginApproval(as(ann), ON, approvalId)).rejects.toMatchObject({ code: 'CONFLICT' })
 
-    const { packages, skipped } = await pluginPackagesForStart(test.db, [], { approvalsOn: true })
+    const { packages, skipped } = await pluginPackagesForStart(test, [], { approvalsOn: true })
     expect(packages).toEqual([])
     expect(skipped).toEqual([{ name: 'approve-probe', version: '1.0.0', reason: 'approval', detail: `Its approval was revoked on ${new Date().toISOString().slice(0, 10)}` }])
     expect((await listPluginPackages(as(ann), {})).packages[0]).toMatchObject({ approval: { revoked: true } })

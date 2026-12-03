@@ -132,7 +132,7 @@ function printOwnerLinkBlock(url: string, code: string, expires: number, repeatM
  * dropped, and why; a dropped package goes to the error log too, under its plugin.
  */
 async function switchInStaged(runtime: Runtime): Promise<void> {
-  const { switched, dropped } = await switchInStagedPackages(runtime.db)
+  const { switched, dropped } = await switchInStagedPackages(runtime)
   for (const { name, from, to } of switched) log.info(`staged package switched in: ${name} ${from} to ${to}`)
   for (const { name, version, problem } of dropped) {
     log.warn(`not switching in the staged ${name} package ${version}: ${problem}`)

@@ -23,6 +23,8 @@ import { readLocales, setPluginMessages } from '../kernel/messages.ts'
 import { builtinCollections, clearCollections, registerCollectionActions, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
 import { pluginCapabilities as pluginCapabilitiesTable, plugins as pluginsTable, programs as programsTable, settings as settingsTable } from '../exports/tables-all.ts'
 import { withProcessConnections } from '../features/plugin-manager/server/connections.ts'
+import { refreshPluginSwitch as refreshSwitch } from '../exports/core.ts'
+import { handleFirst } from './handle-first.ts'
 import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
 import { ProgramDeclaration } from '../features/programs/shared/programs.ts'
 import type { ProgramHost, ProgramHostCall } from '../kernel/ports.ts'
@@ -89,6 +91,8 @@ export { folderProblems } from '../exports/plugins-all.ts'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts.ts'
 export type { EmailDriver } from '../features/email/server/drivers/types.ts'
+// Rereads which plugins are on after a test switched one in the database: handle first, as plugins' tests call it.
+export const refreshPluginSwitch = handleFirst(refreshSwitch)
 
 /*
  * Core's services that plugin tests drive, the way an instance would: content, plugins (switch, settings, turning
@@ -113,7 +117,6 @@ export {
   listPublicEntries,
   publishEntry,
   purgeExpired,
-  refreshPluginSwitch,
   resolveDataSource,
   setPluginEnabled,
   turnOffPlugin,

@@ -52,7 +52,8 @@ export async function trash(ctx: ServiceContext, model: Model, id: string): Prom
   const key = keyOf(model, id)
 
   let title = ''
-  await inTransaction(ctx, async ({ db: tx }) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row = await lockRow(tx, model, key)
     if (!row) throw notFoundIn(model)
     await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'delete')
@@ -100,7 +101,8 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
   can(ctx, model, 'delete')
   refuseAi(ctx, 'restore')
   const key = keyOf(model, id)
-  const entry = await inTransaction(ctx, async ({ db: tx }) => {
+  const entry = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const trashed = await lockTrashRow(tx, model, key)
     const row = await lockAnyRow(tx, model, key)
     if (!row) throw notFoundIn(model)
@@ -156,7 +158,8 @@ export async function purgeEntry(ctx: ServiceContext, slug: string, id: string):
   can(ctx, model, 'delete')
   refuseAi(ctx, 'purge')
   const key = keyOf(model, id)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row = await lockAnyRow(tx, model, key)
     if (row) await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'delete')
     const title = await purgeIn(tx, model, key)
@@ -206,8 +209,8 @@ export async function limitedTrashedEntries(ctx: ServiceContext, items: readonly
     if (!entryLimitOf(ctx.actor, slug)) continue
     const model = resolveModel(slug)
     const ids = items.filter(item => item.collection === slug).map(item => item.id)
-    const rows = await ctx.db.select({ id: idColumn(model), createdBy: column(model.main.table, 'created_by') }).from(model.main.table).where(inArray(idColumn(model), ids)) as { id: Key, createdBy: string | null }[]
-    for (const id of await limitedIds(ctx, ctx.db, model, rows.map(row => ({ id: String(row.id), createdBy: row.createdBy })))) limited.add(`${slug}/${id}`)
+    const rows = await db(ctx).select({ id: idColumn(model), createdBy: column(model.main.table, 'created_by') }).from(model.main.table).where(inArray(idColumn(model), ids)) as { id: Key, createdBy: string | null }[]
+    for (const id of await limitedIds(ctx, db(ctx), model, rows.map(row => ({ id: String(row.id), createdBy: row.createdBy })))) limited.add(`${slug}/${id}`)
   }
   return limited
 }

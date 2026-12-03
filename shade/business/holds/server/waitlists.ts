@@ -5,6 +5,7 @@ import { isShadeError } from '../../../kernel/errors.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { confirmHold, hold, releaseHold, type Hold, type TimeRange } from './holds.ts'
 import { holdClaims, holds } from './holds.sql.ts'
+import { db } from './data.ts'
 
 /*
  * Waitlists (decision 0002 point 21.5): a feature of holds. A claim waits in line for one of the plugin's resources,
@@ -85,7 +86,7 @@ const ownClaim = (owner: string, id: string): SQL => and(eq(holdClaims.owner, ow
 
 /** How many running claims are in line before `row` (1 for the first). */
 async function positionOf(ctx: ServiceContext, row: ClaimRow): Promise<number> {
-  const [ahead] = await ctx.db.select({ count: sql<number>`count(*)::int` }).from(holdClaims).where(and(
+  const [ahead] = await db(ctx).select({ count: sql<number>`count(*)::int` }).from(holdClaims).where(and(
     eq(holdClaims.owner, row.owner),
     eq(holdClaims.resource, row.resource),
     onRange(row.startsAt && row.endsAt ? { start: row.startsAt, end: row.endsAt } : undefined),
@@ -108,12 +109,12 @@ export async function claim(ctx: ServiceContext, input: ClaimInput): Promise<Cla
   if (!Number.isSafeInteger(quantity) || quantity < 1) throw new Error('A quantity is a whole number of at least 1')
   if (input.during && !(input.during.start < input.during.end)) throw new Error('A time range ends after it starts')
   return inTransaction(ctx, async (inTx) => {
-    await advisoryLock(inTx.db, `holds:holder:${owner}:${input.holder}`)
-    const [running] = await inTx.db.select().from(holdClaims).where(and(
+    await advisoryLock(db(inTx), `holds:holder:${owner}:${input.holder}`)
+    const [running] = await db(inTx).select().from(holdClaims).where(and(
       eq(holdClaims.owner, owner), eq(holdClaims.resource, input.resource), onRange(input.during),
       eq(holdClaims.holder, input.holder), inArray(holdClaims.status, ['waiting', 'offered'])
     ))
-    const row = running ?? (await inTx.db.insert(holdClaims).values({
+    const row = running ?? (await db(inTx).insert(holdClaims).values({
       owner,
       resource: input.resource,
       quantity,
@@ -136,8 +137,8 @@ export async function offerNext(ctx: ServiceContext, resource: string, options: 
   assertKey(resource, 'A resource')
   if (!Number.isSafeInteger(options.offerMinutes) || options.offerMinutes < 1) throw new Error('An offer lasts a whole number of minutes, at least 1')
   return inTransaction(ctx, async (inTx) => {
-    await advisoryLock(inTx.db, `holds:resource:${owner}:${resource}`)
-    const line = await inTx.db.select().from(holdClaims).where(and(eq(holdClaims.owner, owner), eq(holdClaims.resource, resource), onRange(options.during), eq(holdClaims.status, 'waiting')))
+    await advisoryLock(db(inTx), `holds:resource:${owner}:${resource}`)
+    const line = await db(inTx).select().from(holdClaims).where(and(eq(holdClaims.owner, owner), eq(holdClaims.resource, resource), onRange(options.during), eq(holdClaims.status, 'waiting')))
       .orderBy(asc(holdClaims.createdAt), asc(holdClaims.id)).limit(50)
     const offers: Offer[] = []
     for (const row of line) {
@@ -157,7 +158,7 @@ export async function offerNext(ctx: ServiceContext, resource: string, options: 
         if (isShadeError(error) && error.key === 'holds.errors.full') break
         throw error
       }
-      const [updated] = await inTx.db.update(holdClaims).set({ status: 'offered', offerHoldId: offered.id }).where(eq(holdClaims.id, row.id)).returning()
+      const [updated] = await db(inTx).update(holdClaims).set({ status: 'offered', offerHoldId: offered.id }).where(eq(holdClaims.id, row.id)).returning()
       offers.push({ claim: toClaim(updated!), hold: offered })
     }
     return offers
@@ -171,11 +172,11 @@ export async function offerNext(ctx: ServiceContext, resource: string, options: 
 export async function acceptOffer(ctx: ServiceContext, id: string, now = new Date()): Promise<Hold | null> {
   const owner = requirePluginOfContext(ctx, 'acceptOffer')
   return inTransaction(ctx, async (inTx) => {
-    const [row] = await inTx.db.select().from(holdClaims).where(and(ownClaim(owner, id), eq(holdClaims.status, 'offered'))).for('update')
+    const [row] = await db(inTx).select().from(holdClaims).where(and(ownClaim(owner, id), eq(holdClaims.status, 'offered'))).for('update')
     if (!row?.offerHoldId) return null
     const confirmed = await confirmHold(inTx, row.offerHoldId, {}, now)
     if (!confirmed) return null
-    await inTx.db.update(holdClaims).set({ status: 'accepted', holder: null, endedAt: now }).where(eq(holdClaims.id, row.id))
+    await db(inTx).update(holdClaims).set({ status: 'accepted', holder: null, endedAt: now }).where(eq(holdClaims.id, row.id))
     return confirmed
   })
 }
@@ -184,7 +185,7 @@ export async function acceptOffer(ctx: ServiceContext, id: string, now = new Dat
 export async function withdrawClaim(ctx: ServiceContext, id: string, now = new Date()): Promise<Claim | null> {
   const owner = requirePluginOfContext(ctx, 'withdrawClaim')
   return inTransaction(ctx, async (inTx) => {
-    const [row] = await inTx.db.update(holdClaims).set({ status: 'withdrawn', holder: null, endedAt: now })
+    const [row] = await db(inTx).update(holdClaims).set({ status: 'withdrawn', holder: null, endedAt: now })
       .where(and(ownClaim(owner, id), inArray(holdClaims.status, ['waiting', 'offered']))).returning()
     if (!row) return null
     if (row.offerHoldId) await releaseHold(inTx, row.offerHoldId, now)
@@ -196,7 +197,7 @@ export async function withdrawClaim(ctx: ServiceContext, id: string, now = new D
 export async function groupClaims(ctx: ServiceContext, group: string): Promise<Claim[]> {
   const owner = requirePluginOfContext(ctx, 'groupClaims')
   assertKey(group, 'A group')
-  const rows = await ctx.db.select().from(holdClaims).where(and(eq(holdClaims.owner, owner), eq(holdClaims.group, group))).orderBy(asc(holdClaims.createdAt), asc(holdClaims.id))
+  const rows = await db(ctx).select().from(holdClaims).where(and(eq(holdClaims.owner, owner), eq(holdClaims.group, group))).orderBy(asc(holdClaims.createdAt), asc(holdClaims.id))
   return rows.map(toClaim)
 }
 
@@ -205,11 +206,11 @@ export async function groupClaims(ctx: ServiceContext, group: string): Promise<C
  * key; waiting claims on a time range that has started end as lapsed too. Their freed room was told by the holds.
  */
 export async function lapseClaims(ctx: ServiceContext, now: Date): Promise<number> {
-  const offered = await ctx.db.update(holdClaims).set({ status: 'lapsed', holder: null, endedAt: now }).where(and(
+  const offered = await db(ctx).update(holdClaims).set({ status: 'lapsed', holder: null, endedAt: now }).where(and(
     eq(holdClaims.status, 'offered'),
     sql`not exists (select 1 from ${holds} where ${holds.id} = ${holdClaims.offerHoldId} and (${holds.status} = 'confirmed' or (${holds.status} = 'held' and ${holds.expiresAt} > ${now.toISOString()}::timestamptz)))`
   )).returning({ id: holdClaims.id })
-  const started = await ctx.db.update(holdClaims).set({ status: 'lapsed', holder: null, endedAt: now })
+  const started = await db(ctx).update(holdClaims).set({ status: 'lapsed', holder: null, endedAt: now })
     .where(and(eq(holdClaims.status, 'waiting'), lt(holdClaims.startsAt, now))).returning({ id: holdClaims.id })
   return offered.length + started.length
 }

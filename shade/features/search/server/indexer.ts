@@ -10,7 +10,8 @@ import { configName, configSql, normalizeSql } from './language.ts'
 import { hasSearchText, jsonTextIn } from './search-text.ts'
 import { searchDocuments, type SearchPart } from './search.sql.ts'
 import { collectParts } from './text.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * Keeping the index (decision 0008 points 12.1 and 12.4): an entry's rows are written from its current state, so a job that
@@ -100,7 +101,8 @@ export async function indexEntry(ctx: ServiceContext, collection: string, id: st
   } catch {
     return
   }
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, `search.entry:${collection}:${id}`)
     const languages = await siteLanguages(tx)
     const source = await readSearchSource(withDb(ctx, tx), collection, id, languages)
@@ -153,8 +155,8 @@ export async function rebuildPage(ctx: ServiceContext, collection: string, after
   const ids = await entryIdsPage(ctx, collection, after, REBUILD_PAGE)
   for (const id of ids) await indexEntry(ctx, collection, id)
   if (ids.length === REBUILD_PAGE) return ids[ids.length - 1]!
-  const fingerprint = fingerprintOf(model, await siteLanguages(ctx.db))
-  await ctx.db.delete(searchDocuments).where(and(eq(searchDocuments.collection, collection), ne(searchDocuments.fingerprint, fingerprint)))
+  const fingerprint = fingerprintOf(model, await siteLanguages(db(ctx)))
+  await db(ctx).delete(searchDocuments).where(and(eq(searchDocuments.collection, collection), ne(searchDocuments.fingerprint, fingerprint)))
   return null
 }
 

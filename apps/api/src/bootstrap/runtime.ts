@@ -233,7 +233,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   // The addresses, read once and kept until a container announces a change or the 60-second safety re-read (`follow`).
   const site = keptRead(async () => new URL((await readSiteSettings(runtime)).siteUrl).origin)
   const timeZone = keptRead(async () => (await readSiteSettings(runtime)).timeZone)
-  const frontends = keptRead(() => frontendOrigins(runtime.db))
+  const frontends = keptRead(() => frontendOrigins(runtime))
   const frames = keptRead(() => adminFrameOrigins(system('admin frames')))
   const forgetAddresses = () => {
     for (const read of [site, timeZone, frontends, frames]) read.forget()
