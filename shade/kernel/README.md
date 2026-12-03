@@ -41,6 +41,19 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   database enum `role`) and `Role`, which adds `plugin`, `system` and `program`, roles no team account can have (the
   team's schemas take `TeamRole`); `pluginActor` (`plugin:<name>`), `systemActor` and `programActor`. The ceilings'
   holders are `Holder` in `permissions.ts`: `admin`, `member`, `ai`, `token`, `plugin`, `program`, `system`.
+- **The principal of a context (point 1; decision 0019 point 8.3).** `kernel/context.ts` records who acts when it makes
+  a context: `bindPrincipal(ctx, actor)` once per request (the API's auth middleware, the plugin dispatcher, a socket),
+  `forPlugin`, `asPlugin`, `systemContext`, `rootContext`, `pluginReaderContext`, and `actingAs` for a member's run
+  and a preview link's maker. `principalOf(ctx)` gives it (`{ actor, holders, surfaces }`, frozen), found along the
+  prototypes like `pluginOfContext`, so `withDb` and transactions keep it; a property set on a context made over it is
+  not it, a copy has none (null, as for a context a test or script makes by hand: `principalActorOf` then falls back to
+  `ctx.actor`). `ctx.actor` on a recorded context is the frozen actor and can't be assigned. `openStep(ctx)` makes the
+  context of one request or job step (the API's `requestContext`, a socket message, each queued job's try), and a
+  `stepCache` keeps what is read once there: a plugin's capability state (`features/plugin-manager`) and a member's
+  groups (`memberGroupsOf`). `closeStep` ends it once the request is answered (`closeRequestSteps`) or the try is done,
+  so a context kept past that (a timer, a body still streaming) reads every time. Inside a transaction nothing kept is
+  used or kept; a write that changes it forgets it in its step. A process, an open socket, a schedule run (a
+  transaction) and a context made by hand read every time.
 - **Who declares what (decision 0019 point 1.3).** The kernel keeps the mechanism and names no module's action. Each
   module declares its own permissions in a browser-safe `shared/permissions.ts` of one of its parts
   (`defineModulePermissions(module, { namespaces, actions, grants, system, shared, steps, tokenOnly })`,
@@ -89,9 +102,8 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   rebuild trigger without one), `rootContext(db, name, ports)` builds it with the kernel's logger and tracer, and
   `pluginReaderContext` makes a plugin's reader context.
   `scripts/architecture/contexts.ts` enforces that outside the kernel no context or object is given an actor from the
-  kernel's actor makers, or an `actor` through a context descriptor; the exceptions are the counted places in
-  `HAND_BUILT_CONTEXTS` (`scripts/architecture/map.ts`), which may only shrink, and an actor object written by hand is
-  out of scope. A new background job adds what it needs to its module's
+  kernel's actor makers, an `actor` through a context descriptor, an assignment to `actor`, or a copy of a context (or an object
+  with `db`) carrying any `actor` but `null`, with no exceptions. A new background job adds what it needs to its module's
   `system` grants in the same change.
 - **MCP's ceiling (point 15).** `isMcpForbidden` (`../features/ai/README.md`) reads `CEILINGS.ai`.
 

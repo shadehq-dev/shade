@@ -1,7 +1,7 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, eq, notInArray, sql } from 'drizzle-orm'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { pluginOfContext, stepCache, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound, parseInput, permissionRefused, validation } from '../../../kernel/errors.ts'
@@ -39,6 +39,7 @@ import {
 } from '../shared/capabilities.ts'
 import { packageCapabilities } from '../shared/packages.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
+import { pluginOutboundLimits } from './outbound-limits.sql.ts'
 import { pluginPackages } from './packages.sql.ts'
 import { sandboxCapabilitiesOf } from './sandbox-capabilities.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
@@ -51,6 +52,7 @@ import { untrustedPlugins } from './untrusted.sql.ts'
  */
 
 type CapabilityRow = typeof pluginCapabilities.$inferSelect
+type UntrustedManifest = typeof untrustedPlugins.$inferSelect['manifest']
 
 /** What a capability keeps (decision 0017), from its parameters, or null. */
 const dataOf = (entry: ResolvedCapability): CapabilityConsentItem['data'] => (isCapabilityData(entry.params.data) ? entry.params.data : null)
@@ -168,10 +170,10 @@ function loadedDeclaration(loaded: ShadePlugin): ResolvedCapabilities {
  * - an untrusted plugin: its sandbox package's (`sandboxCapabilitiesOf`);
  * - a server package: its signed declaration (`packageCapabilities`); only that part of the stored package is read;
  * - a development folder: its manifest's declaration, or what its parts need when it declares none.
- * `running`: for the run-time checks, a trusted plugin loaded at start is judged by the declaration of the version that
- * runs, not by an update stored since and waiting for a restart (which is what the Plugins page and its switches show).
+ * What the Plugins page and its switches show: the run-time checks judge a trusted plugin loaded at start by the
+ * declaration of the version that runs instead (`readRunState`), not by an update stored since and waiting for a restart.
  */
-async function declaredOf(db: DbOrTx, plugin: string, which: 'stored' | 'running' = 'stored'): Promise<Declared | null> {
+async function declaredOf(db: DbOrTx, plugin: string): Promise<Declared | null> {
   const [untrusted] = await db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
   if (untrusted) {
     try {
@@ -182,7 +184,6 @@ async function declaredOf(db: DbOrTx, plugin: string, which: 'stored' | 'running
     }
   }
   const loaded = installedPlugins().find(candidate => candidate.name === plugin && !candidate.sandbox)
-  if (loaded && which === 'running') return { trust: 'trusted', resolved: loadedDeclaration(loaded) }
   const [stored] = await db.select({ capabilities: sql<unknown>`${pluginPackages.package} -> 'capabilities'` }).from(pluginPackages).where(eq(pluginPackages.name, plugin))
   if (stored) return { trust: 'trusted', resolved: packageCapabilities({ capabilities: stored.capabilities }) }
   if (!loaded) return null
@@ -194,7 +195,7 @@ async function declaredOf(db: DbOrTx, plugin: string, which: 'stored' | 'running
  * with that reason, even when required (a package stored before the rule); an optional one is active only while an
  * admin has it on.
  */
-function stateOf(name: CapabilityName, entry: ResolvedCapability, trust: PluginTrustLevel, row: CapabilityRow | undefined, env: CapabilityEnvironment): { state: 'active' | 'skipped', reason: CapabilitySkipReason | null, needsSetup: boolean } {
+function stateOf(name: CapabilityName, entry: ResolvedCapability, trust: PluginTrustLevel, row: Pick<CapabilityRow, 'state'> | undefined, env: CapabilityEnvironment): { state: 'active' | 'skipped', reason: CapabilitySkipReason | null, needsSetup: boolean } {
   const verdict = judgeCapability(name, entry, trust, env)
   if (verdict.state !== 'active') return { state: 'skipped', reason: verdict.reason, needsSetup: needsSetup(name, env) }
   if (entry.need === 'optional' && row?.state !== 'active') return { state: 'skipped', reason: 'admin', needsSetup: false }
@@ -263,6 +264,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     })
     return { name: name.data, need: entry.need, state: on ? 'active' : 'skipped', reason: on ? null : 'admin', needsSetup: false, lines: entry.lines, words: capabilityWords(name.data, entry.params), data: dataOf(entry), agreedAt: values.agreedAt.toISOString() }
   })
+  forgetCapabilityStates(ctx)
   // What runs on a capability follows it in every container (plugin platform design §4.4: the `plugins` message).
   announce(ctx, 'plugins', 'capability')
   return view
@@ -277,29 +279,100 @@ const REASON_WORDS: Record<CapabilitySkipReason, string> = {
 }
 
 /**
- * The capability's state for a plugin: its declared entry while it is active, or why it doesn't have it. A capability
- * a plugin does not declare is missing too.
+ * What the run-time checks know of one plugin (decision 0019 point 8.3): its declaration as it runs (`declaredOf`'s
+ * `running`), the state of each capability it has a row for, and an admin's limit on its calls out. Read in one
+ * statement, and kept for the request or job step it is read in (`stepCache`); the plugin manager's writes forget it
+ * there (`forgetCapabilityStates`), and another request reads it again.
  */
-async function capabilityOf(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<{ entry: ResolvedCapability, why: null } | { entry: null, why: string }> {
-  const declared = await declaredOf(db, plugin, 'running')
+interface RunState {
+  declared: Declared | null
+  states: Readonly<Record<string, string>>
+  adminCallsPerMinute: number | null
+}
+
+const runStates = stepCache<RunState>()
+
+/** `RunState` in one statement: the stored declaration only when no trusted plugin of that name was loaded at start. */
+async function readRunState(db: DbOrTx, plugin: string): Promise<RunState> {
+  const loaded = installedPlugins().find(candidate => candidate.name === plugin && !candidate.sandbox)
+  const [row] = await db.execute<{ untrusted: UntrustedManifest | null, stored: { capabilities: unknown } | null, states: Record<string, string> | null, calls: number | null }>(sql`select
+    (select ${untrustedPlugins.manifest} from ${untrustedPlugins} where ${untrustedPlugins.name} = ${plugin}) as untrusted,
+    ${loaded ? sql`null` : sql`(select jsonb_build_object('capabilities', ${pluginPackages.package} -> 'capabilities') from ${pluginPackages} where ${pluginPackages.name} = ${plugin})`} as stored,
+    (select json_object_agg(${pluginCapabilities.capability}, ${pluginCapabilities.state}) from ${pluginCapabilities} where ${pluginCapabilities.plugin} = ${plugin}) as states,
+    (select ${pluginOutboundLimits.callsPerMinute} from ${pluginOutboundLimits} where ${pluginOutboundLimits.plugin} = ${plugin}) as calls`)
+  return { declared: runningDeclaration(row?.untrusted ?? null, row?.stored ?? null, loaded), states: row?.states ?? {}, adminCallsPerMinute: row?.calls ?? null }
+}
+
+/**
+ * The declaration as it runs, from what `readRunState` read: an untrusted plugin's sandbox package, a trusted plugin
+ * loaded at start as it runs, else its stored package's (`declaredOf`).
+ */
+function runningDeclaration(untrusted: UntrustedManifest | null, stored: { capabilities: unknown } | null, loaded: ShadePlugin | undefined): Declared | null {
+  if (untrusted !== null) {
+    try {
+      return { trust: 'untrusted', resolved: sandboxCapabilitiesOf(untrusted) }
+    } catch {
+      // A stored declaration this SHADE cannot read gives it nothing.
+      return { trust: 'untrusted', resolved: {} }
+    }
+  }
+  if (loaded) return { trust: 'trusted', resolved: loadedDeclaration(loaded) }
+  if (stored !== null) return { trust: 'trusted', resolved: packageCapabilities(stored) }
+  return null
+}
+
+/** The plugin's `RunState` for `ctx`'s request or step: read once there, every time without one. */
+const runStateOf = (ctx: { db: DbOrTx }, plugin: string): Promise<RunState> => runStates.read(ctx, plugin, () => readRunState(ctx.db, plugin))
+
+/**
+ * Forgets what `ctx`'s request or step read of the plugins' capabilities: after a write of the plugin manager (an
+ * install, an approval, a removal, an optional capability switched, an outbound limit), so the same request reads it
+ * again.
+ */
+export function forgetCapabilityStates(ctx: object): void {
+  runStates.forget(ctx)
+}
+
+/**
+ * The capability's state for a plugin: its declared entry while it is active, or why it doesn't have it. A capability
+ * a plugin does not declare is missing too. The instance's environment decides only `accounts` (`judgeCapability`), so
+ * only that one reads whether accounts are on.
+ */
+async function capabilityOf(db: DbOrTx, state: RunState, capability: CapabilityName): Promise<{ entry: ResolvedCapability, why: null } | { entry: null, why: string }> {
+  const { declared } = state
   const entry = declared?.resolved[capability]
   if (!declared || !entry) return { entry: null, why: 'not declared' }
-  const env = await instanceCapabilityEnvironment(db)
-  const [row] = await db.select().from(pluginCapabilities).where(and(eq(pluginCapabilities.plugin, plugin), eq(pluginCapabilities.capability, capability)))
-  const state = stateOf(capability, entry, declared.trust, row, env)
-  if (state.state === 'active') return { entry, why: null }
-  return { entry: null, why: state.needsSetup ? 'skipped: accounts are off' : REASON_WORDS[state.reason!] }
+  // Only `accounts` depends on the instance (whether accounts are on); no other definition reads the environment, which
+  // `capability-reads.test.ts` pins, so the others skip that read.
+  const env = capability === 'accounts' ? await instanceCapabilityEnvironment(db) : DEFAULT_CAPABILITY_ENVIRONMENT
+  const row = state.states[capability]
+  const verdict = stateOf(capability, entry, declared.trust, row === undefined ? undefined : { state: row }, env)
+  if (verdict.state === 'active') return { entry, why: null }
+  return { entry: null, why: verdict.needsSetup ? 'skipped: accounts are off' : REASON_WORDS[verdict.reason!] }
 }
 
 /** The calls a minute to each host a plugin declared in its `network` capability (decision 0011 point 13), or null. */
 export async function declaredCallsPerMinute(db: DbOrTx, plugin: string): Promise<number | null> {
-  const calls = (await declaredOf(db, plugin, 'running'))?.resolved.network?.params.callsPerMinute
+  return callsOf((await readRunState(db, plugin)).declared)
+}
+
+const callsOf = (declared: Declared | null): number | null => {
+  const calls = declared?.resolved.network?.params.callsPerMinute
   return typeof calls === 'number' ? calls : null
+}
+
+/**
+ * A plugin's calls a minute as it declared them and as an admin limited them, read with its capabilities: once in
+ * `ctx`'s request or step (`outboundLimitIn`).
+ */
+export async function outboundCallsOf(ctx: { db: DbOrTx }, plugin: string): Promise<{ declared: number | null, admin: number | null }> {
+  const state = await runStateOf(ctx, plugin)
+  return { declared: callsOf(state.declared), admin: state.adminCallsPerMinute }
 }
 
 /** Why a plugin doesn't have a capability, or null when it has it (`capabilityOf`). */
 async function missingReason(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<string | null> {
-  return (await capabilityOf(db, plugin, capability)).why
+  return (await capabilityOf(db, await readRunState(db, plugin), capability)).why
 }
 
 /** The refusal (decision 0011 point 18): FORBIDDEN, naming the plugin, so it is counted for the plugin and never for an account. */
@@ -309,7 +382,7 @@ const refusal = (plugin: string, capability: CapabilityName, why: string) =>
 /** True when the plugin core made `ctx` for has `capability` active; true for core's own contexts (no plugin). */
 export async function hasCapability(ctx: ServiceContext, capability: CapabilityName): Promise<boolean> {
   const plugin = pluginOfContext(ctx)
-  return !plugin || (await missingReason(ctx.db, plugin, capability)) === null
+  return !plugin || (await capabilityOf(ctx.db, await runStateOf(ctx, plugin), capability)).why === null
 }
 
 /**
@@ -323,7 +396,7 @@ export async function hasCapability(ctx: ServiceContext, capability: CapabilityN
 export async function activeCapabilityParams(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {
   const plugin = pluginOfContext(ctx)
   if (!plugin) return null
-  const found = await capabilityOf(ctx.db, plugin, capability)
+  const found = await capabilityOf(ctx.db, await runStateOf(ctx, plugin), capability)
   if (found.why !== null) throw refusal(plugin, capability, found.why)
   return found.entry.params
 }

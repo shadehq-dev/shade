@@ -2,7 +2,7 @@
  * What a console command acts with: the database and an actor, `via: 'cli'`, so its changes are audited as the
  * console's. Storage and site rebuilds are not available outside the API: a service that needs one says so.
  */
-import { log, SYSTEM_ACTOR_ID, trace, type ServiceContext } from '@shadestack/core/services'
+import { bindPrincipal, log, SYSTEM_ACTOR_ID, trace, type ServiceContext } from '@shadestack/core/services'
 import type { Actor } from '@shadestack/core/schema'
 
 /** The console as an admin with no row of its own (`create-admin`'s actor): its changes are audited as `CLI`. */
@@ -19,9 +19,10 @@ export function consoleContext(
   actor: Actor = CONSOLE_ACTOR,
   extra: Partial<ServiceContext> = {}
 ): ServiceContext {
-  return {
+  // Who acts is recorded by the kernel (`bindPrincipal`), never set on the context by hand.
+  return bindPrincipal({
     db,
-    actor,
+    actor: null,
     via: 'cli',
     get files(): never {
       return unavailable('Storage', command)()
@@ -32,5 +33,5 @@ export function consoleContext(
     log,
     trace,
     ...extra
-  }
+  }, actor)
 }

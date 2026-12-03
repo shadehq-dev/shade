@@ -1,8 +1,45 @@
-import { currentRequestId, log, trace, type ServiceContext } from '@shadestack/core/services'
+import { closeStep, currentRequestId, log, openStep, trace, type ServiceContext } from '@shadestack/core/services'
 import type { Via } from '@shadestack/core/schema'
+import type { Context, MiddlewareHandler } from 'hono'
 import type { Runtime } from '../bootstrap/runtime.ts'
+import type { AppEnv } from './env.ts'
 
-/** ServiceContext without an actor; auth middleware fills `actor`. Storage, rebuild and the Redis ports resolve lazily. */
+/** The steps a request opened (`requestContext`), closed once it is answered (`closeRequestSteps`). */
+export interface RequestSteps {
+  closed: boolean
+  open: ServiceContext[]
+}
+
+/**
+ * The context of one request (decision 0019 point 8.3): `baseContext` in a step of its own, so what the request reads
+ * once (a plugin's capabilities, a team member's groups) is kept until it is answered, and no longer: the step closes
+ * then (`closeRequestSteps`), and a context kept past it (a timer, a body still streaming) reads every time. Its
+ * principal is bound once (`bindPrincipal`) by the auth middleware or the plugin dispatcher. Not for what outlives a
+ * request (an open socket, the sandbox host): those take `baseContext` and read every time.
+ */
+export function requestContext(c: Context<AppEnv>, via: Via): ServiceContext {
+  const ctx = baseContext(c.var.runtime, via)
+  const steps = c.var.steps
+  // Made after the answer (a stream's later checks), or outside the app: no step, every read is live.
+  if (!steps || steps.closed) return ctx
+  const step = openStep(ctx)
+  steps.open.push(step)
+  return step
+}
+
+/** Closes the steps a request opened once it is answered, whatever the answer: nothing it kept outlives it. */
+export const closeRequestSteps: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const steps: RequestSteps = { closed: false, open: [] }
+  c.set('steps', steps)
+  try {
+    await next()
+  } finally {
+    steps.closed = true
+    for (const step of steps.open.splice(0)) closeStep(step)
+  }
+}
+
+/** ServiceContext without an actor; auth middleware binds the principal. Storage, rebuild and the Redis ports resolve lazily. */
 export function baseContext(runtime: Runtime, via: Via): ServiceContext {
   return {
     db: runtime.db,

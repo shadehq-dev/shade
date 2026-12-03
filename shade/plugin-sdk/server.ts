@@ -9,10 +9,10 @@ import { advisoryLock } from '../kernel/db/locks.ts'
 import { publicMediaById } from '../features/media/server/index.ts'
 import { accountsHoldingRole, assignAccountRoleAs } from '../features/accounts/server/roles.ts'
 import { contacts, fiscalRecords, media, teamMembers, accounts, organisationMembers, organisations } from '../exports/tables-all.ts'
-import { asPlugin, pluginOfContext, requirePluginOfContext, type ServiceContext } from '../kernel/context.ts'
+import { asPlugin, pluginOfContext, principalActorOf, requirePluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
-import { groupIdsOf } from '../features/team/server/index.ts'
+import { memberGroupsOf } from '../features/team/server/index.ts'
 import { teamMemberIdOf } from '../kernel/actor.ts'
 import type { Action } from '../kernel/actions.ts'
 import type * as z from 'zod'
@@ -170,16 +170,18 @@ export { teamMemberIdOf }
  * its own tables: `own` (only rows the team member created) or `group` (rows of their team groups, and their own), with
  * the member and their groups; null when the grant reaches every row, and for a caller who is no team member (a plugin's
  * own actor, a program, core's own work). Check the action first (`assertCan`); this only narrows. A collection's
- * entries need nothing: the entry services apply it. Experimental in 0.1.
+ * entries need nothing: the entry services apply it. Who the caller is comes from the principal SHADE made the request
+ * with, never from an `actor` set on a context made over it; their groups are read once a request. Experimental in 0.1.
  */
 export type EntriesCondition = { entries: 'own', member: string } | { entries: 'group', member: string, groups: string[] }
 
 /** The caller's `entries` condition on `action` (`EntriesCondition`), or null. Experimental in 0.1. */
 export async function conditionsOf(ctx: Pick<ServiceContext, 'db' | 'actor'>, action: Action): Promise<EntriesCondition | null> {
-  const member = teamMemberIdOf(ctx)
-  const entries = member ? entriesConditionOf(ctx.actor, action) : null
+  const actor = principalActorOf(ctx)
+  const member = teamMemberIdOf({ actor })
+  const entries = member ? entriesConditionOf(actor, action) : null
   if (!member || !entries) return null
-  return entries === 'own' ? { entries, member } : { entries, member, groups: await groupIdsOf(ctx.db, member) }
+  return entries === 'own' ? { entries, member } : { entries, member, groups: await memberGroupsOf(ctx, member) }
 }
 export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers.ts'
 

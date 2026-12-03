@@ -3,6 +3,7 @@ import type { ServiceContext } from '@shadestack/core/services'
 import type { Context } from 'hono'
 import type { Runtime } from '../bootstrap/runtime.ts'
 import type { PluginAnswer } from './plugin-answers.ts'
+import type { RequestSteps } from './context.ts'
 
 /** Hono environment shared by every route: node bindings + per-request variables. */
 export interface AppEnv {
@@ -12,6 +13,8 @@ export interface AppEnv {
     /** Set by an auth middleware (`withSession`, `withToken`, `withAnonymous`) before the handler runs. */
     ctx: ServiceContext
     requestId: string
+    /** The steps this request opened, closed once it is answered (`closeRequestSteps`, decision 0019 point 8.3). */
+    steps?: RequestSteps
     /** Set when an API token authenticated the request (`contextFromToken`): its call is recorded under it (`recordTokenRequests`). */
     apiTokenId?: string
     /** Set by a plugin's cross-origin public route: other sites may load the answer (decision 0013). */

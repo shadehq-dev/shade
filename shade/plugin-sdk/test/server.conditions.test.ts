@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../exports/tables-all.ts'
-import type { ServiceContext } from '../../kernel/context.ts'
+import { actingAs, bindPrincipal, forPlugin, openStep, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { registerActions, resetPermissions, setCustomRoles } from '../../kernel/permissions.ts'
-import { createTeamGroup } from '../../features/team/server/groups.ts'
+import { createTeamGroup, deleteTeamGroup, updateTeamGroup } from '../../features/team/server/groups.ts'
 import { conditionsOf, SYSTEM_ACTOR_ID } from '../server.ts'
 import { pluginActor } from '../../kernel/actor.ts'
 import { testContext } from '../../test/testing/context.ts'
@@ -46,5 +46,34 @@ describe('conditionsOf (decision 0010 point 8)', () => {
     expect(await conditionsOf(context(pluginActor('shop')), 'shop.orders.read' as never)).toBeNull()
     expect(await conditionsOf(context(null), 'shop.orders.read' as never)).toBeNull()
     expect(await conditionsOf(context({ id: '00000000-0000-4000-8000-000000000001', role: 'editor', name: 'Ed' }), 'shop.orders.read' as never)).toBeNull()
+  })
+
+  it('reads the member’s groups once a request, from the principal the request was made with', async () => {
+    const [clerk] = await test.db.insert(tables.teamMembers).values({ email: 'cleo@example.test', name: 'Cleo', role: 'editor' }).returning()
+    const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
+    const north = await createTeamGroup(admin(), { name: 'North', members: [clerk!.id] })
+    const cleo = { id: clerk!.id, role: 'editor' as const, name: 'Cleo', customRole: 'clerk' }
+    const request = forPlugin(bindPrincipal(openStep(context(null)), cleo), 'shop')
+    expect(await conditionsOf(request, 'shop.orders.read' as never)).toEqual({ entries: 'group', member: clerk!.id, groups: [north.id] })
+
+    // Taken out of the group by another request: this one keeps what it read, the next one reads again.
+    await updateTeamGroup(admin(), north.id, { members: [] })
+    expect(await conditionsOf(request, 'shop.orders.read' as never)).toEqual({ entries: 'group', member: clerk!.id, groups: [north.id] })
+    expect(await conditionsOf(forPlugin(bindPrincipal(openStep(context(null)), cleo), 'shop'), 'shop.orders.read' as never)).toEqual({ entries: 'group', member: clerk!.id, groups: [] })
+    // A change of groups in the request itself counts at once: a member's work in the same step (`actingAs`).
+    const inRequest = bindPrincipal(openStep(context(null)), { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
+    const asCleo = forPlugin(actingAs(inRequest, cleo), 'shop')
+    expect(await conditionsOf(asCleo, 'shop.orders.read' as never)).toMatchObject({ groups: [] })
+    await updateTeamGroup(inRequest, north.id, { members: [clerk!.id] })
+    expect(await conditionsOf(asCleo, 'shop.orders.read' as never)).toMatchObject({ groups: [north.id] })
+    // A group made or deleted in the request counts at once too.
+    const south = await createTeamGroup(inRequest, { name: 'South', members: [clerk!.id] })
+    expect((await conditionsOf(asCleo, 'shop.orders.read' as never) as { groups: string[] }).groups.sort()).toEqual([north.id, south.id].sort())
+    await deleteTeamGroup(inRequest, south.id)
+    expect(await conditionsOf(asCleo, 'shop.orders.read' as never)).toMatchObject({ groups: [north.id] })
+
+    // A context the plugin's code makes over the request can't say it is someone else.
+    const forged = Object.create(request, { actor: { value: { ...cleo, id: SYSTEM_ACTOR_ID } } }) as ServiceContext
+    expect(await conditionsOf(forged, 'shop.orders.read' as never)).toMatchObject({ member: clerk!.id })
   })
 })

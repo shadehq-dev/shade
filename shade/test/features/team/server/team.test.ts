@@ -4,11 +4,11 @@ import type { TeamRole, TeamMember } from '../../../../features/team/shared/auth
 import type { ErrorCode } from '../../../../kernel/common.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context.ts'
+import { bindPrincipal, openStep, principalOf, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import { verifyPassword } from '../../../../kernel/passwords.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { assertInPerson, can, mayHold } from '../../../../kernel/permissions.ts'
+import { assertInPerson, can, mayHold, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { requestEmailChange } from '../../../../features/team/server/password-links.ts'
 import { currentSessionId } from '../../../../features/team/server/confirm-identity.ts'
 import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -656,5 +656,55 @@ describe('team service', () => {
     await expectCode(getCurrentTeamMember(plugin), 'FORBIDDEN')
     await expectCode(setOwnLocale(plugin, { locale: 'nl' }), 'FORBIDDEN')
     await expectCode(updateOwnProfile(plugin, { name: 'Shop' }), 'FORBIDDEN')
+  })
+
+  // The principal is read once per request (decision 0019 point 8.3): who acts is fixed for the request in flight, never
+  // longer. What their role grants is read at every check, and the next request reads who they are again.
+  describe('a token revoked or a role changed while a request runs', () => {
+    /** A request as the API makes it from a token (`contextFromToken`): its own step, the principal bound once. */
+    const requestWith = async (raw: string) => bindPrincipal(openStep(anonymous()), await resolveApiToken(anonymous(), raw, 'admin'))
+
+    it('keeps the request in flight as it began, and refuses the next one', async () => {
+      const ann = await create('ann@example.com', 'admin')
+      const made = await createApiToken(as(ann), { name: 'sync', kind: 'automation', expiresAt: new Date(Date.now() + DAY).toISOString(), actions: ['media.read'] })
+      const request = await requestWith(made.raw)
+      expect(principalOf(request)!.actor).toMatchObject({ id: ann.id, token: { kind: 'automation' } })
+
+      await revokeApiToken(as(ann), made.token.id)
+      // The request in flight finishes with the principal it was made with: the window is that one request.
+      expect(can(request.actor, 'media.read')).toBe(true)
+      expect(principalOf(request)!.actor).toMatchObject({ id: ann.id })
+      // The next request is anonymous: the token is no longer resolved.
+      expect(principalOf(await requestWith(made.raw))!.actor).toBeNull()
+    })
+
+    it('reads a new role on the next request, a deactivation too, and a team role’s grants at once', async () => {
+      await create('ann@example.com', 'admin')
+      const eda = await create('eda@example.com', 'admin')
+      const made = await createApiToken(as(eda), { name: 'sync', kind: 'automation', expiresAt: new Date(Date.now() + DAY).toISOString(), actions: ['media.read', 'media.upload'] })
+      const request = await requestWith(made.raw)
+      expect(can(request.actor, 'media.upload')).toBe(true)
+
+      // The role itself is who they are: the request in flight keeps it, the next request reads the new one.
+      await updateTeamMember(system(), eda.id, { role: 'editor' })
+      expect(principalOf(request)!.actor).toMatchObject({ role: 'admin' })
+      expect(can(request.actor, 'media.upload')).toBe(true)
+      const next = await requestWith(made.raw)
+      expect(principalOf(next)!.actor).toMatchObject({ role: 'editor' })
+
+      // What a team role grants is read at every check: a grant taken away counts in the request in flight.
+      await test.db.insert(tables.teamRoles).values({ key: 'reader', name: 'Reader' })
+      setCustomRoles([{ key: 'reader', grants: [{ action: 'media.read' }, { action: 'media.upload' }] }])
+      await updateTeamMember(system(), eda.id, { customRole: 'reader' })
+      const reader = await requestWith(made.raw)
+      expect(principalOf(reader)!.actor).toMatchObject({ role: 'editor', customRole: 'reader' })
+      expect(can(reader.actor, 'media.upload')).toBe(true)
+      setCustomRoles([{ key: 'reader', grants: [{ action: 'media.read' }] }])
+      expect(can(reader.actor, 'media.upload')).toBe(false)
+      setCustomRoles([])
+
+      await updateTeamMember(system(), eda.id, { active: false })
+      expect(principalOf(await requestWith(made.raw))!.actor).toBeNull()
+    })
   })
 })

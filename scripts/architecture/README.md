@@ -30,13 +30,13 @@ in `shade/ARCHITECTURE.md`.
   context or object is given an actor from the kernel's actor makers (`systemActor(…)`, `pluginActor(…)`,
   `programActor(…)`, `pluginReader(…)`), nor an `actor` through a context descriptor. It finds an object literal with
   `actor` set to a maker's answer (directly, through a local variable, shorthand included, as a descriptor value, or in
-  `Object.assign`), an assignment `x.actor = …` or `x['actor'] = …` of one, any `actor` key in a descriptor passed to
-  `Object.create` or `Object.defineProperties`, and `Object.defineProperty(x, 'actor', …)`. It follows aliased imports and
+  `Object.assign`), any assignment `x.actor = …` or `x['actor'] = …`, any `actor` key in a descriptor passed to
+  `Object.create` or `Object.defineProperties`, `Object.defineProperty(x, 'actor', …)`, and a copy of a context (a spread of
+  something named `ctx` or `context`) or an object with `db` given any `actor` but `null`. It follows aliased imports and
   namespace calls. An audit entry (`actor` beside `action` and `summary`) and exactly `{ actor, tokenId }` are data and
-  pass; a hand-written actor object is out of scope, and tests and `kernel/context.ts` are exempt. Contexts come from the
-  kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`, `pluginReaderContext`). The exceptions are counted places
-  in `HAND_BUILT_CONTEXTS` (`map.ts`), by file with a count and a reason (the API's request contexts, a member's run, a
-  preview's reader); that list only shrinks, like the baseline.
+  pass, as does a literal with no context in it (a payload naming who asked); tests and `kernel/context.ts` are exempt. Contexts come from the
+  kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`, `pluginReaderContext`), a request's principal from
+  `bindPrincipal` and a member's or a preview link's maker from `actingAs`. There are no exceptions.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with
   the TypeScript parser (literals only), never imports them, and has no baseline: every finding is fixed. It fails on a
   front door imported of a part not in `needs`, or one in `needs` not imported (so a module enters another only

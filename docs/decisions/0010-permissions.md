@@ -4,7 +4,7 @@
 condition on a plugin's own actions, which comes with the first plugin that filters by it (point 8). How it is built:
 `shade/kernel/README.md` (permissions and `can()`), `shade/features/team/README.md` (roles, plugin roles, groups,
 member runs and API tokens), `shade/features/entries/README.md` (field rules and entry limits) and
-`shade/features/accounts/README.md` (account roles). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 1, 6 and 7; the body changes with the batch that builds each. Changes: [history](history/0010.md).
+`shade/features/accounts/README.md` (account roles). Amended by [0019](0019-kernel-modules-and-flavours.md) (accepted 2 December 2026, to be built): points 1, 6 and 7; the body changes with the batch that builds each (point 1 is built). Changes: [history](history/0010.md).
 
 ## Context
 Better Auth signs people in ([0009](0009-signing-in.md)); everything that decides what someone may do stays out of it.
@@ -22,7 +22,9 @@ only because the email service checked no permission. Plugins had their own acto
 1. **Principals.** Everything that acts is one of six kinds: **member** (a team member, person or AI account),
    **token** (always of a member), **plugin** (a plugin acting as itself), **program** (an approved client program),
    **system** (core's unattended work) and **account** (a visitor signed in with an account). Each request or job has exactly one;
-   running plugin code for the caller keeps the caller's, acting as the plugin uses the plugin's.
+   running plugin code for the caller keeps the caller's, acting as the plugin uses the plugin's. The principal is the
+   kernel's: recorded when it makes the context, it travels with every context made from it, and code that makes a
+   context over it can't change it.
 2. **A grant** is an action, optionally with **conditions**, which only narrow. Two exist, for collection actions only:
    - `fields`: per top-level field, `read` or `hidden` (point 18);
    - `entries`: `own` or `group`, for update, delete and publish (point 19); groups stay team groups.

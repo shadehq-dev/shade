@@ -27,7 +27,7 @@ import { getCollection } from '../../entries/shared/index.ts'
 import type { ShadeEvent } from '../../events/shared/index.ts'
 import { readPluginModel } from '../../content-delivery/server/index.ts'
 import { switchPlugin } from './plugins.ts'
-import { agreedOptional, capabilityActive, capabilityConsent, declaredCapabilities, needCapability, optionalOn, recordCapabilityStates } from './capabilities.ts'
+import { agreedOptional, capabilityActive, capabilityConsent, declaredCapabilities, forgetCapabilityStates, needCapability, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
 import { pluginScheduleOf, sandboxCapabilitiesOf, undeclaredSandboxCapabilities, type SandboxManifest } from './sandbox-capabilities.ts'
 import type { AcceptedCapabilities } from '../shared/capabilities.ts'
@@ -469,6 +469,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
     return consent
   })
   // Every container reloads its sandbox with the new code (decision 0007 point 3; decision 0011).
+  forgetCapabilityStates(ctx)
   announce(ctx, 'sandbox', 'installed')
   return asked
 }
@@ -497,6 +498,7 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, ...forgotten } })
   })
   // Stopped in every container's sandbox at once (decision 0007 point 3; decision 0011).
+  forgetCapabilityStates(ctx)
   announce(ctx, 'sandbox', 'removed')
 }
 

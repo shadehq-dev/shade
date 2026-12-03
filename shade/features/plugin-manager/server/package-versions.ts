@@ -11,7 +11,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { pluginDataMigrationsRunSince } from '../../../kernel/upgrades/data-migration-runner.ts'
 import { PackageConsentInput, SwitchKeptPackageInput } from '../shared/capabilities.ts'
 import { packageCapabilities, PluginPackageFile, type InstalledPluginPackage, type KeptPackageSwitch, type KeptPluginPackage, type PluginPackageLeftOut } from '../shared/packages.ts'
-import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities.ts'
+import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
 import { approvalsForTrust, checkConsent, checkedPackage, detailOf, keepReplaced, listInstalledPackages, requirementsOf, summaryOf } from './packages.ts'
 import { pluginPackages, pluginPreviousPackages, pluginStagedPackages } from './packages.sql.ts'
@@ -237,6 +237,7 @@ export async function switchToKeptPackage(ctx: ServiceContext, name: string, inp
       summary: `Switched the ${name} package ${direction} from ${installed.version} to ${kept.version}`,
       meta: { from: installed.version, to: kept.version, direction, states: restores ? 'restored' : 'consented' }
     })
+    forgetCapabilityStates(ctx)
     return { name, version: kept.version, direction, problem: null, restores, summary: consented?.summary ?? null }
   })
 }

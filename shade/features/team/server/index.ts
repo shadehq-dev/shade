@@ -8,7 +8,7 @@ export { deleteProgramToken, deleteProgramTokensOf, issueProgramToken } from './
 export { apiTokens } from './team.sql.ts'
 // Team groups (decision 0010 point 19): entries belong to groups, and limits read a member's.
 export { teamGroups } from './groups.sql.ts'
-export { existingGroupIds, groupIdsOf } from './groups.ts'
+export { existingGroupIds, groupIdsOf, memberGroupsOf } from './groups.ts'
 export { readOwnTheme, storeOwnTheme } from './appearance.ts'
 export { getPinnedPages, setPinnedPages } from './pinned-pages.ts'
 export { readingActorOf } from './actor.ts'
