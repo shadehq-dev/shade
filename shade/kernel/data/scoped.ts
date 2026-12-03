@@ -80,7 +80,7 @@ interface RawSession {
   dialect: PgDialect
   options: object
   /** The tables the relational queries know (`drizzle(client, { schema })`); none for SHADE's own handle. */
-  schema: ConstructorParameters<typeof PostgresJsSession>[2]
+  schema: ConstructorParameters<typeof PostgresJsSession<postgres.Sql, Record<string, never>, Record<string, never>>>[2]
 }
 
 /** drizzle's transaction callback and options, as `Database['transaction']` takes them. */
