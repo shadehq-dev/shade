@@ -40,17 +40,29 @@ export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
   }
 }
 
+/** Thrown to roll a request's transaction back once its handler failed; never seen outside `readOnlyRequest`. */
+const handlerFailed = new Error('The handler failed: its transaction rolls back')
+
 /**
  * A content API read writes nothing: it runs in one read-only transaction (decision 0019 point 8.1), so the database
  * handle's owner and tenant are sent once, with its first statement, and a read model's or a service's SQL writes
  * nothing by mistake. Two routes write and run as before, each statement on its own: `/site`, which logs the consent
  * banner's configuration when it is new (decision 0017 point 6), and a data source's items (`/data/:name`), a
- * plugin's code with the plugin's own rights.
+ * plugin's code with the plugin's own rights. The transaction holds one pool connection from its first statement to the
+ * end of the handler. When the handler failed (its error is already the answer), the transaction rolls back quietly
+ * rather than fail its commit with a second error.
  */
-const readOnlyRequest: MiddlewareHandler<AppEnv> = (c, next) => inReadOnlyTransaction(c.var.ctx, async (ctx) => {
-  c.set('ctx', ctx)
-  await next()
-})
+export const readOnlyRequest: MiddlewareHandler<AppEnv> = async (c, next) => {
+  try {
+    await inReadOnlyTransaction(c.var.ctx, async (ctx) => {
+      c.set('ctx', ctx)
+      await next()
+      if (c.error) throw handlerFailed
+    })
+  } catch (error) {
+    if (error !== handlerFailed) throw error
+  }
+}
 
 /**
  * The content API is build traffic behind a token (decision 0016 point 11.4): its answers are never kept by a shared

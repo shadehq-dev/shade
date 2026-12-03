@@ -1,7 +1,12 @@
 import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
+import { sql } from 'drizzle-orm'
+import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
+import { testContext } from '../../../../shade/test/testing/context.ts'
+import type { AppEnv } from '../../src/http/env.ts'
+import { readOnlyRequest } from '../../src/routes/content.ts'
 import { createApp } from '../../src/bootstrap/app.ts'
 import { LIMITS } from '../../src/http/limits.ts'
 import { memoryRedis } from '../testing/redis.ts'
@@ -41,6 +46,28 @@ describe('the content API', () => {
     const refused = await api.request('/api/v1/content/site')
     expect(refused.status).toBe(401)
     expect(refused.headers.get('cache-control')).toBe('private, no-store')
+  })
+
+  it('rolls a read back quietly when its handler failed: the handler\'s error is the one answer', async () => {
+    const errors: unknown[] = []
+    const app = new Hono<AppEnv>()
+    app.onError((error, c) => {
+      errors.push(error)
+      return c.text('failed', 500)
+    })
+    app.use(async (c, next) => {
+      c.set('ctx', testContext(test.db))
+      await next()
+    })
+    app.get('/fails', readOnlyRequest, async (c) => {
+      await c.var.ctx.db.execute(sql`select 1 / 0`)
+      return c.text('read')
+    })
+    app.get('/reads', readOnlyRequest, async c => c.json(await c.var.ctx.db.execute(sql`select 1 as one`)))
+    expect((await app.request('/fails')).status).toBe(500)
+    expect(errors).toHaveLength(1)
+    expect((await app.request('/reads')).status).toBe(200)
+    expect(errors).toHaveLength(1)
   })
 
   it('counts a search through a collection list against the search limit, and only a search', async () => {
