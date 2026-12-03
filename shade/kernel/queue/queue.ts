@@ -173,6 +173,7 @@ const waitingWithKey = sql`${queueOutbox.finishedAt} is null and ${queueOutbox.k
  * Call `announceJobs` after the commit, so the worker sends a job that is due at once. Its outbox id.
  */
 export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T, options: EnqueueOptions = {}): Promise<string> {
+  tx = kernelData.db({ db: tx })
   // The request that asks (the async context; a schedule run has an id of its own) travels with the job (decision 0018 point 11.1).
   const values = { queue: queue.name, payload: data as object, runAt: options.runAt ?? new Date(), key: options.key ?? null, causedBy: currentRequestId() ?? null, traceParent: currentTraceParent() ?? null, eventId: options.eventId ?? null }
   if (options.key === undefined) {
@@ -197,6 +198,7 @@ export interface KeyedJob<T> {
  * operation emits many). Their outbox ids, in the order given. The keys must differ.
  */
 export async function enqueueMany<T>(tx: DbOrTx, queue: QueueDefinition<T>, jobs: readonly KeyedJob<T>[]): Promise<string[]> {
+  tx = kernelData.db({ db: tx })
   if (!jobs.length) return []
   if (new Set(jobs.map(job => job.key)).size !== jobs.length) throw new Error(`Jobs of ${queue.name} enqueued together need keys of their own`)
   // The request that asks (the async context; a schedule run has an id of its own) travels with the job (decision 0018 point 11.1).
@@ -236,6 +238,7 @@ export async function enqueueMany<T>(tx: DbOrTx, queue: QueueDefinition<T>, jobs
  * One that ran stays finished.
  */
 export async function cancelJob(tx: DbOrTx, queue: { name: string }, key: string): Promise<boolean> {
+  tx = kernelData.db({ db: tx })
   const removed = await tx.delete(queueOutbox)
     .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, key), isNull(queueOutbox.finishedAt)))
     .returning({ id: queueOutbox.id })
@@ -247,6 +250,7 @@ export async function cancelJob(tx: DbOrTx, queue: { name: string }, key: string
  * background data migration's Retry), so they no longer count against their feature's or plugin's health. How many.
  */
 export async function markJobsRetried(tx: DbOrTx, queue: { name: string }, key: string): Promise<number> {
+  tx = kernelData.db({ db: tx })
   const marked = await tx.update(queueOutbox).set({ outcome: 'retried' })
     .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, key), eq(queueOutbox.outcome, 'gave-up')))
     .returning({ id: queueOutbox.id })
@@ -255,6 +259,7 @@ export async function markJobsRetried(tx: DbOrTx, queue: { name: string }, key: 
 
 /** Whether a job of `queue` under `key` has not finished: waiting, sent or running. */
 export async function jobUnfinished(tx: DbOrTx, queue: { name: string }, key: string): Promise<boolean> {
+  tx = kernelData.db({ db: tx })
   const [row] = await tx.select({ id: queueOutbox.id }).from(queueOutbox)
     .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, key), isNull(queueOutbox.finishedAt))).limit(1)
   return !!row
@@ -262,6 +267,7 @@ export async function jobUnfinished(tx: DbOrTx, queue: { name: string }, key: st
 
 /** The data of `queue`'s jobs not finished yet (waiting or running), oldest first: what a screen shows of work under way. */
 export async function unfinishedJobs<T>(tx: DbOrTx, queue: QueueDefinition<T>): Promise<T[]> {
+  tx = kernelData.db({ db: tx })
   const rows = await tx.select({ payload: queueOutbox.payload }).from(queueOutbox)
     .where(and(eq(queueOutbox.queue, queue.name), isNull(queueOutbox.finishedAt))).orderBy(queueOutbox.createdAt)
   return rows.map(row => row.payload as T)
@@ -297,6 +303,7 @@ async function lostQueues(db: DbOrTx, queue: WorkQueue, sendable: string[], sinc
  * of being marked sent with data that never went. How many it sent.
  */
 export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()): Promise<number> {
+  db = kernelData.db({ db })
   // A full batch may have more behind it: go round again until one comes short (what it sent is marked, so no row comes twice).
   let total = 0
   for (let sent = RELAY_BATCH; sent === RELAY_BATCH;) {
@@ -359,6 +366,7 @@ async function finish(db: DbOrTx, id: string, outcome: JobOutcome): Promise<void
 
 /** A job done (delivered, or given up): its row is marked finished (`finish`). */
 export async function settleJob(db: DbOrTx, job: QueuedJob, outcome: JobOutcome = { gaveUp: false, attempts: job.attempt }): Promise<void> {
+  db = kernelData.db({ db })
   const { outbox } = payloadOf(job)
   if (typeof outbox === 'string') await finish(db, outbox, outcome)
 }
@@ -405,6 +413,7 @@ export function queueNames(): string[] {
  * and the oldest one's time. One grouped read over the unfinished jobs (`queue_outbox_due_idx`, which holds only those).
  */
 export async function queueBacklog(db: DbOrTx, now = new Date()): Promise<{ queue: string, waiting: number, oldestDueAt: Date }[]> {
+  db = kernelData.db({ db })
   const rows = await db
     .select({ queue: queueOutbox.queue, waiting: sql<number>`count(*)::int`, oldest: sql<Date>`min(${queueOutbox.runAt})` })
     .from(queueOutbox)
@@ -424,6 +433,7 @@ export function featureOfQueue(queue: string): string | null {
  * part, bounded by the outbox's retention. A part with no queue, or no job that gave up, is left out.
  */
 export async function failedJobsOfParts(db: DbOrTx, since: ReadonlyMap<string, Date>): Promise<Map<string, number>> {
+  db = kernelData.db({ db })
   const byQueue = new Map(queues.entries().flatMap(([name, definition]) => {
     const part = definition.feature
     const from = part === undefined ? undefined : since.get(part)
@@ -446,6 +456,7 @@ export async function failedJobsOfParts(db: DbOrTx, since: ReadonlyMap<string, D
  * outbox's retention (7 days by default).
  */
 export async function failedJobsByQueue(db: DbOrTx, since: Date): Promise<{ queue: string, failed: number }[]> {
+  db = kernelData.db({ db })
   return db.select({ queue: queueOutbox.queue, failed: count() }).from(queueOutbox)
     .where(and(eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
     .groupBy(queueOutbox.queue)
@@ -475,6 +486,7 @@ const deliveryColumns = { id: queueOutbox.id, queue: queueOutbox.queue, eventId:
 
 /** The deliveries of events that gave up, newest first, a page at a time (`limit`, `offset`), with their total; only `id` when given. */
 export async function failedEventDeliveries(db: DbOrTx, page: { limit: number, offset: number, id?: string }): Promise<{ items: EventDelivery[], total: number }> {
+  db = kernelData.db({ db })
   const gaveUp = and(isNotNull(queueOutbox.eventId), eq(queueOutbox.outcome, 'gave-up'), page.id ? eq(queueOutbox.id, page.id) : undefined)
   const [rows, [total]] = await Promise.all([
     db.select(deliveryColumns).from(queueOutbox).where(gaveUp).orderBy(desc(queueOutbox.finishedAt)).limit(page.limit).offset(page.offset),
@@ -489,6 +501,7 @@ export async function failedEventDeliveries(db: DbOrTx, page: { limit: number, o
  * when `id` is no delivery that gave up (resent already, or still under way). Call `announceJobs` after the commit.
  */
 export async function resendEventDelivery(tx: DbOrTx, id: string): Promise<string | null> {
+  tx = kernelData.db({ db: tx })
   const [row] = await tx.update(queueOutbox).set({ outcome: 'retried' })
     .where(and(eq(queueOutbox.id, id), isNotNull(queueOutbox.eventId), eq(queueOutbox.outcome, 'gave-up')))
     .returning({ queue: queueOutbox.queue, eventId: queueOutbox.eventId })

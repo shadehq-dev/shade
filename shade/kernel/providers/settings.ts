@@ -21,6 +21,7 @@ interface StoredProviderSettings {
 
 /** A provider's settings without secrets; empty when it was never set up. */
 export async function readProviderSettings(db: DbOrTx, name: string): Promise<StoredProviderSettings> {
+  db = kernelData.db({ db })
   const [row] = await db.select().from(providerSettings).where(eq(providerSettings.name, name))
   return { settings: row?.settings ?? {}, secrets: Object.fromEntries(Object.keys(row?.secrets ?? {}).map(key => [key, true])) }
 }
@@ -37,6 +38,7 @@ export async function readProviderSecrets(ctx: { db: DbOrTx, vault?: ServiceCont
  * November 2026). `writeProviderSettings` takes it too: the lock is re-entrant in one transaction.
  */
 export async function lockProviderSettings(tx: DbOrTx, name: string): Promise<void> {
+  tx = kernelData.db({ db: tx })
   await advisoryLock(tx, `provider:${name}`)
 }
 
@@ -53,6 +55,7 @@ export async function writeProviderSettings(
   settings: Record<string, unknown>,
   secrets: Record<string, string | null | undefined>
 ): Promise<string[]> {
+  tx = kernelData.db({ db: tx })
   await lockProviderSettings(tx, name)
   const [row] = await tx.select().from(providerSettings).where(eq(providerSettings.name, name))
   const sealed = new Map(Object.entries(row?.secrets ?? {}))
@@ -80,11 +83,13 @@ export async function writeProviderSettings(
  * `fallback`, so no part reads its row with casts of its own.
  */
 export async function readCoreSettings<T>(db: DbOrTx, name: string, schema: z.ZodType<T>, fallback: T): Promise<T> {
+  db = kernelData.db({ db })
   const parsed = schema.safeParse((await readProviderSettings(db, name)).settings)
   return parsed.success ? parsed.data : fallback
 }
 
 /** Writes core's own state under `name` (no secrets), as `writeProviderSettings` does. */
 export async function writeCoreSettings<T extends Record<string, unknown>>(tx: DbOrTx, ctx: ServiceContext, name: string, value: T): Promise<void> {
+  tx = kernelData.db({ db: tx })
   await writeProviderSettings(tx, ctx, name, value, {})
 }

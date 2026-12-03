@@ -148,6 +148,7 @@ registerPluginOwnedData({
 
 /** How many of a plugin's jobs gave up since `since`: its health card (decision 0013 point 19). */
 export async function failedJobsOf(db: DbOrTx, plugin: string, since: Date): Promise<number> {
+  db = kernelData.db({ db })
   const [row] = await db.select({ value: count() }).from(queueOutbox)
     .where(and(like(queueOutbox.queue, `plugin:${plugin}:%`), eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
   return row?.value ?? 0
