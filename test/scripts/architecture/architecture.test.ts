@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
+import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, HAND_BUILT_CONTEXTS, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -16,6 +17,7 @@ import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../..
 const baseline = JSON.parse(readFileSync(new URL('../../../scripts/architecture/baseline.json', import.meta.url), 'utf8')) as Baseline
 const graph = readGraph(SHADE_ROOT)
 const findings = check(graph, PARTS, fileReader(SHADE_ROOT))
+const coreGraph = graph
 const list = (keys: readonly string[]) => keys.map(key => `  ${key}`).join('\n')
 
 describe('SHADE’s architecture', () => {
@@ -159,6 +161,12 @@ ${list(found)}`).toEqual([])
   it('gives every auto-imported name in the admin from one file only', () => {
     const found = autoImportClashes(autoImportsOf(graph.files, fileReader(SHADE_ROOT)))
     expect(found, `Two parts give the admin the same name; rename one:\n${list(found)}`).toEqual([])
+  })
+
+  // Decision 0010 point 16.2: the kernel builds contexts; nothing else makes one with an actor by hand.
+  it('builds no context by hand outside the kernel', () => {
+    const found = contextFindings(graph)
+    expect(found, `${NO_HAND_BUILT_CONTEXTS}\n${list(found)}`).toEqual([])
   })
 
   it('points every entry of the package\'s export map at a front door, an entry point or the kernel', () => {
@@ -449,6 +457,83 @@ describe('the architecture checks', () => {
       'features/plugin-manager/server/plugins.ts -> features/redirects/server/index.ts',
       'features/redirects/server/index.ts'
     ])
+  })
+
+  describe('the hand-built context rule', () => {
+    const found = (text: string) => handBuiltContexts('x.ts', text)
+
+    it('finds a context made with each of the actor makers', () => {
+      expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: pluginActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: programActor(\'x\', []), via: \'api\' }')).toEqual(['x.ts:1'])
+    })
+
+    it('finds a context with only an actor and a way in, one copied from another, and one in a nested call', () => {
+      expect(found('const upkeep = { actor: systemActor(\'x\'), via: \'cli\' as const }')).toEqual(['x.ts:1'])
+      expect(found('const a = { ...ctx, actor: systemActor(\'x\') }')).toEqual(['x.ts:1'])
+      expect(found('run(() => ({ db, actor: systemActor(\'x\') }))')).toEqual(['x.ts:1'])
+    })
+
+    it('finds the descriptor form of Object.create and defineProperties, and Object.assign', () => {
+      expect(found('Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { actor: { value: systemActor(\'x\') }, via: { value: \'api\' } })')).toEqual(['x.ts:1'])
+      expect(found('Object.assign(ctx, { actor: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+    })
+
+    it('finds pluginReader, an assignment, and a shorthand actor filled by a maker in the same function', () => {
+      expect(found('const a = { db, actor: pluginReader(\'x\'), via: \'api\' }')).toEqual(['x.ts:1'])
+      expect(found('ctx.actor = pluginActor(name)')).toEqual(['x.ts:1'])
+      expect(found('ctx.actor = programActor(\'x\', [])')).toEqual(['x.ts:1'])
+      expect(found('function f() { const actor = systemActor(\'x\'); return { db, actor } }')).toEqual(['x.ts:1'])
+      expect(found('function f() { const reader = pluginReader(\'x\'); return Object.create(ctx, { actor: { value: reader } }) }')).toEqual(['x.ts:1'])
+      // A variable from elsewhere is not a maker's.
+      expect(found('function f(actor) { return { db, actor } }')).toEqual([])
+      expect(found('ctx.actor = session.value')).toEqual([])
+    })
+
+    it('finds a maker imported under another name or called through a namespace', () => {
+      expect(found('import { systemActor as sa } from \'./actor.ts\'\nconst a = { db, actor: sa(\'x\') }')).toEqual(['x.ts:2'])
+      expect(found('import * as kernel from \'./actor.ts\'\nctx.actor = kernel.pluginActor(\'x\')')).toEqual(['x.ts:2'])
+      expect(found('import * as kernel from \'./actor.ts\'\nconst a = { actor: kernel.systemActor(\'x\') }')).toEqual(['x.ts:2'])
+    })
+
+    it('counts the API’s listed places, and fails on more, fewer or a missing file', () => {
+      const empty = coreGraph
+      const listed = (count: number) => ({ ...HAND_BUILT_CONTEXTS, 'apps/api/src/http/controllers/plugins.ts': { count } })
+      expect(contextFindings(empty, listed(2))).toEqual([])
+      expect(contextFindings(empty, listed(1)).length).toBeGreaterThan(0)
+      expect(contextFindings(empty, listed(3))[0]).toContain('lower its count')
+      expect(contextFindings(empty, { ...HAND_BUILT_CONTEXTS, 'apps/api/src/gone.ts': { count: 1 } })[0]).toContain('not found')
+    }, 60_000)
+
+    it('finds any actor key in a descriptor for Object.create or defineProperties, whatever its value', () => {
+      expect(found('Object.create(ctx, { actor: { value: actorOf(member), enumerable: true } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { actor: { value: maker } })')).toEqual(['x.ts:1'])
+      expect(found('Object.defineProperties(ctx, { actor: { get: () => other } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { ...(foreign ? { actor: { value: a } } : {}) })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { via: { value: \'api\' } })')).toEqual([])
+    })
+
+    it('finds Object.defineProperty on actor and a computed-string assignment', () => {
+      expect(found('Object.defineProperty(ctx, \'actor\', { value: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+      expect(found('Object.defineProperty(ctx, \'via\', { value: \'api\' })')).toEqual([])
+      expect(found('ctx[\'actor\'] = pluginActor(\'x\')')).toEqual(['x.ts:1'])
+      expect(found('ctx[\'actor\'] = session.value')).toEqual([])
+    })
+
+    it('passes only an audit entry or exactly { actor, tokenId } as data', () => {
+      expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\', tokenId: null }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: systemActor(\'x\'), action: \'a.b\' }')).toEqual(['x.ts:1'])
+      expect(found('audit({ action: \'a.b\', targetType: \'t\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\') })')).toEqual([])
+      expect(found('return { actor: programActor(row.name, []), tokenId: row.id }')).toEqual([])
+    })
+
+    it('lets audit data, a made actor kept for later and a context from the kernel through', () => {
+      expect(found('audit({ action: \'a.b\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\'), windowMs: null })')).toEqual([])
+      expect(found('return { actor: programActor(row.name, row.actions), tokenId: row.id }')).toEqual([])
+      expect(found('const a = { db, actor: { id, role, name }, via: ctx.via }')).toEqual([])
+      expect(found('const a = systemContext(ctx, \'x\'), b = rootContext(db, \'y\')')).toEqual([])
+    })
   })
 
   it('finds a deep import and a runtime cycle, and ignores type-only cycles', () => {

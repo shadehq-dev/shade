@@ -181,7 +181,12 @@ only because the email service checked no permission. Plugins had their own acto
       nothing that needs a signed-in person accepts it.
     - 16.2. One function builds the system's context from the one it is given, so no context is built by hand. The
       audit log shows `system: <name>`. Made over a plugin's context it is no plugin's: the system's actions never mix
-      with the plugin's checks.
+      with the plugin's checks. Where there is no context to start from (a process's thread, a trigger with no
+      request behind it), `rootContext` builds it from the database alone (2 December 2026). An architecture test
+      holds this: outside the kernel, no context or object is given an actor from the kernel's actor makers (system,
+      plugin, plugin reader, program), nor an `actor` through a context descriptor (`Object.create`,
+      `Object.defineProperties`, `Object.defineProperty`). The exceptions are counted places in the architecture
+      map, which may only shrink; an actor object written by hand is out of scope.
     - 16.3. The email service checks a permission like every service: sending core's own mail, held by the system and
       admins. A service sending mail on a person's behalf checks its own action first, then sends as the system. A
       plugin's mail keeps its `email` capability; core's sending is never a plugin's, MCP's or a custom role's.
