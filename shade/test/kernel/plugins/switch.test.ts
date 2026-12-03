@@ -29,6 +29,16 @@ describe('pluginOf (architecture review, bug 4)', () => {
     setCollectionOwners([])
     expect(pluginOf('shop-extra-notes')).toBe('shop-extra')
   })
+
+  it('hides nothing before the switch is set, with or without a recorded owner, as isPluginOn answers', () => {
+    setPluginSwitch([], [])
+    setCollectionOwners([['shop-items', 'shop']])
+    expect(pluginOf('shop-items')).toBe('shop')
+    expect(isAvailable('shop-items')).toBe(true)
+    expect(isAvailable('shop-extra-items')).toBe(true)
+    expect(isAvailable('shop.orders')).toBe(true)
+    expect(isPluginOn('shop')).toBe(true)
+  })
 })
 
 describe('isPluginOn (second architecture review)', () => {

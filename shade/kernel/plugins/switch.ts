@@ -109,8 +109,12 @@ function ownerByName(id: string): string | undefined {
   return byLength.find(name => id.startsWith(`${name}-`))
 }
 
-/** False when `id` (see `pluginOf`) belongs to a plugin that is off. */
+/**
+ * False when `id` (see `pluginOf`) belongs to a plugin that is off. Before the switch is set nothing is off (the console's
+ * commands, an API before its first refresh), as `isPluginOn` and so `decide` answer.
+ */
 export function isAvailable(id: string): boolean {
+  if (!switched) return true
   const plugin = pluginOf(id)
   return !plugin || (on.has(plugin) && isPluginOn(plugin))
 }

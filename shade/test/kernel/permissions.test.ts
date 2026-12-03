@@ -564,6 +564,9 @@ describe('one owner per action (decision 0010 point 7)', () => {
   it('refuses a plugin\'s actions as switched off once a set switch does not know the plugin', () => {
     registerActions('ghost', { 'ghost.things.read': [] } as never)
     registerCollectionActions([{ slug: 'ghost-notes', plugin: 'ghost' }])
+    // Before the switch is set nothing is off, as `isAvailable` answers.
+    expect(decide(actor('admin'), 'ghost.things.read')).toEqual({ allowed: true })
+    expect(decide(actor('admin'), 'collections.ghost-notes.read')).toEqual({ allowed: true })
     setPluginSwitch(['shop'], ['shop'])
     expect(decide(actor('admin'), 'ghost.things.read')).toEqual({ allowed: false, reason: 'switched-off' })
     expect(decide(actor('admin'), 'collections.ghost-notes.read')).toEqual({ allowed: false, reason: 'switched-off' })
