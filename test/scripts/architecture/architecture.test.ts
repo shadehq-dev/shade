@@ -5,7 +5,7 @@ import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileR
 import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
 import { permissionFindings } from '../../../scripts/architecture/permissions.ts'
-import { NO_UNSCOPED_STATEMENTS, scopedFindings, unscopedUses } from '../../../scripts/architecture/scoped.ts'
+import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from '../../../scripts/architecture/scoped.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
@@ -260,11 +260,40 @@ ${list(found)}`).toEqual([])
       expect(forbidden('const q = `set local role ${role}`')).toEqual(['x.ts:1'])
     })
 
+    it('finds the scope\'s settings named in any statement, not only through set_config', () => {
+      expect(forbidden('sql.raw(\'SET LOCAL shade.owner = \\\'kernel\\\'\')')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = `SET shade.tenant TO ${tenant}`')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = `set local shade.${which} = ${value}`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`update pg_settings set setting = ${who} where name = \'shade.owner\'`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select "set_config"(\'shade.owner\', ${who}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select "set_config"(${name}, ${who}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select pg_catalog.set_config(${name}, ${who}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = \'SET "shade"."owner" = 1\'')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = \'select current_setting(\\\'SHADE.TENANT\\\')\'')).toEqual(['x.ts:1'])
+    })
+
+    it('holds the kernel to the scope\'s settings too, but for the handle\'s own file', () => {
+      expect(scopeNamed('shade/kernel/x.ts', 'const q = sql`set local shade.owner = ${owner}`')).toEqual(['shade/kernel/x.ts:1'])
+      expect(scopeNamed('shade/kernel/x.ts', 'const q = sql.raw(column)')).toEqual([])
+      expect(scoped.forbidden.filter(line => line.startsWith('shade/kernel/'))).toEqual([])
+    })
+
     it('leaves another setting and a literal sql.raw alone, and finds sql.raw given anything else', () => {
       expect(forbidden('sql`select set_config(\'statement_timeout\', ${ms}, true)`')).toEqual([])
+      expect(forbidden('const shade = { owner: 1 }; shade.owner')).toEqual([])
       expect(forbidden('sql.raw(\'||\')')).toEqual([])
       expect(forbidden('sql.raw(column)')).toEqual(['x.ts:1'])
       expect(forbidden('sql.raw(`order by ${column}`)')).toEqual(['x.ts:1'])
+    })
+
+    it('finds sql.raw however it is reached', () => {
+      expect(forbidden('sql[\'raw\'](column)')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = sql\nq.raw(column)')).toEqual(['x.ts:2'])
+      expect(forbidden('const { raw } = sql\nraw(column)')).toEqual(['x.ts:2'])
+      expect(forbidden('const { raw: text } = sql\ntext(column)')).toEqual(['x.ts:2'])
+      expect(forbidden('const r = sql.raw\nr(column)')).toEqual(['x.ts:1'])
+      expect(forbidden('const { raw } = sql\nraw(\'||\')')).toEqual([])
+      expect(forbidden('const q = sql\nq.raw(\'||\')')).toEqual([])
     })
   })
 
