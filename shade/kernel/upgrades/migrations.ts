@@ -40,17 +40,16 @@ export async function readJournal(folder: string): Promise<JournalEntry[]> {
   return journal.entries
 }
 
-/** The `created_at` stamps in a history table of the `drizzle` schema; none when the table is not there yet. */
-export async function appliedStamps(db: Database, table: string): Promise<Set<number>> {
+/**
+ * The `created_at` stamps in a history table of the `drizzle` schema; none when the table is not there yet. Through the
+ * handle it is given (a request's too), and safe inside a transaction: it looks the table up first.
+ */
+export async function appliedStamps(db: DbOrTx, table: string): Promise<Set<number>> {
   if (!/^__drizzle_migrations(_[a-z0-9_]+)?$/.test(table)) throw new Error(`Not a migrations history table: ${table}`)
-  const applied = new Set<number>()
-  try {
-    for (const row of await db.$client.unsafe<{ created_at: string }[]>(`select created_at from drizzle."${table}"`)) applied.add(Number(row.created_at))
-  } catch (cause) {
-    // 42P01: the table is not there yet, so nothing was applied.
-    if ((cause as { code?: string }).code !== '42P01') throw cause
-  }
-  return applied
+  const [found] = await db.execute<{ found: string | null }>(sql`select to_regclass(${`drizzle.${table}`}) as found`)
+  if (!found?.found) return new Set()
+  const rows = await db.execute<{ created_at: string }>(sql`select created_at from drizzle.${sql.identifier(table)}`)
+  return new Set(rows.map(row => Number(row.created_at)))
 }
 
 /**
