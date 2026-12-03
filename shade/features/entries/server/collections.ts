@@ -402,7 +402,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
     const { key, versionId } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
     // It belongs to its creator's groups, as they are now (decision 0010 point 19).
     await copyCreatorGroups(tx, ctx, model, key)
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${slug}.create`,
       targetType: slug,
       targetId: String(key),
@@ -483,7 +483,7 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
       if (Object.keys(translation).length) next[locale] = translation
       try {
         const { versionId } = await writeEntry(tx, ctx, model, key, data!, note ?? `Translated (${locale})`, next)
-        await recordAudit({ db: tx }, ctx, {
+        await recordAudit(withDb(ctx, tx), ctx, {
           action: `collections.${model.slug}.update`,
           targetType: model.slug,
           targetId: String(key),
@@ -537,7 +537,7 @@ async function saveData(
     await assertSaveChecks(ctx, tx, model, row ? key : null, data)
     await assertReferencesExist(tx, model, data)
     const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${model.slug}.${verb}`,
       targetType: model.slug,
       targetId: String(key),
@@ -659,7 +659,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
       .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: accountIdOf(ctx) } as never)
       .where(eq(idColumn(model), key))
     title = titleOf(model, data)
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${slug}.publish`,
       targetType: slug,
       targetId: String(key),
@@ -699,7 +699,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise
     }
     const current = (await readEntry(tx, model, key))!
     if (changed) {
-      await recordAudit({ db: tx }, ctx, {
+      await recordAudit(withDb(ctx, tx), ctx, {
         action: `collections.${slug}.unpublish`,
         targetType: slug,
         targetId: String(key),

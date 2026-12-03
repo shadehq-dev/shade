@@ -19,6 +19,7 @@ import './kept-data.ts'
 import { accounts } from './accounts.sql.ts'
 import { activeSessionCounts, confirmedAmong, endAccountSessions, followAccount, isConfirmed } from './auth-store.ts'
 import { log } from '../../../kernel/log.ts'
+import { own } from './data.ts'
 
 /*
  * Accounts as the admin manages them (decisions 0010, 0009): switching them on, the list of accounts,
@@ -44,7 +45,7 @@ export async function mayAccountsCreateOrganisations(db: DbOrTx): Promise<boolea
 }
 
 // Accounts confirm their address by email: accounts need email, and email stays while they are on.
-registerProviderSetup({ name: PROVIDER, enabled: isAccountsOn, dependsOn: ['email'], importSettings: (ctx, settings) => updateAccountSettings(ctx, settings as AccountSettingsInput) })
+registerProviderSetup({ name: PROVIDER, enabled: own(isAccountsOn), dependsOn: ['email'], importSettings: (ctx, settings) => updateAccountSettings(ctx, settings as AccountSettingsInput) })
 
 /** Whether accounts are on and email is ready. Permission `settings.read`. */
 export async function getAccountSettings(ctx: ServiceContext): Promise<AccountSettingsView> {
@@ -72,7 +73,7 @@ export async function updateAccountSettings(ctx: ServiceContext, input: AccountS
     const summary = settings.enabled !== before.enabled
       ? `Switched accounts ${settings.enabled ? 'on' : 'off'}`
       : `${settings.createOrganisations ? 'Let' : 'Stopped'} accounts start${settings.createOrganisations ? '' : 'ing'} organisations`
-    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary, meta: { enabled: settings.enabled, createOrganisations: settings.createOrganisations } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary, meta: { enabled: settings.enabled, createOrganisations: settings.createOrganisations } })
   })
   return getAccountSettings(ctx)
 }
@@ -120,7 +121,7 @@ export async function updateAccount(ctx: ServiceContext, id: string, input: z.in
   const updated = await ctx.db.transaction(async (tx) => {
     const [after] = await tx.update(accounts).set({ ...changes, updatedAt: new Date() }).where(eq(accounts.id, row.id)).returning()
     await followAccount(tx, row.id)
-    await recordAudit({ db: tx }, ctx, { action: 'accounts.update', targetType: 'account', targetId: row.id, summary: 'Changed an account', meta: { fields: Object.keys(changes) } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'accounts.update', targetType: 'account', targetId: row.id, summary: 'Changed an account', meta: { fields: Object.keys(changes) } })
     return after!
   })
   return toAccount(updated, await isConfirmed(ctx.db, row.id), (await activeSessionCounts(ctx.db, [row.id])).get(row.id) ?? 0)
@@ -158,7 +159,7 @@ export async function signOutAccount(ctx: ServiceContext, id: string): Promise<{
   const row = await accountRow(ctx.db, id)
   return ctx.db.transaction(async (tx) => {
     const ended = await endAccountSessions(tx, row.id)
-    await recordAudit({ db: tx }, ctx, { action: 'accounts.sign-out', targetType: 'account', targetId: row.id, summary: `Signed an account out everywhere (${ended} session(s))` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'accounts.sign-out', targetType: 'account', targetId: row.id, summary: `Signed an account out everywhere (${ended} session(s))` })
     return { ended }
   })
 }
@@ -176,7 +177,7 @@ export async function deleteAccount(ctx: ServiceContext, id: string): Promise<vo
     const [deleted] = await tx.delete(accounts).where(eq(accounts.id, found.id)).returning({ id: accounts.id })
     if (!deleted) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
     // No name or address in the audit log: the account is gone, its personal data should be too.
-    await recordAudit({ db: tx }, ctx, { action: 'accounts.delete', targetType: 'account', targetId: deleted.id, summary: 'Deleted an account' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'accounts.delete', targetType: 'account', targetId: deleted.id, summary: 'Deleted an account' })
   })
 }
 

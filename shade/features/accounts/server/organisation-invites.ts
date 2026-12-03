@@ -122,7 +122,7 @@ export async function acceptInvite(ctx: ServiceContext, inviteId: string, use: (
     const [joined] = await tx.insert(organisationMembers).values({ organisationId: organisation.id, accountId: account.id, rank: invite.rank })
       .onConflictDoNothing().returning({ id: organisationMembers.id })
     if (!joined) return { outcome: 'member-already', organisation: organisation.name, rank: invite.rank }
-    await recordAudit({ db: tx }, ctx, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisation.id, summary: `Accepted an invitation as ${invite.rank}`, meta: { account: account.id, rank: invite.rank } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisation.id, summary: `Accepted an invitation as ${invite.rank}`, meta: { account: account.id, rank: invite.rank } })
     return { outcome: 'joined', organisation: organisation.name, rank: invite.rank }
   })
 }

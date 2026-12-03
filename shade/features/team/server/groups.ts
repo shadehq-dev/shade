@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
-import { stepCache, type ServiceContext } from '../../../kernel/context.ts'
+import { stepCache, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
@@ -70,7 +70,7 @@ export async function createTeamGroup(ctx: ServiceContext, input: z.input<typeof
     const [row] = await tx.insert(teamGroups).values({ name }).onConflictDoNothing({ target: teamGroups.name }).returning()
     if (!row) throw nameTaken(name)
     if (members.length) await tx.insert(teamGroupMembers).values(members.map(memberId => ({ groupId: row.id, memberId })))
-    await recordAudit({ db: tx }, ctx, { action: 'groups.create', targetType: 'group', targetId: row.id, summary: `Created the group ${name}`, meta: { members } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'groups.create', targetType: 'group', targetId: row.id, summary: `Created the group ${name}`, meta: { members } })
     return toGroup(row, members)
   }).finally(() => memberGroups.forget(ctx))
 }
@@ -103,7 +103,7 @@ export async function updateTeamGroup(ctx: ServiceContext, id: string, input: z.
     const [row] = await tx.update(teamGroups).set({ name: name ?? before.name, updatedAt }).where(eq(teamGroups.id, key)).returning()
     if (removed.length) await tx.delete(teamGroupMembers).where(and(eq(teamGroupMembers.groupId, key), inArray(teamGroupMembers.memberId, removed)))
     if (added.length) await tx.insert(teamGroupMembers).values(added.map(memberId => ({ groupId: key, memberId })))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'groups.update',
       targetType: 'group',
       targetId: key,
@@ -125,7 +125,7 @@ export async function deleteTeamGroup(ctx: ServiceContext, id: string): Promise<
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.delete(teamGroups).where(eq(teamGroups.id, key)).returning()
     if (!row) throw groupNotFound()
-    await recordAudit({ db: tx }, ctx, { action: 'groups.delete', targetType: 'group', targetId: key, summary: `Deleted the group ${row.name}` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'groups.delete', targetType: 'group', targetId: key, summary: `Deleted the group ${row.name}` })
   }).finally(() => memberGroups.forget(ctx))
 }
 

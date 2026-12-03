@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { pluginCallback, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { SiteSettings } from '../../settings/shared/index.ts'
@@ -84,7 +84,7 @@ export function registerAddressSource(source: AddressSource, plugin?: string): v
 
 /** Adds a plugin's item paths (the `paths` feature part). */
 export function registerItemPaths(plugin: string, paths: ItemPaths): void {
-  itemPathSources.set(plugin, paths)
+  itemPathSources.set(plugin, pluginCallback(plugin, paths))
 }
 
 /** Forgets the plugins' sources and item paths (the feature part's reset); core's own stay. */

@@ -9,6 +9,7 @@ import { purgeExpiredMedia, purgeMedia, trashedMedia } from '../../media/server/
 import { registerRetention, retentionDays } from '../../retention/server/index.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
 import { TrashQuery, type EmptyTrashResult, type TrashItem } from '../shared/trash.ts'
+import { own } from './data.ts'
 
 /*
  * The trash (decision 0008 point 14): the one Trash screen for entries and media, "Empty trash", and retention's `trash`
@@ -112,5 +113,5 @@ registerRetention({
   help: 'retention.kinds.trashHelp',
   defaultDays: 30,
   minDays: 1,
-  purge: async (db, before) => await purgeExpiredEntries({ db }, before) + await purgeExpiredMedia({ db }, before)
+  purge: own(async (db, before) => await purgeExpiredEntries({ db }, before) + await purgeExpiredMedia({ db }, before))
 })

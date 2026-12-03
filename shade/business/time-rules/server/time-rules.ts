@@ -10,6 +10,7 @@ import { recordAudit } from '../../../features/audit/server/index.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { closedRules, TimeRules, withoutPast } from '../shared/time-rules.ts'
 import { timeRules } from './time-rules.sql.ts'
+import { own } from './data.ts'
 
 /*
  * Time rules (decision 0002 point 21.4): a plugin keeps named rules for when something is open, and reads them with
@@ -98,9 +99,9 @@ export async function deleteTimeRules(ctx: ServiceContext, key: string): Promise
 // A plugin's time rules, backed up and forgotten when it is uninstalled.
 registerPluginOwnedData({
   key: 'time-rules',
-  backup: async (db, plugin): Promise<Record<string, unknown[]>> => {
+  backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const own = await db.select().from(timeRules).where(eq(timeRules.owner, plugin))
     return own.length ? { [getTableName(timeRules)]: own } : {}
-  },
-  forget: async (tx, plugin) => ({ timeRules: (await tx.delete(timeRules).where(eq(timeRules.owner, plugin)).returning({ id: timeRules.id })).length })
+  }),
+  forget: own(async (tx, plugin) => ({ timeRules: (await tx.delete(timeRules).where(eq(timeRules.owner, plugin)).returning({ id: timeRules.id })).length }))
 })

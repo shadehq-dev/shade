@@ -8,6 +8,7 @@ import { notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { SetModuleInput, type ModuleInfo } from '../shared/module-switches.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * The Settings screen's side of the module switch (decision 0003, point 20.5): an admin lists the switchable core
@@ -75,7 +76,7 @@ export async function setModule(ctx: ServiceContext, name: string, input: SetMod
     const row = await moduleSwitchRow(tx, name)
     if ((row?.enabled ?? true) === enabled) return false
     await writeModuleSwitch(tx, name, { enabled, updatedBy: teamMemberIdOf(ctx), ...(enabled ? { resumedAt: new Date() } : { pausedAt: null, pausedReason: null }) })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: enabled ? 'modules.enable' : 'modules.disable',
       targetType: 'module',
       targetId: name,
@@ -105,7 +106,7 @@ export async function resumeModule(ctx: ServiceContext, name: string): Promise<M
     const row = await moduleSwitchRow(tx, name)
     if (!row?.pausedAt) return false
     await writeModuleSwitch(tx, name, { pausedAt: null, pausedReason: null, resumedAt: new Date(), updatedBy: teamMemberIdOf(ctx) })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'modules.resume',
       targetType: 'module',
       targetId: name,

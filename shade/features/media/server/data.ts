@@ -1,4 +1,4 @@
 import { moduleData } from '../../../kernel/data/module-data.ts'
 
 /** The media module's way to its own rows (decision 0019 point 8.1): `db(ctx)` runs the statements as the module. */
-export const { db } = moduleData('media')
+export const { db, own } = moduleData('media')

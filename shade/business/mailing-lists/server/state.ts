@@ -3,6 +3,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { contactIdOf, contactIdsByEmail } from '../../../features/contacts/server/index.ts'
 import { registerBulkLists } from '../../../features/email/server/index.ts'
 import { mailingListSubscriptions as subs } from './mailing-lists.sql.ts'
+import { own } from './data.ts'
 
 /*
  * What email asks of the lists it sends for (email's `registerBulkLists`): who is still on a list when a queued list
@@ -35,4 +36,4 @@ async function endSubscriptions(db: DbOrTx, address: string, kind: 'hard' | 'com
     .where(and(eq(subs.contactId, contactId), inArray(subs.status, ['pending', 'confirmed'])))
 }
 
-registerBulkLists('mailing-lists', { confirmedAmong, endSubscriptions })
+registerBulkLists('mailing-lists', { confirmedAmong: own(confirmedAmong), endSubscriptions: own(endSubscriptions) })

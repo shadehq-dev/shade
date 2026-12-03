@@ -10,7 +10,7 @@ import { assertRoom } from '../../limits/server/index.ts'
 // What private files count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { withDb } from '../../../kernel/context.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -147,6 +147,6 @@ export async function purgeFiles(ctx: DataContext, plugin: string, before: Date)
 // A plugin's private files, each body as base64, backed up and forgotten when it is uninstalled (review foundation 1).
 registerPluginOwnedData({
   key: 'files',
-  backup: async (db, plugin) => ({ [getTableName(pluginFileData)]: await fileRowsOf({ db }, plugin) }),
-  forget: async (tx, plugin) => ({ files: await forgetFiles({ db: tx }, plugin) })
+  backup: own(async (db, plugin) => ({ [getTableName(pluginFileData)]: await fileRowsOf({ db }, plugin) })),
+  forget: own(async (tx, plugin) => ({ files: await forgetFiles({ db: tx }, plugin) }))
 })

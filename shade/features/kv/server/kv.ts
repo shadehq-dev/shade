@@ -9,7 +9,7 @@ import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilitie
 import { keyPage, normalizeUuid, startsWithPattern } from '../../../kernel/service-helpers.ts'
 import { isAccount } from '../../privacy/server/index.ts'
 import { pluginKvData } from './kv.sql.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -320,6 +320,6 @@ export async function forgetKv(ctx: DataContext, plugin: string): Promise<number
 // A plugin's kv, its own keys and its accounts', backed up and forgotten when it is uninstalled (review foundation 1).
 registerPluginOwnedData({
   key: 'kv',
-  backup: async (db, plugin) => ({ [getTableName(pluginKvData)]: await kvRowsOf({ db }, plugin) }),
-  forget: async (tx, plugin) => ({ kvKeys: await forgetKv({ db: tx }, plugin) })
+  backup: own(async (db, plugin) => ({ [getTableName(pluginKvData)]: await kvRowsOf({ db }, plugin) })),
+  forget: own(async (tx, plugin) => ({ kvKeys: await forgetKv({ db: tx }, plugin) }))
 })

@@ -1,7 +1,7 @@
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { appearanceOf, SetAppearanceInput, type Appearance } from '../../team/shared/index.ts'
 import { readOwnTheme, storeOwnTheme } from '../../team/server/index.ts'
-import { registerMediaUsers, hasContent } from '../../references/server/index.ts'
+import { registerMediaUsers, hasContent, type MediaUser } from '../../references/server/index.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages, type SiteSettingsView } from '../shared/settings.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -17,7 +17,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { clearContentTags } from '../../cache/server/index.ts'
 import { settings as settingsTable } from './settings.sql.ts'
 import { withDb } from '../../../kernel/context.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 const ROW_ID = 1
@@ -163,7 +163,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
       .values({ id: ROW_ID, values, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: settingsTable.id, set: { values, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     forgetSettingsRead()
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'settings.update',
       targetType: 'settings',
       summary: 'Updated the site settings',
@@ -273,12 +273,12 @@ export async function publicLanguage(ctx: DataContext, locale: string | undefine
 
 // The default social image is the settings' own use of a media item (review foundation 7): answered here, as entries
 // answer for theirs, so media never reads the settings' row.
-registerMediaUsers('settings', async (db, mediaId) => {
+registerMediaUsers('settings', own(async (db, mediaId): Promise<MediaUser[]> => {
   const [row] = await db.select({ values: settingsTable.values }).from(settingsTable)
   return readSettings(row?.values).settings.defaultSeo.image?.mediaId === mediaId
     ? [{ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] }]
     : []
-})
+}))
 
 /**
  * The admin's theme in use for the signed-in team member (decision 0012 point 12): their own, the team's default and
@@ -325,7 +325,7 @@ export async function setTeamAppearance(ctx: ServiceContext, input: SetAppearanc
       .values({ id: ROW_ID, values, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: settingsTable.id, set: { values, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     forgetSettingsRead()
-    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'settings', summary: theme ? 'Changed the default admin theme' : 'Reset the default admin theme', meta: { changed: ['teamTheme'] } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'settings', summary: theme ? 'Changed the default admin theme' : 'Reset the default admin theme', meta: { changed: ['teamTheme'] } })
   })
   return currentAppearance(ctx.db, ctx)
 }

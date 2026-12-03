@@ -35,18 +35,9 @@ import { recordAudit as auditEntry } from '../features/audit/server/audit.ts'
 import { versionsAwaitingPublish as awaitingPublish } from '../features/entries/server/waiting.ts'
 import { lockLatestVersion as latestVersionLocked } from '../features/entries/server/collections.ts'
 import { languageGroups as emailLanguageGroups } from '../features/email/server/email.ts'
-import type { DataContext } from '../kernel/data/module-data.ts'
-import type { DbOrTx } from '../kernel/db/index.ts'
+import { handleFirst } from './handle-first.ts'
 
 export * from './shared.ts'
-
-/*
- * Core's functions run their statements as their own module, so they take the caller's context (decision 0019 point
- * 8.1); the SDK keeps the handle-first form plugins call them with, and hands the handle on as the context.
- */
-function handleFirst<A extends unknown[], R>(fn: (ctx: DataContext, ...rest: A) => R): (db: DbOrTx, ...rest: A) => R {
-  return (db, ...rest) => fn({ db }, ...rest)
-}
 
 // The manifest.
 export {

@@ -14,7 +14,7 @@ import { notifications } from './notify.sql.ts'
 import { chosenMethodsOf, declaredMethods } from './preferences.ts'
 import './email-method.ts'
 import './kept-data.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -290,6 +290,6 @@ export async function scheduledNotifications(ctx: DataContext, plugin: string, b
 // for it (review foundation 1).
 registerPluginOwnedData({
   key: 'notifications',
-  backup: async (db, plugin) => ({ [getTableName(notifications)]: await db.select().from(notifications).where(eq(notifications.plugin, plugin)) }),
-  forget: async (tx, plugin) => ({ notifications: await forgetNotifications({ db: tx }, plugin) })
+  backup: own(async (db, plugin) => ({ [getTableName(notifications)]: await db.select().from(notifications).where(eq(notifications.plugin, plugin)) })),
+  forget: own(async (tx, plugin) => ({ notifications: await forgetNotifications({ db: tx }, plugin) }))
 })

@@ -1,6 +1,6 @@
 import { and, eq, gt, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { asPlugin, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import type { AnyPlugin, ShadePlugin } from '../../../kernel/plugins/define.ts'
@@ -108,7 +108,7 @@ export async function rotateSecrets(ctx: ServiceContext, options: RotateSecretsO
   await ctx.db.transaction(async (tx) => {
     // Only a run that left nothing counts as finished with this key; one that did not keeps the last finished one.
     if (complete) await writeCoreSettings(tx, ctx, FINISHED_ROW, { keyId: vault.keyId, at: new Date().toISOString() })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'secrets.rotate',
       targetType: 'instance',
       summary: `Sealed ${resealed} stored secret${resealed === 1 ? '' : 's'} again with the current APP_SECRET`,

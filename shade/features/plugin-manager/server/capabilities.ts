@@ -1,7 +1,7 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, eq, notInArray, sql } from 'drizzle-orm'
-import { pluginOfContext, stepCache, type ServiceContext } from '../../../kernel/context.ts'
+import { pluginOfContext, stepCache, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound, parseInput, permissionRefused, validation } from '../../../kernel/errors.ts'
@@ -255,7 +255,7 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     const values = { state: on ? 'active' : 'skipped', reason: on ? null : 'admin', params: entry.params, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }
     await tx.insert(pluginCapabilities).values({ plugin, capability: name.data, ...values })
       .onConflictDoUpdate({ target: [pluginCapabilities.plugin, pluginCapabilities.capability], set: values })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.capability',
       targetType: 'plugin',
       targetId: plugin,

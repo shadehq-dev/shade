@@ -7,6 +7,7 @@ import type { KeptSecretsCopy } from '../shared/backups.ts'
 import { backupSecretsCopy } from './secrets-copy.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * The owner's confirmation that a copy of APP_SECRET and the backup key is kept apart from the server (decision 0004
@@ -42,7 +43,7 @@ export async function confirmKeptSecretsCopy(ctx: ServiceContext, fingerprint: s
     const values = { fingerprint, confirmedBy: teamMemberIdOf(ctx), confirmedAt: new Date() }
     await tx.insert(backupSecretsCopy).values({ id: true, ...values })
       .onConflictDoUpdate({ target: backupSecretsCopy.id, set: values })
-    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: TARGET, targetId: TARGET, summary: 'Confirmed a copy of APP_SECRET and the backup key is kept apart from the server', meta: { replaced: Boolean(row) } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: TARGET, targetId: TARGET, summary: 'Confirmed a copy of APP_SECRET and the backup key is kept apart from the server', meta: { replaced: Boolean(row) } })
   })
   return readKeptSecretsCopy(ctx, fingerprint)
 }

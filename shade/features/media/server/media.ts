@@ -294,7 +294,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
       const [inserted] = await tx.insert(mediaTable).values({
         id, filename, storageKey, mime, size: file.data.byteLength, width: size.width, height: size.height, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
-      await recordAudit({ db: tx }, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength, ...(mime === SVG_MIME ? size : {}) } })
+      await recordAudit(withDb(ctx, tx), ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength, ...(mime === SVG_MIME ? size : {}) } })
       await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime })
       return inserted!
     })
@@ -396,7 +396,7 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
         createdBy,
         createdAt: now
       }).returning()
-      await recordAudit({ db: tx }, ctx, {
+      await recordAudit(withDb(ctx, tx), ctx, {
         action: 'media.upload',
         targetType: 'media',
         targetId: id,
@@ -502,7 +502,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
       }
     }
     const fields = [...Object.keys(set), ...translated.map(([code]) => `alt (${code})`)]
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'media.update',
       targetType: 'media',
       targetId: before.id,
@@ -642,7 +642,7 @@ async function swapFile(
       const growth = bytesOf(set) - bytesOf(current)
       if (growth > 0) await assertRoom(withDb(ctx, tx), 'storage', growth)
       const [after] = await tx.update(mediaTable).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(mediaTable.id, row.id)).returning()
-      await recordAudit({ db: tx }, ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: current.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
+      await recordAudit(withDb(ctx, tx), ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: current.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
       return after!
     })
   } catch (error) {

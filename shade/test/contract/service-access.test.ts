@@ -9,6 +9,7 @@ import { refusedAction } from '../../kernel/errors.ts'
 import { assertInPerson, assertSignedIn, decide, resetPermissions } from '../../kernel/permissions.ts'
 import { registerCollectionActions } from '../../features/entries/shared/permissions.ts'
 import * as sdk from '../../plugin-sdk/server.ts'
+import { wrappedBy } from '../../plugin-sdk/handle-first.ts'
 import * as all from './all-services.ts'
 import * as core from '../../exports/core.ts'
 import * as testing from '../../exports/testing.ts'
@@ -159,9 +160,13 @@ describe('every service checks who calls it (decision 0018)', () => {
   it('holds a name both entry points export to one function, so one line covers both', () => {
     const both = [...discovered.all.keys()].filter(name => discovered.sdk.has(name))
     expect(both.length, 'names both entry points export').toBeGreaterThan(10)
-    // The plugin SDK keeps a database first where core's front door now takes `{ db }` (`handleFirst` in
-    // `plugin-sdk/server.ts`): a wrapper of the same function, which takes no actor either way, so one line still covers both.
-    const sdkWrapper = (name: string) => discovered.all.get(name)!.takes === 'handle' && discovered.sdk.get(name)!.takes === 'handle'
+    // The plugin SDK keeps a database first where core's front door now takes the context (`handleFirst` in
+    // `plugin-sdk/handle-first.ts`): there the SDK's export wraps core's very function, so one line still covers both.
+    const exported = (from: Record<string, unknown>, name: string) => from[name]
+    const sdkWrapper = (name: string) => wrappedBy(exported(sdk, name)) !== undefined
+    expect(both.filter(sdkWrapper).length, 'names the SDK wraps handle first').toBeGreaterThan(5)
+    const otherWrapped = both.filter(name => sdkWrapper(name) && wrappedBy(exported(sdk, name)) !== exported(all, name))
+    expect(otherWrapped, 'names whose SDK wrapper hands on to another function than the core one').toEqual([])
     const different = both.filter(name => !sdkWrapper(name) && (
       discovered.all.get(name)!.declaration !== discovered.sdk.get(name)!.declaration || exportedFrom(name, 'all') !== exportedFrom(name, 'sdk')))
     expect(different, 'names the two entry points export as different functions').toEqual([])

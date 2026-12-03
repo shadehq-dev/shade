@@ -7,6 +7,7 @@ import { registerPersonalData } from '../../../features/privacy/server/index.ts'
 import { registerRetention } from '../../../features/retention/server/index.ts'
 import { WITHDRAWAL_KINDS, type WithdrawalKind } from '../shared/terms.ts'
 import { termsAcceptances } from './terms.sql.ts'
+import { own } from './data.ts'
 
 /*
  * Terms acceptance (decision 0002 point 21.11): a plugin records that a person accepted one of its texts, in the
@@ -73,7 +74,7 @@ registerRetention({
   help: 'retention.kinds.termsAcceptancesHelp',
   defaultDays: TERMS_DAYS,
   minDays: 2 * 365,
-  purge: async (db, before) => (await db.delete(termsAcceptances).where(lt(termsAcceptances.acceptedAt, before)).returning({ id: termsAcceptances.id })).length
+  purge: own(async (db, before) => (await db.delete(termsAcceptances).where(lt(termsAcceptances.acceptedAt, before)).returning({ id: termsAcceptances.id })).length)
 })
 
 // A person's acceptances prove a contract or a consent: in their data, kept on erasure, gone with retention's period.

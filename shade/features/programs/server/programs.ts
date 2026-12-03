@@ -139,7 +139,7 @@ export async function registerProgram(ctx: ServiceContext, input: unknown): Prom
     }
     await tx.insert(programs).values({ name: declaration.name, ...values })
       .onConflictDoUpdate({ target: programs.name, set: values })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'programs.register',
       targetType: 'program',
       targetId: declaration.name,
@@ -169,7 +169,7 @@ export async function programPasskeyOptions(ctx: ServiceContext, identity: Progr
 
 /** Audits a refused approval (`programs.approve-failed`) in its own transaction: the refusal is kept. */
 async function approveFailed(ctx: ServiceContext, name: string, reason: string): Promise<void> {
-  await ctx.db.transaction(tx => recordAudit({ db: tx }, ctx, {
+  await ctx.db.transaction(tx => recordAudit(withDb(ctx, tx), ctx, {
     action: 'programs.approve-failed',
     targetType: 'program',
     targetId: name,
@@ -233,7 +233,7 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
     await tx.update(programs)
       .set({ status: 'approved', approvedBy: teamMemberIdOf(ctx), approvedAt: new Date(), tokenId: token.id, updatedAt: new Date() })
       .where(eq(programs.name, name))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'programs.approve',
       targetType: 'program',
       targetId: name,
@@ -273,7 +273,7 @@ export async function revokeProgram(ctx: ServiceContext, name: string): Promise<
     await tx.update(programs)
       .set({ status: 'revoked', tokenId: null, updatedAt: new Date() })
       .where(eq(programs.name, name))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'programs.revoke',
       targetType: 'program',
       targetId: name,

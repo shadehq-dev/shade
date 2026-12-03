@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import { fileReader, partOf, pathInPart, readGraph, resolveIn, SHADE_ROOT, type Graph } from './graph.ts'
-import { ASSEMBLERS, FRONT_DOORS, KERNEL } from './map.ts'
+import { ASSEMBLERS, ENTRY_POINTS, FRONT_DOORS, KERNEL } from './map.ts'
 
 /*
  * Front doors take a context (decision 0019 point 8.1): a function another part calls runs its statements as its own
@@ -116,8 +116,35 @@ export function isModuleDoor(file: string): boolean {
   return part !== KERNEL && !ASSEMBLERS.includes(part) && (FRONT_DOORS as readonly string[]).includes(pathInPart(file))
 }
 
+/** A function the kernel or an entry point imports from inside a module (no front door) that takes a handle first. */
+export interface DeepHandleImport {
+  /** The kernel's or the entry point's file that imports it, relative to `shade/`. */
+  importer: string
+  /** The name it imports. */
+  name: string
+  /** The file that declares it, relative to `shade/`. */
+  declaredIn: string
+  first: string
+}
+
+/** Whether `file` is inside a module: a part that is neither the kernel nor an entry point. */
+const inModule = (file: string) => partOf(file) !== KERNEL && !ENTRY_POINTS.includes(partOf(file))
+
 /** Every function a module's front door exports whose first parameter is a database handle, sorted by door and name. */
 export function handleExports(graph: Graph, read: (file: string) => string): HandleExport[] {
+  return handleFindings(graph, read).exports
+}
+
+/**
+ * Every function the kernel or an entry point imports (or re-exports) straight from a module's file that is no front
+ * door, whose first parameter is a database handle: such an import reaches past the module's door, so it is held to the
+ * same rule, sorted by importer and name.
+ */
+export function deepHandleImports(graph: Graph, read: (file: string) => string): DeepHandleImport[] {
+  return handleFindings(graph, read).deep
+}
+
+function handleFindings(graph: Graph, read: (file: string) => string): { exports: HandleExport[], deep: DeepHandleImport[] } {
   const files = new Set(graph.files)
   const modules = new Map<string, Module>()
   const moduleOf = (file: string) => {
@@ -169,14 +196,40 @@ export function handleExports(graph: Graph, read: (file: string) => string): Han
       if (at?.fn.handle) found.push({ door, name, declaredIn: at.file, first: at.fn.first })
     }
   }
-  return found.sort((a, b) => a.door.localeCompare(b.door) || a.name.localeCompare(b.name))
+  const deep: DeepHandleImport[] = []
+  for (const importer of graph.files) {
+    if (!importer.endsWith('.ts') || inModule(importer)) continue
+    const source = ts.createSourceFile(importer, read(importer), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    for (const node of source.statements) {
+      if (!(ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) || !node.moduleSpecifier || !ts.isStringLiteral(node.moduleSpecifier)) continue
+      const target = resolveIn(files, importer, node.moduleSpecifier.text)
+      if (!target || !inModule(target) || isModuleDoor(target)) continue
+      let names: string[]
+      if (ts.isImportDeclaration(node)) {
+        const bindings = node.importClause?.isTypeOnly ? undefined : node.importClause?.namedBindings
+        names = bindings && ts.isNamedImports(bindings) ? bindings.elements.filter(each => !each.isTypeOnly).map(each => (each.propertyName ?? each.name).text) : []
+      } else if (node.isTypeOnly) names = []
+      else if (!node.exportClause) names = [...namesOf(target)]
+      else names = ts.isNamedExports(node.exportClause) ? node.exportClause.elements.filter(each => !each.isTypeOnly).map(each => (each.propertyName ?? each.name).text) : []
+      for (const name of names) {
+        const at = origin(target, name)
+        if (at?.fn.handle) deep.push({ importer, name, declaredIn: at.file, first: at.fn.first })
+      }
+    }
+  }
+  return {
+    exports: found.sort((a, b) => a.door.localeCompare(b.door) || a.name.localeCompare(b.name)),
+    deep: deep.sort((a, b) => a.importer.localeCompare(b.importer) || a.name.localeCompare(b.name))
+  }
 }
 
 /** Why a front door may not take a handle. */
 export const NO_HANDLE_EXPORTS = 'A module\'s front door takes the caller\'s context, never its database handle (decision 0019 point 8.1): take `ctx` and run the statements through the module\'s own `db(ctx)` (`server/data.ts`), so they run as the module; callers pass `ctx`, or `withDb(ctx, tx)` inside a transaction.'
 
 if (import.meta.main) {
-  const found = handleExports(readGraph(SHADE_ROOT), fileReader(SHADE_ROOT))
+  const { exports: found, deep } = handleFindings(readGraph(SHADE_ROOT), fileReader(SHADE_ROOT))
   for (const each of found) console.info(`${each.door}: ${each.name}(${each.first})${each.declaredIn === each.door ? '' : ` ← ${each.declaredIn}`}`)
   console.info(`${found.length} front-door functions take a database handle first`)
+  for (const each of deep) console.info(`${each.importer}: ${each.name}(${each.first}) ← ${each.declaredIn}`)
+  console.info(`${deep.length} functions the kernel and the entry points import from inside a module take a database handle first`)
 }

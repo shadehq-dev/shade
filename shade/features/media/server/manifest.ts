@@ -1,3 +1,4 @@
+import { pluginCallback } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { registerPluginValues } from '../../../kernel/plugins/manifest-parts.ts'
 
@@ -27,7 +28,7 @@ declare module '../../../kernel/plugins/define' {
 
 /** The plugins' answers, by plugin, whether they are on or off: what they keep still refers to the item. */
 export function pluginMediaUsers(): [string, PluginMediaUsers][] {
-  return users.entries()
+  return users.entries().map(([plugin, find]) => [plugin, pluginCallback(plugin, find)])
 }
 
 const users = registerPluginValues<PluginMediaUsers>({

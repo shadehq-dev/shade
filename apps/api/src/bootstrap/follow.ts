@@ -42,7 +42,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
   const { messages } = runtime.redis.ports
   const timing = options.clock ? { clock: options.clock } : {}
   // What the sandbox runs on now: the 5-second re-read compares against it.
-  let untrustedSeen = await untrustedSwitchState(runtime.db).catch(() => undefined)
+  let untrustedSeen = await untrustedSwitchState({ db: runtime.db }).catch(() => undefined)
   return [
     // The switch and the sandbox (decisions 0011, 0011): what a container runs follows what the admin chose.
     follow({
@@ -91,7 +91,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       ...timing,
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
       ...guarded('untrusted-switch', 'could not re-read the untrusted plugins\' switch', async () => {
-        const state = await untrustedSwitchState(runtime.db)
+        const state = await untrustedSwitchState({ db: runtime.db })
         if (state === untrustedSeen) return
         untrustedSeen = state
         await runtime.reloadUntrustedPlugins({ action: 'the 5-second re-read of the untrusted plugins\' switch' })

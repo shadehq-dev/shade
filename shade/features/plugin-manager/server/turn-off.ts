@@ -3,7 +3,7 @@ import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, count, desc, eq, getTableName, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { takeOAuthGrantsForUninstall } from './oauth.ts'
-import { inTransaction, systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, systemContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { fittingLanguage } from '../../../kernel/languages.ts'
@@ -261,7 +261,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
     }
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.uninstall',
       targetType: 'plugin',
       targetId: name,
@@ -303,7 +303,7 @@ export async function deletePluginBackup(ctx: ServiceContext, id: string): Promi
   await ctx.db.transaction(async (tx) => {
     const [row] = key ? await tx.delete(pluginBackups).where(eq(pluginBackups.id, key)).returning() : []
     if (!row) throw notFound({ key: 'pluginManager.errors.backupNotFound' }, 'Backup not found')
-    await recordAudit({ db: tx }, ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
   })
 }
 

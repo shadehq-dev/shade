@@ -7,6 +7,7 @@ import { leaveAllOrganisations } from './organisation-members.ts'
 import { organisationInvites, organisationMembers, organisations } from './organisations.sql.ts'
 import { confirmedAmong, purgeExpiredAccountSignIns } from './auth-store.ts'
 import './account-table.ts'
+import { own } from './data.ts'
 
 /*
  * What accounts keep about accounts, and for how long (decisions 0010, 0017). Registered by accounts
@@ -33,11 +34,11 @@ registerPersonalData({
 registerAccountData({
   key: 'organisation-memberships',
   label: 'privacy.kinds.organisationMemberships',
-  find: async (db, accountIds) => (await db.select({ organisation: organisations.name, rank: organisationMembers.rank, since: organisationMembers.createdAt })
+  find: own(async (db, accountIds) => (await db.select({ organisation: organisations.name, rank: organisationMembers.rank, since: organisationMembers.createdAt })
     .from(organisationMembers).innerJoin(organisations, eq(organisations.id, organisationMembers.organisationId))
     .where(inArray(organisationMembers.accountId, [...accountIds])).orderBy(asc(organisations.name)))
-    .map(row => ({ ...row, since: toIso(row.since) })),
-  erase: async (db, accountIds) => leaveAllOrganisations(db, accountIds)
+    .map(row => ({ ...row, since: toIso(row.since) }))),
+  erase: own(async (db, accountIds) => leaveAllOrganisations(db, accountIds))
 })
 
 // Invitations to an address (decision 0009 point 24): the address and the organisation, until accepted, withdrawn or
@@ -74,7 +75,7 @@ registerRetention({
   help: 'retention.kinds.expiredAccountSessionsHelp',
   defaultDays: 1,
   minDays: 1,
-  purge: async (db, before) => {
+  purge: own(async (db, before) => {
     return purgeExpiredAccountSignIns(db, before)
-  }
+  })
 })

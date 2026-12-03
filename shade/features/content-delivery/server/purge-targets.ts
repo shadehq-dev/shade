@@ -1,6 +1,6 @@
 import { asc, eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import type { OutboundSeams } from '../../../kernel/outbound.ts'
@@ -114,7 +114,7 @@ export async function createPurgeTarget(ctx: ServiceContext, input: z.input<type
       url: parsed.driver === 'webhook' ? parsed.url : null,
       tokenSealed: ctx.vault!.seal(token)
     }).returning()
-    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'purge-target', targetId: created!.id, summary: `Added the purge target ${parsed.name} (${parsed.driver}, ${parsed.fronts})` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'purge-target', targetId: created!.id, summary: `Added the purge target ${parsed.name} (${parsed.driver}, ${parsed.fronts})` })
     return created!
   })
   return { target: targetOf(row), secret }
@@ -127,7 +127,7 @@ export async function deletePurgeTarget(ctx: ServiceContext, id: string): Promis
   await ctx.db.transaction(async (tx) => {
     const [deleted] = key ? await tx.delete(purgeTargets).where(eq(purgeTargets.id, key)).returning() : []
     if (!deleted) throw notFound({ key: 'contentDelivery.errors.purgeTargetNotFound' }, 'Purge target not found')
-    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'purge-target', targetId: deleted.id, summary: `Removed the purge target ${deleted.name}` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'purge-target', targetId: deleted.id, summary: `Removed the purge target ${deleted.name}` })
   })
 }
 

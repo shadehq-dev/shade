@@ -21,6 +21,7 @@ import { pluginPackages } from './packages.sql.ts'
 import { refreshPluginSwitch } from './plugins.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { signatureOf } from './signatures.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * The approval flow (decision 0011 point 6; plugin platform design §2.3): a server package no trusted key signed
@@ -141,7 +142,7 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
     const values = { version: pkg.version, package: whole, hash, uploadedBy: teamMemberIdOf(ctx), uploadedAt: new Date() }
     const [stored] = await tx.insert(pluginPackagePending).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: pluginPackagePending.name, set: values }).returning()
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.approval-requested',
       targetType: 'plugin',
       targetId: pkg.name,
@@ -212,7 +213,7 @@ export async function approvalReview(ctx: ServiceContext, setting: ApprovalSetti
 
 /** Audits a refused step of approving (`plugins.approve-failed`), in its own transaction: the refusal is kept. */
 async function approveFailed(ctx: ServiceContext, name: string, reason: string, meta: Record<string, unknown> = {}): Promise<void> {
-  await ctx.db.transaction(tx => recordAudit({ db: tx }, ctx, {
+  await ctx.db.transaction(tx => recordAudit(withDb(ctx, tx), ctx, {
     action: 'plugins.approve-failed',
     targetType: 'plugin',
     targetId: name,
@@ -268,7 +269,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
   await ctx.db.transaction(async (tx) => {
     // One confirmation at a time per team member.
     await advisoryLock(tx, `plugin-approval:${memberId}`)
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.approve-reauthenticated',
       targetType: 'plugin',
       targetId: name,
@@ -325,7 +326,7 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
       .returning({ id: pluginApprovals.id })
     const { summary, on } = await storePackage(tx, ctx, { pkg, file: row.package, signedBy: null, approvalId: approval!.id, accepted })
     await tx.delete(pluginPackagePending).where(eq(pluginPackagePending.name, name))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.approve',
       targetType: 'plugin',
       targetId: name,
@@ -354,7 +355,7 @@ export async function discardPendingApproval(ctx: ServiceContext, setting: Appro
     await lockPackages(tx)
     const [removed] = await tx.delete(pluginPackagePending).where(eq(pluginPackagePending.name, name)).returning()
     if (!removed) throw notFound({ key: 'pluginManager.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
-    await recordAudit({ db: tx }, ctx, { action: 'plugins.approval-discarded', targetType: 'plugin', targetId: name, summary: `Discarded the ${name} package ${removed.version} waiting for approval`, meta: { version: removed.version, hash: removed.hash } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.approval-discarded', targetType: 'plugin', targetId: name, summary: `Discarded the ${name} package ${removed.version} waiting for approval`, meta: { version: removed.version, hash: removed.hash } })
   })
 }
 
@@ -376,7 +377,7 @@ export async function revokePluginApproval(ctx: ServiceContext, setting: Approva
     await tx.update(pluginApprovals).set({ revokedAt: new Date() }).where(eq(pluginApprovals.id, approvalId))
     const [installed] = await tx.select({ name: pluginPackages.name }).from(pluginPackages).where(eq(pluginPackages.approvalId, approvalId))
     const off = installed ? (await tx.update(pluginsTable).set({ enabled: false, updatedAt: new Date() }).where(eq(pluginsTable.name, installed.name)).returning({ name: pluginsTable.name })).length > 0 : false
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.revoke',
       targetType: 'plugin',
       targetId: approval.name,

@@ -13,6 +13,7 @@ import {
   type PeekedCode, type RedeemedCode
 } from '../shared/codes.ts'
 import { codes } from './codes.sql.ts'
+import { own } from './data.ts'
 
 /*
  * Codes and signed links (decision 0002 point 21.8). An owner (a plugin, or core's own parts) issues a secret for one
@@ -185,7 +186,7 @@ registerRetention({
   label: 'retention.kinds.codes',
   defaultDays: 30,
   minDays: 1,
-  purge: async (db, before) => (await db.delete(codes)
+  purge: own(async (db, before) => (await db.delete(codes)
     .where(or(lte(codes.expiresAt, before), and(sql`${codes.uses} >= ${codes.maxUses}`, lte(codes.lastUsedAt, before))))
-    .returning({ id: codes.id })).length
+    .returning({ id: codes.id })).length)
 })

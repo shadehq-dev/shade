@@ -15,8 +15,9 @@ import { BlockEmailAddressInput, EmailSuppressionQuery, type EmailSuppression, t
 import { emailLog, emailSuppressions } from './email.sql.ts'
 import { endSubscriptions } from './bulk-lists.ts'
 import { keepObjection } from './objections.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * The addresses SHADE does not send to (decision 0013 point 22.2). A hard bounce, a complaint and an admin's block hold
@@ -173,7 +174,7 @@ export async function blockEmailAddress(ctx: ServiceContext, input: BlockEmailAd
   return ctx.db.transaction(async (tx) => {
     await recordSuppression(tx, { kind: 'manual', address, source: 'admin' })
     const [row] = await tx.select().from(emailSuppressions).where(eq(emailSuppressions.address, normal(address)))
-    await recordAudit({ db: tx }, ctx, { action: 'email.suppressions.update', targetType: 'email-suppression', targetId: row!.id, summary: 'Blocked an email address', meta: { change: 'block', reason: row!.reason } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'email.suppressions.update', targetType: 'email-suppression', targetId: row!.id, summary: 'Blocked an email address', meta: { change: 'block', reason: row!.reason } })
     return view(row!)
   })
 }
@@ -188,7 +189,7 @@ export async function unblockEmailAddress(ctx: ServiceContext, id: string): Prom
   await ctx.db.transaction(async (tx) => {
     const [row] = key ? await tx.delete(emailSuppressions).where(eq(emailSuppressions.id, key)).returning() : []
     if (!row) throw notFound({ key: 'email.errors.noSuppression' }, 'That address is not blocked')
-    await recordAudit({ db: tx }, ctx, { action: 'email.suppressions.update', targetType: 'email-suppression', targetId: row.id, summary: 'Unblocked an email address', meta: { change: 'unblock', reason: row.reason } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'email.suppressions.update', targetType: 'email-suppression', targetId: row.id, summary: 'Unblocked an email address', meta: { change: 'unblock', reason: row.reason } })
   })
 }
 
@@ -220,5 +221,5 @@ registerRetention({
   label: 'retention.kinds.emailSuppressions',
   defaultDays: 365,
   minDays: 30,
-  purge: async (db, before) => (await db.delete(emailSuppressions).where(lt(emailSuppressions.lastAt, before)).returning({ id: emailSuppressions.id })).length
+  purge: own(async (db, before) => (await db.delete(emailSuppressions).where(lt(emailSuppressions.lastAt, before)).returning({ id: emailSuppressions.id })).length)
 })

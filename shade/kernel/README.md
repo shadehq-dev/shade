@@ -226,7 +226,11 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   the database has its accessor in `server/data.ts` (`export const { db } = moduleData('<its module>')`), and its front
   door's functions take the caller's context (`DataContext`, `{ db }` at least), never a handle: callers pass `ctx`, or
   `withDb(ctx, tx)` (or `{ db: tx }` where there is no context) inside a transaction. The plugin SDK keeps its
-  handle-first signatures and wraps the handle into a context.
+  handle-first signatures and wraps the handle into a context (`plugin-sdk/handle-first.ts`).
+- A callback one part registers for another to call with that part's handle runs as its registrant, never as the
+  caller: a module wraps it in its accessor's `own(callback)` (`export const { db, own } = moduleData('<its module>')`),
+  the kernel in `kernelData.own`, and the part that takes a plugin's callback wraps it in `pluginCallback(plugin,
+  callback)` (or scopes the handle with `pluginDb(db, plugin)`, `kernel/context.ts`), so it runs as `plugin:<name>`.
 - Nothing outside the kernel reaches the pool or the settings: `scripts/architecture/scoped.ts` refuses the driver,
   `kernel/db/client.ts`, `createDb` and `.$client` outside the files `RAW_CLIENT_USERS` (`scripts/architecture/map.ts`)
   lists (the API's start and probes, the console, the process thread; the list only shrinks), a role named in any

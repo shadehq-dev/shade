@@ -11,6 +11,7 @@ import { settingsSchema } from '../../plugin-manager/server/index.ts'
 import { DashboardScope, SaveDashboardLayoutInput, type DashboardLayoutView, type DashboardCard } from '../shared/dashboard.ts'
 import { dashboardLayouts } from './dashboard.sql.ts'
 import { memberOf } from './member.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Dashboard layouts (decision 0012 point 22). Every team member has a layout of their own on top of the instance default that
@@ -94,7 +95,7 @@ export async function saveDashboardLayout(ctx: ServiceContext, input: SaveDashbo
     const [existing] = await tx.select({ id: dashboardLayouts.id }).from(dashboardLayouts).where(ownedBy(ownerId)).for('update')
     if (existing) await tx.update(dashboardLayouts).set({ cards }).where(eq(dashboardLayouts.id, existing.id))
     else await tx.insert(dashboardLayouts).values({ ownerId, cards })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'dashboard.update',
       targetType: 'dashboard',
       targetId: parsed.scope === 'own' ? memberId : 'default',
@@ -119,7 +120,7 @@ export async function resetDashboardLayout(ctx: ServiceContext, scope: Dashboard
       .where(ownedBy(chosen === 'own' ? memberId : null))
       .returning({ id: dashboardLayouts.id })
     if (!removed.length) return
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'dashboard.reset',
       targetType: 'dashboard',
       targetId: chosen === 'own' ? memberId : 'default',

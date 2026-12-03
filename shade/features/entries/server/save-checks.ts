@@ -1,5 +1,5 @@
 import type { ValidationIssue } from '../../../kernel/common.ts'
-import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { forPlugin, pluginDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /**
@@ -30,6 +30,6 @@ export function unregisterSaveChecks(collection: string): void {
 /** The issues of every save check of a collection, for one entry about to be written (`id` null: a new one). */
 export async function saveCheckIssues(tx: DbOrTx, collection: string, entry: { id: string | null, data: Record<string, unknown> }, ctx: ServiceContext): Promise<ValidationIssue[]> {
   const issues: ValidationIssue[] = []
-  for (const { check, plugin } of checks.get(collection) ?? []) issues.push(...await check(tx, entry, plugin ? forPlugin(ctx, plugin) : ctx))
+  for (const { check, plugin } of checks.get(collection) ?? []) issues.push(...await (plugin ? check(pluginDb(tx, plugin), entry, forPlugin(ctx, plugin)) : check(tx, entry, ctx)))
   return issues
 }

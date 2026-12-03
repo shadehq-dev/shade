@@ -11,6 +11,7 @@ import { deleteOrRemember, findRow, usageOf } from './rows.ts'
 import { media as mediaTable, mediaOrphans } from './media.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Media's part of the trash (decision 0008 point 14). Deleting an item moves it to the trash: it leaves the library,
@@ -39,7 +40,7 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
     const usage = await usageOf(tx, current.id)
     if (usage.length) throw stillUsed(current.filename, usage)
     await tx.update(mediaTable).set({ deletedAt: new Date(), deletedBy: teamMemberIdOf(ctx) }).where(eq(mediaTable.id, current.id))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'media.trash',
       targetType: 'media',
       targetId: current.id,
@@ -56,7 +57,7 @@ export async function restoreMedia(ctx: ServiceContext, id: string): Promise<Med
   await ctx.db.transaction(async (tx) => {
     const current = await findRow(tx, id, true, 'trash')
     await tx.update(mediaTable).set({ deletedAt: null, deletedBy: null }).where(eq(mediaTable.id, current.id))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'media.untrash',
       targetType: 'media',
       targetId: current.id,
@@ -82,7 +83,7 @@ export async function purgeMedia(ctx: ServiceContext, id: string): Promise<void>
     const usage = await usageOf(tx, current.id, { trashed: true })
     if (usage.length) throw stillUsed(current.filename, usage)
     await tx.delete(mediaTable).where(eq(mediaTable.id, current.id))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'media.purge',
       targetType: 'media',
       targetId: current.id,

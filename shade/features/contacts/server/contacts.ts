@@ -13,7 +13,7 @@ import type { Contact } from '../shared/contacts.ts'
 import { ContactAddress, ContactListQuery, FindOrAddContactInput } from '../shared/contacts.ts'
 import { contacts } from './contacts.sql.ts'
 import './kept-data.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -27,10 +27,10 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
 type ContactRow = typeof contacts.$inferSelect
 
 // What email writes to a contact in: the language they last used (decision 0002 point 24).
-setContactLanguages(async (db, emails) => new Map(emails.length
+setContactLanguages(own(async (db, emails) => new Map(emails.length
   ? (await db.select({ email: contacts.email, language: contacts.language }).from(contacts).where(inArray(contacts.email, [...emails])))
       .flatMap(row => (row.language ? [[row.email.toLowerCase(), row.language] as const] : []))
-  : []))
+  : [])))
 
 const toContact = (row: ContactRow): Contact => ({
   id: row.id,
@@ -144,7 +144,7 @@ export async function confirmAccountContact(db: DbOrTx, account: { id: string, e
     })
 }
 
-onAccountSignIn(confirmAccountContact)
+onAccountSignIn(own(confirmAccountContact))
 
 /** Contacts, newest first; search by part of the address. Permission `private.read` (the People screen). */
 export async function listContacts(ctx: ServiceContext, query: z.input<typeof ContactListQuery>): Promise<Paginated<Contact>> {

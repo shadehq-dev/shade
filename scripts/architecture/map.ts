@@ -492,3 +492,35 @@ export const UNSCOPED_FILES: readonly string[] = [
   'features/webhooks/server/kept-data.ts',
   'features/webhooks/server/webhooks.ts'
 ]
+
+/**
+ * The functions the kernel and the entry points (`exports/core.ts`, `plugin-sdk/testing.ts`) still import from inside a
+ * module, past its front door, that take a database handle first (`importer: name`), so the statements run as the caller's
+ * owner, not as their module (decision 0019 point 8.1). The list only shrinks: one that is converted to take a context, or
+ * imported through the front door, fails the architecture test until it is taken out, and a new one is a change in review.
+ */
+export const DEEP_HANDLE_IMPORTS: readonly string[] = [
+  'exports/core.ts: accountRolesFor',
+  'exports/core.ts: capabilityActive',
+  'exports/core.ts: declaredCapabilities',
+  'exports/core.ts: frontendOrigins',
+  'exports/core.ts: isAccountsOn',
+  'exports/core.ts: latestRestartRequest',
+  'exports/core.ts: listUntrustedPluginRows',
+  'exports/core.ts: loadCustomRoles',
+  'exports/core.ts: outboundLimitOf',
+  'exports/core.ts: ownerSetupOpen',
+  'exports/core.ts: pluginPackagesForStart',
+  'exports/core.ts: processRestartRequests',
+  'exports/core.ts: recordProcessStatus',
+  'exports/core.ts: refreshMaintenance',
+  'exports/core.ts: refreshPluginSwitch',
+  'exports/core.ts: stagedToSwitchIn',
+  'exports/core.ts: storeConsentReceipt',
+  'exports/core.ts: switchInStagedPackages',
+  'exports/core.ts: syncPluginRoles',
+  'exports/core.ts: touchProcessStatus',
+  'exports/core.ts: untrustedPluginsVersion',
+  'plugin-sdk/testing.ts: loadCustomRoles',
+  'plugin-sdk/testing.ts: syncPluginRoles'
+]

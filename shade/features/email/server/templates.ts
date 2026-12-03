@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { pluginOfContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, changedMeanwhile, conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -233,7 +233,7 @@ export async function updateEmailTemplate(ctx: ServiceContext, id: string, langu
       await tx.insert(emailTemplates).values({ template, language: lang, subject, body, updatedAt: new Date() })
         .onConflictDoUpdate({ target: [emailTemplates.template, emailTemplates.language], set: { subject, body, updatedAt: new Date() } })
     }
-    await recordAudit({ db: tx }, ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Edited the wording of the ${template} email (${lang})`, meta: { change: asDefault ? 'reset' : 'edit', language: lang } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Edited the wording of the ${template} email (${lang})`, meta: { change: asDefault ? 'reset' : 'edit', language: lang } })
   })
   return viewOf(resolved, await ctx.db.select().from(emailTemplates).where(eq(emailTemplates.template, template)), site)
 }
@@ -255,7 +255,7 @@ export async function resetEmailTemplate(ctx: ServiceContext, id: string, langua
     assertUnchangedSince(baseUpdatedAt, current?.updatedAt ?? null)
     if (!current) return
     await tx.delete(emailTemplates).where(where)
-    await recordAudit({ db: tx }, ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Reset the wording of the ${template} email (${lang}) to the default`, meta: { change: 'reset', language: lang } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'email.templates.update', targetType: 'email-template', targetId: template, summary: `Reset the wording of the ${template} email (${lang}) to the default`, meta: { change: 'reset', language: lang } })
   })
   return viewOf(resolved, await ctx.db.select().from(emailTemplates).where(eq(emailTemplates.template, template)), site)
 }

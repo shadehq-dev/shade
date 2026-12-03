@@ -8,6 +8,7 @@ import { registerAccountData, registerPersonalData } from '../../privacy/server/
 import { defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
 import { hostRefusal } from './host.ts'
 import { programs } from './programs.sql.ts'
+import { own } from './data.ts'
 
 /*
  * What the client's programs keep about people (decisions 0017 and 0006 point 2.8; programs host plan step H5). A
@@ -114,8 +115,8 @@ registerAccountData({
   key: 'programs-accounts',
   label: 'privacy.kinds.programs',
   find: async () => [],
-  erase: async (db, accountIds) => {
+  erase: own(async (db, accountIds) => {
     if ((await keepingPrograms(db, 'account')).length) await enqueue(db, programAccountErasures, { accountIds: [...accountIds] })
     return 0
-  }
+  })
 })

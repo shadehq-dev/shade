@@ -185,7 +185,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
     const bytes = manifest.parts.reduce((total, part) => total + part.bytes, 0)
     if (record) await db.transaction(async (tx) => {
       await tx.update(backupRuns).set({ outcome: 'ok', bytes, finishedAt }).where(eq(backupRuns.id, run!.id))
-      await recordAudit({ db: tx }, ctx, { action: 'backups.run', targetType: 'backup', targetId: id, summary: `Took backup ${id}`, meta: { reason, bytes, parts: manifest.parts.map(part => part.name) } })
+      await recordAudit(withDb(ctx, tx), ctx, { action: 'backups.run', targetType: 'backup', targetId: id, summary: `Took backup ${id}`, meta: { reason, bytes, parts: manifest.parts.map(part => part.name) } })
     })
     runsTotal.inc({ outcome: 'ok' })
     durationSeconds.set(undefined, (finishedAt.getTime() - startedAt.getTime()) / 1000)

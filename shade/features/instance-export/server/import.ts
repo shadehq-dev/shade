@@ -211,7 +211,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
       if (values && typeof values === 'object' && Object.keys(values).length) await leaveIfRefused(name, () => updatePluginSettings(inTx, name, { values: values as Record<string, unknown> }))
     }
     const loaded = { collections: slugs.length, entries: [...entries.values()].reduce((total, rows) => total + rows.length, 0), media: media.length }
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'instance.import',
       targetType: 'instance',
       summary: `Loaded a content export (${loaded.entries} entries, ${loaded.media} media items)`,

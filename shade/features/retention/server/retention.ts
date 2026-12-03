@@ -14,8 +14,9 @@ import { retentionPeriods } from './retention.sql.ts'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention.ts'
 import { purgeIdempotencyKeys } from '../../../kernel/protection/protection.ts'
 import { log } from '../../../kernel/log.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /*
  * Retention (decision 0017). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
@@ -168,7 +169,7 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
       await tx.insert(retentionPeriods).values({ kind, days: value, updatedBy })
         .onConflictDoUpdate({ target: retentionPeriods.kind, set: { days: value, updatedBy, updatedAt: new Date() } })
     }
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'settings.update',
       targetType: SETTINGS_TARGET,
       targetId: SETTINGS_TARGET,
@@ -198,7 +199,7 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
         const count = await purge(tx, new Date(now.getTime() - days * DAY_MS), now)
         if (!count) return
         deleted[target.key] = count
-        await recordAudit({ db: tx }, ctx, {
+        await recordAudit(withDb(ctx, tx), ctx, {
           action: 'retention.purge',
           targetType: 'retention',
           targetId: target.key,
@@ -219,7 +220,7 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
         const count = await purge.purge(tx, plugin, new Date(now.getTime() - days * DAY_MS))
         if (!count) return
         deleted[key] = (deleted[key] ?? 0) + count
-        await recordAudit({ db: tx }, ctx, {
+        await recordAudit(withDb(ctx, tx), ctx, {
           action: 'retention.purge',
           targetType: 'retention',
           targetId: key,
@@ -294,7 +295,7 @@ registerRetention({
   label: 'retention.kinds.auditLog',
   defaultDays: 730,
   minDays: 180,
-  purge: (db, before) => purgeAuditLog({ db }, before)
+  purge: own((db, before) => purgeAuditLog({ db }, before))
 })
 
 // Stored checkout answers (request protection's idempotency keys): only useful for minutes, kept for a day. Rate-limit
@@ -306,7 +307,7 @@ registerRetention({
   defaultDays: 1,
   minDays: 1,
   fixed: true,
-  purge: purgeIdempotencyKeys
+  purge: own(purgeIdempotencyKeys)
 })
 
 // The worker runs it with core's other schedules (`coreSchedules`).

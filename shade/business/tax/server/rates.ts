@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -116,7 +116,7 @@ export async function setVatRate(ctx: ServiceContext, input: z.input<typeof VatR
       const values = { ...after, updatedAt: now, updatedBy: teamMemberIdOf(ctx) }
       await tx.insert(vatRates).values({ country, kind, ...values }).onConflictDoUpdate({ target: [vatRates.country, vatRates.kind], set: values })
     }
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'tax.vat-rates.update',
       targetType: 'vat-rate',
       targetId: `${country}-${kind}`,

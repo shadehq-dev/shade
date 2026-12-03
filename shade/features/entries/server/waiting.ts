@@ -1,3 +1,4 @@
+import { pluginCallback } from '../../../kernel/context.ts'
 import { sql, type SQLWrapper } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
@@ -24,7 +25,7 @@ const owners = createRegistry<KeptVersions>('kept versions of')
 
 /** A plugin's `keptVersions` (its manifest part), and forgetting it when the catalog loads again. */
 export function registerPluginKeptVersions(plugin: string, kept: KeptVersions): void {
-  owners.register(plugin, kept)
+  owners.register(plugin, pluginCallback(plugin, kept))
 }
 
 export function unregisterPluginKeptVersions(plugins: readonly string[]): void {

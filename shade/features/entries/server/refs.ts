@@ -12,6 +12,7 @@ import { trashedIds } from './entry-rows.ts'
 import { mimeAccepted } from '../../media/shared/index.ts'
 import { entryLinks } from './outside.ts'
 import { mediaBriefsOf } from '../../media/server/index.ts'
+import { own } from './data.ts'
 
 /*
  * References from entry data to media, other entries and pages: existence checks on save, the alt-text rule
@@ -256,4 +257,4 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
 }
 
 // Media asks which entries use an item (decision 0003).
-registerMediaUsers('entries', findMediaUsers)
+registerMediaUsers('entries', own(findMediaUsers))

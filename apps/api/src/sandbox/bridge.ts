@@ -113,7 +113,7 @@ export function createBridge(options: BridgeOptions): Hono {
     } catch {
       return refuse('VALIDATION', 'No address')
     }
-    const hosts = await allowedHostsOf(options.ctx.db, plugin)
+    const hosts = await allowedHostsOf(options.ctx, plugin)
     const headers = new Headers(c.req.raw.headers)
     for (const name of DROPPED_HEADERS) headers.delete(name)
     const method = c.req.method

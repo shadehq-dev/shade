@@ -2,7 +2,7 @@ import { and, desc, eq, gt, isNotNull, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { actingAs, forPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { actingAs, forPlugin, pluginOfContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import { conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, INVALID_INPUT } from '../../../kernel/errors.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { assertCan, can } from '../../../kernel/permissions.ts'
@@ -101,7 +101,7 @@ async function issue(
       shareId = row!.id
     }
     const result = previewsOf(ctx).signCore({ ...claims, ...(shareId ? { share: shareId } : {}) }, expiresAt, now)
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'content.preview',
       targetType: audit.targetType,
       targetId: audit.targetId,
@@ -252,7 +252,7 @@ export async function revokePreviewShare(ctx: ServiceContext, id: string, now = 
   if (share.revokedAt) return
   await ctx.db.transaction(async (tx) => {
     await tx.update(previewShares).set({ revokedAt: now, revokedBy: teamMemberIdOf(ctx) }).where(eq(previewShares.id, share.id))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'content.preview.revoke',
       targetType: share.plugin ?? share.collection!,
       targetId: share.subject ?? share.entryId!,

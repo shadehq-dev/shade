@@ -82,7 +82,7 @@ export async function updateBackupSettings(ctx: ServiceContext, input: unknown, 
     const values = { cron: settings.cron, keepDaily: settings.keep.daily, keepWeekly: settings.keep.weekly, keepMonthly: settings.keep.monthly, updatedBy: teamMemberIdOf(ctx) }
     await tx.insert(backupSettings).values({ id: true, ...values })
       .onConflictDoUpdate({ target: backupSettings.id, set: { ...values, updatedAt: new Date() } })
-    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: SETTINGS_TARGET, targetId: SETTINGS_TARGET, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: SETTINGS_TARGET, targetId: SETTINGS_TARGET, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
   })
   return getBackupOverview(ctx, environment)
 }
@@ -97,7 +97,7 @@ export async function recordBackupTargetChange(ctx: ServiceContext, change: Back
   assertCan(ctx.actor, 'settings.update')
   const done = change.target ? 'Set where backups go' : 'Removed where backups go'
   const failed = change.target ? 'Could not save where backups go' : 'Could not remove where backups go'
-  await ctx.db.transaction(tx => recordAudit({ db: tx }, ctx, {
+  await ctx.db.transaction(tx => recordAudit(withDb(ctx, tx), ctx, {
     action: 'settings.update',
     targetType: SETTINGS_TARGET,
     targetId: 'backup-target',

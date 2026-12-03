@@ -3,6 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { emailLog } from './email.sql.ts'
+import { own } from './data.ts'
 
 /*
  * What email keeps about people, and for how long (decision 0017): the log of sent emails. Registered by
@@ -26,5 +27,5 @@ registerRetention({
   label: 'retention.kinds.emailLog',
   defaultDays: 90,
   minDays: 7,
-  purge: async (db, before) => (await db.delete(emailLog).where(lt(emailLog.createdAt, before)).returning({ id: emailLog.id })).length
+  purge: own(async (db, before) => (await db.delete(emailLog).where(lt(emailLog.createdAt, before)).returning({ id: emailLog.id })).length)
 })

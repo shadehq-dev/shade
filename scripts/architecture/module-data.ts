@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import { parseModules, MODULE_LIST } from './features.ts'
 import { partOf, pathInPart, resolveIn, type Graph } from './graph.ts'
-import { ENTRY_POINTS, KERNEL } from './map.ts'
+import { ENTRY_POINTS, FRONT_DOORS, KERNEL } from './map.ts'
 
 /*
  * A module reaches the database through its own handle (decision 0019 point 8.1): in a module's code (a part that is
@@ -10,8 +10,16 @@ import { ENTRY_POINTS, KERNEL } from './map.ts'
  * - no `.db` is read off a context or anything else (`ctx.db`, `const { db } = ctx`): the files that still do are listed
  *   in UNSCOPED_FILES (scripts/architecture/map.ts), which only shrinks;
  * - no other part's `server/data.ts` is imported: another module's accessor would run the statements as that module;
- * - `moduleData(` is called only in the part's own `server/data.ts`, with its module's name written out.
+ * - `moduleData(` is called only in the part's own `server/data.ts`, with its module's name written out, and only that
+ *   file imports a value from `kernel/data/module-data.ts` (types such as `DataContext` may be imported anywhere);
+ * - `scopedDb` (`kernel/data/scoped.ts`) is not imported: a module never picks another owner for a handle;
+ * - a front door does not re-export `db`: another part reaching it would run its statements as this module.
  */
+
+/** The kernel file that makes a module's accessor. */
+export const MODULE_DATA = 'kernel/data/module-data.ts'
+/** The kernel file that scopes a handle to an owner. */
+export const SCOPED = 'kernel/data/scoped.ts'
 
 /** Where a part's accessor lives, inside the part. */
 export const DATA_FILE = 'server/data.ts'
@@ -38,10 +46,17 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
   const handles: string[] = []
   const crossed: string[] = []
   const part = partOf(file)
+  const door = (FRONT_DOORS as readonly string[]).includes(pathInPart(file))
   const visit = (node: ts.Node): void => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       const target = resolveIn(files, file, node.moduleSpecifier.text)
+      const values = valueNames(node)
       if (target && pathInPart(target) === DATA_FILE && partOf(target) !== KERNEL && partOf(target) !== part) crossed.push(lineOf(source, node))
+      else if (target === MODULE_DATA && pathInPart(file) !== DATA_FILE && values.length > 0) crossed.push(lineOf(source, node))
+      else if (target === SCOPED && (values.includes('scopedDb') || values.includes('*'))) crossed.push(lineOf(source, node))
+      else if (door && ts.isExportDeclaration(node) && (values.includes('db') || (values.includes('*') && target !== undefined && pathInPart(target) === DATA_FILE))) crossed.push(lineOf(source, node))
+    } else if (door && ts.isExportDeclaration(node) && !node.moduleSpecifier && valueNames(node).includes('db')) {
+      crossed.push(lineOf(source, node))
     } else if (ts.isPropertyAccessExpression(node) && node.name.text === 'db') {
       handles.push(lineOf(source, node))
     } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) && (node.propertyName ?? node.name).getText(source) === 'db' && !madeByModuleData(node.parent)) {
@@ -55,6 +70,23 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
   }
   visit(source)
   return { handles, crossed }
+}
+
+/** The value names an import or export statement brings in or sends on (`*` for a whole module), types left out. */
+function valueNames(node: ts.ImportDeclaration | ts.ExportDeclaration): string[] {
+  if (ts.isImportDeclaration(node)) {
+    const clause = node.importClause
+    if (!clause || clause.isTypeOnly) return []
+    const names = clause.name ? ['default'] : []
+    const bindings = clause.namedBindings
+    if (bindings && ts.isNamespaceImport(bindings)) return [...names, '*']
+    if (bindings) names.push(...bindings.elements.filter(each => !each.isTypeOnly).map(each => (each.propertyName ?? each.name).text))
+    return names
+  }
+  if (node.isTypeOnly) return []
+  if (!node.exportClause) return ['*']
+  if (!ts.isNamedExports(node.exportClause)) return ['*']
+  return node.exportClause.elements.filter(each => !each.isTypeOnly).flatMap(each => [...new Set([(each.propertyName ?? each.name).text, each.name.text])])
 }
 
 /**

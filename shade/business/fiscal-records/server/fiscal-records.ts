@@ -11,6 +11,7 @@ import { registerRetention } from '../../../features/retention/server/index.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { nextNumber, type TakenNumber } from '../../numbering/server/index.ts'
 import { fiscalRecords } from './fiscal-records.sql.ts'
+import { own } from './data.ts'
 
 /*
  * Fiscal records (decision 0002 point 21.9, decision 0017 point 3): a plugin issues a document the law keeps (an
@@ -128,7 +129,7 @@ registerRetention({
   defaultDays: (FISCAL_RETENTION_YEARS + 1) * 366,
   minDays: (FISCAL_RETENTION_YEARS + 1) * 366,
   fixed: true,
-  purge: (db, _before, now) => purgeFiscalRecords(db, now)
+  purge: own((db, _before, now) => purgeFiscalRecords(db, now))
 })
 
 // A person's fiscal records are kept by law until their end date (decision 0017 point 3): an erasure counts them as

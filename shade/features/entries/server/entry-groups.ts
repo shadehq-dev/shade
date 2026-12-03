@@ -18,6 +18,7 @@ import { loadData, type Row } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { titleOf } from './title.ts'
 import { withDb } from '../../../kernel/context.ts'
+import { own } from './data.ts'
 
 /*
  * Entry groups and entry limits (decision 0010 point 19). An entry belongs to the team groups its creator was in when it
@@ -147,7 +148,7 @@ export async function setEntryGroups(ctx: ServiceContext, slug: string, id: stri
     if (removed.length) await tx.delete(entryGroups).where(and(eq(entryGroups.collection, slug), eq(entryGroups.entryId, String(key)), inArray(entryGroups.groupId, removed)))
     if (added.length) await tx.insert(entryGroups).values(added.map(groupId => ({ collection: slug, entryId: String(key), groupId })))
     const [data] = await loadData(tx, model.main, model.fields, [row])
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${slug}.groups`,
       targetType: slug,
       targetId: String(key),
@@ -169,14 +170,14 @@ const collectionsOf = (plugin: string) => installedPlugins().find(candidate => c
 // A plugin's entries' groups are backed up and forgotten with its collections when it is uninstalled.
 registerPluginOwnedData({
   key: 'entry-groups',
-  backup: async (db, plugin): Promise<Record<string, unknown[]>> => {
+  backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const slugs = collectionsOf(plugin)
     return slugs.length ? { [getTableName(entryGroups)]: await db.select().from(entryGroups).where(inArray(entryGroups.collection, slugs)) } : {}
-  },
-  forget: async (tx, plugin): Promise<Record<string, number>> => {
+  }),
+  forget: own(async (tx, plugin): Promise<Record<string, number>> => {
     const slugs = collectionsOf(plugin)
     if (!slugs.length) return {}
     const gone = await tx.delete(entryGroups).where(inArray(entryGroups.collection, slugs)).returning({ id: entryGroups.entryId })
     return gone.length ? { entryGroups: gone.length } : {}
-  }
+  })
 })

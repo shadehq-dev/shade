@@ -11,6 +11,7 @@ import { registerEntrySearch, type EntrySearchRequest } from '../../entries/serv
 import { publicLanguage, readLanguages } from '../../settings/server/index.ts'
 import { ENTRY_SEARCH_LIMIT, EntrySearchQuery, SEARCH_MAX_REACH, SearchInput, type EntrySearchResult, type SearchHighlight, type SearchHit, type SearchResult } from '../shared/index.ts'
 import { configSql, normalizeSql } from './language.ts'
+import { own } from './data.ts'
 
 /*
  * Searching the index (decision 0008 points 12.5 to 12.7). Queries are parsed with `websearch_to_tsquery` (quotes, `or`,
@@ -40,8 +41,8 @@ const documents = sql.identifier('search_documents')
 async function underTimeout<T>(db: DbOrTx, run: (tx: DbOrTx) => Promise<T>): Promise<T> {
   try {
     return await db.transaction(async (tx) => {
-      // The timeout in force is read before the search's is set (a select list is read left to right).
-      const [was] = await tx.execute<{ before: string }>(sql`select current_setting('statement_timeout') as before, set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`)
+      const [was] = await tx.execute<{ before: string }>(sql`select current_setting('statement_timeout') as before`)
+      await tx.execute(sql`select set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`)
       const result = await run(tx)
       if (db instanceof PgTransaction) await tx.execute(sql`select set_config('statement_timeout', ${was!.before}, true)`)
       return result
@@ -116,7 +117,7 @@ async function matchingIds(db: DbOrTx, request: EntrySearchRequest): Promise<str
   return rows.map(row => row.entry_id)
 }
 
-registerEntrySearch(matchingIds)
+registerEntrySearch(own(matchingIds))
 
 // The highlights' markers: control characters, which the index never holds (`plain`, text.ts).
 const START = '\u0001'

@@ -433,7 +433,7 @@ export async function setErrorResolved(ctx: ServiceContext, id: string, input: z
       if (current) return current
     }
     if (!updated) throw notFound({ key: 'errors.errors.notFound' }, 'Error not found')
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: resolved ? 'errors.resolve' : 'errors.reopen',
       targetType: 'error',
       targetId: updated.id,
@@ -446,7 +446,7 @@ export async function setErrorResolved(ctx: ServiceContext, id: string, input: z
 }
 
 /** How many error groups were first seen since `since` (`error_log_first_seen_at_idx`), for the metrics (decision 0018 point 11.4). */
-export async function countErrorGroupsOpenedSince(db: DbOrTx, since: Date): Promise<number> {
-  const [row] = await db.select({ value: count() }).from(errorLog).where(gte(errorLog.firstSeenAt, since))
+export async function countErrorGroupsOpenedSince(ctx: DataContext, since: Date): Promise<number> {
+  const [row] = await db(ctx).select({ value: count() }).from(errorLog).where(gte(errorLog.firstSeenAt, since))
   return row?.value ?? 0
 }

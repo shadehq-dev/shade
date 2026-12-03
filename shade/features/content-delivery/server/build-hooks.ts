@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, isNull, lt, lte, ne, notInArray, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { pluginOfContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery, sweepDeliveries } from '../../../kernel/deliveries.ts'
 import { ListQuery, type Paginated } from '../../../kernel/common.ts'
@@ -12,7 +12,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { ReportBuildHookInput, type BuildHookDelivery, type BuildHookStatus } from '../shared/build-hooks.ts'
 import { buildHookDeliveries } from './build-hooks.sql.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -171,7 +171,7 @@ export async function reportBuildHooks(ctx: ServiceContext, input: z.input<typeo
   return ctx.db.transaction(async (tx) => {
     const settled = await settleBuildReport(tx, owner, { ok, error: buildError, startedAt: new Date(startedAt) })
     const builds = `${settled.length} build${settled.length === 1 ? '' : 's'}`
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'build.report',
       targetType: 'build',
       summary: ok ? `Build succeeded (${builds})` : `Build failed: ${buildError!.slice(0, 200)} (${builds})`,
@@ -200,5 +200,5 @@ registerRetention({
   help: 'retention.kinds.buildHookDeliveriesHelp',
   defaultDays: 90,
   minDays: 7,
-  purge: purgeBuildHookDeliveries
+  purge: own(purgeBuildHookDeliveries)
 })

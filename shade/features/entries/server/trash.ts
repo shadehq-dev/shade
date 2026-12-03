@@ -16,7 +16,7 @@ import { collectReferences, findReferrers, missingReferenceIssues } from './refs
 import { titleOf } from './title.ts'
 import { entryTrash } from './trash.sql.ts'
 import { assertWithinLimit, forgetEntryGroups, limitedIds } from './entry-groups.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -68,7 +68,7 @@ export async function trash(ctx: ServiceContext, model: Model, id: string): Prom
         .where(eq(idColumn(model), key))
     }
     await tx.insert(entryTrash).values({ collection: slug, entryId: String(key), title, deletedBy: accountIdOf(ctx) })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${slug}.trash`,
       targetType: slug,
       targetId: String(key),
@@ -110,7 +110,7 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
       throw conflict({ key: 'entries.errors.usesTrashed', params: { item: model.config.labels.singular.toLowerCase() } }, `This ${model.config.labels.singular.toLowerCase()} uses something that is in the trash. Restore that first.`)
     }
     await tx.delete(entryTrash).where(and(eq(entryTrash.collection, slug), eq(entryTrash.entryId, trashed.entryId)))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${slug}.untrash`,
       targetType: slug,
       targetId: String(key),
@@ -160,7 +160,7 @@ export async function purgeEntry(ctx: ServiceContext, slug: string, id: string):
     const row = await lockAnyRow(tx, model, key)
     if (row) await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'delete')
     const title = await purgeIn(tx, model, key)
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${model.slug}.purge`,
       targetType: model.slug,
       targetId: String(key),
@@ -245,14 +245,14 @@ const collectionsOf = (plugin: string) => installedPlugins().find(candidate => c
 // A plugin's entries in the trash are backed up and forgotten with its collections when it is uninstalled.
 registerPluginOwnedData({
   key: 'trash',
-  backup: async (db, plugin): Promise<Record<string, unknown[]>> => {
+  backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const slugs = collectionsOf(plugin)
     return slugs.length ? { [getTableName(entryTrash)]: await db.select().from(entryTrash).where(inArray(entryTrash.collection, slugs)) } : {}
-  },
-  forget: async (tx, plugin): Promise<Record<string, number>> => {
+  }),
+  forget: own(async (tx, plugin): Promise<Record<string, number>> => {
     const slugs = collectionsOf(plugin)
     if (!slugs.length) return {}
     const gone = await tx.delete(entryTrash).where(inArray(entryTrash.collection, slugs)).returning({ id: entryTrash.entryId })
     return gone.length ? { trash: gone.length } : {}
-  }
+  })
 })

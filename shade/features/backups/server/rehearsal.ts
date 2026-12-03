@@ -84,7 +84,7 @@ export async function runRehearsal(ctx: ServiceContext, options: RehearsalOption
     if (problems.length) throw new Error(`The restored database does not match the backup: ${problems.slice(0, 5).join('; ')}${problems.length > 5 ? `; and ${problems.length - 5} more` : ''}`)
     await db.transaction(async (tx) => {
       await tx.update(backupRuns).set({ outcome: 'ok', tables, finishedAt: now() }).where(eq(backupRuns.id, run!.id))
-      await recordAudit({ db: tx }, ctx, { action: 'backups.rehearse', targetType: 'backup', targetId: manifest.id, summary: `Restored backup ${manifest.id} into the scratch database and checked it`, meta: { tables, files: manifest.files.length } })
+      await recordAudit(withDb(ctx, tx), ctx, { action: 'backups.rehearse', targetType: 'backup', targetId: manifest.id, summary: `Restored backup ${manifest.id} into the scratch database and checked it`, meta: { tables, files: manifest.files.length } })
     })
     rehearsalsTotal.inc({ outcome: 'ok' })
     lastRehearsal.set(undefined, now().getTime() / 1000)

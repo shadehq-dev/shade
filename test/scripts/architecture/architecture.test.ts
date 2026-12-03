@@ -7,9 +7,9 @@ import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../.
 import { permissionFindings } from '../../../scripts/architecture/permissions.ts'
 import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from '../../../scripts/architecture/scoped.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
+import { deepHandleImports, handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
 import { moduleDataFindings, moduleDataUses, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
-import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, UNSCOPED_FILES } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, UNSCOPED_FILES, DEEP_HANDLE_IMPORTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -301,15 +301,29 @@ ${list(found)}`).toEqual([])
 
   // Decision 0019 point 8.1: a module's front door takes the caller's context, and the module runs its statements as itself.
   describe('the module handle rule', () => {
+    const UNSCOPED_PIN = 142
+    const DEEP_HANDLE_PIN = 23
+
     it('exports no front-door function that takes a database handle first', () => {
       const found = handleExports(graph, fileReader(SHADE_ROOT)).map(each => `${each.door}: ${each.name}(${each.first}) ← ${each.declaredIn}`)
       expect(found, `${NO_HANDLE_EXPORTS}\n${list(found)}`).toEqual([])
+    })
+
+    it('imports a function that takes a handle first from inside a module only where DEEP_HANDLE_IMPORTS lists it, and lists none that is not', () => {
+      const found = deepHandleImports(graph, fileReader(SHADE_ROOT)).map(each => `${each.importer}: ${each.name}`)
+      expect(found, `${NO_HANDLE_EXPORTS}\nThe list only shrinks.`).toEqual([...DEEP_HANDLE_IMPORTS].sort())
     })
 
     const data = moduleDataFindings(graph, fileReader(SHADE_ROOT))
 
     it('reads a handle off a context only in the files UNSCOPED_FILES lists, and lists none that does not', () => {
       expect(data.unscoped, `${OWN_HANDLE_ONLY}\nThe list only shrinks.`).toEqual([...UNSCOPED_FILES].sort())
+    })
+
+    // The lists only shrink: a new entry fails here, and a removed one lowers the pin with it.
+    it('keeps the shrink-only lists at their pinned length', () => {
+      expect(UNSCOPED_FILES.length, 'UNSCOPED_FILES only shrinks: lower the pin when an entry goes').toBe(UNSCOPED_PIN)
+      expect(DEEP_HANDLE_IMPORTS.length, 'DEEP_HANDLE_IMPORTS only shrinks: lower the pin when an entry goes').toBe(DEEP_HANDLE_PIN)
     })
 
     it('reaches no other part\'s accessor and makes a module\'s accessor only in its own server/data.ts', () => {
@@ -357,6 +371,43 @@ ${list(found)}`).toEqual([])
       expect(uses('features/a/server/x.ts', 'const { db } = moduleData(\'a\')').crossed).toEqual(['features/a/server/x.ts:1'])
       expect(uses('features/a/server/data.ts', 'export const { db } = moduleData(\'b\')').crossed).toEqual(['features/a/server/data.ts:1'])
       expect(uses('features/a/server/data.ts', 'export const { db } = moduleData(\'a\')')).toEqual({ handles: [], crossed: [] })
+    })
+
+    const kernelFiles = new Set([...files, 'kernel/data/module-data.ts', 'kernel/data/scoped.ts', 'features/a/server/index.ts', 'features/a/index.ts'])
+    const imports = (file: string, text: string) => moduleDataUses(file, text, kernelFiles, 'a').crossed
+
+    it('lets only the part\'s own server/data.ts import a value from the accessor maker, and no module code import scopedDb', () => {
+      expect(imports('features/a/server/x.ts', 'import { moduleData } from \'../../../kernel/data/module-data.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'import { kernelData } from \'../../../kernel/data/module-data.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'import type { DataContext } from \'../../../kernel/data/module-data.ts\'')).toEqual([])
+      expect(imports('features/a/server/data.ts', 'import { moduleData } from \'../../../kernel/data/module-data.ts\'')).toEqual([])
+      expect(imports('features/a/server/x.ts', 'import { scopedDb } from \'../../../kernel/data/scoped.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'import * as scoped from \'../../../kernel/data/scoped.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'import { isReadOnlyTransaction } from \'../../../kernel/data/scoped.ts\'')).toEqual([])
+    })
+
+    it('finds a front door that re-exports the module\'s db', () => {
+      expect(imports('features/a/server/index.ts', 'export { db } from \'./data.ts\'')).toEqual(['features/a/server/index.ts:1'])
+      expect(imports('features/a/server/index.ts', 'export * from \'./data.ts\'')).toEqual(['features/a/server/index.ts:1'])
+      expect(imports('features/a/server/index.ts', 'import { db as handle } from \'./data.ts\'\nexport { handle as db }')).toEqual(['features/a/server/index.ts:2'])
+      expect(imports('features/a/index.ts', 'export { db as moduleDb } from \'./server/data.ts\'')).toEqual(['features/a/index.ts:1'])
+      expect(imports('features/a/server/x.ts', 'export { db } from \'./data.ts\'')).toEqual([])
+    })
+
+    it('finds a function that takes a handle first imported from inside a module, but not through its door or as a type', () => {
+      const deep = (sources: Record<string, string>) => deepHandleImports({ files: Object.keys(sources), imports: [] }, file => sources[file] ?? '')
+        .map(each => `${each.importer}: ${each.name} ← ${each.declaredIn}`)
+      expect(deep({
+        'exports/core.ts': 'import { one } from \'../features/a/server/one.ts\'\nexport { two } from \'../features/a/server/one.ts\'\nexport { three } from \'../features/a/server/index.ts\'\nimport type { four } from \'../features/a/server/one.ts\'',
+        'kernel/x.ts': 'import { five } from \'../features/a/server/one.ts\'',
+        'features/a/server/one.ts': 'export function one(db: DbOrTx) {}\nexport function two(tx: Tx) {}\nexport function four(db: DbOrTx) {}\nexport function five(db: Database) {}\nexport function six(ctx: DataContext) {}',
+        'features/a/server/index.ts': 'export function three(db: DbOrTx) {}',
+        'features/a/server/b.ts': 'import { one } from \'./one.ts\''
+      })).toEqual([
+        'exports/core.ts: one ← features/a/server/one.ts',
+        'exports/core.ts: two ← features/a/server/one.ts',
+        'kernel/x.ts: five ← features/a/server/one.ts'
+      ])
     })
   })
 

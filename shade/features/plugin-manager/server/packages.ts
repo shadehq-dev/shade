@@ -36,6 +36,7 @@ import { plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 export type { PluginPackageSummary } from '../shared/packages.ts'
 
@@ -433,7 +434,7 @@ export async function installPluginPackages(ctx: ServiceContext, input: InstallP
     for (const [at, { pkg, signedBy, staged }] of checked.entries()) {
       const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, approvalId: null, accepted: accepted[at]!, alongside, staged })
       const words = `${pkg.version} (trusted, signed by ${signedBy})`
-      await recordAudit({ db: tx }, ctx, {
+      await recordAudit(withDb(ctx, tx), ctx, {
         action: staged ? 'plugins.stage' : 'plugins.install',
         targetType: 'plugin',
         targetId: pkg.name,
@@ -568,8 +569,8 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     // What was agreed to goes with the package: installed again, it is asked again.
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
     // Its team roles go, and their members are deactivated, kept with their history (plugin roles).
-    const roles = await removePluginRoles({ db: tx }, ctx, name)
-    await recordAudit({ db: tx }, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })
+    const roles = await removePluginRoles(withDb(ctx, tx), ctx, name)
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })
   })
   await customRolesChanged(ctx)
   await refreshPluginSwitch(ctx.db)
@@ -624,7 +625,7 @@ export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt
   assertCan(ctx.actor, 'plugins.manage')
   const row = await ctx.db.transaction(async (tx) => {
     const [created] = await tx.insert(instanceRestarts).values({ requestedBy: teamMemberIdOf(ctx) }).returning()
-    await recordAudit({ db: tx }, ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
     return created!
   })
   announce(ctx, 'restart', 'requested')

@@ -129,7 +129,7 @@ export function registerCollectors(runtime: Runtime, registry: MetricsRegistry =
         name: 'error_groups',
         gauges: [errorGroups],
         collect: async (set) => {
-          set(errorGroups, undefined, await countErrorGroupsOpenedSince(runtime.db, new Date(Date.now() - HOUR_MS)))
+          set(errorGroups, undefined, await countErrorGroupsOpenedSince({ db: runtime.db }, new Date(Date.now() - HOUR_MS)))
         }
       }),
       registry.collector({

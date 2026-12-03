@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
-import { rootContext, type ServiceContext } from '../../../kernel/context.ts'
+import { rootContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -170,7 +170,7 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
     // The key's index decides: a create of the same key at the same moment waits for this one, then finds it taken.
     const [row] = await tx.insert(teamRoles).values({ key, name, description, grants }).onConflictDoNothing({ target: teamRoles.key }).returning()
     if (!row) throw conflict({ key: 'team.errors.roleTaken', params: { key } }, `A role "${key}" already exists`)
-    await recordAudit({ db: tx }, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { grants } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { grants } })
     return row
   })
   await customRolesChanged(ctx)
@@ -199,7 +199,7 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
     // Always later than the version read, even within its millisecond: a form read before this save must not match it.
     const updatedAt = new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1))
     await tx.update(teamRoles).set({ name, description, grants, updatedAt }).where(eq(teamRoles.key, key))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'roles.update',
       targetType: 'role',
       targetId: key,
@@ -226,7 +226,7 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
     const [used] = await tx.select({ teamMembers: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
     if (used!.teamMembers > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.teamMembers } }, `${used!.teamMembers} team member(s) have this role: give them another role first`)
     await tx.delete(teamRoles).where(eq(teamRoles.key, key))
-    await recordAudit({ db: tx }, ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
   })
   await customRolesChanged(ctx)
 }

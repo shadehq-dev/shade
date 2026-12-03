@@ -91,7 +91,7 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
       await assertRoom(withDb(ctx, tx), 'team-members')
       const [created] = await tx.insert(teamMembers).values({ email, name, role: 'admin' }).returning({ id: teamMembers.id, email: teamMembers.email })
       await storePasswordHash(tx, created!.id, passwordHash)
-      await recordAudit({ db: tx }, { actor: null, via: ctx.via }, {
+      await recordAudit(withDb(ctx, tx), { actor: null, via: ctx.via }, {
         action: 'team.manage',
         targetType: 'team-member',
         targetId: created!.id,

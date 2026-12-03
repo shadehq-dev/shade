@@ -130,7 +130,7 @@ export async function startProgram(ctx: ServiceContext, name: string): Promise<H
     // Every other token of the program goes: the old one, and any left by a start that died before this swap.
     await deleteProgramTokensOf(withDb(ctx, tx), name, issued.token.id)
     await tx.update(programs).set({ tokenId: issued.token.id, updatedAt: new Date() }).where(eq(programs.name, name))
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'programs.start',
       targetType: 'program',
       targetId: name,

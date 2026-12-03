@@ -3,7 +3,7 @@ import { count, desc, eq } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
-import { afterCommit, pluginOfContext, systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, pluginOfContext, systemContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery } from '../../../kernel/deliveries.ts'
 import { conflict, forbidden, parseInput } from '../../../kernel/errors.ts'
@@ -32,7 +32,7 @@ import { contactLanguages, editorLanguages, type EmailLanguage } from './editors
 import { emailLog } from './email.sql.ts'
 import { log } from '../../../kernel/log.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -84,14 +84,14 @@ export async function renewEmailWebhook(ctx: ServiceContext): Promise<EmailSetti
     const { settings } = await stored(tx)
     if (settings?.driver !== 'brevo') throw conflict({ key: 'email.errors.webhookBrevoOnly' }, 'Only Brevo reports bounces to a webhook')
     const made = await newWebhookToken(tx, ctx)
-    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: 'Made a new webhook address for Brevo', meta: { secrets: [WEBHOOK_SECRET] } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: 'Made a new webhook address for Brevo', meta: { secrets: [WEBHOOK_SECRET] } })
     return made
   })
   const view = await getEmailSettings(ctx)
   return { ...view, webhook: { set: true, address: webhookAddress(ctx, token), eventLately: view.webhook?.eventLately ?? false } }
 }
 
-registerProviderSetup({ name: PROVIDER, configured: db => isEmailConfigured({ db }), importSettings: (ctx, settings) => updateEmailSettings(ctx, settings as z.input<typeof UpdateEmailSettingsInput>) })
+registerProviderSetup({ name: PROVIDER, configured: own(db => isEmailConfigured({ db })), importSettings: (ctx, settings) => updateEmailSettings(ctx, settings as z.input<typeof UpdateEmailSettingsInput>) })
 
 /**
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
@@ -124,7 +124,7 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
     const made = settings.driver === 'brevo' && !hadToken
       ? await newWebhookToken(tx, ctx)
       : null
-    await recordAudit({ db: tx }, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: made ? [...changedSecrets, WEBHOOK_SECRET] : changedSecrets } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: made ? [...changedSecrets, WEBHOOK_SECRET] : changedSecrets } })
     return made
   })
   const view = await getEmailSettings(ctx)

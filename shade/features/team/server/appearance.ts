@@ -7,6 +7,7 @@ import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb } from '../../../kernel/context.ts'
 
 /**
  * A team member's own admin theme, or null when they have none (or the stored one no longer fits: the contrast
@@ -31,6 +32,6 @@ export async function storeOwnTheme(ctx: ServiceContext, memberId: string, theme
     if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     if (JSON.stringify(row.appearance ?? null) === JSON.stringify(theme)) return
     await tx.update(teamMembers).set({ appearance: theme }).where(eq(teamMembers.id, id))
-    await recordAudit({ db: tx }, ctx, { action: 'team.update', targetType: 'team-member', targetId: id, summary: theme ? 'Changed their admin theme' : 'Reset their admin theme' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'team.update', targetType: 'team-member', targetId: id, summary: theme ? 'Changed their admin theme' : 'Reset their admin theme' })
   })
 }

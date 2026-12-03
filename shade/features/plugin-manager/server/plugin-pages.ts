@@ -66,7 +66,7 @@ export async function saveUntrustedPluginPage(ctx: ServiceContext, plugin: strin
   await ctx.db.transaction(async (tx) => {
     // An admin's save, not the plugin's: kept as a plain value of its own, whatever the key held, never expiring.
     await writeAdminKvValue(withDb(ctx, tx), plugin, adminPageKey(slug), value, baseUpdatedAt)
-    await recordAudit({ db: tx }, ctx, { action: 'plugins.page', targetType: 'plugin', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.page', targetType: 'plugin', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })
   })
   return getUntrustedPluginPage(ctx, plugin, slug)
 }

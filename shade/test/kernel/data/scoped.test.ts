@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { afterCommit, forPlugin, inReadOnlyTransaction, inTransaction, rootContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, forPlugin, inReadOnlyTransaction, inTransaction, pluginCallback, rootContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { isReadOnlyTransaction, KERNEL_OWNER, MAIN_TENANT, scopedDb, scopeOf } from '../../../kernel/data/scoped.ts'
 import { moduleData } from '../../../kernel/data/module-data.ts'
 import type { Database, DbOrTx, Tx } from '../../../kernel/db/client.ts'
@@ -211,6 +211,40 @@ describe('the scoped database handle', () => {
     expect(await leftOpen()).toBe(0)
   })
 
+  it('keeps a read-only transaction failed through the savepoints that follow a caught failure', async () => {
+    const readOnly = { accessMode: 'read only' } as const
+    const division = (tx: DbOrTx) => tx.execute(sql`select 1/0`)
+    // A savepoint that runs nothing: it is never sent on its own, so nothing rolls back, and the failure stands.
+    await expect(as('content').transaction(async (tx) => {
+      await failure(division(tx))
+      expect(await nested(tx, async () => 'nothing', {})).toBe('nothing')
+      return 'answered'
+    }, readOnly)).rejects.toThrow(/rolled back|aborted/)
+    // A savepoint whose own statement fails as well.
+    await expect(as('content').transaction(async (tx) => {
+      await failure(division(tx))
+      expect(await failure(nested(tx, async inner => division(inner), {}))).toMatch(/aborted/)
+      return 'answered'
+    }, readOnly)).rejects.toThrow('The transaction was rolled back')
+    // An inner savepoint rolled back (which left the transaction sound), then the outer one caught a failure of its own:
+    // the inner rollback does not hide the later failure.
+    await expect(as('content').transaction(async (tx) => {
+      expect(await nested(tx, async (outer) => {
+        await nested(outer, async inner => division(inner), {}).catch(() => null)
+        await failure(division(outer))
+        return 'answered'
+      }, {})).toBe('answered')
+      return 'answered'
+    }, readOnly)).rejects.toThrow(/rolled back|aborted/)
+    // A failure caught on another owner's handle on the same transaction fails it as well.
+    await expect(as('content').transaction(async (tx) => {
+      await failure(division(as('privacy', tx)))
+      await failure(as('privacy', tx).execute(sql`select 1`))
+      return 'answered'
+    }, readOnly)).rejects.toThrow('The transaction was rolled back')
+    expect(await leftOpen()).toBe(0)
+  })
+
   it('refuses a tenant other than the one, and an owner that is no module or plugin', () => {
     expect(() => scopedDb(test.db, { owner: 'content', tenant: 'other' })).toThrow('unknown tenant "other"')
     expect(() => scopedDb(test.db, { owner: 'Content; reset role', tenant: MAIN_TENANT })).toThrow('no module\'s or plugin\'s name')
@@ -261,5 +295,20 @@ describe('the scoped database handle', () => {
       expect(await txCtx.db.execute(sql`select count(*)::int as n from notes`)).toEqual([{ n: 1 }])
     })
     expect(await notes()).toEqual(['mine'])
+  })
+
+  it('runs a callback a module registers as that module, and one a plugin registers as the plugin, whoever calls it', async () => {
+    const seen: string[] = []
+    const fromContent = moduleData('content').own(async (db: DbOrTx) => void seen.push(String(await owner(db))))
+    const fromShop = pluginCallback('shop', async (db: DbOrTx) => void seen.push(String(await owner(db))))
+    const privacy = moduleData('privacy')
+    const ctx = rootContext(test.db, 'test')
+    await fromContent(privacy.db(ctx))
+    await fromShop(privacy.db(ctx))
+    await inTransaction(ctx, async (txCtx) => {
+      await fromContent(privacy.db(txCtx))
+      await fromShop(privacy.db(txCtx))
+    })
+    expect(seen).toEqual(['content', 'plugin:shop', 'content', 'plugin:shop'])
   })
 })

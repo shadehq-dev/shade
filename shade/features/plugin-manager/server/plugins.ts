@@ -1,6 +1,7 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { own } from './data.ts'
 import * as z from 'zod'
 import { inTransaction, pluginOfContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
@@ -100,7 +101,7 @@ async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
  */
 // The provider registry asks Postgres which plugins are on (under its lock), not this container's switch: a plugin
 // switched on elsewhere a moment ago still needs its providers (decision 0013).
-readPluginsOnWith(async db => [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name))
+readPluginsOnWith(own(async db => [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)))
 
 export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
   const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
@@ -255,7 +256,7 @@ export async function switchPlugin(
     }
     await tx.insert(pluginsTable).values({ name, enabled, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: pluginsTable.name, set: { enabled, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: enabled ? 'plugins.enable' : 'plugins.disable',
       targetType: 'plugin',
       targetId: name,
@@ -366,7 +367,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
     }
     await tx.insert(pluginsTable).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: pluginsTable.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.settings',
       targetType: 'plugin',
       targetId: name,

@@ -110,7 +110,8 @@ describe('the modules\' fault boundary (decision 0003 point 20.6)', () => {
     } finally {
       client.unsafe = unsafe
     }
-    expect(queries).toBe(3)
+    // The error log's query runs as the errors module, scoped on the pool: its commit is the one more round trip.
+    expect(queries).toBe(4)
   })
 
   it('pauses a failing module through the ports: the errors part\'s count in, its alert out', async () => {

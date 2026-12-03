@@ -4,7 +4,7 @@ import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { inTransaction, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, pluginOfContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, parseInput, serviceUnavailable, unauthorized } from '../../../kernel/errors.ts'
 import { guardedFetch, OUTBOUND_TIMEOUT_MS, type OutboundVerdict } from '../../../kernel/outbound.ts'
@@ -267,7 +267,7 @@ export async function finishOAuth(ctx: ServiceContext, sessionId: string | null,
   await ctx.db.transaction(async (tx) => {
     await tx.insert(grants).values({ plugin: plugin.name, provider: pending.provider, account: pending.account, ...sealed })
       .onConflictDoUpdate({ target: [grants.plugin, grants.provider, grants.account], set: sealed })
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.oauth.connect',
       targetType: 'plugin',
       targetId: plugin.name,
@@ -434,7 +434,7 @@ async function refreshOnce(ctx: ServiceContext, plugin: string, provider: string
       await inTransaction(ctx, async ({ db: tx }) => {
         const [marked] = await tx.update(grants).set({ status: 'broken', lastError: code, refreshingUntil: null, updatedAt: new Date() }).where(ours).returning({ id: grants.id })
         if (!marked) return
-        await recordAudit({ db: tx }, ctx, {
+        await recordAudit(withDb(ctx, tx), ctx, {
           action: 'plugins.oauth.refresh-failed',
           targetType: 'plugin',
           targetId: plugin,
@@ -514,7 +514,7 @@ export async function disconnectOAuth(ctx: ServiceContext, name: string, provide
   const taken = await ctx.db.transaction(async (tx) => {
     const found = await takeGrants(tx, ctx.vault, name, { provider, account })
     if (!found.length) throw notConnected(provider, account)
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.oauth.disconnect',
       targetType: 'plugin',
       targetId: name,

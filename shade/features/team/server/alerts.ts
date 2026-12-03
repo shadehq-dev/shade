@@ -3,6 +3,7 @@ import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { accountIds, audited, burst, FAILED_SIGN_IN_BURST, line, permissionRefusalSurges, registerAlertRule, setTeamPeople } from '../../errors/server/index.ts'
 import { activeAdmins, teamMembersOf } from './directory.ts'
 import { registerAddressWatcher } from '../../email/server/index.ts'
+import { own } from './data.ts'
 
 // The alert rules about the team (decision 0018; review foundation 9): read from the team's audit entries.
 
@@ -69,7 +70,7 @@ registerAlertRule({
     en: 'One account was refused 20 or more actions within an hour.',
     nl: 'Eén account kreeg binnen een uur 20 of meer acties geweigerd.'
   },
-  check: async (db, since, now) => {
+  check: own(async (db, since, now) => {
     const rows = await permissionRefusalSurges({ db }, since, now, REFUSAL_SURGE)
     if (!rows.length) return null
     const people = await teamMembersOf({ db }, rows.map(row => row.actorId))
@@ -81,16 +82,16 @@ registerAlertRule({
       }),
       actorIds: accountIds(rows.map(row => row.actorId))
     }
-  }
+  })
 })
 
 // What errors asks of the team (it cannot use the team itself: the team uses errors).
 setTeamPeople({
-  adminEmails: async db => (await activeAdmins({ db })).map(admin => admin.email),
-  accountIdOf: async (db, email) => (await db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))[0]?.id ?? null
+  adminEmails: own(async db => (await activeAdmins({ db })).map(admin => admin.email)),
+  accountIdOf: own(async (db, email) => (await db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))[0]?.id ?? null)
 })
 
 // The team's own addresses (decision 0013 point 22.3): when one is blocked, the email-suppressed alert names the member.
-registerAddressWatcher('team', async (db, addresses) => (await db.select({ email: teamMembers.email, name: teamMembers.name }).from(teamMembers)
+registerAddressWatcher('team', own(async (db, addresses) => (await db.select({ email: teamMembers.email, name: teamMembers.name }).from(teamMembers)
   .where(inArray(sql`lower(${teamMembers.email})`, [...addresses])))
-  .map(member => ({ address: member.email.toLowerCase(), label: `the team member ${member.name}` })))
+  .map(member => ({ address: member.email.toLowerCase(), label: `the team member ${member.name}` }))))

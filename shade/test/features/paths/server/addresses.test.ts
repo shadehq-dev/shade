@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase } from '../../../../kernel/db/testing.ts'
-import { addressTitles, entryPaths, hasAddresses, pathOf, registerAddressSource, sourceAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
+import { addressTitles, clearPluginAddresses, entryPaths, hasAddresses, itemPathsOf, pathOf, registerAddressSource, registerItemPaths, sourceAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
+import { scopeOf } from '../../../../kernel/data/scoped.ts'
 import { publicPaths } from '../../../../features/paths/server/paths.sql.ts'
 
 const languages = { default: 'nl', visible: ['en'] }
@@ -33,6 +34,22 @@ describe('public addresses (decision 0003, cleanup step 4)', () => {
     const found = await ask([{ collection: 'links-a', id: 'a1' }, { collection: 'links-b', id: 'b1' }, { collection: 'links-b', id: 'b2' }, { collection: 'links-none', id: 'n1' }, { collection: 'links-a', id: 'a1' }], 'en')
     expect([...found]).toEqual([['a1', '/en/own/a1'], ['b1', '/en/one']])
     expect([...await ask([{ collection: 'links-b', id: 'b1' }], 'nl')]).toEqual([['b1', '/een']])
+  })
+
+  it('runs a plugin\'s item paths as the plugin, not as the part that asks', async () => {
+    const test = await createTestDatabase()
+    try {
+      let owner: string | undefined
+      registerItemPaths('shop', async (db) => {
+        owner = scopeOf(db)?.owner
+        return null
+      })
+      expect(await itemPathsOf({ db: test.db }, 'products')).toBeNull()
+      expect(owner).toBe('plugin:shop')
+    } finally {
+      clearPluginAddresses()
+      await test.drop()
+    }
   })
 
   it('gives titles by id in the default language only, from the address index, and none for entries without an address', async () => {

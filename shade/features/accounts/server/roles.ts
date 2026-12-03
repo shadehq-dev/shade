@@ -3,7 +3,7 @@ import { and, asc, eq, getTableColumns, getTableName, inArray, sql } from 'drizz
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { SYSTEM_ACTOR_ID } from '../../../kernel/actor.ts'
-import { requestAccountOf, type ServiceContext } from '../../../kernel/context.ts'
+import { requestAccountOf, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import { confirmedAmong, isConfirmed } from './auth-store.ts'
@@ -22,7 +22,7 @@ import { ChangeOrganisationRoleInput, type OrganisationRoles } from '../shared/o
 import { accountRoles, accounts } from './accounts.sql.ts'
 // What this part keeps about people (the memberships are personal data, decision 0009).
 import './kept-data.ts'
-import { db } from './data.ts'
+import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
@@ -213,7 +213,7 @@ async function writeChange(tx: DbOrTx, ctx: ServiceContext, change: {
       }).onConflictDoNothing().returning({ id: accountRoles.id })).length > 0
   if (changed) {
     const where = scope ? ` in ${role.scope?.name ?? 'scope'} ${scope}` : ''
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'accounts.roles',
       targetType: 'account',
       targetId: accountId,
@@ -396,7 +396,7 @@ export async function takeAccountRole(ctx: ServiceContext, accountId: AccountId,
     const [row] = accountKey && key ? await tx.delete(accountRoles).where(and(eq(accountRoles.id, key), eq(accountRoles.accountId, accountKey))).returning() : []
     if (!row) throw notFound({ key: 'accounts.errors.membershipNotFound' }, 'Membership not found')
     const role = roles.get(row.role)
-    await recordAudit({ db: tx }, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'accounts.roles',
       targetType: 'account',
       targetId: row.accountId,
@@ -424,20 +424,20 @@ async function accountRolesBackupOf(db: DbOrTx, plugin: string): Promise<unknown
 // nobody has its roles until they are given again.
 registerPluginOwnedData({
   key: 'account-roles',
-  backup: async (db, plugin) => ({ [getTableName(accountRoles)]: await accountRolesBackupOf(db, plugin) }),
-  forget: async (tx, plugin) => ({ accountRoleGrants: await forgetAccountRolesOf({ db: tx }, plugin) })
+  backup: own(async (db, plugin) => ({ [getTableName(accountRoles)]: await accountRolesBackupOf(db, plugin) })),
+  forget: own(async (tx, plugin) => ({ accountRoleGrants: await forgetAccountRolesOf({ db: tx }, plugin) }))
 })
 
 // ─── roles per organisation (decision 0009 point 25) ─────────────────────────────────────────────
 
 // Leaving an organisation ends the roles held in it; deleting the organisation has every member leave first.
-onOrganisationLeave(async (db, organisationId, accountIds) => {
+onOrganisationLeave(own(async (db, organisationId, accountIds) => {
   await db.delete(accountRoles).where(and(
     inArray(accountRoles.accountId, [...accountIds]),
     eq(accountRoles.scopeTable, ORGANISATION_SCOPE),
     eq(accountRoles.scope, organisationId)
   ))
-})
+}))
 
 /** The roles per organisation a Membership may give: an owner those given by owners or managers, a manager the latter. */
 const givableBy = (rank: string) => [...roles.values()].filter(role => role.scope?.name === ORGANISATION_SCOPE && role.givenByRank !== null
