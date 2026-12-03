@@ -55,7 +55,7 @@ describe('the principal of a context', () => {
 
   it('anonymous is a principal too: a request nobody signed in for stays anonymous', () => {
     const request = bindPrincipal(openStep(base()), null)
-    expect(principalOf(request)).toEqual({ actor: null, holders: [], surfaces: [] })
+    expect(principalOf(request)).toEqual({ actor: null, holders: [], surfaces: [], tenant: 'main' })
     const forged = Object.create(request, { actor: { value: admin } }) as ServiceContext
     expect(principalOf(forged)!.actor).toBeNull()
   })

@@ -3,6 +3,7 @@ import { pluginActor, pluginReader, systemActor, teamMemberIdOf, type Actor, typ
 import type { Database, DbOrTx } from './db/index.ts'
 import { holdersOf, TOKEN_PRESETS, type Holder, type TokenSurface } from './permissions.ts'
 import { tracedDb } from './db/traced.ts'
+import { isReadOnlyTransaction, KERNEL_OWNER, MAIN_TENANT, scopedDb, scopeOf } from './data/scoped.ts'
 import { log, loggerFor, type Logger } from './log.ts'
 import { span, trace, traceFor, type TraceFn } from './trace.ts'
 import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
@@ -132,6 +133,8 @@ export interface Principal {
   readonly actor: Readonly<Actor> | null
   readonly holders: readonly Holder[]
   readonly surfaces: readonly TokenSurface[]
+  /** The tenant it acts in: the one there is, `main` (decision 0019 point 8.1). */
+  readonly tenant: string
 }
 
 const principals = new WeakMap<object, Principal>()
@@ -163,7 +166,8 @@ function recordPrincipal<C extends object>(ctx: C, actor: Readonly<Actor> | null
   principals.set(ctx, Object.freeze({
     actor,
     holders: Object.freeze(actor ? holdersOf(actor) : []),
-    surfaces: Object.freeze(actor?.token ? [...TOKEN_PRESETS[actor.token.kind].surfaces] : [])
+    surfaces: Object.freeze(actor?.token ? [...TOKEN_PRESETS[actor.token.kind].surfaces] : []),
+    tenant: MAIN_TENANT
   }))
   return ctx
 }
@@ -252,7 +256,7 @@ export interface StepCache<V> {
   /**
    * The value for `key` in `ctx`'s step, read with `load` the first time. Without an open step it reads every time,
    * and inside a transaction too: there it neither uses nor keeps a value, since the transaction may have changed what
-   * was read (a capability switched in it) and may roll back.
+   * was read (a capability switched in it) and may roll back. A read-only transaction changes nothing: there it does.
    */
   read(ctx: { db: DbOrTx }, key: string, load: () => Promise<V>): Promise<V>
   /** Forgets `key`, or every key, in `ctx`'s step: after a write that changes what was read. */
@@ -271,7 +275,7 @@ export function stepCache<V>(): StepCache<V> {
   }
   return {
     read(ctx, key, load) {
-      if (ctx.db instanceof PgTransaction) return load()
+      if (ctx.db instanceof PgTransaction && !isReadOnlyTransaction(ctx.db)) return load()
       const kept = keptIn(ctx, true)
       const known = kept?.get(key) as Promise<V> | undefined
       if (known) return known
@@ -333,12 +337,15 @@ export function requirePluginOfContext(ctx: object, what: string): string {
 /**
  * `ctx` with another database handle, mostly a transaction: what a service does with it is kept exactly when the
  * transaction is (an invoice's file with its order, a reminder with its booking). Without spreading, so the lazy parts
- * (files, rebuild) stay lazy, and still the plugin's context it was (`pluginOfContext`).
+ * (files, rebuild) stay lazy, and still the plugin's context it was (`pluginOfContext`). The handle runs as `ctx.db`
+ * did (`scopedDb`, its owner and tenant), whoever's it was.
  */
 export function withDb<C extends ServiceContext>(ctx: C, db: DbOrTx): C {
   // A transaction is not a `Database` in drizzle's types, but answers everything a service asks of one.
   const plugin = pluginOfContext(ctx)
-  return Object.create(ctx, { db: { value: plugin ? tracedDb(db, plugin) : db, enumerable: true } }) as C
+  const scope = scopeOf(ctx.db)
+  const scoped = scope ? scopedDb(db, scope) : db
+  return Object.create(ctx, { db: { value: plugin ? tracedDb(scoped, plugin) : scoped, enumerable: true } }) as C
 }
 
 /** What `afterCommit` keeps for a transaction `inTransaction` runs: its steps, until it is over. */
@@ -367,15 +374,30 @@ function pendingOf(db: object): AfterCommit | undefined {
  * `inTransaction` it is a savepoint: its steps join the outer one's when the savepoint holds, and wait for the outer
  * commit.
  */
-export async function inTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
+export function inTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
+  return runTransaction(ctx, ctx.db, work)
+}
+
+/**
+ * `inTransaction` for a request that only reads (the content API's): one read-only transaction (`BEGIN … READ ONLY`,
+ * sent with the scope's settings and the first statement), so the settings are sent once a request rather than with
+ * every statement (decision 0019 point 8.1). On a handle no one scoped yet it runs as the kernel; a plugin's or a
+ * module's handle on it switches the owner. Nothing in it writes, through the services or with SQL of its own.
+ */
+export function inReadOnlyTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
+  const db = scopeOf(ctx.db) ? ctx.db : scopedDb(ctx.db, { owner: KERNEL_OWNER, tenant: MAIN_TENANT })
+  return runTransaction(ctx, db, work, { accessMode: 'read only' })
+}
+
+async function runTransaction<C extends ServiceContext, T>(ctx: C, db: DbOrTx, work: (ctx: C) => Promise<T>, config?: { accessMode: 'read only' }): Promise<T> {
   const outer = pendingOf(ctx.db)
   const mine: AfterCommit = { steps: [], open: true }
   let result: T
   try {
-    result = await span('db.transaction', { plugin: pluginOfContext(ctx) ?? undefined }, () => ctx.db.transaction((tx) => {
+    result = await span('db.transaction', { plugin: pluginOfContext(ctx) ?? undefined }, () => db.transaction((tx) => {
       pendingSteps.set(tx, mine)
       return work(withDb(ctx, tx))
-    }))
+    }, config))
   } finally {
     mine.open = false
   }
@@ -413,7 +435,8 @@ export async function afterCommit(ctx: ServiceContext, step: () => void | Promis
 
 /**
  * The context a plugin's code gets: `ctx` with `plugin` set (decision 0012). Without spreading, so lazy parts (files,
- * rebuild) stay lazy. Recorded as made for the plugin (`pluginOfContext`).
+ * rebuild) stay lazy. Recorded as made for the plugin (`pluginOfContext`). Its handle runs as `plugin:<name>`
+ * (`scopedDb`), its queries traced (`tracedDb`).
  *
  * Another plugin's own actor never carries over (decision 0011): when plugin A's schedule or public route writes an entry,
  * plugin B's save check for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
@@ -426,7 +449,7 @@ export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
-    db: { value: tracedDb(ctx.db, plugin), enumerable: true },
+    db: { value: tracedDb(scopedDb(ctx.db, { owner: `plugin:${plugin}`, tenant: MAIN_TENANT }), plugin), enumerable: true },
     ...(own ? { actor: actorDescriptor(own) } : {})
   }) as C, plugin)
   return own ? recordPrincipal(made, own) : made
@@ -443,7 +466,7 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
-    db: { value: tracedDb(ctx.db, plugin), enumerable: true },
+    db: { value: tracedDb(scopedDb(ctx.db, { owner: `plugin:${plugin}`, tenant: MAIN_TENANT }), plugin), enumerable: true },
     actor: actorDescriptor(actor)
   }) as C, plugin), actor)
 }
@@ -534,10 +557,12 @@ export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
  * (`systemActor`), audited as `system: <name>`, holding exactly the modules' `system` grants. Without spreading, so lazy
  * parts (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
  * reading the site's public addresses. Made over a plugin's context, it is no plugin's (`pluginOfContext` is null).
+ * Its handle runs as the kernel (`scopedDb`), on the same transaction when `ctx` is on one.
  */
 export function systemContext<C extends ServiceContext>(ctx: C, name: string, via: Via = 'cli'): C {
   const actor = frozenActor(systemActor(name))
   const system = Object.create(ctx, {
+    db: { value: scopedDb(ctx.db, { owner: KERNEL_OWNER, tenant: MAIN_TENANT }), enumerable: true },
     actor: actorDescriptor(actor),
     via: { value: via, enumerable: true },
     plugin: { value: undefined, enumerable: true }
@@ -554,6 +579,7 @@ export function systemContext<C extends ServiceContext>(ctx: C, name: string, vi
  * holding exactly what the system holds, with the kernel's logger and tracer (so its lines carry the request id of the
  * work they run in). `ports` are the rest of what the work needs (files, vault, mail, queue…), copied with their getters
  * so a lazy port stays lazy; `db`, `actor`, `plugin`, `log` and `trace` are never taken from it, and `via` is `'cli'` unless `ports` gives one.
+ * `db` is the raw pool: the context's handle is made over it, running as the kernel (`scopedDb`).
  * Where there is a context to start from, use `systemContext` instead.
  */
 export function rootContext(db: Database, name: string, ports: Partial<Omit<ServiceContext, 'db' | 'actor' | 'plugin' | 'log' | 'trace'>> = {}): ServiceContext {
@@ -565,7 +591,7 @@ export function rootContext(db: Database, name: string, ports: Partial<Omit<Serv
     trace: { value: trace, enumerable: true },
     via: { value: 'cli', enumerable: true },
     ...kept,
-    db: { value: db, enumerable: true },
+    db: { value: scopedDb(db, { owner: KERNEL_OWNER, tenant: MAIN_TENANT }), enumerable: true },
     actor: actorDescriptor(actor)
   }) as ServiceContext
   pluginContexts.set(context, null)

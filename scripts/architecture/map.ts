@@ -305,3 +305,37 @@ export const OWNER_USERS: readonly string[] = [
   'e2e/site-server.ts',
   'shade/drizzle.config.ts'
 ]
+
+/**
+ * The files that reach the database's pool rather than a context's scoped handle (decision 0019 point 8.1), from the
+ * repository's root: a value import of the driver, of `kernel/db/client.ts` or of `createDb` from `@shadestack/core/db`,
+ * or a use of `.$client`. Each opens, checks or closes a pool before any context exists: the entry point that re-exports
+ * the client, the API's start, its readiness and metrics probes, the console's commands and the process thread. The kernel
+ * and tests are left out. The list only shrinks: a file that no longer reaches the pool fails the architecture test until
+ * it is taken out, and a new one is a change in review.
+ */
+export const RAW_CLIENT_USERS: readonly string[] = [
+  'apps/api/src/bootstrap/backups.ts',
+  'apps/api/src/bootstrap/readiness.ts',
+  'apps/api/src/bootstrap/runtime.ts',
+  'apps/api/src/bootstrap/start.ts',
+  'apps/api/src/console/backup-target.ts',
+  'apps/api/src/console/create-admin.ts',
+  'apps/api/src/console/create-member.ts',
+  'apps/api/src/console/create-token.ts',
+  'apps/api/src/console/doctor.ts',
+  'apps/api/src/console/export.ts',
+  'apps/api/src/console/import.ts',
+  'apps/api/src/console/maintenance.ts',
+  'apps/api/src/console/migrate.ts',
+  'apps/api/src/console/queue.ts',
+  'apps/api/src/console/restore.ts',
+  'apps/api/src/console/rotate-secrets.ts',
+  'apps/api/src/console/schema.ts',
+  'apps/api/src/console/settings.ts',
+  'apps/api/src/console/status.ts',
+  'apps/api/src/console/update-preview.ts',
+  'apps/api/src/metrics/collectors.ts',
+  'apps/api/src/threads/process-thread.ts',
+  'shade/exports/db.ts'
+]

@@ -1,6 +1,6 @@
 import { ContentPreviewQuery, PublishedEntryListQuery, SearchQuery } from '@shadestack/core/schema'
 import { countRequests } from '../http/middleware/usage.ts'
-import { pluginReadPath, pluginReadRoutes } from '@shadestack/core/services'
+import { inReadOnlyTransaction, pluginReadPath, pluginReadRoutes } from '@shadestack/core/services'
 import type { Hono, MiddlewareHandler } from 'hono'
 import type { Config } from '../config.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
@@ -41,6 +41,18 @@ export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
 }
 
 /**
+ * A content API read writes nothing: it runs in one read-only transaction (decision 0019 point 8.1), so the database
+ * handle's owner and tenant are sent once, with its first statement, and a read model's or a service's SQL writes
+ * nothing by mistake. Two routes write and run as before, each statement on its own: `/site`, which logs the consent
+ * banner's configuration when it is new (decision 0017 point 6), and a data source's items (`/data/:name`), a
+ * plugin's code with the plugin's own rights.
+ */
+const readOnlyRequest: MiddlewareHandler<AppEnv> = (c, next) => inReadOnlyTransaction(c.var.ctx, async (ctx) => {
+  c.set('ctx', ctx)
+  await next()
+})
+
+/**
  * The content API is build traffic behind a token (decision 0016 point 11.4): its answers are never kept by a shared
  * cache (`private, no-store`), so a CDN in front of the API never hands one to anyone else. A plugin's read model sets
  * its own `no-store`, kept as it is.
@@ -53,17 +65,17 @@ const privateNoStore: MiddlewareHandler<AppEnv> = async (c, next) => {
 function define(group: RouteGroup, role: 'admin' | 'public'): void {
   group
     .get('/site', doc({ summary: 'The site: name, languages, settings, and what plugins add (navigation, footer, theme)', query: read.Locale }), read.site)
-    .get('/media', doc({ summary: 'Media items by id, with their sizes and alt text', query: read.MediaIds }), read.media)
+    .get('/media', doc({ summary: 'Media items by id, with their sizes and alt text', query: read.MediaIds }), readOnlyRequest, read.media)
     .get('/data/:name', doc({ summary: 'Items of a data source for a loop on a page, and how to show their fields', query: read.DataQuery }), moduleOn('data'), read.data)
   // The build's own route: on the admin role only.
-  if (role === 'admin') group.get('/plugin-sites', doc({ summary: 'The site parts of server packages (their site and shared sources), for the site build' }), pluginPackages.site)
+  if (role === 'admin') group.get('/plugin-sites', doc({ summary: 'The site parts of server packages (their site and shared sources), for the site build' }), readOnlyRequest, pluginPackages.site)
   group
-    .get('/search', doc({ summary: 'Full-text search over published entries of collections with a public API, with highlights', query: SearchQuery }), moduleOn('search'), rateLimit(LIMITS.contentSearch), read.search)
-    .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublishedEntryListQuery }), listSearchLimit, read.entries)
-    .get('/collections/:slug/:idOrSlug', doc({ summary: 'One published entry by id or slug', query: read.Locale }), read.entry)
+    .get('/search', doc({ summary: 'Full-text search over published entries of collections with a public API, with highlights', query: SearchQuery }), moduleOn('search'), rateLimit(LIMITS.contentSearch), readOnlyRequest, read.search)
+    .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublishedEntryListQuery }), listSearchLimit, readOnlyRequest, read.entries)
+    .get('/collections/:slug/:idOrSlug', doc({ summary: 'One published entry by id or slug', query: read.Locale }), readOnlyRequest, read.entry)
     // Core previews (C14): what a preview link shows, a draft or a version set, in the published shapes. The token travels
     // in the query, which no log keeps (the request log names the route's pattern only).
-    .get('/preview', doc({ summary: 'What a preview link shows: an entry\'s draft or a version set, in the published shapes', query: ContentPreviewQuery }), read.preview)
+    .get('/preview', doc({ summary: 'What a preview link shows: an entry\'s draft or a version set, in the published shapes', query: ContentPreviewQuery }), readOnlyRequest, read.preview)
     // Whatever else is asked: a plugin's read model under its prefix, or 404.
-    .get('/*', read.pluginRead)
+    .get('/*', readOnlyRequest, read.pluginRead)
 }

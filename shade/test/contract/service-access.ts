@@ -472,6 +472,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   inTransaction: open('not a service: runs work in a transaction of the context\'s own database, as the same caller; reads nothing'),
   afterCommit: open('not a service: runs a step of the caller\'s own once its transaction committed; reads nothing'),
   withDb: open('not a service: puts the same context on another database handle (a transaction); reads nothing'),
+  inReadOnlyTransaction: open('not a service: runs work in one read-only transaction of the context\'s own database, as the same caller (decision 0019 point 8.1); reads nothing'),
   systemContext: open('not a service: the same context acting as the system (decision 0010 point 16), which holds only the modules\' system grants; reads nothing'),
   rootContext: internal('not a service: a context acting as the system built from a database alone (decision 0010 point 16.2), which holds only the modules\' system grants; reads nothing'),
   pluginReaderContext: open('not a service: the same context acting as a plugin’s reader (the plugin’s own actor, reading only), made for the plugin; reads nothing'),

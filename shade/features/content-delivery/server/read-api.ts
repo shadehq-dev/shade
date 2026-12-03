@@ -1,10 +1,8 @@
-import { sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { pluginReaderContext, type ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { PUBLISHED_ONLY } from '../../preview/server/index.ts'
-import { shareSettingsRead } from '../../settings/server/index.ts'
 
 /*
  * The read API's manifest part for plugins (decision 0012): a plugin adds read models under its own prefix,
@@ -126,22 +124,20 @@ export function readContext(ctx: ServiceContext, plugin: string): ServiceContext
 }
 
 /**
- * Runs `read` of `plugin` as its reader (`readContext`), in a read-only transaction (`SET TRANSACTION READ ONLY`):
- * `ctx.db` is that transaction, so a read model or site part writes nothing, through the services or with SQL of its
- * own made by mistake. A statement runs right after (`select 1`): Postgres takes the read-write mode only before a
- * transaction's first query, so a read model's own `SET TRANSACTION READ WRITE` fails instead of turning writes back
- * on. A `Response` it gives is read after the transaction ends: give its body as a string or bytes, never a stream
- * that still reads the database.
+ * Runs `read` of `plugin` as its reader (`readContext`), in a read-only transaction (`BEGIN READ ONLY`, a read-only
+ * savepoint inside the request's): `ctx.db` is that transaction, so a read model or site part writes nothing, through
+ * the services or with SQL of its own made by mistake. The handle's settings go before the read model's first
+ * statement: Postgres takes the read-write mode only before a transaction's first query, so a read model's own
+ * `SET TRANSACTION READ WRITE` fails instead of turning writes back on. Being read-only, it takes the request's read of
+ * the site settings. A `Response` it gives is read after the transaction ends: give its body as a string or bytes,
+ * never a stream that still reads the database.
  */
 export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: (reader: ServiceContext) => Promise<T>, options: { publishedOnly?: boolean } = {}): Promise<T> {
   const reader = readContext(ctx, plugin)
-  return reader.db.transaction(async (tx) => {
-    await tx.execute(sql`set transaction read only`)
-    await tx.execute(sql`select 1`)
-    // Read-only, so it may take the request's read of the site settings (read and publish speed RP4).
-    shareSettingsRead(tx)
-    return read(Object.create(reader, { db: { value: tx, enumerable: true }, ...(options.publishedOnly ? { [PUBLISHED_ONLY]: { value: true } } : {}) }) as ServiceContext)
-  })
+  return reader.db.transaction(
+    tx => read(Object.create(reader, { db: { value: tx, enumerable: true }, ...(options.publishedOnly ? { [PUBLISHED_ONLY]: { value: true } } : {}) }) as ServiceContext),
+    { accessMode: 'read only' }
+  )
 }
 
 /**

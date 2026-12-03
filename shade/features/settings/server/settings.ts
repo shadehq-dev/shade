@@ -10,6 +10,7 @@ import { PgTransaction } from 'drizzle-orm/pg-core'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { assertUnchangedSince, conflict, fromZodError, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { isReadOnlyTransaction } from '../../../kernel/data/scoped.ts'
 import { log } from '../../../kernel/log.ts'
 import { assertCan, assertInPerson, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -193,32 +194,12 @@ const requestReads = new AsyncLocalStorage<{ settings?: Promise<SiteSettings> }>
 /**
  * Runs `work`, one API request (read and publish speed RP4), reading the settings row at most once outside transactions:
  * the content API asked for it several times a request (the language, the list, the site data, the read models). A read
- * in a transaction still reads (but for a read-only one that shares it, `shareSettingsRead`), and a change of the
- * settings in the request forgets what was read; the next request reads
+ * in a transaction still reads (but for a read-only one, `isReadOnlyTransaction`: the content API's request, a plugin's
+ * read model), and a change of the settings in the request forgets what was read; the next request reads
  * again. Only for a request: a process or a schedule runs much longer than a settings change takes to matter.
  */
 export function withSettingsRead<T>(work: () => T): T {
   return requestReads.run({}, work)
-}
-
-/** Read-only transactions that share the request's read (`shareSettingsRead`). */
-const sharing = new WeakSet<object>()
-
-/**
- * Lets the read-only transaction `tx` take the request's read of the settings (a plugin's read model, `runAsReader`): it
- * can change nothing, so it reads what the request read. Any other transaction reads the row itself: one that took a
- * lock first must see what was committed while it waited.
- */
-export function shareSettingsRead(tx: object): void {
-  sharing.add(tx)
-}
-
-/** Whether `db` is, or derives from (a plugin's traced handle), a transaction that shares the request's read. */
-function shares(db: object): boolean {
-  for (let current: object | null = db; current; current = Object.getPrototypeOf(current) as object | null) {
-    if (sharing.has(current)) return true
-  }
-  return false
 }
 
 /** Forgets the request's read of the settings (they changed in it). */
@@ -237,7 +218,9 @@ async function readRow(db: DbOrTx): Promise<SiteSettings> {
  * transactions (`withSettingsRead`): the same object for every caller then, so treat it as read-only.
  */
 export async function readSiteSettings(db: DbOrTx): Promise<SiteSettings> {
-  const memo = db instanceof PgTransaction && !shares(db) ? undefined : requestReads.getStore()
+  // A read-only transaction can change nothing, so it reads what the request read. Any other transaction reads the row
+  // itself: one that took a lock first must see what was committed while it waited.
+  const memo = db instanceof PgTransaction && !isReadOnlyTransaction(db) ? undefined : requestReads.getStore()
   if (!memo) return readRow(db)
   memo.settings ??= readRow(db).catch((error: unknown) => {
     memo.settings = undefined
