@@ -10,8 +10,8 @@ in `shade/ARCHITECTURE.md`.
 - **The map**: `map.ts`: the kernel (`KERNEL`), its runtime library (`RUNTIME_LIBRARY`, a list of the kernel's files,
   not a folder), every part with its folder and what it is for (`PARTS`), the entry points (`ENTRY_POINTS`), the
   always-on modules that need switched ones (`ALWAYS_NEEDS_SWITCHED`, with a reason per pair), and `FRONT_DOORS`,
-  `OPEN_PARTS`, `ASSEMBLERS`, `INTENDED_CYCLES`, `SEPARATE_PARTS`, `TABLE_OWNERS`, `KERNEL_NAMES_MODULE_ACTION`. Changing it is a change in review,
-  with its reason in the pull request.
+  `OPEN_PARTS`, `ASSEMBLERS`, `INTENDED_CYCLES`, `SEPARATE_PARTS`, `TABLE_OWNERS`, `KERNEL_NAMES_MODULE_ACTION`,
+  `MODULE_CHECKS_OTHERS_ACTION`. Changing it is a change in review, with its reason in the pull request.
 - **The modules**: `shade/exports/modules.ts` lists core's modules, `defineModule({ name, parts, always })`
   (`shade/kernel/module.ts`), each with the parts it is made of by folder name. Until modules get folders of their own
   a module may span several parts; each part keeps its `feature.ts`.
@@ -40,7 +40,10 @@ in `shade/ARCHITECTURE.md`.
   no baseline. It fails on a declaration whose module is not the module of its part, a module declaring twice, an
   action or step outside the module's own namespaces, a namespace with two declarers (the kernel counts as one), and a
   file of the kernel writing a module's action or step as a string unless `KERNEL_NAMES_MODULE_ACTION` (`map.ts`) names
-  the file with its reason. That list only shrinks: an entry the code no longer needs fails until it is taken out.
+  the file with its reason. It also fails on a module's code checking by name (a literal in `can`, `assertCan` or
+  `decide`) an action of a module its part's `feature.ts` does not need, unless the action is a shared gate (`shared`
+  in its declaration) or `MODULE_CHECKS_OTHERS_ACTION` (`map.ts`) lists the pair with its reason. Both lists only
+  shrink: an entry the code no longer needs fails until it is taken out, and the test pins their entries.
 - **The baseline ratchet**: `baseline.json` lists what still breaks the rules; it has been empty since 11 November
   2026 (no imports past a front door, no imports of another part's table, no cycles). A new violation fails the test;
   a fixed one still listed fails too, until `pnpm architecture:baseline` (`baseline.ts`) takes it out. That command

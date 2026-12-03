@@ -43,12 +43,16 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   holders are `Holder` in `permissions.ts`: `admin`, `member`, `ai`, `token`, `plugin`, `program`, `system`.
 - **Who declares what (decision 0019 point 1.3).** The kernel keeps the mechanism and names no module's action. Each
   module declares its own permissions in a browser-safe `shared/permissions.ts` of one of its parts
-  (`defineModulePermissions(module, { namespaces, actions, grants, system, steps, tokenOnly })`, `kernel/module.ts`),
+  (`defineModulePermissions(module, { namespaces, actions, grants, system, shared, steps, tokenOnly })`,
+  `kernel/module.ts`),
   in the shape of a plugin's manifest part `permissions`: the team's in `features/team/shared/permissions.ts`, the
   delivery's (`rebuild.*`, `build.report`) in `features/content-delivery/shared/permissions.ts`, and so on.
   `shade/exports/permissions.ts` gathers them (`MODULE_PERMISSIONS`, `@shadestack/core/module-permissions`), and
   `registerModulePermissions` registers them at start before any plugin (`exports/register-modules.ts`; the admin in
-  `plugin-permissions.ts`); `decide` throws until it has, so a start that skips them fails loudly. A namespace has one
+  `plugin-permissions.ts`); `decide`, `registerActions` and `reservedNames` throw until it has
+  (`assertModulesDeclared`), so a start that skips them fails loudly. A module's `shared` gates (`settings.read` and
+  `settings.update`, `content.read`, `private.read`, `errors.read` and `errors.manage`) are the actions any module may
+  check; every other action is checked by its own module or one that needs it (the architecture test). A namespace has one
   declarer (`declaredNamespaces`), and a plugin may not take one as its name (`reservedNames`). The kernel's own
   action is `modules.manage` (`KERNEL_ACTIONS`). The architecture test holds the declarations to their modules and
   namespaces and keeps module action names out of the kernel (`scripts/architecture/permissions.ts`).

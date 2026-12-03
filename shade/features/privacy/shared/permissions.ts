@@ -9,5 +9,7 @@ export const privacyPermissions = defineModulePermissions('privacy', {
      * (`settings.read` is, for the settings screens).
      */
     'private.read': ['admin']
-  }
+  },
+  // Checked by every module that shows a record holding personal data.
+  shared: ['private.read']
 })

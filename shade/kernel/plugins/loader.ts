@@ -8,7 +8,7 @@ import { forbidden, notFound, serviceUnavailable } from '../errors.ts'
 import type { Database } from '../db/index.ts'
 import { runMigrations } from '../db/migrate.ts'
 import { teamRoleProblems } from './team-roles.ts'
-import { actionClassesProblem, clearPluginGrants, declaredNamespaces, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions.ts'
+import { actionClassesProblem, assertModulesDeclared, clearPluginGrants, declaredNamespaces, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions.ts'
 import { CORE_PARTS, declaredActionsOf, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeRealtimeProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define.ts'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names.ts'
 import { manifestParts } from './manifest-parts.ts'
@@ -298,7 +298,7 @@ export function pluginMigrationSources(plugins: readonly AnyPlugin[], options: P
 }
 
 /**
- * Names a plugin may not take besides the modules' own words (`reservedNames`): built-in collections, the API's URL
+ * Names a plugin may not take besides the modules' own words (`reservedNames`): `collections`, the API's URL
  * prefixes, and the first word of every core table (`reserved-names.test.ts` holds this list to
  * `exports/tables-all.ts`), since a plugin's tables start with its own name.
  */
@@ -325,6 +325,7 @@ const RESERVED_WORDS: readonly string[] = [
  * registered at start.
  */
 export function reservedNames(): ReadonlySet<string> {
+  assertModulesDeclared()
   return new Set([...RESERVED_WORDS, ...knownModules(), ...knownParts(), ...declaredNamespaces()])
 }
 

@@ -85,6 +85,14 @@ const namespaceOwners = new Map<string, string>()
 /** The modules' declarations as registered (`registerModulePermissions`), which `resetPermissions` registers again. */
 const moduleDeclarations: ModulePermissions[] = []
 
+/**
+ * Throws until the modules have declared their permissions (`registerModulePermissions`). Deny by default would hide a
+ * start that skipped them: every core action refused, every plugin name free, silently.
+ */
+export function assertModulesDeclared(): void {
+  if (!moduleDeclarations.length) throw new Error('No module has declared its permissions: register them at start (registerModulePermissions)')
+}
+
 /** Whether `action` is one of the modules' steps (`ModulePermissions.steps`). */
 export const isStep = (action: string): boolean => steps.has(action)
 
@@ -210,6 +218,7 @@ const GRANTABLE_HOLDER: Readonly<Record<GrantableRole, Holder>> = { editor: 'mem
  * startup, in SHADE (server and — for `useCan` — the client, from the same module manifests).
  * - Every action must be namespaced `<pluginName>.…`, not registered yet, and declared with its classes (decision
  *   0010 point 4: a list, empty for none). Throws otherwise, and for a namespace another declarer holds.
+ * - Throws until the modules have declared theirs (`assertModulesDeclared`), so a plugin never takes a namespace first.
  * - admin is granted every registered action automatically; `grants.admin` is ignored.
  * - Granting a module action to `ai` is the module author's explicit decision (MCP exposure is separate).
  * - A default grant above the role's ceiling (an `admin` action to editors, a `never-ai` one to `ai`) throws.
@@ -220,6 +229,7 @@ export function registerActions<N extends string>(
   actions: Readonly<Partial<Record<NoInfer<Extract<Action, PluginActionName<N>>>, readonly ActionClass[]>>>,
   roleGrants: Partial<Record<GrantableRole, readonly NoInfer<Extract<Action, PluginActionName<N>>>[]>> = {}
 ): void {
+  assertModulesDeclared()
   declareActions(pluginName, [pluginName], actions, roleGrants)
 }
 
@@ -286,10 +296,11 @@ export function registerModulePermissions(declarations: readonly ModulePermissio
 }
 
 function applyModule(declaration: ModulePermissions): void {
-  const { module, namespaces, actions, grants: roleGrants = {}, system = [], steps: stepClasses = {}, tokenOnly: onlyFor = {} } = declaration
+  const { module, namespaces, actions, grants: roleGrants = {}, system = [], shared = [], steps: stepClasses = {}, tokenOnly: onlyFor = {} } = declaration
   if (!namespaces.length) throw new Error(`Module "${module}" declares no namespace`)
   const own = (action: string) => Object.hasOwn(actions, action)
-  const strays = [...system, ...Object.keys(onlyFor)].filter(action => !own(action))
+  const granted = Object.values(roleGrants).flatMap(list => list ?? [])
+  const strays = [...new Set([...granted, ...system, ...shared, ...Object.keys(onlyFor)])].filter(action => !own(action))
   if (strays.length) throw new Error(`Module "${module}" names actions it does not declare: ${strays.join(', ')}`)
   declareActions(`module ${module}`, namespaces, actions, roleGrants, stepClasses)
   for (const action of Object.keys(actions)) coreActions.add(action)
@@ -679,8 +690,7 @@ function holds(actor: DecidingActor, action: string): boolean {
  * point 19, for editing, deleting and publishing). Maintenance is checked per request, before any service.
  */
 export function decide(actor: DecidingActor, action: string, target?: DecideTarget): Decision {
-  // Deny by default would hide a start that skipped the modules' declarations: every core action refused, silently.
-  if (!moduleDeclarations.length) throw new Error('No module has declared its permissions: register them at start (registerModulePermissions)')
+  assertModulesDeclared()
   if (!isAvailable(action)) return { allowed: false, reason: 'switched-off' }
   if (!registered.has(action) && !isStep(action)) return { allowed: false, reason: 'not-granted' }
   // The AI's MCP token is where an `aiDeletes` collection's delete is lifted (decision 0010 point 4).

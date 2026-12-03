@@ -7,8 +7,9 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
 
 ## Code
 
-- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the privacy module’s action `private.read`
-  (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the privacy module’s action `private.read`,
+  a shared gate any module showing personal data checks (`defineModulePermissions`), gathered in
+  `shade/exports/permissions.ts`.
 - Service: `shade/features/privacy/server/privacy.ts`: `registerPersonalData` (front door `server/index.ts`),
   `findPersonalData`, `exportOwnPersonalData`, `erasePersonalData`. Schemas in `shared/privacy.ts` (`PersonQuery`).
 - Sources: every part registers what it keeps in its own `server/kept-data.ts`, loaded by its service (cleanup step

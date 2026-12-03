@@ -60,6 +60,12 @@ export interface ModulePermissions<A extends string = string, S extends string =
    * Roles screen) and nobody chooses them. A step is checked beside the action of what it is part of.
    */
   steps?: Readonly<Record<S, readonly ActionClass[]>>
+  /**
+   * Its shared gates: actions any module may check, not only those that need this one (`settings.read` before reading
+   * any module's configuration). Every other action of a module is checked by the module itself or one whose parts
+   * need it; the architecture test holds the code to it (`scripts/architecture/permissions.ts`).
+   */
+  shared?: readonly NoInfer<A>[]
   /** Actions only a token of one kind holds, and no other principal (decision 0010 point 5): a build token's report. */
   tokenOnly?: Readonly<Partial<Record<NoInfer<A>, ApiTokenKind>>>
 }

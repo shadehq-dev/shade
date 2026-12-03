@@ -5,7 +5,7 @@ import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileR
 import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
 import { permissionFindings } from '../../../scripts/architecture/permissions.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
+import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -126,6 +126,25 @@ describe('SHADE’s architecture', () => {
       'plugins -> realtime',
       'plugins -> webhooks',
       'settings -> cache'
+    ])
+  })
+
+  // The two lists of the modules' permissions only shrink (decision 0019 point 1.3): an added entry changes these too.
+  it('lists the places the kernel names a module\'s action that are allowed today, and no other', () => {
+    const entries = Object.entries(KERNEL_NAMES_MODULE_ACTION).flatMap(([action, files]) => Object.keys(files).map(file => `${action} in ${file}`)).sort()
+    expect(entries).toEqual([
+      'content.read in kernel/plugins/loader.ts',
+      'team.roles.give in kernel/permissions.ts',
+      'team.roles.give in kernel/plugins/team-roles.ts'
+    ])
+  })
+
+  it('lists the modules checking another\'s action they do not need that are allowed today, and no other', () => {
+    const pairs = Object.entries(MODULE_CHECKS_OTHERS_ACTION).flatMap(([module, actions]) => Object.keys(actions).map(action => `${module} -> ${action}`)).sort()
+    expect(pairs).toEqual([
+      'channels -> plugins.manage',
+      'operations -> plugins.read',
+      'webhooks -> plugins.manage'
     ])
   })
 
@@ -445,7 +464,7 @@ describe('the architecture checks', () => {
     }
 
     it('passes declarations in their own module\'s parts, within their namespaces, and a kernel that names none of them', () => {
-      expect(permissionFindings(...world(good), {})).toEqual([])
+      expect(permissionFindings(...world(good), {}, {})).toEqual([])
     })
 
     it('finds an action outside the module\'s namespaces, a namespace with two declarers, and a declaration in another module\'s part', () => {
@@ -453,7 +472,7 @@ describe('the architecture checks', () => {
         ...good,
         'features/team/shared/permissions.ts': declare('team', ['team', 'media'], ['team.read', 'media.crop', 'rebuild.read']),
         'features/content-delivery/shared/permissions.ts': declare('media', ['modules', 'build'], ['build.report'])
-      }), {})).toEqual([
+      }), {}, {})).toEqual([
         'features/content-delivery/shared/permissions.ts: declares the permissions of "media", but the part "content-delivery" is in the module "delivery"',
         'features/content-delivery/shared/permissions.ts: the namespace "modules" is declared by the kernel too (no namespace has two declarers)',
         'features/media/shared/permissions.ts: the module "media" declares its permissions in features/content-delivery/shared/permissions.ts too',
@@ -464,18 +483,37 @@ describe('the architecture checks', () => {
 
     it('finds a module\'s action named in the kernel (canary: \'media.read\'), and lets the map\'s exceptions only shrink', () => {
       const naming = { ...good, 'kernel/permissions.ts': 'const read = [\'media.read\']\nconst step = `media.edit`' }
-      expect(permissionFindings(...world(naming), {})).toEqual([
+      expect(permissionFindings(...world(naming), {}, {})).toEqual([
         'kernel/permissions.ts:1: names "media.read", an action of the module "media"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs',
         'kernel/permissions.ts:2: names "media.edit", an action of the module "media"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs'
       ])
-      expect(permissionFindings(...world(naming), { 'media.read': { 'kernel/permissions.ts': 'until it moves' }, 'media.edit': { 'kernel/permissions.ts': ' ' }, 'team.read': { 'kernel/context.ts': 'it did once' } })).toEqual([
+      expect(permissionFindings(...world(naming), { 'media.read': { 'kernel/permissions.ts': 'until it moves' }, 'media.edit': { 'kernel/permissions.ts': ' ' }, 'team.read': { 'kernel/context.ts': 'it did once' } }, {})).toEqual([
         'KERNEL_NAMES_MODULE_ACTION: "kernel/context.ts" no longer names "team.read"; take it out (the list only shrinks)',
         'KERNEL_NAMES_MODULE_ACTION: "media.edit" in "kernel/permissions.ts" gives no reason'
       ])
     })
 
+    it('finds a module checking an action of one it does not need, unless it is a shared gate or a listed pair, and lets the list only shrink', () => {
+      const shares = 'export const p = defineModulePermissions(\'media\', { namespaces: [\'media\'], actions: { \'media.read\': [], \'media.upload\': [] }, shared: [\'media.read\', \'media.gone\'] })'
+      const checking = {
+        ...good,
+        'features/media/shared/permissions.ts': shares,
+        'features/content-delivery/server/rebuild.ts': 'assertCan(ctx.actor, \'media.read\')\nassertCan(ctx.actor, \'media.upload\')\nconst ok = ctx.can(\'team.read\')\nlog(\'media.upload\')'
+      }
+      expect(permissionFindings(...world(checking), {}, {})).toEqual([
+        'features/content-delivery/server/rebuild.ts:2: checks "media.upload", an action of the module "media", which the module "delivery" does not need and which is no shared gate: need it, let "media" share it, or list the pair in MODULE_CHECKS_OTHERS_ACTION with its reason',
+        'features/content-delivery/server/rebuild.ts:3: checks "team.read", an action of the module "team", which the module "delivery" does not need and which is no shared gate: need it, let "team" share it, or list the pair in MODULE_CHECKS_OTHERS_ACTION with its reason',
+        'features/media/shared/permissions.ts: shares "media.gone", which it does not declare'
+      ])
+      expect(permissionFindings(...world(checking), {}, { delivery: { 'media.upload': 'until it moves', 'team.read': ' ', 'media.read': 'a shared gate needs no entry' } })).toEqual([
+        'MODULE_CHECKS_OTHERS_ACTION: "delivery" checking "team.read" gives no reason',
+        'MODULE_CHECKS_OTHERS_ACTION: the module "delivery" no longer checks "media.read"; take it out (the list only shrinks)',
+        'features/media/shared/permissions.ts: shares "media.gone", which it does not declare'
+      ])
+    })
+
     it('refuses a declaration it can\'t read from its literals', () => {
-      expect(permissionFindings(...world({ ...good, 'features/media/shared/permissions.ts': 'export const p = defineModulePermissions(name, {})' }), {})).toEqual([
+      expect(permissionFindings(...world({ ...good, 'features/media/shared/permissions.ts': 'export const p = defineModulePermissions(name, {})' }), {}, {})).toEqual([
         'features/media/shared/permissions.ts: defineModulePermissions takes the module\'s name as a string and an object literal'
       ])
     })

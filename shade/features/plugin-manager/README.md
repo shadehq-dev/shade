@@ -930,9 +930,9 @@ What decision 0011 (trusted and untrusted plugins) said about the code before it
   The reasons a package is left out at start: `invalid`, `signature`, `approval` (an approval that no longer holds),
   `shade`, `modules`, `capabilities`, `requires`.
 - **Reserved names**: `reservedNames()` in `shade/kernel/plugins/loader.ts`: every module's name and part, every
-  declared action namespace (the kernel's and the modules'), and `RESERVED_WORDS`: built-in collections, URL prefixes and
-  core tables' first words, among them the areas under `/api/plugins` (`catalog`, `packages`, `uploads`,
-  `capabilities`, `trust`, `approvals`, `processes`, `health`, `setup`). `analytics` left it when analytics became a plugin.
+  declared action namespace (the kernel's and the modules'), and `RESERVED_WORDS`: `collections` (the collections'
+  namespace), URL prefixes and core tables' first words, among them the areas under `/api/plugins` (`catalog`,
+  `packages`, `untrusted`, `capabilities`, `trust`, `approvals`, `processes`, `health`, `setup`). `analytics` left it when analytics became a plugin.
 - **Core's fixture plugins** (`shade/test/testing/fixtures/plugins`): `content-probe`, `dev-probe`, `entry-probe`,
   `lead-probe`, `loader-test`, `package-probe`, `process-probe`, `slot-probe`, `task-probe`, `test-consent`,
   `user-probe`. `scripts/plugin-names.mjs` is an ESLint rule for code and a check of every other file, with the official

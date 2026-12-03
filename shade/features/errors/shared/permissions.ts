@@ -13,5 +13,10 @@ export const errorsPermissions = defineModulePermissions('errors', {
     'errors.manage': ['admin', 'in-person']
   },
   // The alert rules' checks (`checkAlerts`, `raiseAlert`).
-  system: ['errors.read']
+  system: ['errors.read'],
+  /**
+   * The operations gate: every view of what failed or how the instance is doing (failed event deliveries, the queue's
+   * report and cancelling a job, the system status, the backups' status, the secrets' rotation) checks these.
+   */
+  shared: ['errors.read', 'errors.manage']
 })

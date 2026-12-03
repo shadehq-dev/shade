@@ -16,6 +16,8 @@ export const contentPermissions = defineModulePermissions('content', {
   grants: { editor: ['content.read'], ai: ['content.read'] },
   // Reading the site's public addresses and their titles.
   system: ['content.read'],
+  // Reading published content is checked wherever it is served or read on someone's behalf.
+  shared: ['content.read'],
   /** Making a preview link of entries (with `content.read`), as a person signed in. */
   steps: { 'content.preview.make': ['in-person', 'never-ai'] }
 })

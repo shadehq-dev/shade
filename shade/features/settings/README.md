@@ -8,7 +8,8 @@ code it describes.
 ### Code
 
 - **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the settings module’s actions
-  `settings.read` and `settings.update` (both also the system’s) (`defineModulePermissions`), gathered in
+  `settings.read` and `settings.update` (both also the system’s, and both shared gates: every module’s settings are
+  read and changed under them) and `maintenance.manage` (`defineModulePermissions`), gathered in
   `shade/exports/permissions.ts`.
 - **The row**: `server/settings.sql.ts` (`settings`, one row, `id` 1, its `values` a `Record<string, unknown>`; no row
   reads as `DEFAULT_SETTINGS`) and

@@ -1,7 +1,7 @@
 import ts from 'typescript'
-import { parseModules, MODULE_LIST } from './features.ts'
+import { manifestNeeds, parseModules, MODULE_LIST } from './features.ts'
 import { partOf, pathInPart, type Graph } from './graph.ts'
-import { KERNEL, KERNEL_NAMES_MODULE_ACTION } from './map.ts'
+import { ENTRY_POINTS, KERNEL, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, PARTS, type Part } from './map.ts'
 
 /*
  * The modules' permissions (decision 0010, decision 0019 point 1.3): each module declares its own actions and steps
@@ -11,7 +11,10 @@ import { KERNEL, KERNEL_NAMES_MODULE_ACTION } from './map.ts'
  * - every action and step it declares starts with one of its own namespaces, and no namespace has two declarers (the
  *   kernel's own, `KERNEL_ACTIONS` in `kernel/actions.ts`, counts as one);
  * - no file of the kernel writes a module's action or step as a string, except where `KERNEL_NAMES_MODULE_ACTION`
- *   (`map.ts`) names the file with its reason, a list that only shrinks.
+ *   (`map.ts`) names the file with its reason, a list that only shrinks;
+ * - an action or step a module's code checks by name (a string literal in a call of `can`, `assertCan` or `decide`) is
+ *   its own, one of a module its part's `feature.ts` needs, a shared gate (`shared` in its declaration), or a pair
+ *   `MODULE_CHECKS_OTHERS_ACTION` (`map.ts`) lists with its reason, a list that only shrinks.
  */
 
 /** Where a module declares its permissions, inside one of its parts. */
@@ -24,6 +27,8 @@ export interface PermissionDeclaration {
   namespaces: string[]
   /** Its actions' and steps' names. */
   names: string[]
+  /** Its shared gates: actions any module may check. */
+  shared: string[]
 }
 
 const keysOf = (node: ts.Expression): string[] | null => {
@@ -48,13 +53,13 @@ export function parseDeclaration(source: string): PermissionDeclaration | string
   if (calls.length !== 1) return 'it declares one module\'s permissions: `defineModulePermissions(\'<module>\', { namespaces, actions, … })`'
   const [name, object] = calls[0]!.arguments
   if (!name || !ts.isStringLiteral(name) || !object || !ts.isObjectLiteralExpression(object)) return 'defineModulePermissions takes the module\'s name as a string and an object literal'
-  const declaration: PermissionDeclaration = { module: name.text, namespaces: [], names: [] }
+  const declaration: PermissionDeclaration = { module: name.text, namespaces: [], names: [], shared: [] }
   for (const property of object.properties) {
     if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) return 'defineModulePermissions takes plain properties (`actions: { … }`)'
     const key = property.name.text, value = property.initializer
-    if (key === 'namespaces') {
-      if (!ts.isArrayLiteralExpression(value) || !value.elements.every(ts.isStringLiteral)) return '`namespaces` is an array of string literals'
-      declaration.namespaces = value.elements.map(element => (element as ts.StringLiteral).text)
+    if (key === 'namespaces' || key === 'shared') {
+      if (!ts.isArrayLiteralExpression(value) || !value.elements.every(ts.isStringLiteral)) return `\`${key}\` is an array of string literals`
+      declaration[key] = value.elements.map(element => (element as ts.StringLiteral).text)
     } else if (key === 'actions' || key === 'steps') {
       const keys = keysOf(value)
       if (!keys) return `\`${key}\` is an object literal with plain keys`
@@ -91,11 +96,36 @@ function stringsIn(file: string, source: string): { text: string, line: number }
   return found
 }
 
+/** The checks that name actions: `can`, `assertCan`, `decide`, as a call or a method (`ctx.can`). */
+const CHECKS = new Set(['can', 'assertCan', 'decide'])
+
+/** Every string literal passed to a check (`CHECKS`), with its line. */
+function checkedIn(file: string, source: string): { text: string, line: number }[] {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const found: { text: string, line: number }[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node)) {
+      const callee = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : ''
+      if (CHECKS.has(callee)) {
+        for (const argument of node.arguments) {
+          if (ts.isStringLiteral(argument) || ts.isNoSubstitutionTemplateLiteral(argument)) found.push({ text: argument.text, line: sf.getLineAndCharacterOfPosition(argument.getStart(sf)).line + 1 })
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return found
+}
+
+/** Exceptions to "a module checks only its own actions, its needs' and shared gates": `{ module: { action: reason } }` (map.ts, MODULE_CHECKS_OTHERS_ACTION). */
+export type ModuleChecksOthersAction = Readonly<Record<string, Readonly<Record<string, string>>>>
+
 /** Exceptions to "the kernel names no module's action": `{ action: { file: reason } }` (map.ts, KERNEL_NAMES_MODULE_ACTION). */
 export type KernelNamesModuleAction = Readonly<Record<string, Readonly<Record<string, string>>>>
 
 /** Every way the code breaks the modules' permission declarations, as readable lines, sorted (none is ever accepted). */
-export function permissionFindings(graph: Graph, read: (file: string) => string, exceptions: KernelNamesModuleAction = KERNEL_NAMES_MODULE_ACTION): string[] {
+export function permissionFindings(graph: Graph, read: (file: string) => string, exceptions: KernelNamesModuleAction = KERNEL_NAMES_MODULE_ACTION, crossings: ModuleChecksOthersAction = MODULE_CHECKS_OTHERS_ACTION, parts: Record<string, Part> = PARTS): string[] {
   const found = new Set<string>()
   const modules = graph.files.includes(MODULE_LIST) ? parseModules(read(MODULE_LIST)) : []
   const moduleOf = new Map<string, string>()
@@ -111,6 +141,7 @@ export function permissionFindings(graph: Graph, read: (file: string) => string,
 
   const declared = new Map<string, string>()
   const declaredBy = new Map<string, string>()
+  const shared = new Set<string>()
   for (const file of graph.files) {
     if (pathInPart(file) !== DECLARATION_FILE || partOf(file) === KERNEL) continue
     const declaration = parseDeclaration(read(file))
@@ -128,6 +159,10 @@ export function permissionFindings(graph: Graph, read: (file: string) => string,
       if (!declaration.namespaces.some(namespace => name.startsWith(`${namespace}.`))) found.add(`${file}: "${name}" starts with none of the module's namespaces (${declaration.namespaces.join(', ')})`)
       declared.set(name, declaration.module)
     }
+    for (const gate of declaration.shared) {
+      if (!declaration.names.includes(gate)) found.add(`${file}: shares "${gate}", which it does not declare`)
+      shared.add(gate)
+    }
   }
 
   const used = new Set<string>()
@@ -140,6 +175,27 @@ export function permissionFindings(graph: Graph, read: (file: string) => string,
       else found.add(`${file}:${line}: names "${text}", an action of the module "${module}"; the kernel names no module's action (decision 0019 point 1.3): let the module declare what the kernel needs`)
     }
   }
+  const needsOf = manifestNeeds(graph, read, parts)
+  const crossed = new Set<string>()
+  for (const file of graph.files) {
+    const part = partOf(file)
+    const module = moduleOf.get(part)
+    if (part === KERNEL || ENTRY_POINTS.includes(part) || !module || !/\.(ts|vue)$/.test(file) || pathInPart(file) === DECLARATION_FILE) continue
+    const reachable = new Set([module, ...needsOf(part).map(need => moduleOf.get(need))])
+    for (const { text, line } of checkedIn(file, read(file))) {
+      const owner = declared.get(text)
+      if (!owner || reachable.has(owner) || shared.has(text)) continue
+      if (crossings[module]?.[text]) crossed.add(`${module} ${text}`)
+      else found.add(`${file}:${line}: checks "${text}", an action of the module "${owner}", which the module "${module}" does not need and which is no shared gate: need it, let "${owner}" share it, or list the pair in MODULE_CHECKS_OTHERS_ACTION with its reason`)
+    }
+  }
+  for (const [module, actions] of Object.entries(crossings)) {
+    for (const [action, reason] of Object.entries(actions)) {
+      if (!crossed.has(`${module} ${action}`)) found.add(`MODULE_CHECKS_OTHERS_ACTION: the module "${module}" no longer checks "${action}"; take it out (the list only shrinks)`)
+      else if (!reason.trim()) found.add(`MODULE_CHECKS_OTHERS_ACTION: "${module}" checking "${action}" gives no reason`)
+    }
+  }
+
   for (const [action, files] of Object.entries(exceptions)) {
     for (const [file, reason] of Object.entries(files)) {
       if (!used.has(`${action} ${file}`)) found.add(`KERNEL_NAMES_MODULE_ACTION: "${file}" no longer names "${action}"; take it out (the list only shrinks)`)

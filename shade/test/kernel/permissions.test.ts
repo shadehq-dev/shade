@@ -676,26 +676,35 @@ describe('the modules declare their own permissions (decision 0019 point 1.3)', 
     expect(() => registerModulePermissions([declaration('probe', { namespaces: ['modules'] })])).toThrow('Namespace "modules" is already declared by the kernel')
     expect(() => registerActions('media', { 'media.crop': [] } as never)).toThrow('Namespace "media" is already declared by module media')
     expect(() => registerModulePermissions([declaration('probe', { system: ['media.read'] })])).toThrow('Module "probe" names actions it does not declare: media.read')
+    expect(() => registerModulePermissions([declaration('probe', { grants: { editor: ['media.upload'] }, shared: ['team.read'] })])).toThrow('Module "probe" names actions it does not declare: media.upload, team.read')
     expect(() => registerModulePermissions([declaration('probe', { actions: { 'probe.thing': ['admin'] }, grants: { editor: ['probe.thing'] } })])).toThrow('Cannot grant "probe.thing" to the editor role: it is admin')
     // Nothing of a refused declaration stays.
     expect(declaredNamespaces()).not.toContain('probe')
     expect(listActions()).not.toContain('probe.thing')
   })
 
-  it('gives core\'s own work what a module declares as system, and a token-only action to that token kind alone', () => {
-    registerModulePermissions([{ module: 'probe', namespaces: ['probe'], actions: { 'probe.sweep': [], 'probe.report': [] }, grants: { editor: ['probe.report'] }, system: ['probe.sweep'], tokenOnly: { 'probe.report': 'automation' } }])
-    expect(can(systemActor('probe'), 'probe.sweep' as Action)).toBe(true)
-    expect(can(systemActor('probe'), 'probe.report' as Action)).toBe(false)
-    expect(can(actor('editor'), 'probe.report' as Action)).toBe(false)
-    expect(can({ ...actor('editor'), token: { kind: 'automation', actions: ['probe.report'] } }, 'probe.report' as Action)).toBe(true)
-    expect(can({ ...actor('admin'), token: { kind: 'build', actions: [] } }, 'probe.report' as Action)).toBe(false)
-  })
-
-  it('refuses to decide before any module declared its permissions, so a start that skipped them fails loudly', async () => {
+  it('gives core\'s own work what a module declares as system, and a token-only action to that token kind alone', async () => {
+    // A registry of its own, so the probe module never reaches the other tests (a reset keeps the modules\' declarations).
     vi.resetModules()
     const fresh = await import('../../kernel/permissions.ts')
+    fresh.registerModulePermissions([{ module: 'probe', namespaces: ['probe'], actions: { 'probe.sweep': [], 'probe.report': [] }, grants: { editor: ['probe.report'] }, system: ['probe.sweep'], tokenOnly: { 'probe.report': 'automation' } }])
+    expect(fresh.can(systemActor('probe'), 'probe.sweep' as Action)).toBe(true)
+    expect(fresh.can(systemActor('probe'), 'probe.report' as Action)).toBe(false)
+    expect(fresh.can(actor('editor'), 'probe.report' as Action)).toBe(false)
+    expect(fresh.can({ ...actor('editor'), token: { kind: 'automation', actions: ['probe.report'] } }, 'probe.report' as Action)).toBe(true)
+    expect(fresh.can({ ...actor('admin'), token: { kind: 'build', actions: [] } }, 'probe.report' as Action)).toBe(false)
+    vi.resetModules()
+    expect(declaredNamespaces()).not.toContain('probe')
+  })
+
+  it('refuses to decide, register a plugin\'s actions or name the reserved names before any module declared its permissions, so a start that skipped them fails loudly', async () => {
+    vi.resetModules()
+    const fresh = await import('../../kernel/permissions.ts')
+    const loader = await import('../../kernel/plugins/loader.ts')
     expect(fresh.listActions()).toEqual(['modules.manage'])
     expect(() => fresh.decide(actor('admin'), 'content.read')).toThrow('No module has declared its permissions')
+    expect(() => fresh.registerActions('shop', { 'shop.read': [] } as never)).toThrow('No module has declared its permissions')
+    expect(() => loader.reservedNames()).toThrow('No module has declared its permissions')
     vi.resetModules()
   })
 })
