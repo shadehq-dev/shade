@@ -349,72 +349,10 @@ export const RAW_CLIENT_USERS: readonly string[] = [
  * architecture test until it is taken out, and a new one is a change in review.
  */
 export const UNSCOPED_FILES: readonly string[] = [
-  'features/accounts/server/accounts.ts',
-  'features/accounts/server/auth.ts',
-  'features/accounts/server/kept-data.ts',
-  'features/accounts/server/manifest.ts',
-  'features/accounts/server/organisation-invites.ts',
-  'features/accounts/server/organisations.ts',
-  'features/accounts/server/roles.ts',
-  'features/audit/server/audit.ts',
-  'features/audit/server/refusals.ts',
-  'features/backups/server/backup.ts',
-  'features/backups/server/kept-secrets.ts',
-  'features/backups/server/manual.ts',
-  'features/backups/server/rehearsal.ts',
-  'features/backups/server/schedules.ts',
-  'features/backups/server/settings.ts',
-  'features/backups/server/status.ts',
-  'features/consent/server/consent.ts',
-  'features/consent/server/proof.ts',
-  'features/contacts/server/contacts.ts',
-  'features/contacts/server/kept-data.ts',
   'features/dashboard/server/dashboard.ts',
-  'features/data-migrations/server/manage.ts',
-  'features/entries/server/manifest.ts',
-  'features/errors/server/alerts.ts',
-  'features/errors/server/errors.ts',
-  'features/errors/server/kept-data.ts',
   'features/events/server/deliveries.ts',
   'features/events/server/emit.ts',
-  'features/events/server/kept-data.ts',
-  'features/health/server/module-health.ts',
-  'features/instance-export/server/content.ts',
-  'features/instance-export/server/export.ts',
-  'features/instance-export/server/import.ts',
-  'features/instance-export/server/layout.ts',
-  'features/limits/server/limits.ts',
-  'features/plugin-manager/server/export-data.ts',
-  'features/plugin-manager/server/plugins.ts',
-  'features/plugin-manager/server/turn-off.ts',
-  'features/privacy/server/manifest.ts',
-  'features/privacy/server/privacy.ts',
-  'features/programs/server/calls.ts',
-  'features/programs/server/host.ts',
-  'features/programs/server/kept-data.ts',
-  'features/programs/server/programs.ts',
-  'features/queue/server/cancel.ts',
-  'features/queue/server/report.ts',
-  'features/retention/server/retention.ts',
-  'features/settings/server/maintenance.ts',
-  'features/settings/server/module-switches.ts',
-  'features/settings/server/settings.ts',
-  'features/status/server/status.ts',
-  'features/team/server/appearance.ts',
-  'features/team/server/audit-export.ts',
-  'features/team/server/auth.ts',
-  'features/team/server/groups.ts',
-  'features/team/server/kept-data.ts',
-  'features/team/server/member-runs.ts',
-  'features/team/server/owner-setup.ts',
-  'features/team/server/password-links.ts',
-  'features/team/server/passwords.ts',
-  'features/team/server/pinned-pages.ts',
-  'features/team/server/roles.ts',
-  'features/team/server/take-data.ts',
-  'features/team/server/team.ts',
-  'features/team/server/token-requests.ts',
-  'features/upgrades/server/history.ts'
+  'features/events/server/kept-data.ts'
 ]
 
 /**
@@ -423,17 +361,7 @@ export const UNSCOPED_FILES: readonly string[] = [
  * owner, not as their module (decision 0019 point 8.1). The list only shrinks: one that is converted to take a context, or
  * imported through the front door, fails the architecture test until it is taken out, and a new one is a change in review.
  */
-export const DEEP_HANDLE_IMPORTS: readonly string[] = [
-  'exports/core.ts: accountRolesFor',
-  'exports/core.ts: isAccountsOn',
-  'exports/core.ts: loadCustomRoles',
-  'exports/core.ts: ownerSetupOpen',
-  'exports/core.ts: refreshMaintenance',
-  'exports/core.ts: storeConsentReceipt',
-  'exports/core.ts: syncPluginRoles',
-  'plugin-sdk/testing.ts: loadCustomRoles',
-  'plugin-sdk/testing.ts: syncPluginRoles'
-]
+export const DEEP_HANDLE_IMPORTS: readonly string[] = []
 
 /**
  * The module files (relative to `shade/`) that take a plugin's callback and so may scope a handle to the plugin with

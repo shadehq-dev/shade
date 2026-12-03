@@ -16,7 +16,7 @@ import { assertCan, assertInPerson, assertSignedIn } from '../../../kernel/permi
 import { recordAudit } from '../../audit/server/index.ts'
 import { clearContentTags } from '../../cache/server/index.ts'
 import { settings as settingsTable } from './settings.sql.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
 import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
@@ -101,7 +101,7 @@ function toStore(next: SiteSettings, stored: unknown, unfit: readonly string[], 
  */
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettingsView> {
   assertCan(ctx.actor, 'settings.read')
-  const [row] = await ctx.db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
+  const [row] = await db(ctx).select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
   return row ? { ...readSettings(row.values).settings, updatedAt: row.updatedAt.toISOString() } : { ...DEFAULT_SETTINGS, updatedAt: null }
 }
 
@@ -141,7 +141,8 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   }
   let changed: string[] = []
   let next: SiteSettings = DEFAULT_SETTINGS
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID)).for('update')
     const { settings: current, unfit } = row ? readSettings(row.values) : { settings: DEFAULT_SETTINGS, unfit: [] }
     const merged = { ...current, ...patch, defaultSeo: { ...current.defaultSeo, ...(patch.defaultSeo ?? {}) } }
@@ -155,7 +156,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     if (changed.some(path => ['languages', 'translations'].some(key => path === key || path.startsWith(`${key}.`)))) assertUnchangedSince(baseUpdatedAt, row?.updatedAt ?? null)
     // A first entry being created holds this lock shared (`holdDefaultLanguage`): the change waits for it, then sees it.
     if (next.languages.default !== current.languages.default) await advisoryLock(tx, DEFAULT_LANGUAGE_LOCK)
-    if (next.languages.default !== current.languages.default && await hasContent(withDb(ctx, tx))) {
+    if (next.languages.default !== current.languages.default && await hasContent(inTx)) {
       throw conflict({ key: 'settings.errors.defaultLanguageLocked' }, 'The default language cannot change once there is content: every stored text is in it')
     }
     const values = toStore(next, row?.values, unfit, patch)
@@ -163,7 +164,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
       .values({ id: ROW_ID, values, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: settingsTable.id, set: { values, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     forgetSettingsRead()
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'settings.update',
       targetType: 'settings',
       summary: 'Updated the site settings',
@@ -287,7 +288,7 @@ registerMediaUsers('settings', own(async (db, mediaId): Promise<MediaUser[]> => 
  */
 export async function getAppearance(ctx: ServiceContext): Promise<Appearance> {
   assertSignedIn(ctx.actor)
-  return currentAppearance(ctx.db, ctx)
+  return currentAppearance(db(ctx), ctx)
 }
 
 async function currentAppearance(db: DbOrTx, ctx: ServiceContext): Promise<Appearance> {
@@ -304,7 +305,7 @@ export async function setOwnAppearance(ctx: ServiceContext, input: SetAppearance
   assertInPerson(ctx.actor)
   const { theme } = parseInput(SetAppearanceInput, input)
   await storeOwnTheme(ctx, ctx.actor.id, theme)
-  return currentAppearance(ctx.db, ctx)
+  return currentAppearance(db(ctx), ctx)
 }
 
 /**
@@ -315,7 +316,8 @@ export async function setOwnAppearance(ctx: ServiceContext, input: SetAppearance
 export async function setTeamAppearance(ctx: ServiceContext, input: SetAppearanceInput): Promise<Appearance> {
   assertCan(ctx.actor, 'settings.update')
   const { theme } = parseInput(SetAppearanceInput, input)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID)).for('update')
     if (JSON.stringify(readSettings(row?.values).settings.teamTheme) === JSON.stringify(theme)) return
     // Only this key is written: the rest of the row stays as it is (a missing field reads as its default).
@@ -325,7 +327,7 @@ export async function setTeamAppearance(ctx: ServiceContext, input: SetAppearanc
       .values({ id: ROW_ID, values, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: settingsTable.id, set: { values, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     forgetSettingsRead()
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: 'settings', summary: theme ? 'Changed the default admin theme' : 'Reset the default admin theme', meta: { changed: ['teamTheme'] } })
+    await recordAudit(inTx, ctx, { action: 'settings.update', targetType: 'settings', summary: theme ? 'Changed the default admin theme' : 'Reset the default admin theme', meta: { changed: ['teamTheme'] } })
   })
-  return currentAppearance(ctx.db, ctx)
+  return currentAppearance(db(ctx), ctx)
 }

@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
-import { stepCache, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { stepCache, type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
@@ -43,8 +43,8 @@ export function memberGroupsOf(ctx: { db: DbOrTx }, memberId: string): Promise<s
 /** Every group with its members, A–Z by name. Permission: `team.manage`. */
 export async function listTeamGroups(ctx: ServiceContext): Promise<TeamGroup[]> {
   assertCan(ctx.actor, 'team.manage')
-  const rows = await ctx.db.select().from(teamGroups).orderBy(asc(teamGroups.name))
-  const members = rows.length ? await ctx.db.select().from(teamGroupMembers).where(inArray(teamGroupMembers.groupId, rows.map(row => row.id))) : []
+  const rows = await db(ctx).select().from(teamGroups).orderBy(asc(teamGroups.name))
+  const members = rows.length ? await db(ctx).select().from(teamGroupMembers).where(inArray(teamGroupMembers.groupId, rows.map(row => row.id))) : []
   return rows.map(row => toGroup(row, members.filter(member => member.groupId === row.id).map(member => member.memberId)))
 }
 
@@ -64,13 +64,14 @@ async function assertMembers(db: DbOrTx, ids: readonly string[]): Promise<string
 export async function createTeamGroup(ctx: ServiceContext, input: z.input<typeof CreateTeamGroupInput>): Promise<TeamGroup> {
   assertCan(ctx.actor, 'team.manage')
   const { name, members: chosen } = parseInput(CreateTeamGroupInput, input)
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const members = await assertMembers(tx, chosen)
     // The name's index decides: a create of the same name at the same moment waits for this one, then finds it taken.
     const [row] = await tx.insert(teamGroups).values({ name }).onConflictDoNothing({ target: teamGroups.name }).returning()
     if (!row) throw nameTaken(name)
     if (members.length) await tx.insert(teamGroupMembers).values(members.map(memberId => ({ groupId: row.id, memberId })))
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'groups.create', targetType: 'group', targetId: row.id, summary: `Created the group ${name}`, meta: { members } })
+    await recordAudit(inTx, ctx, { action: 'groups.create', targetType: 'group', targetId: row.id, summary: `Created the group ${name}`, meta: { members } })
     return toGroup(row, members)
   }).finally(() => memberGroups.forget(ctx))
 }
@@ -85,7 +86,8 @@ export async function updateTeamGroup(ctx: ServiceContext, id: string, input: z.
   const { name, members: chosen, baseUpdatedAt } = parseInput(UpdateTeamGroupInput, input)
   const key = normalizeUuid(id)
   if (!key) throw groupNotFound()
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [before] = await tx.select().from(teamGroups).where(eq(teamGroups.id, key)).for('update')
     if (!before) throw groupNotFound()
     assertUnchangedSince(baseUpdatedAt, before.updatedAt)
@@ -103,7 +105,7 @@ export async function updateTeamGroup(ctx: ServiceContext, id: string, input: z.
     const [row] = await tx.update(teamGroups).set({ name: name ?? before.name, updatedAt }).where(eq(teamGroups.id, key)).returning()
     if (removed.length) await tx.delete(teamGroupMembers).where(and(eq(teamGroupMembers.groupId, key), inArray(teamGroupMembers.memberId, removed)))
     if (added.length) await tx.insert(teamGroupMembers).values(added.map(memberId => ({ groupId: key, memberId })))
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'groups.update',
       targetType: 'group',
       targetId: key,
@@ -122,10 +124,11 @@ export async function deleteTeamGroup(ctx: ServiceContext, id: string): Promise<
   assertCan(ctx.actor, 'team.manage')
   const key = normalizeUuid(id)
   if (!key) throw groupNotFound()
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.delete(teamGroups).where(eq(teamGroups.id, key)).returning()
     if (!row) throw groupNotFound()
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'groups.delete', targetType: 'group', targetId: key, summary: `Deleted the group ${row.name}` })
+    await recordAudit(inTx, ctx, { action: 'groups.delete', targetType: 'group', targetId: key, summary: `Deleted the group ${row.name}` })
   }).finally(() => memberGroups.forget(ctx))
 }
 

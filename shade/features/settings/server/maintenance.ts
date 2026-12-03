@@ -9,7 +9,9 @@ import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { MaintenanceMessage, SetMaintenanceInput, type MaintenanceInfo } from '../shared/maintenance.ts'
 import { maintenance } from './maintenance.sql.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Maintenance mode's switch (decision 0004 point 14.1): one row owned by settings, audited (`maintenance.on`,
@@ -32,8 +34,8 @@ export async function readMaintenance(db: DbOrTx): Promise<StoredMaintenance> {
  * Reads the switch and sets this container's (`kernel/maintenance.ts`): at start, after each change, when another
  * container announces one (`maintenance`) and at the 5-second re-read.
  */
-export async function refreshMaintenance(db: DbOrTx): Promise<void> {
-  setMaintenance(await readMaintenance(db))
+export async function refreshMaintenance(ctx: DataContext): Promise<void> {
+  setMaintenance(await readMaintenance(db(ctx)))
 }
 
 /**
@@ -43,12 +45,13 @@ export async function refreshMaintenance(db: DbOrTx): Promise<void> {
 export async function getMaintenance(ctx: ServiceContext): Promise<MaintenanceInfo> {
   assertSignedIn(ctx.actor)
   const { forced } = maintenanceState()
-  return { ...await readMaintenance(ctx.db), forced }
+  return { ...await readMaintenance(db(ctx)), forced }
 }
 
 /** Writes the row, audits and announces the change; nothing when the state and the message are what they were. */
 async function write(ctx: ServiceContext, on: boolean, message: string | null): Promise<boolean> {
-  const changed = await ctx.db.transaction(async (tx) => {
+  const changed = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // One switch at a time.
     await advisoryLock(tx, 'maintenance')
     const before = await readMaintenance(tx)
@@ -58,7 +61,7 @@ async function write(ctx: ServiceContext, on: boolean, message: string | null): 
       : { on, message: null, since: null, byName: null, updatedBy: teamMemberIdOf(ctx) }
     await tx.insert(maintenance).values({ id: ROW_ID, ...values })
       .onConflictDoUpdate({ target: maintenance.id, set: { ...values, updatedAt: new Date() } })
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(inTx, ctx, {
       action: on ? 'maintenance.on' : 'maintenance.off',
       targetType: 'maintenance',
       targetId: 'instance',
@@ -68,7 +71,7 @@ async function write(ctx: ServiceContext, on: boolean, message: string | null): 
     return true
   })
   if (changed) {
-    await refreshMaintenance(ctx.db)
+    await refreshMaintenance(ctx)
     announce(ctx, 'maintenance', on ? 'on' : 'off')
   }
   return changed

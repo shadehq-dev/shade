@@ -10,7 +10,9 @@ import { recordAudit, recordRefusal } from '../../audit/server/index.ts'
 import { assertRoom } from '../../limits/server/index.ts'
 import { OwnerSetupInput } from '../shared/auth.ts'
 import { storePasswordHash } from './auth-store.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The owner's account on a fresh instance's first visit (decision 0009 point 2): while no team member exists, the
@@ -45,8 +47,8 @@ const wrongCode = () => unauthorized({ key: 'team.errors.ownerCodeWrong' }, 'The
 const gone = () => notFound({ key: 'common.errors.notFound' }, 'Not found')
 
 /** True while the instance has no team member at all: the only time the owner's account can be made here. */
-export async function ownerSetupOpen(db: DbOrTx): Promise<boolean> {
-  const [any] = await db.select({ id: teamMembers.id }).from(teamMembers).limit(1)
+export async function ownerSetupOpen(ctx: DataContext): Promise<boolean> {
+  const [any] = await db(ctx).select({ id: teamMembers.id }).from(teamMembers).limit(1)
   return !any
 }
 
@@ -55,7 +57,7 @@ export async function ownerSetupOpen(db: DbOrTx): Promise<boolean> {
  * fresh instance prints its own; any of them works until it expires or the owner is made.
  */
 export async function issueOwnerSetupCode(ports: { db: DbOrTx, cache: Cache }): Promise<string | null> {
-  if (!await ownerSetupOpen(ports.db)) return null
+  if (!await ownerSetupOpen(ports)) return null
   const code = Array.from({ length: CODE_LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')
   await ports.cache.set(keyOf(code), true, OWNER_CODE_MS)
   return code.match(/.{4}/g)!.join('-')
@@ -70,7 +72,7 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
   const { code, email, name, password } = parseInput(OwnerSetupInput, input)
   if (!ctx.cache) throw serviceUnavailable({ key: 'team.errors.ownerNeedsCache' }, 'Creating the owner needs the cache (Redis), where the startup code is kept')
   const cache = ctx.cache
-  if (!await ownerSetupOpen(ctx.db)) throw gone()
+  if (!await ownerSetupOpen(ctx)) throw gone()
   // Looked at first, so a guess costs no password hash; taken for good under the lock below.
   if (!await cache.get<boolean>(keyOf(code))) {
     await codeRefused(ctx, request.ip)
@@ -81,17 +83,18 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
   let refused = false
   let owner: { id: string, email: string }
   try {
-    owner = await ctx.db.transaction(async (tx) => {
+    owner = await inTransaction(ctx, async (inTx) => {
+      const tx = db(inTx)
       await advisoryLock(tx, TEAM_CREATION_LOCK)
-      if (!await ownerSetupOpen(tx)) throw gone()
+      if (!await ownerSetupOpen(inTx)) throw gone()
       if (!await cache.take<boolean>(keyOf(code))) {
         refused = true
         throw wrongCode()
       }
-      await assertRoom(withDb(ctx, tx), 'team-members')
+      await assertRoom(inTx, 'team-members')
       const [created] = await tx.insert(teamMembers).values({ email, name, role: 'admin' }).returning({ id: teamMembers.id, email: teamMembers.email })
       await storePasswordHash(tx, created!.id, passwordHash)
-      await recordAudit(withDb(ctx, tx), { actor: null, via: ctx.via }, {
+      await recordAudit(inTx, { actor: null, via: ctx.via }, {
         action: 'team.manage',
         targetType: 'team-member',
         targetId: created!.id,
@@ -111,7 +114,7 @@ export async function createOwner(ctx: ServiceContext, input: OwnerSetupInput, r
 
 /** A wrong code, audited as a failed sign-in so the failed sign-ins' alert counts it (decision 0018). */
 async function codeRefused(ctx: ServiceContext, ip: string | null | undefined): Promise<void> {
-  await recordRefusal({ db: ctx.db }, {
+  await recordRefusal({ db: db(ctx) }, {
     kind: 'sign-in',
     via: 'admin',
     subject: 'owner-code',

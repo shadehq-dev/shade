@@ -15,6 +15,7 @@ import { ConfirmTakeDataInput, TakeDataInput, type TakeDataFactors, type TakeDat
 import type { TeamAuth } from './auth-loader.ts'
 import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf } from './confirm-identity.ts'
 import { activeAdmins } from './directory.ts'
+import { db } from './data.ts'
 
 /*
  * The one way a copy of an instance's data leaves it (decision 0007 point 10). A producer (a `kind`: the backup in
@@ -263,7 +264,7 @@ async function emailAdmins(ctx: ServiceContext, producer: DataProducer, prepared
     const { siteName } = await readSiteSettings(ctx)
     const about = { siteName: siteName || 'SHADE', who: ctx.actor?.name ?? 'An admin' }
     for (const { language, to } of await languageGroups(ctx, admins)) {
-      const mail = await prepared.email(ctx.db, language, about)
+      const mail = await prepared.email(db(ctx), language, about)
       await sendEmail(systemContext(ctx, producer.source, ctx.via), { to, ...mail }, { source: producer.source })
     }
   } catch (error) {

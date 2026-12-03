@@ -1,6 +1,7 @@
-import type { ServiceContext } from '../context.ts'
+import { inTransaction, type ServiceContext } from '../context.ts'
 import type { DbOrTx } from '../db/index.ts'
 import { lockProviderSettings, readProviderSecrets, readProviderSettings, writeProviderSettings } from './settings.ts'
+import { kernelData } from '../data/module-data.ts'
 
 /*
  * A key derived once from APP_SECRET through the vault and kept sealed in one `provider_settings` row, for what keeps a
@@ -22,7 +23,7 @@ interface DerivedKeyTexts {
 
 /** The stored key of `row`, or null when none was made yet. Throws `texts.sealed` when one is stored that no key of the vault opens. */
 export async function storedDerivedKey(ctx: KeyContext, row: string, texts: Pick<DerivedKeyTexts, 'sealed'>): Promise<Buffer | null> {
-  if (!(await readProviderSettings(ctx.db, row)).secrets[KEY_SECRET]) return null
+  if (!(await readProviderSettings(kernelData.db(ctx), row)).secrets[KEY_SECRET]) return null
   const opened = (await readProviderSecrets(ctx, row, [KEY_SECRET]))[KEY_SECRET]
   if (!opened) throw new Error(texts.sealed)
   return Buffer.from(opened, 'hex')
@@ -34,7 +35,8 @@ export async function derivedKey(ctx: ServiceContext, row: string, purpose: stri
   if (found) return found
   if (!ctx.vault) throw new Error(texts.noVault)
   const vault = ctx.vault
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = kernelData.db(inTx)
     await lockProviderSettings(tx, row)
     const again = await storedDerivedKey({ db: tx, vault }, row, texts)
     if (again) return again

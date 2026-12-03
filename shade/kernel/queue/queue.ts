@@ -11,6 +11,7 @@ import type { DbOrTx } from '../db/index.ts'
 import { QueueHandBack, type ConsumedQueue, type QueueSettings } from './consumer.ts'
 import type { QueuedJob, WorkQueue } from '../ports.ts'
 import { queueOutbox } from './queue.sql.ts'
+import { kernelData } from '../data/module-data.ts'
 
 /*
  * Core's queues (decision 0013 point 15; plugin platform design §4.6): work done after a change commits, on the worker
@@ -121,7 +122,7 @@ export function consumedQueues(contextFor: (queue: string) => ServiceContext, op
       // Closed when it ends: work it left running reads every time.
       const ctx = openStep(contextFor(definition.name))
       try {
-        if (!await stillWaiting(ctx.db, job)) return
+        if (!await stillWaiting(kernelData.db(ctx), job)) return
         await inRequestOf(job, 'job', id => definition.handle(withRequestId(ctx, id), payloadOf(job).data as never, { attempt: job.attempt, last: job.attempt > definition.retries, signal }))
       } finally {
         closeStep(ctx)
@@ -130,7 +131,7 @@ export function consumedQueues(contextFor: (queue: string) => ServiceContext, op
     giveUp: async (job, error) => {
       const ctx = openStep(contextFor(definition.name))
       try {
-        if (!await stillWaiting(ctx.db, job)) return
+        if (!await stillWaiting(kernelData.db(ctx), job)) return
         await inRequestOf(job, 'job give-up', id => definition.giveUp(withRequestId(ctx, id), payloadOf(job).data as never, error))
       } finally {
         closeStep(ctx)
@@ -371,13 +372,13 @@ export async function settleJob(db: DbOrTx, job: QueuedJob, outcome: JobOutcome 
 export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new Date()): Promise<string[]> {
   const ran: string[] = []
   const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now))
-  for (const row of await ctx.db.select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt)) {
+  for (const row of await kernelData.db(ctx).select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt)) {
     const definition = queues.get(row.queue)
     if (!definition || !mayRun(definition)) continue
     ran.push(row.queue)
     // Sent, as the relay marks it: a job its handler queues again under its own key then gets a row of its own, as on
     // the worker, instead of taking this one's data and being finished with it.
-    if (!row.sentAt) await ctx.db.update(queueOutbox).set({ sentAt: now }).where(eq(queueOutbox.id, row.id))
+    if (!row.sentAt) await kernelData.db(ctx).update(queueOutbox).set({ sentAt: now }).where(eq(queueOutbox.id, row.id))
     const last = attempt > definition.retries
     try {
       await inJobOf(row.queue, 'job', row.causedBy, row.traceParent, attempt, id => definition.handle(withRequestId(ctx, id), row.payload as never, { attempt, last, signal: new AbortController().signal }))
@@ -386,10 +387,10 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new 
       // for, as the consumer does: never given up.
       if (!last || openBreakerIn(error) || error instanceof QueueHandBack) continue
       await inJobOf(row.queue, 'job give-up', row.causedBy, row.traceParent, attempt, id => definition.giveUp(withRequestId(ctx, id), row.payload as never, error))
-      await finish(ctx.db, row.id, { gaveUp: true, attempts: attempt, error })
+      await finish(kernelData.db(ctx), row.id, { gaveUp: true, attempts: attempt, error })
       continue
     }
-    await finish(ctx.db, row.id, { gaveUp: false, attempts: attempt })
+    await finish(kernelData.db(ctx), row.id, { gaveUp: false, attempts: attempt })
   }
   return ran
 }

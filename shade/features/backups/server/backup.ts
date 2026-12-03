@@ -15,6 +15,7 @@ import { backupRuns } from './backup-runs.sql.ts'
 import { encryptStream } from './crypto.ts'
 import { backupIdAt, backupsToKeep, backupTime } from './keep.ts'
 import { withDb } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * One backup (decision 0007 points 9.1 to 9.4): the database as a `pg_dump` in custom format, the local media volume's
@@ -112,7 +113,8 @@ export async function countTables(tx: DbOrTx): Promise<Record<string, number>> {
 /** Runs one backup and retention; returns its manifest. A failed run is recorded, logged and thrown. Needs `settings.update` (the system runs it). */
 export async function runBackup(ctx: ServiceContext, options: BackupOptions): Promise<BackupManifest> {
   assertCan(ctx.actor, 'settings.update')
-  const { db, target, key, signal } = options
+  const { target, key, signal } = options
+  const handle = db(options)
   const now = options.now ?? (() => new Date())
   const startedAt = now()
   const id = backupIdAt(startedAt, options.note)
@@ -120,12 +122,12 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
   const reason = options.reason ?? 'schedule'
 
   // Runs cut off earlier are failed now, so the health line is not stuck on "running".
-  if (record) await db.update(backupRuns).set({ outcome: 'failed', error: 'The run was cut off before it ended', finishedAt: startedAt })
+  if (record) await handle.update(backupRuns).set({ outcome: 'failed', error: 'The run was cut off before it ended', finishedAt: startedAt })
     .where(and(eq(backupRuns.outcome, 'running'), lt(backupRuns.startedAt, new Date(startedAt.getTime() - RUNNING_STALE_MS))))
-  const [run] = record ? await db.insert(backupRuns).values({ kind: 'backup', backupId: id, startedAt }).returning({ id: backupRuns.id }) : []
+  const [run] = record ? await handle.insert(backupRuns).values({ kind: 'backup', backupId: id, startedAt }).returning({ id: backupRuns.id }) : []
 
   try {
-    const manifest = await (options.reader ?? db).transaction(async (tx) => {
+    const manifest = await (options.reader ?? handle).transaction(async (tx) => {
       const [snapshot] = await tx.execute<{ snapshot: string }>(sql`select pg_export_snapshot() as snapshot`)
       const [version] = await tx.execute<{ server_version: string }>(sql`show server_version`)
       const tables = await countTables(tx)
@@ -183,7 +185,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
 
     const finishedAt = now()
     const bytes = manifest.parts.reduce((total, part) => total + part.bytes, 0)
-    if (record) await db.transaction(async (tx) => {
+    if (record) await handle.transaction(async (tx) => {
       await tx.update(backupRuns).set({ outcome: 'ok', bytes, finishedAt }).where(eq(backupRuns.id, run!.id))
       await recordAudit(withDb(ctx, tx), ctx, { action: 'backups.run', targetType: 'backup', targetId: id, summary: `Took backup ${id}`, meta: { reason, bytes, parts: manifest.parts.map(part => part.name) } })
     })
@@ -195,12 +197,12 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
 
     // Only now, with a newer good backup in place, the older ones go. A failure here does not undo the backup.
     await applyRetention(options).catch((error: unknown) => log.error('could not apply the retention of backups', { error }))
-    if (record) await db.delete(backupRuns).where(lt(backupRuns.startedAt, new Date(finishedAt.getTime() - RUNS_KEPT_MS)))
+    if (record) await handle.delete(backupRuns).where(lt(backupRuns.startedAt, new Date(finishedAt.getTime() - RUNS_KEPT_MS)))
     return manifest
   } catch (error) {
     runsTotal.inc({ outcome: 'failed' })
     const message = scrub(error instanceof Error ? error.message : 'The backup failed', ERROR_CHARS)
-    if (record) await db.update(backupRuns).set({ outcome: 'failed', error: message, finishedAt: now() }).where(eq(backupRuns.id, run!.id))
+    if (record) await handle.update(backupRuns).set({ outcome: 'failed', error: message, finishedAt: now() }).where(eq(backupRuns.id, run!.id))
       .catch((cause: unknown) => log.error('could not record the failed backup', { error: cause }))
     log.error(`backup ${id} failed: ${message}`)
     throw error

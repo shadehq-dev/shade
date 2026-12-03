@@ -8,7 +8,7 @@ import { apiTokens, teamLinks } from './team.sql.ts'
 import { purgeExpiredSignIns } from './auth-store.ts'
 import { purgeTokenRequests } from './token-requests.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What the team part keeps about team members, and for how long (decision 0017): their accounts, what they did (the
@@ -21,7 +21,7 @@ registerPersonalData({
   key: 'editor-account',
   label: 'privacy.kinds.editorAccount',
   keepReason: 'privacy.kinds.editorAccountKept',
-  find: async (ctx, email) => (await ctx.db.select({ name: teamMembers.name, email: teamMembers.email, role: teamMembers.role, createdAt: teamMembers.createdAt })
+  find: async (ctx, email) => (await db(ctx).select({ name: teamMembers.name, email: teamMembers.email, role: teamMembers.role, createdAt: teamMembers.createdAt })
     .from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })
@@ -33,7 +33,7 @@ registerPersonalData({
   label: 'privacy.kinds.auditLog',
   keepReason: 'privacy.kinds.auditLogKept',
   find: async (ctx, email) => {
-    const [account] = await ctx.db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email))
+    const [account] = await db(ctx).select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email))
     const own = account ? await findAuditEntries(ctx, { filter: { actorId: account.id } }) : []
     const failed = await findAuditEntries(ctx, { filter: { all: [{ action: 'team.login-failed' }, { meta: ['email'], equals: email }] } })
     return [...own, ...failed].map(({ action, summary, createdAt }) => ({ action, summary, createdAt: toIso(createdAt) }))

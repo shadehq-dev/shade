@@ -8,6 +8,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { TokenRequestsQuery, type TokenRequest } from '../shared/auth.ts'
 import { apiTokenRequests, apiTokens } from './team.sql.ts'
+import { db } from './data.ts'
 
 /*
  * A token's recent calls (decision 0010 point 14): what the API tokens screen's Recent calls lists. The API records a
@@ -100,7 +101,7 @@ export function createTokenRequestLog(options: TokenRequestLogOptions): TokenReq
       }
       if (!calls.length) return
       try {
-        await writeTokenRequests(options.db, calls, options.kept)
+        await writeTokenRequests(db(options), calls, options.kept)
       } catch (error) {
         log.error('could not write tokens\' calls', { error, calls: calls.length })
       }
@@ -137,13 +138,13 @@ export async function listTokenRequests(ctx: ServiceContext, id: string, query: 
   assertCan(ctx.actor, 'tokens.read')
   const parsed = parseInput(TokenRequestsQuery, query)
   const tokenId = normalizeUuid(id)
-  const [token] = tokenId ? await ctx.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.id, tokenId)) : []
+  const [token] = tokenId ? await db(ctx).select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.id, tokenId)) : []
   if (!token) throw notFound({ key: 'team.errors.tokenNotFound' }, 'Token not found')
   const range = parsed.status ? STATUS_RANGES[parsed.status] : undefined
   const where = and(eq(apiTokenRequests.tokenId, token.id), range ? and(gte(apiTokenRequests.status, range[0]), lt(apiTokenRequests.status, range[1])) : undefined)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select({
+    db(ctx).select({
       id: apiTokenRequests.id,
       at: apiTokenRequests.at,
       method: apiTokenRequests.method,
@@ -151,7 +152,7 @@ export async function listTokenRequests(ctx: ServiceContext, id: string, query: 
       status: apiTokenRequests.status,
       durationMs: apiTokenRequests.durationMs
     }).from(apiTokenRequests).where(where).orderBy(desc(apiTokenRequests.at), desc(apiTokenRequests.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(apiTokenRequests).where(where)
+    db(ctx).select({ value: count() }).from(apiTokenRequests).where(where)
   ])
   return { items: rows.map(row => ({ ...row, at: toIso(row.at) })), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }

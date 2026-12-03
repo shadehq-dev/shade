@@ -70,15 +70,15 @@ const REHEARSAL_FAILURE_WINDOW_MS = 20 * 60_000
  */
 export async function checkBackups(ctx: ServiceContext, since: Date, now = new Date(), staleAfterMs = BACKUP_STALE_HOURS * 3_600_000): Promise<boolean> {
   const items: string[] = []
-  const good = await lastRun(ctx.db, 'backup', true)
-  const [first] = await ctx.db.select({ at: backupRuns.startedAt }).from(backupRuns).where(eq(backupRuns.kind, 'backup')).orderBy(backupRuns.startedAt).limit(1)
+  const good = await lastRun(db(ctx), 'backup', true)
+  const [first] = await db(ctx).select({ at: backupRuns.startedAt }).from(backupRuns).where(eq(backupRuns.kind, 'backup')).orderBy(backupRuns.startedAt).limit(1)
   const reference = good ? new Date(good.at) : first ? new Date(Math.min(first.at.getTime(), since.getTime())) : since
   if (now.getTime() - reference.getTime() > staleAfterMs) {
-    const last = await lastRun(ctx.db, 'backup', false)
+    const last = await lastRun(db(ctx), 'backup', false)
     items.push(good ? `No backup succeeded in the last ${Math.round(staleAfterMs / 3_600_000)} hours.` : `No backup has succeeded yet, ${Math.round(staleAfterMs / 3_600_000)} hours after backups were switched on.`)
     if (last?.outcome === 'failed' && last.error) items.push(`The last attempt failed: ${last.error}`)
   }
-  const rehearsal = await lastRun(ctx.db, 'rehearsal', false)
+  const rehearsal = await lastRun(db(ctx), 'rehearsal', false)
   if (rehearsal?.outcome === 'failed' && now.getTime() - new Date(rehearsal.at).getTime() <= REHEARSAL_FAILURE_WINDOW_MS) {
     items.push(`The restore rehearsal of ${rehearsal.backupId ?? 'the latest backup'} failed${rehearsal.error ? `: ${rehearsal.error}` : '.'}`)
   }

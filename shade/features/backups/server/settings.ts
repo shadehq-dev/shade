@@ -11,7 +11,7 @@ import { backupRuns } from './backup-runs.sql.ts'
 import { backupSettings } from './backup-settings.sql.ts'
 import { isBackupBusy } from './manual.ts'
 import { getBackupStatus } from './status.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { inTransaction } from '../../../kernel/context.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
@@ -60,9 +60,9 @@ export async function getBackupOverview(ctx: ServiceContext, environment: Backup
   const [status, settings, runs] = await Promise.all([
     getBackupStatus(ctx, environment.enabled),
     readBackupSettings(ctx, environment.defaults),
-    ctx.db.select().from(backupRuns).orderBy(desc(backupRuns.startedAt)).limit(RUNS_SHOWN)
+    db(ctx).select().from(backupRuns).orderBy(desc(backupRuns.startedAt)).limit(RUNS_SHOWN)
   ])
-  return { status, busy: await isBackupBusy(ctx.db), target: environment.target, rehearsalEnabled: environment.rehearsalEnabled, settings, defaults: environment.defaults, runs: runs.map(runRow) }
+  return { status, busy: await isBackupBusy(db(ctx)), target: environment.target, rehearsalEnabled: environment.rehearsalEnabled, settings, defaults: environment.defaults, runs: runs.map(runRow) }
 }
 
 /** Saves when backups run and how many are kept. Needs `settings.update`; audited. The cron is checked here, as the worker will read it. */
@@ -74,15 +74,16 @@ export async function updateBackupSettings(ctx: ServiceContext, input: unknown, 
   } catch {
     throw validation({ key: 'backups.errors.cron' }, 'Not a cron expression', [{ path: 'cron', message: 'Five fields, such as 0 3 * * *', key: 'backups.errors.cron' }])
   }
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // Read under the lock: with two saves at once, the second's audit says what it changed of the first's.
     await advisoryLock(tx, 'backup-settings')
-    const before = await readBackupSettings(withDb(ctx, tx), environment.defaults)
+    const before = await readBackupSettings(inTx, environment.defaults)
     if (JSON.stringify(before) === JSON.stringify(settings)) return
     const values = { cron: settings.cron, keepDaily: settings.keep.daily, keepWeekly: settings.keep.weekly, keepMonthly: settings.keep.monthly, updatedBy: teamMemberIdOf(ctx) }
     await tx.insert(backupSettings).values({ id: true, ...values })
       .onConflictDoUpdate({ target: backupSettings.id, set: { ...values, updatedAt: new Date() } })
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'settings.update', targetType: SETTINGS_TARGET, targetId: SETTINGS_TARGET, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
+    await recordAudit(inTx, ctx, { action: 'settings.update', targetType: SETTINGS_TARGET, targetId: SETTINGS_TARGET, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
   })
   return getBackupOverview(ctx, environment)
 }
@@ -97,7 +98,7 @@ export async function recordBackupTargetChange(ctx: ServiceContext, change: Back
   assertCan(ctx.actor, 'settings.update')
   const done = change.target ? 'Set where backups go' : 'Removed where backups go'
   const failed = change.target ? 'Could not save where backups go' : 'Could not remove where backups go'
-  await ctx.db.transaction(tx => recordAudit(withDb(ctx, tx), ctx, {
+  await inTransaction(ctx, inTx => recordAudit(inTx, ctx, {
     action: 'settings.update',
     targetType: SETTINGS_TARGET,
     targetId: 'backup-target',

@@ -241,7 +241,7 @@ describe('account roles (decision 0009)', () => {
     await raw(kim.id, 'account-probe:helper', 'teams', places.a)
     // A member from when members were per places; members have no scope now.
     await raw(kim.id, 'account-probe:member', 'places', places.a)
-    expect(await accountRolesFor(test.db, kim.id, 'account-probe')).toEqual([])
+    expect(await accountRolesFor(test, kim.id, 'account-probe')).toEqual([])
     // Nor does the old keeper membership let her give the helper role anywhere.
     await expect(assignAccountRoleAs(accountCtx('account-probe', kim.id), 'account-probe', kim.id, { account: { id: bob.id }, role: 'helper', scope: places.b })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await rolesOf(bob.id)).toEqual([])
@@ -250,7 +250,7 @@ describe('account roles (decision 0009)', () => {
     expect(listed.map(row => [row.role, row.known, row.outdated])).toEqual([['account-probe:helper', true, true], ['account-probe:keeper', true, true], ['account-probe:member', true, true]])
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:member' })
-    expect(await accountRolesFor(test.db, kim.id, 'account-probe')).toEqual([
+    expect(await accountRolesFor(test, kim.id, 'account-probe')).toEqual([
       { role: 'keeper', scope: places.a, abilities: ['tasks.manage', 'tasks.read'] },
       { role: 'member', scope: null, abilities: ['ping'] }
     ])
@@ -304,32 +304,32 @@ describe('account roles (decision 0009)', () => {
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:keeper', scope: places.a })
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:helper', scope: places.b })
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'flat-roles:fan' })
-    expect(await accountRolesFor(test.db, ann.id, 'account-probe')).toEqual([
+    expect(await accountRolesFor(test, ann.id, 'account-probe')).toEqual([
       { role: 'helper', scope: places.b, abilities: ['tasks.read'] },
       { role: 'keeper', scope: places.a, abilities: ['tasks.manage', 'tasks.read'] }
     ])
     // The reader requires the probe, which shares only its helpers.
-    expect(await accountRolesFor(test.db, ann.id, 'probe-reader')).toEqual([{ role: 'account-probe:helper', scope: places.b, abilities: ['account-probe:tasks.read'] }])
-    expect(await accountRolesFor(test.db, ann.id, 'flat-roles')).toEqual([{ role: 'fan', scope: null, abilities: ['cheer'] }])
-    expect(await accountRolesFor(test.db, ann.id, 'stranger')).toEqual([])
+    expect(await accountRolesFor(test, ann.id, 'probe-reader')).toEqual([{ role: 'account-probe:helper', scope: places.b, abilities: ['account-probe:tasks.read'] }])
+    expect(await accountRolesFor(test, ann.id, 'flat-roles')).toEqual([{ role: 'fan', scope: null, abilities: ['cheer'] }])
+    expect(await accountRolesFor(test, ann.id, 'stranger')).toEqual([])
   })
 
   it('gives a default role to every confirmed account without a membership, never to an unconfirmed one, and nobody gives it (decision 0010 point 20)', async () => {
     const ann = await account('ann@example.test')
     const kim = await account('kim@example.test', false)
-    expect(await accountRolesFor(test.db, ann.id, 'everyone-roles')).toEqual([{ role: 'regular', scope: null, abilities: ['visit'] }])
-    expect(await accountRolesFor(test.db, kim.id, 'everyone-roles')).toEqual([])
-    expect(await accountRolesFor(test.db, ann.id, 'stranger')).toEqual([])
+    expect(await accountRolesFor(test, ann.id, 'everyone-roles')).toEqual([{ role: 'regular', scope: null, abilities: ['visit'] }])
+    expect(await accountRolesFor(test, kim.id, 'everyone-roles')).toEqual([])
+    expect(await accountRolesFor(test, ann.id, 'stranger')).toEqual([])
     // A role above it is given as any other, and has the default role's abilities too.
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'everyone-roles:vip' })
-    expect(await accountRolesFor(test.db, ann.id, 'everyone-roles')).toEqual([
+    expect(await accountRolesFor(test, ann.id, 'everyone-roles')).toEqual([
       { role: 'regular', scope: null, abilities: ['visit'] },
       { role: 'vip', scope: null, abilities: ['skip', 'visit'] }
     ])
     await expect(giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'everyone-roles:regular' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ key: 'accounts.errors.defaultRole' }] })
     // A membership given before the role became the default is not counted twice.
     await test.db.insert(tables.accountRoles).values({ accountId: ann.id, role: 'everyone-roles:regular' })
-    expect((await accountRolesFor(test.db, ann.id, 'everyone-roles')).filter(role => role.role === 'regular')).toHaveLength(1)
+    expect((await accountRolesFor(test, ann.id, 'everyone-roles')).filter(role => role.role === 'regular')).toHaveLength(1)
     expect(await rolesOf(ann.id)).toEqual(['everyone-roles:regular', 'everyone-roles:vip'])
   })
 
@@ -383,7 +383,7 @@ describe('account roles (decision 0009)', () => {
     const kim = await account('kim@example.test')
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:member' })
-    const abilities = (await accountRolesFor(test.db, kim.id, 'account-probe')).flatMap(role => role.abilities)
+    const abilities = (await accountRolesFor(test, kim.id, 'account-probe')).flatMap(role => role.abilities)
     expect(abilities).toEqual(['tasks.manage', 'tasks.read', 'ping'])
     // An ability, in any spelling, never passes can(): not for an admin, an editor or the plugin acting as itself.
     for (const ability of abilities.flatMap(ability => [ability, `account-probe.${ability}`, `account-probe:${ability}`])) {
@@ -399,7 +399,7 @@ describe('account roles (decision 0009)', () => {
     const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
     await loadPlugins([probe!.plugin, reader, flat, everyone, stranger, lookalike], { db: test.db, migrate: false, pluginsDir: fixtures })
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'lookalike:boss' })
-    expect(await accountRolesFor(test.db, kim.id, 'lookalike')).toEqual([{ role: 'boss', scope: null, abilities: ['team.manage'] }])
+    expect(await accountRolesFor(test, kim.id, 'lookalike')).toEqual([{ role: 'boss', scope: null, abilities: ['team.manage'] }])
     expect(can(pluginActor('lookalike'), 'team.manage')).toBe(false)
     expect(can(pluginActor('lookalike'), 'lookalike.team.manage' as never)).toBe(false)
     await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, migrate: false, pluginsDir: fixtures })

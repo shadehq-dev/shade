@@ -3,7 +3,8 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isForeignKeyViolation, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { registerContactDirectory, registerContactTable, registerPersonalData } from '../../../features/privacy/server/index.ts'
 import { contacts } from './contacts.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
+import { inTransaction } from '../../../kernel/context.ts'
 
 /*
  * What contacts keep about people (decision 0002 point 24), registered by contacts itself (cleanup step 5), so privacy
@@ -31,7 +32,7 @@ registerPersonalData({
   keepReason: 'privacy.kinds.contactsKept',
   contacts: true,
   find: async (ctx, _email, _accountIds, contactIds) => contactIds.length
-    ? (await ctx.db.select().from(contacts).where(inArray(contacts.id, [...contactIds])))
+    ? (await db(ctx).select().from(contacts).where(inArray(contacts.id, [...contactIds])))
         .map(row => ({ email: row.email, confirmedAt: toIsoOrNull(row.confirmedAt), language: row.language, createdAt: toIso(row.createdAt) }))
     : [],
   erase: async (ctx, _email, _accountIds, contactIds) => {
@@ -39,7 +40,7 @@ registerPersonalData({
     for (const id of contactIds) {
       try {
         // Each in a savepoint of its own: one still referred to leaves the others to go.
-        deleted += (await ctx.db.transaction(tx => tx.delete(contacts).where(eq(contacts.id, id)).returning({ id: contacts.id }))).length
+        deleted += (await inTransaction(ctx, inTx => db(inTx).delete(contacts).where(eq(contacts.id, id)).returning({ id: contacts.id }))).length
       } catch (error) {
         if (!isForeignKeyViolation(error)) throw error
       }

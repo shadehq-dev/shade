@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import * as z from 'zod'
 import { stableJson } from '../../../kernel/canonical-json.ts'
-import { withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import { conflict, forbidden, isShadeError, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -15,6 +15,7 @@ import { listProviders } from '../../../kernel/providers/index.ts'
 import { updateSettings } from '../../settings/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
 import { mediaFileName } from './layout.ts'
+import { db } from './data.ts'
 
 /*
  * Loading a content export into an empty instance (decision 0007 point 11.12): the console's `import --content`. Nothing
@@ -185,8 +186,9 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
     }
   }
 
-  const result = await ctx.db.transaction(async (tx) => {
-    const inTx = withDb(ctx, tx)
+  const result = await inTransaction(ctx, async (txCtx) => {
+    const tx = db(txCtx)
+    const inTx = txCtx
     for (const item of media) {
       const path = `media/files/${item.id}/${mediaFileName(item.filename)}`
       if (!source.paths.includes(path)) throw refused(`the original of media ${item.id} is missing`)
@@ -211,7 +213,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
       if (values && typeof values === 'object' && Object.keys(values).length) await leaveIfRefused(name, () => updatePluginSettings(inTx, name, { values: values as Record<string, unknown> }))
     }
     const loaded = { collections: slugs.length, entries: [...entries.values()].reduce((total, rows) => total + rows.length, 0), media: media.length }
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(txCtx, ctx, {
       action: 'instance.import',
       targetType: 'instance',
       summary: `Loaded a content export (${loaded.entries} entries, ${loaded.media} media items)`,

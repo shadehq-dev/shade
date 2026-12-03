@@ -8,15 +8,18 @@ import { ENTRY_POINTS, FRONT_DOORS, KERNEL, PLUGIN_SCOPERS } from './map.ts'
  * neither the kernel nor an entry point; tests are left out), statements run through `db(ctx)` from the part's own
  * `server/data.ts`, which is `moduleData(<its module>)`. So, in a module's code:
  * - no `.db` is read off a context or anything else (`ctx.db`, `const { db } = ctx`) but to hand it straight to
- *   `pluginDb(…)`, which scopes it to a plugin: the files that still do are listed
- *   in UNSCOPED_FILES (scripts/architecture/map.ts), which only shrinks;
+ *   `pluginDb(…)` imported from `kernel/context.ts`, which scopes it to a plugin, or to read a plugin's declared
+ *   tables (`plugin.db?.tables`, `plugin.db?.collectionTables`): the files that still do are listed in UNSCOPED_FILES (scripts/architecture/map.ts),
+ *   which only shrinks;
  * - no other part's `server/data.ts` is imported: another module's accessor would run the statements as that module;
  * - `moduleData(` is called only in the part's own `server/data.ts`, with its module's name written out, and only that
  *   file imports a value from `kernel/data/module-data.ts` (types such as `DataContext` may be imported anywhere);
  * - `scopedDb` (`kernel/data/scoped.ts`) is not imported: a module never picks another owner for a handle;
  * - nothing sends on a value of the part's `server/data.ts` (`db`, `own`, a namespace of it): no re-export from it, no
- *   export of a name bound to it, so no `export *` chain carries it to a front door; and a front door does not re-export
- *   any `db`: another part reaching it would run its statements as this module;
+ *   export of a name bound to it or of an object holding one (`export const handle = { db }`), no exported function
+ *   that returns one, a handle (`db(ctx)`) or someone else's callback wrapped as the module (`return own(callback)`),
+ *   so no `export *` chain carries it to a front door; and a front door does not re-export any `db`: another part
+ *   reaching it would run its statements as this module;
  * - `pluginDb` and `pluginCallback` (`kernel/context.ts`) are imported only by the files PLUGIN_SCOPERS (`map.ts`) lists,
  *   the ones that take a plugin's callback;
  * - neither `kernel/data/scoped.ts` nor (outside `server/data.ts`) `kernel/data/module-data.ts` is loaded with a
@@ -68,13 +71,66 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
     if (bindings && ts.isNamespaceImport(bindings)) fromData.add(bindings.name.text)
     else if (bindings) for (const each of bindings.elements) if (!each.isTypeOnly) fromData.add(each.name.text)
   }
-  const sendsData = (expression: ts.Expression | undefined): boolean => !!expression && (
-    (ts.isIdentifier(expression) && fromData.has(expression.text))
-    || (ts.isPropertyAccessExpression(expression) && ts.isIdentifier(expression.expression) && fromData.has(expression.expression.text)))
+  // The local names `pluginDb` from `kernel/context.ts` is bound to (`import { pluginDb as scope }`, or a namespace's
+  // `.pluginDb`): only a handle handed straight to it is rescoped; a lookalike of the file's own is not.
+  const pluginDbNames = new Set<string>(PLUGIN_SCOPERS.includes(file) ? ['pluginDb'] : [])
+  const contextNamespaces = new Set<string>()
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || resolveIn(files, file, statement.moduleSpecifier.text) !== CONTEXT) continue
+    const bindings = statement.importClause?.isTypeOnly ? undefined : statement.importClause?.namedBindings
+    if (bindings && ts.isNamespaceImport(bindings)) contextNamespaces.add(bindings.name.text)
+    else if (bindings) for (const each of bindings.elements) if (!each.isTypeOnly && (each.propertyName ?? each.name).text === 'pluginDb') pluginDbNames.add(each.name.text)
+  }
+  const isPluginDb = (callee: ts.Expression): boolean => (ts.isIdentifier(callee) && pluginDbNames.has(callee.text))
+    || (ts.isPropertyAccessExpression(callee) && callee.name.text === 'pluginDb' && ts.isIdentifier(callee.expression) && contextNamespaces.has(callee.expression.text))
+  /** Whether `node` is the handle handed straight to `pluginDb(…)`: rescoped to the plugin, never used as it is. */
+  const scopedToPlugin = (node: ts.Expression): boolean => ts.isCallExpression(node.parent) && node.parent.arguments[0] === node && isPluginDb(node.parent.expression)
+  const isDataName = (expression: ts.Expression): boolean => (ts.isIdentifier(expression) && fromData.has(expression.text))
+    || (ts.isPropertyAccessExpression(expression) && ts.isIdentifier(expression.expression) && fromData.has(expression.expression.text))
+  /**
+   * Whether `expression` carries a value of the accessor file out: the name itself (`db`, `own`, `data.own`), an object
+   * or array holding one (`{ db }`), or what calling it gives when that is not the module's own callback written out
+   * there: `db(ctx)` is a handle, `own(callback)` runs someone else's code as the module; `own(async (db) => …)` is the
+   * module's own.
+   */
+  const sendsData = (expression: ts.Expression | undefined): boolean => {
+    if (!expression) return false
+    if (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression)) return sendsData(expression.expression)
+    if (isDataName(expression)) return true
+    if (ts.isObjectLiteralExpression(expression)) {
+      return expression.properties.some(each => (ts.isShorthandPropertyAssignment(each) && fromData.has(each.name.text))
+        || (ts.isPropertyAssignment(each) && sendsData(each.initializer)) || (ts.isSpreadAssignment(each) && sendsData(each.expression)))
+    }
+    if (ts.isArrayLiteralExpression(expression)) return expression.elements.some(each => sendsData(ts.isSpreadElement(each) ? each.expression : each))
+    if (ts.isCallExpression(expression) && isDataName(expression.expression)) {
+      const [first] = expression.arguments
+      return !first || !(ts.isArrowFunction(first) || ts.isFunctionExpression(first))
+    }
+    return false
+  }
+  /** Whether a function sends a value of the accessor file out through what it returns. */
+  const returnsData = (fn: ts.SignatureDeclaration): boolean => {
+    if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) return sendsData(fn.body)
+    const body = (fn as ts.FunctionLikeDeclarationBase).body
+    if (!body) return false
+    let found = false
+    const look = (node: ts.Node): void => {
+      if (found) return
+      if (ts.isReturnStatement(node) && sendsData(node.expression)) found = true
+      // A function inside answers for itself.
+      else if (!ts.isFunctionLike(node)) ts.forEachChild(node, look)
+    }
+    ts.forEachChild(body, look)
+    return found
+  }
+  const isFunction = (expression: ts.Expression | undefined): expression is ts.ArrowFunction | ts.FunctionExpression => !!expression
+    && (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression))
   const exported = (node: ts.Node) => ts.canHaveModifiers(node) && !!ts.getModifiers(node)?.some(each => each.kind === ts.SyntaxKind.ExportKeyword)
   const visit = (node: ts.Node): void => {
-    if (ts.isVariableStatement(node) && exported(node) && node.declarationList.declarations.some(each => sendsData(each.initializer))) crossed.push(lineOf(source, node))
-    if (ts.isExportAssignment(node) && sendsData(node.expression)) crossed.push(lineOf(source, node))
+    if (ts.isVariableStatement(node) && exported(node) && node.declarationList.declarations.some(each => sendsData(each.initializer)
+      || (isFunction(each.initializer) && returnsData(each.initializer)))) crossed.push(lineOf(source, node))
+    if (ts.isFunctionDeclaration(node) && exported(node) && returnsData(node)) crossed.push(lineOf(source, node))
+    if (ts.isExportAssignment(node) && (sendsData(node.expression) || (isFunction(node.expression) && returnsData(node.expression)))) crossed.push(lineOf(source, node))
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const [specifier] = node.arguments
       const target = specifier && ts.isStringLiteralLike(specifier) ? resolveIn(files, file, specifier.text) : undefined
@@ -92,7 +148,7 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
     } else if (ts.isExportDeclaration(node) && !node.moduleSpecifier && node.exportClause && ts.isNamedExports(node.exportClause)
       && (node.exportClause.elements.some(each => !each.isTypeOnly && fromData.has((each.propertyName ?? each.name).text)) || (door && valueNames(node).includes('db')))) {
       crossed.push(lineOf(source, node))
-    } else if (ts.isPropertyAccessExpression(node) && node.name.text === 'db' && !scopedToPlugin(node)) {
+    } else if (ts.isPropertyAccessExpression(node) && node.name.text === 'db' && !scopedToPlugin(node) && !declaredTables(node)) {
       handles.push(lineOf(source, node))
     } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) && (node.propertyName ?? node.name).getText(source) === 'db' && !madeByModuleData(node.parent)) {
       handles.push(lineOf(source, node))
@@ -107,9 +163,15 @@ export function moduleDataUses(file: string, text: string, files: Set<string>, m
   return { handles, crossed }
 }
 
-/** Whether `node` is the handle handed straight to `pluginDb(…)`: rescoped to the plugin, never used as it is. */
-const scopedToPlugin = (node: ts.Expression): boolean => ts.isCallExpression(node.parent) && node.parent.arguments[0] === node
-  && ts.isIdentifier(node.parent.expression) && node.parent.expression.text === 'pluginDb'
+/** The fields of a plugin definition's `db` section: the tables it declares, which no handle has. */
+const DECLARED_TABLES = new Set(['tables', 'collectionTables'])
+
+/**
+ * Whether `node` (a `.db`) is a plugin's definition's `db` section read for its tables (`plugin.db?.tables`,
+ * `plugin.db.collectionTables`): what the plugin declares, never a handle.
+ */
+const declaredTables = (node: ts.PropertyAccessExpression): boolean => ts.isPropertyAccessExpression(node.parent)
+  && node.parent.expression === node && DECLARED_TABLES.has(node.parent.name.text)
 
 /** The value names an import or export statement brings in or sends on (`*` for a whole module), types left out. */
 function valueNames(node: ts.ImportDeclaration | ts.ExportDeclaration): string[] {

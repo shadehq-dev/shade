@@ -3,6 +3,7 @@ import { parseInput, permissionRefused, serviceUnavailable, validation } from '.
 import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { PROGRAM_CALL_MAX_BODY_BYTES, ProgramRequest, type ProgramsParams } from '../shared/programs.ts'
 import { approvedProgram, hostOf, hostRefusal } from './host.ts'
+import { db } from './data.ts'
 
 /*
  * SHADE calling one of the client's programs (decision 0006 point 2.5; programs host plan step H5): through the host,
@@ -37,7 +38,7 @@ export async function callProgram(ctx: ServiceContext, name: string, request: Pr
   const call = parseInput(ProgramRequest, request)
   const body = typeof call.body === 'string' ? new TextEncoder().encode(call.body) : call.body
   if (body && body.byteLength > PROGRAM_CALL_MAX_BODY_BYTES) throw validation({ key: 'programs.errors.bodyTooLarge' }, 'A call\'s body is at most 1 MB')
-  await approvedProgram(ctx.db, name)
+  await approvedProgram(db(ctx), name)
   const host = hostOf(ctx)
   let answer
   try {

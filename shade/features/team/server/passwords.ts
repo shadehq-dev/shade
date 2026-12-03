@@ -4,6 +4,7 @@ import { ShadeError } from '../../../kernel/errors.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { recordRefusal } from '../../audit/server/index.ts'
+import { db } from './data.ts'
 
 /**
  * Tries at the account steps that check the signed-in member's password (allowing a passkey, turning two-factor on or
@@ -25,8 +26,8 @@ export async function countPasswordCheck(ctx: ServiceContext, memberId: string):
  * stands when it cannot be recorded).
  */
 export async function passwordCheckFailed(ctx: ServiceContext, memberId: string): Promise<void> {
-  const [member] = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(eq(teamMembers.id, memberId))
-  await recordRefusal({ db: ctx.db }, {
+  const [member] = await db(ctx).select({ email: teamMembers.email }).from(teamMembers).where(eq(teamMembers.id, memberId))
+  await recordRefusal({ db: db(ctx) }, {
     kind: 'sign-in',
     via: ctx.via,
     actor: ctx.actor,

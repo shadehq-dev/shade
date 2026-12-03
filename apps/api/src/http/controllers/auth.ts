@@ -83,7 +83,7 @@ export async function twoFactor(c: Ctx) {
  */
 async function assertOwnerSetupHere(c: Ctx): Promise<void> {
   const admin = new URL(c.var.runtime.config.adminUrl).host
-  if (new URL(c.req.url).host !== admin || !await ownerSetupOpen(c.var.ctx.db)) throw notFound({ key: 'common.errors.notFound' }, 'Not found')
+  if (new URL(c.req.url).host !== admin || !await ownerSetupOpen(c.var.ctx)) throw notFound({ key: 'common.errors.notFound' }, 'Not found')
 }
 
 /** Whether the admin shows "Create the owner account" instead of signing in: `{ open: true }`, or NOT_FOUND. */

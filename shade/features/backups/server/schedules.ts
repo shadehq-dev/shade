@@ -10,6 +10,7 @@ import { provideManualBackup } from './manual.ts'
 import { runRehearsal, type RehearsalOptions } from './rehearsal.ts'
 import { readBackupSettings } from './settings.ts'
 import { backupStaleAfterMs, checkBackups } from './status.ts'
+import { db } from './data.ts'
 
 /** How often the check looks for a backup that did not come. */
 export const BACKUPS_CHECK_EVERY_MS = 10 * 60_000
@@ -66,16 +67,16 @@ export function backupSchedules(options: BackupScheduleOptions): BackgroundSched
       run: async (ctx: ServiceContext, signal: AbortSignal): Promise<void> => {
         const settings = await readBackupSettings(options, options.defaults)
         const now = new Date()
-        let reference = await lastStart(options.db, 'backup') ?? startedAt
+        let reference = await lastStart(db(options), 'backup') ?? startedAt
         // A failed backup is tried again an hour later (not before, and not at the next cron time): the time to count from is the last good one.
-        const [latest] = await options.db.select({ outcome: backupRuns.outcome }).from(backupRuns).where(eq(backupRuns.kind, 'backup')).orderBy(desc(backupRuns.startedAt)).limit(1)
+        const [latest] = await db(options).select({ outcome: backupRuns.outcome }).from(backupRuns).where(eq(backupRuns.kind, 'backup')).orderBy(desc(backupRuns.startedAt)).limit(1)
         if (latest?.outcome === 'failed') {
           if (now.getTime() - reference.getTime() < BACKUP_RETRY_AFTER_MS) return
-          const [good] = await options.db.select({ at: backupRuns.startedAt }).from(backupRuns).where(and(eq(backupRuns.kind, 'backup'), eq(backupRuns.outcome, 'ok'))).orderBy(desc(backupRuns.startedAt)).limit(1)
+          const [good] = await db(options).select({ at: backupRuns.startedAt }).from(backupRuns).where(and(eq(backupRuns.kind, 'backup'), eq(backupRuns.outcome, 'ok'))).orderBy(desc(backupRuns.startedAt)).limit(1)
           reference = good?.at ?? startedAt
         }
         if (!isBackupDue(settings.cron, await options.timeZone(), reference, now)) return
-        await runBackup(ctx, { ...options.backup, keep: settings.keep, db: options.db, signal })
+        await runBackup(ctx, { ...options.backup, keep: settings.keep, db: db(options), signal })
       }
     },
     {
@@ -83,21 +84,21 @@ export function backupSchedules(options: BackupScheduleOptions): BackgroundSched
       intervalMs: BACKUPS_CHECK_EVERY_MS,
       run: async (ctx: ServiceContext): Promise<void> => {
         const settings = await readBackupSettings(options, options.defaults)
-        await checkBackups(withDb(ctx, options.db), startedAt, new Date(), backupStaleAfterMs(settings.cron))
+        await checkBackups(withDb(ctx, db(options)), startedAt, new Date(), backupStaleAfterMs(settings.cron))
       }
     }
   ]
   // The admin's "Back up now" (`manual.ts`): a queued job on this worker takes the backup the same way, with the retention saved at that moment.
-  provideManualBackup(async (ctx, signal) => runBackup(ctx, { ...options.backup, keep: (await readBackupSettings(options, options.defaults)).keep, db: options.db, signal, reason: 'manual', note: 'manual' }))
+  provideManualBackup(async (ctx, signal) => runBackup(ctx, { ...options.backup, keep: (await readBackupSettings(options, options.defaults)).keep, db: db(options), signal, reason: 'manual', note: 'manual' }))
   const rehearsal = options.rehearsal
   if (rehearsal) {
     schedules.push({
       name: 'backups.rehearse',
       intervalMs: REHEARSAL_DUE_EVERY_MS,
       run: async (ctx: ServiceContext, signal: AbortSignal): Promise<void> => {
-        const last = await lastStart(options.db, 'rehearsal')
+        const last = await lastStart(db(options), 'rehearsal')
         if (last && Date.now() - last.getTime() < REHEARSAL_EVERY_MS) return
-        await runRehearsal(ctx, { ...rehearsal, db: options.db, signal })
+        await runRehearsal(ctx, { ...rehearsal, db: db(options), signal })
       }
     })
   }

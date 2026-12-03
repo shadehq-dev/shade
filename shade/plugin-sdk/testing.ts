@@ -250,8 +250,8 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   try {
     await loadPlugins(plugins, { db: test.db, owner: test.owner, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })
     // Their team roles (plugin roles), as the API keeps them at start: a context's actor may hold one.
-    await syncPluginRoles(test.db, plugins)
-    await loadCustomRoles(test.db)
+    await syncPluginRoles(test, plugins)
+    await loadCustomRoles(test)
     setPluginSwitch(names, names)
     await test.db.insert(settingsTable).values({
       id: 1,

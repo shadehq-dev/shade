@@ -195,7 +195,7 @@ async function usageOf(db: DbOrTx, now: Date): Promise<LimitUsage[]> {
 /** The Usage card (point 9): every limit, used and its maximum. Permission: `settings.read`. */
 export async function getUsage(ctx: ServiceContext, now = new Date()): Promise<UsageOverview> {
   assertCan(ctx.actor, 'settings.read')
-  const limits = await usageOf(ctx.db, now)
+  const limits = await usageOf(db(ctx), now)
   const taken = limits.map(limit => limit.takenAt).filter((at): at is string => !!at).sort().at(-1) ?? null
   return { limits, takenAt: taken }
 }

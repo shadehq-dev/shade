@@ -1,6 +1,7 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { readOutbox } from '../../../kernel/queue/outbox.ts'
+import { db } from './data.ts'
 
 /** One queue's jobs: those not finished, and those that finished since the report's start. */
 export interface QueueCounts {
@@ -57,7 +58,7 @@ export interface QueueReport {
  */
 export async function readQueueReport(ctx: ServiceContext, options: { since: Date, limit: number }): Promise<QueueReport> {
   assertCan(ctx.actor, 'errors.read')
-  const { counts, pending, failed } = await readOutbox(ctx.db, options)
+  const { counts, pending, failed } = await readOutbox(db(ctx), options)
   return {
     since: options.since.toISOString(),
     queues: counts,

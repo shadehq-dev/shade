@@ -5,6 +5,7 @@ import { messagesFrom, pluginCatalogue } from '../../../kernel/messages.ts'
 import type { PublishedConsentCategory } from '../shared/consent.ts'
 import { consentCategoryVersion, pluginConsentCategories, resolveConsentTexts, type RegisteredConsentCategory, type ResolvedConsentCategory } from './manifest.ts'
 import { recordConsentConfiguration } from './proof.ts'
+import { db } from './data.ts'
 
 /** The plugin that declared a category: its key's prefix (`<plugin>.<key>`). */
 const pluginOf = (category: RegisteredConsentCategory) => category.key.slice(0, category.key.indexOf('.'))
@@ -68,6 +69,6 @@ export function publicConsentCategories(categories: readonly RegisteredConsentCa
  */
 export async function siteConsent(ctx: ServiceContext, locale: string, siteDefault: string): Promise<{ categories: PublishedConsentCategory[], configuration: string | null }> {
   const categories = await activeConsentCategories(ctx)
-  const configuration = await recordConsentConfiguration(ctx.db, categories.map(category => ({ ...resolvedOf(category), version: versionOf(category) })))
+  const configuration = await recordConsentConfiguration(db(ctx), categories.map(category => ({ ...resolvedOf(category), version: versionOf(category) })))
   return { categories: publicConsentCategories(categories, locale, siteDefault), configuration }
 }

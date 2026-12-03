@@ -106,7 +106,7 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
     account = await signedInAccount(c)
     bindRequestAccount(ctx, account.id, name)
     if (limit?.key === 'account') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { account: account.id }, name: limitName })
-    account = { ...account, roles: await accountRolesFor(ctx.db, account.id, name) }
+    account = { ...account, roles: await accountRolesFor(ctx, account.id, name) }
     requireAccountAbility(account, socket)
   }
 

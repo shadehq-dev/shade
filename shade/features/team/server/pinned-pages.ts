@@ -6,6 +6,7 @@ import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertInPerson, assertSignedIn } from '../../../kernel/permissions.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { SetPinnedPagesInput, type PinnedPages } from '../shared/pinned-pages.ts'
+import { db } from './data.ts'
 
 /** The pages a member pinned, in order, as stored (checked when saved). */
 async function readPins(db: DbOrTx, memberId: string): Promise<string[]> {
@@ -20,7 +21,7 @@ async function readPins(db: DbOrTx, memberId: string): Promise<string[]> {
  */
 export async function getPinnedPages(ctx: ServiceContext): Promise<PinnedPages> {
   assertSignedIn(ctx.actor)
-  return { paths: await readPins(ctx.db, ctx.actor.id) }
+  return { paths: await readPins(db(ctx), ctx.actor.id) }
 }
 
 /**
@@ -34,7 +35,7 @@ export async function setPinnedPages(ctx: ServiceContext, input: SetPinnedPagesI
   const { paths } = parseInput(SetPinnedPagesInput, input)
   const id = normalizeUuid(ctx.actor.id)
   if (!id) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  const [row] = await ctx.db.update(teamMembers).set({ pinnedPages: paths }).where(eq(teamMembers.id, id)).returning({ id: teamMembers.id })
+  const [row] = await db(ctx).update(teamMembers).set({ pinnedPages: paths }).where(eq(teamMembers.id, id)).returning({ id: teamMembers.id })
   if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   return { paths }
 }

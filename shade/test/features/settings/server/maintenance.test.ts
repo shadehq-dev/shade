@@ -102,7 +102,7 @@ describe('maintenance mode\'s switch', () => {
 
     // Another container: what Postgres says, once it re-reads.
     setMaintenance()
-    await refreshMaintenance(test.db)
+    await refreshMaintenance(test)
     expect(isMaintenanceOn()).toBe(true)
     expect(await switchMaintenanceAsSystem(system, false)).toBe(true)
     expect(isMaintenanceOn()).toBe(false)

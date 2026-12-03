@@ -20,6 +20,7 @@ import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { AuthRefusal, SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, teamAuthSecrets, TRUST_BROWSER_SECONDS, TWO_FACTOR_PENDING_SECONDS, type TeamAuthKeys, type TeamAuthOptions, type TeamOidcOptions, type TeamOidcProvider } from './auth-common.ts'
 import { oidcAddressProblem, oidcEmail } from './oidc.ts'
 import { acceptInvitationBySignIn } from './auth-store.ts'
+import { db } from './data.ts'
 
 /**
  * A passkey assertion checked to confirm who is already signed in (`confirmIdentity`, the plugin approval flow of
@@ -122,7 +123,7 @@ function withoutProviderTokens<T extends { accessToken?: string | null, refreshT
 }
 
 export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
-  const { db } = options
+  const handle = db(options)
   const url = new URL(options.baseURL)
 
   // In the transaction `tx` of SHADE's change; after a change Better Auth committed itself (a passkey), in one of its own.
@@ -130,13 +131,13 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     const [teamMember] = await tx.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, memberId))
     if (teamMember) await recordAudit({ db: tx }, { actor: teamMember, via: 'admin' }, { action, targetType: 'team-member', targetId: memberId, summary, meta })
   }
-  const auditAfter = (memberId: string, action: string, summary: string) => db.transaction(tx => audit(tx, memberId, action, summary))
+  const auditAfter = (memberId: string, action: string, summary: string) => handle.transaction(tx => audit(tx, memberId, action, summary))
   // The sign-in's IP is stored hashed, like a form submission's: the same address gives the same hash (to spot a
   // pattern), but the address itself is not kept (the same vault as the runtime's).
   const vault = createVault(options.secret, 'shade:plugin-settings')
   const signedIn = async (memberId: string, ip: string | null | undefined, method: string) => {
     // A sign-in is not a change to the member: `updatedAt` stays, so a form open on them still saves (concurrency pass CP1).
-    await db.transaction(async (tx) => {
+    await handle.transaction(async (tx) => {
       await tx.update(teamMembers).set({ lastLoginAt: new Date(), updatedAt: sql`${teamMembers.updatedAt}` }).where(eq(teamMembers.id, memberId))
       await audit(tx, memberId, 'team.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
     })
@@ -155,7 +156,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     const provider = oidc?.providers.find(candidate => candidate.id === source.oauth?.providerId)
     const claims = source.oauth?.profile ?? {}
     if (!provider || oidcAddressProblem(provider, claims, oidc!.domains) || typeof id !== 'string') return refused
-    const [member] = await db.select({ email: teamMembers.email, active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, id))
+    const [member] = await handle.select({ email: teamMembers.email, active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, id))
     if (!member?.active || !can({ role: member.role }, 'team.sign-in') || member.email.toLowerCase() !== oidcEmail(claims)) return refused
   }
 
@@ -171,7 +172,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     // An identity provider's answer that is refused before SHADE's own error address is known (a token that fails its
     // check, a forged state) goes back to the sign-in page, like every other refusal (decision 0009 point 10).
     onAPIError: { errorURL: `${options.baseURL.replace(/\/+$/, '')}/login` },
-    database: drizzleAdapter(db, {
+    database: drizzleAdapter(handle, {
       provider: 'pg',
       schema: { teamLogins, teamSessions, teamCredentials, teamVerifications, teamTwoFactors, teamPasskeys }
     }),
@@ -218,9 +219,9 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
           afterVerification: async ({ verification, clientData }) => {
             const check = passkeyConfirmation.getStore()
             if (!check) return
-            const [row] = await db.select({ id: teamPasskeys.id, memberId: teamPasskeys.memberId }).from(teamPasskeys).where(eq(teamPasskeys.credentialID, clientData.id))
+            const [row] = await handle.select({ id: teamPasskeys.id, memberId: teamPasskeys.memberId }).from(teamPasskeys).where(eq(teamPasskeys.credentialID, clientData.id))
             if (row?.memberId === check.memberId) {
-              await db.update(teamPasskeys).set({ counter: verification.authenticationInfo.newCounter }).where(eq(teamPasskeys.id, row.id))
+              await handle.update(teamPasskeys).set({ counter: verification.authenticationInfo.newCounter }).where(eq(teamPasskeys.id, row.id))
               check.confirmed = true
             }
             throw new APIError('FORBIDDEN', { message: 'Confirmed without signing in', key: 'team.errors.confirmationOnly', code: 'SHADE_CONFIRMATION_ONLY' })
@@ -254,7 +255,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
       session: {
         create: {
           before: async (session, context) => {
-            const [teamMember] = await db.select({ active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, session.userId))
+            const [teamMember] = await handle.select({ active: teamMembers.active, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, session.userId))
             if (!teamMember?.active || !can({ role: teamMember.role }, 'team.sign-in')) throw signInRefused()
             // SHADE_OIDC_REQUIRED (decision 0009 point 10): team members other than admins sign in through a provider
             // only. A session re-issued for someone signed in already (a password change) is not a sign-in.
@@ -270,7 +271,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
             // Password sign-ins are recorded by the `shade-sign-in` plugin, once two-factor has decided.
             if (context?.path?.startsWith('/sign-in/')) return
             // A first sign-in through a provider accepts the invitation: the provider proved the address.
-            if (context?.path?.startsWith('/callback/')) await acceptInvitationBySignIn(db, session.userId)
+            if (context?.path?.startsWith('/callback/')) await acceptInvitationBySignIn(handle, session.userId)
             await signedIn(session.userId, session.ipAddress, signInMethod(context?.path))
           }
         }
@@ -293,7 +294,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
         const memberId = ctx.context.session?.user.id ?? ctx.context.newSession?.user.id
         if (ctx.path === '/passkey/verify-registration' && memberId && !(ctx.context.returned instanceof Error)) {
           // The password's leave is for one passkey (review F2).
-          if (ctx.context.session) await endPasskeyAddition(db, ctx.context.session.session.id)
+          if (ctx.context.session) await endPasskeyAddition(handle, ctx.context.session.session.id)
           await auditAfter(memberId, 'team.security', 'Added a passkey')
         }
         if (ctx.path === '/passkey/update-passkey' && memberId && !(ctx.context.returned instanceof Error)) {

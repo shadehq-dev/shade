@@ -320,7 +320,7 @@ describe('accounts', () => {
   })
 
   it('is switched on by admins once email works; admins list and delete accounts', async () => {
-    expect(await isAccountsOn(test.db)).toBe(false)
+    expect(await isAccountsOn(test)).toBe(false)
     await expect(updateAccountSettings(ctx(), { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
     await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.voorbeeld.test', port: 587, secure: false, username: '' } })
     await expect(updateAccountSettings(ctx('editor'), { enabled: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
