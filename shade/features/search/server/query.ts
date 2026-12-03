@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm'
+import { PgTransaction } from 'drizzle-orm/pg-core'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isModuleOn } from '../../../kernel/module-switch.ts'
@@ -31,12 +32,18 @@ export const RANKED_MATCHES = 2_000
 /** The table's name, for SQL written by hand. */
 const documents = sql.identifier('search_documents')
 
-/** The matches of a query run under the timeout; a search that takes too long is refused as busy, never left running. */
+/**
+ * The matches of a query run under the timeout; a search that takes too long is refused as busy, never left running.
+ * Inside a transaction (the content API's read-only request) it is a savepoint, and a setting made in one outlives its
+ * release: the timeout is put back to the session's afterwards, so the request's later statements run without it.
+ */
 async function underTimeout<T>(db: DbOrTx, run: (tx: DbOrTx) => Promise<T>): Promise<T> {
   try {
     return await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`)
-      return run(tx)
+      const result = await run(tx)
+      if (db instanceof PgTransaction) await tx.execute(sql`set local statement_timeout to default`)
+      return result
     })
   } catch (error) {
     // 57014: query_canceled, which the timeout raises. The driver's error may sit under a drizzle wrapper.
