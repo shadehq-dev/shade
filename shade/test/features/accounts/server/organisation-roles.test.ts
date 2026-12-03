@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
 import { pgTable, text } from 'drizzle-orm/pg-core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context.ts'
+import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { loadDevPlugins, loadPlugins, validatePlugin, type ShadePlugin } from '../../../../exports/plugins-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -31,18 +31,20 @@ describe('roles per organisation (decision 0009)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/organisation-probe`])
-    await loadPlugins([probe!.plugin], { db: test.db, migrate: true, pluginsDir: fixtures })
+    await loadPlugins([probe!.plugin], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
   })
   afterAll(async () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.organisations, tables.accounts, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.organisations, tables.accounts, tables.auditLog]) await test.owner.delete(table)
   })
 
   const ctx = (): ServiceContext => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
   /** What an account route hands the services: no actor, the signed-in account named apart. */
   const site = (): ServiceContext => base(null, 'api')
+  /** The same, as the probe plugin's own code runs it: its statements under its row-level owner. */
+  const probeSite = (): ServiceContext => asPlugin(site(), 'organisation-probe')
   const base = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => testContext(test.db, {
     actor,
     via
@@ -54,12 +56,12 @@ describe('roles per organisation (decision 0009)', () => {
   }
   /** An organisation with these members, in this order. */
   async function organisation(name: string, members: [{ id: AccountId }, 'owner' | 'manager' | 'member'][]) {
-    const [row] = await test.db.insert(tables.organisations).values({ name }).returning()
-    for (const [who, rank] of members) await test.db.insert(tables.organisationMembers).values({ organisationId: row!.id, accountId: who.id, rank })
+    const [row] = await test.owner.insert(tables.organisations).values({ name }).returning()
+    for (const [who, rank] of members) await test.owner.insert(tables.organisationMembers).values({ organisationId: row!.id, accountId: who.id, rank })
     return row!.id
   }
   /** What an account route of the probe hands its handler: the account with its roles, read now. */
-  const asRoute = async (who: { id: AccountId, email: string }) => ({ id: who.id, email: who.email, name: '', roles: await accountRolesFor(test.db, who.id, 'organisation-probe') })
+  const asRoute = async (who: { id: AccountId, email: string }) => ({ id: who.id, email: who.email, name: '', roles: await accountRolesFor(test, who.id, 'organisation-probe') })
 
   it('lets an organisation\'s owners and managers give its roles, as far as their Membership reaches', async () => {
     const [owner, manager, member, outsider] = [await account('o@example.org'), await account('m@example.org'), await account('p@example.org'), await account('x@example.org')]
@@ -80,13 +82,13 @@ describe('roles per organisation (decision 0009)', () => {
       { accountId: member.id, roles: ['organisation-probe:client'] },
       { accountId: manager.id, roles: ['organisation-probe:editor'] }
     ]))
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.roles'))
+    const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.roles'))
     expect(entry).toMatchObject({ targetType: 'account' })
 
     // Whom the plugin tells: who holds its role in that organisation, confirmed, while a member.
-    expect((await accountsHoldingRole(test.db, 'organisation-probe', 'client', acme)).map(one => one.email)).toEqual(['p@example.org'])
-    expect((await accountsHoldingRole(test.db, 'organisation-probe', 'editor', acme)).map(one => one.email)).toEqual(['m@example.org'])
-    await expect(accountsHoldingRole(test.db, 'organisation-probe', 'nobody', acme)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await accountsHoldingRole({ db: test.db }, 'organisation-probe', 'client', acme)).map(one => one.email)).toEqual(['p@example.org'])
+    expect((await accountsHoldingRole({ db: test.db }, 'organisation-probe', 'editor', acme)).map(one => one.email)).toEqual(['m@example.org'])
+    await expect(accountsHoldingRole({ db: test.db }, 'organisation-probe', 'nobody', acme)).rejects.toMatchObject({ code: 'NOT_FOUND' })
 
     // The team gives them too, but only to a member of that organisation.
     await expect(giveAccountRole(ctx(), outsider.id, { role: 'organisation-probe:client', scope: acme })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -98,37 +100,37 @@ describe('roles per organisation (decision 0009)', () => {
     const [owner, client] = [await account('o@example.org'), await account('c@example.org')]
     const acme = await organisation('Acme', [[owner, 'owner'], [client, 'member']])
     const other = await organisation('Other', [[owner, 'owner']])
-    await test.db.insert(organisationProbeDocuments).values([{ organisationId: acme, title: 'Acme invoice' }, { organisationId: other, title: 'Other invoice' }])
+    await test.owner.insert(organisationProbeDocuments).values([{ organisationId: acme, title: 'Acme invoice' }, { organisationId: other, title: 'Other invoice' }])
     await changeOrganisationRole(site(), owner.id, acme, { account: client.id, role: 'organisation-probe:client' })
 
-    expect((await listDocuments(site(), await asRoute(client))).map(document => document.title)).toEqual(['Acme invoice'])
+    expect((await listDocuments(probeSite(), await asRoute(client))).map(document => document.title)).toEqual(['Acme invoice'])
     // A client reads, but does not write.
-    await expect(addDocument(site(), await asRoute(client), { organisation: acme, title: 'Mine' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await test.db.select().from(organisationProbeDocuments).where(eq(organisationProbeDocuments.title, 'Mine'))).toEqual([])
+    await expect(addDocument(probeSite(), await asRoute(client), { organisation: acme, title: 'Mine' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await test.owner.select().from(organisationProbeDocuments).where(eq(organisationProbeDocuments.title, 'Mine'))).toEqual([])
     // A role given in one organisation is no role in another, even with a forged scope in hand.
     const forged = await asRoute(client)
-    expect((await listDocuments(site(), { ...forged, roles: forged.roles.map(role => ({ ...role, scope: other })) })).map(document => document.title)).toEqual([])
+    expect((await listDocuments(probeSite(), { ...forged, roles: forged.roles.map(role => ({ ...role, scope: other })) })).map(document => document.title)).toEqual([])
 
     // A person's export finds the documents of their organisations; their erasure leaves them, they are the organisation's.
     const found = await findPersonalData(ctx(), { email: 'c@example.org' })
     expect(found.kinds.find(kind => kind.key === 'organisation-probe.documents')).toMatchObject({ records: [{ title: 'Acme invoice' }], erasable: false })
 
     await removeMember(site(), { account: client.id }, acme, client.id)
-    expect(await accountRolesFor(test.db, client.id, 'organisation-probe')).toEqual([])
-    expect(await accountsHoldingRole(test.db, 'organisation-probe', 'client', acme)).toEqual([])
-    expect(await listDocuments(site(), await asRoute(client))).toEqual([])
+    expect(await accountRolesFor(test, client.id, 'organisation-probe')).toEqual([])
+    expect(await accountsHoldingRole({ db: test.db }, 'organisation-probe', 'client', acme)).toEqual([])
+    expect(await listDocuments(probeSite(), await asRoute(client))).toEqual([])
   })
 
   it('deletes what an organisation owns with it, after saying what goes', async () => {
     const [owner, editor] = [await account('o@example.org'), await account('e@example.org')]
     const acme = await organisation('Acme', [[owner, 'owner'], [editor, 'member']])
     await changeOrganisationRole(site(), owner.id, acme, { account: editor.id, role: 'organisation-probe:editor' })
-    await addDocument(site(), await asRoute(editor), { organisation: acme, title: 'Contract' })
+    await addDocument(probeSite(), await asRoute(editor), { organisation: acme, title: 'Contract' })
     expect((await organisationKept(site(), { account: owner.id }, acme)).kinds).toContainEqual({ key: 'organisation-probe.organisation_probe_documents', label: 'Documents (test)', count: 1 })
 
     await deleteOrganisation(site(), { account: owner.id }, acme)
-    expect(await test.db.select().from(organisationProbeDocuments)).toEqual([])
-    expect(await test.db.select().from(tables.accountRoles).where(sql`${tables.accountRoles.scopeTable} = 'organisation'`)).toEqual([])
+    expect(await test.owner.select().from(organisationProbeDocuments)).toEqual([])
+    expect(await test.owner.select().from(tables.accountRoles).where(sql`${tables.accountRoles.scopeTable} = 'organisation'`)).toEqual([])
   })
 
   it('refuses a plugin whose organisation\'s rows no personal data source lists', () => {

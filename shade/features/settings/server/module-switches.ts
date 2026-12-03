@@ -8,6 +8,8 @@ import { notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { SetModuleInput, type ModuleInfo } from '../shared/module-switches.ts'
+import { inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * The Settings screen's side of the module switch (decision 0003, point 20.5): an admin lists the switchable core
@@ -37,13 +39,13 @@ async function states(db: DbOrTx): Promise<ModuleInfo[]> {
 /** The switchable modules and their state, for the Settings screen. Permission: `modules.manage`. */
 export async function listModules(ctx: ServiceContext): Promise<ModuleInfo[]> {
   assertCan(ctx.actor, 'modules.manage')
-  return states(ctx.db)
+  return states(db(ctx))
 }
 
 /** The names of the modules that are off, for the admin's switch (it hides their screens). Any signed-in user. */
 export async function listOffModules(ctx: ServiceContext): Promise<string[]> {
   assertSignedIn(ctx.actor)
-  return (await states(ctx.db)).filter(each => each.state === 'off').map(each => each.name)
+  return (await states(db(ctx))).filter(each => each.state === 'off').map(each => each.name)
 }
 
 /** Refuses a name that is no switchable module: NOT_FOUND for one no module has, VALIDATION for a required one. */
@@ -69,13 +71,14 @@ export async function setModule(ctx: ServiceContext, name: string, input: SetMod
   assertCan(ctx.actor, 'modules.manage')
   const { enabled } = parseInput(SetModuleInput, input)
   assertSwitchable(name)
-  const changed = await ctx.db.transaction(async (tx) => {
+  const changed = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // One switch at a time.
     await lockModuleSwitch(tx)
     const row = await moduleSwitchRow(tx, name)
     if ((row?.enabled ?? true) === enabled) return false
     await writeModuleSwitch(tx, name, { enabled, updatedBy: teamMemberIdOf(ctx), ...(enabled ? { resumedAt: new Date() } : { pausedAt: null, pausedReason: null }) })
-    await recordAudit(tx, ctx, {
+    await recordAudit(inTx, ctx, {
       action: enabled ? 'modules.enable' : 'modules.disable',
       targetType: 'module',
       targetId: name,
@@ -84,10 +87,10 @@ export async function setModule(ctx: ServiceContext, name: string, input: SetMod
     return true
   })
   if (changed) {
-    await refreshModuleSwitch(ctx.db)
+    await refreshModuleSwitch(db(ctx))
     announce(ctx, 'modules', enabled ? 'enabled' : 'disabled')
   }
-  return states(ctx.db)
+  return states(db(ctx))
 }
 
 /**
@@ -100,12 +103,13 @@ export async function setModule(ctx: ServiceContext, name: string, input: SetMod
 export async function resumeModule(ctx: ServiceContext, name: string): Promise<ModuleInfo[]> {
   assertCan(ctx.actor, 'modules.manage')
   assertSwitchable(name)
-  const resumed = await ctx.db.transaction(async (tx) => {
+  const resumed = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockModuleSwitch(tx)
     const row = await moduleSwitchRow(tx, name)
     if (!row?.pausedAt) return false
     await writeModuleSwitch(tx, name, { pausedAt: null, pausedReason: null, resumedAt: new Date(), updatedBy: teamMemberIdOf(ctx) })
-    await recordAudit(tx, ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'modules.resume',
       targetType: 'module',
       targetId: name,
@@ -115,8 +119,8 @@ export async function resumeModule(ctx: ServiceContext, name: string): Promise<M
     return true
   })
   if (resumed) {
-    await refreshModuleSwitch(ctx.db)
+    await refreshModuleSwitch(db(ctx))
     announce(ctx, 'modules', 'resumed')
   }
-  return states(ctx.db)
+  return states(db(ctx))
 }

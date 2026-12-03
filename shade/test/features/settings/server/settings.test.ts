@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
+import { resetPermissions } from '../../../../kernel/permissions.ts'
+import { registerCollectionActions } from '../../../../features/entries/shared/permissions.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 import { DEFAULT_SETTINGS } from '../../../../features/settings/shared/settings.ts'
-import { getPublicSettings, getSettings, readLanguages, readSiteSettings, shareSettingsRead, updateSettings, withSettingsRead } from '../../../../features/settings/server/settings.ts'
+import { getPublicSettings, getSettings, readLanguages, readSiteSettings, updateSettings, withSettingsRead } from '../../../../features/settings/server/settings.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
@@ -52,13 +54,13 @@ describe('site settings', () => {
   it('keeps the stored fields that fit when one no longer does, and never saves its default over it unseen', async () => {
     // A time zone this runtime's ICU does not know (after a Node upgrade, say), beside fields that still fit.
     const stored = { ...DEFAULT_SETTINGS, siteName: 'Acme', siteUrl: 'https://acme.example.org', languages: { default: 'en', others: [] }, timeZone: 'Mars/Olympus_Mons' }
-    await test.db.insert(tables.settings).values({ id: 1, values: stored })
+    await test.owner.insert(tables.settings).values({ id: 1, values: stored })
     expect(await getSettings(context())).toMatchObject({ siteName: 'Acme', siteUrl: 'https://acme.example.org', languages: { default: 'en' }, timeZone: 'Europe/Amsterdam' })
     // Another change leaves the time zone stored as it was; only setting it replaces it.
     await updateSettings(context(), { siteName: 'Acme BV' })
-    expect((await test.db.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', siteUrl: 'https://acme.example.org', timeZone: 'Mars/Olympus_Mons' })
+    expect((await test.owner.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', siteUrl: 'https://acme.example.org', timeZone: 'Mars/Olympus_Mons' })
     await updateSettings(context(), { timeZone: 'Europe/London' })
-    expect((await test.db.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', timeZone: 'Europe/London' })
+    expect((await test.owner.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', timeZone: 'Europe/London' })
   })
 
   it('no longer keeps a build hook or a Preview address: they are settings of a plugin', async () => {
@@ -68,7 +70,7 @@ describe('site settings', () => {
     expect(settings.siteName).toBe('Voorbeeld')
     expect(settings).not.toHaveProperty('buildHookUrl')
     expect(settings).not.toHaveProperty('previewUrl')
-    expect(JSON.stringify((await test.db.select().from(tables.settings))[0]!.values)).not.toContain('deploy.example.com')
+    expect(JSON.stringify((await test.owner.select().from(tables.settings))[0]!.values)).not.toContain('deploy.example.com')
   })
 
   it('lets every editor read the name, URL and languages, not the rest (decision 15)', async () => {
@@ -100,42 +102,44 @@ describe('site settings', () => {
     it('reads the row once in a request, however many services ask, and every time outside one', async () => {
       await updateSettings(context(), { siteName: 'Acme' })
       expect(await reads(() => withSettingsRead(async () => {
-        expect((await readSiteSettings(test.db)).siteName).toBe('Acme')
-        expect((await readLanguages(test.db)).default).toBe(DEFAULT_SETTINGS.languages.default)
-        await readSiteSettings(test.db)
+        expect((await readSiteSettings(test)).siteName).toBe('Acme')
+        expect((await readLanguages(test)).default).toBe(DEFAULT_SETTINGS.languages.default)
+        await readSiteSettings(test)
       }))).toBe(1)
       expect(await reads(async () => {
-        await readSiteSettings(test.db)
-        await readSiteSettings(test.db)
+        await readSiteSettings(test)
+        await readSiteSettings(test)
       })).toBe(2)
     })
 
     it('reads again in a transaction, and after a change in the same request', async () => {
       await withSettingsRead(async () => {
-        expect((await readSiteSettings(test.db)).siteName).toBe(DEFAULT_SETTINGS.siteName)
-        expect(await reads(() => test.db.transaction(tx => readSiteSettings(tx)))).toBe(1)
+        expect((await readSiteSettings(test)).siteName).toBe(DEFAULT_SETTINGS.siteName)
+        expect(await reads(() => test.db.transaction(tx => readSiteSettings({ db: tx })))).toBe(1)
         await updateSettings(context(), { siteName: 'Acme' })
-        expect((await readSiteSettings(test.db)).siteName).toBe('Acme')
+        expect((await readSiteSettings(test)).siteName).toBe('Acme')
       })
     })
 
-    it('shares the read with a read-only transaction that says so (a plugin’s read model)', async () => {
+    it('shares the read with a read-only transaction (the request’s, a plugin’s read model)', async () => {
       await withSettingsRead(async () => {
-        await readSiteSettings(test.db)
-        expect(await reads(() => test.db.transaction(async (tx) => {
-          shareSettingsRead(tx)
-          await readSiteSettings(Object.create(tx) as typeof tx)
-        }))).toBe(0)
+        await readSiteSettings(test)
+        const reader = scopedDb(test.db, { owner: 'plugin:shop', tenant: MAIN_TENANT })
+        expect(await reads(() => reader.transaction(async (tx) => {
+          await readSiteSettings({ db: Object.create(tx) as typeof tx })
+        }, { accessMode: 'read only' }))).toBe(0)
+        // A read-write one reads the row itself.
+        expect(await reads(() => reader.transaction(tx => readSiteSettings({ db: tx })))).toBe(1)
       })
     })
 
     it('sees a change made by another request in the next one', async () => {
       await withSettingsRead(async () => {
-        expect((await readSiteSettings(test.db)).siteName).toBe(DEFAULT_SETTINGS.siteName)
+        expect((await readSiteSettings(test)).siteName).toBe(DEFAULT_SETTINGS.siteName)
       })
       await withSettingsRead(() => updateSettings(context(), { siteName: 'Acme' }))
       await withSettingsRead(async () => {
-        expect((await readSiteSettings(test.db)).siteName).toBe('Acme')
+        expect((await readSiteSettings(test)).siteName).toBe('Acme')
       })
     })
   })

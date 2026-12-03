@@ -1,8 +1,12 @@
+import { fileURLToPath } from 'node:url'
+import { sql } from 'drizzle-orm'
+import { pgTable, uuid } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
+import { applyPluginRowSecurity, type AnyPlugin } from '@shadestack/core/plugins'
 import { listUpgrades, recordUpgrade, updateRebuildReason, type PendingMigrations } from '@shadestack/core/upgrades'
 import { SHADE_VERSION } from '@shadestack/core/services'
-import { recordCoreMigrations, runMigrate, type MigrateDeps } from '../../src/console/migrate.ts'
+import { migrateAsOwner, recordCoreMigrations, runMigrate, type MigrateDeps } from '../../src/console/migrate.ts'
 
 describe('the migrate command', () => {
   const steps: string[] = []
@@ -86,5 +90,41 @@ describe('the upgrade history row of the migrate command', () => {
     await recordCoreMigrations(test.db, ['0000_base'], null, 'console@here')
     const [row] = await listUpgrades(test.db, { limit: 1 })
     expect(row).toMatchObject({ shadeFrom: null, shadeTo: SHADE_VERSION, pluginsTo: {}, backupId: null })
+  })
+})
+
+describe('the row-security step of the migrate command', () => {
+  let test: TestDatabase
+  beforeEach(async () => {
+    test = await createTestDatabase()
+  })
+  afterEach(() => test.drop())
+
+  // Core's tables the plugin's columns point at, by name: what decides its openings.
+  const contacts = pgTable('contacts', { id: uuid('id').primaryKey() })
+  const accounts = pgTable('accounts', { id: uuid('id').primaryKey() })
+  const referring = {
+    name: 'console-referring',
+    db: { tables: { notes: pgTable('console_referring_notes', { id: uuid('id').primaryKey(), contactId: uuid('contact_id').references(() => contacts.id), accountId: uuid('account_id').references(() => accounts.id) }) } }
+  } as unknown as AnyPlugin
+
+  /** Which places name the plugin: the policies on contacts and the narrow views' definitions. */
+  async function openings(): Promise<string[]> {
+    const rows = await test.owner.execute<{ place: string }>(sql`
+      select 'contacts' as place from pg_policy p
+        where p.polrelid = 'public.contacts'::regclass and pg_get_expr(p.polqual, p.polrelid) like '%plugin:console-referring%'
+      union all
+      select c.relname as place from pg_class c
+        where c.relkind = 'v' and c.relnamespace = 'public'::regnamespace and pg_get_viewdef(c.oid) like '%plugin:console-referring%'
+      order by 1`)
+    return rows.map(row => row.place)
+  }
+
+  it('writes the installed plugins\' openings and view readers as the admin\'s start does', async () => {
+    await applyPluginRowSecurity(test.owner, [referring])
+    const atStart = await openings()
+    expect(atStart).toEqual(['accounts_for_plugins', 'contacts', 'organisation_members_for_plugins'])
+    await migrateAsOwner(test.owner, fileURLToPath(new URL('../../../../shade/kernel/db/migrations', import.meta.url)), async () => [referring])
+    expect(await openings()).toEqual(atStart)
   })
 })

@@ -1,9 +1,10 @@
 import { and, asc, eq, gt, type SQL } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { idColumn, keyOf, notTrashed, readEntry, SINGLETON_ID } from './entry-rows.ts'
 import { readPublished } from './published.ts'
 import { resolveModel } from './model.ts'
 import type { Data } from './mapping.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * What the entries give the search (decision 0008 point 12), and what they ask of it. The search part reads entries through
@@ -32,7 +33,7 @@ interface EntrySearchSource {
  * An entry's working copy and published version in each of `languages` (the first is the default language), or null
  * when it is gone. No permission check: the search part's job runs as the system.
  */
-export async function readSearchSource(db: DbOrTx, slug: string, id: string, languages: readonly string[]): Promise<EntrySearchSource | null> {
+export async function readSearchSource(ctx: DataContext, slug: string, id: string, languages: readonly string[]): Promise<EntrySearchSource | null> {
   const model = resolveModel(slug)
   let key
   try {
@@ -43,7 +44,7 @@ export async function readSearchSource(db: DbOrTx, slug: string, id: string, lan
   const [defaultLanguage] = languages
   const working: SearchVersion = { versionId: null, at: new Date(0), byLanguage: {} }
   for (const language of languages) {
-    const entry = await readEntry(db, model, key, language === defaultLanguage ? undefined : language)
+    const entry = await readEntry(db(ctx), model, key, language === defaultLanguage ? undefined : language)
     if (!entry) return null
     working.versionId = entry.meta.latestVersionId
     working.at = new Date(entry.meta.updatedAt)
@@ -54,13 +55,13 @@ export async function readSearchSource(db: DbOrTx, slug: string, id: string, lan
     published = working
   } else {
     for (const language of languages) {
-      const [row] = await readPublished(db, model, eq(idColumn(model), key), [], { limit: 1, offset: 0 }, language === defaultLanguage ? undefined : language)
+      const [row] = await readPublished(db(ctx), model, eq(idColumn(model), key), [], { limit: 1, offset: 0 }, language === defaultLanguage ? undefined : language)
       if (!row) break
       published ??= { versionId: null, at: row.publishedAt, byLanguage: {} }
       published.byLanguage[language] = row.data
     }
     if (published) {
-      const entry = await readEntry(db, model, key)
+      const entry = await readEntry(db(ctx), model, key)
       published.versionId = entry?.meta.publishedVersionId ?? null
     }
   }
@@ -68,14 +69,14 @@ export async function readSearchSource(db: DbOrTx, slug: string, id: string, lan
 }
 
 /** A page of the ids of a collection's entries, after `after` (null: from the start), for building its index again. */
-export async function entryIdsPage(db: DbOrTx, slug: string, after: string | null, limit: number): Promise<string[]> {
+export async function entryIdsPage(ctx: DataContext, slug: string, after: string | null, limit: number): Promise<string[]> {
   const model = resolveModel(slug)
   if (model.singleton) {
     if (after !== null) return []
-    const rows = await db.select({ id: idColumn(model) }).from(model.main.table).where(eq(idColumn(model), SINGLETON_ID)).limit(1)
+    const rows = await db(ctx).select({ id: idColumn(model) }).from(model.main.table).where(eq(idColumn(model), SINGLETON_ID)).limit(1)
     return rows.map(row => String(row.id))
   }
   const conditions: SQL[] = after === null ? [] : [gt(idColumn(model), after)]
-  const rows = await db.select({ id: idColumn(model) }).from(model.main.table).where(and(...conditions, notTrashed(model))).orderBy(asc(idColumn(model))).limit(limit)
+  const rows = await db(ctx).select({ id: idColumn(model) }).from(model.main.table).where(and(...conditions, notTrashed(model))).orderBy(asc(idColumn(model))).limit(limit)
   return rows.map(row => String(row.id))
 }

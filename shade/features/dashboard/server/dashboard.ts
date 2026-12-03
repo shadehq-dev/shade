@@ -1,5 +1,5 @@
 import { eq, isNull } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
@@ -10,6 +10,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { settingsSchema } from '../../plugin-manager/server/index.ts'
 import { DashboardScope, SaveDashboardLayoutInput, type DashboardLayoutView, type DashboardCard } from '../shared/dashboard.ts'
 import { dashboardLayouts } from './dashboard.sql.ts'
+import { db } from './data.ts'
 import { memberOf } from './member.ts'
 
 /*
@@ -33,8 +34,8 @@ async function stored(db: Database, ownerId: string | null): Promise<DashboardCa
  */
 export async function getDashboardLayout(ctx: ServiceContext): Promise<DashboardLayoutView> {
   const memberId = memberOf(ctx)
-  const own = await stored(ctx.db, memberId)
-  const fallback = await stored(ctx.db, null)
+  const own = await stored(db(ctx), memberId)
+  const fallback = await stored(db(ctx), null)
   if (own) return { cards: own, source: 'own', hasDefault: fallback !== null }
   if (fallback) return { cards: fallback, source: 'default', hasDefault: true }
   return { cards: [], source: 'built-in', hasDefault: false }
@@ -88,13 +89,14 @@ export async function saveDashboardLayout(ctx: ServiceContext, input: SaveDashbo
   if (issues.length) throw validation(INVALID_INPUT, 'Invalid input', issues)
 
   const ownerId = parsed.scope === 'own' ? memberId : null
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // A first save has no row to lock: two at once (two tabs, two admins) take turns here, and the second replaces it.
     await advisoryLock(tx, `dashboard:${ownerId ?? 'default'}`)
     const [existing] = await tx.select({ id: dashboardLayouts.id }).from(dashboardLayouts).where(ownedBy(ownerId)).for('update')
     if (existing) await tx.update(dashboardLayouts).set({ cards }).where(eq(dashboardLayouts.id, existing.id))
     else await tx.insert(dashboardLayouts).values({ ownerId, cards })
-    await recordAudit(tx, ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'dashboard.update',
       targetType: 'dashboard',
       targetId: parsed.scope === 'own' ? memberId : 'default',
@@ -114,12 +116,13 @@ export async function resetDashboardLayout(ctx: ServiceContext, scope: Dashboard
   const memberId = memberOf(ctx)
   const chosen = parseInput(DashboardScope, scope)
   if (chosen === 'default') assertCan(ctx.actor, 'settings.update')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const removed = await tx.delete(dashboardLayouts)
       .where(ownedBy(chosen === 'own' ? memberId : null))
       .returning({ id: dashboardLayouts.id })
     if (!removed.length) return
-    await recordAudit(tx, ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'dashboard.reset',
       targetType: 'dashboard',
       targetId: chosen === 'own' ? memberId : 'default',

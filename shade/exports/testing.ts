@@ -6,6 +6,9 @@
  * The database helpers for tests stay in `@shadestack/core/db/testing`.
  */
 
+// The modules' permissions are registered as at start (and kept by `resetPermissions`).
+import './register-modules.ts'
+
 // Tables the tests fill and read without a service in between.
 export {
   accountCredentials, accountLogins, accountRoles, accounts, apiTokens, auditLog, backupRuns, dataMigrationsTable, errorLog,
@@ -15,8 +18,10 @@ export {
   teamSessions, untrustedPlugins
 } from './tables-all.ts'
 
-// Permissions: the tests set the roles and the actions by hand.
-export { assertCan, customRoleOf, registerCollectionActions, resetPermissions, roleGrants, setCustomRoles } from '../kernel/permissions.ts'
+// Permissions: the tests set the roles and the other actions by hand.
+export { assertCan, customRoleOf, resetPermissions } from '../kernel/permissions.ts'
+export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
+export { roleGrants, setCustomRoles } from '../features/team/shared/roles.ts'
 export { registerCollections } from '../features/entries/shared/registry.ts'
 
 // Plugins, features and maintenance: switched on and off without the admin.
@@ -38,6 +43,7 @@ export type { ConnectionOptions } from '../kernel/ports.ts'
 export { breakerUnavailable } from '../kernel/breaker.ts'
 export { currentTraceId, currentTraceParent, isTracing } from '../kernel/trace.ts'
 export { inTransaction } from '../kernel/context.ts'
+export { asOwner } from '../kernel/data/scoped.ts'
 export { INTERNAL_NETWORKS } from '../kernel/internal-networks.ts'
 export { sendRealtimeMessage } from '../features/realtime/server/sockets.ts'
 export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'

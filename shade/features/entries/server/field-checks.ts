@@ -1,5 +1,5 @@
 import type { ValidationIssue } from '../../../kernel/common.ts'
-import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { forPlugin, pluginDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { ValueChanges } from '../shared/diff.ts'
@@ -15,7 +15,7 @@ import { ValueChanges } from '../shared/diff.ts'
 export interface FieldCheckContext {
   /** The caller's context, made for the plugin that registered the check (`forPlugin`). */
   ctx: ServiceContext
-  /** Where to read: the save's database, or the publish's transaction. */
+  /** Where to read: the save's database, or the publish's transaction, scoped to the plugin that registered the check. */
   db: DbOrTx
   /** The collection's slug. */
   collection: string
@@ -90,7 +90,7 @@ export async function runFieldCheck(name: string, value: unknown, context: Field
   if (!found) return { ok: false, issues: [{ path: at, message: `No plugin checks this field (${name}): it can't be saved until the plugin is installed`, key: 'entries.errors.fieldCheckMissing', params: { check: name } }] }
   const { check, plugin } = found
   if (!isPluginOn(plugin)) return { ok: false, issues: [{ path: at, message: `The ${plugin} plugin checks this field and is switched off: switch it on to save`, key: 'entries.errors.fieldCheckOff', params: { plugin } }] }
-  const result = await check.check(value ?? check.empty(), { ...context, ctx: forPlugin(context.ctx, plugin) }, stored)
+  const result = await check.check(value ?? check.empty(), { ...context, db: pluginDb(context.db, plugin), ctx: forPlugin(context.ctx, plugin) }, stored)
   if (!result || typeof result !== 'object' || !Array.isArray(result.issues) || result.value === undefined) {
     return { ok: false, issues: [{ path: at, message: `The ${plugin} plugin gave no answer when it checked this field`, key: 'entries.errors.fieldCheckAnswer', params: { plugin } }] }
   }

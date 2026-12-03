@@ -77,7 +77,7 @@ describe('the plugin route dispatcher', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    loaded = await loadPlugins([echo, optional], { db: test.db, migrate: true })
+    loaded = await loadPlugins([echo, optional], { db: test.db, owner: test.owner, migrate: true })
   })
   afterAll(async () => {
     await test.drop()
@@ -85,11 +85,11 @@ describe('the plugin route dispatcher', () => {
   beforeEach(async () => {
     redis = memoryRedis()
     runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded, accountAuth: true })
-    await test.db.delete(tables.idempotencyKeys)
-    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
-    await test.db.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'dispatch-optional'))
-    await test.db.insert(tables.pluginCapabilities).values([
+    await test.owner.delete(tables.idempotencyKeys)
+    await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'dispatch-optional'))
+    await test.owner.insert(tables.pluginCapabilities).values([
       { plugin: 'dispatch-optional', capability: 'http', state: 'active' },
       { plugin: 'dispatch-optional', capability: 'accounts', state: 'active' }
     ])
@@ -97,7 +97,7 @@ describe('the plugin route dispatcher', () => {
 
   const call = (path: string, headers: Record<string, string> = {}) =>
     createApp(runtime).request(`/api/v1/account${path}`, { headers: { 'x-forwarded-for': '203.0.113.70', 'origin': SITE, ...headers } })
-  const skip = (capability: string) => test.db.update(tables.pluginCapabilities).set({ state: 'skipped', reason: 'admin' })
+  const skip = (capability: string) => test.owner.update(tables.pluginCapabilities).set({ state: 'skipped', reason: 'admin' })
     .where(and(eq(tables.pluginCapabilities.plugin, 'dispatch-optional'), eq(tables.pluginCapabilities.capability, capability)))
 
   it('runs the route at the plugin\'s root, and hands repeated query keys over as a list', async () => {

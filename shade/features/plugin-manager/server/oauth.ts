@@ -4,7 +4,7 @@ import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { inTransaction, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, pluginOfContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, parseInput, serviceUnavailable, unauthorized } from '../../../kernel/errors.ts'
 import { guardedFetch, OUTBOUND_TIMEOUT_MS, type OutboundVerdict } from '../../../kernel/outbound.ts'
@@ -29,6 +29,7 @@ import type { OAuthAccount, PluginOAuthProvider } from '../shared/oauth.ts'
 import { networkSeams, pluginFetch } from './network.ts'
 import { pluginOauthGrants as grants, pluginOauthStates as states } from './oauth.sql.ts'
 import { readPluginSettings } from './plugins.ts'
+import { db } from './data.ts'
 
 /*
  * The OAuth2 client (decision 0002 point 9.9, batch C2; experimental, decision 0012 point 6): trusted plugins connect
@@ -93,7 +94,7 @@ async function auditOnceAMinute(ctx: ServiceContext, key: string, entry: Paramet
       const marker = await ctx.counters.hit(`${key}:${Math.floor(Date.now() / AUDIT_WINDOW_MS)}`, { limit: 1, windowMs: AUDIT_WINDOW_MS })
       if (!marker.allowed) return
     }
-    await recordAuditAlone(ctx.db, ctx, entry)
+    await recordAuditAlone(ctx, ctx, entry)
   } catch (error) {
     // The refusal or failure stands; the error log says why it isn't audited.
     ctx.log.error('an OAuth2 refusal or failure could not be audited', { error })
@@ -177,8 +178,8 @@ export async function startOAuth(ctx: ServiceContext, sessionId: string | null, 
   const redirectUri = oauthRedirectUri(ctx)
   const state = oauthState()
   const pkce = pkcePair()
-  await ctx.db.delete(states).where(lt(states.expiresAt, new Date()))
-  await ctx.db.insert(states).values({
+  await db(ctx).delete(states).where(lt(states.expiresAt, new Date()))
+  await db(ctx).insert(states).values({
     stateHash: vault.hash(state),
     plugin: name,
     provider: providerName,
@@ -229,7 +230,7 @@ export async function finishOAuth(ctx: ServiceContext, sessionId: string | null,
     throw forbidden({ key: 'pluginManager.errors.oauthRefused' }, 'The account could not be connected')
   }
   if (!callback.state || callback.state.length > 512) return refuse('no-state', null)
-  const [pending] = await ctx.db.delete(states).where(eq(states.stateHash, vault.hash(callback.state))).returning()
+  const [pending] = await db(ctx).delete(states).where(eq(states.stateHash, vault.hash(callback.state))).returning()
   if (!pending) return refuse('unknown-state', null)
   if (pending.expiresAt.getTime() <= Date.now()) return refuse('expired-state', pending.plugin)
   // Bound to the session that started it: a link made in another browser (CSRF on the callback) finishes nothing.
@@ -264,10 +265,11 @@ export async function finishOAuth(ctx: ServiceContext, sessionId: string | null,
     connectedBy: pending.teamMemberId,
     updatedAt: new Date()
   }
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await tx.insert(grants).values({ plugin: plugin.name, provider: pending.provider, account: pending.account, ...sealed })
       .onConflictDoUpdate({ target: [grants.plugin, grants.provider, grants.account], set: sealed })
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.oauth.connect',
       targetType: 'plugin',
       targetId: plugin.name,
@@ -296,13 +298,13 @@ function accountOf(row: typeof grants.$inferSelect): OAuthAccount {
 export async function listOAuthAccounts(ctx: ServiceContext, plugin: string): Promise<OAuthAccount[]> {
   assertCan(ctx.actor, 'plugins.manage')
   trustedPlugin(plugin)
-  return (await ctx.db.select().from(grants).where(eq(grants.plugin, plugin)).orderBy(grants.provider, grants.account)).map(accountOf)
+  return (await db(ctx).select().from(grants).where(eq(grants.plugin, plugin)).orderBy(grants.provider, grants.account)).map(accountOf)
 }
 
 /** The plugin's own connected accounts (the SDK's `oauthAccounts`), without tokens. */
 export async function oauthAccounts(ctx: ServiceContext): Promise<OAuthAccount[]> {
   const plugin = callingPlugin(ctx)
-  return (await ctx.db.select().from(grants).where(eq(grants.plugin, plugin)).orderBy(grants.provider, grants.account)).map(accountOf)
+  return (await db(ctx).select().from(grants).where(eq(grants.plugin, plugin)).orderBy(grants.provider, grants.account)).map(accountOf)
 }
 
 function callingPlugin(ctx: ServiceContext): string {
@@ -363,7 +365,7 @@ export async function oauthAccessToken(ctx: ServiceContext, provider: string, ac
   const where = and(eq(grants.plugin, plugin), eq(grants.provider, provider), eq(grants.account, account))
   const waitUntil = Date.now() + REFRESH_WAIT_MS
   for (;;) {
-    const [row] = await ctx.db.select().from(grants).where(where)
+    const [row] = await db(ctx).select().from(grants).where(where)
     if (!row) throw notConnected(provider, account)
     if (row.status === 'broken') throw broken(provider, account)
     if (!needsRefresh(row.expiresAt, Date.now())) {
@@ -397,7 +399,7 @@ const refreshClaimed = (row: typeof grants.$inferSelect) => row.refreshingUntil 
  * row changed or was claimed since it was read (the caller reads it again).
  */
 async function refreshOnce(ctx: ServiceContext, plugin: string, provider: string, account: string, seen: typeof grants.$inferSelect): Promise<Refreshed | 'busy'> {
-  if (ctx.db instanceof PgTransaction) throw new Error('oauthAccessToken refreshes outside a transaction: the provider is called with none open')
+  if (db(ctx) instanceof PgTransaction) throw new Error('oauthAccessToken refreshes outside a transaction: the provider is called with none open')
   if (!ctx.leases) throw new Error('oauthAccessToken needs the leases port on the context')
   const vault = vaultOf(ctx)
   const config = providerOf(trustedPlugin(plugin), provider)
@@ -407,7 +409,7 @@ async function refreshOnce(ctx: ServiceContext, plugin: string, provider: string
   try {
     // The claim: only while nobody's claim stands and the tokens are still the ones read.
     const claim = new Date(Date.now() + REFRESH_CLAIM_MS)
-    const [claimed] = await ctx.db.update(grants).set({ refreshingUntil: claim })
+    const [claimed] = await db(ctx).update(grants).set({ refreshingUntil: claim })
       .where(and(
         eq(grants.id, seen.id),
         eq(grants.status, 'connected'),
@@ -426,15 +428,16 @@ async function refreshOnce(ctx: ServiceContext, plugin: string, provider: string
     } catch (error) {
       if (!(error instanceof OAuthTokenError) || (error.reason !== 'invalid_grant' && error.reason !== 'refused')) {
         // Not sent, or not answered: the refresh token is as it was, free for the next try.
-        await ctx.db.update(grants).set({ refreshingUntil: null }).where(ours)
+        await db(ctx).update(grants).set({ refreshingUntil: null }).where(ours)
         if (error instanceof OAuthTokenError) return { failed: error }
         throw error
       }
       const code = error.code ?? error.reason
-      await inTransaction(ctx, async ({ db: tx }) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         const [marked] = await tx.update(grants).set({ status: 'broken', lastError: code, refreshingUntil: null, updatedAt: new Date() }).where(ours).returning({ id: grants.id })
         if (!marked) return
-        await recordAudit(tx, ctx, {
+        await recordAudit(withDb(ctx, tx), ctx, {
           action: 'plugins.oauth.refresh-failed',
           targetType: 'plugin',
           targetId: plugin,
@@ -446,7 +449,7 @@ async function refreshOnce(ctx: ServiceContext, plugin: string, provider: string
     }
     // Written only while the claim is still the row's. When it is not (an admin disconnected or connected the account
     // again meanwhile), the new access token still serves this call and the row keeps what the admin did.
-    await ctx.db.update(grants).set({
+    await db(ctx).update(grants).set({
       accessTokenSealed: vault.seal(tokens.accessToken),
       // A provider that gives no new refresh token keeps the one it has.
       ...(tokens.refreshToken === null ? {} : { refreshTokenSealed: vault.seal(tokens.refreshToken) }),
@@ -511,10 +514,11 @@ async function credentialsFor(reader: { db: DbOrTx, vault?: Vault | undefined },
 export async function disconnectOAuth(ctx: ServiceContext, name: string, provider: string, account: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = trustedPlugin(name)
-  const taken = await ctx.db.transaction(async (tx) => {
+  const taken = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const found = await takeGrants(tx, ctx.vault, name, { provider, account })
     if (!found.length) throw notConnected(provider, account)
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.oauth.disconnect',
       targetType: 'plugin',
       targetId: name,
@@ -569,7 +573,7 @@ async function revokeWith(ctx: ServiceContext, plugin: ShadePlugin, taken: reado
       revoked++
       continue
     }
-    await recordAuditAlone(ctx.db, ctx, {
+    await recordAuditAlone(ctx, ctx, {
       action: 'plugins.oauth.revoke-failed',
       targetType: 'plugin',
       targetId: plugin.name,

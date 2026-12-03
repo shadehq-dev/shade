@@ -14,6 +14,8 @@ import { BACKUP_FORMAT, type BackupKeep, type BackupManifest, type BackupReason 
 import { backupRuns } from './backup-runs.sql.ts'
 import { encryptStream } from './crypto.ts'
 import { backupIdAt, backupsToKeep, backupTime } from './keep.ts'
+import { withDb } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * One backup (decision 0007 points 9.1 to 9.4): the database as a `pg_dump` in custom format, the local media volume's
@@ -38,8 +40,14 @@ export interface BackupTarget {
 }
 
 export interface BackupOptions {
-  /** The API's own pool: the run's transaction (the scheduler's) stays idle. */
+  /** The API's own pool, for the run's records: the run's transaction (the scheduler's) stays idle. */
   db: Database
+  /**
+   * The pool the snapshot is read through, which `pg_dump` joins and the manifest's rows are counted in: the backup
+   * role's on the worker (decision 0007 point 9), which reads every row and writes none, or the owner's for the backup
+   * before migrations. Never the running role's: row-level security would hide other modules' rows from the count.
+   */
+  reader: Database
   target: BackupTarget
   /** `SHADE_BACKUP_KEY`, 32 bytes. */
   key: Uint8Array
@@ -105,7 +113,8 @@ export async function countTables(tx: DbOrTx): Promise<Record<string, number>> {
 /** Runs one backup and retention; returns its manifest. A failed run is recorded, logged and thrown. Needs `settings.update` (the system runs it). */
 export async function runBackup(ctx: ServiceContext, options: BackupOptions): Promise<BackupManifest> {
   assertCan(ctx.actor, 'settings.update')
-  const { db, target, key, signal } = options
+  const { target, key, signal } = options
+  const handle = db(options)
   const now = options.now ?? (() => new Date())
   const startedAt = now()
   const id = backupIdAt(startedAt, options.note)
@@ -113,16 +122,16 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
   const reason = options.reason ?? 'schedule'
 
   // Runs cut off earlier are failed now, so the health line is not stuck on "running".
-  if (record) await db.update(backupRuns).set({ outcome: 'failed', error: 'The run was cut off before it ended', finishedAt: startedAt })
+  if (record) await handle.update(backupRuns).set({ outcome: 'failed', error: 'The run was cut off before it ended', finishedAt: startedAt })
     .where(and(eq(backupRuns.outcome, 'running'), lt(backupRuns.startedAt, new Date(startedAt.getTime() - RUNNING_STALE_MS))))
-  const [run] = record ? await db.insert(backupRuns).values({ kind: 'backup', backupId: id, startedAt }).returning({ id: backupRuns.id }) : []
+  const [run] = record ? await handle.insert(backupRuns).values({ kind: 'backup', backupId: id, startedAt }).returning({ id: backupRuns.id }) : []
 
   try {
-    const manifest = await db.transaction(async (tx) => {
+    const manifest = await options.reader.transaction(async (tx) => {
       const [snapshot] = await tx.execute<{ snapshot: string }>(sql`select pg_export_snapshot() as snapshot`)
       const [version] = await tx.execute<{ server_version: string }>(sql`show server_version`)
       const tables = await countTables(tx)
-      const files = record ? await sampleFileHashes(tx, FILE_SAMPLE) : []
+      const files = record ? await sampleFileHashes(withDb(ctx, tx), FILE_SAMPLE) : []
       const migrations = await options.migrations(tx)
 
       const parts: BackupManifest['parts'] = []
@@ -145,7 +154,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
       // snapshot, so they match the dump), for a restore to say which of them the bucket lacks now.
       let mediaKeys = 0
       async function* keyLines() {
-        for await (const key of mediaStorageKeys(tx)) {
+        for await (const key of mediaStorageKeys(withDb(ctx, tx))) {
           mediaKeys++
           yield Buffer.from(`${key}
 `)
@@ -176,9 +185,9 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
 
     const finishedAt = now()
     const bytes = manifest.parts.reduce((total, part) => total + part.bytes, 0)
-    if (record) await db.transaction(async (tx) => {
+    if (record) await handle.transaction(async (tx) => {
       await tx.update(backupRuns).set({ outcome: 'ok', bytes, finishedAt }).where(eq(backupRuns.id, run!.id))
-      await recordAudit(tx, ctx, { action: 'backups.run', targetType: 'backup', targetId: id, summary: `Took backup ${id}`, meta: { reason, bytes, parts: manifest.parts.map(part => part.name) } })
+      await recordAudit(withDb(ctx, tx), ctx, { action: 'backups.run', targetType: 'backup', targetId: id, summary: `Took backup ${id}`, meta: { reason, bytes, parts: manifest.parts.map(part => part.name) } })
     })
     runsTotal.inc({ outcome: 'ok' })
     durationSeconds.set(undefined, (finishedAt.getTime() - startedAt.getTime()) / 1000)
@@ -188,12 +197,12 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
 
     // Only now, with a newer good backup in place, the older ones go. A failure here does not undo the backup.
     await applyRetention(options).catch((error: unknown) => log.error('could not apply the retention of backups', { error }))
-    if (record) await db.delete(backupRuns).where(lt(backupRuns.startedAt, new Date(finishedAt.getTime() - RUNS_KEPT_MS)))
+    if (record) await handle.delete(backupRuns).where(lt(backupRuns.startedAt, new Date(finishedAt.getTime() - RUNS_KEPT_MS)))
     return manifest
   } catch (error) {
     runsTotal.inc({ outcome: 'failed' })
     const message = scrub(error instanceof Error ? error.message : 'The backup failed', ERROR_CHARS)
-    if (record) await db.update(backupRuns).set({ outcome: 'failed', error: message, finishedAt: now() }).where(eq(backupRuns.id, run!.id))
+    if (record) await handle.update(backupRuns).set({ outcome: 'failed', error: message, finishedAt: now() }).where(eq(backupRuns.id, run!.id))
       .catch((cause: unknown) => log.error('could not record the failed backup', { error: cause }))
     log.error(`backup ${id} failed: ${message}`)
     throw error

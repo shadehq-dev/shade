@@ -1,11 +1,11 @@
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inStep, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden, refusedPlugin, refusedReason } from '../../../kernel/errors.ts'
 import { networkRefusal } from '../../../kernel/plugins/capabilities/index.ts'
 import { guardedFetch, hostOf, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from '../../../kernel/outbound.ts'
 import { recordPermissionRefusal } from '../../errors/server/index.ts'
 import { span } from '../../../kernel/trace.ts'
 import { activeCapabilityParams } from './capabilities.ts'
-import { outboundLimitOf } from './outbound-limits.ts'
+import { outboundLimitIn } from './outbound-limits.ts'
 import { readPluginSettings } from './plugins.ts'
 
 /*
@@ -137,24 +137,26 @@ export function networkVerdict(url: URL, hop: number, rules: { hosts: readonly s
 export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: PluginFetchInit = {}): Promise<Response> {
   const plugin = pluginOfContext(ctx)
   if (!plugin) throw forbidden({ key: 'pluginManager.errors.fetchNeedsContext' }, 'pluginFetch calls out for a plugin: give it the context SHADE gave the plugin')
+  // The capability and the limits are read together, once (decision 0019 point 8.3), in the request's step or a step of this call.
+  const once = inStep(ctx)
   let params: NetworkParams
   try {
-    params = (await activeCapabilityParams(ctx, 'network') ?? {}) as NetworkParams
+    params = (await activeCapabilityParams(once, 'network') ?? {}) as NetworkParams
   } catch (error) {
     // Counted here, so a refusal the plugin catches still counts; the copy thrown is not counted again.
     if (refusedPlugin(error) !== plugin) throw error
-    await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: refusedReason(error), via: ctx.via })
+    await recordPermissionRefusal(ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: refusedReason(error), via: ctx.via })
     throw forbidden((error as Error).message)
   }
   const { allowInternal, redirect, ...request } = init
   const rules = { hosts: params.hosts ?? [], origins: await settingOrigins(ctx, plugin, params.fromSettings ?? []), providers: providerOrigins(ctx, plugin), allowInternal }
-  const callsPerMinute = await outboundLimitOf(ctx.db, plugin)
+  const callsPerMinute = await outboundLimitIn(once, plugin)
   try {
     // A span of the plugin's call (decision 0018 point 11.3); the outbound call inside it is a span of its own, host only.
     return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, owner: `plugin:${plugin}`, callsPerMinute, redirect: redirect ?? 'follow' }))
   } catch (error) {
     if (!(error instanceof OutboundRefusal)) throw error
-    await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
+    await recordPermissionRefusal(ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
     throw forbidden(networkRefusal(plugin, error.target, error.reason))
   }
 }

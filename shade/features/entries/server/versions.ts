@@ -15,6 +15,7 @@ import { can, idColumn, inLanguage, keyOf, languageOf, notTrashed, type Key } fr
 import { loadData, type Row } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { loadTranslations, type Translations } from './translations.ts'
+import { db } from './data.ts'
 
 /*
  * An entry's version history, read: the list, one snapshot with its text in a language, and what changed between two
@@ -36,7 +37,7 @@ export async function listEntryVersions(
 async function listVersions(ctx: ServiceContext, model: Model, id: string, query: z.input<typeof ListQuery>): Promise<Paginated<EntryVersionSummary>> {
   const key = keyOf(model, id)
   const parsed = parseInput(ListQuery, query)
-  const [row] = await ctx.db.select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[]
+  const [row] = await db(ctx).select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[]
   if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   if (!model.versions) return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
 
@@ -44,7 +45,7 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
   const where = eq(column(versions, 'parent_id'), key)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db
+    db(ctx)
       .select({
         id: column(versions, 'id'),
         note: column(versions, 'version_note'),
@@ -56,9 +57,9 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
       .orderBy(desc(column(versions, 'version_created_at')), desc(column(versions, 'id')))
       .limit(limit)
       .offset(offset) as Promise<{ id: string, note: string | null, authorId: string | null, createdAt: Date }[]>,
-    ctx.db.select({ value: count() }).from(versions).where(where)
+    db(ctx).select({ value: count() }).from(versions).where(where)
   ])
-  const names = await teamMemberNames(ctx.db, rows.map(version => version.authorId))
+  const names = await teamMemberNames(ctx, rows.map(version => version.authorId))
   return {
     items: rows.map(version => ({
       id: version.id,
@@ -82,12 +83,12 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
 export async function getEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { locale?: string } = {}): Promise<EntryVersion> {
   const model = resolveModel(slug)
   can(ctx, model, 'read')
-  return shown(fieldGuardOf(ctx, model), await readVersionIn(ctx.db, model, id, versionId, options.locale))
+  return shown(fieldGuardOf(ctx, model), await readVersionIn(db(ctx), model, id, versionId, options.locale))
 }
 
 /** A version with its text in `locale` (falling back where missing); the default language without one. */
 export async function readVersionIn(db: DbOrTx, model: Model, id: string, versionId: string, requested: string | undefined): Promise<EntryVersion> {
-  const locale = await languageOf(db, requested)
+  const locale = await languageOf({ db }, requested)
   const version = await readVersion(db, model, keyOf(model, id), versionId)
   if (!locale) return version
   const { translations, ...rest } = version
@@ -106,7 +107,7 @@ export async function readVersion(db: DbOrTx, model: Model, key: Key, versionId:
     loadData(db, model.versions, model.fields, rows),
     loadTranslations(db, model.versions, model.fields, rows),
     db.select({ publishedVersionId: column(model.main.table, 'published_version_id') }).from(model.main.table).where(eq(idColumn(model), key)) as Promise<{ publishedVersionId: string | null }[]>,
-    teamMemberNames(db, [version.versionAuthorId as string | null])
+    teamMemberNames({ db }, [version.versionAuthorId as string | null])
   ])
   return {
     id: versionKey,
@@ -131,9 +132,9 @@ export async function compareEntryVersions(ctx: ServiceContext, slug: string, id
   const model = resolveModel(slug)
   can(ctx, model, 'read')
   const [after, before, languages] = await Promise.all([
-    readVersionIn(ctx.db, model, id, versionId, options.locale),
-    options.since ? readVersionIn(ctx.db, model, id, options.since, options.locale) : null,
-    readLanguages(ctx.db)
+    readVersionIn(db(ctx), model, id, versionId, options.locale),
+    options.since ? readVersionIn(db(ctx), model, id, options.since, options.locale) : null,
+    readLanguages(ctx)
   ])
   const guard = fieldGuardOf(ctx, model)
   return diffEntryData(model.fields, withoutHidden(guard, before?.data ?? {}), withoutHidden(guard, after.data), options.locale ?? languages.default)

@@ -1,4 +1,4 @@
-import { forPlugin, bindRequestMember, bindRequestAccount, capabilityActive, forbidden, isAccountsOn, realtimeChannel, readPluginSettings, notFound, pluginActor, resolveAccountSession, unauthorized, accountRolesFor, type ServiceContext } from '@shadestack/core/services'
+import { bindPrincipal, forPlugin, bindRequestMember, bindRequestAccount, capabilityActive, forbidden, isAccountsOn, realtimeChannel, readPluginSettings, notFound, pluginActor, resolveAccountSession, unauthorized, accountRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
 import { jsonOf, jsonOrNothing, sendsJson } from '../input.ts'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isModuleOn, isPluginOn, REALTIME_TOPIC, matchPluginRoute, routeAuthKind, routeAccountAbility, abilityRef, ACCOUNT_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginAccount } from '@shadestack/core/plugins'
@@ -10,7 +10,7 @@ import type * as z from 'zod'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
 import { applyRateLimit, applyWebhook, withDelivery, withIdempotency } from '../middleware/protection.ts'
 import { realtimeStream, wantsRealtimeUpdates } from '../realtime.ts'
-import { baseContext } from '../context.ts'
+import { requestContext } from '../context.ts'
 import type { AppEnv } from '../env.ts'
 import { PROXY_SECRET_HEADER } from '../client-ip.ts'
 
@@ -106,12 +106,12 @@ async function matchedRoute(c: Context<AppEnv>, allowed: readonly PluginAuth[], 
   if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   // Routes are the http capability: while an optional one is off, they are not there (decision 0011).
   const declared = installedPlugins().find(plugin => plugin.name === match.plugin)?.capabilities
-  if (declared?.http?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'http')) {
+  if (declared?.http?.need === 'optional' && !await capabilityActive(c.var.runtime, match.plugin, 'http')) {
     throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   }
   // Account routes are the accounts capability: while an optional one is skipped (off, or accounts' accounts off), they are
   // not there either; a required one needs accounts on before the plugin is switched on (decision 0011).
-  if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(c.var.runtime.db, match.plugin, 'accounts')) {
+  if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(c.var.runtime, match.plugin, 'accounts')) {
     throw notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   }
   return { match, auth, declared }
@@ -140,8 +140,7 @@ async function routeContext(c: Context<AppEnv>, match: RouteMatch, auth: PluginA
   if (auth === 'token') return { ctx: await contextFromToken(c, 'content') }
   if (auth === 'account') return accountContext(c, match, limit, limitName)
   // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0011).
-  const ctx = baseContext(c.var.runtime, 'api')
-  ctx.actor = pluginActor(match.plugin)
+  const ctx = bindPrincipal(requestContext(c, 'api'), pluginActor(match.plugin))
   return { ctx }
 }
 
@@ -159,15 +158,14 @@ async function sessionContext(c: Context<AppEnv>, { plugin, route }: RouteMatch)
 async function accountContext(c: Context<AppEnv>, { plugin, route }: RouteMatch, limit: RouteLimit, limitName: string): Promise<{ ctx: ServiceContext, account: PluginAccount }> {
   const signedIn = await signedInAccount(c)
   // The account is not an actor and holds no permissions (decision 0009): the plugin acts as itself (0011).
-  const ctx = baseContext(c.var.runtime, 'api')
-  ctx.actor = pluginActor(plugin)
+  const ctx = bindPrincipal(requestContext(c, 'api'), pluginActor(plugin))
   // Whom this request's context acts for: `assignAccountRole` gives roles only as this account (decision 0009).
   bindRequestAccount(ctx, signedIn.id, plugin)
   if (limit?.key === 'account') {
     await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { account: signedIn.id }, name: limitName })
   }
   // Their roles now, never from the session: a role taken away counts at once (decision 0009).
-  const account = { ...signedIn, roles: await accountRolesFor(ctx.db, signedIn.id, plugin) }
+  const account = { ...signedIn, roles: await accountRolesFor(ctx, signedIn.id, plugin) }
   requireAccountAbility(account, route)
   return { ctx, account }
 }
@@ -226,7 +224,7 @@ async function runRoute(c: Context<AppEnv>, call: RouteCall): Promise<Response> 
  * no topic. A topic that is not 1 to 200 letters, digits and :._- is the plugin's bug: an error.
  */
 async function realtimeAnswer(c: Context<AppEnv>, { match: { plugin }, request, declared, limitName }: RouteCall, topicOf: NonNullable<PluginRoute['realtime']>): Promise<Response | null> {
-  if (declared?.realtime?.need === 'optional' && !await capabilityActive(c.var.runtime.db, plugin, 'realtime')) return null
+  if (declared?.realtime?.need === 'optional' && !await capabilityActive(c.var.runtime, plugin, 'realtime')) return null
   const topic = topicOf(request)
   if (topic === null || topic === undefined) return null
   if (typeof topic !== 'string' || !REALTIME_TOPIC.test(topic)) throw new Error(`The plugin route ${limitName} gave a realtime topic that is not 1 to 200 letters, digits and :._-`)
@@ -268,7 +266,7 @@ function checkedAnswer(schema: z.ZodType, answer: unknown, route: string): unkno
 export async function signedInAccount(c: Context<AppEnv>): Promise<PluginAccount> {
   const { runtime } = c.var
   if (fromElsewhere(c, await siteRule(c))) throw forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')
-  if (!await isAccountsOn(runtime.db)) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
+  if (!await isAccountsOn(runtime)) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
   const session = await resolveAccountSession(await runtime.accountAuth, c.req.raw.headers)
   forwardAuthHeaders(c, session.headers)
   if (!session.account) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')

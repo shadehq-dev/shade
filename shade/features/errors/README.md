@@ -7,6 +7,9 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the errors module’s actions `errors.read`
+  (also the system’s, for the alert rules) and `errors.manage`, both shared gates: every view of what failed or how the
+  instance is doing checks them (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - **Code:** `shade/features/errors/`, the `errors` module, always on (`shade/exports/modules.ts`; what it
   needs is in its `feature.ts`).
   - `server/errors.sql.ts` — tables `error_log` (one row per fingerprint: source, plugin, scope, `reported` —

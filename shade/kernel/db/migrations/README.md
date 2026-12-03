@@ -54,6 +54,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0040_paths_address_summaries` | `public_paths.live`, `collection`, `slug`, `title`, `noindex`, `entry_published_at`, `entry_updated_at`: each address's summary and whether it is public now, kept by the follow; rows stored before it are offline until the next full follow | The address list read from the index (2 December 2026) |
 | `0041_dashboard_modules_become_cards` | `dashboard_layouts.modules` is `cards` | The dashboard's modules are called cards, in the admin and in core's own names (2 December 2026) |
 | `0042_settings_feature_switches_become_module_switches` | `feature_switches` is `module_switches` (the table behind the module switch; its primary key and foreign key renamed with it) | The feature switch is the module switch, keyed by module name (2 December 2026) |
+| `0043_kernel_row_security_applied` | `row_security_applied`: one row, the hash of what the row-security step last wrote | The step is skipped when it would write the same, so a start takes no table's lock for nothing (decision 0019 point 8.2, 3 December 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

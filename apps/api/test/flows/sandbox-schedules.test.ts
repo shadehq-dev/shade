@@ -36,7 +36,7 @@ describe('an untrusted plugin\'s schedules (decision 0011 point 20)', () => {
     worker = roleRuntime('worker', { redis: memoryRedis(clock), clock })
     const loaded: LoadedPlugins = { plugins: [], routes: new Map(), schedules: [], migrated: {} }
     Object.assign(worker, { db: test.db, plugins: async () => loaded })
-    const [member] = await test.db.insert(tables.teamMembers).values({ email: 'admin@example.test', name: 'Admin', role: 'admin' }).returning()
+    const [member] = await test.owner.insert(tables.teamMembers).values({ email: 'admin@example.test', name: 'Admin', role: 'admin' }).returning()
     adminId = member!.id
   }, 60_000)
   afterAll(async () => {
@@ -50,7 +50,7 @@ describe('an untrusted plugin\'s schedules (decision 0011 point 20)', () => {
   /** An admin's request on the worker's database. */
   const admin = (): ServiceContext => ({ ...baseContext(worker, 'admin'), actor: { id: adminId, role: 'admin', name: 'Admin' } })
   /** The ticker's kv row by key. */
-  const kv = async (key: string) => (await test.db.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'ticker'), eq(tables.pluginKvData.key, key))))[0]
+  const kv = async (key: string) => (await test.owner.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'ticker'), eq(tables.pluginKvData.key, key))))[0]
   /** Moves the clock on, then waits for what its due times started (real calls into workerd) to end. */
   async function advance(ms: number, until: () => Promise<void>) {
     await clock.advance(ms)
@@ -78,7 +78,7 @@ describe('an untrusted plugin\'s schedules (decision 0011 point 20)', () => {
     // 01:00: the report asked for email, which it was not given: refused, and the run failed.
     await advance(15 * 60_000, async () => expect((await kv('refused'))?.value).toBe('FORBIDDEN'))
     await vi.waitFor(async () => {
-      const [logged] = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.plugin, 'ticker'))
+      const [logged] = await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.plugin, 'ticker'))
       expect(logged).toMatchObject({ source: 'job', scope: 'ticker.report' })
     }, { timeout: 10_000 })
     // On its health card as a trusted plugin's failed schedule is.

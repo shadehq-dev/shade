@@ -258,10 +258,10 @@ export type PartErrorHours = (db: DbOrTx, from: Date) => Promise<{ part: string,
 /** Raises the `module-health` alert as the system: one line per module it names (throttled, emailed and switchable like every alert). */
 export type ModuleAlert = (ctx: ServiceContext, finding: { count: number, items: string[] }, now: Date) => Promise<void>
 
-/** One audit entry, written in the transaction (`tx`) of the change it records: a module paused by SHADE. */
+/** One audit entry, written in the transaction (`ctx.db`) of the change it records: a module paused by SHADE. */
 export type AuditWrite = (
-  tx: DbOrTx,
-  ctx: Pick<ServiceContext, 'actor' | 'via'>,
+  ctx: { readonly db: DbOrTx },
+  by: Pick<ServiceContext, 'actor' | 'via'>,
   entry: { action: string, targetType: string, targetId?: string | null, summary: string, meta?: Record<string, unknown> }
 ) => Promise<void>
 

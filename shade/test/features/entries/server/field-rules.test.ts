@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { dataTokenActions, setCustomRoles, type FieldRules } from '../../../../kernel/permissions.ts'
+import { dataTokenActions, type FieldRules } from '../../../../features/entries/shared/permissions.ts'
+import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
   compareEntryVersions,
@@ -33,8 +34,8 @@ describe('field rules of custom roles (decision 0010 point 18)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
-    await test.db.insert(tables.settings).values({
+    await loadEntryProbe(test)
+    await test.owner.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never
     })

@@ -82,9 +82,9 @@ need(sh([
 const started = Math.floor(Date.now() / 1000) - 5
 for (const scale of scales) {
   console.error(`\n[perf] measuring the instance at scale ${scale}`)
-  need(sh('node scripts/load/perf-run.ts 2>&1 | grep "^\\[perf\\]" >&2', { SCALE: String(scale), OUT: '/out', ...(process.env.RUNS ? { RUNS: process.env.RUNS } : {}) }), `The measurements at scale ${scale}`)
+  need(sh('set -o pipefail; node scripts/load/perf-run.ts 2>&1 | grep "^\\[perf\\]\\|Error" >&2', { SCALE: String(scale), OUT: '/out', ...(process.env.RUNS ? { RUNS: process.env.RUNS } : {}) }), `The measurements at scale ${scale}`)
 }
-if (withLoad) need(sh('node scripts/load/perf-load.ts 2>&1 | grep "^\\[perf\\]\\|rror" >&2', { OUT: '/out' }), 'The load run')
+if (withLoad) need(sh('set -o pipefail; node scripts/load/perf-load.ts 2>&1 | grep "^\\[perf\\]\\|rror" >&2', { OUT: '/out' }), 'The load run')
 
 // Results out, the Postgres log in.
 const results = mkdtempSync(join(tmpdir(), 'shade-perf-'))

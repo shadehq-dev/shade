@@ -29,9 +29,9 @@ describe('background data migrations (decision 0004 point 6.1)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.queueOutbox)
-    await test.db.delete(tables.dataMigrationsTable)
-    await createProbeRows(test.db, 25)
+    await test.owner.delete(tables.queueOutbox)
+    await test.owner.delete(tables.dataMigrationsTable)
+    await createProbeRows(test.owner, 25)
   })
   afterEach(() => {
     for (const id of dataMigrationIds()) unregisterDataMigration(id)
@@ -40,9 +40,9 @@ describe('background data migrations (decision 0004 point 6.1)', () => {
   const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Ada' }): ServiceContext =>
     testContext(test.db, { actor })
   const system = () => systemContext(context(null), 'queue.data-migrations.run')
-  const row = async (id = ID) => (await test.db.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, id)))[0]
+  const row = async (id = ID) => (await test.owner.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, id)))[0]
   /** The task's batch jobs not finished yet. */
-  const unfinishedJobs = async () => test.db.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, 'data-migrations.run'), eq(tables.queueOutbox.key, `task:${ID}`), isNull(tables.queueOutbox.finishedAt)))
+  const unfinishedJobs = async () => test.owner.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, 'data-migrations.run'), eq(tables.queueOutbox.key, `task:${ID}`), isNull(tables.queueOutbox.finishedAt)))
   /** Runs the queued batches as the worker does, one try each, until none is left (at most `max` rounds). */
   async function runBatches(max = 20, attempt = 1): Promise<number> {
     let rounds = 0
@@ -174,7 +174,7 @@ describe('background data migrations (decision 0004 point 6.1)', () => {
     expect((await failedJobsOfParts(test.db, since)).get('data-migrations')).toBeUndefined()
     await runBatches()
     expect(await row()).toMatchObject({ state: 'done', processed: 25 })
-    const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'data-migrations.retry'))
+    const audit = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'data-migrations.retry'))
     expect(audit).toMatchObject([{ targetType: 'data-migration', targetId: ID }])
   })
 

@@ -4,6 +4,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { cancelOutboxJob } from '../../../kernel/queue/outbox.ts'
+import { db } from './data.ts'
 
 /**
  * Takes back a job not finished, by its outbox id: the console's `queue --cancel`, for an operator or Shade Desk's queue
@@ -18,9 +19,9 @@ export async function cancelQueuedJob(ctx: ServiceContext, id: string): Promise<
   const key = normalizeUuid(id)
   if (!key) throw refused()
   await inTransaction(ctx, async (tx) => {
-    const job = await cancelOutboxJob(tx.db, key)
+    const job = await cancelOutboxJob(db(tx), key)
     if (!job) throw refused()
-    await recordAudit(tx.db, tx, {
+    await recordAudit(tx, tx, {
       action: 'queue.cancel',
       targetType: 'job',
       targetId: key,

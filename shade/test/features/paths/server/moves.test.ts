@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -74,7 +75,8 @@ const noted = definePlugin({
     addresses: [{
       name: 'noted.notes',
       covers: collection => collection === NOTES,
-      list: async (ctx, languages) => (await ctx.db.select().from(entryProbeNotes)).map(row => ({
+      // The notes are entry-probe's rows: read as their own plugin, as that plugin's address source would.
+      list: async (ctx, languages) => (await scopedDb(ctx.db, { owner: 'plugin:entry-probe', tenant: MAIN_TENANT }).select().from(entryProbeNotes)).map(row => ({
         collection: NOTES, id: row.id, locale: languages.default, slug: `notities/${row.id}`, path: pathOf(languages, languages.default, `notities/${row.id}`), title: row.title, noindex: false, publishedAt: (row.createdAt ?? new Date(0)).toISOString(), updatedAt: (row.updatedAt ?? new Date(0)).toISOString()
       }))
     }]
@@ -88,7 +90,7 @@ describe('moved addresses', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     heard.length = 0
-    await loadEntryProbe(test.db, { plugins: [listener] })
+    await loadEntryProbe(test, { plugins: [listener] })
   })
   afterEach(async () => {
     await test.drop()
@@ -113,7 +115,7 @@ describe('moved addresses', () => {
       await publishEntry(admin(), PAGES, page.id, {})
     }
     // As if neither publish had followed yet: both find the same two pages new.
-    await test.db.delete(tables.publicPaths)
+    await test.owner.delete(tables.publicPaths)
     heard.length = 0
     // Both transactions begin before either reads what is stored.
     let begun = 0
@@ -131,7 +133,7 @@ describe('moved addresses', () => {
     expect(runs.flat().map(move => move.to).sort()).toEqual(['/een', '/twee'])
     await deliver()
     expect(heard.flatMap(told => told.moves)).toHaveLength(2)
-    expect(await test.db.$count(tables.publicPaths)).toBe(2)
+    expect(await test.owner.$count(tables.publicPaths)).toBe(2)
   })
 
   describe('a follow of every address', () => {
@@ -177,7 +179,7 @@ describe('moved addresses', () => {
       expect(await following).toMatchObject([{ id: page.id, from: '/een', to: '/eerste' }])
       await deliver()
       expect(heard.flatMap(told => told.moves)).toHaveLength(1)
-      expect((await test.db.select().from(tables.publicPaths)).map(row => row.path)).toEqual(['/eerste'])
+      expect((await test.owner.select().from(tables.publicPaths)).map(row => row.path)).toEqual(['/eerste'])
     })
 
     it('does not undo a move that was followed after its addresses were read, and ends as a serial run would', async () => {
@@ -208,7 +210,7 @@ describe('moved addresses', () => {
       }
       await deliver()
       expect(heard.flatMap(told => told.moves).map(move => [move.from, move.to])).toEqual([['/een', '/eerste']])
-      expect((await test.db.select().from(tables.publicPaths)).map(row => row.path)).toEqual(['/eerste'])
+      expect((await test.owner.select().from(tables.publicPaths)).map(row => row.path)).toEqual(['/eerste'])
       expect(await followPublicPaths(admin())).toEqual([])
     })
 
@@ -242,7 +244,7 @@ describe('moved addresses', () => {
       }
       await deliver()
       expect(heard.flatMap(told => told.moves).map(move => [move.from, move.to])).toEqual([['/een', '/eerste']])
-      expect((await test.db.select().from(tables.publicPaths)).map(row => row.path)).toEqual(['/eerste'])
+      expect((await test.owner.select().from(tables.publicPaths)).map(row => row.path)).toEqual(['/eerste'])
       expect(await followPublicPaths(admin())).toEqual([])
     })
 
@@ -251,13 +253,13 @@ describe('moved addresses', () => {
         const page = await createEntry(admin(), PAGES, { data: { title: slug, slug } })
         await publishEntry(admin(), PAGES, page.id, {})
       }
-      await test.db.delete(tables.publicPaths)
+      await test.owner.delete(tables.publicPaths)
       heard.length = 0
       const runs = await Promise.all([followPublicPaths(admin()), followPublicPaths(admin())])
       expect(runs.flat().map(move => move.to).sort()).toEqual(['/een', '/twee'])
       await deliver()
       expect(heard.flatMap(told => told.moves)).toHaveLength(2)
-      expect(await test.db.$count(tables.publicPaths)).toBe(2)
+      expect(await test.owner.$count(tables.publicPaths)).toBe(2)
     })
   })
 
@@ -265,9 +267,9 @@ describe('moved addresses', () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Weg', slug: 'weg' } })
     await publishEntry(admin(), PAGES, page.id, {})
     await deliver()
-    expect(await hasPublicAddress(test.db, page.id)).toBe(true)
+    expect(await hasPublicAddress(test, page.id)).toBe(true)
     // As if it was somewhere else before: the follow has the page's address to store (it stores only what changed).
-    await test.db.update(tables.publicPaths).set({ path: '/oud' })
+    await test.owner.update(tables.publicPaths).set({ path: '/oud' })
     // A follow read the addresses (the page still among them) and is held before it stores them; the page is deleted.
     const held = hold()
     const following = followPublicPaths(contextBeforeQuery(admin(), 'insert', tables.publicPaths, held.wait))
@@ -277,7 +279,7 @@ describe('moved addresses', () => {
     held.release()
     await Promise.all([following, deleting])
     await deliver()
-    expect(await hasPublicAddress(test.db, page.id)).toBe(false)
+    expect(await hasPublicAddress(test, page.id)).toBe(false)
   })
 
   it('tells the plugins where published entries moved, and remembers where they are', async () => {
@@ -293,11 +295,11 @@ describe('moved addresses', () => {
 
     await rename(page.id, 'wie-we-zijn')
     expect(heard[1]!.moves).toEqual([{ collection: PAGES, id: page.id, locale: 'nl', title: 'Over ons', from: '/over-ons', to: '/wie-we-zijn' }])
-    expect(await isSitePath(test.db, '/wie-we-zijn')).toBe(true)
-    expect(await isSitePath(test.db, '/over-ons')).toBe(false)
+    expect(await isSitePath(test, '/wie-we-zijn')).toBe(true)
+    expect(await isSitePath(test, '/over-ons')).toBe(false)
 
-    expect(await hasPublicAddress(test.db, page.id)).toBe(true)
-    expect(await hasPublicAddress(test.db, page.id.toUpperCase())).toBe(true)
+    expect(await hasPublicAddress(test, page.id)).toBe(true)
+    expect(await hasPublicAddress(test, page.id.toUpperCase())).toBe(true)
 
     // Offline, it keeps its last path, so republishing it under another slug is a move too.
     await unpublishEntry(admin(), PAGES, page.id)
@@ -308,14 +310,14 @@ describe('moved addresses', () => {
     await unpublishEntry(admin(), PAGES, page.id)
     await deleteEntry(admin(), PAGES, page.id)
     await deliver()
-    expect(await test.db.$count(tables.publicPaths)).toBe(0)
-    expect(await hasPublicAddress(test.db, page.id)).toBe(false)
+    expect(await test.owner.$count(tables.publicPaths)).toBe(0)
+    expect(await hasPublicAddress(test, page.id)).toBe(false)
   })
 
   // Every publish follows every address: rewriting them all took about 1.5 s of a publish's 5 s with 10,000 addresses,
   // and left as many dead rows (performance review, 14 November 2026).
   it('stores only the addresses that changed, leaving the others\' rows as they are', async () => {
-    const rowVersions = async () => new Map((await test.db.execute<{ path: string, xmin: string }>(sql`select path, xmin::text from public_paths`)).map(row => [row.path, row.xmin]))
+    const rowVersions = async () => new Map((await test.owner.execute<{ path: string, xmin: string }>(sql`select path, xmin::text from public_paths`)).map(row => [row.path, row.xmin]))
     const first = await createEntry(admin(), PAGES, { data: { title: 'Een', slug: 'een' } })
     await publishEntry(admin(), PAGES, first.id, {})
     await deliver()
@@ -368,8 +370,8 @@ describe('moved addresses', () => {
       const { moves, fullReads } = await follow(one.id)
       expect(fullReads).toBe(0)
       expect(moves).toEqual([{ collection: POSTS, id: one.id, locale: 'nl', title: 'Een', from: '/posts/een', to: '/posts/eerste' }])
-      expect(await isSitePath(test.db, '/posts/eerste')).toBe(true)
-      expect(await isSitePath(test.db, '/posts/twee')).toBe(true)
+      expect(await isSitePath(test, '/posts/eerste')).toBe(true)
+      expect(await isSitePath(test, '/posts/twee')).toBe(true)
       await settled()
       expect(two.id).toBeTruthy()
     })
@@ -378,7 +380,7 @@ describe('moved addresses', () => {
       const one = await post('Een', 'een')
       await unpublishEntry(admin(), POSTS, one.id)
       expect((await follow(one.id)).moves).toEqual([])
-      expect(await isSitePath(test.db, '/posts/een')).toBe(true)
+      expect(await isSitePath(test, '/posts/een')).toBe(true)
       await republish(one.id, 'later')
       expect((await follow(one.id)).moves).toMatchObject([{ id: one.id, from: '/posts/een', to: '/posts/later' }])
       await settled()
@@ -428,7 +430,7 @@ describe('moved addresses', () => {
 
   // The address index: each address's summary is kept by the follow, and `publicAddresses` reads it in one query.
   describe('the address index', () => {
-    const languages = async () => languagesOf(await readSiteSettings(test.db))
+    const languages = async () => languagesOf(await readSiteSettings(test))
     const listed = async () => publicAddresses(admin(), await languages())
     /** The index answers what the sources answer. */
     const asSources = async () => expect(await listed()).toEqual(await sourceAddresses(admin(), await languages()))
@@ -456,7 +458,7 @@ describe('moved addresses', () => {
       await unpublishEntry(admin(), PAGES, page.id)
       await deliver()
       expect((await listed()).map(address => address.path)).toEqual(['/blijft'])
-      expect(await isSitePath(test.db, '/weg')).toBe(true)
+      expect(await isSitePath(test, '/weg')).toBe(true)
       await asSources()
       // Published again where it was: listed again, still no move.
       heard.length = 0
@@ -487,7 +489,7 @@ describe('moved addresses', () => {
     })
 
     it('lists every public language, and leaves a language out once it is no longer public', async () => {
-      await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
+      await test.owner.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
         .onConflictDoUpdate({ target: tables.settings.id, set: { values: sql`excluded.values` } })
       const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
       await publishEntry(admin(), PAGES, page.id, {})
@@ -498,7 +500,7 @@ describe('moved addresses', () => {
     })
 
     it('holds two plugins\' sources, the earlier one keeping a path both claim, and counts a plugin\'s only while it is on', async () => {
-      await loadEntryProbe(test.db, { plugins: [listener, other] })
+      await loadEntryProbe(test, { plugins: [listener, other] })
       things.length = 0
       things.push(thing('t1', 'dingen/een'), thing('t2', 'gedeeld'))
       const page = await createEntry(admin(), PAGES, { data: { title: 'Gedeeld', slug: 'gedeeld' } })
@@ -511,12 +513,12 @@ describe('moved addresses', () => {
       setPluginSwitch(['entry-probe', 'listener', 'other'], ['entry-probe', 'listener'])
       expect((await listed()).map(address => address.path)).toEqual(['/gedeeld'])
       await followPublicPaths(admin())
-      expect(await test.db.$count(tables.publicPaths, sql`${tables.publicPaths.live}`)).toBe(1)
+      expect(await test.owner.$count(tables.publicPaths, sql`${tables.publicPaths.live}`)).toBe(1)
       await asSources()
     })
 
     it('follows a save of a collection without drafts, which is live at once', async () => {
-      await loadEntryProbe(test.db, { plugins: [listener, noted] })
+      await loadEntryProbe(test, { plugins: [listener, noted] })
       const note = await createEntry(admin(), NOTES, { data: { title: 'Eerste notitie' } })
       await deliver()
       expect((await listed()).map(address => address.title)).toEqual(['Eerste notitie'])
@@ -530,7 +532,7 @@ describe('moved addresses', () => {
     })
 
     it('can lag behind a change no event follows until the next full follow, which the worker runs every quarter of an hour', async () => {
-      await loadEntryProbe(test.db, { plugins: [listener, other] })
+      await loadEntryProbe(test, { plugins: [listener, other] })
       things.length = 0
       things.push(thing('t1', 'dingen/een'))
       await followPublicPaths(admin())
@@ -548,7 +550,7 @@ describe('moved addresses', () => {
   it('says an entry has no public address for anything that is not an id, wildcards included', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(admin(), PAGES, page.id, {})
-    for (const id of ['%', '_', '', `${page.id.slice(0, 8)}%`, 'not-an-id']) expect(await hasPublicAddress(test.db, id)).toBe(false)
+    for (const id of ['%', '_', '', `${page.id.slice(0, 8)}%`, 'not-an-id']) expect(await hasPublicAddress(test, id)).toBe(false)
   })
 
   it('counts a plugin\'s sources only while the plugin is on', async () => {

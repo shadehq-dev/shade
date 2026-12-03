@@ -100,7 +100,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     // The entry-probe fixture's collections hold the content: no other plugin is installed.
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     root = await mkdtemp(path.join(tmpdir(), 'shade-export-'))
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     clock = manualClock(Date.now())
@@ -155,10 +155,10 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     const media = await uploadMedia(as(ann), { filename: 'team photo.png', data: picture })
     await insertAccounts(test.db, [{ email: 'visitor@example.org', name: 'Visitor' }])
     const token = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
-    const [account] = await test.db.select().from(tables.teamCredentials)
-    const [twoFactor] = await test.db.select().from(tables.teamTwoFactors)
+    const [account] = await test.owner.select().from(tables.teamCredentials)
+    const [twoFactor] = await test.owner.select().from(tables.teamTwoFactors)
     // The wording an admin gave one of core's emails (decision 0013 point 23).
-    await test.db.insert(tables.emailTemplates).values({ template: 'team.invite', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Kies je wachtwoord: {link}', updatedAt: new Date('2026-11-10T10:00:00Z') })
+    await test.owner.insert(tables.emailTemplates).values({ template: 'team.invite', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Kies je wachtwoord: {link}', updatedAt: new Date('2026-11-10T10:00:00Z') })
 
     const started = await exportWith(await ticket())
     expect(started.filename).toBe(`admin.example.com-export-${new Date().toISOString().slice(0, 10)}.tar`)
@@ -195,7 +195,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     expect(exported).toMatchObject({ id: post.id, status: 'published', data: { title: 'Contact' }, draft: { data: { title: 'Contact us' } } })
     expect(manifest.files.find(file => file.path === 'collections/entry-probe-posts.ndjson')!.rows).toBe(1)
     // The original as stored (the upload took its metadata out), byte for byte, and its details.
-    const [row] = await test.db.select().from(tables.media)
+    const [row] = await test.owner.select().from(tables.media)
     const stored = (await system().files.get(row!.storageKey))!
     expect(sha256(files.get(`media/files/${media.id}/team photo.png`)!)).toBe(sha256(stored))
     expect(lines(files.get('media/media.ndjson'))).toEqual([expect.objectContaining({ id: media.id, filename: 'team photo.png', type: 'image/png', size: stored.length, alt: { nl: '' } })])
@@ -215,9 +215,9 @@ describe('exporting an instance (decision 0007 point 11)', () => {
 
   it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0013 point 23)', async () => {
     await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
-    await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
-    await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
-    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.instance-exported', language: 'nl', subject: 'Export door {who}', body: '{who}: {size}, {teamMembers} teamleden.' })
+    await test.owner.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
+    await test.owner.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
+    await test.owner.insert(tables.emailTemplates).values({ template: 'alerts.instance-exported', language: 'nl', subject: 'Export door {who}', body: '{who}: {size}, {teamMembers} teamleden.' })
     const started = await exportWith(await ticket())
     for await (const chunk of started.body) void chunk
     expect(sent.find(message => message.to.includes('ann@example.com'))).toMatchObject({ subject: 'Export door Ann', text: expect.stringMatching(/^Ann: \d+\.\d MB, 2 teamleden\.$/) })
@@ -226,7 +226,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
 
   it('refuses until email is set up, so every admin is always told', async () => {
     const value = await ticket()
-    await test.db.delete(tables.providerSettings)
+    await test.owner.delete(tables.providerSettings)
     expect(await takeDataFactors(as(ann), instanceDataProducer)).toEqual({ twoFactor: true, passkey: false, email: false, perDay: TAKE_DATA_PER_DAY })
     const refused = { code: 'CONFLICT', key: 'team.takeData.errors.emailNotSetUp' }
     await expect(ticket()).rejects.toMatchObject(refused)

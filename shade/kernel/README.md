@@ -3,8 +3,8 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
 `kernel/db/migrations/README.md`; this page holds what decision 0003 point 19, decision 0010 (permissions), decision
-0007 points 2, 3, 6 and 13 and decision 0018 points 11 and 13 decide, as built, the numbers of the background work of
-decision 0013 points 10, 12, 13 and 21, and the names SHADE's code and runtime use (decision 0001 point 27).
+0007 points 2, 3, 6, 9 (the database's roles) and 13 and decision 0018 points 11 and 13 decide, as built, the numbers of the background work of
+decision 0013 points 10, 12, 13 and 21, the scoped database handle of decision 0019 point 8.1, and the names SHADE's code and runtime use (decision 0001 point 27).
 
 ## Error messages by key (decision 0003 point 19)
 
@@ -41,35 +41,90 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   database enum `role`) and `Role`, which adds `plugin`, `system` and `program`, roles no team account can have (the
   team's schemas take `TeamRole`); `pluginActor` (`plugin:<name>`), `systemActor` and `programActor`. The ceilings'
   holders are `Holder` in `permissions.ts`: `admin`, `member`, `ai`, `token`, `plugin`, `program`, `system`.
-- **Classes and ceilings (point 4).** `ACTION_CLASSES` and `CORE_ACTION_CLASSES` (`kernel/actions.ts`): every core
-  action with its classes, so a new core action fails to compile until they are decided; the actions of class `admin`
-  are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14). A
-  collection's classes come from its verb (publish and delete are `never-ai`; for a collection whose definition says
-  `aiDeletes`, `decide` lifts it from delete over the AI member's MCP token, and entries' `can()` asks for a context
-  core made for the owning plugin, decision 0010 point 4) and its definition's `classes`; a plugin's from
-  `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load without them. `CEILINGS`
+- **The principal of a context (point 1; decision 0019 point 8.3).** `kernel/context.ts` records who acts when it makes
+  a context: `bindPrincipal(ctx, actor)` once per request (the API's auth middleware, the plugin dispatcher, a socket),
+  `forPlugin`, `asPlugin`, `systemContext`, `rootContext`, `pluginReaderContext`, and `actingAs` for a member's run
+  and a preview link's maker. `principalOf(ctx)` gives it (`{ actor, holders, surfaces }`, frozen), found along the
+  prototypes like `pluginOfContext`, so `withDb` and transactions keep it; a property set on a context made over it is
+  not it, a copy has none (null, as for a context a test or script makes by hand: `principalActorOf` then falls back to
+  `ctx.actor`). `ctx.actor` on a recorded context is the frozen actor and can't be assigned. `openStep(ctx)` makes the
+  context of one request or job step (the API's `requestContext`, a socket message, each queued job's try), and a
+  `stepCache` keeps what is read once there: a plugin's capability state (`features/plugin-manager`) and a member's
+  groups (`memberGroupsOf`). `closeStep` ends it once the request is answered (`closeRequestSteps`) or the try is done,
+  so a context kept past that (a timer, a body still streaming) reads every time. Inside a transaction nothing kept is
+  used or kept; a write that changes it forgets it in its step. A process, an open socket, a schedule run (a
+  transaction) and a context made by hand read every time.
+- **Who declares what (decision 0019 point 1.3).** The kernel keeps the mechanism and names no module's action. Each
+  module declares its own permissions in a browser-safe `shared/permissions.ts` of one of its parts
+  (`defineModulePermissions(module, { namespaces, actions, grants, system, shared, steps, tokenOnly })`,
+  `kernel/module.ts`),
+  in the shape of a plugin's manifest part `permissions`: the team's in `features/team/shared/permissions.ts`, the
+  delivery's (`rebuild.*`, `build.report`) in `features/content-delivery/shared/permissions.ts`, and so on.
+  `shade/exports/permissions.ts` gathers them (`MODULE_PERMISSIONS`, `@shadestack/core/module-permissions`), and
+  `registerModulePermissions` registers them at start before any plugin (`exports/register-modules.ts`; the admin in
+  `plugin-permissions.ts`); `decide`, `registerActions` and `reservedNames` throw until it has
+  (`assertModulesDeclared`), so a start that skips them fails loudly. A module's `shared` gates (`settings.read` and
+  `settings.update`, `content.read`, `private.read`, `errors.read` and `errors.manage`) are the actions any module may
+  check; every other action is checked by its own module or one that needs it (the architecture test). A namespace has one
+  declarer (`declaredNamespaces`), and a plugin may not take one as its name (`reservedNames`). The kernel's own
+  action is `modules.manage` (`KERNEL_ACTIONS`). The architecture test holds the declarations to their modules and
+  namespaces and keeps module action names out of the kernel, a collection's (`collections.…`) too
+  (`scripts/architecture/permissions.ts`).
+- **Actions registered as they come.** A module whose actions follow its data registers them with
+  `registerModuleActions(module, actions, grants)`, each named as its declaration's `registers` pattern says, with its
+  classes, and on its own say a `system` grant and a **lift** (`ActionLift`: one class that does not hold over one token
+  surface). Content registers every collection's this way (`registerCollectionActions`,
+  `features/entries/shared/permissions.ts`); `unregisterActions` forgets them with their lift and system grant. A
+  plugin's `registerActions` refuses a lift, so no plugin lifts a class for itself.
+- **Classes and ceilings (point 4).** `ACTION_CLASSES` (`kernel/actions.ts`) and each declaration's `actions`: every
+  core action with its classes, so a new core action fails to compile until they are decided (`CoreAction` is the
+  union of the declarations' keys); the actions of class `admin`
+  are what a custom role may never hold (point 13), those of class `in-person` what no token holds (point 14).
+  `classesOf` reads only what was registered. A collection's classes are content's: its verb's (publish and delete
+  are `never-ai`) and its definition's `classes`, registered with it; for a collection whose definition says
+  `aiDeletes`, content declares its delete with the lift `{ class: 'never-ai', surface: 'mcp' }`, so `decide` lets the
+  AI member's MCP token hold it, and entries' `can()` asks for a context core made for the owning plugin (decision 0010
+  point 4). A plugin's classes come from `permissions.actions` (`{ '<action>': [<classes>] }`), refused at load
+  without them. `CEILINGS`
   (`kernel/permissions.ts`) is the table of what each holder may never hold; a token is checked as itself and as its
   member's role.
-- **Steps (point 4).** `CORE_STEPS` (`kernel/actions.ts`, `isStep`): `team.sign-in` (never the AI),
-  `team.sign-in.without-provider` (admins), `content.preview.make` (a person signed in, never the AI or a token),
-  `ai.changes.revert` and `media.edit` (never the AI). Not registered actions: no role, token or `uses` grants them.
+- **Steps (point 4).** Each declaration's `steps` (`isStep`, `listSteps`): the team's `team.sign-in` (never the AI)
+  and `team.sign-in.without-provider` (admins), the content's `content.preview.make` (a person signed in, never the AI
+  or a token), the AI's `ai.changes.revert` and the media's `media.edit` (never the AI). Not registered actions: no role, token or `uses` grants them.
 - **One decision (point 7).** `decide(actor, action, target?)` in `kernel/permissions.ts` answers `allowed` or a
-  `Refusal`, checked in order: `switched-off` (`isAvailable`, `kernel/plugins/switch.ts`), `ceiling`, `not-granted`,
-  `condition`. `can`, `assertCan` and `canOnEntry` (the entry as target) wrap it; `assertSignedIn` and `assertInPerson`
-  refuse the system and tokens. Maintenance is the request's check before any service (`allowTeamMember`,
-  `../features/settings/README.md`). The refusal's reason reaches the audit (`refusal.permission`) and the Roles screen's
-  `explainPermission`.
-- **Tokens (point 5).** `TOKEN_PRESETS` (surfaces and own set per kind), `dataTokenActions(grants)` and
-  `isDataTokenCollection` (no collection that is `linkable`, the site's pages, for a data token) in `permissions.ts`.
-- **Conditions (points 2, 8, 18 and 19).** `fieldRulesOf`, `entryLimitOf`, `roleView` and `roleGrants` in
-  `permissions.ts`; the SDK's `conditionsOf(ctx, action)` (`plugin-sdk/server.ts`, experimental) returns the
-  `entries` condition as a filter for a plugin's own tables.
-- **The system (point 16).** `SYSTEM_ACTIONS` (`permissions.ts`: `content.read`, `media.read`, `settings.read`,
-  `settings.update`, `errors.read`, `plugins.read`, `plugins.manage`, `email.send`) and reading every collection, never
-  writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
+  `Refusal`, checked in order: `switched-off`, `ceiling`, `not-granted`, `condition`. `switched-off` asks the
+  action's owner (`ownerOf`, an `ActionOwner`), recorded as it registers: the kernel (never off), the module that
+  declares it or registers it as it comes (off or paused, `moduleState`, `kernel/module-switch.ts`), or the plugin
+  that declares it (off, `isPluginOn`, `kernel/plugins/switch.ts`); content registers a plugin's collections' actions
+  as that plugin's (`ModuleAction.plugin`). `unregisterActions` and `resetPermissions` forget the owners with the
+  actions. An action's name never says its owner: `pluginOf` reads only data sources' names and collection slugs, and
+  a slug from the declaring plugin the content model recorded (`setCollectionOwners`) before any name rule, so a
+  collection's data source and paths are hidden exactly when its actions are refused.
+  `can`, `assertCan` and `canOnEntry` (the entry as target) wrap it; `assertSignedIn` and `assertInPerson` refuse the
+  system and tokens. Maintenance is the request's check before any service (`allowTeamMember`,
+  `../features/settings/README.md`). The refusal's reason reaches the audit (`refusal.permission`) and the Roles
+  screen's `explainPermission`.
+- **Tokens (point 5).** `TOKEN_PRESETS` (surfaces and own set per kind; what only one kind holds, a build token's
+  `build.report`, is the declaring module's `tokenOnly`) in `permissions.ts`; a data token's own set is content's
+  (`dataTokenActions(grants)`, and `isDataTokenCollection`: no collection that is `linkable`, the site's pages).
+- **Conditions (points 2, 8, 18 and 19).** The kernel keeps `Grant` with its condition kinds (`fields`, `entries`,
+  `roles`), `conditionOf(actor, action)` (the grant of the actor's custom role), `entriesConditionOf`,
+  `withinEntryLimit`, `canOnEntry` and `givableRolesOf` (the `roles` condition of `team.roles.give`). What a condition
+  means for an action is its module's: content's `fieldRulesOf`, `entryLimitOf`, `fieldRuleProblem` and
+  `entryLimitProblem` (`features/entries/shared/permissions.ts`), the team's `roleView` and `roleGrants` for the Roles
+  screen (`features/team/shared/roles.ts`); the SDK's `conditionsOf(ctx, action)` (`plugin-sdk/server.ts`,
+  experimental) returns the `entries` condition as a filter for a plugin's own tables.
+- **The system (point 16).** Each declaration's `system` (`systemActions()`: `content.read`, `media.read`,
+  `settings.read`, `settings.update`, `errors.read`, `plugins.read`, `plugins.manage`, `email.send`) and reading every
+  collection, which content registers as `system` with each collection's `read`; never writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
   `system: <name>` (`system: content-delivery.build-hooks.sweep`, `system: retention`); over a plugin's context it is
-  no plugin's (`pluginOfContext` answers null). A new background job adds what it needs to `SYSTEM_ACTIONS` in the
-  same change.
+  no plugin's (`pluginOfContext` answers null). Where there is no context to start from (a process's thread, the
+  rebuild trigger without one), `rootContext(db, name, ports)` builds it with the kernel's logger and tracer, and
+  `pluginReaderContext` makes a plugin's reader context.
+  `scripts/architecture/contexts.ts` enforces that outside the kernel no context or object is given an actor from the
+  kernel's actor makers, an `actor` through a context descriptor, an assignment to `actor`, or a copy of a context (or an object
+  with `db`) carrying any `actor` but `null`, with no exceptions. A new background job adds what it needs to its module's
+  `system` grants in the same change.
 - **MCP's ceiling (point 15).** `isMcpForbidden` (`../features/ai/README.md`) reads `CEILINGS.ai`.
 
 ## Redis behind the ports (decision 0007 points 2, 3 and 6)
@@ -118,16 +173,134 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   `shade/test/kernel/schedules/scheduler.test.ts`, `test/scripts/redis-imports.test.ts` and
   `test/scripts/deploy-template.test.ts`.
 
+## The database's roles (decision 0007 point 9)
+
+- `db/roles.ts`: `DATABASE_ROLES` (`shade` the owner, `shade_app` the running role, `shade_backup` the backup role),
+  `databaseRolesSql` (the roles, the database and the owner's default privileges, as the deployment templates' init
+  scripts, development's `docker-compose.yml` and the flake run them once as the server's superuser) and
+  `defaultPrivilegesSql` (every table, sequence and schema the owner makes later is the running role's to read and
+  write and the backup role's to read: a new migration's or a plugin's needs no grant of its own).
+- `runningRoleProblems` and `assertRunningRole`: the API's start (`apps/api/src/bootstrap/start.ts`) refuses a
+  `DATABASE_URL` role that is a superuser, bypasses row-level security, or owns a table, a schema or the database, and
+  one that is a member of such a role (`pg_has_role(..., 'MEMBER')`: it could act as it); the doctor's `database-role`
+  check reports the same.
+- The running role reads drizzle's migration history and writes none of it: the row-level security step below gives
+  the history tables row-level security with one read policy, `shade_read`.
+- Who holds which address: `DATABASE_URL` every container role; `DATABASE_OWNER_URL` the admin and `all` roles (core's
+  and plugins' migrations, the backup before them; `Runtime.ownerDb`) and the console's `migrate` and `restore`;
+  `DATABASE_BACKUP_URL` the worker and `all` (`pg_dump`, the backup's snapshot; `Runtime.backupDb`). The config empties
+  the other two on a role that may not hold them (`withoutDatabaseRolesOthersHold`, `apps/api/src/instance-secrets.ts`).
+  `OWNER_USERS` in `scripts/architecture/map.ts` lists the files that may use the owner's address; the architecture test
+  holds it, and the list only shrinks.
+- Tests run as `shade_app` too: `db/testing.ts` makes the roles once on the test server, sets the default privileges in
+  each template, and gives `TestDatabase.db` the running role and `TestDatabase.owner` the server's user, for the
+  migrations and DDL a test needs. Tests: `shade/test/kernel/db/roles.test.ts`, `test/scripts/deploy-template.test.ts`,
+  `apps/api/test/console/restore-drill.test.ts`.
+
+## The scoped database handle (decision 0019 point 8.1)
+
+- `data/scoped.ts`: `scopedDb(db, { owner, tenant })` gives a drizzle handle whose every statement runs in a transaction
+  that names its owner and tenant on the connection (`set_config('shade.owner' | 'shade.tenant', …, true)`, local to
+  the transaction). A statement on its own reserves a connection and sends `BEGIN`, the settings, the statement and
+  `COMMIT` together; inside a transaction the settings go once, with `BEGIN`, and again only when another owner's handle
+  runs on it or a savepoint that set them rolls back. The isolation level and access mode go into `BEGIN`; a nested
+  transaction keeps its outer one's (it refuses an isolation level of its own, and a read-only one stays read-only). The
+  owner is `kernel` or a module's name (`plugin:<name>` for a plugin); the tenant is `main`, the only one today, and any
+  other is refused. Drizzle's relational queries (`db.query.<table>`, on a database made with a schema) run through the
+  same session, so they carry the owner too, in a transaction and out of one. `$client` throws, so code that means well cannot reach the pool by mistake; this guards against
+  bugs, not hostile code: `Object.getPrototypeOf` on the handle still reaches the raw database, as anything in the API's
+  process can (decision 0011 point 1). `scopeOf` and `isReadOnlyTransaction` read a handle.
+- `context.ts`: `systemContext` and `rootContext` (and so the queue's, the schedules', the processes' and the console's
+  contexts) carry the kernel's handle; `forPlugin` and `asPlugin` scope theirs to `plugin:<name>`, traced as before;
+  `withDb` keeps the scope of the context it replaces. A principal records its tenant beside its actor. A request's own
+  context (`baseContext` in the API: the admin's routes and the public routes outside the content API) still carries
+  the unscoped handle, which no module uses as it is: every module reaches the database through its `db(ctx)`
+  accessor, scoped to its name, and a statement sent on the unscoped handle itself sees and writes nothing under
+  row-level security.
+  `inReadOnlyTransaction(ctx, work)` runs a whole request in one read-only transaction: the API's content routes use it
+  (`apps/api/src/routes/content.ts`, all but the two that write: `/site`, which logs a new consent configuration, and
+  `/data/:name`, whose plugin sources may), so `BEGIN`, the settings and the first statement leave together and the
+  settings are sent once per request. Its `COMMIT` is not waited for, unless a statement in it failed: a handler that
+  caught a database error then answers with an error, since the commit answers `ROLLBACK`. Such a request holds one
+  pool connection from its first statement to the end of its handler, so a handler that waits on something slow (an
+  outside call, a lock) keeps that connection from others.
+- `data/module-data.ts`: `moduleData(name).db(ctx)` is a module's handle, scoped to its name. Each part that reaches
+  the database has its accessor in `server/data.ts` (`export const { db } = moduleData('<its module>')`), and its front
+  door's functions take the caller's context (`DataContext`, `{ db }` at least), never a handle: callers pass `ctx`, or
+  `withDb(ctx, tx)` (or `{ db: tx }` where there is no context) inside a transaction. The plugin SDK keeps its
+  handle-first signatures and wraps the handle into a context (`plugin-sdk/handle-first.ts`).
+- A callback one part registers for another to call with that part's handle runs as its registrant, never as the
+  caller: a module wraps it in its accessor's `own(callback)` (`export const { db, own } = moduleData('<its module>')`),
+  the kernel in `kernelData.own`, and the part that takes a plugin's callback wraps it in `pluginCallback(plugin,
+  callback)` (or scopes the handle with `pluginDb(db, plugin)`, `kernel/context.ts`), so it runs as `plugin:<name>`.
+- Nothing outside the kernel reaches the pool or the settings: `scripts/architecture/scoped.ts` refuses the driver,
+  `kernel/db/client.ts`, `createDb` and `.$client` outside the files `RAW_CLIENT_USERS` (`scripts/architecture/map.ts`)
+  lists (the API's start and probes, the console, the process thread; the list only shrinks), a role named in any
+  string or template, and `sql.raw` given anything but a literal; `shade.owner` and `shade.tenant` are named nowhere but
+  `data/scoped.ts`, the kernel included (`scripts/architecture/README.md` has the rule and its known gaps). Tests are
+  exempt.
+- Tests: `shade/test/kernel/data/scoped.test.ts` (the settings on the connection, rollbacks and savepoints, the
+  isolation level and access mode, refusals, no connection left idle in a transaction after a failed, cancelled or
+  killed statement), `shade/test/kernel/context.test.ts`, `shade/test/features/settings/server/settings.test.ts` and
+  the rule's canaries in `test/scripts/architecture/architecture.test.ts`.
+
+## Row-level security (decision 0019 points 8.2 and 12)
+
+- Every table has row-level security and policies that pass a statement only when the scoped handle runs it as the
+  table's owner in the one tenant: `current_setting('shade.owner', true)` one of the owners allowed and
+  `current_setting('shade.tenant', true) = 'main'`, in one sub-select per policy so Postgres evaluates it once per
+  statement (`scopeCheckSql`, `data/scoped.ts`). A statement run without the handle, or for another tenant, sees no
+  rows and writes none; deny by default.
+- Owners: a table's owner is the module whose part lists it in its `feature.ts` (`tables`), `kernel` for the kernel's
+  own and `plugin:<name>` for a plugin's (`db.tables`, `db.collectionTables`). A part opens one of its tables to another
+  owner only by declaring it (`policies: [{ table, to, verbs, why }]`, `feature.ts`), and leaves one open to every owner
+  for reading only with `unguarded: [{ table, why }]` (its writes stay its own), which only the search index does (its policy made search more than four times
+  slower; the search service checks owner and tenant itself), held by `UNGUARDED_TABLES` in
+  `scripts/architecture/map.ts`, a list that only shrinks. The kernel opens a plugin's tables to `plugins` (select and
+  delete: the uninstall's backup, the export, the clean-up), its collection tables to `content`, an account scope or
+  profile table, or one whose rows go with an organisation (counted before one is deleted), to `accounts`, and the
+  tables its `keptVersions` names to `content` for select; `contacts` goes to each plugin whose tables refer to it, for
+  select (`plugins/row-tables.ts`).
+- Narrow views (`upgrades/narrow-views.ts`): the SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read
+  `accounts_for_plugins` (`id`, `email`) and `organisation_members_for_plugins` (`organisation_id`, `account_id`)
+  instead of the tables. The row-security step makes them anew as the owner, who owns the tables and so sees their rows
+  past the policies, with `security_barrier`, filtered on the statement's owner being a plugin whose tables refer to
+  accounts or organisations (`pluginViewReaders`); every other owner gets no rows, and every privilege but select is
+  taken back so only the owner writes through them. Plugins get no policy on `accounts` or `organisation_members`. A
+  column grant can't do this: every owner runs as the one running role. A third, `entry_trash_for_plugins`
+  (`collection`, `entry_id`), shows the trash to a plugin with collections, for the SDK's `notInTrash` in its read of its
+  own collection's tables. The doctor's `row-security` check reports a
+  missing view, one without its barrier, one showing another column or one another role may write
+  (`narrowViewProblems`).
+- `upgrades/row-security.ts`: `applyRowSecurity(owner, tables, viewReaders)` runs as the owner in one transaction after core's and
+  plugins' migrations (the admin's start with `MIGRATE_ON_START`, the console's `migrate`, installing or updating a
+  plugin): it switches row-level security on for every table of the schema, drops SHADE's policies and writes them again
+  from the declarations, so it is idempotent and never in the migration history. A table no declaration names keeps
+  row-level security and no policy: shut to the running role. `exports/row-security.ts` gathers core's tables from every
+  part's `feature.ts` (`coreRowTables`), and `registeredCoreTables` holds them for the loader.
+- `assertRowSecurity`: every container's start (`apps/api/src/bootstrap/start.ts`) refuses a guarded table without
+  row-level security, naming it; the doctor's `row-security` check reports the same (`rowSecurityProblems`).
+- It guards against a bug in a module, not hostile code: anything in the API's process, a trusted plugin included, could
+  set another owner itself (decision 0011 point 1). The backup role bypasses it, since `pg_dump` must read every row;
+  foreign keys' cascades run as the table's owner role, so erasing an account still removes a plugin's rows that point
+  at it.
+- Tests: `shade/test/kernel/upgrades/row-security.test.ts` (the row-level decision table against the committed
+  `row-security.snapshot.json`: a change that moves it changes who may touch which table; an unscoped statement and
+  another tenant; openings per verb; cascades; declarations that contradict themselves) and
+  `shade/test/kernel/data/kernel-owner.test.ts`.
+
 ## The console's doctor (decision 0007 point 13)
 
 - `node console/doctor.mjs [--json]` (`apps/api/src/console/doctor.ts`), run in each container whose environment is to
-  be checked. It reads only (selects, a ping). Five checks, each `ok`, `warning` or `failed` with its reason: `env` (the
+  be checked. It reads only (selects, a ping). Its checks, each `ok`, `warning` or `failed` with its reason, include
+  `database-role` (the running role, refused as the start refuses it: decision 0007 point 9), `env` (the
   API's own start check, `readConfig` in `config.ts`, which `loadConfig` also uses), `url-passwords` (the password in
   every `*_URL` the API reads is URL-safe or percent-encoded; it names the variable, never the value), `redis` (a ping
   within 3 seconds), `sealed-values` (up to 20 rows of each store sealed with the vault, opened with `APP_SECRET` and
   then with `APP_SECRET_PREVIOUS`, counted as opened of tried; the database's reach is part of it; two-factor secrets
   and plugins' own tables are not tried) and `backup-key` (`SHADE_BACKUP_KEY` usable when backups are on, a failure
-  without it, a warning while backups are off). A missing `APP_SECRET_PREVIOUS` is fine. Exit code 1 when a check
+  without it, a warning while backups are off) and `row-security` (a table of the schema with row-level security
+  off, as the start refuses it). A missing `APP_SECRET_PREVIOUS` is fine. Exit code 1 when a check
   failed, else 0; `--json` prints `{ ok, checks: [{ name, status, message }] }`. Every message passes a filter that
   hides the secret variables' values and the URLs' passwords.
 - Tests: `apps/api/test/console/doctor.test.ts`, `doctor.database.test.ts` and `doctor.sealed.test.ts`.
@@ -396,7 +569,7 @@ of their names, so they are not confused with the worker container role or worke
 
 - `shade/test/kernel/permissions.test.ts` — the classes, ceilings, steps, presets, conditions and the system role;
   `shade/test/contract/service-access.test.ts` (`service-principals.ts`) — every service against every principal and
-  token kind; `shade/test/kernel/context.test.ts` — `systemContext`.
+  token kind; `shade/test/kernel/context.test.ts` — `systemContext` and `rootContext`.
 - `apps/api/test/http/middleware/request-log.test.ts` — request ids, `traceparent`, nothing personal in any span or log
   record; `shade/test/kernel/scrub.test.ts`; `shade/test/kernel/metrics.test.ts`; `apps/api/test/metrics/server.test.ts`;
   `apps/api/test/config.test.ts`; `apps/api/test/error-reporting/sentry.test.ts`.

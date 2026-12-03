@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { forPlugin, pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { setCustomRoles } from '../../../../kernel/permissions.ts'
+import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { POSTS, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -26,7 +26,7 @@ describe('core previews (C14)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
   })
   afterEach(async () => {
     await test.drop()
@@ -80,7 +80,7 @@ describe('core previews (C14)', () => {
     const pluginToken = createPreviewTokens(SECRET).sign({ plugin: 'website', subject: post.id, versionId: post.meta.latestVersionId! }).token
     await expect(readContentPreview(reader(), { token: pluginToken })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     // Eva switched off: her links open nothing.
-    await test.db.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, evaId))
+    await test.owner.update(tables.teamMembers).set({ active: false }).where(eq(tables.teamMembers.id, evaId))
     await expect(readContentPreview(reader(), { token })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
@@ -114,7 +114,7 @@ describe('core previews (C14)', () => {
     await saveEntry(eva, POSTS, coming.id, { data: { title: 'Coming later', slug: 'coming', date: '2026-12-01' }, baseVersionId: draft })
     const asked: { subject: string, actor: string | undefined, plugin: string | null }[] = []
     let gone = false
-    await loadEntryProbe(test.db, {
+    await loadEntryProbe(test, {
       extend: {
         previewSets: async (ctx, subject) => {
           asked.push({ subject, actor: ctx.actor?.id, plugin: pluginOfContext(ctx) })
@@ -154,7 +154,7 @@ describe('core previews (C14)', () => {
 
   it('lets a set\'s share be revoked by its maker, or through its plugin\'s context, never by another plugin or member (E4 point 4)', async () => {
     const post = await createEntry(eva, POSTS, { data: { title: 'In a set', slug: 'in-set', date: '2026-12-01' } })
-    await loadEntryProbe(test.db, { extend: { previewSets: async () => ({ name: 'Set', items: [{ collection: POSTS, id: post.id, action: 'publish', versionId: null }] }) } })
+    await loadEntryProbe(test, { extend: { previewSets: async () => ({ name: 'Set', items: [{ collection: POSTS, id: post.id, action: 'publish', versionId: null }] }) } })
     const share = async () => (await createSetPreview(forPlugin(eva, 'entry-probe'), { subject: 'set', shareHours: 1 })).share!
     const ben = await createTeamMember(system(), { email: 'ben@example.test', name: 'Ben', role: 'editor', password: 'a-long-enough-password' })
     const asBen = context({ id: ben.id, role: 'editor', name: 'Ben' })
@@ -193,7 +193,7 @@ describe('core previews (C14)', () => {
   })
 
   it('needs a frontend with a preview route, a collection with a public API and a saved version', async () => {
-    await test.db.update(tables.frontends).set({ previewPath: null })
+    await test.owner.update(tables.frontends).set({ previewPath: null })
     const post = await createEntry(eva, POSTS, { data: { title: 'Nowhere to show', slug: 'nowhere', date: '2026-12-01' } })
     await expect(createEntryPreview(eva, POSTS, post.id, {})).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(createFrontend(system(), { name: 'Bad', address: 'https://bad.example.org', previewPath: 'preview?x=1' })).rejects.toMatchObject({ code: 'VALIDATION' })

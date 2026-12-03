@@ -38,7 +38,7 @@ export async function signUpAccount(send: Send, db: TestDatabase['db'], email: s
   const api = { request: send }
   const up = await postJson(api, '/api/v1/account/sign-up', { name, email, password: TEST_PASSWORD }, headers)
   expect(up.ok).toBe(true)
-  await db.update(tables.accountLogins).set({ emailVerified: true }).where(eq(tables.accountLogins.email, email))
+  await tables.asOwner(db, 'accounts').update(tables.accountLogins).set({ emailVerified: true }).where(eq(tables.accountLogins.email, email))
   const response = await postJson(api, '/api/v1/account/sign-in', { email, password: TEST_PASSWORD }, headers)
   expect(response.ok).toBe(true)
   return { response, cookie: cookieOf(response) }

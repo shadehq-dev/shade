@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, asPlugin, inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { claimDelivery, deliveryPage, giveUpDelivery, settleDelivery, settleTry, shownStatus } from '../../../kernel/deliveries.ts'
 import { assertUnchangedSince, conflict, notFound, parseInput, refusedAction, validation } from '../../../kernel/errors.ts'
@@ -22,6 +22,8 @@ import { generateWebhookSecret, webhookHeaders } from './signing.ts'
 import { webhookDeliveries, webhookEndpoints } from './webhooks.sql.ts'
 // What the delivery log keeps about people, and for how long (privacy and retention, decision 0017).
 import './kept-data.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Outgoing signed webhooks (decision 0013 point 16): plugins send events, admins choose where
@@ -122,7 +124,7 @@ async function endpointsOf(db: DbOrTx, ids?: readonly string[]): Promise<Webhook
 /** Every address, oldest first, with how its last delivery went. Permission `plugins.manage`. */
 export async function listWebhookEndpoints(ctx: ServiceContext): Promise<WebhookEndpoint[]> {
   assertCan(ctx.actor, 'plugins.manage')
-  return endpointsOf(ctx.db)
+  return endpointsOf(db(ctx))
 }
 
 /** An address by id; NOT_FOUND when there is none. */
@@ -143,7 +145,8 @@ export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<
   const parsed = checkedInput(parseInput(WebhookEndpointInput, input))
   if (!ctx.vault) throw new Error('Webhooks need the vault (APP_SECRET) to keep their secrets')
   const secret = generateWebhookSecret()
-  const id = await ctx.db.transaction(async (tx) => {
+  const id = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.insert(webhookEndpoints).values({
       url: parsed.url,
       events: parsed.events,
@@ -153,10 +156,10 @@ export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<
       secretSealed: ctx.vault!.seal(secret),
       createdBy: ctx.actor?.id ?? null
     }).returning({ id: webhookEndpoints.id })
-    await recordAudit(tx, ctx, { action: 'webhooks.create', targetType: 'webhook', targetId: row!.id, summary: `Added a webhook address for ${parsed.events.length} event${parsed.events.length === 1 ? '' : 's'}`, meta: { host: new URL(parsed.url).host, events: parsed.events } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'webhooks.create', targetType: 'webhook', targetId: row!.id, summary: `Added a webhook address for ${parsed.events.length} event${parsed.events.length === 1 ? '' : 's'}`, meta: { host: new URL(parsed.url).host, events: parsed.events } })
     return row!.id
   })
-  return { endpoint: (await endpointsOf(ctx.db, [id]))[0]!, secret }
+  return { endpoint: (await endpointsOf(db(ctx), [id]))[0]!, secret }
 }
 
 /**
@@ -167,28 +170,30 @@ export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<
  */
 export async function updateWebhookEndpoint(ctx: ServiceContext, id: string, input: z.input<typeof UpdateWebhookEndpointInput>): Promise<WebhookEndpoint> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { id: known } = await endpointRow(ctx.db, id)
+  const { id: known } = await endpointRow(db(ctx), id)
   const given = parseInput(UpdateWebhookEndpointInput, input)
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // Locked, and read again: it may have been changed or removed since.
     const [row] = await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, known)).for('update')
     if (!row) throw notFound({ key: 'webhooks.errors.addressNotFound' }, 'Webhook address not found')
     const parsed = checkedInput(given, row.events)
     assertUnchangedSince(parsed.baseUpdatedAt, row.updatedAt)
     await tx.update(webhookEndpoints).set({ url: parsed.url, events: parsed.events, description: parsed.description || null, enabled: parsed.enabled ?? row.enabled, sendDrafts: parsed.sendDrafts ?? false, updatedAt: new Date() }).where(eq(webhookEndpoints.id, row.id))
-    await recordAudit(tx, ctx, { action: 'webhooks.update', targetType: 'webhook', targetId: row.id, summary: 'Changed a webhook address', meta: { host: new URL(parsed.url).host, events: parsed.events, enabled: parsed.enabled ?? row.enabled } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'webhooks.update', targetType: 'webhook', targetId: row.id, summary: 'Changed a webhook address', meta: { host: new URL(parsed.url).host, events: parsed.events, enabled: parsed.enabled ?? row.enabled } })
     return row
   })
-  return (await endpointsOf(ctx.db, [row.id]))[0]!
+  return (await endpointsOf(db(ctx), [row.id]))[0]!
 }
 
 /** Removes an address and its log. Permission `plugins.manage`. Audited (`webhooks.delete`). */
 export async function deleteWebhookEndpoint(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
-  const row = await endpointRow(ctx.db, id)
-  await ctx.db.transaction(async (tx) => {
+  const row = await endpointRow(db(ctx), id)
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await tx.delete(webhookEndpoints).where(eq(webhookEndpoints.id, row.id))
-    await recordAudit(tx, ctx, { action: 'webhooks.delete', targetType: 'webhook', targetId: row.id, summary: 'Removed a webhook address and its delivery log', meta: { host: new URL(row.url).host } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'webhooks.delete', targetType: 'webhook', targetId: row.id, summary: 'Removed a webhook address and its delivery log', meta: { host: new URL(row.url).host } })
   })
 }
 
@@ -209,8 +214,8 @@ const toDelivery = (row: typeof webhookDeliveries.$inferSelect): WebhookDelivery
 /** An address's delivery log, newest first, 50 a page. Permission `plugins.manage`. */
 export async function listWebhookDeliveries(ctx: ServiceContext, endpointId: string, page = 1): Promise<WebhookDeliveryPage> {
   assertCan(ctx.actor, 'plugins.manage')
-  const row = await endpointRow(ctx.db, endpointId)
-  const { rows, total } = await deliveryPage(ctx.db, webhookDeliveries, ctx.db.select().from(webhookDeliveries).$dynamic(), eq(webhookDeliveries.endpointId, row.id), page, PAGE_SIZE)
+  const row = await endpointRow(db(ctx), endpointId)
+  const { rows, total } = await deliveryPage(db(ctx), webhookDeliveries, db(ctx).select().from(webhookDeliveries).$dynamic(), eq(webhookDeliveries.endpointId, row.id), page, PAGE_SIZE)
   return { items: rows.map(toDelivery), total }
 }
 
@@ -220,16 +225,17 @@ export async function listWebhookDeliveries(ctx: ServiceContext, endpointId: str
  */
 export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: string, deliveryId: string): Promise<WebhookDelivery> {
   assertCan(ctx.actor, 'plugins.manage')
-  const endpoint = await endpointRow(ctx.db, endpointId)
+  const endpoint = await endpointRow(db(ctx), endpointId)
   const key = normalizeUuid(deliveryId)
-  const [delivery] = key ? await ctx.db.select().from(webhookDeliveries).where(and(eq(webhookDeliveries.id, key), eq(webhookDeliveries.endpointId, endpoint.id))) : []
+  const [delivery] = key ? await db(ctx).select().from(webhookDeliveries).where(and(eq(webhookDeliveries.id, key), eq(webhookDeliveries.endpointId, endpoint.id))) : []
   if (!delivery) throw notFound({ key: 'webhooks.errors.deliveryNotFound' }, 'Delivery not found')
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [queued] = await tx.update(webhookDeliveries).set({ status: 'queued', attempts: 0, error: null, responseStatus: null, at: new Date() })
       .where(and(eq(webhookDeliveries.id, delivery.id), eq(webhookDeliveries.status, 'failed'))).returning()
     if (!queued) throw conflict(delivery.status === 'delivered' ? 'This event was delivered already' : 'This event is still being sent')
     await enqueue(tx, webhookQueue, { deliveryId: queued.id })
-    await recordAudit(tx, ctx, { action: 'webhooks.resend', targetType: 'webhook', targetId: endpoint.id, summary: `Sent the event ${queued.event} to a webhook address again`, meta: { delivery: queued.id, event: queued.event } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'webhooks.resend', targetType: 'webhook', targetId: endpoint.id, summary: `Sent the event ${queued.event} to a webhook address again`, meta: { delivery: queued.id, event: queued.event } })
     return queued
   })
   announceJobs(ctx)
@@ -261,10 +267,11 @@ subscribeAll('webhooks.send', declaration => !!declaration.external, async (ctx,
   const declaration = eventDeclaration(event.name)
   if (!declaration || !sendable(declaration)) return
   if (declaration.plugin && !await maySend(asPlugin(ctx, declaration.source))) return
-  const endpoints = await ctx.db.select({ id: webhookEndpoints.id }).from(webhookEndpoints)
+  const endpoints = await db(ctx).select({ id: webhookEndpoints.id }).from(webhookEndpoints)
     .where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${event.name}`, declaration.externalOptIn ? eq(webhookEndpoints.sendDrafts, true) : undefined))
   if (!endpoints.length) return
-  await inTransaction(ctx, async ({ db: tx }) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     for (const endpoint of endpoints) {
       const [delivery] = await tx.insert(webhookDeliveries)
         .values({ id: randomUUID(), endpointId: endpoint.id, plugin: declaration.source, event: event.name, payload: (event.data ?? null) as object, status: 'queued', eventId: event.id })
@@ -278,7 +285,7 @@ subscribeAll('webhooks.send', declaration => !!declaration.external, async (ctx,
   feature: 'webhooks',
   view: 'external',
   // Only when an address that is on takes it: an event no address takes writes no delivery.
-  wants: async (db, name) => (await db.select({ id: webhookEndpoints.id }).from(webhookEndpoints).where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${name}`)).limit(1)).length > 0
+  wants: own(async (db, name) => (await db.select({ id: webhookEndpoints.id }).from(webhookEndpoints).where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${name}`)).limit(1)).length > 0)
 })
 
 /** Where a failed delivery is recorded: its plugin's, or the webhooks' own for a core feature's event. */
@@ -289,7 +296,7 @@ const messageOf = (row: typeof webhookDeliveries.$inferSelect) => JSON.stringify
 
 /** Records how a try went (`settleTry`), and a delivery that failed on its last try in the error log. */
 async function recordTry(ctx: ServiceContext, row: typeof webhookDeliveries.$inferSelect, result: { ok: boolean, status: number | null, error: string | null }, last: boolean): Promise<void> {
-  if (await settleTry(ctx.db, webhookDeliveries, row, result, last) === 'failed') {
+  if (await settleTry(db(ctx), webhookDeliveries, row, result, last) === 'failed') {
     await recordError(ctx, { ...sourceOf(row.plugin), scope: 'webhooks.deliver', error: new Error(`The webhook event ${row.event} did not get through: ${result.error ?? 'no answer'}`) }).catch(() => null)
   }
 }
@@ -306,9 +313,9 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
   backoffMs: WEBHOOK_BACKOFF_MS,
   timeoutMs: 15_000,
   handle: async (ctx, { deliveryId }, { last }) => {
-    const row = await claimDelivery(ctx.db, webhookDeliveries, deliveryId, ['queued'])
+    const row = await claimDelivery(db(ctx), webhookDeliveries, deliveryId, ['queued'])
     if (!row) return
-    const [endpoint] = await ctx.db.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, row.endpointId))
+    const [endpoint] = await db(ctx).select().from(webhookEndpoints).where(eq(webhookEndpoints.id, row.endpointId))
     if (!endpoint) return
     if (!endpoint.enabled) {
       await recordTry(ctx, row, { ok: false, status: null, error: 'The address is switched off' }, true)
@@ -320,7 +327,7 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
     if (result.open) {
       // The host's breaker is open (decision 0018 point 13.8): nothing was sent, so the delivery waits as it was, its try not
       // counted, and the queue puts the job back until the breaker's time.
-      await settleDelivery(ctx.db, webhookDeliveries, eq(webhookDeliveries.id, row.id), { status: 'queued', attempts: row.attempts - 1 }, { attempts: row.attempts })
+      await settleDelivery(db(ctx), webhookDeliveries, eq(webhookDeliveries.id, row.id), { status: 'queued', attempts: row.attempts - 1 }, { attempts: row.attempts })
       throw result.open
     }
     await recordTry(ctx, row, result, last)
@@ -328,13 +335,13 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
   },
   // Past its tries without a last word of its own (it stopped part way): failed, so it can be sent again.
   giveUp: async (ctx, { deliveryId }, error) => {
-    const row = await giveUpDelivery(ctx.db, webhookDeliveries, deliveryId, error)
+    const row = await giveUpDelivery(db(ctx), webhookDeliveries, deliveryId, error)
     if (row) await recordError(ctx, { ...sourceOf(row.plugin), scope: 'webhooks.deliver', error }).catch(() => null)
   }
 })
 
 /** How many of a plugin's events did not get through after all their tries, waiting to be sent again (its health). */
-export async function failedWebhooksOf(db: DbOrTx, plugin: string): Promise<number> {
-  const [row] = await db.select({ value: count() }).from(webhookDeliveries).where(and(eq(webhookDeliveries.plugin, plugin), eq(webhookDeliveries.status, 'failed')))
+export async function failedWebhooksOf(ctx: DataContext, plugin: string): Promise<number> {
+  const [row] = await db(ctx).select({ value: count() }).from(webhookDeliveries).where(and(eq(webhookDeliveries.plugin, plugin), eq(webhookDeliveries.status, 'failed')))
   return row?.value ?? 0
 }

@@ -3,7 +3,7 @@ import { Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { WebSocketServer, type RawData, type WebSocket } from 'ws'
 import type { Hono } from 'hono'
-import { bindRequestAccount, capabilityActive, forPlugin, isShadeError, isAccountsOn, log, metrics, pluginActor, resolveAccountSession, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, accountRolesFor, type SocketConnection } from '@shadestack/core/services'
+import { bindPrincipal, bindRequestAccount, closeStep, openStep, capabilityActive, forPlugin, isShadeError, isAccountsOn, log, metrics, pluginActor, resolveAccountSession, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, accountRolesFor, type SocketConnection } from '@shadestack/core/services'
 import { installedPlugins, isModuleOn, isPluginOn, type PluginAccount } from '@shadestack/core/plugins'
 import type { Runtime } from '../bootstrap/runtime.ts'
 import { baseContext } from './context.ts'
@@ -203,13 +203,13 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
       if (closedWith !== null) return
       const declared = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities
       if (!isPluginOn(plugin) || !isModuleOn('realtime')) return end(SOCKET_CLOSE.off)
-      if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'realtime')) return end(SOCKET_CLOSE.off)
+      if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime, plugin, 'realtime')) return end(SOCKET_CLOSE.off)
       if (!account) return
-      if (declared?.accounts?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'accounts')) return end(SOCKET_CLOSE.off)
-      if (!await isAccountsOn(runtime.db)) return end(SOCKET_CLOSE.notAllowed)
+      if (declared?.accounts?.need === 'optional' && !await capabilityActive(runtime, plugin, 'accounts')) return end(SOCKET_CLOSE.off)
+      if (!await isAccountsOn(runtime)) return end(SOCKET_CLOSE.notAllowed)
       const session = await resolveAccountSession(await runtime.accountAuth, admission.headers)
       if (session.account?.id !== account.id) return end(SOCKET_CLOSE.notAllowed)
-      account = { ...account, roles: await accountRolesFor(runtime.db, account.id, plugin) }
+      account = { ...account, roles: await accountRolesFor(runtime, account.id, plugin) }
       try {
         requireAccountAbility(account, definition)
       } catch {
@@ -231,8 +231,8 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
       const parsed = schema.safeParse(envelope.data)
       if (!parsed.success) return end(SOCKET_CLOSE.invalid)
       // As for a route call: the plugin's own actor on this request's context, with the visitor as `message.account`.
-      const ctx = baseContext(runtime, 'api')
-      ctx.actor = pluginActor(plugin)
+      // A step of its own per message, closed once it is handled (decision 0019 point 8.3).
+      const ctx = bindPrincipal(openStep(baseContext(runtime, 'api')), pluginActor(plugin))
       if (account) bindRequestAccount(ctx, account.id, plugin)
       try {
         await definition.message(forPlugin(ctx, plugin), { type: envelope.type, data: parsed.data, params, ...(account ? { account } : {}) }, connection)
@@ -240,6 +240,8 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
         if (isShadeError(error)) return connection.send('error', { code: error.code, message: error.message })
         void runtime.reportError({ source: 'api', plugin, scope: 'socket', error })
         end(SOCKET_CLOSE.failed)
+      } finally {
+        closeStep(ctx)
       }
     }
 

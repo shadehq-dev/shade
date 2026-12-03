@@ -8,6 +8,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { IssueCodeInput, LinkInput, LinkView, RedeemLinkInput } from '../shared/codes.ts'
 import { issueToken, peekToken, redeemToken } from './codes.ts'
+import { db } from './data.ts'
 
 /*
  * Signed links (decision 0002 point 21.8), served by SHADE for every owner. The owner of a purpose (a plugin's manifest
@@ -63,7 +64,7 @@ export function registerLinkLanding(name: string, landing: LinkLanding): void {
 export async function linkUrl(ctx: ServiceContext, link: { owner: string, purpose: string, token: string }): Promise<string | null> {
   let page: string | null = null
   for (const landing of landings.values()) {
-    page = await landing(ctx.db)
+    page = await landing(db(ctx))
     if (page) break
   }
   if (!page) {
@@ -92,7 +93,7 @@ export async function issueLink(ctx: ServiceContext, input: IssueCodeInput, now 
 
 /** The answer for a link that does not work, the same for every reason, in the site's language. */
 export async function invalidView(ctx: ServiceContext): Promise<LinkView> {
-  const language = (await readSiteSettings(ctx.db)).languages.default
+  const language = (await readSiteSettings(ctx)).languages.default
   const words = messagesFrom(coreCatalogue(), language, language, 'SHADE')
   return { status: 'invalid', language: words.language, title: words.t('invalidLink.title'), text: [words.t('invalidLink.text')] }
 }

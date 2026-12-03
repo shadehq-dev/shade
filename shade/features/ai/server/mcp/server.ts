@@ -105,7 +105,7 @@ async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, ar
   } catch (error) {
     if (isShadeError(error)) {
       const refused = refusedAction(error)
-      if (refused && ctx?.actor) void recordPermissionRefusal(ctx.db, { kind: 'permission', actor: ctx.actor, action: refused, reason: refusedReason(error), via: ctx.via })
+      if (refused && ctx?.actor) void recordPermissionRefusal(ctx, { kind: 'permission', actor: ctx.actor, action: refused, reason: refusedReason(error), via: ctx.via })
       return { isError: true, content: [{ type: 'text', text: errorText(error) }] }
     }
     // No stack traces or internals to the model.

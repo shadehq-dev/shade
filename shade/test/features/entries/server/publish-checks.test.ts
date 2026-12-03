@@ -72,7 +72,7 @@ describe('publish prechecks', () => {
     checked.length = 0
     refusal = []
     gate = null
-    await loadEntryProbe(test.db, { extend: { publishPrechecks: { [PAGES]: precheck }, publishChecks: { [PAGES]: check } } })
+    await loadEntryProbe(test, { extend: { publishPrechecks: { [PAGES]: precheck }, publishChecks: { [PAGES]: check } } })
   })
   afterEach(async () => {
     await test.drop()
@@ -159,8 +159,8 @@ describe('publish prechecks', () => {
     const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     const first = await publishEntry(context('Dee'), PAGES, page.id, {})
     const rows = async () => ({
-      audits: (await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, `collections.${PAGES}.publish`))).length,
-      events: (await test.db.select().from(tables.events)).filter(row => row.name === 'entries.entry.published').length
+      audits: (await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, `collections.${PAGES}.publish`))).length,
+      events: (await test.owner.select().from(tables.events)).filter(row => row.name === 'entries.entry.published').length
     })
     const before = await rows()
     checked.length = 0

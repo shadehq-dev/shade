@@ -27,7 +27,7 @@ describe('recording a refusal', () => {
     targetId: 'probe',
     summary: 'Refused requests to probe'
   })
-  const entries = () => test.db.select().from(auditLog)
+  const entries = () => test.owner.select().from(auditLog)
 
   it('makes 1,000 refusals of one subject in a window one entry, and records the next window and another subject', async () => {
     const { counters } = memoryCoordination()
@@ -54,7 +54,7 @@ describe('recording a refusal', () => {
   it('never throws when it cannot record: the refusal stands, and the reporter is told why', async () => {
     const { counters } = memoryCoordination()
     const reported: unknown[] = []
-    await test.db.execute(sql`drop table audit_log cascade`)
+    await test.owner.execute(sql`drop table audit_log cascade`)
     expect(await recordRefusal({ db: test.db, counters, report: error => reported.push(error) }, refusal('route:client-a'))).toBe(false)
     expect(reported).toHaveLength(1)
     // A window marker without the counters is a caller's mistake, reported the same way.

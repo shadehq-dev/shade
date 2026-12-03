@@ -33,7 +33,7 @@ describe('a plugin acting as itself (decision 0011)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/content-probe`])
-    loaded = await loadEntryProbe(test.db, { plugins: [probe!.plugin] })
+    loaded = await loadEntryProbe(test, { plugins: [probe!.plugin] })
   })
   afterAll(async () => {
     resetEntryProbe()
@@ -55,7 +55,7 @@ describe('a plugin acting as itself (decision 0011)', () => {
     return api.request(`/api/v1/account${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
   }
 
-  const latestAudit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt)).limit(1))[0]
+  const latestAudit = async () => (await test.owner.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt)).limit(1))[0]
 
   it('runs a public route as the plugin’s own actor, not as nobody and not as an admin', async () => {
     const res = await call(createApp(runtime()), 'GET', '/content-probe/posts')
@@ -72,7 +72,7 @@ describe('a plugin acting as itself (decision 0011)', () => {
 
     const publish = await call(api, 'POST', `/content-probe/posts/${id}/publish`, { body: {} })
     expect(publish.status).toBe(403)
-    const [post] = await test.db.select({ status: entryProbePosts.status }).from(entryProbePosts).where(eq(entryProbePosts.id, id))
+    const [post] = await test.owner.select({ status: entryProbePosts.status }).from(entryProbePosts).where(eq(entryProbePosts.id, id))
     expect(post?.status).toBe('draft')
     // Its input is still validated by core's service and its own schema.
     expect((await call(api, 'POST', '/content-probe/posts', { body: { title: '' } })).status).toBe(422)
@@ -80,9 +80,9 @@ describe('a plugin acting as itself (decision 0011)', () => {
 
   it('runs a user route as the plugin’s actor too; the user is still no actor', async () => {
     const api = createApp(runtime())
-    await test.db.delete(tables.accounts)
-    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.delete(tables.accounts)
+    await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
     const { cookie } = await signUpAccount(api.request.bind(api), test.db, 'vera@example.test', { 'origin': SITE, 'x-forwarded-for': '203.0.113.61' }, 'Vera')
     const res = await call(api, 'GET', '/content-probe/mine', { cookie })
     expect(res.status).toBe(200)
@@ -96,7 +96,7 @@ describe('a plugin acting as itself (decision 0011)', () => {
     const [job] = loaded.schedules
     expect(job?.name).toBe('content-probe.write-post')
     const errors: unknown[] = []
-    const [draft] = await test.db.select({ id: entryProbePosts.id }).from(entryProbePosts).limit(1)
+    const [draft] = await test.owner.select({ id: entryProbePosts.id }).from(entryProbePosts).limit(1)
     // The worker container role's scheduler (decision 0004 point 3), on leases in memory.
     const scheduler = new Scheduler({ leases: memoryCoordination().leases, holder: 'test', contextFactory: factory, isPluginOn, onError: (_name, error) => void errors.push(error) })
     scheduler.start([
@@ -106,7 +106,7 @@ describe('a plugin acting as itself (decision 0011)', () => {
         await publishEntry(ctx, 'entry-probe-posts', draft!.id, {})
       } }
     ])
-    const written = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Created post "Written by a job"'))
+    const written = () => test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Created post "Written by a job"'))
     try {
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline && (!(await written()).length || !errors.length)) await new Promise(resolve => setTimeout(resolve, 50))
@@ -116,7 +116,7 @@ describe('a plugin acting as itself (decision 0011)', () => {
     const [entry] = await written()
     expect(entry).toMatchObject({ actorId: null, actorName: 'plugin:content-probe', via: 'cli' })
     expect(errors[0]).toMatchObject({ code: 'FORBIDDEN' })
-    const [post] = await test.db.select({ status: entryProbePosts.status }).from(entryProbePosts).where(eq(entryProbePosts.id, draft!.id))
+    const [post] = await test.owner.select({ status: entryProbePosts.status }).from(entryProbePosts).where(eq(entryProbePosts.id, draft!.id))
     expect(post?.status).toBe('draft')
   })
 })

@@ -5,6 +5,8 @@ import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * What an instance's export holds of each plugin by default (decision 0007 point 11.4): what `exportPluginData` gathers,
@@ -25,8 +27,8 @@ export interface ExportedPlugin {
 }
 
 /** Every installed plugin, on or off, by name. */
-export async function exportedPlugins(db: DbOrTx): Promise<ExportedPlugin[]> {
-  const rows = await db.select({ name: pluginsTable.name, enabled: pluginsTable.enabled }).from(pluginsTable)
+export async function exportedPlugins(ctx: DataContext): Promise<ExportedPlugin[]> {
+  const rows = await db(ctx).select({ name: pluginsTable.name, enabled: pluginsTable.enabled }).from(pluginsTable)
   const on = new Set(rows.filter(row => row.enabled).map(row => row.name))
   return installedPlugins()
     .map(plugin => ({ plugin, enabled: on.has(plugin.name), untrusted: !!plugin.sandbox }))
@@ -34,15 +36,15 @@ export async function exportedPlugins(db: DbOrTx): Promise<ExportedPlugin[]> {
 }
 
 /** A plugin's settings without its secrets (stored apart already; left out here again by name). */
-export async function pluginSettingsWithoutSecrets(db: DbOrTx, plugin: ShadePlugin): Promise<Record<string, unknown>> {
-  const [row] = await db.select({ settings: pluginsTable.settings }).from(pluginsTable).where(eq(pluginsTable.name, plugin.name))
+export async function pluginSettingsWithoutSecrets(ctx: DataContext, plugin: ShadePlugin): Promise<Record<string, unknown>> {
+  const [row] = await db(ctx).select({ settings: pluginsTable.settings }).from(pluginsTable).where(eq(pluginsTable.name, plugin.name))
   const secrets = new Set(plugin.settings?.secrets ?? [])
   return Object.fromEntries(Object.entries(row?.settings ?? {}).filter(([key]) => !secrets.has(key)))
 }
 
 /** A plugin's own tables, each with its rows a page at a time (in the order Postgres keeps them, stable in a snapshot). */
 export function pluginTables(plugin: ShadePlugin): { name: string, rows: (db: DbOrTx) => AsyncGenerator<Record<string, unknown>> }[] {
-  return Object.values(plugin.db?.tables ?? {}).map((table: PgTable) => ({ name: getTableName(table), rows: db => tableRows(db, table) }))
+  return Object.values(plugin.db?.tables ?? {}).map((table: PgTable) => ({ name: getTableName(table), rows: own(db => tableRows(db, table)) }))
 }
 
 async function* tableRows(db: DbOrTx, table: PgTable): AsyncGenerator<Record<string, unknown>> {
@@ -60,10 +62,10 @@ async function* tableRows(db: DbOrTx, table: PgTable): AsyncGenerator<Record<str
 }
 
 /** What core keeps for the plugin in its own tables (`registerPluginOwnedData`), by table name; empty ones left out. */
-export async function pluginOwnedRows(db: DbOrTx, plugin: ShadePlugin): Promise<Record<string, unknown[]>> {
+export async function pluginOwnedRows(ctx: DataContext, plugin: ShadePlugin): Promise<Record<string, unknown[]>> {
   const out: Record<string, unknown[]> = {}
   for (const owned of pluginOwnedData()) {
-    for (const [table, kept] of Object.entries(await owned.backup?.(db, plugin.name) ?? {})) {
+    for (const [table, kept] of Object.entries(await owned.backup?.(db(ctx), plugin.name) ?? {})) {
       if (kept.length) out[table] = kept
     }
   }

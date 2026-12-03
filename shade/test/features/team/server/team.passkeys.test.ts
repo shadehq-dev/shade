@@ -46,18 +46,18 @@ describe('adding a passkey', () => {
     const ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
     const cookie = await signInAs('ann@example.com')
     // A session alone: refused.
-    await expect(assertPasskeyAdditionAllowed(test.db, auth, cookie)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(assertPasskeyAdditionAllowed({ db: test.db }, auth, cookie)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(allowPasskeyAddition(as(ann), auth, { password: 'wrong password' }, cookie)).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(assertPasskeyAdditionAllowed(test.db, auth, cookie)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(assertPasskeyAdditionAllowed({ db: test.db }, auth, cookie)).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
     expect(await allowPasskeyAddition(as(ann), auth, { password: PASSWORD }, cookie)).toEqual({ ok: true })
-    await expect(assertPasskeyAdditionAllowed(test.db, auth, cookie)).resolves.toBeUndefined()
+    await expect(assertPasskeyAdditionAllowed({ db: test.db }, auth, cookie)).resolves.toBeUndefined()
     // Another session of the same member (another browser, or a stolen cookie) is not let in by it.
     const other = await signInAs('ann@example.com')
-    await expect(assertPasskeyAdditionAllowed(test.db, auth, other)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(assertPasskeyAdditionAllowed({ db: test.db }, auth, other)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Five minutes later it is gone.
-    await test.db.update(tables.teamLinks).set({ expiresAt: new Date(Date.now() - 1000) })
-    await expect(assertPasskeyAdditionAllowed(test.db, auth, cookie)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await test.owner.update(tables.teamLinks).set({ expiresAt: new Date(Date.now() - 1000) })
+    await expect(assertPasskeyAdditionAllowed({ db: test.db }, auth, cookie)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('is for a person who is signed in, never without a session', async () => {

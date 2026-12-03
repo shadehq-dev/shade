@@ -13,12 +13,12 @@ const VERSION = '33333333-3333-4333-8333-333333333333'
 
 describe('a published entry has its version', () => {
   let test: TestDatabase
-  const query = <T extends Record<string, unknown>>(text: string) => test.db.$client.unsafe(text) as unknown as Promise<T[]>
+  const query = <T extends Record<string, unknown>>(text: string) => test.owner.$client.unsafe(text) as unknown as Promise<T[]>
 
   beforeAll(async () => {
     test = await createTestDatabase()
     // The entry-probe fixture's tables carry the check.
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     await query(`insert into entry_probe_posts (id, status) values ('${PUBLISHED}', 'draft'), ('${DRAFT}', 'draft')`)
     await query(`insert into entry_probe_posts_versions (id, parent_id) values ('${VERSION}', '${PUBLISHED}')`)
     await query(`update entry_probe_posts set status = 'published', published_version_id = '${VERSION}', latest_version_id = '${VERSION}', published_at = now() where id = '${PUBLISHED}'`)

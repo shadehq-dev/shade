@@ -1,6 +1,5 @@
 import { and, asc, count, desc, eq, isNotNull, lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
@@ -10,6 +9,9 @@ import type { Media } from '../shared/media.ts'
 import { getMedia } from './media.ts'
 import { deleteOrRemember, findRow, usageOf } from './rows.ts'
 import { media as mediaTable, mediaOrphans } from './media.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
 
 /*
  * Media's part of the trash (decision 0008 point 14). Deleting an item moves it to the trash: it leaves the library,
@@ -33,12 +35,13 @@ const stillUsed = (filename: string, usage: { title: string, trashed?: true }[])
  */
 export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'media.delete')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const current = await findRow(tx, id, true)
     const usage = await usageOf(tx, current.id)
     if (usage.length) throw stillUsed(current.filename, usage)
     await tx.update(mediaTable).set({ deletedAt: new Date(), deletedBy: teamMemberIdOf(ctx) }).where(eq(mediaTable.id, current.id))
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'media.trash',
       targetType: 'media',
       targetId: current.id,
@@ -52,10 +55,11 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
 /** Puts a media item in the trash back in the library, as it was. Permission `media.delete`. NOT_FOUND. Audit `media.untrash`. */
 export async function restoreMedia(ctx: ServiceContext, id: string): Promise<Media> {
   assertCan(ctx.actor, 'media.delete')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const current = await findRow(tx, id, true, 'trash')
     await tx.update(mediaTable).set({ deletedAt: null, deletedBy: null }).where(eq(mediaTable.id, current.id))
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'media.untrash',
       targetType: 'media',
       targetId: current.id,
@@ -76,12 +80,13 @@ export async function restoreMedia(ctx: ServiceContext, id: string): Promise<Med
  */
 export async function purgeMedia(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'media.delete')
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const current = await findRow(tx, id, true, 'trash')
     const usage = await usageOf(tx, current.id, { trashed: true })
     if (usage.length) throw stillUsed(current.filename, usage)
     await tx.delete(mediaTable).where(eq(mediaTable.id, current.id))
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'media.purge',
       targetType: 'media',
       targetId: current.id,
@@ -105,12 +110,12 @@ interface TrashedMedia {
  * The media in the trash, most recently deleted first: the first `limit` (the Trash screen merges them with the entries),
  * and how many there are. No permission check: the caller checked `media.delete`.
  */
-export async function trashedMedia(db: DbOrTx, limit: number): Promise<{ items: TrashedMedia[], total: number }> {
+export async function trashedMedia(ctx: DataContext, limit: number): Promise<{ items: TrashedMedia[], total: number }> {
   const inTrash = isNotNull(mediaTable.deletedAt)
   const [rows, [total]] = await Promise.all([
-    db.select({ id: mediaTable.id, filename: mediaTable.filename, deletedAt: mediaTable.deletedAt, deletedBy: mediaTable.deletedBy })
+    db(ctx).select({ id: mediaTable.id, filename: mediaTable.filename, deletedAt: mediaTable.deletedAt, deletedBy: mediaTable.deletedBy })
       .from(mediaTable).where(inTrash).orderBy(desc(mediaTable.deletedAt), desc(mediaTable.id)).limit(limit),
-    db.select({ value: count() }).from(mediaTable).where(inTrash)
+    db(ctx).select({ value: count() }).from(mediaTable).where(inTrash)
   ])
   return { items: rows.map(row => ({ ...row, deletedAt: row.deletedAt! })), total: total?.value ?? 0 }
 }
@@ -124,13 +129,13 @@ const MEDIA_PURGE_BATCH = 500
  * Each in a savepoint of its own; an item still used (by an entry in the trash) stays for a later run. Only the database
  * is touched: the files go to `media_orphans`, which the `media.orphans` job deletes.
  */
-export async function purgeExpiredMedia(db: DbOrTx, before: Date, limit = MEDIA_PURGE_BATCH): Promise<number> {
-  const expired = await db.select().from(mediaTable).where(and(isNotNull(mediaTable.deletedAt), lt(mediaTable.deletedAt, before)))
+export async function purgeExpiredMedia(ctx: DataContext, before: Date, limit = MEDIA_PURGE_BATCH): Promise<number> {
+  const expired = await db(ctx).select().from(mediaTable).where(and(isNotNull(mediaTable.deletedAt), lt(mediaTable.deletedAt, before)))
     .orderBy(asc(mediaTable.deletedAt), asc(mediaTable.id)).limit(limit)
   let deleted = 0
   for (const row of expired) {
-    if ((await usageOf(db, row.id, { trashed: true })).length) continue
-    await db.transaction(async (savepoint) => {
+    if ((await usageOf(db(ctx), row.id, { trashed: true })).length) continue
+    await db(ctx).transaction(async (savepoint) => {
       await savepoint.delete(mediaTable).where(eq(mediaTable.id, row.id))
       await savepoint.insert(mediaOrphans).values([row.storageKey, ...row.variants.map(variant => variant.storageKey)].map(storageKey => ({ storageKey }))).onConflictDoNothing()
     })

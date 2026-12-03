@@ -14,7 +14,7 @@ describe('read-probe: a plugin\'s read model', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db, { plugins: [probe] })
+    await loadEntryProbe(test, { plugins: [probe] })
   })
   afterAll(async () => {
     resetEntryProbe()

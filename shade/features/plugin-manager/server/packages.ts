@@ -24,7 +24,7 @@ import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type Plugin
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts.ts'
 import { InstallPluginPackageConsent, InstallPluginPackagesInput, PackageConsentInput } from '../shared/capabilities.ts'
 import { packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason, type PluginPackageSummary } from '../shared/packages.ts'
-import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities.ts'
+import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshPluginSwitch } from './plugins.ts'
 import { turnOffPlugin } from './turn-off.ts'
@@ -34,6 +34,9 @@ import { instanceRestarts, pluginPackages, pluginPreviousPackages, pluginStagedP
 import { customRolesChanged, removePluginRoles, teamMemberNames } from '../../team/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
 
 export type { PluginPackageSummary } from '../shared/packages.ts'
 
@@ -380,7 +383,7 @@ export async function inspectPluginPackages(ctx: ServiceContext, files: readonly
   assertCan(ctx.actor, 'plugins.manage')
   const checked = checkedUpload(ctx, files)
   const summaries: PluginPackageSummary[] = []
-  for (const { pkg, signedBy, staged } of checked) summaries.push(await summaryOf(ctx.db, pkg, signedBy, { alongside: checked.map(other => other.pkg), staged }))
+  for (const { pkg, signedBy, staged } of checked) summaries.push(await summaryOf(db(ctx), pkg, signedBy, { alongside: checked.map(other => other.pkg), staged }))
   return summaries
 }
 
@@ -424,14 +427,15 @@ export async function installPluginPackages(ctx: ServiceContext, input: InstallP
   const accepted = packages.map(item => parseInput(PackageConsentInput, item.accepted ?? {}))
   const checked = checkedUpload(ctx, packages.map(item => item.file))
   const alongside = checked.map(({ pkg }) => pkg)
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // One install at a time, so the version consented against is the one replaced.
     await advisoryLock(tx, 'plugin-packages')
     const summaries: PluginPackageSummary[] = []
     for (const [at, { pkg, signedBy, staged }] of checked.entries()) {
       const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, approvalId: null, accepted: accepted[at]!, alongside, staged })
       const words = `${pkg.version} (trusted, signed by ${signedBy})`
-      await recordAudit(tx, ctx, {
+      await recordAudit(withDb(ctx, tx), ctx, {
         action: staged ? 'plugins.stage' : 'plugins.install',
         targetType: 'plugin',
         targetId: pkg.name,
@@ -511,6 +515,7 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
   await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
     .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })
   await recordCapabilityStates(tx, teamMemberIdOf(ctx), pkg.name, summary.consent, summary.capabilities, on)
+  forgetCapabilityStates(ctx)
   return { summary, on }
 }
 
@@ -546,9 +551,10 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
   assertCan(ctx.actor, 'plugins.manage')
   // A plugin that is on goes through the guided switch-off first (its guards, `onDisable`, the event the other plugins hear, the
   // admins' email); a plugin this process has not loaded (installed since the start) has no code here to ask.
-  const [switched] = await ctx.db.select({ enabled: pluginsTable.enabled }).from(pluginsTable).where(eq(pluginsTable.name, name))
+  const [switched] = await db(ctx).select({ enabled: pluginsTable.enabled }).from(pluginsTable).where(eq(pluginsTable.name, name))
   if (switched?.enabled && installedPlugins().some(plugin => plugin.name === name)) await turnOffPlugin(ctx, name, {})
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // Not while an install is in flight (its lock first, as an install takes it): the install read what was agreed to
     // for the version this removes, and would ask consent only for what is new against it.
     await advisoryLock(tx, 'plugin-packages')
@@ -565,12 +571,13 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     // What was agreed to goes with the package: installed again, it is asked again.
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
     // Its team roles go, and their members are deactivated, kept with their history (plugin roles).
-    const roles = await removePluginRoles(tx, ctx, name)
-    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })
+    const roles = await removePluginRoles(withDb(ctx, tx), ctx, name)
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })
   })
   await customRolesChanged(ctx)
-  await refreshPluginSwitch(ctx.db)
+  await refreshPluginSwitch(ctx)
   // Switched off in every container at once (decision 0007 point 3).
+  forgetCapabilityStates(ctx)
   announce(ctx, 'plugins', 'removed')
 }
 
@@ -583,14 +590,14 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
  */
 export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, PluginPackageLeftOut>> = {}): Promise<{ packages: Omit<InstalledPluginPackage, 'staged' | 'kept'>[], restartPending: boolean }> {
   assertCan(ctx.actor, 'plugins.read')
-  const rows = await ctx.db.select().from(pluginPackages).orderBy(pluginPackages.name)
+  const rows = await db(ctx).select().from(pluginPackages).orderBy(pluginPackages.name)
   // An approved package's approval (decision 0011 point 6): who approved it, when, and whether it was revoked since.
   const approvalIds = rows.flatMap(row => row.approvalId ? [row.approvalId] : [])
   const approvalRows = approvalIds.length
-    ? await ctx.db.select({ id: pluginApprovals.id, approvedAt: pluginApprovals.approvedAt, revokedAt: pluginApprovals.revokedAt, approvedById: pluginApprovals.approvedBy })
+    ? await db(ctx).select({ id: pluginApprovals.id, approvedAt: pluginApprovals.approvedAt, revokedAt: pluginApprovals.revokedAt, approvedById: pluginApprovals.approvedBy })
         .from(pluginApprovals).where(inArray(pluginApprovals.id, approvalIds))
     : []
-  const approvers = await teamMemberNames(ctx.db, approvalRows.map(row => row.approvedById))
+  const approvers = await teamMemberNames(ctx, approvalRows.map(row => row.approvedById))
   const approvals = new Map(approvalRows.map(row => [row.id, { ...row, approvedBy: (row.approvedById && approvers.get(row.approvedById)) || null }]))
   const packages = rows.map((row) => {
     const left = leftOut[row.name]?.version === row.version ? leftOut[row.name]! : null
@@ -618,9 +625,10 @@ export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonl
  */
 export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt: string }> {
   assertCan(ctx.actor, 'plugins.manage')
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [created] = await tx.insert(instanceRestarts).values({ requestedBy: teamMemberIdOf(ctx) }).returning()
-    await recordAudit(tx, ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
     return created!
   })
   announce(ctx, 'restart', 'requested')
@@ -628,8 +636,8 @@ export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt
 }
 
 /** When the latest restart was asked for, or null. No permission check: read by every process. */
-export async function latestRestartRequest(db: DbOrTx): Promise<Date | null> {
-  const [row] = await db.select({ at: instanceRestarts.requestedAt }).from(instanceRestarts).orderBy(desc(instanceRestarts.requestedAt)).limit(1)
+export async function latestRestartRequest(ctx: DataContext): Promise<Date | null> {
+  const [row] = await db(ctx).select({ at: instanceRestarts.requestedAt }).from(instanceRestarts).orderBy(desc(instanceRestarts.requestedAt)).limit(1)
   return row?.at ?? null
 }
 
@@ -646,9 +654,9 @@ export async function approvalsForTrust(db: DbOrTx): Promise<TrustApproval[]> {
  * the API can say why, in its log and on the Plugins screen (listPluginPackages). An approved package whose approval no
  * longer holds (approvals off, revoked, another hash) is left out with reason `approval`. No permission check: start-up.
  */
-export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly TrustedPluginKey[], options: { approvalsOn?: boolean } = {}): Promise<{ packages: PluginPackageFile[], skipped: ({ name: string } & PluginPackageLeftOut)[], trust: Record<string, PluginTrust> }> {
-  const rows = await db.select().from(pluginPackages).orderBy(pluginPackages.name)
-  const approved: ApprovalsForTrust = { approvals: await approvalsForTrust(db), approvalsOn: options.approvalsOn ?? false }
+export async function pluginPackagesForStart(ctx: DataContext, trusted: readonly TrustedPluginKey[], options: { approvalsOn?: boolean } = {}): Promise<{ packages: PluginPackageFile[], skipped: ({ name: string } & PluginPackageLeftOut)[], trust: Record<string, PluginTrust> }> {
+  const rows = await db(ctx).select().from(pluginPackages).orderBy(pluginPackages.name)
+  const approved: ApprovalsForTrust = { approvals: await approvalsForTrust(db(ctx)), approvalsOn: options.approvalsOn ?? false }
   const packages: PluginPackageFile[] = []
   const skipped: ({ name: string } & PluginPackageLeftOut)[] = []
   const trust: Record<string, PluginTrust> = {}
@@ -671,13 +679,13 @@ const PlanFields = PluginPackageFile.pick({ shade: true, requires: true, contrac
  * version, the SHADE versions it works with, what it requires and its `contractAfter` marks, from the stored package.
  * No permission check: the caller's (`previewUpdate`) checked `upgrades.preview`.
  */
-export async function installedPackagesForPlan(db: DbOrTx): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
-  return planPackagesOf(await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).orderBy(pluginPackages.name))
+export async function installedPackagesForPlan(ctx: DataContext): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
+  return planPackagesOf(await db(ctx).select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).orderBy(pluginPackages.name))
 }
 
 /** The staged packages as the update preview's plan needs them (batch UP2): the target's `plugins`, which replace the installed ones. */
-export async function stagedPackagesForPlan(db: DbOrTx): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
-  return planPackagesOf(await db.select({ name: pluginStagedPackages.name, version: pluginStagedPackages.version, package: pluginStagedPackages.package }).from(pluginStagedPackages).orderBy(pluginStagedPackages.name))
+export async function stagedPackagesForPlan(ctx: DataContext): Promise<{ name: string, version: string, shade: string, requires?: Record<string, string>, contractAfter?: Record<string, number> }[]> {
+  return planPackagesOf(await db(ctx).select({ name: pluginStagedPackages.name, version: pluginStagedPackages.version, package: pluginStagedPackages.package }).from(pluginStagedPackages).orderBy(pluginStagedPackages.name))
 }
 
 function planPackagesOf(rows: { name: string, version: string, package: Record<string, unknown> }[]) {

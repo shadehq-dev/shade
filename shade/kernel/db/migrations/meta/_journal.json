@@ -302,6 +302,13 @@
       "when": 1796369400000,
       "tag": "0042_settings_feature_switches_become_module_switches",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796373000000,
+      "tag": "0043_kernel_row_security_applied",
+      "breakpoints": true
     }
   ]
 }

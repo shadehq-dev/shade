@@ -16,19 +16,19 @@ describe('the lifecycle guard (decision 0002 point 21.10)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
-    await test.db.execute(sql`create table lifecycle_parcels (id text primary key, status text not null, note text)`)
+    await test.owner.execute(sql`create table lifecycle_parcels (id text primary key, status text not null, note text)`)
   })
   afterAll(async () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.execute(sql`delete from lifecycle_parcels`)
-    await test.db.delete(tables.auditLog)
-    await test.db.insert(parcels).values({ id: 'p1', status: 'packed' })
+    await test.owner.execute(sql`delete from lifecycle_parcels`)
+    await test.owner.delete(tables.auditLog)
+    await test.owner.insert(parcels).values({ id: 'p1', status: 'packed' })
   })
 
   const ctx = (): ServiceContext => forPlugin(testContext(test.db, { actor: testActor('admin', 'Admin') }), 'shop')
-  const status = async () => (await test.db.select().from(parcels).where(eq(parcels.id, 'p1')))[0]!
+  const status = async () => (await test.owner.select().from(parcels).where(eq(parcels.id, 'p1')))[0]!
 
   it('knows where each status may go, and refuses a jump', () => {
     expect(lifecycle.canMove('packed', 'sent')).toBe(true)
@@ -44,12 +44,12 @@ describe('the lifecycle guard (decision 0002 point 21.10)', () => {
       audit: row => ({ action: 'shop.parcels.send', targetType: 'parcel', targetId: row.id, summary: `Parcel ${row.id} sent` })
     }))
     expect(moved).toEqual({ id: 'p1', status: 'sent', note: 'PostNL' })
-    expect((await test.db.select().from(tables.auditLog)).map(entry => entry.summary)).toEqual(['Parcel p1 sent'])
+    expect((await test.owner.select().from(tables.auditLog)).map(entry => entry.summary)).toEqual(['Parcel p1 sent'])
     // Delivered from sent; never back.
     expect(await inTransaction(ctx(), tx => lifecycle.move(tx, eq(parcels.id, 'p1'), 'delivered'))).toMatchObject({ status: 'delivered' })
     expect(await inTransaction(ctx(), tx => lifecycle.move(tx, eq(parcels.id, 'p1'), 'lost', { audit: { action: 'shop.parcels.lose', targetType: 'parcel', summary: 'never' } }))).toBeNull()
     expect((await status()).status).toBe('delivered')
-    expect(await test.db.select().from(tables.auditLog)).toHaveLength(1)
+    expect(await test.owner.select().from(tables.auditLog)).toHaveLength(1)
   })
 
   it('lets one of two changes at the same moment win, and tells the other', async () => {
@@ -68,7 +68,7 @@ describe('the lifecycle guard (decision 0002 point 21.10)', () => {
       throw new Error('the label failed')
     })).rejects.toThrow('the label failed')
     expect((await status()).status).toBe('packed')
-    expect(await test.db.select().from(tables.auditLog)).toEqual([])
+    expect(await test.owner.select().from(tables.auditLog)).toEqual([])
     await expect(lifecycle.move(ctx(), eq(parcels.id, 'p1'), 'sent')).rejects.toThrow(/transaction/)
   })
 })

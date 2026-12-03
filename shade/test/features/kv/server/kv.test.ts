@@ -42,7 +42,7 @@ describe('pluginKv (decision 0013)', () => {
   })
   beforeEach(async () => {
     setUntrustedPlugins([])
-    for (const table of [tables.pluginKvData, tables.untrustedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.accounts, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.pluginKvData, tables.untrustedPlugins, tables.plugins, tables.pluginCapabilities, tables.pluginRefusals, tables.accounts, tables.auditLog]) await test.owner.delete(table)
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
   })
 
@@ -64,8 +64,8 @@ describe('pluginKv (decision 0013)', () => {
       file: { format: 1, formatVersion: 2, name, version: '1.0.0', description: 'Keeps things', capabilities, routes: [], code: 'export default { fetch() { return new Response("{}") } }' },
       confirm: name
     })
-    await test.db.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
-    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
+    await test.owner.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
+    setUntrustedPlugins((await listUntrustedPluginRows(test)).map(row => untrustedPluginOf(row, noSandbox)))
   }
 
   it('makes each call of a trusted plugin kv a span with the plugin, never the key or the value (decision 0018 point 11.3)', async () => {
@@ -115,15 +115,15 @@ describe('pluginKv (decision 0013)', () => {
     // A key with a time to live reads as missing once it has passed, and the purge deletes it.
     await kv.set('session', 'abc', { ttlMs: 1000 })
     expect(await kv.get('session')).toBe('abc')
-    await test.db.update(tables.pluginKvData).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.pluginKvData.key, 'session'))
+    await test.owner.update(tables.pluginKvData).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.pluginKvData.key, 'session'))
     expect(await kv.get('session')).toBeNull()
     expect((await kv.list({ prefix: 'sess' })).keys).toEqual([])
     // Counting on an expired key starts again.
     await kv.set('burst', 'x', { ttlMs: 60_000 })
-    await test.db.update(tables.pluginKvData).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.pluginKvData.key, 'burst'))
+    await test.owner.update(tables.pluginKvData).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.pluginKvData.key, 'burst'))
     expect(await kv.increment('burst', 5)).toBe(5)
     expect(await purgeKvKeys(as())).toEqual({ expired: 1 })
-    expect((await test.db.select().from(tables.pluginKvData).where(eq(tables.pluginKvData.key, 'session')))).toEqual([])
+    expect((await test.owner.select().from(tables.pluginKvData).where(eq(tables.pluginKvData.key, 'session')))).toEqual([])
 
     await expect(kv.set('session', 'abc', { ttlMs: 10 })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(kv.set('', 'x')).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -188,17 +188,17 @@ describe('pluginKv (decision 0013)', () => {
     const results = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => (i % 2 ? kv.set(`k${i}`, i) : kv.increment(`k${i}`))))
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(5)
     expect(results.filter(result => result.status === 'rejected').map(result => (result as PromiseRejectedResult).reason)).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({ code: 'CONFLICT', message: 'The plugin\'s kv is full (5 keys)' })))
-    expect(await test.db.$count(tables.pluginKvData, eq(tables.pluginKvData.plugin, 'counter'))).toBe(5)
+    expect(await test.owner.$count(tables.pluginKvData, eq(tables.pluginKvData.plugin, 'counter'))).toBe(5)
     // Keys it has still change, and a deleted or expired key gives its place back.
     const kept = (await kv.list()).keys.map(item => item.key)
     await kv.set(kept[0]!, 'changed')
     await kv.delete(kept[1]!)
     await kv.set('new-one', 1)
     await expect(kv.set('one-more', 1)).rejects.toMatchObject({ code: 'CONFLICT' })
-    await test.db.update(tables.pluginKvData).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.pluginKvData.key, 'new-one'))
+    await test.owner.update(tables.pluginKvData).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(tables.pluginKvData.key, 'new-one'))
     await kv.set('one-more', 1)
     // An account's keys count toward the plugin's quota.
-    const [ann] = await test.db.insert(tables.accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning()
+    const [ann] = await test.owner.insert(tables.accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning()
     await expect(kv.forAccount(ann!.id).set('cart', [])).rejects.toMatchObject({ code: 'CONFLICT' })
 
     // An untrusted plugin is held to its own declaration the same way, by default 256 KB a value.
@@ -230,7 +230,7 @@ describe('pluginKv (decision 0013)', () => {
     for (const method of ['kv.get', 'kv.set', 'kv.list', 'kv.delete', 'kv.increment']) {
       await expect(sandboxCall(bridge(), 'quiet', method, { key: 'x', value: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The quiet plugin does not have the kv capability (not declared)' })
     }
-    const [counted] = await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'quiet'))
+    const [counted] = await test.owner.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'quiet'))
     expect(counted).toMatchObject({ count: 5, lastAction: 'capability.kv' })
   })
 
@@ -265,7 +265,7 @@ describe('pluginKv (decision 0013)', () => {
     // The plugin's code run for whoever caused an event (`forPlugin`) has the same kv.
     expect(await pluginKv(forPlugin(as(), 'other')).get('secret')).toBe('other')
     // An account's keys are another place again: never in the plugin's own list or reads, nor another account's.
-    const [ann, bob] = await test.db.insert(tables.accounts).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }]).returning()
+    const [ann, bob] = await test.owner.insert(tables.accounts).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }]).returning()
     await own('counter').forAccount(ann!.id).set('secret', 'ann')
     expect(await own('counter').get('secret')).toBe('counter')
     expect(await own('counter').forAccount(bob!.id).get('secret')).toBeNull()
@@ -278,7 +278,7 @@ describe('pluginKv (decision 0013)', () => {
 
     // Removing an untrusted plugin deletes only its keys.
     await removeUntrustedPlugin(as(), 'alpha', { confirm: 'alpha' })
-    expect((await test.db.select({ plugin: tables.pluginKvData.plugin }).from(tables.pluginKvData)).map(row => row.plugin).sort()).toEqual(['beta', 'counter', 'counter', 'counter', 'other'])
+    expect((await test.owner.select({ plugin: tables.pluginKvData.plugin }).from(tables.pluginKvData)).map(row => row.plugin).sort()).toEqual(['beta', 'counter', 'counter', 'counter', 'other'])
   })
 
   it('exports and erases an account\'s keys with the account', async () => {
@@ -290,7 +290,7 @@ describe('pluginKv (decision 0013)', () => {
       capabilities: { kv: { data: { purpose: 'labels.carts', personal: 'account', retention: 'carts' } } }
     } as never)
     await load(shop as never)
-    const [ann, bob] = await test.db.insert(tables.accounts).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }]).returning()
+    const [ann, bob] = await test.owner.insert(tables.accounts).values([{ email: 'ann@example.org', name: 'Ann' }, { email: 'bob@example.org', name: 'Bob' }]).returning()
     const kv = own('shop')
     await kv.forAccount(ann!.id).set('cart', [{ product: 'mug', quantity: 2 }])
     await kv.forAccount(ann!.id).increment('visits', 3)
@@ -306,10 +306,10 @@ describe('pluginKv (decision 0013)', () => {
     })
     // Erased on their request, before their account goes, and nobody else's.
     expect((await erasePersonalData(as(), { email: 'ann@example.org' })).deleted).toMatchObject({ 'plugin-kv': 2, 'account-account': 1 })
-    expect((await test.db.select().from(tables.pluginKvData)).map(row => row.accountId === bob!.id ? 'bob' : row.key).sort()).toEqual(['bob', 'stock'])
+    expect((await test.owner.select().from(tables.pluginKvData)).map(row => row.accountId === bob!.id ? 'bob' : row.key).sort()).toEqual(['bob', 'stock'])
     // Deleting the account (an admin's delete, or the person's own) deletes its keys with it.
     await deleteAccount(as(), bob!.id)
-    expect((await test.db.select().from(tables.pluginKvData)).map(row => row.key)).toEqual(['stock'])
+    expect((await test.owner.select().from(tables.pluginKvData)).map(row => row.key)).toEqual(['stock'])
     const [audited] = (await listAudit(as(), { action: 'privacy.erase' })).items
     expect(audited?.meta).toMatchObject({ deleted: { 'plugin-kv': 2 } })
   })
@@ -323,24 +323,24 @@ describe('pluginKv (decision 0013)', () => {
       capabilities: { kv: { data: { purpose: 'labels.carts', personal: 'account', retention: 'carts' } } }
     } as never)
     await load(shop as never, counter())
-    const [ann] = await test.db.insert(tables.accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning()
+    const [ann] = await test.owner.insert(tables.accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning()
     await own('shop').forAccount(ann!.id).set('cart', ['mug'])
     await own('shop').set('fresh', 1)
     await own('shop').set('stale', 1)
     // An admin's own values for the plugin's admin page are core's, not the plugin's data: never purged (review F3).
-    await writeAdminKvValue(test.db, 'shop', 'admin:settings', { greeting: 'Hallo' })
+    await writeAdminKvValue(test, 'shop', 'admin:settings', { greeting: 'Hallo' })
     // A plugin that declares no retention keeps its keys until it is uninstalled, however old.
     await own('counter').set('stale', 1)
     const days = (n: number) => sql`now() - ${`${n} days`}::interval`
-    await test.db.update(tables.pluginKvData).set({ updatedAt: days(31) }).where(sql`${tables.pluginKvData.key} in ('stale', 'admin:settings') or ${tables.pluginKvData.accountId} is not null`)
+    await test.owner.update(tables.pluginKvData).set({ updatedAt: days(31) }).where(sql`${tables.pluginKvData.key} in ('stale', 'admin:settings') or ${tables.pluginKvData.accountId} is not null`)
     expect(await purgeExpired(as())).toMatchObject({ 'shop.carts': 2 })
-    expect((await test.db.select().from(tables.pluginKvData)).map(row => `${row.plugin} ${row.key}`).sort()).toEqual(['counter stale', 'shop admin:settings', 'shop fresh'])
+    expect((await test.owner.select().from(tables.pluginKvData)).map(row => `${row.plugin} ${row.key}`).sort()).toEqual(['counter stale', 'shop admin:settings', 'shop fresh'])
     const [entry] = (await listAudit(as(), { action: 'retention.purge' })).items
     expect(entry).toMatchObject({ targetId: 'shop.carts', meta: { count: 2, capability: 'kv' } })
     // The period is the admin's: longer, and a key written 31 days ago stays.
     await updateRetention(as(), { days: { 'shop.carts': 60 } })
     await own('shop').set('stale', 1)
-    await test.db.update(tables.pluginKvData).set({ updatedAt: days(31) }).where(eq(tables.pluginKvData.key, 'stale'))
+    await test.owner.update(tables.pluginKvData).set({ updatedAt: days(31) }).where(eq(tables.pluginKvData.key, 'stale'))
     expect(await purgeExpired(as())).not.toHaveProperty('shop.carts')
     // Only the system or an admin runs them.
     await expect(purgeKvKeys(as('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -353,9 +353,9 @@ describe('pluginKv (decision 0013)', () => {
     await own('counter').increment('hits', 4)
     await own('other').set('kept', 'other')
     const backup = await uninstallPlugin(as(), 'counter', { confirm: 'counter' })
-    const [saved] = await test.db.select().from(tables.pluginBackups).where(eq(tables.pluginBackups.id, backup.id))
+    const [saved] = await test.owner.select().from(tables.pluginBackups).where(eq(tables.pluginBackups.id, backup.id))
     expect((saved!.data as { tables: Record<string, { key: string, value: unknown, counter: number | null }[]> }).tables.plugin_kv!.map(row => [row.key, row.counter ?? row.value])).toEqual([['hits', 4], ['kept', { a: 1 }]])
-    expect((await test.db.select().from(tables.pluginKvData)).map(row => `${row.plugin} ${row.key}`)).toEqual(['other kept'])
+    expect((await test.owner.select().from(tables.pluginKvData)).map(row => `${row.plugin} ${row.key}`)).toEqual(['other kept'])
   })
 
   it('backs up what an uninstall deletes, also a key written while it waited for the plugin switch (the concurrency pass)', async () => {
@@ -365,11 +365,11 @@ describe('pluginKv (decision 0013)', () => {
     const lock = await holdLock(test.db, 'plugins')
     const uninstalling = uninstallPlugin(as(), 'counter', { confirm: 'counter' })
     await lock.waiting(1)
-    await test.db.insert(tables.pluginKvData).values({ plugin: 'counter', key: 'late', value: 2 })
+    await test.owner.insert(tables.pluginKvData).values({ plugin: 'counter', key: 'late', value: 2 })
     await lock.release()
     const backup = await uninstalling
     expect(backup.rows).toBe(2)
-    const [saved] = await test.db.select().from(tables.pluginBackups).where(eq(tables.pluginBackups.id, backup.id))
+    const [saved] = await test.owner.select().from(tables.pluginBackups).where(eq(tables.pluginBackups.id, backup.id))
     expect((saved!.data as { tables: Record<string, { key: string }[]> }).tables.plugin_kv!.map(row => row.key).sort()).toEqual(['kept', 'late'])
   })
 })

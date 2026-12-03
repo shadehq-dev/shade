@@ -19,6 +19,7 @@ import { hasRoom } from '../../limits/server/index.ts'
 // What counts toward the accounts limit (decision 0004 point 15).
 import './limit-counts.ts'
 import { accountPage, confirmationLink, RESET_REDIRECT_PATH, resetLink, ACCOUNT_AUTH_PATH, ACCOUNT_FRESH_SECONDS, ACCOUNT_PASSWORD_MAX, ACCOUNT_PASSWORD_MIN, ACCOUNT_SESSION_TTL_SECONDS, type AccountAuthOptions } from './auth-common.ts'
+import { db } from './data.ts'
 
 /**
  * Better Auth for accounts (decision 0010): sign-up with a confirmed email address, password sign-in, password
@@ -56,7 +57,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
   const url = new URL(options.baseURL)
   // In the transaction of SHADE's change that goes with Better Auth's (the address confirmed, SHADE's row deleted).
   const audit = (tx: DbOrTx, accountId: string, action: string, summary: string) =>
-    recordAudit(tx, { actor: null, via: 'api' }, { action, targetType: 'account', targetId: accountId, summary })
+    recordAudit({ db: tx }, { actor: null, via: 'api' }, { action, targetType: 'account', targetId: accountId, summary })
   // Set once the instance exists: the hook for an existing address asks it for a reset link.
   let requestReset: (email: string, redirectTo: string) => Promise<unknown> = async () => {}
   const auth = betterAuth({
@@ -77,7 +78,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
     // Better Auth asks at creation too; without the setting (no database yet) it trusts no origin.
     trustedOrigins: async () => [await options.siteOrigin().catch(() => null)],
     telemetry: { enabled: false },
-    database: drizzleAdapter(options.db, {
+    database: drizzleAdapter(db(options), {
       provider: 'pg',
       schema: { accountLogins, accountSessions, accountCredentials, accountVerifications }
     }),
@@ -90,7 +91,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
         // account follow, with no transaction): plugins' kv for the user (decision 0017). An erase that fails stops the
         // delete with the account whole, so nothing is left behind that its address no longer finds (review F2).
         beforeDelete: async (user) => {
-          await eraseAccountData(options.db, [user.id])
+          await eraseAccountData(options, [user.id])
         }
       }
     },
@@ -108,7 +109,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
       // …and the address is confirmed: the owner of an address someone else signed up with gets in this way.
       onPasswordReset: async ({ user }) => {
         if (user.emailVerified) return
-        await options.db.transaction(async (tx) => {
+        await db(options).transaction(async (tx) => {
           await tx.update(accountLogins).set({ emailVerified: true, updatedAt: new Date() }).where(eq(accountLogins.id, user.id))
           await audit(tx, user.id, 'accounts.confirm', 'An account confirmed their address by choosing a new password')
         })
@@ -151,8 +152,8 @@ export function accountBetterAuth(options: AccountAuthOptions) {
           // one is when the new account gets its password (`account.create.before`, below).
           // Then SHADE's own row of the account (`accounts`) is made first, and Better Auth's copy takes its id.
           before: async (user) => {
-            if (!await options.db.transaction(tx => hasRoom(tx, 'accounts'))) throw accountsLimitReached()
-            const [account] = await options.db.insert(accounts).values({ email: user.email.toLowerCase(), name: user.name }).returning({ id: accounts.id })
+            if (!await db(options).transaction(tx => hasRoom({ db: tx }, 'accounts'))) throw accountsLimitReached()
+            const [account] = await db(options).insert(accounts).values({ email: user.email.toLowerCase(), name: user.name }).returning({ id: accounts.id })
             return { data: { id: account!.id } }
           }
         },
@@ -160,7 +161,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
           // A user deleting their own account: SHADE's row goes after Better Auth's copy (with what refers to it), and
           // the audit log has it like an admin's delete (no address: it is gone).
           after: async (user) => {
-            await options.db.transaction(async (tx) => {
+            await db(options).transaction(async (tx) => {
               await tx.delete(accounts).where(eq(accounts.id, user.id))
               await audit(tx, user.id, 'accounts.delete', 'An account deleted their own account')
             })
@@ -172,8 +173,8 @@ export function accountBetterAuth(options: AccountAuthOptions) {
           // Signing in proves the address (decision 0002 point 24.3): contacts confirms its contact and links it to the
           // account (`onAccountSignIn`). Accounts sign in only with a confirmed address; the check stays, should that change.
           after: async (session) => {
-            const [user] = await options.db.select({ id: accountLogins.id, email: accountLogins.email, emailVerified: accountLogins.emailVerified }).from(accountLogins).where(eq(accountLogins.id, session.userId))
-            if (user?.emailVerified) await accountSignedIn(options.db, { id: user.id, email: user.email })
+            const [user] = await db(options).select({ id: accountLogins.id, email: accountLogins.email, emailVerified: accountLogins.emailVerified }).from(accountLogins).where(eq(accountLogins.id, session.userId))
+            if (user?.emailVerified) await accountSignedIn(db(options), { id: user.id, email: user.email })
           }
         }
       },
@@ -183,7 +184,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
           // sign-up that got past the first check at the same time. Over the limit, this new user (no password yet,
           // no email sent yet) is deleted again and refused; of two sign-ups for the last room, one stays.
           before: async (account) => {
-            if (!await options.db.transaction(tx => keepNewAccount(tx, account.userId))) throw accountsLimitReached()
+            if (!await db(options).transaction(tx => keepNewAccount(tx, account.userId))) throw accountsLimitReached()
           }
         }
       }
@@ -212,7 +213,7 @@ const accountsLimitReached = () => new APIError('CONFLICT', { message: 'This sit
  * transaction.
  */
 async function keepNewAccount(tx: DbOrTx, accountId: string): Promise<boolean> {
-  if (await hasRoom(tx, 'accounts', 0)) return true
+  if (await hasRoom({ db: tx }, 'accounts', 0)) return true
   const [linked] = await tx.select({ id: accountCredentials.id }).from(accountCredentials).where(eq(accountCredentials.accountId, accountId)).limit(1)
   if (linked) return true
   await tx.delete(accounts).where(eq(accounts.id, accountId))
@@ -244,14 +245,14 @@ const LinkClaims = z.looseObject({ email: z.unknown().optional(), updateTo: z.un
  * - UNAUTHORIZED: the password is not the account's.
  * Returns Better Auth's answer headers (the session cookie), to pass on. Audited as `accounts.confirm`.
  */
-export async function confirmAccountAddress(auth: AccountBetterAuth, db: Database, raw: ConfirmAccountAddressInput, headers: Headers): Promise<{ headers: Headers }> {
+export async function confirmAccountAddress(auth: AccountBetterAuth, database: Database, raw: ConfirmAccountAddressInput, headers: Headers): Promise<{ headers: Headers }> {
   const input = parseInput(ConfirmAccountAddressInput, raw)
   // The link's claims as Better Auth signed them, each read as unknown (`verifyJWT` gives null for a link it refuses).
   const payload = LinkClaims.safeParse(await verifyJWT(input.token, auth.options.secret ?? '')).data
   // A link for changing an address carries more (`updateTo`, `requestType`); accounts cannot change theirs.
   const email = typeof payload?.email === 'string' && payload.updateTo === undefined && payload.requestType === undefined ? payload.email.toLowerCase() : null
   if (!email) throw validation({ key: 'accounts.errors.linkExpired' }, 'This link no longer works')
-  const [user] = await db.select({ id: accountLogins.id, emailVerified: accountLogins.emailVerified, hash: accountCredentials.password })
+  const [user] = await db({ db: database }).select({ id: accountLogins.id, emailVerified: accountLogins.emailVerified, hash: accountCredentials.password })
     .from(accountLogins)
     .leftJoin(accountCredentials, and(eq(accountCredentials.accountId, accountLogins.id), eq(accountCredentials.providerId, 'credential')))
     .where(eq(accountLogins.email, email))
@@ -264,7 +265,7 @@ export async function confirmAccountAddress(auth: AccountBetterAuth, db: Databas
     if (!user.emailVerified) {
       // Without a request: Better Auth's own check (`beforeEmailVerification`) lets only this call through.
       await auth.api.verifyEmail({ query: { token: input.token } })
-      await recordAuditAlone(db, { actor: null, via: 'api' }, { action: 'accounts.confirm', targetType: 'account', targetId: user.id, summary: 'An account confirmed their address with the link and their password' })
+      await recordAuditAlone({ db: database }, { actor: null, via: 'api' }, { action: 'accounts.confirm', targetType: 'account', targetId: user.id, summary: 'An account confirmed their address with the link and their password' })
     }
     const signedIn = await auth.api.signInEmail({ body: { email, password: input.password }, headers, returnHeaders: true })
     return { headers: signedIn.headers }

@@ -14,6 +14,7 @@ import { createRedisPorts } from '../../src/redis/driver.ts'
  */
 
 const url = process.env.SHADE_TEST_REDIS_URL!
+const REDIS_TTL_MS = 2000
 const admin = new Redis(url, { lazyConnect: true, connectionName: 'shade-test-admin' })
 
 afterAll(async () => {
@@ -52,7 +53,8 @@ coordinationContract('the Redis driver', () => {
       await removeKeys(prefix)
     }
   }
-})
+// Real time on a real server: a time to live that a stall of a few hundred milliseconds does not run out between renewals.
+}, REDIS_TTL_MS)
 
 describe('the Redis driver', () => {
   it('keeps its keys and messages under its prefix', async () => {

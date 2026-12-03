@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { BaseUpdatedAt, Id } from '../../../kernel/common.ts'
-import { mayHold, TEAM_ROLES_GIVE, type Grant } from '../../../kernel/permissions.ts'
+import { mayHold, setCustomRoles as keepCustomRoles, TEAM_ROLES_GIVE, type Grant } from '../../../kernel/permissions.ts'
+import { collectionActionOf, LIMITED_VERBS, type EntryLimits, type FieldRules } from '../../entries/shared/index.ts'
 import { RoleKey } from './auth.ts'
 
 /* Roles (decision 0010, decision 0010 point 3): named sets of grants; built-in, an admin's own, or a plugin's. */
@@ -11,6 +12,70 @@ import { RoleKey } from './auth.ts'
  */
 export function isAssignable(action: string): boolean {
   return mayHold('member', action) && action !== TEAM_ROLES_GIVE
+}
+
+/**
+ * A role as the Roles screen shows and edits it (until it edits grants itself): the actions it holds, the field rules
+ * and entry limits on its collections' grants, and the roles its `team.roles.give` names.
+ */
+export interface RoleView {
+  actions: string[]
+  fieldRules: FieldRules
+  entryLimits: EntryLimits
+  gives: string[]
+}
+
+/** A role's grants as the Roles screen shows them (`RoleView`); `team.roles.give` is not among its actions. */
+export function roleView(grants: readonly Grant[]): RoleView {
+  const view: RoleView = { actions: [], fieldRules: {}, entryLimits: {}, gives: [] }
+  for (const grant of grants) {
+    if (grant.action === TEAM_ROLES_GIVE) {
+      view.gives = [...grant.roles ?? []]
+      continue
+    }
+    view.actions.push(grant.action)
+    const collection = collectionActionOf(grant.action)?.slug
+    if (!collection) continue
+    if (grant.fields && Object.keys(grant.fields).length) view.fieldRules[collection] = { ...grant.fields }
+    if (grant.entries) view.entryLimits[collection] = grant.entries
+  }
+  view.actions.sort()
+  return view
+}
+
+/**
+ * A role's grants from what the Roles screen sets (decision 0010 point 2): one grant per action; a collection's field
+ * rules on each of its grants, its entry limit on its update, delete and publish grants; the roles it gives as one
+ * `team.roles.give` grant. Rules and limits of a collection the role holds no action of are left out: they narrowed
+ * nothing.
+ */
+export function roleGrants(view: { actions: readonly string[], fieldRules?: FieldRules | null, entryLimits?: EntryLimits | null, gives?: readonly string[] }): Grant[] {
+  const grants: Grant[] = [...new Set(view.actions)].sort().map((action) => {
+    const match = collectionActionOf(action)
+    if (!match) return { action }
+    const fields = view.fieldRules?.[match.slug]
+    const entries = LIMITED_VERBS.has(match.verb) ? view.entryLimits?.[match.slug] : undefined
+    return { action, ...(fields && Object.keys(fields).length ? { fields: { ...fields } } : {}), ...(entries ? { entries } : {}) }
+  })
+  if (view.gives?.length) grants.push({ action: TEAM_ROLES_GIVE, roles: [...new Set(view.gives)] })
+  return grants.sort((a, b) => (a.action < b.action ? -1 : a.action > b.action ? 1 : 0))
+}
+
+/**
+ * A custom role to keep (`setCustomRoles`): its grants, as stored; or, as a test or the SDK's testing entry describes
+ * one, its actions with field rules and entry limits, made into grants as the Roles screen's are (`roleGrants`).
+ */
+export type CustomRoleToKeep = { key: string, name?: string, plugin?: string | null } & (
+  | { grants: readonly Grant[] }
+  | { actions: readonly string[], fieldRules?: FieldRules | null, entryLimits?: EntryLimits | null, gives?: readonly string[] }
+)
+
+/**
+ * Replaces the custom roles the permission check keeps (the kernel's `setCustomRoles`), each by its grants or by what
+ * the Roles screen sets (`roleGrants`): what tests and the SDK's testing entry describe roles with.
+ */
+export function setCustomRoles(roles: readonly CustomRoleToKeep[]): void {
+  keepCustomRoles(roles.map(role => ({ key: role.key, name: role.name, plugin: role.plugin, grants: 'grants' in role ? role.grants : roleGrants(role) })))
 }
 
 /**

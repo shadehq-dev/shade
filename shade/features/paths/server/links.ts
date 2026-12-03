@@ -8,7 +8,7 @@ setEntryLinks({
   linkable: hasAddresses,
   paths: async (ctx, links, locale) => {
     if (!links.length) return new Map()
-    const languages = languagesOf(await readSiteSettings(ctx.db))
+    const languages = languagesOf(await readSiteSettings(ctx))
     return entryPaths(ctx, languages, links, locale ?? languages.default)
   }
 })

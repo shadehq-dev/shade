@@ -11,16 +11,21 @@ import type { ShadePlugin } from '../kernel/plugins/define.ts'
 import { notFound } from '../kernel/errors.ts'
 import { loadPlugins } from '../kernel/plugins/loader.ts'
 import { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
-import { forPlugin } from '../kernel/context.ts'
+import { bindPrincipal, forPlugin } from '../kernel/context.ts'
 import type { Database } from '../kernel/db/index.ts'
-import { createTestDatabase } from '../kernel/db/testing.ts'
-import { registerCollectionActions, resetPermissions } from '../kernel/permissions.ts'
+import { createTestDatabase, ownerOfTestDatabase } from '../kernel/db/testing.ts'
+import { MAIN_TENANT, scopedDb } from '../kernel/data/scoped.ts'
+import { resetPermissions } from '../kernel/permissions.ts'
+// The modules and their permissions, as at start: `resetPermissions` keeps them.
+import '../exports/register-modules.ts'
 import { setPluginSwitch } from '../kernel/plugins/switch.ts'
 import { createVault } from '../kernel/vault.ts'
 import { readLocales, setPluginMessages } from '../kernel/messages.ts'
-import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
+import { builtinCollections, clearCollections, registerCollectionActions, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
 import { pluginCapabilities as pluginCapabilitiesTable, plugins as pluginsTable, programs as programsTable, settings as settingsTable } from '../exports/tables-all.ts'
 import { withProcessConnections } from '../features/plugin-manager/server/connections.ts'
+import { refreshPluginSwitch as refreshSwitch } from '../exports/core.ts'
+import { handleFirst } from './handle-first.ts'
 import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
 import { ProgramDeclaration } from '../features/programs/shared/programs.ts'
 import type { ProgramHost, ProgramHostCall } from '../kernel/ports.ts'
@@ -67,14 +72,28 @@ export { packIpCountries, useIpCountryData as stubIpCountries, type IpCountryDat
 export { setTaxSeams as stubVies } from '../business/tax/server/vies.ts'
 export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 // The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a plugin lets each role do; `resetPermissions` forgets them.
-export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions.ts'
+export { resetPermissions } from '../kernel/permissions.ts'
+export { registerCollectionActions } from '../features/entries/shared/permissions.ts'
+export { setCustomRoles } from '../features/team/shared/roles.ts'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared/index.ts'
-export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins-all.ts'
+export { isPluginOn, setPluginSwitch, validatePlugin } from '../exports/plugins-all.ts'
+
+/**
+ * Core's `loadPlugins`, but on a test database (`createTestDatabase`) it migrates as the database's owner when `owner`
+ * is not given: `db` is the running role, which may not create a table (decision 0007 point 9).
+ */
+function loadPluginsForTests(...[plugins, options]: Parameters<typeof loadPlugins>): ReturnType<typeof loadPlugins> {
+  const owner = options.owner ?? (options.migrate ? ownerOfTestDatabase(options.db) : undefined)
+  return loadPlugins(plugins, { ...options, ...owner ? { owner } : {} })
+}
+export { loadPluginsForTests as loadPlugins }
 // What `shade-plugin build` and the API find wrong with a plugin's files: a site head part without consent (decision 0017 point 6).
 export { folderProblems } from '../exports/plugins-all.ts'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts.ts'
 export type { EmailDriver } from '../features/email/server/drivers/types.ts'
+// Rereads which plugins are on after a test switched one in the database: handle first, as plugins' tests call it.
+export const refreshPluginSwitch = handleFirst(refreshSwitch)
 
 /*
  * Core's services that plugin tests drive, the way an instance would: content, plugins (switch, settings, turning
@@ -99,7 +118,6 @@ export {
   listPublicEntries,
   publishEntry,
   purgeExpired,
-  refreshPluginSwitch,
   resolveDataSource,
   setPluginEnabled,
   turnOffPlugin,
@@ -209,6 +227,11 @@ export interface TestInstanceOptions {
 export interface TestInstance {
   db: Database
   /**
+   * The database owner's handle, past row-level security: for a test's own set-up and checks of rows (core's tables, or
+   * the plugin's own outside its code). The plugin's code gets `ctx()`, whose statements run as the plugin.
+   */
+  owner: Database
+  /**
    * A context as the plugin's code gets it, acting for `role` (`null`: nobody signed in): the plugin's own (`plugin`,
    * default the first given), with files refused, a rebuild that does nothing and the harness's vault.
    */
@@ -231,16 +254,17 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   const test = await createTestDatabase()
   const names = plugins.map(plugin => plugin.name)
   try {
-    await loadPlugins(plugins, { db: test.db, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })
+    await loadPlugins(plugins, { db: test.db, owner: test.owner, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })
     // Their team roles (plugin roles), as the API keeps them at start: a context's actor may hold one.
-    await syncPluginRoles(test.db, plugins)
-    await loadCustomRoles(test.db)
+    await syncPluginRoles(test, plugins)
+    await loadCustomRoles(test)
     setPluginSwitch(names, names)
-    await test.db.insert(settingsTable).values({
+    // Seeded by the database's owner, as core's own tests seed: the rows belong to the settings and plugins modules.
+    await test.owner.insert(settingsTable).values({
       id: 1,
       values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, ...options.site } as never
     })
-    for (const name of names) await test.db.insert(pluginsTable).values({ name, enabled: true, settings: options.settings?.[name] ?? {} })
+    for (const name of names) await test.owner.insert(pluginsTable).values({ name, enabled: true, settings: options.settings?.[name] ?? {} })
   } catch (error) {
     await test.drop()
     throw error
@@ -248,19 +272,23 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   return {
     db: test.db,
-    ctx: (role = 'admin', { plugin = names[0]!, extra = {} } = {}) => forPlugin({
-      db: test.db,
-      actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null,
-      via: role ? 'admin' : 'api',
-      get files(): never {
-        throw new Error('The test instance has no files driver: give one in extra')
-      },
-      rebuild: { request: () => {}, flush: async () => {} },
-      vault,
-      apiUrl: 'https://admin.example.org',
-      ...options.context?.(),
-      ...extra
-    } as ServiceContext, plugin),
+    owner: test.owner,
+    ctx: (role = 'admin', { plugin = names[0]!, extra = {} } = {}) => {
+      // Who acts is recorded by the kernel (`bindPrincipal`), as for a request: an `actor` in `extra` replaces the role's.
+      const { actor = role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null, ...rest } = { ...options.context?.(), ...extra } as Partial<ServiceContext>
+      return forPlugin(bindPrincipal({
+        db: test.db,
+        actor: null,
+        via: role ? 'admin' : 'api',
+        get files(): never {
+          throw new Error('The test instance has no files driver: give one in extra')
+        },
+        rebuild: { request: () => {}, flush: async () => {} },
+        vault,
+        apiUrl: 'https://admin.example.org',
+        ...rest
+      } as ServiceContext, actor), plugin)
+    },
     close: async () => {
       setPluginSwitch([], [])
       clearCollections()
@@ -297,7 +325,8 @@ export async function fakeProgramHost(db: Database, answers: Readonly<Record<str
       limits: { cpus: 1, memoryMb: 128, diskMb: 64 },
       ports: [8080]
     })
-    await db.insert(programsTable).values({ name, description: declaration.description, declaration, imageDigest: `sha256:${'0'.repeat(64)}`, status: 'approved', approvedAt: new Date() })
+    // As the programs module approves one: the row is its own under row-level security.
+    await scopedDb(db, { owner: 'programs', tenant: MAIN_TENANT }).insert(programsTable).values({ name, description: declaration.description, declaration, imageDigest: `sha256:${'0'.repeat(64)}`, status: 'approved', approvedAt: new Date() })
       .onConflictDoUpdate({ target: programsTable.name, set: { declaration, status: 'approved' } })
     await memory.programHost.register(declaration, true)
     await memory.programHost.start(name, 'shd_a-stand-in-token-for-tests')
@@ -336,11 +365,12 @@ export { holdLock, outcomeOf, untilWaiting } from './tools/lock-waits.ts'
  * set-up, not for what a settings save does.
  */
 export async function setPluginSettings(db: Database, plugin: string, settings: Record<string, unknown>): Promise<void> {
-  await db.update(pluginsTable).set({ settings }).where(eq(pluginsTable.name, plugin))
+  // As the plugins module saves them: the row is its own under row-level security.
+  await scopedDb(db, { owner: 'plugins', tenant: MAIN_TENANT }).update(pluginsTable).set({ settings }).where(eq(pluginsTable.name, plugin))
 }
 
 /** Agrees to a capability for a plugin in a test, as an admin does on the consent screen: active, with its parameters. */
 export async function grantCapability(db: Database, plugin: string, capability: string, params: Record<string, unknown> = {}): Promise<void> {
-  await db.insert(pluginCapabilitiesTable).values({ plugin, capability, state: 'active', params })
+  await scopedDb(db, { owner: 'plugins', tenant: MAIN_TENANT }).insert(pluginCapabilitiesTable).values({ plugin, capability, state: 'active', params })
     .onConflictDoUpdate({ target: [pluginCapabilitiesTable.plugin, pluginCapabilitiesTable.capability], set: { state: 'active', reason: null, params } })
 }

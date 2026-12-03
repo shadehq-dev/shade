@@ -11,7 +11,8 @@ import { contentCheck } from '../../../testing/fixtures/plugins/entry-probe/serv
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { createEntry, getEntry, getPublicEntry, publishEntry, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
-import type { FieldCheck, FieldCheckContext } from '../../../../features/entries/server/field-checks.ts'
+import { registerFieldCheck, runFieldCheck, unregisterFieldChecks, type FieldCheck, type FieldCheckContext } from '../../../../features/entries/server/field-checks.ts'
+import { scopeOf } from '../../../../kernel/data/scoped.ts'
 import type { FieldDescriptor } from '../../../../fields/index.ts'
 import type { CollectionConfig } from '../../../../features/entries/shared/index.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -69,7 +70,7 @@ describe('json fields', () => {
   beforeEach(async () => {
     runs.length = 0
     test = await createTestDatabase()
-    await loadEntryProbe(test.db, { extend: { fieldChecks: { card: recording, content: contentCheck } } })
+    await loadEntryProbe(test, { extend: { fieldChecks: { card: recording, content: contentCheck } } })
   })
   afterEach(async () => {
     await test.drop()
@@ -87,7 +88,7 @@ describe('json fields', () => {
 
   /** Loads the fixture with its cards collection replaced (in its manifest too), checked by `recording`, and `plugins`. */
   const loadWithCards = (cards: CollectionConfig, plugins: readonly ShadePlugin[] = []) =>
-    loadEntryProbe(test.db, { collections: [cards], plugins, extend: { fieldChecks: { card: recording, content: contentCheck }, collections: probeCollections.map(collection => (collection.slug === CARDS ? cards : collection)) } })
+    loadEntryProbe(test, { collections: [cards], plugins, extend: { fieldChecks: { card: recording, content: contentCheck }, collections: probeCollections.map(collection => (collection.slug === CARDS ? cards : collection)) } })
 
   /** The issues of a refused write. */
   const refused = async (write: Promise<unknown>) => {
@@ -173,5 +174,20 @@ describe('json fields', () => {
   it('refuses to load a collection naming a check of its own plugin that it doesn\'t have', async () => {
     const typo = { ...probeCards, fields: probeCards.fields.map(field => (field.kind === 'json' ? { ...field, check: 'entry-probe:crad' } : field)) }
     await expect(loadWithCards(typo)).rejects.toThrow('names the check "entry-probe:crad", which its fieldChecks don\'t have')
+  })
+
+  it('runs the check of a plugin on a handle scoped to the plugin, not to the part that saves', async () => {
+    let owner: string | undefined
+    registerFieldCheck('entry-probe', 'owner', { ...cardCheck, check: async (value, context) => {
+      owner = scopeOf(context.db)?.owner
+      return { value, issues: [] }
+    } })
+    try {
+      const answer = await runFieldCheck('entry-probe:owner', null, { ctx: admin(), db: test.db, collection: CARDS, entryId: null, data: {}, path: 'card', stage: 'save', mode: 'save' } as unknown as FieldCheckContext, async () => null)
+      expect(answer.ok).toBe(true)
+      expect(owner).toBe('plugin:entry-probe')
+    } finally {
+      unregisterFieldChecks(['entry-probe:owner'])
+    }
   })
 })

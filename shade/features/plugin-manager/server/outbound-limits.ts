@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { effectiveOutboundLimit, listOutboundUse } from '../../../kernel/outbound-limit.ts'
@@ -9,9 +10,10 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { SetOutboundLimitInput, type OutboundCalls, type OutboundLimit } from '../shared/outbound.ts'
-import { declaredCallsPerMinute } from './capabilities.ts'
+import { declaredCallsPerMinute, forgetCapabilityStates, outboundCallsOf } from './capabilities.ts'
 import { pluginOutboundLimits } from './outbound-limits.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
+import { db } from './data.ts'
 
 /*
  * The limit on a plugin's calls out (decision 0011 point 13; `kernel/outbound-limit.ts`): the default, lowered by what
@@ -20,9 +22,14 @@ import { untrustedPlugins } from './untrusted.sql.ts'
  */
 
 /** The calls a minute to each host that `plugin` may make: the lowest of the default, its declaration and an admin's. */
-export async function outboundLimitOf(db: DbOrTx, plugin: string): Promise<number> {
-  const [row] = await db.select({ callsPerMinute: pluginOutboundLimits.callsPerMinute }).from(pluginOutboundLimits).where(eq(pluginOutboundLimits.plugin, plugin))
-  return effectiveOutboundLimit(await declaredCallsPerMinute(db, plugin), row?.callsPerMinute)
+export async function outboundLimitOf(ctx: DataContext, plugin: string): Promise<number> {
+  return outboundLimitIn({ db: db(ctx) }, plugin)
+}
+
+/** `outboundLimitOf`, read with the plugin's capabilities: once in `ctx`'s request or step (decision 0019 point 8.3). */
+export async function outboundLimitIn(ctx: { db: DbOrTx }, plugin: string): Promise<number> {
+  const { declared, admin } = await outboundCallsOf(ctx, plugin)
+  return effectiveOutboundLimit(declared, admin)
 }
 
 const installedNames = async (db: DbOrTx): Promise<string[]> => [
@@ -43,7 +50,7 @@ async function limitsOf(db: DbOrTx): Promise<OutboundLimit[]> {
 /** The plugins' calls out now (calls in the last minute, calls refused in the last hour) and the limits. Permission: `plugins.read`. */
 export async function listOutboundCalls(ctx: ServiceContext): Promise<OutboundCalls> {
   assertCan(ctx.actor, 'plugins.read')
-  const limits = await limitsOf(ctx.db)
+  const limits = await limitsOf(db(ctx))
   const limitOf = new Map(limits.map(entry => [entry.plugin, entry.limit]))
   const calls = (await listOutboundUse()).map(use => ({ ...use, limit: limitOf.get(use.plugin) ?? OUTBOUND_LIMIT_DEFAULT }))
   return { defaultLimit: OUTBOUND_LIMIT_DEFAULT, calls, limits }
@@ -57,15 +64,16 @@ export async function listOutboundCalls(ctx: ServiceContext): Promise<OutboundCa
 export async function setOutboundLimit(ctx: ServiceContext, input: SetOutboundLimitInput): Promise<OutboundCalls> {
   assertCan(ctx.actor, 'plugins.manage')
   const { plugin, callsPerMinute } = parseInput(SetOutboundLimitInput, input)
-  if (!(await installedNames(ctx.db)).includes(plugin)) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
-  await inTransaction(ctx, async ({ db }) => {
+  if (!(await installedNames(db(ctx))).includes(plugin)) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     if (callsPerMinute === null) {
-      await db.delete(pluginOutboundLimits).where(eq(pluginOutboundLimits.plugin, plugin))
+      await tx.delete(pluginOutboundLimits).where(eq(pluginOutboundLimits.plugin, plugin))
     } else {
       const updatedBy = teamMemberIdOf(ctx)
-      await db.insert(pluginOutboundLimits).values({ plugin, callsPerMinute, updatedBy }).onConflictDoUpdate({ target: pluginOutboundLimits.plugin, set: { callsPerMinute, updatedBy, updatedAt: new Date() } })
+      await tx.insert(pluginOutboundLimits).values({ plugin, callsPerMinute, updatedBy }).onConflictDoUpdate({ target: pluginOutboundLimits.plugin, set: { callsPerMinute, updatedBy, updatedAt: new Date() } })
     }
-    await recordAudit(db, ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'plugins.outbound-limit',
       targetType: 'plugin',
       targetId: plugin,
@@ -73,5 +81,6 @@ export async function setOutboundLimit(ctx: ServiceContext, input: SetOutboundLi
       meta: { plugin, callsPerMinute }
     })
   })
+  forgetCapabilityStates(ctx)
   return listOutboundCalls(ctx)
 }

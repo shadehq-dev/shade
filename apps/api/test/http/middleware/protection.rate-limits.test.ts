@@ -65,7 +65,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
     test = await createTestDatabase()
     redis = testRedis()
     reached.length = 0
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.useRealTimers()
@@ -171,7 +171,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
     const confirm = (api: Api) => api.request('/api/v1/account/confirm', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.11' } })
     for (let i = 0; i < 10; i++) await confirm(i % 2 ? one : two)
     for (let i = 0; i < 4; i++) expect((await confirm(i % 2 ? one : two)).status).toBe(429)
-    const entries = await test.db.select().from(tables.auditLog)
+    const entries = await test.owner.select().from(tables.auditLog)
     expect(entries).toMatchObject([{ action: 'protection.rate-limited', targetId: 'account.confirm', via: 'api', actorId: null }])
     // Nothing in Redis lives forever: each window's counter expires two windows after its first hit, at most; the
     // hour's count of API requests (decision 0004 point 15.5) after 3 hours, once the worker's snapshots have read it.
@@ -266,7 +266,7 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
       expect(user.status).toBe(503)
       expect(reached).toEqual([])
       // The instance's admins see it: the first 503 of a few seconds goes to the error log (decision 0018).
-      await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toEqual(expect.arrayContaining([expect.objectContaining({ source: 'api', message: 'Requests cannot be counted just now. Try again shortly.', path: '/api/auth/login' })])))
+      await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toEqual(expect.arrayContaining([expect.objectContaining({ source: 'api', message: 'Requests cannot be counted just now. Try again shortly.', path: '/api/auth/login' })])))
     })
 
     it('refuses every other limited route with 503 too, quickly once the connection is known to be down', async () => {

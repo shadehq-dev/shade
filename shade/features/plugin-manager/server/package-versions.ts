@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { conflict, isShadeError, notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { compareVersions, satisfiesVersion } from '../../../kernel/plugins/compat.ts'
@@ -11,11 +12,13 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { pluginDataMigrationsRunSince } from '../../../kernel/upgrades/data-migration-runner.ts'
 import { PackageConsentInput, SwitchKeptPackageInput } from '../shared/capabilities.ts'
 import { packageCapabilities, PluginPackageFile, type InstalledPluginPackage, type KeptPackageSwitch, type KeptPluginPackage, type PluginPackageLeftOut } from '../shared/packages.ts'
-import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities.ts'
+import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
 import { approvalsForTrust, checkConsent, checkedPackage, detailOf, keepReplaced, listInstalledPackages, requirementsOf, summaryOf } from './packages.ts'
 import { pluginPackages, pluginPreviousPackages, pluginStagedPackages } from './packages.sql.ts'
 import type { TrustedPluginKey } from './signatures.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * A plugin's other versions (decision 0004 point 6, batch UP2): one staged for a later SHADE, switched in at that SHADE's
@@ -33,8 +36,8 @@ export interface PackageTrustSettings {
 // Staged packages
 
 /** The staged packages that fit the running SHADE: those the next start switches in. */
-export async function stagedToSwitchIn(db: DbOrTx): Promise<{ name: string, version: string }[]> {
-  const rows = await db.select({ name: pluginStagedPackages.name, version: pluginStagedPackages.version, package: pluginStagedPackages.package }).from(pluginStagedPackages).orderBy(pluginStagedPackages.name)
+export async function stagedToSwitchIn(ctx: DataContext): Promise<{ name: string, version: string }[]> {
+  const rows = await db(ctx).select({ name: pluginStagedPackages.name, version: pluginStagedPackages.version, package: pluginStagedPackages.package }).from(pluginStagedPackages).orderBy(pluginStagedPackages.name)
   return rows.filter(row => fitsRunning(row.package)).map(({ name, version }) => ({ name, version }))
 }
 
@@ -49,8 +52,9 @@ const fitsRunning = (stored: Record<string, unknown>) => typeof stored.shade ===
  * switched in and what was dropped. Infrastructure, with no actor or permission check: the upgrade history's row for
  * this start names the new versions.
  */
-export async function switchInStagedPackages(db: Database): Promise<{ switched: { name: string, from: string, to: string }[], dropped: { name: string, version: string, problem: string }[] }> {
-  return db.transaction(async (tx) => {
+export async function switchInStagedPackages(ctx: ServiceContext): Promise<{ switched: { name: string, from: string, to: string }[], dropped: { name: string, version: string, problem: string }[] }> {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, 'plugin-packages')
     const switched: { name: string, from: string, to: string }[] = []
     const dropped: { name: string, version: string, problem: string }[] = []
@@ -155,7 +159,7 @@ async function stagedPackages(db: DbOrTx): Promise<Map<string, { version: string
  */
 export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, PluginPackageLeftOut>> = {}, settings?: PackageTrustSettings): Promise<{ packages: InstalledPluginPackage[], restartPending: boolean }> {
   const listed = await listInstalledPackages(ctx, loaded, leftOut)
-  const [staged, kept] = await Promise.all([stagedPackages(ctx.db), keptPackages(ctx.db, settings ?? { trustedKeys: ctx.trustedPluginKeys ?? [], approvalsOn: false })])
+  const [staged, kept] = await Promise.all([stagedPackages(db(ctx)), keptPackages(db(ctx), settings ?? { trustedKeys: ctx.trustedPluginKeys ?? [], approvalsOn: false })])
   return { ...listed, packages: listed.packages.map(item => ({ ...item, staged: staged.get(item.name) ?? null, kept: kept.get(item.name) ?? null })) }
 }
 
@@ -180,11 +184,11 @@ async function rowsOf(db: DbOrTx, name: string): Promise<{ kept: PreviousRow, in
  */
 export async function keptPackageSwitch(ctx: ServiceContext, name: string, settings: PackageTrustSettings): Promise<KeptPackageSwitch> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { kept, installed } = await rowsOf(ctx.db, name)
-  const problem = await keptProblem(ctx.db, kept, installed, settings)
+  const { kept, installed } = await rowsOf(db(ctx), name)
+  const problem = await keptProblem(db(ctx), kept, installed, settings)
   const pkg = PluginPackageFile.safeParse(kept.package)
   const restores = pkg.success && restoresExactly(kept, pkg.data)
-  const summary = !problem && !restores && pkg.success ? await summaryOf(ctx.db, pkg.data, kept.signedBy) : null
+  const summary = !problem && !restores && pkg.success ? await summaryOf(db(ctx), pkg.data, kept.signedBy) : null
   return { name, version: kept.version, direction: directionOf(kept.version, installed.version), problem, restores, summary }
 }
 
@@ -202,12 +206,13 @@ export async function keptPackageSwitch(ctx: ServiceContext, name: string, setti
 export async function switchToKeptPackage(ctx: ServiceContext, name: string, input: SwitchKeptPackageInput, settings: PackageTrustSettings): Promise<KeptPackageSwitch> {
   assertCan(ctx.actor, 'plugins.manage')
   const { accepted } = parseInput(SwitchKeptPackageInput, input)
-  const before = await rowsOf(ctx.db, name)
-  const problem = await keptProblem(ctx.db, before.kept, before.installed, settings)
+  const before = await rowsOf(db(ctx), name)
+  const problem = await keptProblem(db(ctx), before.kept, before.installed, settings)
   if (problem) throw conflict({ key: 'pluginManager.errors.keptRefused', params: { plugin: name, version: before.kept.version, problem } }, `The ${name} plugin can't switch to ${before.kept.version}: ${problem}`)
   const pkg = PluginPackageFile.parse(before.kept.package)
   const direction = directionOf(before.kept.version, before.installed.version)
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, 'plugin-packages')
     // What was checked is still what is stored: another switch or an update meanwhile is refused, to be looked at again.
     const { kept, installed } = await rowsOf(tx, name)
@@ -230,13 +235,14 @@ export async function switchToKeptPackage(ctx: ServiceContext, name: string, inp
         await tx.insert(pluginCapabilities).values(kept.capabilities.map(state => ({ plugin: name, capability: state.capability, state: state.state, reason: state.reason, params: state.params, agreedBy: state.agreedBy, agreedAt: new Date(state.agreedAt) })))
       }
     }
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.switch-version',
       targetType: 'plugin',
       targetId: name,
       summary: `Switched the ${name} package ${direction} from ${installed.version} to ${kept.version}`,
       meta: { from: installed.version, to: kept.version, direction, states: restores ? 'restored' : 'consented' }
     })
+    forgetCapabilityStates(ctx)
     return { name, version: kept.version, direction, problem: null, restores, summary: consented?.summary ?? null }
   })
 }

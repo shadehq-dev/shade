@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, ilike, sql } from 'drizzle-orm'
 import type { Paginated } from '../../../kernel/common.ts'
-import { withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, parseInput, rateLimited, unauthorized } from '../../../kernel/errors.ts'
 import { toAccountId, toOrganisationId, type AccountId, type OrganisationId } from '../../../kernel/identity/ids.ts'
@@ -29,6 +29,7 @@ import { createInvite, sendInvite } from './organisation-invites.ts'
 import { leave, ownersOf, removeOrganisations } from './organisation-members.ts'
 import { keptByPlugins } from './organisation-tables.ts'
 import { organisationInvites, organisationMembers, organisations } from './organisations.sql.ts'
+import { db } from './data.ts'
 
 /*
  * Organisations (decision 0009): accounts bundled together, kept by the accounts part. The team sees and manages every one
@@ -85,7 +86,7 @@ async function placeOf(db: DbOrTx, organisationId: OrganisationId, by: Organisat
 }
 
 const audit = (db: DbOrTx, ctx: ServiceContext, organisationId: OrganisationId, by: OrganisationActor, summary: string, meta: Record<string, unknown> = {}) =>
-  recordAudit(db, ctx, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisationId, summary, meta: { ...meta, by: 'team' in by ? 'team' : { account: by.account } } })
+  recordAudit({ db: db }, ctx, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisationId, summary, meta: { ...meta, by: 'team' in by ? 'team' : { account: by.account } } })
 
 /** One organisation as `by` sees it: emails and invitations only for the team, owners and managers. */
 async function viewOf(db: DbOrTx, row: typeof organisations.$inferSelect, place: OrganisationRank | null): Promise<Organisation> {
@@ -117,9 +118,9 @@ export async function listOrganisations(ctx: ServiceContext, query: Organisation
   const { limit, offset } = pageOf(parsed)
   const members = sql<number>`(select count(*)::int from ${organisationMembers} where ${organisationMembers.organisationId} = ${organisations.id})`
   const [rows, [total]] = await Promise.all([
-    ctx.db.select({ id: organisations.id, name: organisations.name, createdAt: organisations.createdAt, members }).from(organisations).where(where)
+    db(ctx).select({ id: organisations.id, name: organisations.name, createdAt: organisations.createdAt, members }).from(organisations).where(where)
       .orderBy(asc(organisations.name), asc(organisations.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(organisations).where(where)
+    db(ctx).select({ value: count() }).from(organisations).where(where)
   ])
   return { items: rows.map(row => ({ id: row.id, name: row.name, members: Number(row.members), createdAt: toIso(row.createdAt) })), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -128,16 +129,16 @@ export async function listOrganisations(ctx: ServiceContext, query: Organisation
 export async function getOrganisation(ctx: ServiceContext, id: string): Promise<Organisation> {
   assertCan(ctx.actor, 'accounts.organisations.read')
   const key = toOrganisationId(id)
-  const [row] = key ? await ctx.db.select().from(organisations).where(eq(organisations.id, key)) : []
+  const [row] = key ? await db(ctx).select().from(organisations).where(eq(organisations.id, key)) : []
   if (!row) throw organisationNotFound()
-  return viewOf(ctx.db, row, null)
+  return viewOf(db(ctx), row, null)
 }
 
 /** The organisations an account belongs to, for its row on the Accounts screen. Permission `accounts.organisations.read`. */
 export async function organisationsOfAccount(ctx: ServiceContext, accountId: string): Promise<MyOrganisation[]> {
   assertCan(ctx.actor, 'accounts.organisations.read')
   const key = toAccountId(accountId)
-  return key ? membershipsOf(ctx.db, key) : []
+  return key ? membershipsOf(db(ctx), key) : []
 }
 
 /**
@@ -149,20 +150,21 @@ export async function createOrganisation(ctx: ServiceContext, input: TeamCreateO
   assertCan(ctx.actor, 'accounts.organisations.manage')
   const { name, owner } = parseInput(TeamCreateOrganisationInput, input)
   const by: OrganisationActor = { team: true }
-  const { row, invite } = await ctx.db.transaction(async (tx) => {
+  const { row, invite } = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.insert(organisations).values({ name }).returning()
     const [account] = await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.email, owner))
     let invite: Awaited<ReturnType<typeof createInvite>> | null = null
     if (account && await isConfirmed(tx, account.id)) {
       await tx.insert(organisationMembers).values({ organisationId: row!.id, accountId: account.id, rank: 'owner' })
     } else {
-      invite = await createInvite(withDb(ctx, tx), row!, { email: owner, rank: 'owner' }, by)
+      invite = await createInvite(inTx, row!, { email: owner, rank: 'owner' }, by)
     }
     await audit(tx, ctx, row!.id, by, 'Started an organisation')
     return { row: row!, invite }
   })
   if (invite) await sendInvite(ctx, invite)
-  return viewOf(ctx.db, row, null)
+  return viewOf(db(ctx), row, null)
 }
 
 // ─── the site ───────────────────────────────────────────────────────────────────────────────────
@@ -176,17 +178,18 @@ async function membershipsOf(db: DbOrTx, accountId: AccountId): Promise<MyOrgani
 
 /** The organisations the signed-in account belongs to, with their place in each. UNAUTHORIZED. */
 export async function myOrganisations(ctx: ServiceContext, account: SignedInOrganisationAccount | null): Promise<MyOrganisation[]> {
-  return membershipsOf(ctx.db, signedIn(account))
+  const by = signedIn(account)
+  return membershipsOf(db(ctx), by)
 }
 
 /** One of the signed-in account's organisations, as their place lets them see it. UNAUTHORIZED; NOT_FOUND for any other. */
 export async function myOrganisation(ctx: ServiceContext, account: SignedInOrganisationAccount | null, id: string): Promise<MyOrganisationView> {
   const by = signedIn(account)
   const key = toOrganisationId(id)
-  const [row] = key ? await ctx.db.select().from(organisations).where(eq(organisations.id, key)) : []
+  const [row] = key ? await db(ctx).select().from(organisations).where(eq(organisations.id, key)) : []
   if (!row) throw organisationNotFound()
-  const rank = await placeOf(ctx.db, row.id, { account: by })
-  return { ...await viewOf(ctx.db, row, rank), rank: rank! }
+  const rank = await placeOf(db(ctx), row.id, { account: by })
+  return { ...await viewOf(db(ctx), row, rank), rank: rank! }
 }
 
 /**
@@ -197,16 +200,17 @@ export async function myOrganisation(ctx: ServiceContext, account: SignedInOrgan
 export async function createMyOrganisation(ctx: ServiceContext, account: SignedInOrganisationAccount | null, input: CreateOrganisationInput): Promise<MyOrganisationView> {
   const by = signedIn(account)
   const { name } = parseInput(CreateOrganisationInput, input)
-  if (!await mayAccountsCreateOrganisations(ctx.db)) throw forbidden({ key: 'accounts.organisations.errors.teamCreates' }, 'Organisations are started by the team')
+  if (!await mayAccountsCreateOrganisations(db(ctx))) throw forbidden({ key: 'accounts.organisations.errors.teamCreates' }, 'Organisations are started by the team')
   const attempt = await hitRateLimit(ctx.counters, `organisations.create:${by}`, CREATE_LIMIT.limit, CREATE_LIMIT.windowMs)
   if (!attempt.allowed) throw rateLimited()
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.insert(organisations).values({ name }).returning()
     await tx.insert(organisationMembers).values({ organisationId: row!.id, accountId: by, rank: 'owner' })
     await audit(tx, ctx, row!.id, { account: by }, 'Started an organisation')
     return row!
   })
-  return { ...await viewOf(ctx.db, row, 'owner'), rank: 'owner' }
+  return { ...await viewOf(db(ctx), row, 'owner'), rank: 'owner' }
 }
 
 // ─── both: one rule for the team and for accounts ───────────────────────────────────────────────
@@ -220,7 +224,8 @@ const ownerOnly = (place: OrganisationRank | null) => {
 export async function renameOrganisation(ctx: ServiceContext, by: OrganisationActor, id: string, input: RenameOrganisationInput): Promise<void> {
   if ('team' in by) assertCan(ctx.actor, 'accounts.organisations.manage')
   const { name } = parseInput(RenameOrganisationInput, input)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row = await lockOrganisation(tx, id)
     ownerOnly(await placeOf(tx, row.id, by))
     await tx.update(organisations).set({ name, updatedAt: new Date() }).where(eq(organisations.id, row.id))
@@ -237,7 +242,8 @@ export async function renameOrganisation(ctx: ServiceContext, by: OrganisationAc
 export async function inviteToOrganisation(ctx: ServiceContext, by: OrganisationActor, id: string, input: InviteToOrganisationInput): Promise<void> {
   if ('team' in by) assertCan(ctx.actor, 'accounts.organisations.manage')
   const wanted = parseInput(InviteToOrganisationInput, input)
-  const invite = await ctx.db.transaction(async (tx) => {
+  const invite = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row = await lockOrganisation(tx, id)
     const place = await placeOf(tx, row.id, by)
     if (place === 'member' || (place === 'manager' && wanted.rank !== 'member')) {
@@ -249,7 +255,7 @@ export async function inviteToOrganisation(ctx: ServiceContext, by: Organisation
     const perOrganisation = await hitRateLimit(ctx.counters, `organisations.invite:${row.id}`, 20, 24 * 60 * 60 * 1000)
     const perInviter = await hitRateLimit(ctx.counters, `organisations.invite-by:${'team' in by ? `team:${ctx.actor?.id ?? ''}` : by.account}`, 10, 60 * 60 * 1000)
     if (!perOrganisation.allowed || !perInviter.allowed) throw rateLimited()
-    const invite = await createInvite(withDb(ctx, tx), row, wanted, by)
+    const invite = await createInvite(inTx, row, wanted, by)
     await audit(tx, ctx, row.id, by, `Invited someone as ${wanted.rank}`, { rank: wanted.rank })
     return invite
   })
@@ -259,7 +265,8 @@ export async function inviteToOrganisation(ctx: ServiceContext, by: Organisation
 /** Withdraws an invitation: the team or an owner, a manager only one for `member`. FORBIDDEN, NOT_FOUND. Audited. */
 export async function withdrawInvite(ctx: ServiceContext, by: OrganisationActor, id: string, inviteId: string): Promise<void> {
   if ('team' in by) assertCan(ctx.actor, 'accounts.organisations.manage')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row = await lockOrganisation(tx, id)
     const place = await placeOf(tx, row.id, by)
     const [invite] = await tx.select().from(organisationInvites)
@@ -278,7 +285,8 @@ export async function withdrawInvite(ctx: ServiceContext, by: OrganisationActor,
 export async function changeMembership(ctx: ServiceContext, by: OrganisationActor, id: string, accountId: string, input: ChangeMembershipInput): Promise<void> {
   if ('team' in by) assertCan(ctx.actor, 'accounts.organisations.manage')
   const { rank } = parseInput(ChangeMembershipInput, input)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row = await lockOrganisation(tx, id)
     const place = await placeOf(tx, row.id, by)
     if (place !== null && place !== 'owner') throw forbidden({ key: 'accounts.organisations.errors.ownersOnly' }, 'Only an owner changes a Membership')
@@ -299,7 +307,8 @@ export async function changeMembership(ctx: ServiceContext, by: OrganisationActo
  */
 export async function removeMember(ctx: ServiceContext, by: OrganisationActor, id: string, accountId: string): Promise<void> {
   if ('team' in by) assertCan(ctx.actor, 'accounts.organisations.manage')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row = await lockOrganisation(tx, id)
     const place = await placeOf(tx, row.id, by)
     const target = toAccountId(accountId)
@@ -323,18 +332,18 @@ export async function removeMember(ctx: ServiceContext, by: OrganisationActor, i
 export async function organisationKept(ctx: ServiceContext, by: OrganisationActor, id: string): Promise<OrganisationKept> {
   if ('team' in by) assertCan(ctx.actor, 'accounts.organisations.read')
   const key = toOrganisationId(id)
-  const [row] = key ? await ctx.db.select({ id: organisations.id }).from(organisations).where(eq(organisations.id, key)) : []
+  const [row] = key ? await db(ctx).select({ id: organisations.id }).from(organisations).where(eq(organisations.id, key)) : []
   if (!row) throw organisationNotFound()
-  ownerOnly(await placeOf(ctx.db, row.id, by))
+  ownerOnly(await placeOf(db(ctx), row.id, by))
   const [[members], [invites]] = await Promise.all([
-    ctx.db.select({ value: count() }).from(organisationMembers).where(eq(organisationMembers.organisationId, row.id)),
-    ctx.db.select({ value: count() }).from(organisationInvites).where(eq(organisationInvites.organisationId, row.id))
+    db(ctx).select({ value: count() }).from(organisationMembers).where(eq(organisationMembers.organisationId, row.id)),
+    db(ctx).select({ value: count() }).from(organisationInvites).where(eq(organisationInvites.organisationId, row.id))
   ])
   return { kinds: [
     { key: 'members', label: 'accounts.organisations.kept.members', count: members?.value ?? 0 },
     { key: 'invites', label: 'accounts.organisations.kept.invites', count: invites?.value ?? 0 },
     // What plugins keep for it (decision 0009 point 27): it goes with the organisation.
-    ...await keptByPlugins(ctx.db, row.id)
+    ...await keptByPlugins(db(ctx), row.id)
   ] }
 }
 
@@ -344,7 +353,8 @@ export async function organisationKept(ctx: ServiceContext, by: OrganisationActo
  */
 export async function deleteOrganisation(ctx: ServiceContext, by: OrganisationActor, id: string): Promise<void> {
   if ('team' in by) assertCan(ctx.actor, 'accounts.organisations.manage')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row = await lockOrganisation(tx, id)
     ownerOnly(await placeOf(tx, row.id, by))
     const [members] = await tx.select({ value: count() }).from(organisationMembers).where(eq(organisationMembers.organisationId, row.id))

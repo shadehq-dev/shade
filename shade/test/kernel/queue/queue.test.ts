@@ -79,14 +79,14 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.queueOutbox)
+    await test.owner.delete(tables.queueOutbox)
     seen.length = 0
     requests.length = 0
     failures = 0
   })
   const ctx = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'queue' }, via: 'cli' } as ServiceContext)
   /** The jobs not finished, by their data. */
-  const waiting = async () => (await test.db.select().from(tables.queueOutbox)).filter(row => !row.finishedAt).map(row => row.payload)
+  const waiting = async () => (await test.owner.select().from(tables.queueOutbox)).filter(row => !row.finishedAt).map(row => row.payload)
 
   it('writes a job only when its change commits', async () => {
     await test.db.transaction(async (tx) => {
@@ -96,7 +96,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
       await enqueue(tx, probe, { text: 'rolled back' })
       throw new Error('The change failed')
     })).rejects.toThrow('The change failed')
-    expect((await test.db.select().from(tables.queueOutbox)).map(row => row.payload)).toEqual([{ text: 'kept' }])
+    expect((await test.owner.select().from(tables.queueOutbox)).map(row => row.payload)).toEqual([{ text: 'kept' }])
   })
 
   it('sends each job to the queue once while it is in flight, again after an hour, and forgets it once done', async () => {
@@ -119,7 +119,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     await consumer.stop()
     expect(seen).toEqual(['one'])
     // Finished: kept without its data.
-    expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'done', attempts: 1, payload: {}, error: null }])
+    expect(await test.owner.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'done', attempts: 1, payload: {}, error: null }])
   })
 
   it('sends the jobs in flight again at once when Redis lost them, and runs each once', async () => {
@@ -172,7 +172,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     await runQueuedJobs(ctx(), 2)
     expect(seen).toEqual(['gave up late'])
     expect(await waiting()).toEqual([])
-    expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'gave-up', attempts: 2, error: 'Not yet', payload: {} }])
+    expect(await test.owner.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'gave-up', attempts: 2, error: 'Not yet', payload: {} }])
   })
 
   it('leaves the jobs of a feature that is switched off in the outbox, unsent and kept, until it is on again (decision 0003 point 20.5)', async () => {
@@ -184,7 +184,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
       expect(await relayOutbox(test.db, ports.queue)).toBe(1)
       expect(await runQueuedJobs(ctx())).toEqual(['test.probe'])
       expect(await ports.queue.depth('test.of-forms')).toMatchObject({ ready: 0, delayed: 0 })
-      expect(await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'test.of-forms'))).toMatchObject([{ sentAt: null, finishedAt: null }])
+      expect(await test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'test.of-forms'))).toMatchObject([{ sentAt: null, finishedAt: null }])
       setModuleSwitch([])
       expect(await relayOutbox(test.db, ports.queue)).toBe(1)
       expect(await runQueuedJobs(ctx())).toEqual(['test.of-forms'])
@@ -207,7 +207,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     const since = new Date(Date.now() - 60_000)
     const failed = (from = since) => failedJobsOfParts(test.db, new Map([['forms', from], ['realtime', from]]))
     expect(await failed()).toEqual(new Map())
-    await test.db.update(tables.queueOutbox).set({ finishedAt: new Date(), outcome: 'gave-up', attempts: 3 }).where(eq(tables.queueOutbox.queue, 'test.of-forms'))
+    await test.owner.update(tables.queueOutbox).set({ finishedAt: new Date(), outcome: 'gave-up', attempts: 3 }).where(eq(tables.queueOutbox.queue, 'test.of-forms'))
     expect(await failed()).toEqual(new Map([['forms', 1]]))
     // Each part counts from its own time (its module's last resume): a job that gave up before is not counted.
     expect(await failed(new Date(Date.now() + 60_000))).toEqual(new Map())
@@ -236,7 +236,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     await enqueue(test.db, probe, { text: 'at ten' }, { key: 'reminder:1', runAt: new Date(now + 7200_000) })
     await enqueue(test.db, probe, { text: 'other' }, { key: 'reminder:2', runAt: new Date(now + 3600_000) })
     expect(await waiting()).toEqual([{ text: 'at ten' }, { text: 'other' }])
-    expect((await test.db.select().from(tables.queueOutbox)).find(row => row.key === 'reminder:1')?.runAt).toEqual(new Date(now + 7200_000))
+    expect((await test.owner.select().from(tables.queueOutbox)).find(row => row.key === 'reminder:1')?.runAt).toEqual(new Date(now + 7200_000))
 
     expect(await cancelJob(test.db, probe, 'reminder:2')).toBe(true)
     expect(await cancelJob(test.db, probe, 'reminder:2')).toBe(false)
@@ -247,7 +247,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     await enqueue(test.db, probe, { text: 'next week' }, { key: 'reminder:1', runAt: new Date(now + 7 * 24 * 3600_000) })
     expect(await waiting()).toEqual([{ text: 'next week' }])
     expect(await cancelJob(test.db, probe, 'reminder:1')).toBe(true)
-    expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ key: 'reminder:1', outcome: 'done' }])
+    expect(await test.owner.select().from(tables.queueOutbox)).toMatchObject([{ key: 'reminder:1', outcome: 'done' }])
   })
 
   // Read and publish speed RP4: several keyed jobs in two statements (an event's deliveries, emitted together).
@@ -267,7 +267,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     ])
     expect(ids).toHaveLength(2)
     expect(await waiting()).toEqual([{ text: 'new' }, { text: 'other' }])
-    const rows = await test.db.select().from(tables.queueOutbox)
+    const rows = await test.owner.select().from(tables.queueOutbox)
     expect(rows.find(row => row.key === 'reminder:1')).toMatchObject({ id: ids[0], runAt: new Date(now + 7200_000) })
     expect(rows.find(row => row.key === 'reminder:2')?.id).toBe(ids[1])
     await expect(enqueueMany(test.db, probe, [{ data: { text: 'a' }, key: 'same' }, { data: { text: 'b' }, key: 'same' }])).rejects.toThrow(/keys of their own/)
@@ -279,14 +279,14 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     const ports = memoryCoordination(clock)
     await enqueue(test.db, probe, { text: 'at nine' }, { key: 'reminder:1' })
     expect(await relayOutbox(test.db, ports.queue)).toBe(1)
-    const [sent] = await test.db.select().from(tables.queueOutbox)
+    const [sent] = await test.owner.select().from(tables.queueOutbox)
     // Moved while the first is in flight: a new job, the sent one finished as replaced.
     await enqueue(test.db, probe, { text: 'at ten' }, { key: 'reminder:1', runAt: new Date(Date.now() + 3600_000) })
     expect(await waiting()).toEqual([{ text: 'at ten' }])
     // The first one ends: it leaves the new job alone.
     await settleJob(test.db, { id: 'old', queue: 'test.probe', attempt: 1, enqueuedAt: Date.now(), payload: { outbox: sent!.id, data: { text: 'at nine' } } })
     expect(await waiting()).toEqual([{ text: 'at ten' }])
-    expect((await test.db.select().from(tables.queueOutbox)).find(row => row.id === sent!.id)).toMatchObject({ outcome: 'replaced', payload: {} })
+    expect((await test.owner.select().from(tables.queueOutbox)).find(row => row.id === sent!.id)).toMatchObject({ outcome: 'replaced', payload: {} })
   })
 
   it('sends a job moved while the relay sends it with its new data: the relay never marks data it did not send', async () => {
@@ -300,7 +300,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     } }
     expect(await relayOutbox(test.db, queue)).toBe(1)
     // The moved job waits to be sent; the one sent before ends as replaced, apart from it.
-    expect((await test.db.select().from(tables.queueOutbox)).filter(row => !row.finishedAt)).toMatchObject([{ payload: { text: 'at ten' }, sentAt: null }])
+    expect((await test.owner.select().from(tables.queueOutbox)).filter(row => !row.finishedAt)).toMatchObject([{ payload: { text: 'at ten' }, sentAt: null }])
     expect(await relayOutbox(test.db, ports.queue)).toBe(1)
     const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', onSettled: job => settleJob(test.db, job), onError: () => {} })
     consumer.start(consumedQueues(() => ctx()).filter(queue => queue.name === 'test.probe'))
@@ -322,15 +322,15 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     await consumer.stop()
     expect(seen).toEqual([])
     expect(await ports.queue.depth('test.probe')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
-    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    expect(await test.owner.select().from(tables.queueOutbox)).toEqual([])
   })
 
   it('never sends the jobs of a queue no longer defined (a removed plugin\'s): they wait, unsent', async () => {
     const ports = memoryCoordination(manualClock())
-    await test.db.insert(tables.queueOutbox).values({ queue: 'plugin:gone:sync', payload: {} })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'plugin:gone:sync', payload: {} })
     expect(await relayOutbox(test.db, ports.queue)).toBe(0)
     expect(await ports.queue.depth('plugin:gone:sync')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
-    expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ sentAt: null, finishedAt: null }])
+    expect(await test.owner.select().from(tables.queueOutbox)).toMatchObject([{ sentAt: null, finishedAt: null }])
   })
 
   it('sends no second copy of a job in flight for more than a day (postponed by an open breaker, then retried)', async () => {
@@ -354,17 +354,17 @@ describe('core\'s queues (decision 0013 point 15)', () => {
   it('purges finished jobs after 7 days, never waiting ones (decision 0007 point 8)', async () => {
     await enqueue(test.db, probe, { text: 'old' })
     await runQueuedJobs(ctx())
-    await test.db.update(tables.queueOutbox).set({ finishedAt: new Date(Date.now() - 8 * 24 * 3600_000) })
+    await test.owner.update(tables.queueOutbox).set({ finishedAt: new Date(Date.now() - 8 * 24 * 3600_000) })
     await enqueue(test.db, probe, { text: 'waiting' }, { runAt: new Date(Date.now() - 30 * 24 * 3600_000) })
     await purgeExpired(systemContext(ctx(), 'retention'))
-    expect((await test.db.select().from(tables.queueOutbox)).map(row => row.payload)).toEqual([{ text: 'waiting' }])
+    expect((await test.owner.select().from(tables.queueOutbox)).map(row => row.payload)).toEqual([{ text: 'waiting' }])
   })
 
   it('carries the request id of the request that queued a job to its handler and its error (decision 0018 point 11.1)', async () => {
     await runWithRequestId('req-queued', () => enqueue(test.db, asked, {}))
     await runWithRequestId('req-failing', () => enqueue(test.db, asked, { fail: true }))
     await enqueue(test.db, asked, {})
-    expect((await test.db.select().from(tables.queueOutbox)).map(row => row.causedBy)).toEqual(['req-queued', 'req-failing', null])
+    expect((await test.owner.select().from(tables.queueOutbox)).map(row => row.causedBy)).toEqual(['req-queued', 'req-failing', null])
 
     // Through the relay and the consumer, as on the worker: the id crosses in the job's payload.
     const clock = manualClock()
@@ -381,7 +381,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
     expect(own!.inContext).toMatch(/^[0-9a-f-]{36}$/)
     expect(own!.onCtx).toBe(own!.inContext)
     // The error log of the job that gave up knows the request that queued it.
-    expect(await test.db.select({ requestId: tables.errorLog.requestId }).from(tables.errorLog)).toEqual([{ requestId: 'req-failing' }])
+    expect(await test.owner.select({ requestId: tables.errorLog.requestId }).from(tables.errorLog)).toEqual([{ requestId: 'req-failing' }])
   })
 
   it('runs a job in a span of its own that links to the span that queued it (decision 0018 point 11.3)', async () => {
@@ -390,7 +390,7 @@ describe('core\'s queues (decision 0013 point 15)', () => {
       await runWithRequestId('req-traced', () => traceSpan('request', {}, () => enqueue(test.db, asked, { fail: true }), { root: true }))
       await enqueue(test.db, asked, {})
       const [request] = recording.spans
-      const [queued, unasked] = await test.db.select().from(tables.queueOutbox)
+      const [queued, unasked] = await test.owner.select().from(tables.queueOutbox)
       // The `traceparent` of the request's span travels with the job; a job nobody asked for from a span has none.
       expect(queued!.traceParent).toBe(`00-${request!.traceId}-${request!.spanId}-01`)
       expect(unasked!.traceParent).toBeNull()
@@ -426,9 +426,9 @@ describe('core\'s queues (decision 0013 point 15)', () => {
   })
 
   it('refuses a finished job without an outcome (check violation)', async () => {
-    const insert = test.db.insert(tables.queueOutbox).values({ queue: 'test.probe', payload: {}, finishedAt: new Date() })
+    const insert = test.owner.insert(tables.queueOutbox).values({ queue: 'test.probe', payload: {}, finishedAt: new Date() })
     await expect(insert).rejects.toMatchObject({ cause: { code: '23514' } })
-    await test.db.insert(tables.queueOutbox).values({ queue: 'test.probe', payload: {}, finishedAt: new Date(), outcome: 'done' })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'test.probe', payload: {}, finishedAt: new Date(), outcome: 'done' })
   })
 })
 
@@ -444,7 +444,7 @@ describe('the outbox backlog for the metrics (decision 0018 point 11.4)', () => 
   it('counts the unfinished jobs whose time has come per queue, with the oldest one, and leaves later and finished ones out', async () => {
     const now = new Date('2026-11-11T12:00:00Z')
     const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000)
-    await test.db.insert(tables.queueOutbox).values([
+    await test.owner.insert(tables.queueOutbox).values([
       { queue: 'test.probe', payload: {}, runAt: at(-30) },
       { queue: 'test.probe', payload: {}, runAt: at(-5) },
       { queue: 'test.probe', payload: {}, runAt: at(10) },

@@ -13,6 +13,7 @@ import type { Row } from './mapping.ts'
 import { column, resolveModel } from './model.ts'
 import { titleOf } from './title.ts'
 import { loadTranslations } from './translations.ts'
+import { db } from './data.ts'
 
 /*
  * What a plugin that loads entries from a file, or writes them to one, needs of the entry engine beyond saving and
@@ -55,15 +56,15 @@ export async function findEntriesBySlug(ctx: ServiceContext, slug: string, slugs
   }
   const locales = model.main.locales['']
   if (options.locale && locales) {
-    const translated = await ctx.db.select({ id: column(locales, 'parent_id'), slug: column(locales, columnName(slugField)) }).from(locales)
+    const translated = await db(ctx).select({ id: column(locales, 'parent_id'), slug: column(locales, columnName(slugField)) }).from(locales)
       .where(and(eq(column(locales, 'locale'), options.locale), inArray(column(locales, columnName(slugField)), wanted))) as { id: string, slug: string }[]
-    const inTrash = await trashedIds(ctx.db, model.slug, translated.map(entry => String(entry.id)))
+    const inTrash = await trashedIds(db(ctx), model.slug, translated.map(entry => String(entry.id)))
     for (const entry of translated) if (!inTrash.has(String(entry.id))) add(entry.slug, String(entry.id))
   }
   const rest = wanted.filter(value => !found.has(value))
   if (!rest.length) return found
   const slugColumn = column(model.main.table, columnName(slugField))
-  const inDefault = await ctx.db.select({ id: idColumn(model), slug: slugColumn }).from(model.main.table)
+  const inDefault = await db(ctx).select({ id: idColumn(model), slug: slugColumn }).from(model.main.table)
     .where(and(inArray(slugColumn, rest), notTrashed(model))) as { id: string, slug: string }[]
   for (const entry of inDefault) add(entry.slug, String(entry.id))
   return found
@@ -77,9 +78,9 @@ export async function findEntriesBySlug(ctx: ServiceContext, slug: string, slugs
 export async function getEntryText(ctx: ServiceContext, slug: string, id: string, locale: string): Promise<Record<string, unknown>> {
   const model = resolveModel(slug)
   assertCan(ctx.actor, `collections.${slug}.read` as Action)
-  const rows = await ctx.db.select().from(model.main.table).where(eq(idColumn(model), id)) as Row[]
+  const rows = await db(ctx).select().from(model.main.table).where(eq(idColumn(model), id)) as Row[]
   if (!rows.length) return {}
-  const [translations] = await loadTranslations(ctx.db, model.main, model.fields, rows)
+  const [translations] = await loadTranslations(db(ctx), model.main, model.fields, rows)
   return withoutHidden(fieldGuardOf(ctx, model), translations?.[locale] ?? {})
 }
 
@@ -100,18 +101,18 @@ export async function roomForEntries(ctx: ServiceContext, wanted: number): Promi
     return error
   }
   try {
-    await assertTeamRoom(ctx.db, ctx.actor)
+    await assertTeamRoom(ctx, ctx.actor)
   } catch (error) {
     return { room: 0, refusal: refused(error) }
   }
-  if (await hasRoom(ctx.db, 'entries', wanted)) return { room: wanted, refusal: null }
+  if (await hasRoom(ctx, 'entries', wanted)) return { room: wanted, refusal: null }
   // The most that fit: the room is a count, so halve the range until it is found.
   let low = 0
   let high = wanted
   while (low < high) {
     const middle = Math.ceil((low + high) / 2)
-    if (await hasRoom(ctx.db, 'entries', middle)) low = middle
+    if (await hasRoom(ctx, 'entries', middle)) low = middle
     else high = middle - 1
   }
-  return { room: low, refusal: await assertRoom(ctx.db, 'entries', low + 1).then(() => null, refused) }
+  return { room: low, refusal: await assertRoom(ctx, 'entries', low + 1).then(() => null, refused) }
 }

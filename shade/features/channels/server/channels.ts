@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { afterCommit, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { claimDelivery, deliveryPage, giveUpDelivery, settleDelivery, settleTry, shownStatus } from '../../../kernel/deliveries.ts'
 import { assertUnchangedSince, conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -22,6 +22,7 @@ import { channelDeliveries, channels } from './channels.sql.ts'
 import { discordBody, matrixBody, slackBody, webhookBody } from './format.ts'
 // What the delivery log keeps about people, and for how long (privacy and retention, decision 0017).
 import './kept-data.ts'
+import { db } from './data.ts'
 
 /*
  * Channels (decision 0013): the team's chats (a Slack or Discord channel, a Matrix room, a generic webhook) that
@@ -109,7 +110,7 @@ async function channelsOf(db: DbOrTx, ids?: readonly string[]): Promise<Channel[
 /** Every channel, oldest first, with how its last delivery went. Permission `plugins.manage`. */
 export async function listChannels(ctx: ServiceContext): Promise<Channel[]> {
   assertCan(ctx.actor, 'plugins.manage')
-  return channelsOf(ctx.db)
+  return channelsOf(db(ctx))
 }
 
 async function channelRow(db: DbOrTx, id: string) {
@@ -145,13 +146,14 @@ export async function createChannel(ctx: ServiceContext, input: z.input<typeof C
   const kinds = checkedKinds(parsed.kinds)
   if (!ctx.vault) throw new Error('Channels need the vault (APP_SECRET) to keep their secrets')
   const { target, secret } = storedTarget(parsed)
-  const id = await ctx.db.transaction(async (tx) => {
+  const id = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.insert(channels).values({ name: parsed.name, transport: parsed.transport, target, kinds, secretSealed: ctx.vault!.seal(secret), enabled: parsed.enabled ?? true, createdBy: ctx.actor?.id ?? null })
       .returning({ id: channels.id })
-    await recordAudit(tx, ctx, { action: 'channels.create', targetType: 'channel', targetId: row!.id, summary: `Added the ${parsed.transport} channel ${parsed.name}`, meta: auditMeta(parsed.transport, target, kinds) })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'channels.create', targetType: 'channel', targetId: row!.id, summary: `Added the ${parsed.transport} channel ${parsed.name}`, meta: auditMeta(parsed.transport, target, kinds) })
     return row!.id
   })
-  return { channel: (await channelsOf(ctx.db, [id]))[0]!, secret: parsed.transport === 'webhook' ? secret : null }
+  return { channel: (await channelsOf(db(ctx), [id]))[0]!, secret: parsed.transport === 'webhook' ? secret : null }
 }
 
 /**
@@ -162,10 +164,11 @@ export async function createChannel(ctx: ServiceContext, input: z.input<typeof C
  */
 export async function updateChannel(ctx: ServiceContext, id: string, input: z.input<typeof UpdateChannelInput>): Promise<Channel> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { id: known } = await channelRow(ctx.db, id)
+  const { id: known } = await channelRow(db(ctx), id)
   const parsed = parseInput(UpdateChannelInput, input)
   if (!ctx.vault) throw new Error('Channels need the vault (APP_SECRET) to keep their secrets')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = await tx.select().from(channels).where(eq(channels.id, known)).for('update')
     if (!row) throw notFound({ key: 'channels.errors.channelNotFound' }, 'Channel not found')
     const kinds = checkedKinds(parsed.kinds, row.kinds)
@@ -184,24 +187,26 @@ export async function updateChannel(ctx: ServiceContext, id: string, input: z.in
     if (parsed.transport === 'webhook') target = { url: parsed.url }
     const enabled = parsed.enabled ?? row.enabled
     await tx.update(channels).set({ name: parsed.name, kinds, target, secretSealed, enabled, updatedAt: new Date() }).where(eq(channels.id, row.id))
-    await recordAudit(tx, ctx, { action: 'channels.update', targetType: 'channel', targetId: row.id, summary: `Changed the channel ${parsed.name}`, meta: { ...auditMeta(row.transport, target, kinds), enabled } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'channels.update', targetType: 'channel', targetId: row.id, summary: `Changed the channel ${parsed.name}`, meta: { ...auditMeta(row.transport, target, kinds), enabled } })
   })
-  return (await channelsOf(ctx.db, [known]))[0]!
+  return (await channelsOf(db(ctx), [known]))[0]!
 }
 
 /** Removes a channel and its log. Permission `plugins.manage`. Audited (`channels.delete`). */
 export async function deleteChannel(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
-  const row = await channelRow(ctx.db, id)
-  await ctx.db.transaction(async (tx) => {
+  const row = await channelRow(db(ctx), id)
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await tx.delete(channels).where(eq(channels.id, row.id))
-    await recordAudit(tx, ctx, { action: 'channels.delete', targetType: 'channel', targetId: row.id, summary: `Removed the channel ${row.name} and its delivery log`, meta: { transport: row.transport } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'channels.delete', targetType: 'channel', targetId: row.id, summary: `Removed the channel ${row.name} and its delivery log`, meta: { transport: row.transport } })
   })
 }
 
 /** Queues one delivery of `message` to each channel, in the caller's transaction, and wakes the queue after it commits. */
 async function queueDeliveries(ctx: ServiceContext, channelIds: string[], plugin: string, kind: string, message: ChannelMessage): Promise<string[]> {
-  return inTransaction(ctx, async ({ db: tx }) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const ids: string[] = []
     for (const channelId of channelIds) {
       const [delivery] = await tx.insert(channelDeliveries).values({ id: randomUUID(), channelId, plugin, kind, message, status: 'queued' }).returning({ id: channelDeliveries.id })
@@ -219,7 +224,7 @@ async function queueDeliveries(ctx: ServiceContext, channelIds: string[], plugin
  */
 export async function sendTestMessage(ctx: ServiceContext, id: string): Promise<ChannelDelivery> {
   assertCan(ctx.actor, 'plugins.manage')
-  const row = await channelRow(ctx.db, id)
+  const row = await channelRow(db(ctx), id)
   const parsed: ChannelMessage = {
     title: 'A test message from SHADE',
     text: `The channel ${row.name} works: the messages it takes will arrive here.`,
@@ -228,10 +233,10 @@ export async function sendTestMessage(ctx: ServiceContext, id: string): Promise<
   }
   const [deliveryId] = await inTransaction(ctx, async (inTx) => {
     const ids = await queueDeliveries(inTx, [row.id], 'core', TEST_KIND, parsed)
-    await recordAudit(inTx.db, ctx, { action: 'channels.test', targetType: 'channel', targetId: row.id, summary: `Sent a test message to the channel ${row.name}` })
+    await recordAudit(inTx, ctx, { action: 'channels.test', targetType: 'channel', targetId: row.id, summary: `Sent a test message to the channel ${row.name}` })
     return ids
   })
-  const [delivery] = await ctx.db.select().from(channelDeliveries).where(eq(channelDeliveries.id, deliveryId!))
+  const [delivery] = await db(ctx).select().from(channelDeliveries).where(eq(channelDeliveries.id, deliveryId!))
   return toDelivery(delivery!)
 }
 
@@ -246,7 +251,7 @@ export async function sendChannelMessage(ctx: ServiceContext, kind: string, mess
   if (!Object.hasOwn(declared, kind)) throw validation({ key: 'channels.errors.kindNotDeclared' }, `The plugin does not declare the channel message kind ${kind}`, [{ path: 'kind', message: `Not in its channels capability: ${kind}` }])
   const parsed = parseInput(ChannelMessage, message)
   const full = `${plugin}.${kind}`
-  const taking = await ctx.db.select({ id: channels.id }).from(channels).where(and(eq(channels.enabled, true), sql`${channels.kinds} ? ${full}`))
+  const taking = await db(ctx).select({ id: channels.id }).from(channels).where(and(eq(channels.enabled, true), sql`${channels.kinds} ? ${full}`))
   if (!taking.length) return { channels: 0 }
   await queueDeliveries(ctx, taking.map(row => row.id), plugin, full, parsed)
   return { channels: taking.length }
@@ -270,8 +275,8 @@ function toDelivery(row: typeof channelDeliveries.$inferSelect): ChannelDelivery
 /** A channel's delivery log, newest first, 50 a page. Permission `plugins.manage`. */
 export async function listChannelDeliveries(ctx: ServiceContext, channelId: string, page = 1): Promise<ChannelDeliveryPage> {
   assertCan(ctx.actor, 'plugins.manage')
-  const row = await channelRow(ctx.db, channelId)
-  const { rows, total } = await deliveryPage(ctx.db, channelDeliveries, ctx.db.select().from(channelDeliveries).$dynamic(), eq(channelDeliveries.channelId, row.id), page, PAGE_SIZE)
+  const row = await channelRow(db(ctx), channelId)
+  const { rows, total } = await deliveryPage(db(ctx), channelDeliveries, db(ctx).select().from(channelDeliveries).$dynamic(), eq(channelDeliveries.channelId, row.id), page, PAGE_SIZE)
   return { items: rows.map(toDelivery), total }
 }
 
@@ -281,16 +286,17 @@ export async function listChannelDeliveries(ctx: ServiceContext, channelId: stri
  */
 export async function resendChannelDelivery(ctx: ServiceContext, channelId: string, deliveryId: string): Promise<ChannelDelivery> {
   assertCan(ctx.actor, 'plugins.manage')
-  const channel = await channelRow(ctx.db, channelId)
+  const channel = await channelRow(db(ctx), channelId)
   const key = normalizeUuid(deliveryId)
-  const [delivery] = key ? await ctx.db.select().from(channelDeliveries).where(and(eq(channelDeliveries.id, key), eq(channelDeliveries.channelId, channel.id))) : []
+  const [delivery] = key ? await db(ctx).select().from(channelDeliveries).where(and(eq(channelDeliveries.id, key), eq(channelDeliveries.channelId, channel.id))) : []
   if (!delivery) throw notFound({ key: 'channels.errors.deliveryNotFound' }, 'Delivery not found')
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [queued] = await tx.update(channelDeliveries).set({ status: 'queued', attempts: 0, error: null, responseStatus: null, at: new Date() })
       .where(and(eq(channelDeliveries.id, delivery.id), eq(channelDeliveries.status, 'failed'))).returning()
     if (!queued) throw conflict(delivery.status === 'delivered' ? 'This message was delivered already' : 'This message is still being sent')
     await enqueue(tx, channelQueue, { deliveryId: queued.id })
-    await recordAudit(tx, ctx, { action: 'channels.resend', targetType: 'channel', targetId: channel.id, summary: `Sent a ${queued.kind} message to the channel ${channel.name} again`, meta: { delivery: queued.id, kind: queued.kind } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'channels.resend', targetType: 'channel', targetId: channel.id, summary: `Sent a ${queued.kind} message to the channel ${channel.name} again`, meta: { delivery: queued.id, kind: queued.kind } })
     return queued
   })
   announceJobs(ctx)
@@ -320,7 +326,7 @@ export function requestFor(channel: typeof channels.$inferSelect, secret: string
 }
 
 async function recordTry(ctx: ServiceContext, row: typeof channelDeliveries.$inferSelect, result: { ok: boolean, status: number | null, error: string | null }, last: boolean): Promise<void> {
-  if (await settleTry(ctx.db, channelDeliveries, row, result, last) === 'failed') {
+  if (await settleTry(db(ctx), channelDeliveries, row, result, last) === 'failed') {
     await recordError(ctx, { ...sourceOf(row.plugin), scope: 'channels.deliver', error: new Error(`The ${row.kind} message did not get through to its channel: ${result.error ?? 'no answer'}`) }).catch(() => null)
   }
 }
@@ -337,9 +343,9 @@ export const channelQueue = defineQueue<{ deliveryId: string }>({
   backoffMs: CHANNEL_BACKOFF_MS,
   timeoutMs: 15_000,
   handle: async (ctx, { deliveryId }, { last }) => {
-    const row = await claimDelivery(ctx.db, channelDeliveries, deliveryId, ['queued'])
+    const row = await claimDelivery(db(ctx), channelDeliveries, deliveryId, ['queued'])
     if (!row) return
-    const [channel] = await ctx.db.select().from(channels).where(eq(channels.id, row.channelId))
+    const [channel] = await db(ctx).select().from(channels).where(eq(channels.id, row.channelId))
     if (!channel) return
     // A test message goes to a channel that is off too: the admin asked for it.
     if (!channel.enabled && row.kind !== TEST_KIND) {
@@ -351,14 +357,14 @@ export const channelQueue = defineQueue<{ deliveryId: string }>({
     const result = await postWebhook(request.url, { ...seams, owner: 'channels', method: request.method, redirectMessage: webhookRedirectMessage, body: request.body, headers: request.headers })
     if (result.open) {
       // The host's breaker is open (decision 0018 point 13.8): nothing was sent, so the try is not counted.
-      await settleDelivery(ctx.db, channelDeliveries, eq(channelDeliveries.id, row.id), { status: 'queued', attempts: row.attempts - 1 }, { attempts: row.attempts })
+      await settleDelivery(db(ctx), channelDeliveries, eq(channelDeliveries.id, row.id), { status: 'queued', attempts: row.attempts - 1 }, { attempts: row.attempts })
       throw result.open
     }
     await recordTry(ctx, row, result, last)
     if (!result.ok && !last) throw new Error(result.error ?? 'The message did not get through')
   },
   giveUp: async (ctx, { deliveryId }, error) => {
-    const row = await giveUpDelivery(ctx.db, channelDeliveries, deliveryId, error)
+    const row = await giveUpDelivery(db(ctx), channelDeliveries, deliveryId, error)
     if (row) await recordError(ctx, { ...sourceOf(row.plugin), scope: 'channels.deliver', error }).catch(() => null)
   }
 })

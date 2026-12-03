@@ -18,7 +18,7 @@ describe('spans on a context', () => {
   let recording: ReturnType<typeof recordSpans> | undefined
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.execute(sql`create table notes (text text not null)`)
+    await test.owner.execute(sql`create table notes (text text not null)`)
   })
   afterEach(async () => {
     recording?.restore()
@@ -79,9 +79,9 @@ describe('spans on a context', () => {
     expect(recording.spans.map(span => span.attributes.plugin)).toEqual(['shop', 'blog'])
   })
 
-  it('gives the plugin the plain handle while no exporter is set', async () => {
+  it('gives the plugin its scoped handle, untraced, while no exporter is set', async () => {
     const ctx = asPlugin(base(), 'shop')
-    expect(ctx.db).toBe(test.db)
+    expect(Object.getPrototypeOf(ctx.db)).toBe(test.db)
     expect(await systemContext(ctx, 'x').trace('noop', async () => 'ran')).toBe('ran')
   })
 })

@@ -7,7 +7,7 @@ import type { References } from './refs.ts'
 export async function altTextIssues(db: DbOrTx, refs: References): Promise<ValidationIssue[]> {
   const images = refs.media.filter(ref => ref.image)
   if (!images.length) return []
-  const byId = await mediaBriefsOf(db, images.map(ref => ref.id))
+  const byId = await mediaBriefsOf({ db }, images.map(ref => ref.id))
   const issues: ValidationIssue[] = []
   for (const ref of images) {
     const media = byId.get(ref.id)

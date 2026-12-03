@@ -1,6 +1,6 @@
 import { UNREADY_HEADER } from '../../bootstrap/lifecycle.ts'
 import { baseContext } from '../context.ts'
-import { bindRequestAccount, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
+import { bindPrincipal, bindRequestAccount, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, accountRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isModuleOn, isPluginOn, REALTIME_TOPIC, routeAuthKind, ACCOUNT_ROUTE_IP_LIMIT, type PluginAccount } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type { AppEnv } from '../env.ts'
@@ -87,8 +87,8 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   const auth = routeAuthKind(socket)
   // Sockets are the realtime capability, account ones the accounts capability too: while an optional one is skipped, not there.
   const declared = plugin.capabilities
-  if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, name, 'realtime')) throw unknown()
-  if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(runtime.db, name, 'accounts')) throw unknown()
+  if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime, name, 'realtime')) throw unknown()
+  if (auth === 'account' && declared?.accounts?.need === 'optional' && !await capabilityActive(runtime, name, 'accounts')) throw unknown()
   c.set('pluginAnswer', { auth, method: 'GET', plugin: name })
 
   // Another site's page with a visitor's cookie must not open a connection (cross-site WebSocket hijacking).
@@ -99,14 +99,14 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   if (auth === 'account') await applyRateLimit(c, { ...ACCOUNT_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
   if (limit && limit.key !== 'account') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
 
-  const ctx = baseContext(runtime, 'api')
-  ctx.actor = pluginActor(name)
+  // The connection outlives this request: no step, so what it reads later is read again (decision 0019 point 8.3).
+  const ctx = bindPrincipal(baseContext(runtime, 'api'), pluginActor(name))
   let account: PluginAccount | undefined
   if (auth === 'account') {
     account = await signedInAccount(c)
     bindRequestAccount(ctx, account.id, name)
     if (limit?.key === 'account') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { account: account.id }, name: limitName })
-    account = { ...account, roles: await accountRolesFor(ctx.db, account.id, name) }
+    account = { ...account, roles: await accountRolesFor(ctx, account.id, name) }
     requireAccountAbility(account, socket)
   }
 

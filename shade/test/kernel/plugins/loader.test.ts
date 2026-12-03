@@ -5,9 +5,9 @@ import * as z from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isMcpForbidden, MCP_TOOLS } from '../../../features/ai/server/mcp/tools.ts'
 import { createTestDatabase } from '../../../kernel/db/testing.ts'
-import { can, listActions, mayHold, pluginGrantsOf, registerCollectionActions, resetPermissions, setPluginGrants } from '../../../kernel/permissions.ts'
+import { can, decide, listActions, listCoreActions, mayHold, ownerOf, pluginGrantsOf, resetPermissions, setPluginGrants } from '../../../kernel/permissions.ts'
+import { registerCollectionActions } from '../../../features/entries/shared/permissions.ts'
 import { privateAction, privateCollection } from '../../testing/fixtures/private-collection.ts'
-import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 import { pluginActor } from '../../../kernel/actor.ts'
 import type { PluginRoute, ShadePlugin } from '../../../kernel/plugins/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
@@ -618,7 +618,7 @@ describe('loadPlugins', () => {
 
   it('refuses to migrate a plugin without generated migrations', async () => {
     const table = pgTable('no_migrations_items', { id: serial('id').primaryKey() })
-    await expect(loadPlugins([testPlugin('no-migrations', { db: { tables: { table }, migrationsFolder: 'migrations' } })], { db: unusedDb, migrate: true, pluginsDir }))
+    await expect(loadPlugins([testPlugin('no-migrations', { db: { tables: { table }, migrationsFolder: 'migrations' } })], { db: unusedDb, owner: unusedDb, migrate: true, pluginsDir }))
       .rejects.toThrow(/no migrations/)
   })
 
@@ -626,13 +626,13 @@ describe('loadPlugins', () => {
     const test = await createTestDatabase()
     try {
       const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
-      const exists = async () => (await test.db.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
+      const exists = async () => (await test.owner.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
       await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, migrate: false, pluginsDir })
       expect(await exists()).toBeNull()
       resetPermissions()
-      await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, migrate: true, pluginsDir })
+      await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, owner: test.owner, migrate: true, pluginsDir })
       expect(await exists()).toBe('loader_test_items')
-      const history = await test.db.execute<{ found: string | null }>(sql`select to_regclass('drizzle.__drizzle_migrations_loader_test') as found`)
+      const history = await test.owner.execute<{ found: string | null }>(sql`select to_regclass('drizzle.__drizzle_migrations_loader_test') as found`)
       expect(history[0]?.found).toBe('drizzle.__drizzle_migrations_loader_test')
     } finally {
       await test.drop()
@@ -645,11 +645,11 @@ describe('loadPlugins', () => {
       resetPermissions()
       const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
       const plugin = () => testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })
-      const exists = async () => (await test.db.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
+      const exists = async () => (await test.owner.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
       const failing = { before: vi.fn(async () => {
         throw new Error('the backup failed')
       }) }
-      await expect(loadPlugins([plugin()], { db: test.db, migrate: true, pluginsDir, backup: failing })).rejects.toThrow('the backup failed')
+      await expect(loadPlugins([plugin()], { db: test.db, owner: test.owner, migrate: true, pluginsDir, backup: failing })).rejects.toThrow('the backup failed')
       expect(failing.before).toHaveBeenCalledWith({ core: [], plugins: { 'loader-test': [expect.stringMatching(/^0000_/)] } })
       expect(await exists()).toBeNull()
 
@@ -658,7 +658,7 @@ describe('loadPlugins', () => {
         // Asked before anything runs.
         expect(await exists()).toBeNull()
       }) }
-      const loaded = await loadPlugins([plugin()], { db: test.db, migrate: true, pluginsDir, backup })
+      const loaded = await loadPlugins([plugin()], { db: test.db, owner: test.owner, migrate: true, pluginsDir, backup })
       expect(backup.before).toHaveBeenCalledOnce()
       expect(loaded.migrated).toEqual({ 'loader-test': [expect.stringMatching(/^0000_/)] })
       expect(await exists()).toBe('loader_test_items')
@@ -666,7 +666,7 @@ describe('loadPlugins', () => {
       // Nothing pending: no backup asked, nothing migrated.
       resetPermissions()
       const idle = { before: vi.fn(async () => {}) }
-      expect((await loadPlugins([plugin()], { db: test.db, migrate: true, pluginsDir, backup: idle })).migrated).toEqual({})
+      expect((await loadPlugins([plugin()], { db: test.db, owner: test.owner, migrate: true, pluginsDir, backup: idle })).migrated).toEqual({})
       expect(idle.before).not.toHaveBeenCalled()
     } finally {
       await test.drop()
@@ -680,11 +680,12 @@ describe('loadPlugins', () => {
       const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
       await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], {
         db: test.db,
+        owner: test.owner,
         migrate: true,
         pluginsDir: fileURLToPath(new URL('../../../kernel/plugins/nowhere', import.meta.url)),
         pluginDirs: { 'loader-test': `${pluginsDir}/loader-test` }
       })
-      expect((await test.db.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found).toBe('loader_test_items')
+      expect((await test.owner.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found).toBe('loader_test_items')
     } finally {
       await test.drop()
     }
@@ -809,6 +810,15 @@ describe('one way to register (cleanup step 6)', () => {
     await loadPlugins([testPlugin('shelf', { collections: [collection], db: tables })], { db: unusedDb, migrate: false, pluginsDir })
     expect(getCollection('shelf-items')?.labels.plural).toBe('Items')
     expect(can({ role: 'admin' }, 'collections.shelf-items.read' as never)).toBe(true)
+    // The plugin owns its collections' actions: they are refused while it is off.
+    expect(ownerOf('collections.shelf-items.read')).toEqual({ kind: 'plugin', name: 'shelf' })
+    setPluginSwitch(['shelf'], [])
+    expect(decide({ role: 'admin' }, 'collections.shelf-items.read')).toEqual({ allowed: false, reason: 'switched-off' })
+    setPluginSwitch([], [])
+    // Loaded again without it: nothing of it is owned any more.
+    await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+    expect(ownerOf('collections.shelf-items.read')).toBeUndefined()
+    await loadPlugins([testPlugin('shelf', { collections: [collection], db: tables })], { db: unusedDb, migrate: false, pluginsDir })
 
     const broken = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'relation', name: 'owner', label: 'Owner', to: 'nowhere' }] } as never
     await expect(loadPlugins([testPlugin('shelf', { collections: [broken], db: tables })], { db: unusedDb, migrate: false, pluginsDir }))
@@ -855,7 +865,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     const privateNotes = ['read', 'create', 'update', 'publish', 'delete'].map(verb => privateAction(verb))
     // Everything MCP never reaches either, but uploading media and asking for a rebuild of the
     // site (a website plugin's own changes, decision 0012).
-    const mcpForbidden = CORE_ACTIONS.filter(action => isMcpForbidden(action))
+    const mcpForbidden = listCoreActions().filter(action => isMcpForbidden(action))
     const mcp = mcpForbidden.filter(action => !['media.upload', 'rebuild.request'].includes(action))
     expect(mcpForbidden.length - mcp.length).toBe(2)
     for (const action of [...named, ...mcp]) {
@@ -874,7 +884,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     // And `can` refuses them, whatever was set.
     expect(can(pluginActor('greedy'), 'team.manage')).toBe(false)
     // What a plugin may be granted of core's own actions, for the record.
-    expect(CORE_ACTIONS.filter(action => mayHold('plugin', action))).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
+    expect(listCoreActions().filter(action => mayHold('plugin', action))).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
     // Collections' publish and delete are grantable: the content services are for them.
     for (const action of ['collections.publisher-items.publish', 'collections.publisher-items.delete']) {
       expect(mayHold('plugin', action), action).toBe(true)

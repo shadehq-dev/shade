@@ -1,5 +1,6 @@
 import type { MaybeRefOrGetter } from 'vue'
-import { roleView, type FieldRule } from '../../../../kernel/permissions.ts'
+import type { FieldRule } from '../../../../kernel/permissions.ts'
+import { roleView } from '../../../team/shared/index.ts'
 
 /**
  * The signed-in team member's field rules for a collection (decision 0010 point 18), by top-level field name: `read`

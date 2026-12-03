@@ -20,16 +20,16 @@ describe('the doctor\'s sealed-values check, on the database', () => {
   afterEach(() => test.drop())
 
   const snapshot = async () => ({
-    plugins: await test.db.select().from(plugins).orderBy(plugins.name),
-    providers: await test.db.select().from(providerSettings).orderBy(providerSettings.name),
-    webhooks: await test.db.select().from(webhookEndpoints).orderBy(webhookEndpoints.id)
+    plugins: await test.owner.select().from(plugins).orderBy(plugins.name),
+    providers: await test.owner.select().from(providerSettings).orderBy(providerSettings.name),
+    webhooks: await test.owner.select().from(webhookEndpoints).orderBy(webhookEndpoints.id)
   })
 
   it('opens plugins\', providers\' and webhooks\' sealed values with APP_SECRET and APP_SECRET_PREVIOUS, and writes nothing', async () => {
-    await test.db.insert(plugins).values({ name: 'shop', secrets: { apiKey: current.seal('k1'), webhookSecret: old.seal('k2') } })
-    await test.db.insert(plugins).values({ name: 'plain' })
-    await test.db.insert(providerSettings).values({ name: 'email', settings: {}, secrets: { password: current.seal('smtp') } })
-    await test.db.insert(webhookEndpoints).values({ url: 'https://hooks.example.org/a', events: ['shop.order'], secretSealed: lost.seal('signing') })
+    await test.owner.insert(plugins).values({ name: 'shop', secrets: { apiKey: current.seal('k1'), webhookSecret: old.seal('k2') } })
+    await test.owner.insert(plugins).values({ name: 'plain' })
+    await test.owner.insert(providerSettings).values({ name: 'email', settings: {}, secrets: { password: current.seal('smtp') } })
+    await test.owner.insert(webhookEndpoints).values({ url: 'https://hooks.example.org/a', events: ['shop.order'], secretSealed: lost.seal('signing') })
     const before = await snapshot()
 
     const env = { APP_SECRET: SECRET, APP_SECRET_PREVIOUS: OLD }
@@ -38,7 +38,7 @@ describe('the doctor\'s sealed-values check, on the database', () => {
     expect(check.message).toMatch(/^1 of 4 sealed values tried open with neither APP_SECRET nor APP_SECRET_PREVIOUS/)
     expect(await snapshot()).toEqual(before)
 
-    await test.db.delete(webhookEndpoints)
+    await test.owner.delete(webhookEndpoints)
     expect(await sealedValuesCheck(env, () => sampleSealedValues(test.db))).toMatchObject({
       status: 'ok',
       message: 'Opened 3 of 3 sealed values tried: 2 with APP_SECRET, 1 with APP_SECRET_PREVIOUS. Run rotate-secrets to seal them all with APP_SECRET.'
@@ -46,14 +46,14 @@ describe('the doctor\'s sealed-values check, on the database', () => {
   })
 
   it('tries a bounded sample of each store, not everything', async () => {
-    await test.db.insert(webhookEndpoints).values(Array.from({ length: SEALED_SAMPLE_ROWS + 5 }, (_, i) => ({
+    await test.owner.insert(webhookEndpoints).values(Array.from({ length: SEALED_SAMPLE_ROWS + 5 }, (_, i) => ({
       url: `https://hooks.example.org/${i}`, events: ['shop.order'], secretSealed: current.seal(`signing ${i}`)
     })))
     expect(await sampleSealedValues(test.db)).toHaveLength(SEALED_SAMPLE_ROWS)
   })
 
   it('says why when a store cannot be read, without the query drizzle sent', async () => {
-    await test.db.execute(sql`alter table plugins rename to plugins_elsewhere`)
+    await test.owner.execute(sql`alter table plugins rename to plugins_elsewhere`)
     await expect(sampleSealedValues(test.db)).rejects.toThrow('Cannot read the stored sealed values: relation "plugins" does not exist. Are the migrations applied?')
   })
 })

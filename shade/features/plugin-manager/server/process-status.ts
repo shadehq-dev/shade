@@ -3,6 +3,7 @@ import { and, desc, eq, isNotNull, lt, max, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { notFound } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import type { ProcessStatus, ProcessStatusChange } from '../../../kernel/processes/supervisor.ts'
@@ -10,6 +11,8 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { scrub } from '../../errors/server/index.ts'
 import type { ProcessStatusView } from '../shared/processes.ts'
 import { pluginProcessStatus } from './process-status.sql.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * Plugins' processes as each worker runs them (`plugin_process_status`, decision 0013 point 12; plugin platform design
@@ -36,7 +39,7 @@ const fromEpoch = (value: number | null) => (value === null ? null : new Date(va
  * Writes one status change (upsert per plugin, process and holder), the error scrubbed (no addresses, tokens or keys)
  * and cut to 500 characters. The supervisor's `onStatus`, on the worker, with the system's database.
  */
-export async function recordProcessStatus(db: DbOrTx, change: ProcessStatusChange): Promise<void> {
+export async function recordProcessStatus(ctx: DataContext, change: ProcessStatusChange): Promise<void> {
   const values = {
     mode: change.mode,
     status: change.status,
@@ -48,13 +51,13 @@ export async function recordProcessStatus(db: DbOrTx, change: ProcessStatusChang
     connections: change.connections.map(connection => ({ ...connection, lastError: connection.lastError === null ? null : scrub(connection.lastError, PROCESS_NOTE_MAX) })),
     updatedAt: new Date(change.at)
   }
-  await db.insert(pluginProcessStatus).values({ plugin: change.plugin, process: change.process, holder: change.holder, ...values })
+  await db(ctx).insert(pluginProcessStatus).values({ plugin: change.plugin, process: change.process, holder: change.holder, ...values })
     .onConflictDoUpdate({ target: [pluginProcessStatus.plugin, pluginProcessStatus.process, pluginProcessStatus.holder], set: values })
 }
 
 /** Marks this worker's rows as seen (every minute while it runs), so they outlive the purge and show as current. */
-export async function touchProcessStatus(db: DbOrTx, holder: string, now = new Date()): Promise<void> {
-  await db.update(pluginProcessStatus).set({ updatedAt: now }).where(eq(pluginProcessStatus.holder, holder))
+export async function touchProcessStatus(ctx: DataContext, holder: string, now = new Date()): Promise<void> {
+  await db(ctx).update(pluginProcessStatus).set({ updatedAt: now }).where(eq(pluginProcessStatus.holder, holder))
 }
 
 /** Deletes the rows of workers not seen for a day; returns how many. */
@@ -70,7 +73,7 @@ export const PROCESS_STATUS_PURGE_SCHEDULE = {
   name: 'processes.purge-status',
   intervalMs: 60 * 60 * 1000,
   run: async (ctx: ServiceContext): Promise<void> => {
-    await purgeProcessStatus(ctx.db)
+    await purgeProcessStatus(db(ctx))
   }
 }
 
@@ -80,7 +83,7 @@ export const PROCESS_STATUS_PURGE_SCHEDULE = {
  */
 export async function listProcessStatus(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<ProcessStatusView[]> {
   assertCan(ctx.actor, 'plugins.read')
-  const rows = await ctx.db.select().from(pluginProcessStatus)
+  const rows = await db(ctx).select().from(pluginProcessStatus)
     .where(plugin === undefined ? undefined : eq(pluginProcessStatus.plugin, plugin))
     .orderBy(pluginProcessStatus.plugin, pluginProcessStatus.process, desc(pluginProcessStatus.updatedAt), pluginProcessStatus.holder)
   return rows.map(row => ({
@@ -108,12 +111,13 @@ export async function listProcessStatus(ctx: ServiceContext, plugin?: string, no
  */
 export async function requestProcessRestart(ctx: ServiceContext, plugin: string, process: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const asked = await tx.update(pluginProcessStatus).set({ restartRequestedAt: sql`now()` })
       .where(and(eq(pluginProcessStatus.plugin, plugin), eq(pluginProcessStatus.process, process)))
       .returning({ holder: pluginProcessStatus.holder })
     if (!asked.length) throw notFound({ key: 'pluginManager.errors.processNotFound' }, 'Process not found')
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.process-restart',
       targetType: 'plugin',
       targetId: plugin,
@@ -129,8 +133,8 @@ export async function requestProcessRestart(ctx: ServiceContext, plugin: string,
  * The latest Restart asked for each process (`<plugin>:<process>` → epoch milliseconds), for the workers: a worker
  * restarts a process it runs when the value grows past what it saw.
  */
-export async function processRestartRequests(db: DbOrTx): Promise<Map<string, number>> {
-  const rows = await db.select({ plugin: pluginProcessStatus.plugin, process: pluginProcessStatus.process, at: max(pluginProcessStatus.restartRequestedAt) })
+export async function processRestartRequests(ctx: DataContext): Promise<Map<string, number>> {
+  const rows = await db(ctx).select({ plugin: pluginProcessStatus.plugin, process: pluginProcessStatus.process, at: max(pluginProcessStatus.restartRequestedAt) })
     .from(pluginProcessStatus)
     .where(isNotNull(pluginProcessStatus.restartRequestedAt))
     .groupBy(pluginProcessStatus.plugin, pluginProcessStatus.process)

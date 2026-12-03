@@ -11,6 +11,7 @@ import { registerRetention } from '../../../features/retention/server/index.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { nextNumber, type TakenNumber } from '../../numbering/server/index.ts'
 import { fiscalRecords } from './fiscal-records.sql.ts'
+import { db, own } from './data.ts'
 
 /*
  * Fiscal records (decision 0002 point 21.9, decision 0017 point 3): a plugin issues a document the law keeps (an
@@ -86,9 +87,9 @@ export async function issueFiscalRecord(ctx: ServiceContext, input: IssueFiscalR
   const body = await input.render(taken)
   if (!(body instanceof Uint8Array)) throw validation({ key: 'files.errors.notBytes' }, 'A file is bytes (a Uint8Array)')
   if (body.byteLength > MAX_BYTES) throw validation({ key: 'files.errors.tooLarge' }, 'A file is at most 25 MB')
-  const { timeZone } = await readSiteSettings(ctx.db)
+  const { timeZone } = await readSiteSettings(ctx)
   const keptUntil = keptUntilOf(taken.year, timeZone)
-  const [row] = await ctx.db.insert(fiscalRecords).values({
+  const [row] = await db(ctx).insert(fiscalRecords).values({
     owner,
     series: input.series,
     kind: input.kind,
@@ -109,7 +110,7 @@ export async function fiscalRecordFile(ctx: ServiceContext, id: string): Promise
   const owner = requirePluginOfContext(ctx, 'fiscalRecordFile')
   const key = normalizeUuid(id)
   if (!key) return null
-  const [row] = await ctx.db.select().from(fiscalRecords).where(and(eq(fiscalRecords.id, key), eq(fiscalRecords.owner, owner)))
+  const [row] = await db(ctx).select().from(fiscalRecords).where(and(eq(fiscalRecords.id, key), eq(fiscalRecords.owner, owner)))
   return row
     ? { id: row.id, kind: row.kind, number: row.number, issuedAt: toIso(row.issuedAt), keptUntil: toIso(row.keptUntil), contentType: row.contentType, body: row.body }
     : null
@@ -128,7 +129,7 @@ registerRetention({
   defaultDays: (FISCAL_RETENTION_YEARS + 1) * 366,
   minDays: (FISCAL_RETENTION_YEARS + 1) * 366,
   fixed: true,
-  purge: (db, _before, now) => purgeFiscalRecords(db, now)
+  purge: own((db, _before, now) => purgeFiscalRecords(db, now))
 })
 
 // A person's fiscal records are kept by law until their end date (decision 0017 point 3): an erasure counts them as
@@ -138,11 +139,11 @@ registerPersonalData({
   label: 'privacy.kinds.fiscalRecords',
   keepReason: 'privacy.kinds.fiscalRecordsKept',
   find: async (ctx, _email, _accountIds, contactIds) => contactIds.length
-    ? (await ctx.db.select({ kind: fiscalRecords.kind, number: fiscalRecords.number, issuedAt: fiscalRecords.issuedAt, keptUntil: fiscalRecords.keptUntil, issuedBy: fiscalRecords.owner })
+    ? (await db(ctx).select({ kind: fiscalRecords.kind, number: fiscalRecords.number, issuedAt: fiscalRecords.issuedAt, keptUntil: fiscalRecords.keptUntil, issuedBy: fiscalRecords.owner })
         .from(fiscalRecords).where(inArray(fiscalRecords.contactId, [...contactIds])).orderBy(fiscalRecords.issuedAt))
         .map(row => ({ ...row, issuedAt: toIso(row.issuedAt), keptUntil: toIso(row.keptUntil) }))
     : [],
   erase: async (ctx, _email, _accountIds, contactIds) => contactIds.length
-    ? (await ctx.db.delete(fiscalRecords).where(and(inArray(fiscalRecords.contactId, [...contactIds]), lte(fiscalRecords.keptUntil, new Date()))).returning({ id: fiscalRecords.id })).length
+    ? (await db(ctx).delete(fiscalRecords).where(and(inArray(fiscalRecords.contactId, [...contactIds]), lte(fiscalRecords.keptUntil, new Date()))).returning({ id: fiscalRecords.id })).length
     : 0
 })

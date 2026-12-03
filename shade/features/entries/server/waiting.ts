@@ -1,6 +1,9 @@
-import { sql, type SQLWrapper } from 'drizzle-orm'
+import { pluginCallback } from '../../../kernel/context.ts'
+import { sql, type SQLWrapper, type Table } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The versions of an entry something waits to publish (decision 0012; E4 point 2): each goes live as it was kept,
@@ -17,12 +20,21 @@ import { createRegistry } from '../../../kernel/registry.ts'
  */
 export type KeptVersions = (db: DbOrTx, collection: string, entryId?: string) => SQLWrapper
 
+/**
+ * A plugin's manifest part `keptVersions`: the query, and the plugin's own tables it reads. The purge runs the query as
+ * content inside its DELETE, so row-level security opens these tables, and only these, to content for select.
+ */
+export interface KeptVersionsPart {
+  readonly tables: readonly Table[]
+  readonly versions: KeptVersions
+}
+
 /** By owner: the plugin's name. */
 const owners = createRegistry<KeptVersions>('kept versions of')
 
 /** A plugin's `keptVersions` (its manifest part), and forgetting it when the catalog loads again. */
 export function registerPluginKeptVersions(plugin: string, kept: KeptVersions): void {
-  owners.register(plugin, kept)
+  owners.register(plugin, pluginCallback(plugin, kept))
 }
 
 export function unregisterPluginKeptVersions(plugins: readonly string[]): void {
@@ -39,9 +51,9 @@ export function keptVersionsQuery(db: DbOrTx, collection: string, entryId?: stri
  * The versions of an entry that are waiting to be published (`@shadestack/plugin-sdk/server`): every owner's, ids as
  * stored, lowercase, each once, sorted.
  */
-export async function versionsAwaitingPublish(db: DbOrTx, collection: string, entryId: string): Promise<string[]> {
-  const union = keptVersionsQuery(db, collection, entryId)
+export async function versionsAwaitingPublish(ctx: DataContext, collection: string, entryId: string): Promise<string[]> {
+  const union = keptVersionsQuery(db(ctx), collection, entryId)
   if (!union) return []
-  const rows = await db.execute<{ v: string }>(sql`select distinct v from ${union} as kept(v)`)
+  const rows = await db(ctx).execute<{ v: string }>(sql`select distinct v from ${union} as kept(v)`)
   return rows.map(row => row.v).sort()
 }

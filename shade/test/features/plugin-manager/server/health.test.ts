@@ -53,7 +53,7 @@ describe('plugin health (decision 0013)', () => {
     coordination = memoryCoordination()
     ownAnswer = async () => ({ ok: true })
     sandboxAnswer = async () => ({ ok: true })
-    for (const table of [tables.pluginHealthChecks, tables.pluginProcessStatus, tables.errorLogHours, tables.errorLog, tables.securityAlerts, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.pluginHealthChecks, tables.pluginProcessStatus, tables.errorLogHours, tables.errorLog, tables.securityAlerts, tables.auditLog]) await test.owner.delete(table)
     await loadPlugins([shop, blog], { db: test.db, migrate: false, pluginsDir: '.' })
     setUntrustedPlugins([weather()])
     setPluginSwitch(['shop', 'blog', 'weather'], ['shop', 'blog', 'weather'])
@@ -87,7 +87,7 @@ describe('plugin health (decision 0013)', () => {
   it('builds a plugin\'s health from its processes, schedules, dead letters, route and sandbox errors and failed webhooks, for trusted and untrusted plugins alike', async () => {
     const now = new Date()
     // Healthy: a running process, a schedule that ran fine and one that never ran, few errors.
-    await recordProcessStatus(test.db, { plugin: 'shop', process: 'presence', holder: 'w1', mode: 'singleton', status: 'running', restarts: 1, lastError: null, lastErrorAt: null, startedAt: now.getTime(), note: null, connections: [], at: now.getTime() })
+    await recordProcessStatus(test, { plugin: 'shop', process: 'presence', holder: 'w1', mode: 'singleton', status: 'running', restarts: 1, lastError: null, lastErrorAt: null, startedAt: now.getTime(), note: null, connections: [], at: now.getTime() })
     await recordScheduleRun(coordination.cache, 'shop.sync', { ok: true, at: now.getTime() })
     await recordError(context(null), { source: 'api', plugin: 'shop', error: new Error('The provider answered 502') }, now)
     const [healthy] = await listPluginHealth(context(), 'shop', now)
@@ -106,7 +106,7 @@ describe('plugin health (decision 0013)', () => {
     })
 
     // Unhealthy: the process failed, a schedule's last run failed, and errors piled up.
-    await recordProcessStatus(test.db, { plugin: 'shop', process: 'presence', holder: 'w1', mode: 'singleton', status: 'failed', restarts: 10, lastError: 'gone', lastErrorAt: now.getTime(), startedAt: null, note: null, connections: [], at: now.getTime() })
+    await recordProcessStatus(test, { plugin: 'shop', process: 'presence', holder: 'w1', mode: 'singleton', status: 'failed', restarts: 10, lastError: 'gone', lastErrorAt: now.getTime(), startedAt: null, note: null, connections: [], at: now.getTime() })
     await recordScheduleRun(coordination.cache, 'shop.tidy', { ok: false, at: now.getTime() })
     for (let i = 1; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'api', plugin: 'shop', error: new Error('The provider answered 502') }, now)
     // What a browser sent is anyone's text: not counted.
@@ -136,7 +136,7 @@ describe('plugin health (decision 0013)', () => {
     const started = Date.now()
     await runHealthChecks(host({ timeoutMs: 100 }), new AbortController().signal)
     expect(Date.now() - started).toBeLessThan(2000)
-    const rows = await test.db.select().from(tables.pluginHealthChecks).orderBy(tables.pluginHealthChecks.plugin)
+    const rows = await test.owner.select().from(tables.pluginHealthChecks).orderBy(tables.pluginHealthChecks.plugin)
     expect(rows.map(row => [row.plugin, row.ok, row.outcome, row.note])).toEqual([['shop', false, 'timeout', null], ['weather', false, 'timeout', null]])
     expect((await pluginHealth(context(), 'shop')).problems).toEqual([{ kind: 'own-check', outcome: 'timeout' }])
 
@@ -146,7 +146,7 @@ describe('plugin health (decision 0013)', () => {
     }
     sandboxAnswer = async () => 'fine' as never
     await runHealthChecks(host(), new AbortController().signal)
-    const after = await test.db.select().from(tables.pluginHealthChecks).orderBy(tables.pluginHealthChecks.plugin)
+    const after = await test.owner.select().from(tables.pluginHealthChecks).orderBy(tables.pluginHealthChecks.plugin)
     expect(after.map(row => [row.plugin, row.ok, row.outcome, row.note])).toEqual([
       ['shop', false, 'failed', 'The key for [email] expired'],
       ['weather', false, 'failed', 'The check answered something other than { ok, note }']
@@ -182,7 +182,7 @@ describe('plugin health (decision 0013)', () => {
     expect(await round()).toEqual([])
     clock += 5 * minute
     expect(await round()).toEqual(['shop'])
-    const [alert] = await test.db.select().from(tables.securityAlerts)
+    const [alert] = await test.owner.select().from(tables.securityAlerts)
     expect(alert).toMatchObject({ rule: 'plugin-health', items: ['The plugin shop has needed attention for 10 minutes: the plugin itself reports a problem (its message is on the Plugins page). See the plugin on the Plugins page; if it lasts, contact its developer.'] })
     // The plugin's own words never reach the alert.
     expect(JSON.stringify(alert)).not.toContain('email everyone')

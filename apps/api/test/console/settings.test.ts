@@ -50,7 +50,7 @@ describe('the settings command', () => {
     expect(out).toEqual(['Saved the email settings: SMTP through localhost:1025.'])
     const view = await getEmailSettings(ctx())
     expect(view).toMatchObject({ configured: true, secrets: { smtpPassword: true }, settings: { smtp: { host: 'localhost', port: 1025, secure: false, username: 'mailer' } } })
-    const [audit] = await test.db.select().from(auditLog).where(eq(auditLog.action, 'settings.update'))
+    const [audit] = await test.owner.select().from(auditLog).where(eq(auditLog.action, 'settings.update'))
     expect(audit).toMatchObject({ via: 'cli', summary: 'Updated the email settings (smtp)' })
     expect(JSON.stringify(audit)).not.toContain('mail password')
 

@@ -1,6 +1,6 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { INVALID_INPUT, validation } from '../../../kernel/errors.ts'
-import { fieldRulesOf } from '../../../kernel/permissions.ts'
+import { fieldRulesOf } from '../shared/permissions.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
 import { stableJson } from '../../../kernel/canonical-json.ts'
 import type { Data } from './mapping.ts'

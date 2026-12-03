@@ -2,9 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { boundaryFindings, check, compare, exportMapFindings, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, crossedSides, type Baseline } from '../../../scripts/architecture/check.ts'
 import { autoImportClashes, autoImportsOf, autoImportsUsed, exportedNames, fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
-import { featureFindings, manifestNeeds, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
+import { featureFindings, hasManifest, manifestNeeds, manifestPath, MODULE_LIST, moduleFindings, parseManifest, parseModules } from '../../../scripts/architecture/features.ts'
+import { contextFindings, handBuiltContexts, NO_HAND_BUILT_CONTEXTS } from '../../../scripts/architecture/contexts.ts'
+import { permissionFindings } from '../../../scripts/architecture/permissions.ts'
+import { NO_UNSCOPED_STATEMENTS, scopedFindings, scopeNamed, unscopedUses } from '../../../scripts/architecture/scoped.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
-import { ALWAYS_NEEDS_SWITCHED, PARTS, MOVED_PARTS, SEPARATE_PARTS } from '../../../scripts/architecture/map.ts'
+import { deepHandleImports, handleExports, NO_HANDLE_EXPORTS } from '../../../scripts/architecture/handles.ts'
+import { accessorShadowFindings, accessorShadows, moduleDataFindings, moduleDataUses, NO_ACCESSOR_SHADOWS, OWN_HANDLE_ONLY } from '../../../scripts/architecture/module-data.ts'
+import { ALWAYS_NEEDS_SWITCHED, KERNEL_NAMES_MODULE_ACTION, MODULE_CHECKS_OTHERS_ACTION, OWNER_USERS, PARTS, MOVED_PARTS, RAW_CLIENT_USERS, SEPARATE_PARTS, DEEP_HANDLE_IMPORTS, UNGUARDED_TABLES } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decisions 0003 and 0019, scripts/architecture/map.ts) held against every import in `shade/`.
@@ -46,6 +51,12 @@ describe('SHADE’s architecture', () => {
   })
 
   // Decision 0019 point 1.1: the module switch, the fault boundary and provider readiness are the kernel's.
+  // Decision 0019 point 1.3: each module declares its own permissions, and the kernel names none of them.
+  it('keeps each module\'s permissions in its own declaration, within its namespaces, and out of the kernel', () => {
+    const found = permissionFindings(graph, fileReader(SHADE_ROOT))
+    expect(found, `Fix the module's shared/permissions.ts, the kernel or KERNEL_NAMES_MODULE_ACTION in scripts/architecture/map.ts:\n${list(found)}`).toEqual([])
+  })
+
   it('keeps the module switch, the fault boundary and provider readiness in the kernel, with their tables', () => {
     const modules = parseModules(readFileSync(new URL(`../../../shade/${MODULE_LIST}`, import.meta.url), 'utf8'))
     if (typeof modules === 'string') throw new Error(modules)
@@ -122,6 +133,46 @@ describe('SHADE’s architecture', () => {
     ])
   })
 
+  // Source files only: not the folders tests and builds write (`.data` holds the API's built plugin modules).
+  const ownerScanned = (file: string) => /\.(ts|mts|mjs|vue)$/.test(file) && !/(^|\/)(node_modules|test|\.nuxt|\.output|\.data|dist)\//.test(file)
+
+  it('leaves build output out of the owner-address scan', () => {
+    expect(ownerScanned('apps/api/.data/plugin-modules-dist-x/fake.js')).toBe(false)
+    expect(ownerScanned('apps/api/.data/plugin-modules-dist-x/server.mjs')).toBe(false)
+    expect(ownerScanned('apps/api/src/config.ts')).toBe(true)
+  })
+
+  // Decision 0007 point 9: the database owner's address and handle are used where the schema changes, and nowhere else.
+  it('uses the database owner\'s address only in the files OWNER_USERS lists, and lists none that does not', () => {
+    const repo = new URL('../../../', import.meta.url)
+    const USE = /\.DATABASE_OWNER_URL\b|\bDATABASE_OWNER_URL\s*:|\bownerDb\b/
+    const using = ['apps', 'shade', 'e2e', 'scripts', 'packages']
+      .flatMap(dir => readdirSync(new URL(dir, repo), { recursive: true, encoding: 'utf8' }).map(file => `${dir}/${file.replaceAll('\\', '/')}`))
+      .filter(file => ownerScanned(file))
+      .filter(file => USE.test(readFileSync(new URL(file, repo), 'utf8')))
+      .sort()
+    expect(using, 'Only the files in OWNER_USERS (scripts/architecture/map.ts) use DATABASE_OWNER_URL or ownerDb; the list only shrinks').toEqual([...OWNER_USERS].sort())
+  })
+
+  // The two lists of the modules' permissions only shrink (decision 0019 point 1.3): an added entry changes these too.
+  it('lists the places the kernel names a module\'s action that are allowed today, and no other', () => {
+    const entries = Object.entries(KERNEL_NAMES_MODULE_ACTION).flatMap(([action, files]) => Object.keys(files).map(file => `${action} in ${file}`)).sort()
+    expect(entries).toEqual([
+      'content.read in kernel/plugins/loader.ts',
+      'team.roles.give in kernel/permissions.ts',
+      'team.roles.give in kernel/plugins/team-roles.ts'
+    ])
+  })
+
+  it('lists the modules checking another\'s action they do not need that are allowed today, and no other', () => {
+    const pairs = Object.entries(MODULE_CHECKS_OTHERS_ACTION).flatMap(([module, actions]) => Object.keys(actions).map(action => `${module} -> ${action}`)).sort()
+    expect(pairs).toEqual([
+      'channels -> plugins.manage',
+      'operations -> plugins.read',
+      'webhooks -> plugins.manage'
+    ])
+  })
+
   // Decision 0012: website editing is an official plugin; core keeps none of its parts and imports none.
   it('has none of the website’s parts and imports none', () => {
     const found = movedParts(graph)
@@ -159,6 +210,296 @@ ${list(found)}`).toEqual([])
   it('gives every auto-imported name in the admin from one file only', () => {
     const found = autoImportClashes(autoImportsOf(graph.files, fileReader(SHADE_ROOT)))
     expect(found, `Two parts give the admin the same name; rename one:\n${list(found)}`).toEqual([])
+  })
+
+  // Decision 0010 point 16.2: the kernel builds contexts; nothing else makes one with an actor by hand.
+  it('builds no context by hand outside the kernel', () => {
+    const found = contextFindings(graph)
+    expect(found, `${NO_HAND_BUILT_CONTEXTS}\n${list(found)}`).toEqual([])
+  })
+
+  // Decision 0019 point 8.1: statements run through the context's scoped handle; the pool is reached only where no context exists yet.
+  describe('the scoped database handle rule', () => {
+    const scoped = scopedFindings(graph)
+
+    it('reaches the pool only in the files RAW_CLIENT_USERS lists, and lists none that does not', () => {
+      expect(scoped.raw, `${NO_UNSCOPED_STATEMENTS}\nThe list only shrinks.`).toEqual([...RAW_CLIENT_USERS].sort())
+    })
+
+    it('names no scope or role in a statement and gives sql.raw a literal only, outside the kernel', () => {
+      expect(scoped.forbidden, `${NO_UNSCOPED_STATEMENTS}\n${list(scoped.forbidden)}`).toEqual([])
+    })
+
+    const raw = (text: string) => unscopedUses('x.ts', text).raw
+    const forbidden = (text: string) => unscopedUses('x.ts', text).forbidden
+
+    it('finds the driver, the client file and createDb imported, re-exported or loaded', () => {
+      expect(raw('import postgres from \'postgres\'')).toEqual(['x.ts:1'])
+      expect(raw('import { drizzle } from \'drizzle-orm/postgres-js\'')).toEqual(['x.ts:1'])
+      expect(raw('import { createDb } from \'../kernel/db/client.ts\'')).toEqual(['x.ts:1'])
+      expect(raw('import { createDb as open, type Database } from \'@shadestack/core/db\'')).toEqual(['x.ts:1'])
+      expect(raw('export { createDb } from \'../kernel/db/client.ts\'')).toEqual(['x.ts:1'])
+      expect(raw('const driver = await import(\'postgres\')')).toEqual(['x.ts:1'])
+    })
+
+    it('leaves type-only imports and the entry point\'s other names alone', () => {
+      expect(raw('import type { Database } from \'../kernel/db/client.ts\'')).toEqual([])
+      expect(raw('import { type Database, runMigrations } from \'@shadestack/core/db\'')).toEqual([])
+      expect(raw('import { sql } from \'drizzle-orm\'')).toEqual([])
+    })
+
+    it('finds .$client however it is reached', () => {
+      expect(raw('await db.$client.end()')).toEqual(['x.ts:1'])
+      expect(raw('await db[\'$client\']`select 1`')).toEqual(['x.ts:1'])
+    })
+
+    it('finds the scope\'s settings and a role named in a string or template', () => {
+      expect(forbidden('sql`select set_config(\'shade.owner\', ${owner}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select current_setting(\'shade.tenant\')`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select set_config(${name}, ${value}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('db.execute(sql.raw("SET ROLE shade_owner"))')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = \'reset role\'')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = `set local role ${role}`')).toEqual(['x.ts:1'])
+    })
+
+    it('finds the scope\'s settings named in any statement, not only through set_config', () => {
+      expect(forbidden('sql.raw(\'SET LOCAL shade.owner = \\\'kernel\\\'\')')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = `SET shade.tenant TO ${tenant}`')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = `set local shade.${which} = ${value}`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`update pg_settings set setting = ${who} where name = \'shade.owner\'`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select "set_config"(\'shade.owner\', ${who}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select "set_config"(${name}, ${who}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('sql`select pg_catalog.set_config(${name}, ${who}, true)`')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = \'SET "shade"."owner" = 1\'')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = \'select current_setting(\\\'SHADE.TENANT\\\')\'')).toEqual(['x.ts:1'])
+    })
+
+    it('holds the kernel to the scope\'s settings too, but for the handle\'s own file', () => {
+      expect(scopeNamed('shade/kernel/x.ts', 'const q = sql`set local shade.owner = ${owner}`')).toEqual(['shade/kernel/x.ts:1'])
+      expect(scopeNamed('shade/kernel/x.ts', 'const q = sql.raw(column)')).toEqual([])
+      expect(scoped.forbidden.filter(line => line.startsWith('shade/kernel/'))).toEqual([])
+    })
+
+    it('leaves another setting and a literal sql.raw alone, and finds sql.raw given anything else', () => {
+      expect(forbidden('sql`select set_config(\'statement_timeout\', ${ms}, true)`')).toEqual([])
+      expect(forbidden('const shade = { owner: 1 }; shade.owner')).toEqual([])
+      expect(forbidden('sql.raw(\'||\')')).toEqual([])
+      expect(forbidden('sql.raw(column)')).toEqual(['x.ts:1'])
+      expect(forbidden('sql.raw(`order by ${column}`)')).toEqual(['x.ts:1'])
+    })
+
+    it('finds sql.raw however it is reached', () => {
+      expect(forbidden('sql[\'raw\'](column)')).toEqual(['x.ts:1'])
+      expect(forbidden('const q = sql\nq.raw(column)')).toEqual(['x.ts:2'])
+      expect(forbidden('const { raw } = sql\nraw(column)')).toEqual(['x.ts:2'])
+      expect(forbidden('const { raw: text } = sql\ntext(column)')).toEqual(['x.ts:2'])
+      expect(forbidden('const r = sql.raw\nr(column)')).toEqual(['x.ts:1'])
+      expect(forbidden('const { raw } = sql\nraw(\'||\')')).toEqual([])
+      expect(forbidden('const q = sql\nq.raw(\'||\')')).toEqual([])
+    })
+  })
+
+  // Decision 0019 point 8.1: a module's front door takes the caller's context, and the module runs its statements as itself.
+  describe('the module handle rule', () => {
+    const DEEP_HANDLE_PIN = 0
+
+    it('exports no front-door function that takes a database handle first', () => {
+      const found = handleExports(graph, fileReader(SHADE_ROOT)).map(each => `${each.door}: ${each.name}(${each.first}) ← ${each.declaredIn}`)
+      expect(found, `${NO_HANDLE_EXPORTS}\n${list(found)}`).toEqual([])
+    })
+
+    it('imports a function that takes a handle first from inside a module only where DEEP_HANDLE_IMPORTS lists it, and lists none that is not', () => {
+      const found = deepHandleImports(graph, fileReader(SHADE_ROOT)).map(each => `${each.importer}: ${each.name}`)
+      expect(found, `${NO_HANDLE_EXPORTS}\nThe list only shrinks.`).toEqual([...DEEP_HANDLE_IMPORTS].sort())
+    })
+
+    const data = moduleDataFindings(graph, fileReader(SHADE_ROOT))
+
+    it('reads a handle off a context in no module file', () => {
+      expect(data.unscoped, `${OWN_HANDLE_ONLY}\n${list(data.unscoped)}`).toEqual([])
+    })
+
+    // The list only shrinks: a new entry fails here, and a removed one lowers the pin with it.
+    it('keeps the shrink-only list at its pinned length', () => {
+      expect(DEEP_HANDLE_IMPORTS.length, 'DEEP_HANDLE_IMPORTS only shrinks: lower the pin when an entry goes').toBe(DEEP_HANDLE_PIN)
+    })
+
+    // A shrink-only list (`accessor-shadows.json`): the files that named something after their accessor when the rule
+    // came, with how many such names each had. A new file or a higher count fails; a lower one lowers the pin with it.
+    it('names nothing after a module\'s accessor beyond the pinned list, which only shrinks', () => {
+      const pinned = JSON.parse(readFileSync(new URL('../../../scripts/architecture/accessor-shadows.json', import.meta.url), 'utf8')) as Record<string, number>
+      const found = accessorShadowFindings(graph, fileReader(SHADE_ROOT))
+      const fileOf = (line: string) => line.slice(0, line.indexOf(':'))
+      const counts: Record<string, number> = {}
+      for (const line of found) counts[fileOf(line)] = (counts[fileOf(line)] ?? 0) + 1
+      const grown = found.filter(line => counts[fileOf(line)]! > (pinned[fileOf(line)] ?? 0))
+      expect(grown, `${NO_ACCESSOR_SHADOWS}\n${list(grown)}`).toEqual([])
+      expect(counts, 'accessor-shadows.json only shrinks: lower a file\'s count, or drop the file, when its names go').toEqual(pinned)
+    })
+
+    it('finds a parameter, a variable or a function named after an accessor value, and nothing else', () => {
+      const withData = new Set(['features/a/server/data.ts', 'features/a/server/x.ts'])
+      const shadows = (text: string) => accessorShadows('features/a/server/x.ts', `import { db, own } from './data.ts'\n${text}`, withData)
+      expect(shadows('export async function busy(db: DbOrTx) { return db.select() }')).toEqual(['features/a/server/x.ts:2 db'])
+      expect(shadows('const read = async (ctx) => { const db = ctx.db; return db }')).toEqual(['features/a/server/x.ts:2 db'])
+      expect(shadows('register(own(async (db, id) => db.select()))')).toEqual(['features/a/server/x.ts:2 db'])
+      expect(shadows('function own() {}\nconst { db: handle } = ctx')).toEqual(['features/a/server/x.ts:2 own'])
+      expect(shadows('export async function busy(ctx: DataContext, handle = db(ctx)) { return handle.select() }')).toEqual([])
+      expect(accessorShadows('features/a/server/x.ts', 'export function busy(db: DbOrTx) {}', withData)).toEqual([])
+      expect(accessorShadows('features/a/server/x.ts', 'import type { db } from \'./data.ts\'\nexport function busy(db: DbOrTx) {}', withData)).toEqual([])
+    })
+
+    it('reaches no other part\'s accessor and makes a module\'s accessor only in its own server/data.ts', () => {
+      expect(data.crossed, `${OWN_HANDLE_ONLY}\n${list(data.crossed)}`).toEqual([])
+    })
+
+    const doors = (sources: Record<string, string>) => handleExports({ files: Object.keys(sources), imports: [] }, file => sources[file] ?? '')
+      .map(each => `${each.door}: ${each.name} ← ${each.declaredIn}`)
+
+    it('finds a handle first however the door exports the function', () => {
+      expect(doors({
+        'features/a/server/index.ts': 'export { one, two as renamed } from \'./one.ts\'\nexport * from \'./three.ts\'\nimport { four } from \'./four.ts\'\nexport { four }',
+        'features/a/server/one.ts': 'export async function one(db: DbOrTx, id: string) {}\nexport const two = (tx: Tx) => tx',
+        'features/a/server/three.ts': 'export function three<D extends Database>(db: D) {}',
+        'features/a/server/four.ts': 'export function four(db: Database | Tx) {}'
+      })).toEqual([
+        'features/a/server/index.ts: four ← features/a/server/four.ts',
+        'features/a/server/index.ts: one ← features/a/server/one.ts',
+        'features/a/server/index.ts: renamed ← features/a/server/one.ts',
+        'features/a/server/index.ts: three ← features/a/server/three.ts'
+      ])
+    })
+
+    it('leaves a context first, types, the kernel, the entry points and files that are no front door alone', () => {
+      expect(doors({
+        'features/a/server/index.ts': 'export function one(ctx: DataContext, db: DbOrTx) {}\nexport type { Two } from \'./two.ts\'',
+        'features/a/server/two.ts': 'export function two(db: DbOrTx) {}',
+        'kernel/index.ts': 'export function three(db: DbOrTx) {}',
+        'plugin-sdk/index.ts': 'export function four(db: DbOrTx) {}'
+      })).toEqual([])
+    })
+
+    const files = new Set(['features/a/server/data.ts', 'features/b/server/data.ts', 'features/a/server/x.ts'])
+    const uses = (file: string, text: string) => moduleDataUses(file, text, files, 'a')
+
+    it('finds a handle read off a context, but not one handed on', () => {
+      expect(uses('features/a/server/x.ts', 'await ctx.db.select()').handles).toEqual(['features/a/server/x.ts:1'])
+      expect(uses('features/a/server/x.ts', 'const { db } = ctx\nfunction f({ db: handle }: Ctx) {}').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
+      expect(uses('features/a/server/x.ts', 'await db(ctx).select()\nawait f({ db: tx }, ctx)').handles).toEqual([])
+      expect(uses('features/a/server/x.ts', 'await check(pluginDb(context.db, plugin))').handles).toEqual(['features/a/server/x.ts:1'])
+      expect(uses('features/a/server/x.ts', 'const tables = Object.values(plugin.db?.tables ?? {})\nconst more = plugin.db.tables').handles).toEqual([])
+      expect(uses('features/a/server/x.ts', 'if (!plugin.db?.collectionTables) return\nregister(plugin.db.collectionTables)').handles).toEqual([])
+      expect(uses('features/a/server/x.ts', 'const rows = plugin.db.select()\nconst tables = plugin.db?.tablesOf').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
+      // Read by its name as a string, too.
+      expect(uses('features/a/server/x.ts', 'await ctx[\'db\'].select()\nawait ctx[`db`].select()').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
+    })
+
+    it('lets a handle through to pluginDb only when that is kernel/context.ts\'s', () => {
+      const withContext = new Set([...files, 'kernel/context.ts'])
+      const scoped = (file: string, text: string) => moduleDataUses(file, text, withContext, 'a').handles
+      const imported = 'import { pluginDb } from \'../../../kernel/context.ts\'\nawait check(pluginDb(ctx.db, plugin))'
+      expect(scoped('features/entries/server/save-checks.ts', imported)).toEqual([])
+      expect(scoped('features/entries/server/save-checks.ts', 'import { pluginDb as scope } from \'../../../kernel/context.ts\'\nawait scope(ctx.db, plugin)')).toEqual([])
+      expect(scoped('features/entries/server/save-checks.ts', 'import * as context from \'../../../kernel/context.ts\'\nawait context.pluginDb(ctx.db, plugin)')).toEqual([])
+      // A lookalike of the file's own reads the handle as it is.
+      const lookalike = 'const pluginDb = (db: DbOrTx, plugin: string) => db\nawait check(pluginDb(ctx.db, plugin))'
+      expect(scoped('features/a/server/x.ts', lookalike)).toEqual(['features/a/server/x.ts:2'])
+      expect(scoped('features/a/server/x.ts', `import { pluginDb as scope } from '../../../kernel/context.ts'\n${lookalike}`)).toEqual(['features/a/server/x.ts:3'])
+      // A file that may scope to a plugin gets no exemption for a lookalike of its own either.
+      expect(scoped('features/entries/server/save-checks.ts', lookalike)).toEqual(['features/entries/server/save-checks.ts:2'])
+      expect(scoped('features/entries/server/save-checks.ts', 'function pluginDb(db: DbOrTx) { return db }\nawait check(pluginDb(ctx.db))')).toEqual(['features/entries/server/save-checks.ts:2'])
+    })
+
+    it('finds another part\'s accessor and a module\'s accessor made outside its own file', () => {
+      expect(uses('features/a/server/x.ts', 'import { db } from \'../../b/server/data.ts\'').crossed).toEqual(['features/a/server/x.ts:1'])
+      expect(uses('features/a/server/x.ts', 'import { db } from \'./data.ts\'').crossed).toEqual([])
+      expect(uses('features/a/server/x.ts', 'const { db } = moduleData(\'a\')').crossed).toEqual(['features/a/server/x.ts:1'])
+      expect(uses('features/a/server/data.ts', 'export const { db } = moduleData(\'b\')').crossed).toEqual(['features/a/server/data.ts:1'])
+      expect(uses('features/a/server/data.ts', 'export const { db } = moduleData(\'a\')')).toEqual({ handles: [], crossed: [] })
+    })
+
+    const kernelFiles = new Set([...files, 'kernel/data/module-data.ts', 'kernel/data/scoped.ts', 'features/a/server/index.ts', 'features/a/index.ts'])
+    const imports = (file: string, text: string) => moduleDataUses(file, text, kernelFiles, 'a').crossed
+
+    it('lets only the part\'s own server/data.ts import a value from the accessor maker, and no module code import scopedDb', () => {
+      expect(imports('features/a/server/x.ts', 'import { moduleData } from \'../../../kernel/data/module-data.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'import { kernelData } from \'../../../kernel/data/module-data.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'import type { DataContext } from \'../../../kernel/data/module-data.ts\'')).toEqual([])
+      expect(imports('features/a/server/data.ts', 'import { moduleData } from \'../../../kernel/data/module-data.ts\'')).toEqual([])
+      expect(imports('features/a/server/x.ts', 'import { scopedDb } from \'../../../kernel/data/scoped.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'import * as scoped from \'../../../kernel/data/scoped.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'import { isReadOnlyTransaction } from \'../../../kernel/data/scoped.ts\'')).toEqual([])
+    })
+
+    it('finds a front door that re-exports the module\'s db', () => {
+      expect(imports('features/a/server/index.ts', 'export { db } from \'./data.ts\'')).toEqual(['features/a/server/index.ts:1'])
+      expect(imports('features/a/server/index.ts', 'export * from \'./data.ts\'')).toEqual(['features/a/server/index.ts:1'])
+      expect(imports('features/a/server/index.ts', 'import { db as handle } from \'./data.ts\'\nexport { handle as db }')).toEqual(['features/a/server/index.ts:2'])
+      expect(imports('features/a/index.ts', 'export { db as moduleDb } from \'./server/data.ts\'')).toEqual(['features/a/index.ts:1'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nawait db(ctx).select()')).toEqual([])
+    })
+
+    it('finds a value of the accessor file sent on in any other way', () => {
+      // `own` re-exported, from a door or from any file an `export *` chain could carry to one.
+      expect(imports('features/a/server/index.ts', 'export { own } from \'./data.ts\'')).toEqual(['features/a/server/index.ts:1'])
+      expect(imports('features/a/server/x.ts', 'export { db } from \'./data.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'export * from \'./data.ts\'')).toEqual(['features/a/server/x.ts:1'])
+      // A name bound to it, exported under another name or as a namespace.
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport const x = db')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import * as data from \'./data.ts\'\nexport { data }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import * as data from \'./data.ts\'\nexport const run = data.own')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport default own')).toEqual(['features/a/server/x.ts:2'])
+      // An object holding one, or a function handing one out: a handle, or someone else's callback run as the module.
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport const handle = { db }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const both = [{ run: own }]')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport function wrap(cb) { return own(cb) }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const wrap = (cb) => own(cb)')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function handleOf(ctx) { if (ctx) return db(ctx) }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport default function (ctx) { return { db } }')).toEqual(['features/a/server/x.ts:2'])
+      // Through a local name bound to one first.
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function handleOf(ctx) { const h = db(ctx); return h }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport const handleOf = (ctx) => { let h; h = db(ctx); const k = h; return { k } }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function rowsOf(ctx) { const h = db(ctx); return h.select() }')).toEqual([])
+      // The module's own callback and a query's answer are no handle sent on.
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const source = { find: own(async (db, ids) => db.select()) }')).toEqual([])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function rows(ctx) { return db(ctx).select() }')).toEqual([])
+      // Types of it are not values.
+      expect(imports('features/a/server/index.ts', 'export type { DataContext } from \'../../../kernel/data/module-data.ts\'')).toEqual([])
+    })
+
+    it('lets only the files that take a callback of a plugin scope a handle to the plugin', () => {
+      const scoping = (file: string) => moduleDataUses(file, 'import { pluginDb } from \'../../../kernel/context.ts\'', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
+      expect(scoping('features/a/server/x.ts')).toEqual(['features/a/server/x.ts:1'])
+      expect(scoping('features/entries/server/save-checks.ts')).toEqual([])
+    })
+
+    it('finds a literal dynamic import of the scoping and the accessor maker', () => {
+      expect(imports('features/a/server/x.ts', 'const { scopedDb } = await import(\'../../../kernel/data/scoped.ts\')')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/x.ts', 'const made = await import(\'../../../kernel/data/module-data.ts\')')).toEqual(['features/a/server/x.ts:1'])
+      expect(imports('features/a/server/data.ts', 'const made = await import(\'../../../kernel/data/module-data.ts\')')).toEqual([])
+    })
+
+    it('finds a literal dynamic import of kernel/context.ts outside the files that may scope to a plugin', () => {
+      const dynamic = (file: string) => moduleDataUses(file, 'const { pluginDb } = await import(\'../../../kernel/context.ts\')', new Set([...kernelFiles, 'kernel/context.ts']), 'a').crossed
+      expect(dynamic('features/a/server/x.ts')).toEqual(['features/a/server/x.ts:1'])
+      expect(dynamic('features/entries/server/save-checks.ts')).toEqual([])
+    })
+
+    it('finds a function that takes a handle first imported from inside a module, but not through its door or as a type', () => {
+      const deep = (sources: Record<string, string>) => deepHandleImports({ files: Object.keys(sources), imports: [] }, file => sources[file] ?? '')
+        .map(each => `${each.importer}: ${each.name} ← ${each.declaredIn}`)
+      expect(deep({
+        'exports/core.ts': 'import { one } from \'../features/a/server/one.ts\'\nexport { two } from \'../features/a/server/one.ts\'\nexport { three } from \'../features/a/server/index.ts\'\nimport type { four } from \'../features/a/server/one.ts\'',
+        'kernel/x.ts': 'import { five } from \'../features/a/server/one.ts\'',
+        'features/a/server/one.ts': 'export function one(db: DbOrTx) {}\nexport function two(tx: Tx) {}\nexport function four(db: DbOrTx) {}\nexport function five(db: Database) {}\nexport function six(ctx: DataContext) {}',
+        'features/a/server/index.ts': 'export function three(db: DbOrTx) {}',
+        'features/a/server/b.ts': 'import { one } from \'./one.ts\''
+      })).toEqual([
+        'exports/core.ts: one ← features/a/server/one.ts',
+        'exports/core.ts: two ← features/a/server/one.ts',
+        'kernel/x.ts: five ← features/a/server/one.ts'
+      ])
+    })
   })
 
   it('points every entry of the package\'s export map at a front door, an entry point or the kernel', () => {
@@ -423,6 +764,85 @@ describe('the architecture checks', () => {
     })
   })
 
+  describe('the modules\' permissions', () => {
+    const modules = `export const MODULES: readonly ModuleManifest[] = [defineModule({ name: 'media', parts: ['media'], always: true }), defineModule({ name: 'team', parts: ['team'], always: true }), defineModule({ name: 'delivery', parts: ['content-delivery'], always: true })]`
+    const declare = (module: string, namespaces: string[], actions: string[], steps: string[] = []) => `export const p = defineModulePermissions('${module}', { namespaces: [${namespaces.map(each => `'${each}'`).join(', ')}], actions: { ${actions.map(each => `'${each}': []`).join(', ')} }, steps: { ${steps.map(each => `'${each}': []`).join(', ')} } })`
+    const world = (sources: Record<string, string>) => {
+      const all: Record<string, string> = { [MODULE_LIST]: modules, 'kernel/actions.ts': 'export const KERNEL_ACTIONS = { \'modules.manage\': [\'admin\'] } as const satisfies Readonly<Record<string, readonly ActionClass[]>>', ...sources }
+      const world: [Graph, (file: string) => string] = [{ files: Object.keys(all).sort(), imports: [] }, file => all[file] ?? '']
+      return world
+    }
+    const good = {
+      'features/media/shared/permissions.ts': declare('media', ['media'], ['media.read'], ['media.edit']),
+      'features/team/shared/permissions.ts': declare('team', ['team', 'tokens'], ['team.read', 'tokens.read']),
+      'kernel/permissions.ts': 'const read = (action: string) => action.endsWith(\'.read\')'
+    }
+
+    it('passes declarations in their own module\'s parts, within their namespaces, and a kernel that names none of them', () => {
+      expect(permissionFindings(...world(good), {}, {})).toEqual([])
+    })
+
+    it('finds an action outside the module\'s namespaces, a namespace with two declarers, and a declaration in another module\'s part', () => {
+      expect(permissionFindings(...world({
+        ...good,
+        'features/team/shared/permissions.ts': declare('team', ['team', 'media'], ['team.read', 'media.crop', 'rebuild.read']),
+        'features/content-delivery/shared/permissions.ts': declare('media', ['modules', 'build'], ['build.report'])
+      }), {}, {})).toEqual([
+        'features/content-delivery/shared/permissions.ts: declares the permissions of "media", but the part "content-delivery" is in the module "delivery"',
+        'features/content-delivery/shared/permissions.ts: the namespace "modules" is declared by the kernel too (no namespace has two declarers)',
+        'features/media/shared/permissions.ts: the module "media" declares its permissions in features/content-delivery/shared/permissions.ts too',
+        'features/team/shared/permissions.ts: "rebuild.read" starts with none of the module\'s namespaces (team, media)',
+        'features/team/shared/permissions.ts: the namespace "media" is declared by the module "media" too (no namespace has two declarers)'
+      ])
+    })
+
+    it('finds a module\'s action named in the kernel (canary: \'media.read\'), and lets the map\'s exceptions only shrink', () => {
+      const naming = { ...good, 'kernel/permissions.ts': 'const read = [\'media.read\']\nconst step = `media.edit`' }
+      expect(permissionFindings(...world(naming), {}, {})).toEqual([
+        'kernel/permissions.ts:1: names "media.read", an action of the module "media"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs',
+        'kernel/permissions.ts:2: names "media.edit", an action of the module "media"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs'
+      ])
+      expect(permissionFindings(...world(naming), { 'media.read': { 'kernel/permissions.ts': 'until it moves' }, 'media.edit': { 'kernel/permissions.ts': ' ' }, 'team.read': { 'kernel/context.ts': 'it did once' } }, {})).toEqual([
+        'KERNEL_NAMES_MODULE_ACTION: "kernel/context.ts" no longer names "team.read"; take it out (the list only shrinks)',
+        'KERNEL_NAMES_MODULE_ACTION: "media.edit" in "kernel/permissions.ts" gives no reason'
+      ])
+    })
+
+    it('finds an action of a namespace whose actions a module registers as they come named in the kernel (canary: \'collections.\')', () => {
+      const content = 'export const p = defineModulePermissions(\'content\', { namespaces: [\'content\', \'collections\'], actions: { \'content.read\': [] }, registers: COLLECTION_ACTION })'
+      const naming = { ...good, [MODULE_LIST]: `${modules.slice(0, -1)}, defineModule({ name: 'content', parts: ['entries'], always: true })]`, 'features/entries/shared/permissions.ts': content, 'kernel/permissions.ts': 'const verb = /x/.exec(\'collections.posts.read\')\nconst action = `collections.${slug}.delete`\nconst type: `collections.${string}` = name\nconst word = \'collections\'' }
+      expect(permissionFindings(...world(naming), {}, {})).toEqual([
+        'kernel/permissions.ts:1: names "collections.posts.read", an action of the module "content"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs',
+        'kernel/permissions.ts:2: names "collections.", an action of the module "content"; the kernel names no module\'s action (decision 0019 point 1.3): let the module declare what the kernel needs'
+      ])
+    })
+
+    it('finds a module checking an action of one it does not need, unless it is a shared gate or a listed pair, and lets the list only shrink', () => {
+      const shares = 'export const p = defineModulePermissions(\'media\', { namespaces: [\'media\'], actions: { \'media.read\': [], \'media.upload\': [] }, shared: [\'media.read\', \'media.gone\'] })'
+      const checking = {
+        ...good,
+        'features/media/shared/permissions.ts': shares,
+        'features/content-delivery/server/rebuild.ts': 'assertCan(ctx.actor, \'media.read\')\nassertCan(ctx.actor, \'media.upload\')\nconst ok = ctx.can(\'team.read\')\nlog(\'media.upload\')'
+      }
+      expect(permissionFindings(...world(checking), {}, {})).toEqual([
+        'features/content-delivery/server/rebuild.ts:2: checks "media.upload", an action of the module "media", which the module "delivery" does not need and which is no shared gate: need it, let "media" share it, or list the pair in MODULE_CHECKS_OTHERS_ACTION with its reason',
+        'features/content-delivery/server/rebuild.ts:3: checks "team.read", an action of the module "team", which the module "delivery" does not need and which is no shared gate: need it, let "team" share it, or list the pair in MODULE_CHECKS_OTHERS_ACTION with its reason',
+        'features/media/shared/permissions.ts: shares "media.gone", which it does not declare'
+      ])
+      expect(permissionFindings(...world(checking), {}, { delivery: { 'media.upload': 'until it moves', 'team.read': ' ', 'media.read': 'a shared gate needs no entry' } })).toEqual([
+        'MODULE_CHECKS_OTHERS_ACTION: "delivery" checking "team.read" gives no reason',
+        'MODULE_CHECKS_OTHERS_ACTION: the module "delivery" no longer checks "media.read"; take it out (the list only shrinks)',
+        'features/media/shared/permissions.ts: shares "media.gone", which it does not declare'
+      ])
+    })
+
+    it('refuses a declaration it can\'t read from its literals', () => {
+      expect(permissionFindings(...world({ ...good, 'features/media/shared/permissions.ts': 'export const p = defineModulePermissions(name, {})' }), {}, {})).toEqual([
+        'features/media/shared/permissions.ts: defineModulePermissions takes the module\'s name as a string and an object literal'
+      ])
+    })
+  })
+
   it('finds an import across the wall, and a feature manifest that needs the other side', () => {
     expect(crossedSides(graph([
       ['features/accounts/server/auth.ts', 'features/team/server/index.ts'],
@@ -449,6 +869,83 @@ describe('the architecture checks', () => {
       'features/plugin-manager/server/plugins.ts -> features/redirects/server/index.ts',
       'features/redirects/server/index.ts'
     ])
+  })
+
+  describe('the hand-built context rule', () => {
+    const found = (text: string) => handBuiltContexts('x.ts', text)
+
+    it('finds a context made with each of the actor makers', () => {
+      expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: pluginActor(\'x\'), via: \'cli\' }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: programActor(\'x\', []), via: \'api\' }')).toEqual(['x.ts:1'])
+    })
+
+    it('finds a context with only an actor and a way in, one copied from another, and one in a nested call', () => {
+      expect(found('const upkeep = { actor: systemActor(\'x\'), via: \'cli\' as const }')).toEqual(['x.ts:1'])
+      expect(found('const a = { ...ctx, actor: systemActor(\'x\') }')).toEqual(['x.ts:1'])
+      expect(found('run(() => ({ db, actor: systemActor(\'x\') }))')).toEqual(['x.ts:1'])
+    })
+
+    it('finds the descriptor form of Object.create and defineProperties, and Object.assign', () => {
+      expect(found('Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { actor: { value: systemActor(\'x\') }, via: { value: \'api\' } })')).toEqual(['x.ts:1'])
+      expect(found('Object.assign(ctx, { actor: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+    })
+
+    it('finds pluginReader, an assignment, and a shorthand actor filled by a maker in the same function', () => {
+      expect(found('const a = { db, actor: pluginReader(\'x\'), via: \'api\' }')).toEqual(['x.ts:1'])
+      expect(found('ctx.actor = pluginActor(name)')).toEqual(['x.ts:1'])
+      expect(found('ctx.actor = programActor(\'x\', [])')).toEqual(['x.ts:1'])
+      expect(found('function f() { const actor = systemActor(\'x\'); return { db, actor } }')).toEqual(['x.ts:1'])
+      expect(found('function f() { const reader = pluginReader(\'x\'); return Object.create(ctx, { actor: { value: reader } }) }')).toEqual(['x.ts:1'])
+      // An assignment is refused whatever it assigns.
+      expect(found('ctx.actor = session.value')).toEqual(['x.ts:1'])
+    })
+
+    it('finds a copy of a context, or one made from a database, given any actor, but not a payload or nobody', () => {
+      expect(found('function f(actor) { return { db, actor } }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: { id, role, name }, via: ctx.via }')).toEqual(['x.ts:1'])
+      expect(found('const forged = { ...ctx, actor: other }')).toEqual(['x.ts:1'])
+      expect(found('const forged = { ...baseContext(runtime, \'admin\'), actor: member }')).toEqual(['x.ts:1'])
+      expect(found('const nobody = { ...ctx, actor: null }')).toEqual([])
+      expect(found('send({ ...(body ? { body } : {}), method, actor: { id, role } })')).toEqual([])
+      expect(found('const who = { actor: member, label }')).toEqual([])
+    })
+
+    it('finds a maker imported under another name or called through a namespace', () => {
+      expect(found('import { systemActor as sa } from \'./actor.ts\'\nconst a = { db, actor: sa(\'x\') }')).toEqual(['x.ts:2'])
+      expect(found('import * as kernel from \'./actor.ts\'\nctx.actor = kernel.pluginActor(\'x\')')).toEqual(['x.ts:2'])
+      expect(found('import * as kernel from \'./actor.ts\'\nconst a = { actor: kernel.systemActor(\'x\') }')).toEqual(['x.ts:2'])
+    })
+
+    it('finds any actor key in a descriptor for Object.create or defineProperties, whatever its value', () => {
+      expect(found('Object.create(ctx, { actor: { value: actorOf(member), enumerable: true } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { actor: { value: maker } })')).toEqual(['x.ts:1'])
+      expect(found('Object.defineProperties(ctx, { actor: { get: () => other } })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { ...(foreign ? { actor: { value: a } } : {}) })')).toEqual(['x.ts:1'])
+      expect(found('Object.create(ctx, { via: { value: \'api\' } })')).toEqual([])
+    })
+
+    it('finds Object.defineProperty on actor and a computed-string assignment', () => {
+      expect(found('Object.defineProperty(ctx, \'actor\', { value: pluginActor(\'x\') })')).toEqual(['x.ts:1'])
+      expect(found('Object.defineProperty(ctx, \'via\', { value: \'api\' })')).toEqual([])
+      expect(found('ctx[\'actor\'] = pluginActor(\'x\')')).toEqual(['x.ts:1'])
+      expect(found('ctx[\'actor\'] = session.value')).toEqual(['x.ts:1'])
+    })
+
+    it('passes only an audit entry or exactly { actor, tokenId } as data', () => {
+      expect(found('const a = { db, actor: systemActor(\'x\'), via: \'cli\', tokenId: null }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: systemActor(\'x\'), action: \'a.b\' }')).toEqual(['x.ts:1'])
+      expect(found('audit({ action: \'a.b\', targetType: \'t\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\') })')).toEqual([])
+      expect(found('return { actor: programActor(row.name, []), tokenId: row.id }')).toEqual([])
+    })
+
+    it('lets audit data, a made actor kept for later and a context from the kernel through', () => {
+      expect(found('audit({ action: \'a.b\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\'), windowMs: null })')).toEqual([])
+      expect(found('return { actor: programActor(row.name, row.actions), tokenId: row.id }')).toEqual([])
+      expect(found('const a = systemContext(ctx, \'x\'), b = rootContext(db, \'y\')')).toEqual([])
+      expect(found('const a = bindPrincipal(requestContext(runtime, \'api\'), pluginActor(plugin)), b = actingAs(ctx, maker)')).toEqual([])
+    })
   })
 
   it('finds a deep import and a runtime cycle, and ignores type-only cycles', () => {
@@ -502,10 +999,10 @@ describe('the architecture checks', () => {
   })
 
   it('reads a feature manifest from its literals and refuses anything else', () => {
-    expect(parseManifest('export default defineFeature({ needs: [\'audit\'], tables: [\'a\', \'b\'], referenceable: [\'a\'] })')).toEqual({ needs: ['audit'], tables: ['a', 'b'], referenceable: ['a'] })
+    expect(parseManifest('export default defineFeature({ needs: [\'audit\'], tables: [\'a\', \'b\'], referenceable: [\'a\'] })')).toEqual({ needs: ['audit'], tables: ['a', 'b'], referenceable: ['a'], policies: [], unguarded: [] })
     // The switch moved to the module list: a part no longer says it is optional.
     expect(parseManifest('export default defineFeature({ optional: true, needs: [], tables: [] })')).toMatch(/`optional` is gone/)
-    expect(parseManifest('export default defineFeature({ needs: [], tables: [] })')).toEqual({ needs: [], tables: [], referenceable: [] })
+    expect(parseManifest('export default defineFeature({ needs: [], tables: [] })')).toEqual({ needs: [], tables: [], referenceable: [], policies: [], unguarded: [] })
     expect(parseManifest('const needs = []\nexport default defineFeature({ needs, tables: [] })')).toMatch(/plain properties/)
     expect(parseManifest('export default defineFeature({ needs: [] })')).toMatch(/required/)
     expect(parseManifest('export default {}')).toMatch(/defineFeature/)
@@ -558,6 +1055,35 @@ describe('the architecture checks', () => {
       'features/media/feature.ts: needs itself',
       'features/team/feature.ts: it must be `export default defineFeature({ … })`'
     ])
+  })
+
+  // Decision 0019 point 8.2: a part opens or leaves unguarded only its own tables, and leaves none unguarded the map does not list.
+  it('finds row-level policies on a table the part does not own and an unguarded table nobody listed', () => {
+    const parts = { kernel: PARTS.kernel!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media! }
+    const policy = (table: string) => `{ table: '${table}', to: 'content', verbs: ['select'], why: 'a reason' }`
+    const sources: Record<string, string> = {
+      'features/audit/feature.ts': `export default defineFeature({ needs: [], tables: ['auditLog'], policies: [${policy('auditLog')}] })`,
+      'features/audit/server/audit.sql.ts': `export const auditLog = pgTable('audit_log', {})`,
+      'features/team/feature.ts': `export default defineFeature({ needs: [], tables: ['apiTokens'], policies: [${policy('media')}], unguarded: [{ table: 'apiTokens', why: 'no' }] })`,
+      'features/team/server/team.sql.ts': `export const apiTokens = pgTable('api_tokens', {})`,
+      'features/media/feature.ts': `export default defineFeature({ needs: [], tables: ['media'], unguarded: [{ table: 'auditLog', why: 'no' }] })`,
+      'features/media/server/media.sql.ts': `export const media = pgTable('media', {})`
+    }
+    expect(featureFindings({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', parts)).toEqual([
+      'features/media/feature.ts: leaves "auditLog" unguarded, which is not in tables',
+      'features/team/feature.ts: leaves "apiTokens" unguarded, which UNGUARDED_TABLES (scripts/architecture/map.ts) does not list: every table is guarded by row-level security',
+      'features/team/feature.ts: opens "media" in policies, which is not in tables'
+    ])
+    expect(parseManifest(`export default defineFeature({ needs: [], tables: [], policies: ['auditLog'] })`)).toMatch(/object literals/)
+  })
+
+  it('lists only tables a part still leaves unguarded (the list only shrinks)', () => {
+    const read = fileReader(SHADE_ROOT)
+    const unguarded = Object.keys(PARTS).filter(name => hasManifest(name)).flatMap((name) => {
+      const manifest = parseManifest(read(manifestPath(name)))
+      return typeof manifest === 'string' ? [] : manifest.unguarded
+    })
+    expect(Object.keys(UNGUARDED_TABLES).filter(table => !unguarded.includes(table)), 'Take these out of UNGUARDED_TABLES').toEqual([])
   })
 
   it('lets the baseline only shrink: new findings fail, fixed ones must leave it, a shrunk cycle replaces the bigger one', () => {

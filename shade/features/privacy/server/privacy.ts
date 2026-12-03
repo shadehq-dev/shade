@@ -6,6 +6,8 @@ import { parseInput, unauthorized } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAuditAlone } from '../../audit/server/index.ts'
 import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Personal data per person (decision 0017, known issue 2.7). Core and plugins register sources: each finds what it
@@ -163,13 +165,13 @@ export async function contactIdsOf(db: DbOrTx, email: string, accountIds: readon
 }
 
 /** The ids of the accounts with this address; none while no part keeps accounts. */
-export async function accountIdsOf(db: DbOrTx, email: string): Promise<string[]> {
-  return accountDirectory ? accountDirectory.idsOf(db, email) : []
+export async function accountIdsOf(ctx: DataContext, email: string): Promise<string[]> {
+  return accountDirectory ? accountDirectory.idsOf(db(ctx), email) : []
 }
 
 /** Whether this id is a person's account; true while no part keeps accounts (nothing to check against). */
-export async function isAccount(db: DbOrTx, id: string): Promise<boolean> {
-  return accountDirectory ? (await accountDirectory.existing(db, [id])).includes(id) : true
+export async function isAccount(ctx: DataContext, id: string): Promise<boolean> {
+  return accountDirectory ? (await accountDirectory.existing(db(ctx), [id])).includes(id) : true
 }
 
 /**
@@ -199,11 +201,11 @@ export function registerAccountData(source: AccountDataSource): void {
  * deletes an account calls it, so a deleted account leaves nothing behind (an admin's delete, a person deleting their
  * own). Returns the counts by kind.
  */
-export async function eraseAccountData(db: DbOrTx, accountIds: readonly string[]): Promise<Record<string, number>> {
+export async function eraseAccountData(ctx: DataContext, accountIds: readonly string[]): Promise<Record<string, number>> {
   const deleted: Record<string, number> = {}
   if (!accountIds.length) return deleted
   for (const source of accountSources.values()) {
-    const count = await source.erase(db, accountIds)
+    const count = await source.erase(db(ctx), accountIds)
     if (count) deleted[source.key] = count
   }
   return deleted
@@ -233,7 +235,7 @@ export async function findPersonalData(ctx: ServiceContext, input: PersonQuery):
   assertCan(ctx.actor, 'settings.update')
   const { email } = parseInput(PersonQuery, input)
   const kinds = await collect(ctx, email)
-  await recordAuditAlone(ctx.db, ctx, {
+  await recordAuditAlone(ctx, ctx, {
     action: 'privacy.find',
     targetType: 'person',
     summary: 'Looked up the personal data of a person',
@@ -245,10 +247,10 @@ export async function findPersonalData(ctx: ServiceContext, input: PersonQuery):
 async function collect(ctx: ServiceContext, email: string) {
   const kinds = []
   // What is kept by account id first, by the accounts with the address.
-  const ids = await accountIdsOf(ctx.db, email)
-  const contactIds = await contactIdsOf(ctx.db, email, ids)
+  const ids = await accountIdsOf(ctx, email)
+  const contactIds = await contactIdsOf(db(ctx), email, ids)
   for (const source of accountSources.values()) {
-    kinds.push({ key: source.key, label: source.label, records: ids.length ? await source.find(ctx.db, ids) : [], erasable: true })
+    kinds.push({ key: source.key, label: source.label, records: ids.length ? await source.find(db(ctx), ids) : [], erasable: true })
   }
   for (const source of personalDataSources()) {
     const records = await source.find(ctx, email, ids, contactIds)
@@ -268,7 +270,7 @@ export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: 
   if (!user) throw unauthorized({ key: 'privacy.errors.signInToDownload' }, 'Sign in to download your data')
   const { email } = parseInput(PersonQuery, { email: user.email })
   const kinds = await collect(ctx, email)
-  await recordAuditAlone(ctx.db, ctx, {
+  await recordAuditAlone(ctx, ctx, {
     action: 'privacy.export-own',
     targetType: 'person',
     summary: 'A user downloaded their own data',
@@ -294,9 +296,9 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
   assertCan(ctx.actor, 'settings.update')
   const { email } = parseInput(PersonQuery, input)
   const result: ErasedPersonalData = { deleted: {}, kept: {} }
-  const ids = await accountIdsOf(ctx.db, email)
+  const ids = await accountIdsOf(ctx, email)
   // Read once, before anything is erased: the contacts go after the rows that refer to them.
-  const contactIds = await contactIdsOf(ctx.db, email, ids)
+  const contactIds = await contactIdsOf(db(ctx), email, ids)
   let current: string | undefined
   try {
     // What is kept outside the database goes first, outside any transaction: a failure stops the erase before anything
@@ -310,7 +312,7 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
     // What is kept by account id next, while the accounts with the address can still be found.
     for (const source of accountSources.values()) {
       current = source.key
-      const count = ids.length ? await ctx.db.transaction(tx => source.erase(tx, ids)) : 0
+      const count = ids.length ? await inTransaction(ctx, inTx => source.erase(db(inTx), ids)) : 0
       if (count) result.deleted[source.key] = count
     }
     const inDatabase = personalDataSources().filter(source => !(source.outsideDatabase && source.erase))
@@ -336,7 +338,7 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
     // What went before the failure is gone for good: the audit log says so (or that nothing went), and which source
     // failed.
     const what = Object.keys(result.deleted).length ? 'part of the personal data' : 'no personal data'
-    await recordAuditAlone(ctx.db, ctx, {
+    await recordAuditAlone(ctx, ctx, {
       action: 'privacy.erase',
       targetType: 'person',
       summary: `Deleted ${what} of a person on their request: a source failed`,
@@ -344,7 +346,7 @@ export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery)
     })
     throw error
   }
-  await recordAuditAlone(ctx.db, ctx, {
+  await recordAuditAlone(ctx, ctx, {
     action: 'privacy.erase',
     targetType: 'person',
     summary: 'Deleted the personal data of a person on their request',

@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination, type MemoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import type { ShadeMessage } from '../../../../kernel/ports.ts'
 import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
-import { setCustomRoles } from '../../../../kernel/permissions.ts'
+import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { createEntry, deleteEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_TTL_MS } from '../../../../features/presence/server/presence.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
@@ -28,7 +28,7 @@ describe('who else has an entry open', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     setModuleSwitch([])
     // A role that may read the posts only, not the pages.
     setCustomRoles([{ key: 'posts-reader', actions: [`collections.${POSTS}.read`] }])

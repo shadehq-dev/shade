@@ -9,8 +9,8 @@ import { captureLog } from '../testing/log.ts'
 const reads = vi.hoisted(() => ({
   untrustedSwitchState: vi.fn<(db: unknown) => Promise<string>>(),
   refreshModuleSwitch: vi.fn<(db: unknown) => Promise<void>>(),
-  refreshMaintenance: vi.fn<(db: unknown) => Promise<void>>(),
-  loadCustomRoles: vi.fn<(db: unknown) => Promise<void>>(),
+  refreshMaintenance: vi.fn<(ctx: unknown) => Promise<void>>(),
+  loadCustomRoles: vi.fn<(ctx: unknown) => Promise<void>>(),
   forgetOpenBreakers: vi.fn<() => void>(),
   settleContentClears: vi.fn<(cache: unknown) => Promise<void>>()
 }))
@@ -105,7 +105,7 @@ describe('followChanges', () => {
     it('re-reads maintenance mode on the maintenance channel', async () => {
       await start()
       await announce('maintenance')
-      expect(reads.refreshMaintenance).toHaveBeenCalledExactlyOnceWith(db)
+      expect(reads.refreshMaintenance).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ db }))
       expect(reads.refreshModuleSwitch).not.toHaveBeenCalled()
     })
 
@@ -119,7 +119,7 @@ describe('followChanges', () => {
     it('re-reads the custom roles on the roles channel', async () => {
       await start()
       await announce('roles')
-      expect(reads.loadCustomRoles).toHaveBeenCalledExactlyOnceWith(db)
+      expect(reads.loadCustomRoles).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ db }))
       expect(reads.forgetOpenBreakers).not.toHaveBeenCalled()
     })
 

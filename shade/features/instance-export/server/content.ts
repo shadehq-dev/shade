@@ -10,6 +10,7 @@ import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
 import { hostOf, manifestFor, type InstanceExport } from './export.ts'
 import { writeExport, type ExportSink } from './layout.ts'
 import { exportSize, measure, streamExport, type ExportPlan } from './stream.ts'
+import { db } from './data.ts'
 
 /*
  * A content export (decision 0007 point 11.12): an instance's content and settings without any person, for a developer's
@@ -40,9 +41,9 @@ export async function startContentExport(ctx: ServiceContext): Promise<InstanceE
   if (ctx.via !== 'cli') throw forbidden({ key: 'common.errors.forbidden' }, 'A content export is made with the console\'s export --content only')
   let snapshot: Snapshot | null = null
   try {
-    snapshot = await openSnapshot(ctx.db, 'a content export')
+    snapshot = await openSnapshot(db(ctx), 'a content export')
     const inSnapshot = withDb(ctx, snapshot.tx)
-    const plugins = await exportedPlugins(inSnapshot.db)
+    const plugins = await exportedPlugins(inSnapshot)
     const write = (sink: ExportSink) => writeExport(inSnapshot, sink, plugins, 'content')
     const plan = await measure(write)
     const { createdAt, address, site, manifestOf, manifestBytes } = await manifestFor(inSnapshot, 'content', plugins, plan)
@@ -50,7 +51,7 @@ export async function startContentExport(ctx: ServiceContext): Promise<InstanceE
     const bytes = exportSize(readme, plan, manifestBytes)
     const parts = partsOf(plan, plugins.map(({ plugin }) => plugin.name))
 
-    await recordAuditAlone(ctx.db, ctx, {
+    await recordAuditAlone(ctx, ctx, {
       action: 'instance.export',
       targetType: 'instance',
       summary: `Exported the content and settings (${parts.files} files)`,

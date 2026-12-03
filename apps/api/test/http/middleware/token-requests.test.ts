@@ -26,7 +26,7 @@ describe('recording tokens\' calls', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    const [admin] = await test.db.insert(tables.teamMembers).values({ email: 'calls@example.test', name: 'Admin', role: 'admin' }).returning()
+    const [admin] = await test.owner.insert(tables.teamMembers).values({ email: 'calls@example.test', name: 'Admin', role: 'admin' }).returning()
     const ctx = { db: test.db, actor: { id: admin!.id, role: 'admin', name: 'Admin' }, via: 'admin' } as never
     const made = await createApiToken(ctx, { name: 'site', kind: 'read' })
     read = { id: made.token.id, raw: made.raw }

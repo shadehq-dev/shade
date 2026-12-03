@@ -4,6 +4,8 @@ import { earliestAuditDay, writeAuditExport } from '../../audit/server/index.ts'
 import { AuditExportOptions, type AuditExportFormat, type AuditExportQuery } from '../../audit/shared/index.ts'
 import { composeEmail } from '../../email/server/index.ts'
 import type { DataProducer } from './take-data.ts'
+import { withDb } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * Exporting the audit log (decision 0018 point 12): the producer `audit` of the one way a copy of the instance's data
@@ -32,26 +34,26 @@ export const auditDataProducer: DataProducer<{ format: AuditExportFormat, query:
   source: 'audit',
   options: AuditExportOptions,
   perDay: AUDIT_EXPORTS_PER_DAY,
-  details: async ctx => ({ earliest: await earliestAuditDay(ctx.db) }),
+  details: async ctx => ({ earliest: await earliestAuditDay(ctx) }),
   prepare: async (ctx, { format, query }) => {
     let snapshot: Snapshot | null = null
     try {
-      snapshot = await openSnapshot(ctx.db, 'an audit log export')
+      snapshot = await openSnapshot(db(ctx), 'an audit log export')
       const tx = snapshot.tx
-      const file = await measure(counted => writeAuditExport(tx, query, format, counted))
+      const file = await measure(counted => writeAuditExport(withDb(ctx, tx), query, format, counted))
       const opened = snapshot
       return {
         filename: `audit-log-${query.from}-to-${query.to}.${format}`,
         contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8',
         bytes: file.bytes,
-        body: checked(writeAuditExport(opened.tx, query, format), file.sha256),
+        body: checked(writeAuditExport(withDb(ctx, opened.tx), query, format), file.sha256),
         audit: {
           targetType: 'audit_log',
           summary: `Exported ${file.entries} audit ${file.entries === 1 ? 'entry' : 'entries'} as ${formatName(format)} (${query.from} to ${query.to})`,
           meta: { format, query, entries: file.entries, sha256: file.sha256 }
         },
         result: { entries: file.entries, sha256: file.sha256 },
-        email: (db, language, about) => composeEmail(db, 'alerts.audit-exported', language, {
+        email: (db, language, about) => composeEmail(withDb(ctx, db), 'alerts.audit-exported', language, {
           ...about,
           format: formatName(format),
           entries: String(file.entries),

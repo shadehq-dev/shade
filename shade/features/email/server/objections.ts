@@ -4,6 +4,8 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { derivedKey, storedDerivedKey } from '../../../kernel/providers/index.ts'
 import { emailObjections } from './email.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * An erased person's objection to list mail (GDPR Art. 21(3); decision 0013 point 24.6, decision 0017 point 3).
@@ -43,7 +45,7 @@ const keyToWrite = (ctx: ServiceContext) => derivedKey(ctx, OBJECTIONS_ROW, OBJE
 /** Keeps the objection of an address that is being erased: its keyed hash only. Idempotent. */
 export async function keepObjection(ctx: ServiceContext, address: string, now = new Date()): Promise<void> {
   const key = await keyToWrite(ctx)
-  await ctx.db.insert(emailObjections).values({ addressHash: keyedHash(key, address), since: now }).onConflictDoNothing()
+  await db(ctx).insert(emailObjections).values({ addressHash: keyedHash(key, address), since: now }).onConflictDoNothing()
 }
 
 /** The addresses among `addresses` (lower case) an erased person objected with. No key yet means none. */
@@ -53,7 +55,7 @@ export async function objectedAmong(ctx: KeyContext, addresses: readonly string[
   const key = await storedKey(ctx)
   if (!key) return new Set()
   const byHash = new Map(wanted.map(address => [keyedHash(key, address), address]))
-  const rows = await ctx.db.select({ addressHash: emailObjections.addressHash }).from(emailObjections).where(inArray(emailObjections.addressHash, [...byHash.keys()]))
+  const rows = await db(ctx).select({ addressHash: emailObjections.addressHash }).from(emailObjections).where(inArray(emailObjections.addressHash, [...byHash.keys()]))
   return new Set(rows.map(row => byHash.get(row.addressHash)!))
 }
 
@@ -61,18 +63,18 @@ export async function objectedAmong(ctx: KeyContext, addresses: readonly string[
 export async function objectionSince(ctx: KeyContext, address: string): Promise<Date | null> {
   const key = await storedKey(ctx)
   if (!key) return null
-  const [row] = await ctx.db.select({ since: emailObjections.since }).from(emailObjections).where(eq(emailObjections.addressHash, keyedHash(key, address)))
+  const [row] = await db(ctx).select({ since: emailObjections.since }).from(emailObjections).where(eq(emailObjections.addressHash, keyedHash(key, address)))
   return row?.since ?? null
 }
 
 /** The person confirmed a new sign-up themselves: their objection is lifted (fresh consent). */
 export async function liftObjection(ctx: KeyContext, address: string): Promise<void> {
   const key = await storedKey(ctx)
-  if (key) await ctx.db.delete(emailObjections).where(eq(emailObjections.addressHash, keyedHash(key, address)))
+  if (key) await db(ctx).delete(emailObjections).where(eq(emailObjections.addressHash, keyedHash(key, address)))
 }
 
 /** How many objections are kept, for the Lists screen. */
-export async function countObjections(db: DbOrTx): Promise<number> {
-  const [row] = await db.select({ value: count() }).from(emailObjections)
+export async function countObjections(ctx: DataContext): Promise<number> {
+  const [row] = await db(ctx).select({ value: count() }).from(emailObjections)
   return row?.value ?? 0
 }

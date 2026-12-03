@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, pluginDb, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isShadeError, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
@@ -9,6 +9,7 @@ import { reasonOf } from './failure-reason.ts'
 import { resolveModel } from './model.ts'
 import type { Prechecked } from './publish-checks.ts'
 import { titleOf } from './title.ts'
+import { db } from './data.ts'
 
 /*
  * Publishing several entries at once, all or nothing (`@shadestack/plugin-sdk/server`, experimental; E4 point 1, what a
@@ -29,7 +30,8 @@ export interface PublishManyOptions {
   note?: string
   /**
    * Runs inside the transaction around the publish: the caller locks and checks its own rows, calls `publish()`, then
-   * writes its own outcome. Without it, only `publish()` runs.
+   * writes its own outcome. `tx` is the transaction as the caller: as the plugin for a plugin's context (`pluginDb`),
+   * so it reaches the plugin's own rows. Without it, only `publish()` runs.
    */
   around?: (tx: DbOrTx, publish: () => Promise<void>) => Promise<void>
 }
@@ -99,7 +101,7 @@ async function runItem(ctx: ServiceContext, item: PublishManyItem, note: string 
  * - Permission: each item's own, checked by its publish service as the context's actor (a refusal is that item's
  *   issue); UNAUTHORIZED without an actor.
  * - The publish items' prechecks run first, before the transaction. Then, in one transaction, `around(tx, publish)`
- *   (or `publish()` alone): every item as a savepoint, skipping what is already in the wanted state.
+ *   (`tx` as the calling plugin) (or `publish()` alone): every item as a savepoint, skipping what is already in the wanted state.
  * - VALIDATION (`entries.errors.nothingPublished`) when any item fails: one issue per failing item (`path` = its `key`,
  *   message `<title>: <reason>`), and nothing goes live.
  * - Rebuilds wait for the commit; the items' events are written in the transaction (decision 0014).
@@ -109,7 +111,8 @@ export async function publishMany(ctx: ServiceContext, items: PublishManyItem[],
   const parsed = parseInput(PublishManyItems, items)
   const prechecked = await precheckItems(ctx, parsed)
   let flush = async () => {}
-  await inTransaction(ctx, async ({ db: tx }) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const deferred = deferredContext(ctx, tx)
     flush = deferred.flush
     const publish = async () => {
@@ -124,7 +127,8 @@ export async function publishMany(ctx: ServiceContext, items: PublishManyItem[],
       }
       if (failures.length) throw validation({ key: 'entries.errors.nothingPublished' }, 'Nothing was published: some pages or entries cannot go live yet', failures)
     }
-    if (options.around) await options.around(tx, publish)
+    const plugin = pluginOfContext(ctx)
+    if (options.around) await options.around(plugin ? pluginDb(inTx.db, plugin) : tx, publish)
     else await publish()
   })
   await flush()

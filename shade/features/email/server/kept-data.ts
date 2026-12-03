@@ -3,6 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { emailLog } from './email.sql.ts'
+import { db, own } from './data.ts'
 
 /*
  * What email keeps about people, and for how long (decision 0017): the log of sent emails. Registered by
@@ -15,10 +16,10 @@ const sentTo = (email: string) => sql`exists (select 1 from jsonb_array_elements
 registerPersonalData({
   key: 'email-log',
   label: 'privacy.kinds.emailLog',
-  find: async (ctx, email) => (await ctx.db.select({ subject: emailLog.subject, source: emailLog.source, status: emailLog.status, createdAt: emailLog.createdAt })
+  find: async (ctx, email) => (await db(ctx).select({ subject: emailLog.subject, source: emailLog.source, status: emailLog.status, createdAt: emailLog.createdAt })
     .from(emailLog).where(sentTo(email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
-  erase: async (ctx, email) => (await ctx.db.delete(emailLog).where(sentTo(email)).returning({ id: emailLog.id })).length
+  erase: async (ctx, email) => (await db(ctx).delete(emailLog).where(sentTo(email)).returning({ id: emailLog.id })).length
 })
 
 registerRetention({
@@ -26,5 +27,5 @@ registerRetention({
   label: 'retention.kinds.emailLog',
   defaultDays: 90,
   minDays: 7,
-  purge: async (db, before) => (await db.delete(emailLog).where(lt(emailLog.createdAt, before)).returning({ id: emailLog.id })).length
+  purge: own(async (db, before) => (await db.delete(emailLog).where(lt(emailLog.createdAt, before)).returning({ id: emailLog.id })).length)
 })

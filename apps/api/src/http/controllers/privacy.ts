@@ -14,7 +14,7 @@ export const erase = async (c: Ctx) => c.json(await erasePersonalData(c.var.ctx,
 /** An account's own data, to download from the account page (routes/account.ts; GDPR articles 15 and 20). */
 export async function ownData(c: Ctx) {
   const { runtime } = c.var
-  if (!await isAccountsOn(runtime.db)) throw notFound()
+  if (!await isAccountsOn(runtime)) throw notFound()
   const session = await resolveAccountSession(await runtime.accountAuth, c.req.raw.headers)
   const data = await exportOwnPersonalData(baseContext(runtime, 'api'), session.account)
   c.header('cache-control', 'no-store')

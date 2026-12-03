@@ -1,13 +1,13 @@
 # 0019 — A small kernel, first-party modules and flavours
 
-**Status: Accepted** (2 December 2026, Dimitri). Built so far: point 3.1's move (contacts are in their own folder), the module manifests with the architecture test of point 1 (the layers are gone; every module, contacts always on among them, is listed as data in `shade/exports/modules.ts`), point 1.1's jobs (the queue's outbox, relay and plugins' jobs, and the data-migration runner, are the kernel's; their screens and admin actions are the operations module's: `shade/kernel/queue/README.md`, `shade/kernel/upgrades/README.md`) and its module switch, fault boundary and provider readiness (the `module_switches` and `provider_settings` tables, where a row naming no module stops the start, and the round that pauses a failing module, counting errors and raising its alert through ports the errors part sets, audited through the audit part's writer; the health screens and the settings screens stay in their modules: `shade/kernel/README.md`, `shade/kernel/providers/README.md`); the rest is built in steps (point 14). It amends
+**Status: Accepted** (2 December 2026, Dimitri; point 15 on 3 December 2026). Built so far: point 3.1's move (contacts are in their own folder), the module manifests with the architecture test of point 1 (the layers are gone; every module, contacts always on among them, is listed as data in `shade/exports/modules.ts`), point 1.1's jobs (the queue's outbox, relay and plugins' jobs, and the data-migration runner, are the kernel's; their screens and admin actions are the operations module's: `shade/kernel/queue/README.md`, `shade/kernel/upgrades/README.md`) and its module switch, fault boundary and provider readiness (the `module_switches` and `provider_settings` tables, where a row naming no module stops the start, and the round that pauses a failing module, counting errors and raising its alert through ports the errors part sets, audited through the audit part's writer; the health screens and the settings screens stay in their modules: `shade/kernel/README.md`, `shade/kernel/providers/README.md`); point 1.3 for permissions (each module declares its own actions, default grants, system grants and steps in a `shared/permissions.ts`, gathered in `shade/exports/permissions.ts`; the kernel keeps the mechanism, `modules.manage` and no module's list); point 8.3's cost (the principal and a plugin's capability state are read once per request or queued job's try, and dropped when it ends, so one long try keeps its reads until it ends, as a request does; a schedule run is a transaction and keeps nothing: `shade/kernel/README.md`); point 8.1's scoped handle, in part (the kernel's handle, scoped to an owner, `kernel` or `plugin:<name>`, and the one tenant, `main`, which it sets on the connection inside each statement's transaction; the contexts the kernel makes for its own work and for plugins carry it (the system's, the root's, and a plugin's for the caller or as itself), and the content API's reads run in one read-only transaction as the kernel; a request's own context, and with it the admin's routes and the public routes outside the content API, still carries the unscoped handle: request contexts are scoped as modules move onto their `db(ctx)` accessors, before row-level security is turned on; the architecture test refuses the driver, the client and `.$client` outside the files that open and close pools before any context exists, and the scope's settings named anywhere but the handle's own file, or a role named outside the kernel; each module's front door takes the caller's context and runs its statements through its own `db(ctx)`, so they run as that module, and the architecture test refuses a front-door function that takes a handle first, a module reaching another's accessor, and `ctx.db` in module code outside the files a list that only shrinks names; the policies of point 8.2 read the settings: `shade/kernel/README.md`); point 8.2's row-level security and point 12's tenant check (every table under it, by owner and tenant, deny by default, the start and `doctor` checking it: `shade/kernel/README.md`, "Row-level security"); the rest is built in steps (point 14). Point 15's rename, when it lands, amends [0011](0011-trusted-and-untrusted-plugins.md) points 1, 2, 3, 10, 16 and 17, [0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 2 and 23, [0010](0010-permissions.md) points 1 and 26, [0002](0002-what-belongs-in-core.md) points 3, 5 and 19, [0001](0001-what-shade-is.md) point 4, and the titles of 0011, 0012 and [0013](0013-capabilities-shade-gives-plugins.md). The record amends
 [0001](0001-what-shade-is.md) points 3 and 10; [0002](0002-what-belongs-in-core.md) points 1, 5, 7, 12, 19 and 24;
 [0003](0003-the-code-and-the-api.md) points 3, 5 to 9 and 20; [0004](0004-an-instance.md) points 1, 3, 4, 10 and 12 and
 its programs threat row; [0005](0005-releases-docs-and-the-native-flake.md) point 1;
 [0006](0006-programs-and-shade-desk.md) points 2.4 and 2.6; [0007](0007-postgres-and-redis.md) points 2, 3 and 5;
 [0008](0008-content.md) points 1 and 9; [0009](0009-signing-in.md) point 22; [0010](0010-permissions.md) points 1, 6 and
 7; [0011](0011-trusted-and-untrusted-plugins.md) points 1, 5 and 10;
-[0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 2, 4 and 22;
+[0012](0012-the-plugin-sdk-and-how-plugins-connect.md) points 2, 4, 10 and 22;
 [0013](0013-capabilities-shade-gives-plugins.md) points 12, 16, 17 and 21; [0014](0014-one-event-bus-and-realtime.md)
 points 4, 5 and 7; and [0018](0018-errors-alerts-and-security-testing.md) point 6. It replaces the shapes of the one
 permission model and the one event bus where they differ from points 1, 8 and 9 below. The trust refactor of
@@ -28,9 +28,8 @@ signing the website and forms packages, and installing them by hand.
 Dimitri asked on 1 December 2026 for one more change of shape before 0.1.0: a small kernel, everything else a module,
 instances described as flavours, and the security rules applied in one place so they hold the same way in every module
 and flavour. On 2 December he kept the official plugins out of the image: it stays minimal, and people install what they
-need by following the guide. He accepted the record that day, with his answers to the audit's questions. Nothing is in
-production, so this needs no migration path from the old shape. It changes the shape only: the stack, the container
-roles and the features stay.
+need by following the guide. He accepted it that day, with his answers to the audit's questions. Nothing is in
+production, so no migration is needed. It changes the shape only: the stack, the container roles and the features stay.
 
 ## What it decides
 1. **A small kernel.** "Kernel" means this from now on; the layers of [0003](0003-the-code-and-the-api.md) point 5
@@ -51,9 +50,8 @@ roles and the features stay.
    4. The image holds the kernel and these modules, and no plugin or package. Beyond them it knows the official
       catalogue's address, the public keys it trusts and the release's list of revocations (points 5 and 6).
    5. Country rules become a kind of module with one fixed contract: invoice numbering, the fields an invoice needs,
-      retention periods and VAT rules. Several may be on at once; Dutch rules come first and other countries when a
-      client needs them, while the EU's VAT rates are data for every member state ([0001](0001-what-shade-is.md)
-      point 25).
+      retention periods and VAT rules. Several may be on at once; Dutch rules come first, other countries when a
+      client needs them; the EU's VAT rates are data for every member state ([0001](0001-what-shade-is.md) point 25).
 3. **Always on, or switched per instance.** The modules every instance needs stay always on: team, settings, audit,
    privacy and retention, contacts, errors, operations, backups, the export, content, media, delivery, email and the
    admin shell. Every other module can be switched off without a deploy, keeping its tables, as
@@ -61,8 +59,7 @@ roles and the features stay.
    1. Contacts ("one contact per person, kept by core", [0002](0002-what-belongs-in-core.md) point 24) are a module of
       their own, always on, because forms and privacy's look-up and erasure go through them. The
       business layer is off in the website and bare flavours, and on wherever a flavour or a plugin needs it: the shop
-      and bookings flavours, or a plugin that says so. It can't be switched off while it holds fiscal records within
-      their retention period.
+      and bookings flavours, or a plugin that says so. It stays on while it holds fiscal records in retention.
 4. **Official plugins stay installed packages.**
    1. Website, forms, commerce, payments, appointments, editorial, import, analytics, error forwarding and the Dutch
       services keep their own repositories, records and release lines, and a fresh instance has none
@@ -71,10 +68,9 @@ roles and the features stay.
       ([0011](0011-trusted-and-untrusted-plugins.md) point 3 holds). A change to the SDK lands in them in the same step.
    3. Each package names the SHADE versions it works with, and installing refuses a mismatch, as today.
 5. **Flavours are signed data in the official catalogue.**
-   1. A flavour is a manifest: the official packages it installs with their version ranges, the default language,
-      default settings (the switches of point 3 among them) and, optionally, sample content: a few neutral pages,
-      products or a service, marked as samples and removed in one action. The first are website, shop and bookings;
-      "bare" installs nothing.
+1. A flavour is a manifest: the official packages it installs, with version ranges, the default language, default
+      settings (point 3's switches among them) and optional sample content: a few neutral pages, products or a service,
+      marked as samples and removable in one action. First: website, shop, bookings; "bare" installs nothing.
    2. The official catalogue is a static index of the official packages, with their hashes, and of the flavours,
       signed by the release key (point 6), published again with every release of an official package and of SHADE,
       so a plugin's fix never waits for an image. The image ships no package.
@@ -121,6 +117,29 @@ roles and the features stay.
       job gets a scoped data handle carrying the actor, their capabilities and a tenant (point 12).
    2. A module declares the policies of its own entities, and every read and write goes through them. Postgres
       row-level security sits underneath, so a bug in one policy cannot open another module's data.
+      - 8.2.1. *As built (3 December 2026).* Each table has one owner: the module whose part lists it in its
+        `feature.ts` (`kernel` for the kernel's own, `plugin:<name>` for a plugin's), and Postgres passes a statement
+        on it only when the scoped handle runs it as that owner in the one tenant. Another owner reaches it only where
+        the table's part declares it (`policies`: the table, the owner, the verbs and why), and the kernel opens a
+        plugin's tables to the plugin manager (read and delete: the uninstall's backup, the export, the clean-up), its
+        collection tables to content, an account scope or profile table, or one whose rows go with an organisation, to
+        accounts, and the tables a plugin's `keptVersions` names to content, for select. `contacts` is opened for
+        select to each plugin whose tables refer to it. A plugin reads accounts only through two narrow views the
+        owner makes in the same step, `accounts_for_plugins` (`id`, `email`) and `organisation_members_for_plugins`
+        (`organisation_id`, `account_id`), with `security_barrier`: they show rows to a plugin whose tables refer to
+        accounts or organisations, none to any other owner, and no role but the owner writes through them; a column
+        grant could not do it, since every owner runs as the one running role. A third, `entry_trash_for_plugins`
+        (`collection`, `entry_id`), shows the trash to a plugin with collections for the SDK's `notInTrash`, which is
+        what `trashedEntryIds` already answers any plugin. Core functions that work on a plugin's own rows for it (a
+        lifecycle's `move`, `publishMany`'s `around`) run those statements as that plugin. The owner writes the policies
+        after core's and plugins' migrations, anew from the declarations each time, never into the migration history.
+        Deny by default: a table nobody declares gets row-level security and no policy, a statement run without the
+        handle sees and writes nothing, and every container refuses to start while a guarded table has row-level
+        security off (`doctor` says which). The search index alone is left open to every owner: its policy made search
+        more than four times slower, and the search service, its only door, checks owner and tenant itself; the
+        architecture test keeps that list from growing. Row-level security guards against a bug in a module, not
+        against hostile code: anything in the API's process, a trusted plugin included, could set another owner
+        itself ([0011](0011-trusted-and-untrusted-plugins.md) point 1).
    3. The permission model of [0010](0010-permissions.md) moves into the kernel as it is, reshaped, never doubled. A
       capability check costs at most one query a request, cached for the request.
 9. **Audit and refusals hear the bus.**
@@ -151,9 +170,11 @@ roles and the features stay.
        ([0007](0007-postgres-and-redis.md) point 5) is written down for each driver.
 12. **A tenancy seam, not tenancy.** One instance stays one business ([0004](0004-an-instance.md) point 1). The scoped
     data handle carries a tenant from the start, leaving room for a schema per tenant later without touching module
-    code, but there is exactly one tenant, and that is enforced. No tenant management, routing or billing.
-    Organisations ([0009](0009-signing-in.md) points 21 and 22) group accounts inside the one tenant; they are never
-    tenants.
+    code, but exactly one tenant is enforced. No tenant management, routing or billing. Organisations
+    ([0009](0009-signing-in.md) points 21 and 22) group accounts inside the one tenant; they are never tenants.
+    As built (3 December 2026): the tenant is a setting the handle carries, `main`, not a column; the handle refuses
+    any other, and every table's policies check it again, so a statement naming another tenant, or none, is refused
+    by Postgres too.
 13. **What stays the same.** Node, TypeScript, pnpm, Zod 4, Drizzle over postgres.js, PostgreSQL 18, Hono, the Nuxt
     admin with Nuxt UI, Better Auth, `workerd`, one image with the `admin`, `public`, `worker` and `all` roles (only
     `admin` migrates), the plugins' own repositories and packages, Apache-2.0, the readable export, Dutch and English,
@@ -167,14 +188,47 @@ roles and the features stay.
     2. The scoped data handle may cost at most 10% on the content API and the site pages, measured against the
        baseline; past that the work stops and the trade-off goes to Dimitri. The security scans and the penetration
        test ([0018](0018-errors-alerts-and-security-testing.md) points 9 and 10) run against the restructured code.
+15. **One concept: the module.** Whatever adds behaviour to SHADE is a module: core's modules, the business and country
+    modules, the official packages and a client's own (Dimitri, 3 December 2026). Point 4 holds as "official modules
+    stay installed packages", [0011](0011-trusted-and-untrusted-plugins.md) point 3 as "a built-in module never names an
+    installed one", [0010](0010-permissions.md) point 26 as a rule between modules. Programs are not modules (point 7).
+    1. **Three properties, not kinds.** *Source*: built in (in the image) or installed (a package). *Required*: always
+       on, for built-in modules only (point 3). *Trust*: trusted or untrusted, for installed modules only, in
+       [0011](0011-trusted-and-untrusted-plugins.md) point 1's words; owners' text alone may say an untrusted module
+       "runs in a sandbox", a narrow exception to its words to avoid, never a name.
+    2. **Source decides authority, never trust.** A built-in module acts as the system actor with only the system
+       grants it declares. An installed one acts as `package:<name>` under the ceiling [0010](0010-permissions.md)
+       point 4 gives plugins (the classes they may never hold), even when official and trusted; its admin text may read
+       "<Name> (installed module)". Neither ever acts as the other.
+    3. **Three edges stay apart.** `needs`: the front doors a built-in part imports; `requires`: the modules one can't
+       run without (installed ones with a range within one major); grants (capabilities and `uses`): what installed
+       code may do, agreed on the consent screen. No cycles; an always-on module requires only always-on ones, a
+       built-in one never an installed one.
+    4. **Enabling cascades; disabling is refused.** Enabling also switches on what a module requires, shown first, all
+       or nothing, refused naming any setup missing (this amends [0012](0012-the-plugin-sdk-and-how-plugins-connect.md)
+       point 10, which refused the switch-on). Disabling is refused while an enabled module requires it, naming them; a
+       module may guard its own switch-off, as `business` does for fiscal records (point 3.1).
+    5. **Off never stops privacy or retention.** A module switched off or paused keeps its tables, and privacy's look-up
+       and erasure and retention's purge still run over its data, built in or installed.
+    6. **The module manager is the module `packages`.** It installs, checks, approves and removes installed modules.
+    7. **A flavour signs its resolved list.** The release job resolves a flavour into one list of modules (each
+       installed one with its exact version and hash, in requirement order) and signs it with the release key; the
+       instance checks it again at install and fetches nothing it doesn't name (point 5).
+    8. **The words change later.** "Plugin" stops naming anything of SHADE's: repositories `shade-module-<name>`, the SDK
+       `@shadestack/module-sdk`, official modules `@shadestack/module-<name>`, the files `.shade-module.json` and
+       `module.mjs`, the principal `package:<name>` for `plugin:<name>` ([0011](0011-trusted-and-untrusted-plugins.md)
+       points 16 and 17), "module" in Dutch too; "package", "signed", "approved" and "official" keep their meanings. It
+       lands with the second migration squash, before anything is published, amending the records the Status line names;
+       until then the code, the SDK and the records say plugin, but for the operator's install command,
+       `shade module install`, a subcommand of the server's `shade` script from the start; authors keep a separate tool
+       (`shade-plugin`, then `shade-module`).
 
 ## Rejected alternatives
 - **Keep the layers and add flavours on top**: a flavour would still be a list of plugins over a core that holds every
   part, and the parts it leaves out would still run their code.
 - **Build the official plugins into the image**: every instance would carry a shop and a booking system it never uses,
   and an official plugin's fix would wait for a new image. The image stays minimal (Dimitri, 2 December 2026).
-- **Ship the official packages in the image, as the first-run catalogue's folder allows**: the same weight, and a
-  package then updates only with the image.
+- **Ship the official packages in the image**: the same weight, and a package then updates only with the image.
 - **Decide trust by where a package comes from**: a download address can be spoofed or mirrored; a signature checked
   against keys in the image cannot.
 - **Drop the operator's keys and approval**: a client's own server plugin would then have no way to run, and the
@@ -193,8 +247,10 @@ roles and the features stay.
 ## Threat model
 | Threat | Answer | Test |
 |---|---|---|
-| A module reads or writes another module's data, or any data, with the raw client | Modules never get the client; the architecture test refuses the import; policies on every entity | To be built |
-| A bug in one module's policy opens another module's rows | Postgres row-level security underneath, by module and tenant | To be built |
+| A module reads or writes another module's data, or any data, with the raw client | Modules never get the client; the architecture test refuses the import; row-level security on every table | The import and `.$client`: `test/scripts/architecture/architecture.test.ts` ("the scoped database handle rule"); `shade/test/kernel/upgrades/row-security.test.ts`: "lets an unscoped statement and another tenant see and write nothing, and the running role not write the migration history" |
+| A bug in one module's policy opens another module's rows | Postgres row-level security underneath, by module and tenant, opened only by a declaration | `shade/test/kernel/upgrades/row-security.test.ts`: "gives every table of core the policies its declarations say, as the committed snapshot does", "opens a table to another owner only for the verbs declared, and shuts it again when the declaration goes"; the declarations: `architecture.test.ts`, "finds row-level policies on a table the part does not own and an unguarded table nobody listed" |
+| A plugin reads an account's password, sessions or other columns | Plugins get no policy on `accounts` or `organisation_members`; two narrow views show only the ids and the address, only to plugins whose tables refer to accounts or organisations, and only their owner writes through them; `doctor` checks their columns, barrier and writers | `shade/test/kernel/upgrades/row-security.test.ts`: "shows the narrow views of accounts to a plugin whose tables refer to them, and nothing else to anyone"; `apps/api/test/console/doctor.database.test.ts` |
+| A table is left without row-level security | Every container's start refuses it and `doctor` names it | `row-security.test.ts`: "leaves no table of the schema without row-level security"; `apps/api/test/console/doctor.database.test.ts` |
 | A forged or altered catalogue, flavour or package | The index and every flavour are signed by the release key, every package by its signer and matched to the index's hash; one that fails is refused | To be built (today's package signatures: `shade/test/kernel/plugins/trust.test.ts`) |
 | An older, vulnerable official version is offered again | The revocation list names its hash, and a list only adds; install refuses a version outside the flavour's range | To be built |
 | The release key leaks | Only the backup key can revoke the main key, and the main key can never revoke the backup; the next release and the catalogue's list carry the revocation | To be built |
@@ -203,13 +259,14 @@ roles and the features stay.
 | A client's server package runs in-process unsigned and unapproved | Refused at install and at every start, as today | `shade/test/kernel/plugins/trust.test.ts` |
 | A sandbox package reaches past its capabilities | The gate and the host API, as today ([0011](0011-trusted-and-untrusted-plugins.md) point 7) | The sandbox tests in `apps/api/test/sandbox` |
 | A change commits without its audit entry once audit hears the bus | The audit row is written in the change's transaction, before the commit | To be built |
-| A tenant other than the one is named, or none | The handle refuses any tenant but the instance's, and row-level security checks it again | To be built |
+| A tenant other than the one is named, or none | The handle refuses any tenant but the instance's, and row-level security checks it again | The handle: `shade/test/kernel/data/scoped.test.ts` ("refuses a tenant other than the one, and an owner that is no module or plugin"); Postgres: `shade/test/kernel/upgrades/row-security.test.ts`, "lets an unscoped statement and another tenant see and write nothing, and the running role not write the migration history" |
 | The fault boundary stops pausing, alerting or auditing once it names no module | The errors part sets its two ports and the audit part its writer when they load; without them the round and `pauseModule` refuse, never run unseen; a pause is stored in Postgres and read again after Redis comes back | `shade/test/kernel/modules/fault-boundary.test.ts`: "pauses a failing module through the ports: the errors part's count in, its alert out"; `shade/test/kernel/modules/module-switches.test.ts`: "never pauses unaudited: without the audit part's writer it refuses and stores nothing", "pauses a switchable module as the system: stored with why, audited, announced and followed by every container" |
 | Switching a module off drops a client's data | Switching a module off keeps its tables and rows, as the module switch does today | To be built (today's switch: `shade/test/kernel/module-switch.test.ts`) |
 | Rate limits let a burst through on the Postgres driver | Counters fail closed under both drivers, held by the ports' one contract test | To be built |
 | A blanked setting switches drivers without anyone asking | The driver is an explicit setting; a missing or unknown one stops the start | To be built |
 | Realtime or the containers' messages stop silently behind a pooler | `doctor` checks that `LISTEN` works; the docs name the supported setups | To be built |
 | A program acts as anything but itself | Its token, its declared actions, the content and data APIs only ([0006](0006-programs-and-shade-desk.md) point 2.5) | The programs tests in `shade/test/features/programs/server` |
+| An installed module, official and trusted, acts with a built-in module's authority | Source decides: it acts as its own principal under the ceiling of [0010](0010-permissions.md) point 4, never as the system actor (point 15.2) | Today's ceiling for plugins: `shade/test/kernel/permissions.test.ts`, "hold exactly what their plugin was granted, and never what stays with admins"; the source rule to be built |
 
 ## Revisit when
 - The image's size or start time grows past what a small server holds ([0004](0004-an-instance.md) point 10).

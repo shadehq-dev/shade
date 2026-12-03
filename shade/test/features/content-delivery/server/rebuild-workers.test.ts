@@ -49,7 +49,7 @@ describe('the rebuild with two workers', () => {
     test = await createTestDatabase()
     builds.length = 0
     building = null
-    await loadEntryProbe(test.db, { plugins: [counter] })
+    await loadEntryProbe(test, { plugins: [counter] })
     ports = memoryCoordination()
     workers = ['w1', 'w2'].map((name) => {
       // A quiet period longer than the test, so a burst is what `settle` builds.
@@ -80,7 +80,7 @@ describe('the rebuild with two workers', () => {
   const delivered = async () => {
     await relayOutbox(test.db, ports.queue)
     for (let round = 0; round < 100; round++) {
-      if (!(await test.db.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, REBUILD_QUEUE), isNull(tables.queueOutbox.finishedAt)))).length) break
+      if (!(await test.owner.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, REBUILD_QUEUE), isNull(tables.queueOutbox.finishedAt)))).length) break
       await new Promise(resolve => setTimeout(resolve, 20))
     }
   }

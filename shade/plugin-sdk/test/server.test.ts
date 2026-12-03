@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { registerActions, resetPermissions, setCustomRoles } from '../../kernel/permissions.ts'
+import { registerActions, resetPermissions } from '../../kernel/permissions.ts'
+import { setCustomRoles } from '../../features/team/shared/roles.ts'
 import { assertPluginAdmin } from '../server.ts'
 
 /*

@@ -15,7 +15,7 @@
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createDb } from '../../shade/exports/db.ts'
-import { copyOfTemplate } from '../../shade/kernel/db/testing.ts'
+import { asTestRole, copyOfTemplate } from '../../shade/kernel/db/testing.ts'
 import { createAccountAuth, createEntry, publishEntry, signUpAccount, updateEmailSettings } from '../../shade/exports/core.ts'
 import { followPublicPaths, resetPermissions } from '../../shade/exports/testing.ts'
 import { rebuildPage } from '../../shade/features/search/server/indexer.ts'
@@ -54,7 +54,10 @@ export function sqlOn(db: ReturnType<typeof createDb>) {
   return (text: string) => client.unsafe(text)
 }
 
-/** The environment of an API process on this instance (the browser tests' site run's, e2e/site-server.ts). */
+/**
+ * The environment of an API process on this instance (the browser tests' site run's, e2e/site-server.ts). It runs as
+ * the running role, as a deployment does.
+ */
 export function apiEnvironment(info: InstanceInfo, port: number, role: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -63,7 +66,9 @@ export function apiEnvironment(info: InstanceInfo, port: number, role: string, e
     PORT: String(port),
     MIGRATIONS_DIR: `${SHADE}shade/kernel/db/migrations`,
     SHADE_API_URL: info.apiUrl,
-    DATABASE_URL: info.databaseUrl,
+    // As a deployment runs: the running role for the app, the owner for the migrations (decision 0007 point 9).
+    DATABASE_URL: asTestRole(info.databaseUrl, 'app'),
+    DATABASE_OWNER_URL: info.databaseUrl,
     REDIS_URL: process.env.SHADE_TEST_REDIS_URL,
     REDIS_PREFIX: `perf-${info.name}:`,
     APP_SECRET: info.appSecret,
@@ -235,6 +240,9 @@ export async function seedInstance(name: string, scale: number): Promise<Instanc
       counts[table] = Number(one(await raw(`select count(*) as n from ${table}`)).n)
     }
     info.sample = { postId: post.id!, postSlug: post.slug!, productId: product.id!, productSlug: product.slug!, mediaId: one(await raw(`select id from media where filename = 'foto-1.png'`)).id!, draftIds, addresses }
+    // A seed that left a table empty measured nothing: fail, so the run can't pass on empty tables.
+    const empty = Object.entries(counts).filter(([, count]) => count === 0).map(([table]) => table)
+    if (empty.length) throw new Error(`The seed left these tables empty: ${empty.join(', ')}`)
     info.counts = counts
     writeFileSync(`/cache/instance-${name}.json`, JSON.stringify(info))
     return info

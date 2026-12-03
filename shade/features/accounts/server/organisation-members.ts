@@ -3,11 +3,20 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { toAccountId, type AccountId, type OrganisationId } from '../../../kernel/identity/ids.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { organisationMembers, organisations } from './organisations.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Leaving organisations (decision 0009 point 23): what ends with a membership, and the rule that an organisation with
  * members always has an owner, also when the last owner's account is deleted or erased.
  */
+
+/** The organisations `accountId` belongs to, by name, with its place in each (the SDK's `organisationsOf`). */
+export async function organisationsOfMember(ctx: DataContext, accountId: string): Promise<{ id: string, name: string, rank: 'owner' | 'manager' | 'member' }[]> {
+  return db(ctx).select({ id: organisations.id, name: organisations.name, rank: organisationMembers.rank }).from(organisationMembers)
+    .innerJoin(organisations, eq(organisations.id, organisationMembers.organisationId))
+    .where(eq(organisationMembers.accountId, accountId)).orderBy(organisations.name)
+}
 
 /** How many owners the organisation has. */
 export async function ownersOf(db: DbOrTx, organisationId: OrganisationId): Promise<number> {
@@ -63,10 +72,10 @@ export async function leaveAllOrganisations(tx: DbOrTx, accountIds: readonly str
       .orderBy(sql`case ${organisationMembers.rank} when 'manager' then 0 else 1 end`, asc(organisationMembers.createdAt), asc(organisationMembers.id)).limit(1)
     if (next) {
       await tx.update(organisationMembers).set({ rank: 'owner' }).where(eq(organisationMembers.id, next.id))
-      await recordAudit(tx, { actor: null, via: 'api' }, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisationId, summary: `The last owner's account went: the longest-standing ${next.rank} became owner`, meta: { from: next.rank, to: 'owner' } })
+      await recordAudit({ db: tx }, { actor: null, via: 'api' }, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisationId, summary: `The last owner's account went: the longest-standing ${next.rank} became owner`, meta: { from: next.rank, to: 'owner' } })
     } else {
       await removeOrganisations(tx, [organisationId])
-      await recordAudit(tx, { actor: null, via: 'api' }, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisationId, summary: 'The last member\'s account went: the organisation was deleted' })
+      await recordAudit({ db: tx }, { actor: null, via: 'api' }, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisationId, summary: 'The last member\'s account went: the organisation was deleted' })
     }
   }
   return held.length

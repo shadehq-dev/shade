@@ -14,7 +14,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createTeamMember, log, trace, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
-import { copyOfTemplate } from '@shadestack/core/db/testing'
+import { asTestRole, copyOfTemplate } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
 import { startFakeHost } from './fake-host.ts'
 import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys.ts'
@@ -133,7 +133,10 @@ async function main(): Promise<void> {
       SHADE_API_URL: `http://localhost:${port}`,
       // The server whose admin has an address of its own (servers.ts, admin-address.spec.ts).
       SHADE_ADMIN_URL: process.env.E2E_ADMIN_ADDRESS ? `http://admin.localhost:${port}` : '',
-      DATABASE_URL: databaseUrl,
+      // As SHADE runs (decision 0007 point 9): the running role, which owns nothing; the owner migrates the plugins; the backup role reads for backups.
+      DATABASE_URL: asTestRole(databaseUrl, 'app'),
+      DATABASE_OWNER_URL: databaseUrl,
+      DATABASE_BACKUP_URL: asTestRole(databaseUrl, 'backup'),
       REDIS_URL: testRedis(),
       // The run's servers share the test Redis: each keeps its own keys, for this run only (servers.ts).
       REDIS_PREFIX: e2eRedisPrefix(index),

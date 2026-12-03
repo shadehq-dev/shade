@@ -10,6 +10,8 @@ import { configName, configSql, normalizeSql } from './language.ts'
 import { hasSearchText, jsonTextIn } from './search-text.ts'
 import { searchDocuments, type SearchPart } from './search.sql.ts'
 import { collectParts } from './text.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * Keeping the index (decision 0008 points 12.1 and 12.4): an entry's rows are written from its current state, so a job that
@@ -21,7 +23,7 @@ const INDEX_VERSION = 1
 
 /** The language codes of the site, the default first. */
 export async function siteLanguages(db: DbOrTx): Promise<string[]> {
-  const languages = await readLanguages(db)
+  const languages = await readLanguages({ db })
   return [languages.default, ...languages.others.map(other => other.code)]
 }
 
@@ -99,10 +101,11 @@ export async function indexEntry(ctx: ServiceContext, collection: string, id: st
   } catch {
     return
   }
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, `search.entry:${collection}:${id}`)
     const languages = await siteLanguages(tx)
-    const source = await readSearchSource(tx, collection, id, languages)
+    const source = await readSearchSource(withDb(ctx, tx), collection, id, languages)
     if (!source) {
       await removeEntry(tx, collection, id)
       return
@@ -149,11 +152,11 @@ export async function rebuildPage(ctx: ServiceContext, collection: string, after
   } catch {
     return null
   }
-  const ids = await entryIdsPage(ctx.db, collection, after, REBUILD_PAGE)
+  const ids = await entryIdsPage(ctx, collection, after, REBUILD_PAGE)
   for (const id of ids) await indexEntry(ctx, collection, id)
   if (ids.length === REBUILD_PAGE) return ids[ids.length - 1]!
-  const fingerprint = fingerprintOf(model, await siteLanguages(ctx.db))
-  await ctx.db.delete(searchDocuments).where(and(eq(searchDocuments.collection, collection), ne(searchDocuments.fingerprint, fingerprint)))
+  const fingerprint = fingerprintOf(model, await siteLanguages(db(ctx)))
+  await db(ctx).delete(searchDocuments).where(and(eq(searchDocuments.collection, collection), ne(searchDocuments.fingerprint, fingerprint)))
   return null
 }
 
@@ -162,7 +165,7 @@ export async function needsRebuild(db: DbOrTx, model: Model, languages: readonly
   const fingerprint = fingerprintOf(model, languages)
   const [current] = await db.select({ found: sql<number>`1` }).from(searchDocuments)
     .where(and(eq(searchDocuments.collection, model.slug), eq(searchDocuments.fingerprint, fingerprint))).limit(1)
-  if (!current) return (await entryIdsPage(db, model.slug, null, 1)).length > 0
+  if (!current) return (await entryIdsPage({ db }, model.slug, null, 1)).length > 0
   const [stale] = await db.select({ found: sql<number>`1` }).from(searchDocuments)
     .where(and(eq(searchDocuments.collection, model.slug), ne(searchDocuments.fingerprint, fingerprint))).limit(1)
   return !!stale

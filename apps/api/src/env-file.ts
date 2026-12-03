@@ -4,14 +4,16 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import { readBackupTargetFile, rememberBackupTargetSources, resolveBackupTarget } from './backup-target.ts'
-import { readOrCreateSecretFile, readSecretFile, rememberSecretSources, resolveSecrets, roleOf } from './instance-secrets.ts'
+import { databaseSettingsNotHeld, readOrCreateSecretFile, readSecretFile, rememberSecretSources, resolveSecrets, roleOf } from './instance-secrets.ts'
 
 /*
  * Where the API's variables come from, before config.ts parses them (the first wins):
  * 1. the process's environment (set by whatever runs it: Docker, a container host, systemd);
  * 2. SHADE_ENV_FILE: a file of `NAME=value` lines outside the app, for self-hosting (shade-docs:
- *    content/1.getting-started/3.self-hosting.md). Read in production too, and checked first: it must exist, and on
- *    Linux and macOS no one but its owner and group may read it, and no one but its owner change it;
+ *    content/1.getting-started/3.self-hosting.md), or several separated by commas, the first winning (a server of your
+ *    own gives the admin the owner's address in a file of its own: deploy/server/compose.yml). Read in production too,
+ *    and checked first: each must exist, and on Linux and macOS no one but its owner and group may read it, and no one
+ *    but its owner change it;
  * 3. in development only, the repository's `.env`;
  * 4. SHADE_SECRETS_DIR: the instance's secrets, generated there on its first start (instance-secrets.ts), and the backup
  *    target with the bucket's keys where an operator set them there (backup-target.ts), on the admin and the worker.
@@ -43,6 +45,11 @@ export function servedFolderProblem(file: string, folders: readonly string[]): s
   return null
 }
 
+/** The files SHADE_ENV_FILE names: one, or several separated by commas. */
+export function envFiles(value: string | undefined): string[] {
+  return (value ?? '').split(',').map(file => file.trim()).filter(Boolean)
+}
+
 /** Sets the variables of `text` that `env` does not have yet: an empty value is unset (a container host blanks them). */
 function fill(env: NodeJS.ProcessEnv, text: string): void {
   for (const [name, value] of Object.entries(parseEnv(text))) env[name] ||= value
@@ -64,8 +71,7 @@ export interface ReadEnvOptions {
  * prints it and exits.
  */
 export function readEnvFiles(env: NodeJS.ProcessEnv = process.env, options: ReadEnvOptions = {}): string | null {
-  const file = env.SHADE_ENV_FILE
-  if (file) {
+  for (const file of envFiles(env.SHADE_ENV_FILE)) {
     const stat = existsSync(file) ? statSync(file) : null
     const problem = envFileProblem(file, stat && { isFile: stat.isFile(), mode: stat.mode })
     if (problem) return problem
@@ -86,6 +92,8 @@ export function readEnvFiles(env: NodeJS.ProcessEnv = process.env, options: Read
       return (error as Error).message
     }
   }
+  // Emptied, as below: the owner's address only where migrations run, the backup role's only where backups do.
+  for (const name of databaseSettingsNotHeld(env)) if (env[name]) env[name] = ''
   if (roleOf(env) === 'public') {
     // Emptied rather than removed: an empty value is unset everywhere the API reads it (config.ts: `unsetEmpty`).
     for (const name of Object.keys(env)) if (name.startsWith('SHADE_BACKUP_')) env[name] = ''
@@ -136,8 +144,16 @@ export function envFileText(apiUrl: string, values: EnvFileValues = {}): string 
     '# SHADE\'s variables for this server (SHADE_ENV_FILE). Keep this file outside the app, readable by SHADE\'s user',
     '# only (chmod 600), and in your backups: APP_SECRET encrypts the secrets stored in the database.',
     '',
-    '# Postgres: user, password, host and database.',
-    `DATABASE_URL=${values.databaseUrl ?? 'postgres://shade:change-me@localhost:5432/shade'}`,
+    '# Postgres: the role SHADE runs as (owns nothing, no superuser, no BYPASSRLS), its password, host and database.',
+    `DATABASE_URL=${values.databaseUrl ?? 'postgres://shade_app:change-me@localhost:5432/shade'}`,
+    ...server
+      ? []
+      : [
+          '# The database\'s owner, for the migrations, and the backup role, for the backups (docs: Self-hosting, "The',
+          '# database\'s roles"). A server `shade install` set up keeps them in files of their own.',
+          'DATABASE_OWNER_URL=postgres://shade:change-me@localhost:5432/shade',
+          '# DATABASE_BACKUP_URL=postgres://shade_backup:change-me@localhost:5432/shade'
+        ],
     '# Redis (required; work in flight only): the password it is started with (--requirepass), host and port.',
     `REDIS_URL=${values.redisUrl ?? 'redis://:change-me@localhost:6379'}`,
     '# Signs sessions and encrypts stored secrets. Generated for this server; never change it once in use.',

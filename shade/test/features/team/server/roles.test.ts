@@ -4,12 +4,13 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Action } from '../../../../kernel/actions.ts'
-import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions, roleGrants, roleView } from '../../../../kernel/permissions.ts'
+import { can, resetPermissions } from '../../../../kernel/permissions.ts'
+import { entryLimitOf, fieldRulesOf, registerCollectionActions } from '../../../../features/entries/shared/permissions.ts'
+import { roleGrants, roleView, isAssignable } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 // Collections with a site's pages and posts (decision 0012: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../../../testing/fixtures/plugins/entry-probe/shared/collections.ts'
-import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import { createCustomRole, deleteCustomRole, explainPermission, listAssignableActions, listBuiltInRoles, listCustomRoles, loadCustomRoles, removePluginRoles, syncPluginRoles, updateCustomRole } from '../../../../features/team/server/roles.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
@@ -44,7 +45,7 @@ describe('custom roles', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
-    await loadCustomRoles(test.db)
+    await loadCustomRoles(test)
   })
   afterEach(async () => {
     await test.drop()
@@ -129,7 +130,7 @@ describe('custom roles', () => {
 
   it('answers CONFLICT, not a database error, for a role made with the same key at the same moment (concurrency pass CP1)', async () => {
     let creating: Promise<unknown> | null = null
-    await test.db.transaction(async (tx) => {
+    await test.owner.transaction(async (tx) => {
       // Another admin's create of the same key, not yet committed.
       await tx.insert(tables.teamRoles).values({ key: blogEditor.key, name: 'Other', description: '', grants: [] })
       creating = createCustomRole(admin(), blogEditor).catch((error: unknown) => error)
@@ -142,7 +143,7 @@ describe('custom roles', () => {
     await createCustomRole(admin(), blogEditor)
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
     const saves: Promise<unknown>[] = []
-    await test.db.transaction(async (tx) => {
+    await test.owner.transaction(async (tx) => {
       // The role's delete, as deleteCustomRole does it: the role held, nobody has it, gone; not yet committed.
       await tx.select().from(tables.teamRoles).where(eq(tables.teamRoles.key, blogEditor.key)).for('update')
       await tx.delete(tables.teamRoles).where(eq(tables.teamRoles.key, blogEditor.key))
@@ -188,7 +189,7 @@ describe('custom roles', () => {
     const actor = { id: eva.id, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ actions: [...blogActions, 'collections.entry-probe-posts.publish'] }) })
     expect(can(actor, 'collections.entry-probe-posts.publish' as Action)).toBe(true)
-    const audit = (await test.db.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
+    const audit = (await test.owner.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
     expect(audit?.meta).toEqual({ added: ['collections.entry-probe-posts.publish'], removed: [] })
 
     expect((await updateTeamMember(admin(), eva.id, { customRole: null })).customRole).toBeNull()
@@ -210,7 +211,7 @@ describe('custom roles', () => {
     const changed = await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ fieldRules: { 'entry-probe-posts': { excerpt: 'read' }, 'entry-probe-pages': {} } }) })
     expect(roleView(changed.grants).fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'read' } })
     expect(fieldRulesOf(actor, 'entry-probe-posts')).toEqual({ excerpt: 'read' })
-    const audit = (await test.db.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
+    const audit = (await test.owner.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
     expect(audit?.meta).toEqual({ added: [], removed: [], grants: ['create', 'read', 'update'].map(verb => ({ action: `collections.entry-probe-posts.${verb}`, fields: { excerpt: 'read' } })) })
     // An update sends the whole grants: grants without conditions take the rules off.
     expect(roleView((await updateCustomRole(admin(), 'blog-editor', blogEditor)).grants).fieldRules).toEqual({})
@@ -229,7 +230,7 @@ describe('custom roles', () => {
     expect(roleView(created.grants).entryLimits).toEqual({ 'entry-probe-posts': 'own' })
     const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     expect(entryLimitOf(actor, 'entry-probe-posts')).toBe('own')
-    const audit = async (action: string) => (await test.db.select().from(tables.auditLog)).find(entry => entry.action === action)?.meta
+    const audit = async (action: string) => (await test.owner.select().from(tables.auditLog)).find(entry => entry.action === action)?.meta
     expect(await audit('roles.create')).toMatchObject({ grants: expect.arrayContaining([{ action: 'collections.entry-probe-posts.update', entries: 'own' }]) })
 
     expect(roleView((await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, grants: blogGrants({ entryLimits: { 'entry-probe-posts': 'group' } }) })).grants).entryLimits).toEqual({ 'entry-probe-posts': 'group' })
@@ -303,8 +304,8 @@ describe('plugin roles', () => {
   /** Loads the plugins, as the API does at start, then keeps their roles. */
   async function start(...plugins: ShadePlugin[]) {
     const loaded = await loadPlugins(plugins, { db: unusedDb, migrate: false })
-    await syncPluginRoles(test.db, loaded.plugins)
-    await loadCustomRoles(test.db)
+    await syncPluginRoles(test, loaded.plugins)
+    await loadCustomRoles(test)
   }
   const roleOf = async (key: string) => (await listCustomRoles(admin())).find(role => role.key === key)
 
@@ -371,12 +372,12 @@ describe('plugin roles', () => {
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
     await loadPlugins([], { db: unusedDb, migrate: false })
-    expect(await test.db.transaction(tx => removePluginRoles(tx, admin(), 'my-shop'))).toEqual({ roles: 2, deactivated: 1 })
+    expect(await test.db.transaction(tx => removePluginRoles({ db: tx }, admin(), 'my-shop'))).toEqual({ roles: 2, deactivated: 1 })
     expect(await listCustomRoles(admin())).toEqual([])
-    const rows = await test.db.select().from(tables.teamMembers)
+    const rows = await test.owner.select().from(tables.teamMembers)
     expect(rows.find(row => row.id === mia.id)).toMatchObject({ active: false, customRole: null, role: 'editor', needsRole: true })
     expect(rows.find(row => row.id === eva.id)).toMatchObject({ active: true, needsRole: false })
-    const audit = await test.db.select().from(tables.auditLog)
+    const audit = await test.owner.select().from(tables.auditLog)
     expect(audit.filter(entry => entry.action === 'roles.delete').map(entry => entry.targetId).sort()).toEqual(['my-shop.clerk', 'my-shop.manager'])
     expect(audit.find(entry => entry.action === 'team.manage' && entry.targetId === mia.id && entry.summary.startsWith('Deactivated'))?.meta).toMatchObject({ plugin: 'my-shop', changes: { active: { from: true, to: false } } })
   })
@@ -386,7 +387,7 @@ describe('plugin roles', () => {
     const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
     const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
     await loadPlugins([], { db: unusedDb, migrate: false })
-    await test.db.transaction(tx => removePluginRoles(tx, admin(), 'my-shop'))
+    await test.db.transaction(tx => removePluginRoles({ db: tx }, admin(), 'my-shop'))
     expect((await listTeamMembers(admin(), { role: 'editor' })).items.find(item => item.id === mia.id)).toMatchObject({ active: false, needsRole: true })
     // Without a role she would fall back to the editor defaults: refused, also with the role alone.
     await expect(updateTeamMember(admin(), mia.id, { active: true })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'customRole', key: 'team.errors.needsRole' }] })
@@ -404,7 +405,7 @@ describe('plugin roles', () => {
     setPluginSwitch(['my-shop'], [])
     await start(shop())
     expect((await roleOf('my-shop.manager'))?.teamMembers).toBe(1)
-    expect((await test.db.select().from(tables.teamMembers)).find(row => row.id === mia.id)).toMatchObject({ active: true, customRole: 'my-shop.manager' })
+    expect((await test.owner.select().from(tables.teamMembers)).find(row => row.id === mia.id)).toMatchObject({ active: true, customRole: 'my-shop.manager' })
   })
 
   it('leaves the roles of a plugin that did not load alone', async () => {
@@ -419,6 +420,6 @@ describe('plugin roles', () => {
     const carl = await createTeamMember(admin(), { email: 'carl@example.test', name: 'Carl', role: 'editor', customRole: 'my-shop.clerk' })
     await start(shop({ manager: { ...ROLES.manager, required: ['my-shop.orders.read', 'my-shop.orders.refund', { action: 'team.roles.give', roles: ['manager'] }] } }))
     expect(await roleOf('my-shop.clerk')).toBeUndefined()
-    expect((await test.db.select().from(tables.teamMembers)).find(row => row.id === carl.id)).toMatchObject({ active: false, customRole: null })
+    expect((await test.owner.select().from(tables.teamMembers)).find(row => row.id === carl.id)).toMatchObject({ active: false, customRole: null })
   })
 })

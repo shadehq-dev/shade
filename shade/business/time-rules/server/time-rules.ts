@@ -10,6 +10,7 @@ import { recordAudit } from '../../../features/audit/server/index.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { closedRules, TimeRules, withoutPast } from '../shared/time-rules.ts'
 import { timeRules } from './time-rules.sql.ts'
+import { db, own } from './data.ts'
 
 /*
  * Time rules (decision 0002 point 21.4): a plugin keeps named rules for when something is open, and reads them with
@@ -48,17 +49,17 @@ const toRecord = (row: typeof timeRules.$inferSelect, timeZone: string): TimeRul
 export async function findTimeRules(ctx: ServiceContext, key: string): Promise<TimeRulesRecord | null> {
   const owner = requirePluginOfContext(ctx, 'findTimeRules')
   assertKey(key)
-  const [row] = await ctx.db.select().from(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key)))
-  return row ? toRecord(row, (await readSiteSettings(ctx.db)).timeZone) : null
+  const [row] = await db(ctx).select().from(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key)))
+  return row ? toRecord(row, (await readSiteSettings(ctx)).timeZone) : null
 }
 
 /** The plugin's rules named `key`, created closed (open no time) the first time. Safe when two calls race. */
 export async function ensureTimeRules(ctx: ServiceContext, key: string): Promise<TimeRulesRecord> {
   const owner = requirePluginOfContext(ctx, 'ensureTimeRules')
   assertKey(key)
-  const { timeZone } = await readSiteSettings(ctx.db)
-  await ctx.db.insert(timeRules).values({ owner, key, rules: closedRules() }).onConflictDoNothing()
-  const [row] = await ctx.db.select().from(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key)))
+  const { timeZone } = await readSiteSettings(ctx)
+  await db(ctx).insert(timeRules).values({ owner, key, rules: closedRules() }).onConflictDoNothing()
+  const [row] = await db(ctx).select().from(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key)))
   return toRecord(row!, timeZone)
 }
 
@@ -72,17 +73,17 @@ export async function saveTimeRules(ctx: ServiceContext, key: string, input: Sav
   const owner = requirePluginOfContext(ctx, 'saveTimeRules')
   assertKey(key)
   const { baseUpdatedAt, ...parsed } = parseInput(SaveTimeRulesInput, input)
-  const { timeZone } = await readSiteSettings(ctx.db)
+  const { timeZone } = await readSiteSettings(ctx)
   const rules = withoutPast(parsed, localParts(now, timeZone).date)
   const row = await inTransaction(ctx, async (inTx) => {
-    const [current] = await inTx.db.select().from(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key))).for('update')
+    const [current] = await db(inTx).select().from(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key))).for('update')
     assertUnchangedSince(baseUpdatedAt, current?.updatedAt ?? null)
     const [saved] = current
-      ? await inTx.db.update(timeRules).set({ rules }).where(eq(timeRules.id, current.id)).returning()
-      : await inTx.db.insert(timeRules).values({ owner, key, rules }).onConflictDoNothing().returning()
+      ? await db(inTx).update(timeRules).set({ rules }).where(eq(timeRules.id, current.id)).returning()
+      : await db(inTx).insert(timeRules).values({ owner, key, rules }).onConflictDoNothing().returning()
     // Made by someone else since this read found none.
     if (!saved) throw changedMeanwhile()
-    await recordAudit(inTx.db, ctx, { action: 'time-rules.update', targetType: 'time-rules', targetId: saved.id, summary: `Changed the opening hours "${key}" of ${owner}` })
+    await recordAudit(inTx, ctx, { action: 'time-rules.update', targetType: 'time-rules', targetId: saved.id, summary: `Changed the opening hours "${key}" of ${owner}` })
     return saved
   })
   return toRecord(row, timeZone)
@@ -92,15 +93,15 @@ export async function saveTimeRules(ctx: ServiceContext, key: string, input: Sav
 export async function deleteTimeRules(ctx: ServiceContext, key: string): Promise<boolean> {
   const owner = requirePluginOfContext(ctx, 'deleteTimeRules')
   assertKey(key)
-  return (await ctx.db.delete(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key))).returning({ id: timeRules.id })).length > 0
+  return (await db(ctx).delete(timeRules).where(and(eq(timeRules.owner, owner), eq(timeRules.key, key))).returning({ id: timeRules.id })).length > 0
 }
 
 // A plugin's time rules, backed up and forgotten when it is uninstalled.
 registerPluginOwnedData({
   key: 'time-rules',
-  backup: async (db, plugin): Promise<Record<string, unknown[]>> => {
+  backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const own = await db.select().from(timeRules).where(eq(timeRules.owner, plugin))
     return own.length ? { [getTableName(timeRules)]: own } : {}
-  },
-  forget: async (tx, plugin) => ({ timeRules: (await tx.delete(timeRules).where(eq(timeRules.owner, plugin)).returning({ id: timeRules.id })).length })
+  }),
+  forget: own(async (tx, plugin) => ({ timeRules: (await tx.delete(timeRules).where(eq(timeRules.owner, plugin)).returning({ id: timeRules.id })).length }))
 })

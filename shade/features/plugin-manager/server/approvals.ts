@@ -21,6 +21,8 @@ import { pluginPackages } from './packages.sql.ts'
 import { refreshPluginSwitch } from './plugins.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { signatureOf } from './signatures.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * The approval flow (decision 0011 point 6; plugin platform design §2.3): a server package no trusted key signed
@@ -62,7 +64,7 @@ export function teamIdentity(auth: TeamAuth, ctx: ServiceContext, headers: Heade
     sessionId: () => currentSessionId(ctx, auth, headers),
     factors: () => {
       assertSignedIn(ctx.actor)
-      return secondFactorsOf(ctx.db, ctx.actor.id)
+      return secondFactorsOf(ctx, ctx.actor.id)
     },
     confirm: input => confirmIdentity(ctx, auth, headers, input),
     passkeyOptions: () => passkeyConfirmationOptions(ctx, auth, headers)
@@ -135,13 +137,14 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'signature', message: `This package is signed with "${signature.key}", a key this instance trusts: install it under Server packages, no approval needed` }])
   }
   const hash = packageHash(whole)
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockPackages(tx)
     await assertNoUntrustedNamed(tx, pkg.name)
     const values = { version: pkg.version, package: whole, hash, uploadedBy: teamMemberIdOf(ctx), uploadedAt: new Date() }
     const [stored] = await tx.insert(pluginPackagePending).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: pluginPackagePending.name, set: values }).returning()
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.approval-requested',
       targetType: 'plugin',
       targetId: pkg.name,
@@ -150,11 +153,11 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
     })
     return stored!
   })
-  return pendingView(ctx.db, row, approvalChecks(row.package, SHIPPED_ADVISORIES))
+  return pendingView(db(ctx), row, approvalChecks(row.package, SHIPPED_ADVISORIES))
 }
 
 async function pendingView(db: DbOrTx, row: typeof pluginPackagePending.$inferSelect, checks: ApprovalChecks): Promise<PendingApproval> {
-  const uploader = (await teamMemberNames(db, [row.uploadedBy])).get(row.uploadedBy as string)
+  const uploader = (await teamMemberNames({ db }, [row.uploadedBy])).get(row.uploadedBy as string)
   return {
     name: row.name,
     version: row.version,
@@ -169,10 +172,10 @@ async function pendingView(db: DbOrTx, row: typeof pluginPackagePending.$inferSe
 /** The packages waiting for approval, by name, each with its checks (design §2.3 step 2). */
 export async function listPendingApprovals(ctx: ServiceContext, setting: ApprovalSetting): Promise<(PendingApproval & { checks: ApprovalChecks })[]> {
   assertApprovals(ctx, setting)
-  const rows = await ctx.db.select().from(pluginPackagePending).orderBy(pluginPackagePending.name)
+  const rows = await db(ctx).select().from(pluginPackagePending).orderBy(pluginPackagePending.name)
   return Promise.all(rows.map(async (row) => {
     const checks = approvalChecks(row.package, SHIPPED_ADVISORIES)
-    return { ...await pendingView(ctx.db, row, checks), checks }
+    return { ...await pendingView(db(ctx), row, checks), checks }
   }))
 }
 
@@ -196,29 +199,32 @@ export interface ApprovalReview {
  */
 export async function approvalReview(ctx: ServiceContext, setting: ApprovalSetting, identity: ApprovalIdentity, name: string, advisories: AdvisoryList = SHIPPED_ADVISORIES): Promise<ApprovalReview> {
   assertApprovals(ctx, setting)
-  const [row] = await ctx.db.select().from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
+  const [row] = await db(ctx).select().from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
   if (!row) throw notFound({ key: 'pluginManager.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
   const checks = approvalChecks(row.package, advisories)
   let summary: PluginPackageSummary | null = null
   const problems: string[] = []
   try {
-    summary = await summaryOf(ctx.db, pendingPackage(row), null)
+    summary = await summaryOf(db(ctx), pendingPackage(row), null)
   } catch (error) {
     if (!(error instanceof ShadeError)) throw error
     problems.push(...(error.issues?.length ? error.issues.map(issue => issue.message) : [error.message]))
   }
-  return { pending: await pendingView(ctx.db, row, checks), checks, advisoriesAsOf: advisories.asOf, summary, problems, factors: await identity.factors() }
+  return { pending: await pendingView(db(ctx), row, checks), checks, advisoriesAsOf: advisories.asOf, summary, problems, factors: await identity.factors() }
 }
 
 /** Audits a refused step of approving (`plugins.approve-failed`), in its own transaction: the refusal is kept. */
 async function approveFailed(ctx: ServiceContext, name: string, reason: string, meta: Record<string, unknown> = {}): Promise<void> {
-  await ctx.db.transaction(tx => recordAudit(tx, ctx, {
-    action: 'plugins.approve-failed',
-    targetType: 'plugin',
-    targetId: name,
-    summary: `Approving the ${name} package was refused: ${reason}`,
-    meta: { reason, ...meta }
-  }))
+  await inTransaction(ctx, (inTx) => {
+    const tx = db(inTx)
+    return recordAudit(withDb(ctx, tx), ctx, {
+      action: 'plugins.approve-failed',
+      targetType: 'plugin',
+      targetId: name,
+      summary: `Approving the ${name} package was refused: ${reason}`,
+      meta: { reason, ...meta }
+    })
+  })
 }
 
 /**
@@ -251,7 +257,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
     await approveFailed(ctx, name, 'no second factor', { hash })
     throw forbidden(NEEDS_SECOND_FACTOR)
   }
-  const [row] = await ctx.db.select({ hash: pluginPackagePending.hash }).from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
+  const [row] = await db(ctx).select({ hash: pluginPackagePending.hash }).from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
   if (row?.hash !== hash) throw notFound({ key: 'pluginManager.errors.packageNotWaiting' }, 'That package is not waiting for approval: it was approved, discarded or replaced by a newer upload')
   const attempt = await hitRateLimit(ctx.counters, `plugins.approve:${memberId}`, APPROVAL_ATTEMPTS.limit, APPROVAL_ATTEMPTS.windowMs)
   if (!attempt.allowed) {
@@ -265,10 +271,11 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
   }
   const ticket = randomBytes(32).toString('base64url')
   const bound: Ticket = { memberId, sessionId: confirmed.sessionId, name, hash }
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // One confirmation at a time per team member.
     await advisoryLock(tx, `plugin-approval:${memberId}`)
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.approve-reauthenticated',
       targetType: 'plugin',
       targetId: name,
@@ -297,7 +304,7 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
   assertApprovals(ctx, setting)
   const { hash, ticket, confirm, accepted, acknowledged } = parseInput(ApprovePluginInput, input)
   if (confirm.trim() !== name) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'confirm', message: `Type ${name} to approve it` }])
-  const [waiting] = await ctx.db.select().from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
+  const [waiting] = await db(ctx).select().from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
   if (!waiting) throw notFound({ key: 'pluginManager.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
   if (waiting.hash !== hash) throw conflict({ key: 'pluginManager.errors.uploadReplaced' }, 'A newer upload of this package replaced the one you reviewed: review it again')
   const checks = approvalChecks(waiting.package, SHIPPED_ADVISORIES)
@@ -305,7 +312,7 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
   if (unread.length) throw validation({ key: 'pluginManager.errors.acknowledgeFindings' }, 'Acknowledge every finding of the checks', unread.map(finding => ({ path: 'acknowledged', message: `Not acknowledged: ${finding.id}` })))
   // The consent and what it builds on, before the ticket is taken (read only; checked again under the lock): a consent
   // item left unticked doesn't cost the admin a sign-in again.
-  await checkConsent(ctx.db, pendingPackage(waiting), null, accepted)
+  await checkConsent(db(ctx), pendingPackage(waiting), null, accepted)
 
   const sessionId = await identity.sessionId()
   const bound = await (ctx.cache ?? null)?.take<Ticket>(ticketKey(ticket))
@@ -314,7 +321,8 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
     throw forbidden({ key: 'pluginManager.errors.confirmationLapsed' }, 'Sign in again to approve: that confirmation was used, has expired, or is for another session or package')
   }
 
-  const approvalId = await ctx.db.transaction(async (tx) => {
+  const approvalId = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockPackages(tx)
     const [row] = await tx.select().from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
     if (!row) throw notFound({ key: 'pluginManager.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
@@ -325,7 +333,7 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
       .returning({ id: pluginApprovals.id })
     const { summary, on } = await storePackage(tx, ctx, { pkg, file: row.package, signedBy: null, approvalId: approval!.id, accepted })
     await tx.delete(pluginPackagePending).where(eq(pluginPackagePending.name, name))
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.approve',
       targetType: 'plugin',
       targetId: name,
@@ -350,11 +358,12 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
 /** Discards a package waiting for approval; nothing installed changes. NOT_FOUND. Audit `plugins.approval-discarded`. */
 export async function discardPendingApproval(ctx: ServiceContext, setting: ApprovalSetting, name: string): Promise<void> {
   assertApprovals(ctx, setting)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockPackages(tx)
     const [removed] = await tx.delete(pluginPackagePending).where(eq(pluginPackagePending.name, name)).returning()
     if (!removed) throw notFound({ key: 'pluginManager.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
-    await recordAudit(tx, ctx, { action: 'plugins.approval-discarded', targetType: 'plugin', targetId: name, summary: `Discarded the ${name} package ${removed.version} waiting for approval`, meta: { version: removed.version, hash: removed.hash } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.approval-discarded', targetType: 'plugin', targetId: name, summary: `Discarded the ${name} package ${removed.version} waiting for approval`, meta: { version: removed.version, hash: removed.hash } })
   })
 }
 
@@ -366,7 +375,8 @@ export async function discardPendingApproval(ctx: ServiceContext, setting: Appro
 export async function revokePluginApproval(ctx: ServiceContext, setting: ApprovalSetting, approvalId: string): Promise<void> {
   assertApprovals(ctx, setting)
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(approvalId)) throw notFound({ key: 'pluginManager.errors.approvalNotFound' }, 'Approval not found')
-  const switchedOff = await ctx.db.transaction(async (tx) => {
+  const switchedOff = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockPackages(tx)
     // The switch's lock too: nobody switches it on meanwhile.
     await advisoryLock(tx, 'plugins')
@@ -376,7 +386,7 @@ export async function revokePluginApproval(ctx: ServiceContext, setting: Approva
     await tx.update(pluginApprovals).set({ revokedAt: new Date() }).where(eq(pluginApprovals.id, approvalId))
     const [installed] = await tx.select({ name: pluginPackages.name }).from(pluginPackages).where(eq(pluginPackages.approvalId, approvalId))
     const off = installed ? (await tx.update(pluginsTable).set({ enabled: false, updatedAt: new Date() }).where(eq(pluginsTable.name, installed.name)).returning({ name: pluginsTable.name })).length > 0 : false
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.revoke',
       targetType: 'plugin',
       targetId: approval.name,
@@ -385,7 +395,7 @@ export async function revokePluginApproval(ctx: ServiceContext, setting: Approva
     })
     return off
   })
-  await refreshPluginSwitch(ctx.db)
+  await refreshPluginSwitch(ctx)
   // Every container switches it off at once; the workers stop its processes and skip its schedules (decision 0007 point 3).
   if (switchedOff) announce(ctx, 'plugins', 'disabled')
 }

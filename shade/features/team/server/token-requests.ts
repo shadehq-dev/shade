@@ -8,6 +8,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { TokenRequestsQuery, type TokenRequest } from '../shared/auth.ts'
 import { apiTokenRequests, apiTokens } from './team.sql.ts'
+import { db } from './data.ts'
 
 /*
  * A token's recent calls (decision 0010 point 14): what the API tokens screen's Recent calls lists. The API records a
@@ -42,10 +43,14 @@ export async function writeTokenRequests(db: DbOrTx, calls: readonly TokenCall[]
   if (!rows.length) return 0
   await db.insert(apiTokenRequests).values(rows)
   for (const id of live) {
-    // The oldest beyond the newest `kept`, found through the index on (token, time).
-    await db.delete(apiTokenRequests).where(and(eq(apiTokenRequests.tokenId, id), inArray(apiTokenRequests.id,
-      db.select({ id: apiTokenRequests.id }).from(apiTokenRequests).where(eq(apiTokenRequests.tokenId, id))
-        .orderBy(desc(apiTokenRequests.at), desc(apiTokenRequests.id)).offset(kept))))
+    // The oldest beyond the newest `kept`: what is older than the last call kept, found once through the index on
+    // (token, time). Never `id in (… offset kept)`: while a new token's statistics still say it has a row or two, the
+    // planner runs that subquery once for every row of the token, and a busy token's trim then takes seconds.
+    const last = db.select({ at: apiTokenRequests.at, id: apiTokenRequests.id }).from(apiTokenRequests)
+      .where(eq(apiTokenRequests.tokenId, id)).orderBy(desc(apiTokenRequests.at), desc(apiTokenRequests.id)).offset(kept - 1).limit(1)
+    await db.delete(apiTokenRequests).where(and(eq(apiTokenRequests.tokenId, id), kept > 0
+      ? sql`(${apiTokenRequests.at}, ${apiTokenRequests.id}) < (${last})`
+      : undefined))
   }
   return rows.length
 }
@@ -96,7 +101,7 @@ export function createTokenRequestLog(options: TokenRequestLogOptions): TokenReq
       }
       if (!calls.length) return
       try {
-        await writeTokenRequests(options.db, calls, options.kept)
+        await writeTokenRequests(db(options), calls, options.kept)
       } catch (error) {
         log.error('could not write tokens\' calls', { error, calls: calls.length })
       }
@@ -133,13 +138,13 @@ export async function listTokenRequests(ctx: ServiceContext, id: string, query: 
   assertCan(ctx.actor, 'tokens.read')
   const parsed = parseInput(TokenRequestsQuery, query)
   const tokenId = normalizeUuid(id)
-  const [token] = tokenId ? await ctx.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.id, tokenId)) : []
+  const [token] = tokenId ? await db(ctx).select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.id, tokenId)) : []
   if (!token) throw notFound({ key: 'team.errors.tokenNotFound' }, 'Token not found')
   const range = parsed.status ? STATUS_RANGES[parsed.status] : undefined
   const where = and(eq(apiTokenRequests.tokenId, token.id), range ? and(gte(apiTokenRequests.status, range[0]), lt(apiTokenRequests.status, range[1])) : undefined)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select({
+    db(ctx).select({
       id: apiTokenRequests.id,
       at: apiTokenRequests.at,
       method: apiTokenRequests.method,
@@ -147,7 +152,7 @@ export async function listTokenRequests(ctx: ServiceContext, id: string, query: 
       status: apiTokenRequests.status,
       durationMs: apiTokenRequests.durationMs
     }).from(apiTokenRequests).where(where).orderBy(desc(apiTokenRequests.at), desc(apiTokenRequests.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(apiTokenRequests).where(where)
+    db(ctx).select({ value: count() }).from(apiTokenRequests).where(where)
   ])
   return { items: rows.map(row => ({ ...row, at: toIso(row.at) })), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }

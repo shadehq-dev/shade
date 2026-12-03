@@ -11,6 +11,7 @@ import { siteConsent } from '../../consent/server/index.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 import { PublishedSiteData, PublishedSiteWords } from '../shared/public.ts'
 import { matchPluginRead, pluginSiteParts, runAsReader } from './read-api.ts'
+import { db } from './data.ts'
 
 /*
  * Core's read models for the public API (the site build and /preview): the site data, media, and what plugins add
@@ -58,11 +59,11 @@ export function siteWords(language: string, siteDefault: string): PublishedSiteW
  */
 export async function getPublicSite(ctx: ServiceContext, locale?: string): Promise<PublishedSiteData> {
   assertCan(ctx.actor, 'content.read')
-  const settings = await readSiteSettings(ctx.db)
+  const settings = await readSiteSettings(ctx)
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
   const [visitorAccounts, parts, consent] = await Promise.all([
-    providerStatus(ctx.db, 'accounts').then(status => status.enabled),
+    providerStatus(db(ctx), 'accounts').then(status => status.enabled),
     pluginSiteParts(ctx, code),
     siteConsent(ctx, code, languages.default)
   ])

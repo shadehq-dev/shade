@@ -40,7 +40,7 @@ describe('PATCH /api/settings', () => {
 
     // What the Settings screen sends when only the name changed.
     expect((await patch(api, { siteName: 'Voorbeeld' })).status).toBe(200)
-    const stored = await readSiteSettings(test.db)
+    const stored = await readSiteSettings(test)
     expect(stored).toMatchObject({ siteName: 'Voorbeeld', languages: { others: [{ code: 'en' }] }, defaultSeo: { titleTemplate: '%s · Voorbeeld' }, translations: { en: { siteName: 'Example' } } })
   })
 

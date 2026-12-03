@@ -61,7 +61,7 @@ async function measure(before: () => Promise<unknown>, work: () => Promise<unkno
 const raw = (text: string) => (test.db.$client as unknown as { unsafe: (query: string) => Promise<Record<string, string>[]> }).unsafe(text)
 
 try {
-  await loadEntryProbe(test.db)
+  await loadEntryProbe(test)
   await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Load', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never })
   // Posts in bulk: published, one version each (a published post has its published version).
   await raw(`insert into entry_probe_posts (title, slug, status) select 'Bericht ' || n, 'bericht-' || n, 'draft' from generate_series(1, ${COUNT}) n`)

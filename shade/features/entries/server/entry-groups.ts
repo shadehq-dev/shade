@@ -4,7 +4,8 @@ import type { Action } from '../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
-import { assertCan, canOnEntry, entryLimitOf, type EntryLimit } from '../../../kernel/permissions.ts'
+import { assertCan, canOnEntry, type EntryLimit } from '../../../kernel/permissions.ts'
+import { entryLimitOf } from '../shared/permissions.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -16,6 +17,8 @@ import { entryGroups } from './entry-groups.sql.ts'
 import { loadData, type Row } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { titleOf } from './title.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db, own } from './data.ts'
 
 /*
  * Entry groups and entry limits (decision 0010 point 19). An entry belongs to the team groups its creator was in when it
@@ -43,7 +46,7 @@ async function groupsOfEntries(db: DbOrTx, slug: string, ids: readonly string[])
 export async function copyCreatorGroups(tx: DbOrTx, ctx: ServiceContext, model: Model, key: Key): Promise<void> {
   const creator = accountIdOf(ctx)
   if (!creator || model.singleton) return
-  const groups = await groupIdsOf(tx, creator)
+  const groups = await groupIdsOf(withDb(ctx, tx), creator)
   if (groups.length) await tx.insert(entryGroups).values(groups.map(groupId => ({ collection: model.slug, entryId: String(key), groupId })))
 }
 
@@ -65,7 +68,7 @@ export async function assertWithinLimit(ctx: ServiceContext, db: DbOrTx, model: 
   if (!limit || !ctx.actor) return
   const mine = createdBy === ctx.actor.id
   const groups = limit === 'group' && !mine ? (await groupsOfEntries(db, model.slug, [String(key)])).get(String(key)) ?? [] : []
-  const memberGroups = groups.length ? await groupIdsOf(db, ctx.actor.id) : []
+  const memberGroups = groups.length ? await groupIdsOf(withDb(ctx, db), ctx.actor.id) : []
   if (!canOnEntry(ctx.actor, `collections.${model.slug}.${verb}` as Action, { createdBy, groups }, memberGroups)) throw outsideLimit(model, limit)
 }
 
@@ -79,7 +82,7 @@ export async function limitedIds(ctx: Pick<ServiceContext, 'actor'>, db: DbOrTx,
   if (!limit || !actor || !entries.length) return new Set()
   const others = entries.filter(entry => entry.createdBy !== actor.id)
   const groups = limit === 'group' ? await groupsOfEntries(db, model.slug, others.map(entry => entry.id)) : new Map<string, string[]>()
-  const memberGroups = limit === 'group' && others.length ? await groupIdsOf(db, actor.id) : []
+  const memberGroups = limit === 'group' && others.length ? await groupIdsOf({ db }, actor.id) : []
   return new Set(others.filter(entry => !(groups.get(entry.id) ?? []).some(group => memberGroups.includes(group))).map(entry => entry.id))
 }
 
@@ -100,9 +103,9 @@ export async function assertMayChangeEntry(ctx: ServiceContext, slug: string, id
   const model = resolveModel(slug)
   if (model.singleton || !entryLimitOf(ctx.actor, slug)) return
   const key = keyOf(model, id)
-  const [row] = await ctx.db.select({ createdBy: column(model.main.table, 'created_by') }).from(model.main.table).where(eq(idColumn(model), key)) as { createdBy: string | null }[]
+  const [row] = await db(ctx).select({ createdBy: column(model.main.table, 'created_by') }).from(model.main.table).where(eq(idColumn(model), key)) as { createdBy: string | null }[]
   if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-  await assertWithinLimit(ctx, ctx.db, model, key, row.createdBy, verb)
+  await assertWithinLimit(ctx, db(ctx), model, key, row.createdBy, verb)
 }
 
 /** The ids of the groups an entry belongs to. Permission: `team.manage` and the collection's read. NOT_FOUND. */
@@ -112,9 +115,9 @@ export async function getEntryGroups(ctx: ServiceContext, slug: string, id: stri
   can(ctx, model, 'read')
   const key = keyOf(model, id)
   if (model.singleton) return []
-  const [row] = await ctx.db.select({ id: idColumn(model) }).from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model)))
+  const [row] = await db(ctx).select({ id: idColumn(model) }).from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model)))
   if (!row) throw notFoundIn(model)
-  return (await groupsOfEntries(ctx.db, slug, [String(key)])).get(String(key)) ?? []
+  return (await groupsOfEntries(db(ctx), slug, [String(key)])).get(String(key)) ?? []
 }
 
 const notFoundIn = (model: Model) => notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
@@ -131,11 +134,12 @@ export async function setEntryGroups(ctx: ServiceContext, slug: string, id: stri
   const { groups: chosen } = parseInput(EntryGroupsInput, input)
   const key = keyOf(model, id)
   if (model.singleton) throw validation({ key: 'entries.errors.singletonGroups', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: it belongs to no group`)
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const row: Row | undefined = await lockRow(tx, model, key)
     if (!row) throw notFoundIn(model)
     const wanted = [...new Set(chosen.map(group => group.toLowerCase()))].sort()
-    const existing = await existingGroupIds(tx, wanted)
+    const existing = await existingGroupIds(withDb(ctx, tx), wanted)
     const missing = wanted.filter(group => !existing.includes(group))
     if (missing.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'groups', message: `Not a group: ${missing.join(', ')}` }])
     const before = (await groupsOfEntries(tx, slug, [String(key)])).get(String(key)) ?? []
@@ -145,7 +149,7 @@ export async function setEntryGroups(ctx: ServiceContext, slug: string, id: stri
     if (removed.length) await tx.delete(entryGroups).where(and(eq(entryGroups.collection, slug), eq(entryGroups.entryId, String(key)), inArray(entryGroups.groupId, removed)))
     if (added.length) await tx.insert(entryGroups).values(added.map(groupId => ({ collection: slug, entryId: String(key), groupId })))
     const [data] = await loadData(tx, model.main, model.fields, [row])
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: `collections.${slug}.groups`,
       targetType: slug,
       targetId: String(key),
@@ -167,14 +171,14 @@ const collectionsOf = (plugin: string) => installedPlugins().find(candidate => c
 // A plugin's entries' groups are backed up and forgotten with its collections when it is uninstalled.
 registerPluginOwnedData({
   key: 'entry-groups',
-  backup: async (db, plugin): Promise<Record<string, unknown[]>> => {
+  backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const slugs = collectionsOf(plugin)
     return slugs.length ? { [getTableName(entryGroups)]: await db.select().from(entryGroups).where(inArray(entryGroups.collection, slugs)) } : {}
-  },
-  forget: async (tx, plugin): Promise<Record<string, number>> => {
+  }),
+  forget: own(async (tx, plugin): Promise<Record<string, number>> => {
     const slugs = collectionsOf(plugin)
     if (!slugs.length) return {}
     const gone = await tx.delete(entryGroups).where(inArray(entryGroups.collection, slugs)).returning({ id: entryGroups.entryId })
     return gone.length ? { entryGroups: gone.length } : {}
-  }
+  })
 })

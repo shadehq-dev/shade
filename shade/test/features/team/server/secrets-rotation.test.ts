@@ -65,11 +65,11 @@ describe('two-factor secrets while APP_SECRET is rotated', () => {
     await expect(signsIn(NEW, [], uri, Date.now())).rejects.toThrow('not found in keys')
 
     const keys = { current: NEW, previous: [OLD] }
-    expect(await countOldTwoFactorSecrets(test.db, keys)).toBe(1)
-    expect(await resealTwoFactorSecrets(test.db, keys, 10)).toEqual({ resealed: 1, unreadable: 0, skipped: 0 })
-    expect(await countOldTwoFactorSecrets(test.db, keys)).toBe(0)
+    expect(await countOldTwoFactorSecrets(test, keys)).toBe(1)
+    expect(await resealTwoFactorSecrets(test, keys, 10)).toEqual({ resealed: 1, unreadable: 0, skipped: 0 })
+    expect(await countOldTwoFactorSecrets(test, keys)).toBe(0)
     // Idempotent: nothing left to seal.
-    expect(await resealTwoFactorSecrets(test.db, keys, 10)).toEqual({ resealed: 0, unreadable: 0, skipped: 0 })
+    expect(await resealTwoFactorSecrets(test, keys, 10)).toEqual({ resealed: 0, unreadable: 0, skipped: 0 })
     // Now the new secret alone is enough.
     expect(await signsIn(NEW, [], uri, Date.now() - 30_000)).toBe(ann.id)
   })
@@ -78,21 +78,21 @@ describe('two-factor secrets while APP_SECRET is rotated', () => {
     const members = await Promise.all(['bob', 'cas', 'dee'].map(name =>
       createTeamMember(system(), { email: `${name}@example.com`, name, role: 'editor', password: PASSWORD })))
     const [bob, cas, dee] = members as [TeamMember, TeamMember, TeamMember]
-    await test.db.insert(teamTwoFactors).values([
+    await test.owner.insert(teamTwoFactors).values([
       { memberId: bob.id, secret: await symmetricEncrypt({ key: OLD, data: 'bob-totp' }), backupCodes: await symmetricEncrypt({ key: OLD, data: '["a"]' }) },
       { memberId: cas.id, secret: await symmetricEncrypt({ key: NEW, data: 'cas-totp' }), backupCodes: await symmetricEncrypt({ key: NEW, data: '["b"]' }) },
       { memberId: dee.id, secret: await symmetricEncrypt({ key: 'a-secret-nobody-has-any-more-'.repeat(2), data: 'dee-totp' }), backupCodes: 'x' }
     ])
     const keys = { current: NEW, previous: [OLD] }
-    expect(await countOldTwoFactorSecrets(test.db, keys)).toBe(3)
-    expect(await resealTwoFactorSecrets(test.db, keys, 1)).toEqual({ resealed: 2, unreadable: 1, skipped: 0 })
+    expect(await countOldTwoFactorSecrets(test, keys)).toBe(3)
+    expect(await resealTwoFactorSecrets(test, keys, 1)).toEqual({ resealed: 2, unreadable: 1, skipped: 0 })
     const config = secretConfig({ current: NEW, previous: [] })
     const read = async (id: string) => {
-      const [row] = await test.db.select().from(teamTwoFactors).where(eq(teamTwoFactors.memberId, id))
+      const [row] = await test.owner.select().from(teamTwoFactors).where(eq(teamTwoFactors.memberId, id))
       return { secret: await symmetricDecrypt({ key: config, data: row!.secret }), codes: await symmetricDecrypt({ key: config, data: row!.backupCodes }) }
     }
     expect(await read(bob.id)).toEqual({ secret: 'bob-totp', codes: '["a"]' })
     expect(await read(cas.id)).toEqual({ secret: 'cas-totp', codes: '["b"]' })
-    expect(await countOldTwoFactorSecrets(test.db, keys)).toBe(1)
+    expect(await countOldTwoFactorSecrets(test, keys)).toBe(1)
   })
 })

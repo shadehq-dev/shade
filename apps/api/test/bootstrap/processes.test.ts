@@ -10,6 +10,8 @@ import { baseContext } from '../../src/http/context.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { startRoleWork } from '../../src/bootstrap/worker.ts'
+import { threadConfig } from '../../src/bootstrap/processes.ts'
+import { loadConfig } from '../../src/config.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime } from '../testing/runtime.ts'
 
@@ -83,7 +85,7 @@ describe('the worker\'s processes', () => {
   beforeEach(async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    for (const table of [tables.plugins, tables.pluginProcessStatus, tables.pluginCapabilities, tables.errorLog, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.plugins, tables.pluginProcessStatus, tables.pluginCapabilities, tables.errorLog, tables.auditLog]) await test.owner.delete(table)
     threads.length = 0
     clock = manualClock(Date.now())
     redis = memoryRedis(clock)
@@ -158,7 +160,7 @@ describe('the worker\'s processes', () => {
     expect(threads).toHaveLength(5)
 
     // The optional process capability: off by default, so its process waits; switched on, it runs on both workers.
-    await test.db.insert(tables.plugins).values({ name: 'optional-probe', enabled: true, settings: {} })
+    await test.owner.insert(tables.plugins).values({ name: 'optional-probe', enabled: true, settings: {} })
     await setOptionalCapability(admin(one), 'optional-probe', 'process', { on: true })
     await eventually(() => expect(live().filter(name => name.includes('tidy'))).toEqual(['w1 optional-probe:tidy', 'w2 optional-probe:tidy']))
     await setOptionalCapability(admin(one), 'optional-probe', 'process', { on: false })
@@ -175,7 +177,7 @@ describe('the worker\'s processes', () => {
     await setPluginEnabled(admin(worker), 'process-probe', { enabled: true })
     await eventually(() => expect(live()).toContain('w1 process-probe:crash'))
     threads.find(thread => thread.spec.process === 'crash')!.exit(1, 'The probe crashed on purpose')
-    await eventually(async () => expect(await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.plugin, 'process-probe'))).toMatchObject([
+    await eventually(async () => expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.plugin, 'process-probe'))).toMatchObject([
       { source: 'plugin:process-probe', plugin: 'process-probe', scope: 'process:crash', message: 'The crash process of the process-probe plugin stopped: The probe crashed on purpose' }
     ]))
     await eventually(async () => expect((await listProcessStatus(admin(worker), 'process-probe')).find(row => row.process === 'crash')).toMatchObject({ status: 'backoff', restarts: 1, lastError: 'The probe crashed on purpose' }))
@@ -188,6 +190,21 @@ describe('the worker\'s processes', () => {
     await clock.advance(120_000)
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(threads).toEqual([])
-    expect(await test.db.select().from(tables.pluginProcessStatus)).toEqual([])
+    expect(await test.owner.select().from(tables.pluginProcessStatus)).toEqual([])
+  })
+})
+
+describe('a process thread\'s config', () => {
+  it('drops the owner\'s and the backup role\'s addresses: a plugin\'s process runs as the running role (decision 0007 point 9)', () => {
+    const config = loadConfig({
+      DATABASE_URL: 'postgres://shade_app:app@postgres:5432/shade',
+      DATABASE_OWNER_URL: 'postgres://shade:owner@postgres:5432/shade',
+      DATABASE_BACKUP_URL: 'postgres://shade_backup:backup@postgres:5432/shade',
+      APP_SECRET: 'x'.repeat(32),
+      REDIS_URL: 'redis://:secret@redis:6379'
+    })
+    const thread = threadConfig(config)
+    expect(thread).toMatchObject({ DATABASE_URL: config.DATABASE_URL, DATABASE_OWNER_URL: '', DATABASE_BACKUP_URL: '', DATABASE_POOL_MAX: 2 })
+    expect(JSON.stringify(thread)).not.toMatch(/owner@|backup@/)
   })
 })

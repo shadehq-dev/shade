@@ -83,7 +83,7 @@ export async function twoFactor(c: Ctx) {
  */
 async function assertOwnerSetupHere(c: Ctx): Promise<void> {
   const admin = new URL(c.var.runtime.config.adminUrl).host
-  if (new URL(c.req.url).host !== admin || !await ownerSetupOpen(c.var.ctx.db)) throw notFound({ key: 'common.errors.notFound' }, 'Not found')
+  if (new URL(c.req.url).host !== admin || !await ownerSetupOpen(c.var.ctx)) throw notFound({ key: 'common.errors.notFound' }, 'Not found')
 }
 
 /** Whether the admin shows "Create the owner account" instead of signing in: `{ open: true }`, or NOT_FOUND. */
@@ -171,7 +171,7 @@ export async function betterAuth(c: Ctx, next: Next) {
   }
   const auth = await c.var.runtime.auth
   // Adding a passkey needs the password first (review F2): a session alone does not start one.
-  if (endpoint === '/passkey/generate-register-options') await assertPasskeyAdditionAllowed(c.var.runtime.db, auth, c.req.raw.headers)
+  if (endpoint === '/passkey/generate-register-options') await assertPasskeyAdditionAllowed({ db: c.var.runtime.db }, auth, c.req.raw.headers)
   const response = await handleTeamAuth(auth, c.req.raw)
   // A provider's answer that ends on the sign-in page with `?error=` was refused: audited like a wrong password.
   if (endpoint.startsWith(OIDC_CALLBACK) && isRefusedSignIn(response, c.var.runtime.config.adminUrl)) {

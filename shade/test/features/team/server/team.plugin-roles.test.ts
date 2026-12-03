@@ -48,7 +48,7 @@ describe('managing a plugin\'s team members', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const loaded = await loadPlugins([shop('my-shop'), shop('other-shop')], { db: unusedDb, migrate: false })
-    await syncPluginRoles(test.db, loaded.plugins)
+    await syncPluginRoles(test, loaded.plugins)
   })
   afterAll(async () => {
     await loadPlugins([], { db: unusedDb, migrate: false })
@@ -57,9 +57,9 @@ describe('managing a plugin\'s team members', () => {
   })
   beforeEach(async () => {
     sent = []
-    for (const table of [tables.teamVerifications, tables.teamSessions, tables.teamCredentials, tables.providerSettings, tables.auditLog, tables.teamMembers]) await test.db.delete(table)
-    await test.db.delete(tables.teamRoles).where(isNull(tables.teamRoles.plugin))
-    await loadCustomRoles(test.db)
+    for (const table of [tables.teamVerifications, tables.teamSessions, tables.teamCredentials, tables.providerSettings, tables.auditLog, tables.teamMembers]) await test.owner.delete(table)
+    await test.owner.delete(tables.teamRoles).where(isNull(tables.teamRoles.plugin))
+    await loadCustomRoles(test)
   })
   afterEach(() => {
     sent = []
@@ -119,12 +119,12 @@ describe('managing a plugin\'s team members', () => {
     expect((await updateTeamMember(as, carl.id, { active: false })).active).toBe(false)
     expect((await updateTeamMember(as, carl.id, { active: true })).active).toBe(true)
     await deleteTeamMember(as, carl.id)
-    expect((await test.db.select().from(tables.teamMembers)).map(row => row.email)).toEqual(['mia@example.test'])
+    expect((await test.owner.select().from(tables.teamMembers)).map(row => row.email)).toEqual(['mia@example.test'])
   })
 
   it('refuses giving a role outside the list: core\'s roles, an admin\'s role, another plugin\'s, none', async () => {
     await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', grants: [] })
-    await loadCustomRoles(test.db)
+    await loadCustomRoles(test)
     const { as } = await manager()
     const carl = await member('carl@example.test', 'my-shop.clerk')
     const refusals: [string, Parameters<typeof updateTeamMember>[2]][] = [
@@ -151,7 +151,7 @@ describe('managing a plugin\'s team members', () => {
     }
     // Setting a password stays with admins: the member chooses it through the invitation.
     await expect(createTeamMember(as, { email: 'new@example.test', name: 'New', role: 'editor', customRole: 'my-shop.clerk', password: 'a-long-enough-password' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect((await test.db.select().from(tables.teamMembers)).map(row => row.email).sort()).toEqual(['carl@example.test', 'mia@example.test'])
+    expect((await test.owner.select().from(tables.teamMembers)).map(row => row.email).sort()).toEqual(['carl@example.test', 'mia@example.test'])
   })
 
   it('refuses touching a member outside the list, whatever the request', async () => {
@@ -174,7 +174,7 @@ describe('managing a plugin\'s team members', () => {
     }
     // An unknown member answers as one outside the list: nothing tells them apart.
     await expect(deleteTeamMember(as, '00000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect((await test.db.select().from(tables.teamMembers)).filter(row => row.active)).toHaveLength(6)
+    expect((await test.owner.select().from(tables.teamMembers)).filter(row => row.active)).toHaveLength(6)
   })
 
   it('answers an unknown or malformed id as one outside the list, lets the form send back what it read, and audits with the plugin', async () => {

@@ -1,4 +1,4 @@
-import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { forPlugin, pluginDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /**
@@ -77,7 +77,7 @@ export async function publishCheckIssues(tx: DbOrTx, collection: string, entry: 
   const issues: { path: string, message: string }[] = []
   for (const { check, plugin } of checks.get(collection) ?? []) {
     const given = prechecked?.results.has(plugin ?? '') ? { ...entry, prechecked: prechecked.results.get(plugin ?? '') } : entry
-    issues.push(...await check(tx, given, plugin ? forPlugin(ctx, plugin) : ctx))
+    issues.push(...await (plugin ? check(pluginDb(tx, plugin), given, forPlugin(ctx, plugin)) : check(tx, given, ctx)))
   }
   return issues
 }

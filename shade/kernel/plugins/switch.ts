@@ -14,11 +14,30 @@ let on = new Set<string>()
 let switched = false
 /** The provider settings each plugin of the catalog needs (decision 0013), set by the plugin loader. */
 let needs = new Map<string, readonly string[]>()
+/** Counts every change of what `isPluginOn` and `pluginOf` answer from; a cache built on them is stale when it differs. */
+let epoch = 0
+/** The owner of each id `pluginOf` has been asked about (undefined for core), cleared whenever the plugin set changes. */
+let owners = new Map<string, string | undefined>()
+/** Each plugin collection's slug and the plugin that declares it, as the content model registers them. */
+let collectionOwners = new Map<string, string>()
+/** The known names, longest first, for the prefix rule of `pluginOf`. */
+let byLength: readonly string[] = []
+/** Ids remembered at most, so a stream of odd ids cannot grow the map without end. */
+const MAX_OWNERS = 4096
+const MAX_OWNER_ID = 200
+
+/** Changes whenever the switch or the plugin requirements change; a cache of what depends on them is stale when it differs. */
+export function switchEpoch(): number {
+  return epoch
+}
 /** Sets the known plugin names and the ones that are on. No names resets it: nothing is off (as tests do between runs). */
 export function setPluginSwitch(names: readonly string[], enabled: Iterable<string>): void {
   known = [...names]
   on = new Set(enabled)
   switched = known.length > 0
+  byLength = [...known].sort((a, b) => b.length - a.length)
+  owners = new Map()
+  epoch++
 }
 
 /**
@@ -28,6 +47,17 @@ export function setPluginSwitch(names: readonly string[], enabled: Iterable<stri
 export function setCatalogSwitch(names: readonly string[], enabled: Iterable<string>): void {
   setPluginSwitch(names, enabled)
   switched = true
+  epoch++
+}
+
+/**
+ * Records which plugin declares each collection (slug, plugin), as the content model registers them, so `pluginOf` (and
+ * so `isAvailable`) answers for a collection what `decide` answers for its actions (`ownerOf`). Replaces the earlier set.
+ */
+export function setCollectionOwners(entries: Iterable<readonly [string, string]>): void {
+  collectionOwners = new Map(entries)
+  owners = new Map()
+  epoch++
 }
 
 /** The plugins each plugin requires (decision 0012), set by the plugin loader. */
@@ -36,6 +66,7 @@ let requirements = new Map<string, readonly string[]>()
 /** Sets which plugins each plugin requires (`requires`); the plugin loader calls it with the catalog. */
 export function setPluginRequirements(needs: Iterable<readonly [string, readonly string[]]>): void {
   requirements = new Map(needs)
+  epoch++
 }
 
 /**
@@ -54,20 +85,36 @@ function onWithRequirements(name: string, seen: ReadonlySet<string>, enabled: Re
 }
 
 /**
- * The plugin something belongs to, by its name: an action (`appointments.read`), a data source
- * (`appointments.booking`), a collection action (`collections.commerce-products.read`) or a collection slug
- * (`commerce-products`). Undefined for core.
+ * The plugin something belongs to: a collection slug's declaring plugin as the content model recorded it
+ * (`setCollectionOwners`), otherwise by its name: a data source (`appointments.booking`) or a slug the content model
+ * does not know (`commerce-products`). Undefined for core. An action's owner is recorded as it registers (`ownerOf`,
+ * `kernel/permissions.ts`), never guessed from its name.
  */
 export function pluginOf(id: string): string | undefined {
-  const [first, second] = id.split('.')
-  if (first === 'collections' && second) return pluginOf(second)
-  if (first && known.includes(first)) return first
-  // The longest name wins: `shop-extra-items` belongs to `shop-extra`, not to `shop`.
-  return known.filter(name => id.startsWith(`${name}-`)).sort((a, b) => b.length - a.length)[0]
+  if (owners.has(id)) return owners.get(id)
+  const owner = ownerByName(id)
+  // Data-source names come from requests: long ones are worked out each time, not remembered.
+  if (id.length > MAX_OWNER_ID) return owner
+  if (owners.size >= MAX_OWNERS) owners.clear()
+  owners.set(id, owner)
+  return owner
 }
 
-/** False when `id` (see `pluginOf`) belongs to a plugin that is off. */
+function ownerByName(id: string): string | undefined {
+  const declarer = collectionOwners.get(id)
+  if (declarer !== undefined) return declarer
+  const [first] = id.split('.')
+  if (first && known.includes(first)) return first
+  // The longest name wins: `shop-extra-items` belongs to `shop-extra`, not to `shop`.
+  return byLength.find(name => id.startsWith(`${name}-`))
+}
+
+/**
+ * False when `id` (see `pluginOf`) belongs to a plugin that is off. Before the switch is set nothing is off (the console's
+ * commands, an API before its first refresh), as `isPluginOn` and so `decide` answer.
+ */
 export function isAvailable(id: string): boolean {
+  if (!switched) return true
   const plugin = pluginOf(id)
   return !plugin || (on.has(plugin) && isPluginOn(plugin))
 }

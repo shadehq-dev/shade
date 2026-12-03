@@ -8,6 +8,8 @@ import { recordAudit, recordAuditAlone } from '../../audit/server/index.ts'
 import { deleteProgramToken, deleteProgramTokensOf, issueProgramToken, teamMembersOf } from '../../team/server/index.ts'
 import { ProgramLogsQuery, ProgramMetricsQuery, ProgramName, type ProgramHostState, type ProgramLogs, type ProgramMetrics } from '../shared/programs.ts'
 import { programs } from './programs.sql.ts'
+import { inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * The client's programs on the host (decision 0006 point 2; programs host plan step H5): `ctx.programHost`, the port the API sets
@@ -95,14 +97,15 @@ export function registerOnHost(host: ProgramHost, declaration: unknown): Promise
  */
 export async function startProgram(ctx: ServiceContext, name: string): Promise<HostedProgram> {
   assertCan(ctx.actor, 'programs.manage')
-  await approvedProgram(ctx.db, name)
+  await approvedProgram(db(ctx), name)
   const host = hostOf(ctx)
-  const issued = await ctx.db.transaction(async (tx) => {
+  const issued = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockPrograms(tx)
     const row = await approvedProgram(tx, name)
-    const owner = row.approvedBy ? (await teamMembersOf(tx, [row.approvedBy])).get(row.approvedBy) : undefined
+    const owner = row.approvedBy ? (await teamMembersOf(inTx, [row.approvedBy])).get(row.approvedBy) : undefined
     if (!row.approvedBy || !owner?.active) throw conflict({ key: 'programs.errors.tokenStopped', params: { name } }, `The admin who approved ${name} is no longer active, so its token would not work: revoke it and approve it again`)
-    const token = await issueProgramToken(tx, { ownerId: row.approvedBy, program: name, actions: row.declaration.capabilities.uses ?? [] })
+    const token = await issueProgramToken(inTx, { ownerId: row.approvedBy, program: name, actions: row.declaration.capabilities.uses ?? [] })
     return { token, row }
   })
   let started: HostedProgram
@@ -115,21 +118,22 @@ export async function startProgram(ctx: ServiceContext, name: string): Promise<H
       started = await host.start(name, issued.token.raw)
     }
   } catch (error) {
-    await deleteProgramToken(ctx.db, issued.token.id)
+    await deleteProgramToken(ctx, issued.token.id)
     throw hostRefusal(error, name)
   }
-  const stillApproved = await ctx.db.transaction(async (tx) => {
+  const stillApproved = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockPrograms(tx)
     const [current] = await tx.select().from(programs).where(eq(programs.name, name))
     // The approval the token was issued from: one revoked and given again meanwhile has a token of its own, which stays.
     if (current?.status !== 'approved' || current.approvedAt?.getTime() !== issued.row.approvedAt?.getTime()) {
-      await deleteProgramToken(tx, issued.token.id)
+      await deleteProgramToken(inTx, issued.token.id)
       return false
     }
     // Every other token of the program goes: the old one, and any left by a start that died before this swap.
-    await deleteProgramTokensOf(tx, name, issued.token.id)
+    await deleteProgramTokensOf(inTx, name, issued.token.id)
     await tx.update(programs).set({ tokenId: issued.token.id, updatedAt: new Date() }).where(eq(programs.name, name))
-    await recordAudit(tx, ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'programs.start',
       targetType: 'program',
       targetId: name,
@@ -151,7 +155,7 @@ export async function startProgram(ctx: ServiceContext, name: string): Promise<H
  */
 export async function stopProgram(ctx: ServiceContext, name: string): Promise<HostedProgram> {
   assertCan(ctx.actor, 'programs.manage')
-  await approvedProgram(ctx.db, name)
+  await approvedProgram(db(ctx), name)
   const host = hostOf(ctx)
   let stopped: HostedProgram
   try {
@@ -159,7 +163,7 @@ export async function stopProgram(ctx: ServiceContext, name: string): Promise<Ho
   } catch (error) {
     throw hostRefusal(error, name)
   }
-  await recordAuditAlone(ctx.db, ctx, { action: 'programs.stop', targetType: 'program', targetId: name, summary: `Stopped the program ${name} on the host` })
+  await recordAuditAlone(ctx, ctx, { action: 'programs.stop', targetType: 'program', targetId: name, summary: `Stopped the program ${name} on the host` })
   return stopped
 }
 
@@ -177,7 +181,7 @@ async function knownProgram(db: DbOrTx, name: string): Promise<void> {
 export async function programLogs(ctx: ServiceContext, name: string, query: unknown = {}): Promise<ProgramLogs> {
   assertCan(ctx.actor, 'programs.read')
   const { lines } = parseInput(ProgramLogsQuery, query)
-  await knownProgram(ctx.db, name)
+  await knownProgram(db(ctx), name)
   const host = hostOf(ctx)
   try {
     return { lines: await host.logs(name, lines) }
@@ -193,7 +197,7 @@ export async function programLogs(ctx: ServiceContext, name: string, query: unkn
 export async function programMetrics(ctx: ServiceContext, name: string, query: unknown = {}): Promise<ProgramMetrics> {
   assertCan(ctx.actor, 'programs.read')
   const { since } = parseInput(ProgramMetricsQuery, query)
-  await knownProgram(ctx.db, name)
+  await knownProgram(db(ctx), name)
   const host = hostOf(ctx)
   try {
     return { samples: await host.metrics(name, since) }

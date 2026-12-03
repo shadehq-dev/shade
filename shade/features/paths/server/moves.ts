@@ -10,6 +10,8 @@ import { readSiteSettings } from '../../settings/server/index.ts'
 import { rebuildReason, resolveModel } from '../../entries/server/index.ts'
 import { entryPaths, hasAddresses, languagesOf, movedAddresses, publicAddresses, sourceAddresses, type PublishedAddress } from './addresses.ts'
 import { publicPaths } from './paths.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Moved addresses (decision 0012). SHADE remembers where every entry with an address was last public, per
@@ -45,7 +47,7 @@ defineEvent({
   data: z.strictObject({ moves: z.array(AddressMoveData).max(MOVES_PER_EVENT) }),
   full: async (ctx, event) => {
     // Every address that is public now, as the follow stored them.
-    const addresses = await publicAddresses(systemContext(ctx, 'paths.moves', ctx.via), languagesOf(await readSiteSettings(ctx.db)))
+    const addresses = await publicAddresses(systemContext(ctx, 'paths.moves', ctx.via), languagesOf(await readSiteSettings(ctx)))
     return { ...(event.data as object), live: [...new Set(addresses.map(address => address.path))] }
   },
   external: true
@@ -117,12 +119,13 @@ const storedColumns = {
 export async function followPublicPaths(ctx: ServiceContext, published?: { collection: string, id: string }): Promise<AddressMove[]> {
   const moves: AddressMove[] = []
   if (!published && await allStored(ctx)) return moves
-  await inTransaction(ctx, async ({ db: tx }) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, 'paths.moves')
     // The caller's context with the system as actor, on this transaction; the rest is read through, only when used.
     const here = withDb(ctx, tx)
     const system = systemContext(here, 'paths.moves', ctx.via)
-    const languages = languagesOf(await readSiteSettings(tx))
+    const languages = languagesOf(await readSiteSettings(withDb(ctx, tx)))
     const some = published ? await movedAddresses(system, languages, published) : null
     const partial = some ? await storedAt(tx, some, published!.id) : null
     const addresses = partial ? some! : await sourceAddresses(system, languages)
@@ -174,8 +177,8 @@ export async function followEveryAddress(ctx: ServiceContext): Promise<AddressMo
  */
 async function allStored(ctx: ServiceContext): Promise<boolean> {
   const system = systemContext(ctx, 'paths.moves', ctx.via)
-  const addresses = await sourceAddresses(system, languagesOf(await readSiteSettings(ctx.db)))
-  const rows = await ctx.db.select(storedColumns).from(publicPaths)
+  const addresses = await sourceAddresses(system, languagesOf(await readSiteSettings(ctx)))
+  const rows = await db(ctx).select(storedColumns).from(publicPaths)
   const stored = new Map(rows.map(row => [row.key, row]))
   if (!addresses.every(address => storedAs(stored.get(keyOf(address)), address))) return false
   const now = new Set(addresses.map(keyOf))
@@ -206,7 +209,8 @@ const rebuildsHere = (ctx: ServiceContext) => buildsHere(ctx.rebuild)
 // removes the entry's.
 // Durable (decision 0014): delivered on the worker after the commit, even when the request that deleted it stopped.
 subscribe('entries.entry.deleted', 'paths.moves', async (ctx, event) => {
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, 'paths.moves')
     await tx.delete(publicPaths).where(like(publicPaths.key, `${event.subject.id}:%`))
   })
@@ -255,12 +259,12 @@ registerCoreSchedule({
 // What webhooks get of an entry event names its address (decision 0014; Dimitri, 16 November 2026): where it is (or was
 // last) public in the event's language, or null for an entry without one.
 extendExternalView('entries.entry.', async (ctx, event, data) => {
-  const languages = languagesOf(await readSiteSettings(ctx.db))
+  const languages = languagesOf(await readSiteSettings(ctx))
   const locale = typeof data.locale === 'string' ? data.locale : languages.default
   // Where it is public now, read as the system; else where it was last public (an unpublish, a deletion).
   const now = (await entryPaths(systemContext(ctx, 'paths.moves', ctx.via), languages, [{ collection: String(data.collection), id: event.subject.id }], locale)).get(event.subject.id)
   if (now) return { ...data, path: now }
-  const [row] = await ctx.db.select({ path: publicPaths.path }).from(publicPaths).where(sql`${publicPaths.key} = ${`${event.subject.id}:${locale}`}`)
+  const [row] = await db(ctx).select({ path: publicPaths.path }).from(publicPaths).where(sql`${publicPaths.key} = ${`${event.subject.id}:${locale}`}`)
   return { ...data, path: row?.path ?? null }
 })
 
@@ -268,16 +272,16 @@ extendExternalView('entries.entry.', async (ctx, event, data) => {
  * Whether `path` is one of the site's addresses (a published entry with an address, in any language), for code that
  * should only count real addresses (analytics). True for every path until the first publish fills the list.
  */
-export async function isSitePath(db: DbOrTx, path: string): Promise<boolean> {
+export async function isSitePath(ctx: DataContext, path: string): Promise<boolean> {
   // Two EXISTS, each stopping at the first row it finds, not a count over every address (analytics asks on every hit).
-  const [row] = await db.execute<{ known: boolean, any: boolean }>(sql`select exists (select 1 from ${publicPaths} where ${publicPaths.path} = ${path}) as known, exists (select 1 from ${publicPaths}) as any`)
+  const [row] = await db(ctx).execute<{ known: boolean, any: boolean }>(sql`select exists (select 1 from ${publicPaths} where ${publicPaths.path} = ${path}) as known, exists (select 1 from ${publicPaths}) as any`)
   return !row || row.known || !row.any
 }
 
 /** Whether the entry `id` has an address on the site now (it was public at its last publish), as forms ask of the page a submission came from. */
-export async function hasPublicAddress(db: DbOrTx, id: string): Promise<boolean> {
+export async function hasPublicAddress(ctx: DataContext, id: string): Promise<boolean> {
   // Ids are UUIDs: anything else (a `%` or `_` included) has no address.
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false
-  const [row] = await db.select({ key: publicPaths.key }).from(publicPaths).where(like(publicPaths.key, `${id.toLowerCase()}:%`)).limit(1)
+  const [row] = await db(ctx).select({ key: publicPaths.key }).from(publicPaths).where(like(publicPaths.key, `${id.toLowerCase()}:%`)).limit(1)
   return !!row
 }

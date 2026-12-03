@@ -67,7 +67,7 @@ export function pluginConnections(ctx: ServiceContext, options: PluginConnection
     ...networkSeams(),
     authorize,
     // Each attempt, the first and every reconnect, counts against the plugin's limit for the host (decision 0011 point 13).
-    onAttempt: async url => countOutboundCall(`plugin:${plugin}`, url, await outboundLimitOf(ctx.db, plugin)),
+    onAttempt: async url => countOutboundCall(`plugin:${plugin}`, url, await outboundLimitOf(ctx, plugin)),
     ...(options.limiter ? { limiter: options.limiter } : {}),
     ...(options.onChange ? { onChange: options.onChange } : {}),
     ...(options.timings ? { timings: options.timings } : {}),
@@ -82,7 +82,7 @@ export function pluginConnections(ctx: ServiceContext, options: PluginConnection
       } catch (error) {
         if (error instanceof ConnectionLimitError) throw forbidden(`The ${plugin} plugin already holds ${error.limit} connections, the most it may`)
         if (!(error instanceof OutboundRefusal)) throw error
-        await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
+        await recordPermissionRefusal(ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
         throw forbidden(connectionRefusal(plugin, error.target, error.reason))
       }
     },

@@ -1,3 +1,6 @@
+import type { ActionClass } from './actions.ts'
+import type { ApiTokenKind, GrantableRole } from './actor.ts'
+
 /**
  * A first-party module's manifest (decision 0019 points 2 and 3): its name, the parts it is made of, and whether it is
  * always on. A part is a folder with its own `feature.ts` (`kernel/feature.ts`): `features/<name>`, `business/<name>`
@@ -26,3 +29,54 @@ export interface ModuleManifest {
 }
 
 export const defineModule = (module: ModuleManifest): ModuleManifest => module
+
+/**
+ * What a module declares of the permission model (decision 0010, decision 0019 point 1.3), in the shape a plugin's
+ * manifest part `permissions` uses, plus what only a module may declare. The kernel keeps the mechanism (`decide`,
+ * the ceilings, the registry) and knows no module's action; each module declares its own in a browser-safe
+ * `shared/permissions.ts` of one of its parts, gathered in `shade/exports/permissions.ts` and registered at start
+ * (`registerModulePermissions`, `kernel/permissions.ts`).
+ */
+export interface ModulePermissions<A extends string = string, S extends string = string> {
+  /** The module's name, as in `shade/exports/modules.ts`. */
+  module: string
+  /**
+   * The first words its actions and steps start with: its own, and no other declarer's (`tokens` is the team's,
+   * `rebuild` and `build` the delivery's). A plugin may not take one as its name (`reservedNames`).
+   */
+  namespaces: readonly string[]
+  /** Its actions with their classes (decision 0010 point 4), as a plugin's `permissions.actions`; `[]` for none. */
+  actions: Readonly<Record<A, readonly ActionClass[]>>
+  /** Default grants for editors and AI team members, as a plugin's `permissions.grants`; admins hold every action. */
+  grants?: Readonly<Partial<Record<GrantableRole, readonly NoInfer<A>[]>>>
+  /**
+   * What core's own work holds of them (decision 0010 point 16): the `system` actor's actions, each with the work
+   * that needs it in the declaration's comment. A new background job adds what it needs here, in the same pull request.
+   */
+  system?: readonly NoInfer<A>[]
+  /**
+   * Steps (decision 0010 point 4): parts of what someone does that only a ceiling limits. Every principal holds them
+   * but core's own work; no role, token or `uses` grants them, so they are not registered actions (`listActions`, the
+   * Roles screen) and nobody chooses them. A step is checked beside the action of what it is part of.
+   */
+  steps?: Readonly<Record<S, readonly ActionClass[]>>
+  /**
+   * Its shared gates: actions any module may check, not only those that need this one (`settings.read` before reading
+   * any module's configuration). Every other action of a module is checked by the module itself or one whose parts
+   * need it; the architecture test holds the code to it (`scripts/architecture/permissions.ts`).
+   */
+  shared?: readonly NoInfer<A>[]
+  /** Actions only a token of one kind holds, and no other principal (decision 0010 point 5): a build token's report. */
+  tokenOnly?: Readonly<Partial<Record<NoInfer<A>, ApiTokenKind>>>
+  /**
+   * The names of the actions it registers as they come (`registerModuleActions`, `kernel/permissions.ts`), each in one
+   * of its namespaces: content's collections. A plugin's `uses` may name one before it is registered.
+   */
+  registers?: RegExp
+}
+
+/** A module's permissions (`ModulePermissions`), typed by its own action and step names. */
+export const defineModulePermissions = <const A extends string, const S extends string = never>(
+  module: string,
+  declaration: Omit<ModulePermissions<A, S>, 'module'>
+): ModulePermissions<A, S> => ({ module, ...declaration })

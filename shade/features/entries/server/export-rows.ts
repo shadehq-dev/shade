@@ -1,10 +1,11 @@
 import { and, asc, eq, gt, inArray, type SQL } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { getCollection } from '../shared/index.ts'
 import { idColumn, notTrashed, SINGLETON_ID, toEntry } from './entry-rows.ts'
 import { loadData, type Data, type Row } from './mapping.ts'
 import { column, resolveModel } from './model.ts'
 import { loadTranslations, type Translations } from './translations.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * What an instance's export reads of a collection (decision 0007 point 11.2): its fields as declared, and its entries a
@@ -38,28 +39,28 @@ export function collectionSchemaOf(slug: string): Record<string, unknown> | null
 }
 
 /** Up to `limit` entries after the id `after` (null: from the start), in id order. */
-export async function exportEntriesPage(db: DbOrTx, slug: string, after: string | null, limit: number): Promise<ExportedEntry[]> {
+export async function exportEntriesPage(ctx: DataContext, slug: string, after: string | null, limit: number): Promise<ExportedEntry[]> {
   const model = resolveModel(slug)
   const id = idColumn(model)
   const where: SQL | undefined = model.singleton
     ? eq(id, SINGLETON_ID)
     : and(...(after === null ? [] : [gt(id, after)]), notTrashed(model))
   if (model.singleton && after !== null) return []
-  const rows = await db.select().from(model.main.table).where(where).orderBy(asc(id)).limit(limit) as Row[]
+  const rows = await db(ctx).select().from(model.main.table).where(where).orderBy(asc(id)).limit(limit) as Row[]
   if (!rows.length) return []
-  const working = await loadData(db, model.main, model.fields, rows)
-  const workingTranslations = await loadTranslations(db, model.main, model.fields, rows)
+  const working = await loadData(db(ctx), model.main, model.fields, rows)
+  const workingTranslations = await loadTranslations(db(ctx), model.main, model.fields, rows)
 
   // The published versions of the entries that have one and differ from it (collections with drafts only).
   const published = new Map<string, { data: Data, translations: Translations }>()
   if (model.versions) {
     const versions = model.versions.table
-    const joined = await db.select({ version: versions, entryId: id })
+    const joined = await db(ctx).select({ version: versions, entryId: id })
       .from(versions)
       .innerJoin(model.main.table, eq(column(model.main.table, 'published_version_id'), column(versions, 'id')))
       .where(inArray(id, rows.map(row => row.id as string | number))) as { version: Row, entryId: string | number }[]
-    const data = await loadData(db, model.versions, model.fields, joined.map(row => row.version))
-    const translations = await loadTranslations(db, model.versions, model.fields, joined.map(row => row.version))
+    const data = await loadData(db(ctx), model.versions, model.fields, joined.map(row => row.version))
+    const translations = await loadTranslations(db(ctx), model.versions, model.fields, joined.map(row => row.version))
     joined.forEach((row, index) => published.set(String(row.entryId), { data: data[index]!, translations: translations[index]! }))
   }
 

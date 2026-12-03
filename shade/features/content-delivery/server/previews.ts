@@ -2,7 +2,7 @@ import { and, desc, eq, gt, isNotNull, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { forPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { actingAs, forPlugin, pluginOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import { conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, INVALID_INPUT } from '../../../kernel/errors.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { assertCan, can } from '../../../kernel/permissions.ts'
@@ -18,6 +18,7 @@ import { ContentPreviewQuery, CreateEntryPreviewInput, CreateSetPreviewInput, ty
 import { frontends as frontendsTable } from './frontends.sql.ts'
 import { previewSetsOf, type PreviewSet } from './preview-sets.ts'
 import { previewShares } from './previews.sql.ts'
+import { db } from './data.ts'
 
 /*
  * Core previews of collection entries and version sets (C14, built in T1, 16 November 2026; decisions 0012 point 31 and
@@ -60,14 +61,14 @@ function makerOf(ctx: ServiceContext): string {
 /** The frontends with a preview route, for the Preview button. Permission `content.read`. */
 export async function previewFrontends(ctx: ServiceContext): Promise<PreviewFrontend[]> {
   assertCan(ctx.actor, 'content.read')
-  const rows = await ctx.db.select({ id: frontendsTable.id, name: frontendsTable.name }).from(frontendsTable)
+  const rows = await db(ctx).select({ id: frontendsTable.id, name: frontendsTable.name }).from(frontendsTable)
     .where(isNotNull(frontendsTable.previewPath)).orderBy(frontendsTable.name)
   return rows
 }
 
 /** The frontend a link goes to: the one named, else the only one with a preview route. */
 async function frontendFor(ctx: ServiceContext, id: string | undefined): Promise<{ id: string, origin: string, previewPath: string }> {
-  const rows = await ctx.db.select({ id: frontendsTable.id, origin: frontendsTable.origin, previewPath: frontendsTable.previewPath }).from(frontendsTable)
+  const rows = await db(ctx).select({ id: frontendsTable.id, origin: frontendsTable.origin, previewPath: frontendsTable.previewPath }).from(frontendsTable)
     .where(isNotNull(frontendsTable.previewPath))
   const chosen = id ? rows.find(row => row.id === normalizeUuid(id)) : rows.length === 1 ? rows[0] : undefined
   if (!rows.length) throw conflict({ key: 'contentDelivery.errors.noPreviewFrontend' }, 'No frontend has a preview route: add one under Settings, Other frontends')
@@ -86,7 +87,8 @@ async function issue(
 ): Promise<PreviewLinkResult> {
   const share = input.shareHours !== undefined
   const expiresAt = new Date(now.getTime() + (share ? input.shareHours! * 3_600_000 : PREVIEW_LINK_MINUTES * 60_000))
-  const signed = await ctx.db.transaction(async (tx) => {
+  const signed = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     let shareId: string | undefined
     if (share) {
       const target = claims.target
@@ -101,7 +103,7 @@ async function issue(
       shareId = row!.id
     }
     const result = previewsOf(ctx).signCore({ ...claims, ...(shareId ? { share: shareId } : {}) }, expiresAt, now)
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'content.preview',
       targetType: audit.targetType,
       targetId: audit.targetId,
@@ -137,7 +139,7 @@ export async function createEntryPreview(ctx: ServiceContext, slug: string, id: 
   if (!versionId) throw conflict({ key: 'contentDelivery.errors.saveFirst' }, 'Save the page or entry first')
   // The version must be this entry's, and readable as the maker reads it.
   await previewEntryVersion(ctx, slug, entry.id, versionId)
-  const locale = await checkedLocale(ctx.db, parsed.locale)
+  const locale = await checkedLocale(ctx, parsed.locale)
   const frontend = await frontendFor(ctx, parsed.frontendId)
   return issue(ctx, {
     v: 1,
@@ -163,7 +165,7 @@ async function issueSet(ctx: ServiceContext, owner: string, input: z.input<typeo
   const set = await readSet(ctx, owner, parsed.subject)
   if (!set) throw notFound({ key: 'contentDelivery.errors.previewSetGone' }, 'There is nothing to preview: it is gone')
   for (const item of set.items) assertCan(ctx.actor, readAction(item.collection))
-  const locale = await checkedLocale(ctx.db, parsed.locale)
+  const locale = await checkedLocale(ctx, parsed.locale)
   const frontend = await frontendFor(ctx, parsed.frontendId)
   return issue(ctx, {
     v: 1,
@@ -214,12 +216,12 @@ export async function listSetPreviewShares(ctx: ServiceContext, subject: string,
 }
 
 async function sharesWhere(ctx: ServiceContext, where: SQL | undefined, now: Date, limit: number): Promise<PreviewShare[]> {
-  const rows = await ctx.db.select({ share: previewShares, frontend: frontendsTable.name }).from(previewShares)
+  const rows = await db(ctx).select({ share: previewShares, frontend: frontendsTable.name }).from(previewShares)
     .innerJoin(frontendsTable, eq(frontendsTable.id, previewShares.frontendId))
     .where(and(where, gt(previewShares.expiresAt, now)))
     .orderBy(desc(previewShares.createdAt), desc(previewShares.id))
     .limit(limit)
-  const names = await teamMemberNames(ctx.db, rows.map(row => row.share.createdBy))
+  const names = await teamMemberNames(ctx, rows.map(row => row.share.createdBy))
   return rows.map(({ share, frontend }) => ({
     id: share.id,
     frontend,
@@ -241,7 +243,7 @@ async function sharesWhere(ctx: ServiceContext, where: SQL | undefined, now: Dat
 export async function revokePreviewShare(ctx: ServiceContext, id: string, now = new Date()): Promise<void> {
   assertCan(ctx.actor, 'content.read')
   const key = normalizeUuid(id)
-  const [share] = key ? await ctx.db.select().from(previewShares).where(eq(previewShares.id, key)) : []
+  const [share] = key ? await db(ctx).select().from(previewShares).where(eq(previewShares.id, key)) : []
   if (!share) throw notFound({ key: 'contentDelivery.errors.previewShareNotFound' }, 'Share link not found')
   const own = teamMemberIdOf(ctx) === share.createdBy
   if (!own) {
@@ -250,9 +252,10 @@ export async function revokePreviewShare(ctx: ServiceContext, id: string, now = 
     } else assertCan(ctx.actor, updateAction(share.collection!))
   }
   if (share.revokedAt) return
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await tx.update(previewShares).set({ revokedAt: now, revokedBy: teamMemberIdOf(ctx) }).where(eq(previewShares.id, share.id))
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'content.preview.revoke',
       targetType: share.plugin ?? share.collection!,
       targetId: share.subject ?? share.entryId!,
@@ -288,18 +291,18 @@ export async function readContentPreview(ctx: ServiceContext, query: z.input<typ
   const { token } = parseInput(ContentPreviewQuery, query)
   const claims = previewsOf(ctx).verifyCore(token, now)
   if (!claims) throw expired()
-  const [frontend] = await ctx.db.select({ id: frontendsTable.id }).from(frontendsTable)
+  const [frontend] = await db(ctx).select({ id: frontendsTable.id }).from(frontendsTable)
     .where(and(eq(frontendsTable.id, claims.frontend), isNotNull(frontendsTable.previewPath)))
   if (!frontend) throw expired()
   if (claims.share) {
-    const [share] = await ctx.db.select({ revokedAt: previewShares.revokedAt }).from(previewShares)
+    const [share] = await db(ctx).select({ revokedAt: previewShares.revokedAt }).from(previewShares)
       .where(and(eq(previewShares.id, claims.share), gt(previewShares.expiresAt, now)))
     if (!share || share.revokedAt) throw expired()
   }
-  const maker = await readingActorOf(ctx.db, claims.by)
+  const maker = await readingActorOf(ctx, claims.by)
   if (!maker) throw expired()
   // The reader's context, as the maker: its getters (files, mail…) stay lazy.
-  const asThem = Object.create(ctx, { actor: { value: maker } }) as ServiceContext
+  const asThem: ServiceContext = actingAs(ctx, maker)
   const locale = claims.locale ?? null
   const target = claims.target
   if (target.kind === 'entry') {

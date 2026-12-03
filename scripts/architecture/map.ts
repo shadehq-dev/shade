@@ -171,6 +171,49 @@ export const RUNTIME_LIBRARY: readonly string[] = [
 export const RUNTIME_LIBRARY_TYPE_IMPORTS: readonly string[] = ['kernel/log-context.ts']
 
 /**
+ * Where a file of the kernel still writes a module's action as a string (decision 0019 point 1.3: the kernel names no
+ * module), by action and file: `{ action: { file: reason } }`. Each goes when the module declares what the kernel needs
+ * of it. The list may only shrink, like `ALWAYS_NEEDS_SWITCHED`: an entry the code no longer has fails the test until it
+ * is taken out (`scripts/architecture/permissions.ts`).
+ */
+export const KERNEL_NAMES_MODULE_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'team.roles.give': {
+    'kernel/permissions.ts': 'the `roles` condition of a grant (`TEAM_ROLES_GIVE`, `givableRolesOf`), one of the condition kinds the kernel keeps (decision 0010 point 2)',
+    'kernel/plugins/team-roles.ts': 'the team roles of a plugin, a core part of the manifest, may give their own roles through it'
+  },
+  'content.read': {
+    'kernel/plugins/loader.ts': 'the reader of an untrusted plugin reads published content behind its `content` capability (`untrustedUses`)'
+  }
+}
+
+/**
+ * Where a module checks another module's action by name although none of its parts needs that module and the action is
+ * no shared gate (decision 0019 point 1.3), by module: `{ module: { action: reason } }`. The list may only shrink: a
+ * pair the code no longer has fails the test until it is taken out (`scripts/architecture/permissions.ts`), and the test
+ * pins the pairs, so a new one is a change in review.
+ */
+export const MODULE_CHECKS_OTHERS_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  channels: {
+    'plugins.manage': 'channels are set up for plugins on the Plugins pages, by whoever manages plugins; it goes when channels declare an action of their own'
+  },
+  operations: {
+    'plugins.read': 'the module health and outside services lists sit beside the plugins health and are read by whoever reads the plugins; it goes when operations declares a health action'
+  },
+  webhooks: {
+    'plugins.manage': 'outgoing webhooks are set up on the Plugins pages, by whoever manages plugins; it goes when webhooks declare an action of their own'
+  }
+}
+
+/**
+ * The tables left open to every owner under row-level security (`unguarded` in a part's `feature.ts`, decision 0019
+ * point 8.2), by exported name, with the reason. Each costs the policy more than the 10% the restructure allows, so its
+ * owner's services check owner and tenant themselves. The list may only shrink; a new entry is a change in review.
+ */
+export const UNGUARDED_TABLES: Readonly<Record<string, string>> = {
+  searchDocuments: 'a policy evaluated on every ranked row made search more than four times slower (3 December 2026); the search service is its only door'
+}
+
+/**
  * Where an always-on module needs a switched one (decision 0019 point 3), by module: `{ from: { to: reason } }`. It is
  * safe today because a switched module stays loaded while off (only its routes and background work stop), and each
  * pair is inverted (a registration the switched module makes, or an event on the bus) when its modules are ported. The
@@ -250,3 +293,85 @@ export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'te
  * names of the admins who gave them). Never accepted, never in the baseline.
  */
 export const SEPARATE_PARTS: readonly (readonly [string, string])[] = [['team', 'accounts']]
+
+/**
+ * The files that may use the database owner's address or its handle (decision 0007 point 9), from the repository's
+ * root: the owner owns every table and skips row-level security, so only what changes the schema holds it: the
+ * migrations at the start and in the console, plugins' migrations, the backup before them and the restore. The
+ * config reads it and drops it on the roles that may not hold it; the browser tests' servers, the load tests' API and
+ * drizzle-kit migrate as it. A use is reading the owner's address (the variable read as a property, or set as a key) or the runtime's
+ * handle of the owner; tests are left out. The list only shrinks: a file that no longer uses it fails the architecture test until
+ * it is taken out, and a new one is a change in review.
+ */
+export const OWNER_USERS: readonly string[] = [
+  'apps/api/src/bootstrap/backups.ts',
+  'apps/api/src/bootstrap/runtime.ts',
+  'apps/api/src/bootstrap/start.ts',
+  'apps/api/src/config.ts',
+  'apps/api/src/console/migrate.ts',
+  'apps/api/src/console/restore.ts',
+  'e2e/server.ts',
+  'e2e/site-server.ts',
+  // The load tests' seed: it migrates and seeds as the owner by design, and starts the API as a deployment does.
+  'scripts/load/seed.ts',
+  'shade/drizzle.config.ts'
+]
+
+/**
+ * The files that reach the database's pool rather than a context's scoped handle (decision 0019 point 8.1), from the
+ * repository's root: a value import of the driver, of `kernel/db/client.ts` or of `createDb` from `@shadestack/core/db`,
+ * or a use of `.$client`. Each opens, checks or closes a pool before any context exists: the entry point that re-exports
+ * the client, the API's start, its readiness and metrics probes, the console's commands and the process thread. The kernel
+ * and tests are left out. The list only shrinks: a file that no longer reaches the pool fails the architecture test until
+ * it is taken out, and a new one is a change in review.
+ */
+export const RAW_CLIENT_USERS: readonly string[] = [
+  'apps/api/src/bootstrap/backups.ts',
+  'apps/api/src/bootstrap/readiness.ts',
+  'apps/api/src/bootstrap/runtime.ts',
+  'apps/api/src/bootstrap/start.ts',
+  'apps/api/src/console/backup-target.ts',
+  'apps/api/src/console/create-admin.ts',
+  'apps/api/src/console/create-member.ts',
+  'apps/api/src/console/create-token.ts',
+  'apps/api/src/console/doctor.ts',
+  'apps/api/src/console/export.ts',
+  'apps/api/src/console/import.ts',
+  'apps/api/src/console/maintenance.ts',
+  'apps/api/src/console/migrate.ts',
+  'apps/api/src/console/queue.ts',
+  'apps/api/src/console/restore.ts',
+  'apps/api/src/console/rotate-secrets.ts',
+  'apps/api/src/console/schema.ts',
+  'apps/api/src/console/settings.ts',
+  'apps/api/src/console/status.ts',
+  'apps/api/src/console/update-preview.ts',
+  'apps/api/src/metrics/collectors.ts',
+  'apps/api/src/threads/process-thread.ts',
+  'shade/exports/db.ts'
+]
+
+/**
+ * The functions the kernel and the entry points (`exports/core.ts`, `plugin-sdk/testing.ts`) still import from inside a
+ * module, past its front door, that take a database handle first (`importer: name`), so the statements run as the caller's
+ * owner, not as their module (decision 0019 point 8.1). The list only shrinks: one that is converted to take a context, or
+ * imported through the front door, fails the architecture test until it is taken out, and a new one is a change in review.
+ */
+export const DEEP_HANDLE_IMPORTS: readonly string[] = []
+
+/**
+ * The module files (relative to `shade/`) that take a plugin's callback, or run a statement on a plugin's own table for
+ * it, and so may scope a handle to the plugin with `pluginDb` or `pluginCallback` (`kernel/context.ts`): nowhere else
+ * does module code run as a plugin.
+ */
+export const PLUGIN_SCOPERS: readonly string[] = [
+  'business/lifecycle/server/lifecycle.ts',
+  'features/entries/server/field-checks.ts',
+  'features/entries/server/publish-many.ts',
+  'features/entries/server/publish-checks.ts',
+  'features/entries/server/save-checks.ts',
+  'features/entries/server/waiting.ts',
+  'features/media/server/manifest.ts',
+  'features/paths/server/addresses.ts',
+  'features/retention/server/manifest.ts'
+]

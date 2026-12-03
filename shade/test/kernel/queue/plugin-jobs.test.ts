@@ -52,7 +52,7 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     ran.length = 0
     failing = false
     setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
-    await test.db.delete(tables.queueOutbox)
+    await test.owner.delete(tables.queueOutbox)
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli' } as unknown as ServiceContext, 'queue')
 
@@ -77,7 +77,7 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     await enqueueJob(shopCtx(), 'invoice', { order: 'H-8', at: 'nine' }, { runAt: nine, key: 'order:H-8' })
     await enqueueJob(shopCtx(), 'invoice', { order: 'H-8', at: 'ten' }, { runAt: ten, key: 'order:H-8' })
     // One job, at the new time, with the new data.
-    expect((await test.db.select().from(tables.queueOutbox)).map(row => [row.key, row.runAt?.toISOString(), row.payload])).toEqual([['order:H-8', ten.toISOString(), { order: 'H-8', at: 'ten' }]])
+    expect((await test.owner.select().from(tables.queueOutbox)).map(row => [row.key, row.runAt?.toISOString(), row.payload])).toEqual([['order:H-8', ten.toISOString(), { order: 'H-8', at: 'ten' }]])
     expect(await runQueuedJobs(ctx(), 1, new Date(nine.getTime() + 1))).toEqual([])
     expect(await runQueuedJobs(ctx(), 1, new Date(ten.getTime() + 1))).toEqual(['plugin:shop:invoice'])
     expect(ran).toEqual([{ actor: 'plugin:shop', data: { order: 'H-8', at: 'ten' }, attempt: 1 }])
@@ -114,11 +114,11 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     await runQueuedJobs(ctx(), 1)
     await enqueueJob(asPlugin(ctx(), 'shop'), 'invoice', { order: 'F-6' }, { runAt: new Date(Date.now() + 3600_000) })
     await enqueueJob(asPlugin(ctx(), 'shop'), 'invoice', { order: 'G-7' })
-    await test.db.insert(tables.queueOutbox).values({ queue: 'plugin:shopping:sync', payload: {} })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'plugin:shopping:sync', payload: {} })
     const jobs = pluginOwnedData().find(owned => owned.key === 'jobs')!
     expect(await jobs.forget(test.db, 'shop')).toEqual({ queuedJobs: 2 })
     // The finished one stays for its retention (the health card counts it); another plugin's jobs stay.
-    expect((await test.db.select().from(tables.queueOutbox)).map(row => [row.queue, row.outcome]).sort()).toEqual([['plugin:shop:invoice', 'done'], ['plugin:shopping:sync', null]])
+    expect((await test.owner.select().from(tables.queueOutbox)).map(row => [row.queue, row.outcome]).sort()).toEqual([['plugin:shop:invoice', 'done'], ['plugin:shopping:sync', null]])
   })
 
   it('refuses core\'s own contexts, a plugin without the capability, and a job the manifest does not have', async () => {
@@ -138,9 +138,9 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
       })
       await expect(enqueueJob(asPlugin(ctx(), 'shop'), 'invoice', { order: 'R-1' })).rejects.toMatchObject({ code: 'CONFLICT' })
       expect(asked).toEqual(['queued-jobs'])
-      expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+      expect(await test.owner.select().from(tables.queueOutbox)).toEqual([])
     } finally {
-      setRoomCheck((db, limit) => assertRoom(db, limit))
+      setRoomCheck((db, limit) => assertRoom({ db }, limit))
     }
   })
 

@@ -71,7 +71,7 @@ export async function destroy(c: Ctx) {
 /** The signed-in account and the context it acts in; NOT_FOUND while accounts are off, as the other account routes. */
 async function signedIn(c: Ctx) {
   const { runtime } = c.var
-  if (!await isAccountsOn(runtime.db)) throw notFound()
+  if (!await isAccountsOn(runtime)) throw notFound()
   const session = await resolveAccountSession(await runtime.accountAuth, c.req.raw.headers)
   c.header('cache-control', 'no-store')
   return { ctx: baseContext(runtime, 'api'), account: session.account }

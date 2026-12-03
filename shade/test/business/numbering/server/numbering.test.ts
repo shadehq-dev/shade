@@ -15,7 +15,7 @@ describe('numbering (decision 0002 point 21.7)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.numberSeries)
+    await test.owner.delete(tables.numberSeries)
   })
 
   const ctx = (plugin = 'shop'): ServiceContext => forPlugin(testContext(test.db, { actor: testActor('admin', 'Admin') }), plugin)
@@ -62,6 +62,6 @@ describe('numbering (decision 0002 point 21.7)', () => {
     await expect(nextNumber(ctx(), 'invoices')).rejects.toThrow(/transaction/)
     await expect(inTransaction({ ...ctx() }, tx => nextNumber(tx, 'invoices'))).rejects.toThrow(/context SHADE gave/)
     await expect(take('Invoices!')).rejects.toThrow(/small letters/)
-    expect(await test.db.select().from(tables.numberSeries)).toEqual([])
+    expect(await test.owner.select().from(tables.numberSeries)).toEqual([])
   })
 })

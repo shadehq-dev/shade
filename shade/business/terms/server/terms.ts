@@ -7,6 +7,7 @@ import { registerPersonalData } from '../../../features/privacy/server/index.ts'
 import { registerRetention } from '../../../features/retention/server/index.ts'
 import { WITHDRAWAL_KINDS, type WithdrawalKind } from '../shared/terms.ts'
 import { termsAcceptances } from './terms.sql.ts'
+import { db, own } from './data.ts'
 
 /*
  * Terms acceptance (decision 0002 point 21.11): a plugin records that a person accepted one of its texts, in the
@@ -58,7 +59,7 @@ export async function acceptTerms(ctx: ServiceContext, input: AcceptTermsInput):
   }
   const at = input.at ?? new Date()
   const version = termsVersion(text)
-  const [row] = await ctx.db.insert(termsAcceptances).values({
+  const [row] = await db(ctx).insert(termsAcceptances).values({
     owner, terms: input.terms, version, text, contactId, subjectType: input.subject.type, subjectId: input.subject.id, withdrawal: input.withdrawal, acceptedAt: at
   }).returning({ id: termsAcceptances.id })
   return { id: row!.id, version, acceptedAt: toIso(at) }
@@ -73,7 +74,7 @@ registerRetention({
   help: 'retention.kinds.termsAcceptancesHelp',
   defaultDays: TERMS_DAYS,
   minDays: 2 * 365,
-  purge: async (db, before) => (await db.delete(termsAcceptances).where(lt(termsAcceptances.acceptedAt, before)).returning({ id: termsAcceptances.id })).length
+  purge: own(async (db, before) => (await db.delete(termsAcceptances).where(lt(termsAcceptances.acceptedAt, before)).returning({ id: termsAcceptances.id })).length)
 })
 
 // A person's acceptances prove a contract or a consent: in their data, kept on erasure, gone with retention's period.
@@ -82,7 +83,7 @@ registerPersonalData({
   label: 'privacy.kinds.termsAcceptances',
   keepReason: 'privacy.kinds.termsAcceptancesKept',
   find: async (ctx, _email, _accountIds, contactIds) => contactIds.length
-    ? (await ctx.db.select({ terms: termsAcceptances.terms, version: termsAcceptances.version, text: termsAcceptances.text, for: termsAcceptances.subjectType, acceptedAt: termsAcceptances.acceptedAt, by: termsAcceptances.owner })
+    ? (await db(ctx).select({ terms: termsAcceptances.terms, version: termsAcceptances.version, text: termsAcceptances.text, for: termsAcceptances.subjectType, acceptedAt: termsAcceptances.acceptedAt, by: termsAcceptances.owner })
         .from(termsAcceptances).where(inArray(termsAcceptances.contactId, [...contactIds])).orderBy(termsAcceptances.acceptedAt))
         .map(row => ({ ...row, acceptedAt: toIso(row.acceptedAt) }))
     : []

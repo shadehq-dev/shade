@@ -9,6 +9,9 @@ What [Plugins](https://docs.shadehq.dev/guide/plugins/managing) in the docs is m
 
 ### Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the plugins module’s actions
+  `plugins.read` and `plugins.manage` (both also the system’s) (`defineModulePermissions`), gathered in
+  `shade/exports/permissions.ts`.
 How to write a plugin (manifest, routes, settings, guards, migrations) is in
 [Plugins](https://docs.shadehq.dev/developers/plugins); the architecture is in
 [Architecture](https://docs.shadehq.dev/developers/architecture). Map of the switching side:
@@ -38,7 +41,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 - **Kernel:** `shade/kernel/plugins/define.ts` (the manifest type, `definePlugin`), `loader.ts`
   (`validatePlugin`, and `pluginProblems`, its list without throwing, for the console's `plugin check`; `loadPlugins`, `activeMcpTools`, `matchPluginRoute`), `shade/kernel/schedules/scheduler.ts`
   (`Scheduler`, which runs the schedules on the worker container role), `switch.ts`
-  (`setPluginSwitch`, `isPluginOn`, `pluginOf`, `isAvailable`), `compat.ts` (`satisfiesVersion`, `isVersionRange`:
+  (`setPluginSwitch`, `isPluginOn`, `setCollectionOwners`, `pluginOf`, `isAvailable`), `compat.ts` (`satisfiesVersion`, `isVersionRange`:
   the SHADE versions a plugin works with, its manifest's `shade`, decision 0011; `isRangeWithinMajor`: the ranges
   `requires` takes, an exact version, `^` or `~`, decision 0012) and `shade/kernel/version.ts`
   (`SHADE_VERSION`). A plugin's session route may declare `personal: true` (decision 0002 point 8): a signed-in
@@ -90,7 +93,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   feature registers (`server/capability-definitions.ts` for those without a provider of their own), the schemas and
   the consent's view model in `shared/capabilities.ts`, the states, the optional switch and the refusals in
   `server/capabilities.ts` (`capabilityStates`, `setOptionalCapability`, `assertCapability`, `needCapability`,
-  `hasCapability`; table `plugin_capabilities`), a sandbox package's in `server/sandbox-capabilities.ts`. Written by
+  `hasCapability`; table `plugin_capabilities`; a plugin's run state, the declaration, its rows and an admin's outbound limit, read in one statement and kept for the request or job step, forgotten by the plugin manager's writes through `forgetCapabilityStates`; decision 0019 point 8.3), a sandbox package's in `server/sandbox-capabilities.ts`. Written by
   `shade-plugin build`, shown and consented to on install (`accepted`), checked again at start. A package built
   before the declaration, with signed `abilities` instead, is refused.
   In the API: `plugin-packages.ts` (unpack, import, refuse a package whose code needs more than it declares), `plugin-modules.ts` (the shared modules, a `module.registerHooks` resolve hook),
@@ -145,8 +148,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `apps/api/src/http/errors.ts`), never for the accounts' alert, and the `plugin-refusals` rule alerts at 10 within an
   hour (see [Errors and alerts](../errors/README.md)). `uses` is signed in the package beside its
   capabilities (`packageUses`); the consent words each grant with `pluginUseText` (with words of their own for
-  `collections.website-pages.publish` and `collections.website-pages.delete`, under `uses.pages`) and `PLUGIN_GRANTABLE_CORE_ACTIONS`
-  (`shared/packages.ts`), its texts under `plugins.packages.consent.uses`. Each capability is worded under
+  `collections.website-pages.publish` and `collections.website-pages.delete`, under `uses.pages`) and `pluginGrantableCoreActions`
+  (`shared/packages.ts`, read from the registry), its texts under `plugins.packages.consent.uses`. Each capability is worded under
   `plugins.capabilities.describe`. The SDK's content services are exported
   by `shade/plugin-sdk/server.ts` (entries from `features/entries/server`, media from media's front door).
 - **Updates (batch UP2, decision 0004 point 6):** `server/package-versions.ts`. A signed server package whose `shade`
@@ -905,7 +908,7 @@ Facts the guide used to give, kept here for developers.
 
 ## Calls out: the limit per plugin and host (decision 0011 point 13, batch C5)
 - `kernel/outbound-limit.ts` counts every call a plugin makes through `guardedFetch` (`pluginFetch`, the sandbox's `/egress`) per plugin and host, 120 a minute, on the instance's counters; over it the call is refused at once (`OutboundFailure` reason `throttled` with `retryAt`; a 429 with `Retry-After` for an untrusted plugin), before the breaker and never counted in `plugin_refusals`.
-- `outbound-limits.ts`: `outboundLimitOf` (the lowest of the default, the plugin's `network.callsPerMinute` and an admin's row in `plugin_outbound_limits`), `listOutboundCalls` (`plugins.read`) and `setOutboundLimit` (`plugins.manage`, audited `plugins.outbound-limit`, never above the default). The Plugins page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `pluginManager.outbound`; `GET`/`PUT /api/plugins/outbound`).
+- `outbound-limits.ts`: `outboundLimitOf` and `outboundLimitIn` (the latter from the request's kept run state, which `pluginFetch` uses; the lowest of the default, the plugin's `network.callsPerMinute` and an admin's row in `plugin_outbound_limits`), `listOutboundCalls` (`plugins.read`) and `setOutboundLimit` (`plugins.manage`, audited `plugins.outbound-limit`, never above the default). The Plugins page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `pluginManager.outbound`; `GET`/`PUT /api/plugins/outbound`).
 - `network.ts`: `providerUrl(ctx, name)` and the operator's providers (`SHADE_PROVIDER_URLS`, `ctx.providerUrls`, by `<plugin>.<provider>`; decision 0013 point 3): the origin the environment gives one of a plugin's own providers may be called by that plugin alone, over http and inside the network too (`networkVerdict`'s `providers`), never from a setting. Tests: `test/features/plugin-manager/server/network.test.ts`.
 
 ## The first-run step from a plugin catalogue (decision 0011 point 10, batch RL1)
@@ -913,7 +916,7 @@ Facts the guide used to give, kept here for developers.
 - `server/catalogue.ts`: `readPluginCatalogue` reads the folder, with no outside call (null when unset, missing or without a package; an error naming the file when the operator built it wrong) and gives each package the path a manual upload of it takes (`CataloguePackage.path`: `sandbox` for a sandbox package; `package` for a server package a trusted key signed, or none signed while approvals are off, whose check then refuses it as the upload's does; `approval` while approvals are on). `pluginSetupCatalogue` (`plugins.manage`) gives it while the step is to come: no row in `plugin_setup` (`server/catalogue.sql.ts`) and no package or untrusted plugin installed. `cataloguePackageFile` gives one file as it is, only by a name the folder lists. `finishPluginSetup` writes the row once, audited `plugins.setup`, skipped or gone through.
 - API (`apps/api/src/http/controllers/plugin-setup.ts`, browser sessions only): `GET /api/plugins/setup`, `GET /api/plugins/setup/packages/:name`, `POST /api/plugins/setup/finish`; `setup` is a reserved plugin name.
 - Admin: the dashboard leads an admin to `/setup` (`admin/pages/setup.vue`) while the step is to come. Purposes preselect packages (`preselectedPlugins`), the admin may change them, and each chosen package goes in `installOrder` (after the chosen ones it requires) through the upload's own routes and `PluginInstallModal`; one no trusted key signed goes to approval while approvals are on. Closing the install screen leaves that package out; the results list says what happened to each. Texts under `pluginManager.setup`.
-- The workspace builds a catalogue from the official plugins' signed packages with its `scripts/plugin-catalogue.mjs`.
+- The workspace's release job (`scripts/plugin-catalogue`) builds the official plugins with `shade-plugin build --release` (a call past `pluginFetch` is an error there), signs the packages, flavours and sample content with a release key it asks for at run time, writes the signed index and revocation list and copies the signed files into a checkout of the catalogue repository for the maintainer to push. `--dry-run` signs with a throwaway test key, for tests and CI.
 - Tests: `test/features/plugin-manager/server/catalogue.test.ts`, `test/features/plugin-manager/shared/catalogue.test.ts`; e2e `plugin-setup.spec.ts`.
 
 ## Details from decision 0011
@@ -926,9 +929,10 @@ What decision 0011 (trusted and untrusted plugins) said about the code before it
   `errors.nl.json`, its admin texts, the name of its email source) and its declaration, all covered by the signature.
   The reasons a package is left out at start: `invalid`, `signature`, `approval` (an approval that no longer holds),
   `shade`, `modules`, `capabilities`, `requires`.
-- **Reserved names**: `RESERVED_NAMES` in `shade/kernel/plugins/loader.ts`: core's action namespaces, parts, built-in
-  collections and URL prefixes, among them the areas under `/api/plugins` (`catalog`, `packages`, `uploads`,
-  `capabilities`, `trust`, `approvals`, `processes`, `health`, `setup`). `analytics` left it when analytics became a plugin.
+- **Reserved names**: `reservedNames()` in `shade/kernel/plugins/loader.ts`: every module's name and part, every
+  declared action namespace (the kernel's and the modules'), and `RESERVED_WORDS`: `collections` (the collections'
+  namespace), URL prefixes and core tables' first words, among them the areas under `/api/plugins` (`catalog`,
+  `packages`, `untrusted`, `capabilities`, `trust`, `approvals`, `processes`, `health`, `setup`). `analytics` left it when analytics became a plugin.
 - **Core's fixture plugins** (`shade/test/testing/fixtures/plugins`): `content-probe`, `dev-probe`, `entry-probe`,
   `lead-probe`, `loader-test`, `package-probe`, `process-probe`, `slot-probe`, `task-probe`, `test-consent`,
   `user-probe`. `scripts/plugin-names.mjs` is an ESLint rule for code and a check of every other file, with the official
@@ -971,7 +975,7 @@ What decision 0011 (trusted and untrusted plugins) said about the code before it
 - **Optional capabilities**: switched with `plugin_capabilities`, audited `plugins.capability`; what one gives while it
   is off is refused by `requireCapability` (trusted plugins' providers) and `needCapability` (the bridge).
 - **The plugin actor**: `{ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:<name>', plugin: name }` from
-  `pluginActor(name)` (`shade/kernel/actor.ts`); `ROLE_PERMISSIONS.plugin` is empty and `setPluginGrants` gives it its
+  `pluginActor(name)` (`shade/kernel/actor.ts`); the `plugin` role holds nothing by default (`ROLE_PERMISSIONS`) and `setPluginGrants` gives it its
   `uses`. Public and account routes get it from the dispatcher (`apps/api/src/http/controllers/plugins.ts`). Which
   plugin a context is for is a module-level `WeakMap` that `forPlugin` and `asPlugin` (`shade/kernel/context.ts`) fill
   and `pluginOfContext` reads along the prototypes. Core reads settings with `readPluginSettings`, which is not in the

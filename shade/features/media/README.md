@@ -7,6 +7,9 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the media module’s actions `media.*` with
+  their default grants, the system’s `media.read` and the step `media.edit` (`defineModulePermissions`), gathered in
+  `shade/exports/permissions.ts`.
 - **The plugins' cache** (`../cache/README.md`): an upload, update, replace, crop, trash or restore clears its `media` tag
   after it committed.
 - **Feature folder** `shade/features/media/`:
@@ -172,7 +175,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 
 Facts the guide used to give, kept here for developers.
 
-- Permissions: the `ai` limit (alt text only) is the step `media.edit` (class `never-ai`, `CORE_STEPS`), asked with `can()` in
+- Permissions: the `ai` limit (alt text only) is the step `media.edit` (class `never-ai`, declared in `shared/permissions.ts`), asked with `can()` in
   `updateMedia`, `replaceMedia` and `cropMedia`; `updateMedia` refuses with FORBIDDEN rather than
   ignoring a focal point or name, and with CONFLICT `media.errors.liveAltText` on an image published content uses
   (checked with the item locked, so a publish under way is waited for); `media.upload` and `media.delete` are class `never-ai`, so the AI's

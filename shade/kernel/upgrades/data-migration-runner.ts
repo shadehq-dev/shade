@@ -1,11 +1,12 @@
 import { and, asc, eq, gt, gte, inArray, like, lt, or } from 'drizzle-orm'
 import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import { kernelData } from '../data/module-data.ts'
 import type { DbOrTx } from '../db/index.ts'
 import { QueueHandBack } from '../queue/consumer.ts'
 import { isPluginOn } from '../plugins/switch.ts'
 import { registerPluginOwnedData } from '../plugins/owned-data.ts'
 import { announceJobs, defineQueue, enqueue } from '../queue/queue.ts'
-import { batchVersion, dataMigrationId, registeredDataMigration, registeredDataMigrations, type DataMigrationBatch, type DataMigrationRecord } from './data-migrations.ts'
+import { batchVersion, dataMigrationId, type DataMigrationState, registeredDataMigration, registeredDataMigrations, type DataMigrationBatch, type DataMigrationRecord } from './data-migrations.ts'
 import { dataMigrationsTable } from './data-migrations.sql.ts'
 
 /*
@@ -48,7 +49,7 @@ export const dataMigrationKey = (id: string) => `task:${id}`
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
 
 /** The states in which a task's batches run. */
-const RUNNING: readonly string[] = ['pending', 'running']
+const RUNNING: readonly DataMigrationState[] = ['pending', 'running']
 
 /** A batch's answer, checked: a task is the plugin's code, so a wrong answer fails the batch with what is wrong. */
 function checkBatch(id: string, batch: unknown): DataMigrationBatch {
@@ -86,9 +87,9 @@ export async function runDataMigrationBatch(ctx: ServiceContext, job: DataMigrat
   const runCtx = entry.plugin ? asPlugin(ctx, entry.plugin) : ctx
   try {
     await inTransaction(runCtx, async (tx) => {
-      const [row] = await tx.db.select().from(dataMigrationsTable).where(eq(dataMigrationsTable.id, job.id)).for('update', { skipLocked: true })
+      const [row] = await kernelData.db(tx).select().from(dataMigrationsTable).where(eq(dataMigrationsTable.id, job.id)).for('update', { skipLocked: true })
       if (!row) {
-        const [locked] = await tx.db.select({ id: dataMigrationsTable.id }).from(dataMigrationsTable).where(eq(dataMigrationsTable.id, job.id))
+        const [locked] = await kernelData.db(tx).select({ id: dataMigrationsTable.id }).from(dataMigrationsTable).where(eq(dataMigrationsTable.id, job.id))
         if (locked) throw handBack(`The task ${job.id} runs a batch elsewhere; tried again later`)
         return
       }
@@ -97,7 +98,7 @@ export async function runDataMigrationBatch(ctx: ServiceContext, job: DataMigrat
       // Stopped meanwhile: rolled back, whatever the batch did, and its job goes back to the queue.
       signal.throwIfAborted()
       const now = new Date()
-      await tx.db.update(dataMigrationsTable).set({
+      await kernelData.db(tx).update(dataMigrationsTable).set({
         state: batch.done ? 'done' : 'running',
         cursor: batch.done ? null : batch.cursor,
         batches: row.batches + 1,
@@ -118,7 +119,7 @@ export async function runDataMigrationBatch(ctx: ServiceContext, job: DataMigrat
   } catch (error) {
     // A stop or the try's time limit is the queue's to count, and a batch left to another container no failure of the task.
     if (!(error instanceof QueueHandBack) && !signal.aborted) {
-      await ctx.db.update(dataMigrationsTable).set({ attempts: attempt, lastError: errorText(error), updatedAt: new Date() })
+      await kernelData.db(ctx).update(dataMigrationsTable).set({ attempts: attempt, lastError: errorText(error), updatedAt: new Date() })
         .where(and(eq(dataMigrationsTable.id, job.id), eq(dataMigrationsTable.version, job.version), eq(dataMigrationsTable.batches, job.batches), inArray(dataMigrationsTable.state, RUNNING)))
     }
     throw error
@@ -144,11 +145,12 @@ export const dataMigrationQueue = defineQueue<DataMigrationJob>({
   backoffMs: 30_000,
   timeoutMs: 55_000,
   handle: (ctx, job, { signal, attempt }) => runDataMigrationBatch(ctx, job, signal, attempt),
-  giveUp: (ctx, job, error) => failDataMigration(ctx.db, job, error)
+  giveUp: (ctx, job, error) => failDataMigration(kernelData.db(ctx), job, error)
 })
 
 /** Queues a task's batch `batches` in `tx`, under its key. */
 export async function queueBatch(tx: DbOrTx, job: DataMigrationJob): Promise<void> {
+  tx = kernelData.db({ db: tx })
   await enqueue(tx, dataMigrationQueue, job, { key: dataMigrationKey(job.id) })
 }
 
@@ -162,7 +164,7 @@ export async function queueDataMigrations(ctx: ServiceContext): Promise<string[]
   for (const [id, { task }] of registeredDataMigrations()) {
     const now = new Date()
     const started = await inTransaction(ctx, async (tx) => {
-      const [row] = await tx.db.insert(dataMigrationsTable).values({ id, version: task.version, state: 'pending', updatedAt: now })
+      const [row] = await kernelData.db(tx).insert(dataMigrationsTable).values({ id, version: task.version, state: 'pending', updatedAt: now })
         .onConflictDoUpdate({
           target: dataMigrationsTable.id,
           set: { version: task.version, state: 'pending', cursor: null, batches: 0, processed: 0, total: null, attempts: 0, lastError: null, startedAt: null, finishedAt: null, updatedAt: now },
@@ -184,17 +186,23 @@ export type DataMigrationRow = typeof dataMigrationsTable.$inferSelect
 
 /** Every task the instance has run or will run, by id. */
 export async function dataMigrationRows(db: DbOrTx): Promise<DataMigrationRow[]> {
+  db = kernelData.db({ db })
   return db.select().from(dataMigrationsTable).orderBy(asc(dataMigrationsTable.id))
 }
 
 /** A task's row, locked until the transaction `tx` ends (a batch running now ends first); undefined when there is none. */
 export async function lockDataMigration(tx: DbOrTx, id: string): Promise<DataMigrationRow | undefined> {
+  tx = kernelData.db({ db: tx })
   const [row] = await tx.select().from(dataMigrationsTable).where(eq(dataMigrationsTable.id, id)).for('update')
   return row
 }
 
+/** What an admin's Pause, Resume or Retry may change of a task's row: its state, its failed tries, their error and when it finished. */
+export type DataMigrationChange = Partial<Pick<DataMigrationRow, 'state' | 'attempts' | 'lastError' | 'finishedAt'>>
+
 /** Changes a task's row (with `updatedAt` now); the row as it is then. */
-export async function updateDataMigration(tx: DbOrTx, id: string, change: Partial<DataMigrationRow>): Promise<DataMigrationRow> {
+export async function updateDataMigration(tx: DbOrTx, id: string, change: DataMigrationChange): Promise<DataMigrationRow> {
+  tx = kernelData.db({ db: tx })
   const [row] = await tx.update(dataMigrationsTable).set({ ...change, updatedAt: new Date() }).where(eq(dataMigrationsTable.id, id)).returning()
   return row!
 }
@@ -204,6 +212,7 @@ export async function updateDataMigration(tx: DbOrTx, id: string, change: Partia
  * starts; `upgradePlan`): infrastructure, with no actor, permission check or audit entry, like the migrations' own reads.
  */
 export async function dataMigrationRecords(db: DbOrTx): Promise<DataMigrationRecord[]> {
+  db = kernelData.db({ db })
   return db.select({ id: dataMigrationsTable.id, version: dataMigrationsTable.version, state: dataMigrationsTable.state }).from(dataMigrationsTable).orderBy(asc(dataMigrationsTable.id))
 }
 
@@ -213,6 +222,7 @@ export async function dataMigrationRecords(db: DbOrTx): Promise<DataMigrationRec
  * `dataMigrationRecords`.
  */
 export async function pluginDataMigrationsRunSince(db: DbOrTx, plugin: string, since: Date): Promise<string[]> {
+  db = kernelData.db({ db })
   const rows = await db.select({ id: dataMigrationsTable.id }).from(dataMigrationsTable)
     .where(and(like(dataMigrationsTable.id, `${plugin}:%`), gte(dataMigrationsTable.updatedAt, since), or(gt(dataMigrationsTable.batches, 0), inArray(dataMigrationsTable.state, ['done', 'failed']))))
     .orderBy(asc(dataMigrationsTable.id))
@@ -223,7 +233,7 @@ export async function pluginDataMigrationsRunSince(db: DbOrTx, plugin: string, s
 // skipped, as their tasks are no longer registered.
 registerPluginOwnedData({
   key: 'data-migrations',
-  forget: async (tx, plugin) => ({
+  forget: kernelData.own(async (tx, plugin) => ({
     dataMigrations: (await tx.delete(dataMigrationsTable).where(like(dataMigrationsTable.id, `${dataMigrationId(plugin, '')}%`)).returning({ id: dataMigrationsTable.id })).length
-  })
+  }))
 })

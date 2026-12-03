@@ -122,8 +122,12 @@ export function pgRestoreArgs(database: string): string[] {
   return ['--no-owner', '--no-privileges', '--no-password', '--exit-on-error', '--dbname', database]
 }
 
-/** The engine's settings from the configuration: the dump, the media tar and where they go. */
-export function backupOptionsFor(config: Config): Omit<BackupOptions, 'db' | 'signal'> | null {
+/**
+ * The engine's settings from the configuration: the dump, the media tar and where they go. `pg_dump` reads the
+ * database at `databaseUrl`: the backup role's on the worker (decision 0007 point 9), the owner's for the backup before
+ * migrations; never the running role's, which row-level security limits.
+ */
+export function backupOptionsFor(config: Config, databaseUrl: string): Omit<BackupOptions, 'db' | 'reader' | 'signal'> | null {
   const backups = config.backups
   if (!backups) return null
   const target = createS3Objects({
@@ -146,7 +150,7 @@ export function backupOptionsFor(config: Config): Omit<BackupOptions, 'db' | 'si
     dump: (snapshot) => {
       // The id comes from Postgres, and is checked all the same: it goes on a command line.
       if (!/^[0-9A-F-]+$/.test(snapshot)) throw new Error('Postgres gave a snapshot id that is not one')
-      return streamOf(backups.pgDump, pgDumpArgs(snapshot), pgEnvironment(config.DATABASE_URL))
+      return streamOf(backups.pgDump, pgDumpArgs(snapshot), pgEnvironment(databaseUrl))
     },
     ...(local ? { media: () => streamOf('tar', ['-c', '-C', config.STORAGE_LOCAL_ROOT, '.'], { PATH: process.env.PATH ?? '' }) } : {}),
     migrations: tx => appliedMigrations(tx, config.MIGRATIONS_DIR)
@@ -155,7 +159,8 @@ export function backupOptionsFor(config: Config): Omit<BackupOptions, 'db' | 'si
 
 /** Where the backups are: the target and the key, as the restore command, the rehearsal and the migrations' backup read them. */
 export function restoreSourceFor(config: Config): RestoreSource | null {
-  const options = backupOptionsFor(config)
+  // Only where the backups are: nothing is dumped.
+  const options = backupOptionsFor(config, '')
   return options ? { target: options.target, key: options.key } : null
 }
 
@@ -183,9 +188,14 @@ export function rehearsalOptionsFor(config: Config): Omit<RehearsalOptions, 'db'
   }
 }
 
-/** The backups' schedules for this worker (`backups.run`, `backups.check` and, with a scratch database, `backups.rehearse`), none without `SHADE_BACKUP_URL`. */
-export function backupSchedulesFor(config: Config, db: Database, siteTimeZone: () => Promise<string>): BackgroundSchedule[] {
-  const backup = backupOptionsFor(config)
+/**
+ * The backups' schedules for this worker (`backups.run`, `backups.check` and, with a scratch database, `backups.rehearse`),
+ * none without `SHADE_BACKUP_URL`. `db` is the running role's, for their records; `reader` the backup role's
+ * (DATABASE_BACKUP_URL), for the snapshot `pg_dump` joins, opened only where backups are set up.
+ */
+export function backupSchedulesFor(config: Config, db: Database, reader: () => Database, siteTimeZone: () => Promise<string>): BackgroundSchedule[] {
+  const options = backupOptionsFor(config, config.DATABASE_BACKUP_URL)
+  const backup = options && { ...options, reader: reader() }
   const backups = config.backups
   if (!backup || !backups) return []
   const rehearsal = rehearsalOptionsFor(config)
@@ -208,7 +218,7 @@ export function backupSchedulesFor(config: Config, db: Database, siteTimeZone: (
  * instance), or plugins none of whose migrations ran yet (new installs), have nothing to back up. It keeps no record in
  * `backup_runs`: that table may be one of the migrations about to run.
  */
-export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceContext, options = backupOptionsFor(config)): UpgradeBackup {
+export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceContext, options = backupOptionsFor(config, config.DATABASE_OWNER_URL)): UpgradeBackup {
   let taken: string | null = null
   return {
     taken: () => taken,
@@ -233,7 +243,7 @@ export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceConte
         ? `taking a backup before applying ${count} migration${count === 1 ? '' : 's'} (the database holds up to ${last.tag})`
         : `taking a backup before applying ${count} plugin migration${count === 1 ? '' : 's'} (${plugins.join(', ')})`)
       try {
-        const manifest = await runBackup(ctx, { ...options, db, reason: 'migration', note: pending.core.length ? `from-${last.tag.split('_')[0]}` : 'plugins', record: false })
+        const manifest = await runBackup(ctx, { ...options, db, reader: db, reason: 'migration', note: pending.core.length ? `from-${last.tag.split('_')[0]}` : 'plugins', record: false })
         taken = manifest.id
       } catch (cause) {
         throw new Error(`The backup before the migrations failed, so they were not applied: ${cause instanceof Error ? cause.message : 'unknown error'}. Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false to migrate without one.`, { cause })

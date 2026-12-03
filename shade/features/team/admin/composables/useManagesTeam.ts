@@ -1,4 +1,4 @@
-import { roleView } from '../../../../kernel/permissions.ts'
+import { roleView } from '../../shared/roles.ts'
 
 /**
  * Whether the signed-in editor's role manages others (plugin roles: a plugin role whose `team.roles.give` names roles,

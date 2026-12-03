@@ -14,6 +14,9 @@ import { retentionPeriods } from './retention.sql.ts'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention.ts'
 import { purgeIdempotencyKeys } from '../../../kernel/protection/protection.ts'
 import { log } from '../../../kernel/log.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { inTransaction } from '../../../kernel/context.ts'
 
 /*
  * Retention (decision 0017). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
@@ -114,16 +117,16 @@ function daysOf(target: RetentionTarget, stored: Record<string, number>): number
  * The period of one kind in days (its default when none is stored), for a part that shows when its data goes (the trash).
  * No permission check: the period is no secret, and the caller checked its own. Throws for a kind not registered.
  */
-export async function retentionDays(db: DbOrTx, key: string): Promise<number> {
+export async function retentionDays(ctx: DataContext, key: string): Promise<number> {
   const target = targets.get(key)
   if (!target) throw new Error(`No retention for "${key}"`)
-  return daysOf(target, await storedDays(db))
+  return daysOf(target, await storedDays(db(ctx)))
 }
 
 /** The periods per kind of data. Permission `settings.read`. */
 export async function getRetention(ctx: ServiceContext): Promise<RetentionOverview> {
   assertCan(ctx.actor, 'settings.read')
-  const stored = await storedDays(ctx.db)
+  const stored = await storedDays(db(ctx))
   return {
     kinds: retentionTargets().map(target => ({
       key: target.key,
@@ -154,7 +157,8 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
   }
   if (issues.length) throw validation(INVALID_INPUT, 'Invalid input', issues)
 
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // Read under the lock: a period changed at the same moment is kept (the concurrency pass).
     const changedIn = (stored: Record<string, number>) => Object.entries(days).filter(([key, value]) => daysOf(targets.get(key)!, stored) !== value)
     await advisoryLock(tx, 'retention-periods')
@@ -166,7 +170,7 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
       await tx.insert(retentionPeriods).values({ kind, days: value, updatedBy })
         .onConflictDoUpdate({ target: retentionPeriods.kind, set: { days: value, updatedBy, updatedAt: new Date() } })
     }
-    await recordAudit(tx, ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'settings.update',
       targetType: SETTINGS_TARGET,
       targetId: SETTINGS_TARGET,
@@ -185,18 +189,19 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
  */
 export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promise<Record<string, number>> {
   assertCan(ctx.actor, 'settings.update')
-  const stored = await storedDays(ctx.db)
+  const stored = await storedDays(db(ctx))
   const deleted: Record<string, number> = {}
   for (const target of retentionTargets()) {
     const { purge } = target
     if (!purge) continue
     const days = daysOf(target, stored)
     try {
-      await ctx.db.transaction(async (tx) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         const count = await purge(tx, new Date(now.getTime() - days * DAY_MS), now)
         if (!count) return
         deleted[target.key] = count
-        await recordAudit(tx, ctx, {
+        await recordAudit(inTx, ctx, {
           action: 'retention.purge',
           targetType: 'retention',
           targetId: target.key,
@@ -213,11 +218,12 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
     if (!target) continue
     const days = daysOf(target, stored)
     try {
-      await ctx.db.transaction(async (tx) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         const count = await purge.purge(tx, plugin, new Date(now.getTime() - days * DAY_MS))
         if (!count) return
         deleted[key] = (deleted[key] ?? 0) + count
-        await recordAudit(tx, ctx, {
+        await recordAudit(inTx, ctx, {
           action: 'retention.purge',
           targetType: 'retention',
           targetId: key,
@@ -243,13 +249,14 @@ const PREVIEW = Symbol('retention preview')
  */
 export async function previewPurge(ctx: ServiceContext, now = new Date()): Promise<Record<string, number>> {
   assertCan(ctx.actor, 'settings.update')
-  const stored = await storedDays(ctx.db)
+  const stored = await storedDays(db(ctx))
   const due: Record<string, number> = {}
   for (const target of retentionTargets()) {
     const { purge } = target
     if (!purge) continue
     try {
-      await ctx.db.transaction(async (tx) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         const count = await purge(tx, new Date(now.getTime() - daysOf(target, stored) * DAY_MS), now)
         if (count) due[target.key] = count
         throw PREVIEW
@@ -262,7 +269,8 @@ export async function previewPurge(ctx: ServiceContext, now = new Date()): Promi
     const target = targets.get(key)
     if (!target) continue
     try {
-      await ctx.db.transaction(async (tx) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         const count = await purge.purge(tx, plugin, new Date(now.getTime() - daysOf(target, stored) * DAY_MS))
         if (count) due[key] = (due[key] ?? 0) + count
         throw PREVIEW
@@ -292,7 +300,7 @@ registerRetention({
   label: 'retention.kinds.auditLog',
   defaultDays: 730,
   minDays: 180,
-  purge: purgeAuditLog
+  purge: own((db, before) => purgeAuditLog({ db }, before))
 })
 
 // Stored checkout answers (request protection's idempotency keys): only useful for minutes, kept for a day. Rate-limit
@@ -304,7 +312,7 @@ registerRetention({
   defaultDays: 1,
   minDays: 1,
   fixed: true,
-  purge: purgeIdempotencyKeys
+  purge: own(purgeIdempotencyKeys)
 })
 
 // The worker runs it with core's other schedules (`coreSchedules`).

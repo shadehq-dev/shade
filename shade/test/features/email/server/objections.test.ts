@@ -70,18 +70,18 @@ describe('erased people\'s objections to list mail', () => {
   async function leave(address: string) {
     await signUp(address)
     await confirmLast()
-    const [row] = await test.db.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), address))
+    const [row] = await test.owner.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), address))
     await unsubscribeBulk(news(), { token: row!.unsubscribeToken })
   }
-  const objections = () => test.db.select().from(tables.emailObjections)
+  const objections = () => test.owner.select().from(tables.emailObjections)
 
   it('keeps only a keyed hash when a person who unsubscribed is erased, and refuses to import them again', async () => {
     await leave('ann@example.org')
     const erased = await erasePersonalData(base(), { email: 'ann@example.org' })
     expect(erased.kept['mailing-lists']).toBe(1)
     // The subscriptions went first, so the contact went too (decision 0002 point 21.1).
-    expect(await contactIdOf(test.db, 'ann@example.org')).toBeNull()
-    expect(await test.db.select(withAddress).from(subs)).toEqual([])
+    expect(await contactIdOf(test, 'ann@example.org')).toBeNull()
+    expect(await test.owner.select(withAddress).from(subs)).toEqual([])
 
     // One row, a 64-character hash and a time: no address, list or plugin, in any form.
     const rows = await objections()
@@ -89,7 +89,7 @@ describe('erased people\'s objections to list mail', () => {
     expect(rows[0]!.addressHash).toMatch(/^[0-9a-f]{64}$/)
     expect(JSON.stringify(rows)).not.toMatch(/ann|example|launch|news/i)
     // The key is sealed in core's state, never stored in the clear.
-    const [state] = await test.db.select().from(tables.providerSettings).where(eq(tables.providerSettings.name, OBJECTIONS_ROW))
+    const [state] = await test.owner.select().from(tables.providerSettings).where(eq(tables.providerSettings.name, OBJECTIONS_ROW))
     expect(state!.secrets.hashKey).toMatch(/^v2\./)
 
     expect(await importing(['Ann@Example.org', 'bob@example.org'])).toEqual({ imported: 1, already: 0, left: 0, blocked: 0, objected: 1 })
@@ -106,8 +106,8 @@ describe('erased people\'s objections to list mail', () => {
   it('refuses a send even if a confirmed row came back for an objected address', async () => {
     await leave('ann@example.org')
     await erasePersonalData(base(), { email: 'ann@example.org' })
-    const [ann] = (await findOrAddContacts(test.db, ['ann@example.org'])).values()
-    await test.db.insert(subs).values({ plugin: 'news', list: 'launch', contactId: ann!, status: 'confirmed', consentText: CONSENT, confirmedAt: new Date(), unsubscribeToken: 'x'.repeat(43) })
+    const [ann] = (await findOrAddContacts(test, ['ann@example.org'])).values()
+    await test.owner.insert(subs).values({ plugin: 'news', list: 'launch', contactId: ann!, status: 'confirmed', consentText: CONSENT, confirmedAt: new Date(), unsubscribeToken: 'x'.repeat(43) })
     expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'suppressed' })
     expect(sent.filter(message => message.to.includes('ann@example.org') && message.text.includes('We are live'))).toEqual([])
   })
@@ -125,12 +125,12 @@ describe('erased people\'s objections to list mail', () => {
   it('keeps a complaint as an objection, but not a person who never left, nor a bounce', async () => {
     await signUp('cleo@example.org')
     await confirmLast()
-    await recordSuppression(test.db, { kind: 'complaint', address: 'cleo@example.org', source: 'brevo' })
+    await recordSuppression(test.owner, { kind: 'complaint', address: 'cleo@example.org', source: 'brevo' })
     await signUp('dirk@example.org')
     await confirmLast()
     await signUp('eva@example.org')
     await confirmLast()
-    await recordSuppression(test.db, { kind: 'hard', address: 'eva@example.org', source: 'smtp' })
+    await recordSuppression(test.owner, { kind: 'hard', address: 'eva@example.org', source: 'smtp' })
     for (const email of ['cleo@example.org', 'dirk@example.org', 'eva@example.org']) await erasePersonalData(base(), { email })
     expect([...await objectedAmong(base(), ['cleo@example.org', 'dirk@example.org', 'eva@example.org'])]).toEqual(['cleo@example.org'])
     expect(await objections()).toHaveLength(1)
@@ -138,18 +138,18 @@ describe('erased people\'s objections to list mail', () => {
 
   it('imports people who agreed elsewhere as confirmed, with the proof, but never anyone blocked or who left', async () => {
     await leave('ann@example.org')
-    await recordSuppression(test.db, { kind: 'manual', address: 'bob@example.org', source: 'admin' })
+    await recordSuppression(test.owner, { kind: 'manual', address: 'bob@example.org', source: 'admin' })
     await signUp('cleo@example.org')
     await confirmLast()
     sent = []
     expect(await importing(['ann@example.org', 'bob@example.org', 'cleo@example.org', 'dirk@example.org', 'DIRK@example.org'])).toEqual({ imported: 1, already: 1, left: 1, blocked: 1, objected: 0 })
-    const [dirk] = await test.db.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), 'dirk@example.org'))
+    const [dirk] = await test.owner.select(withAddress).from(subs).where(eq(contactEmail(subs.contactId), 'dirk@example.org'))
     expect(dirk).toMatchObject({ status: 'confirmed', consentText: CONSENT, source: 'Old mailing tool' })
     // The imported person's contact is added but not confirmed: SHADE saw no proof of the address (decision 0002 point 24).
-    const [contact] = await test.db.select().from(tables.contacts).where(eq(tables.contacts.id, dirk!.contactId))
+    const [contact] = await test.owner.select().from(tables.contacts).where(eq(tables.contacts.id, dirk!.contactId))
     expect(contact).toMatchObject({ email: 'dirk@example.org', confirmedAt: null })
     // A blocked address gets no contact from an import.
-    expect(await contactIdOf(test.db, 'bob@example.org')).toBeNull()
+    expect(await contactIdOf(test, 'bob@example.org')).toBeNull()
     // No confirmation mail for an import.
     expect(sent).toEqual([])
     // Only the plugin's own list, and only with the email capability.

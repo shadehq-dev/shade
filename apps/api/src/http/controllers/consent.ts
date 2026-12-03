@@ -11,8 +11,8 @@ import { body } from '../input.ts'
 /** A choice's receipt from the site's banner; with the account's account when they are signed in. Answers 204. */
 export async function receipt(c: Ctx) {
   const { runtime } = c.var
-  const session = await isAccountsOn(runtime.db) ? await resolveAccountSession(await runtime.accountAuth, c.req.raw.headers) : null
-  await storeConsentReceipt(runtime.db, await c.req.json().catch(() => null), session?.account?.id ?? null)
+  const session = await isAccountsOn(runtime) ? await resolveAccountSession(await runtime.accountAuth, c.req.raw.headers) : null
+  await storeConsentReceipt(runtime, await c.req.json().catch(() => null), session?.account?.id ?? null)
   c.header('cache-control', 'no-store')
   return c.body(null, 204)
 }

@@ -15,6 +15,7 @@ import { ConfirmTakeDataInput, TakeDataInput, type TakeDataFactors, type TakeDat
 import type { TeamAuth } from './auth-loader.ts'
 import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf } from './confirm-identity.ts'
 import { activeAdmins } from './directory.ts'
+import { db } from './data.ts'
 
 /*
  * The one way a copy of an instance's data leaves it (decision 0007 point 10). A producer (a `kind`: the backup in
@@ -127,7 +128,7 @@ function assertMayTake(ctx: ServiceContext, producer: DataProducer): asserts ctx
 
 /** A copy is refused until email is set up, so every admin is always told (decision 0007 point 10.5). */
 async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
-  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.takeData.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when a copy of the instance\'s data is taken')
+  if (!await isEmailConfigured(ctx)) throw conflict({ key: 'team.takeData.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when a copy of the instance\'s data is taken')
 }
 
 /**
@@ -137,7 +138,7 @@ async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
 export async function takeDataFactors(ctx: ServiceContext, producer: DataProducer): Promise<TakeDataFactors> {
   assertMayTake(ctx, producer)
   const details = await producer.details?.(ctx) ?? {}
-  return { ...details, ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db), perDay: perDayOf(producer) }
+  return { ...details, ...await secondFactorsOf(ctx, ctx.actor.id), email: await isEmailConfigured(ctx), perDay: perDayOf(producer) }
 }
 
 const perDayOf = (producer: DataProducer) => producer.perDay ?? TAKE_DATA_PER_DAY
@@ -163,7 +164,7 @@ export async function confirmTakeData(ctx: ServiceContext, producer: DataProduce
   const options = parseInput(producer.options, given)
   if (!ctx.cache) throw new Error('confirmTakeData needs the cache port on the context')
   const memberId = ctx.actor.id
-  const factors = await secondFactorsOf(ctx.db, memberId)
+  const factors = await secondFactorsOf(ctx, memberId)
   if (!factors.twoFactor && !factors.passkey) throw forbidden(NEEDS_SECOND_FACTOR_TO_TAKE_DATA, 'Set up two-factor or a passkey on your account page before you take a copy of the instance\'s data')
   await producer.check?.(ctx, options)
   const attempt = await hitRateLimit(ctx.counters, `data.take-confirm:${memberId}`, TAKE_DATA_ATTEMPTS.limit, TAKE_DATA_ATTEMPTS.windowMs)
@@ -208,7 +209,7 @@ export async function startTakeData(ctx: ServiceContext, producer: DataProducer,
     if (!day.allowed) throw new ShadeError('RATE_LIMITED', `At most ${perDay} copies of this kind can be taken a day. Try again tomorrow.`, undefined, { key: 'team.takeData.errors.perDay', params: { count: perDay } })
     prepared = await producer.prepare(ctx, options)
     const ipHash = request.ip && ctx.vault ? ctx.vault.hash(request.ip) : null
-    await recordAuditAlone(ctx.db, ctx, {
+    await recordAuditAlone(ctx, ctx, {
       action: 'data.taken',
       targetType: prepared.audit.targetType,
       ...(prepared.audit.targetId !== undefined ? { targetId: prepared.audit.targetId } : {}),
@@ -258,12 +259,12 @@ export async function takeDataResult(ctx: ServiceContext, producer: DataProducer
 /** Tells every active admin, in their own admin language, in the producer's wording. Never throws. */
 async function emailAdmins(ctx: ServiceContext, producer: DataProducer, prepared: PreparedData): Promise<void> {
   try {
-    if (!await isEmailConfigured(ctx.db)) return
-    const admins = (await activeAdmins(ctx.db)).map(admin => admin.email)
-    const { siteName } = await readSiteSettings(ctx.db)
+    if (!await isEmailConfigured(ctx)) return
+    const admins = (await activeAdmins(ctx)).map(admin => admin.email)
+    const { siteName } = await readSiteSettings(ctx)
     const about = { siteName: siteName || 'SHADE', who: ctx.actor?.name ?? 'An admin' }
-    for (const { language, to } of await languageGroups(ctx.db, admins)) {
-      const mail = await prepared.email(ctx.db, language, about)
+    for (const { language, to } of await languageGroups(ctx, admins)) {
+      const mail = await prepared.email(db(ctx), language, about)
       await sendEmail(systemContext(ctx, producer.source, ctx.via), { to, ...mail }, { source: producer.source })
     }
   } catch (error) {

@@ -72,7 +72,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
   /** A program approved as an admin would (programs.test.ts checks how): registered, then marked approved. */
   async function approved(changes: Record<string, unknown> = {}) {
     const program = await registerProgram(asAnn(), { declaration: declaration(changes) })
-    await test.db.update(programs).set({ status: 'approved', approvedBy: ann.id, approvedAt: new Date() }).where(eq(programs.name, program.name))
+    await test.owner.update(programs).set({ status: 'approved', approvedBy: ann.id, approvedAt: new Date() }).where(eq(programs.name, program.name))
     return program
   }
 
@@ -126,12 +126,12 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
 
   it('gives the program a new token at every start, through the host; the old one goes once the host has it (step H6)', async () => {
     await approved()
-    const programTokens = () => test.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'program'))
+    const programTokens = () => test.owner.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'program'))
     await startProgram(asAnn(), 'model')
     const first = memory.tokens.get('model')!
     expect(first).toMatch(/^shd_/)
     expect(await resolveApiToken(system(), first, 'content')).toEqual(programActor('model', ['content.read']))
-    const [row] = await test.db.select().from(programs)
+    const [row] = await test.owner.select().from(programs)
     expect(row!.tokenId).toBe((await programTokens())[0]!.id)
     // Audited with the token's prefix, never the token.
     const [audit] = (await listAudit(system(), { action: 'programs.start' })).items
@@ -154,7 +154,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
     expect(await programTokens()).toHaveLength(1)
 
     // A start that died after the host took its token, before the swap: that token is the program's too.
-    const stray = await issueProgramToken(test.db, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
+    const stray = await issueProgramToken(test, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
     // Revoked: every token of the program goes with it, the stray one too (review F3).
     await revokeProgram(asAnn(), 'model')
     expect(await resolveApiToken(system(), second, 'content')).toBeNull()
@@ -165,26 +165,26 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
   it('takes a stray token of an earlier start that died back with the next start (review F3)', async () => {
     await approved()
     await startProgram(asAnn(), 'model')
-    const stray = await issueProgramToken(test.db, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
+    const stray = await issueProgramToken(test, { ownerId: ann.id, program: 'model', actions: ['content.read'] })
     await stopProgram(asAnn(), 'model')
     await startProgram(asAnn(), 'model')
     expect(await resolveApiToken(system(), stray.raw, 'content')).toBeNull()
-    expect(await test.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'program'))).toHaveLength(1)
+    expect(await test.owner.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'program'))).toHaveLength(1)
   })
 
   it('refuses a start whose token would not work, and keeps no token when the program is revoked while it starts (step H6)', async () => {
     await approved()
     // The admin who approved it is gone: a token of theirs would not work.
-    await test.db.update(programs).set({ approvedBy: null })
+    await test.owner.update(programs).set({ approvedBy: null })
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.tokenStopped', params: { name: 'model' } })
     expect(memory.programs.has('model')).toBe(false)
 
     // Revoked while the host starts it: the new token is deleted and the host is asked to stop it.
-    await test.db.update(programs).set({ approvedBy: ann.id })
+    await test.owner.update(programs).set({ approvedBy: ann.id })
     const start = memory.programHost.start
     memory.programHost.start = async (name, token) => {
       const started = await start(name, token)
-      await test.db.update(programs).set({ status: 'revoked' }).where(eq(programs.name, name))
+      await test.owner.update(programs).set({ status: 'revoked' }).where(eq(programs.name, name))
       return started
     }
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.notApproved' })
@@ -204,8 +204,8 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
         first = token
         await revokeProgram(asAnn(), name)
         await registerProgram(asAnn(), { declaration: declaration({ capabilities: { uses: [] } }) })
-        approval = await issueProgramToken(test.db, { ownerId: ann.id, program: name, actions: [] })
-        await test.db.update(programs).set({ status: 'approved', approvedBy: ann.id, approvedAt: new Date(), tokenId: approval.id }).where(eq(programs.name, name))
+        approval = await issueProgramToken(test, { ownerId: ann.id, program: name, actions: [] })
+        await test.owner.update(programs).set({ status: 'approved', approvedBy: ann.id, approvedAt: new Date(), tokenId: approval.id }).where(eq(programs.name, name))
       }
       return started
     }
@@ -214,7 +214,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
     expect(await resolveApiToken(system(), first, 'content')).toBeNull()
     expect(memory.programs.get('model')?.status).not.toBe('running')
     expect(await resolveApiToken(system(), approval!.raw, 'content')).toEqual(programActor('model', []))
-    expect((await test.db.select().from(programs))[0]).toMatchObject({ status: 'approved', tokenId: approval!.id })
+    expect((await test.owner.select().from(programs))[0]).toMatchObject({ status: 'approved', tokenId: approval!.id })
     expect((await listAudit(system(), { action: 'programs.start' })).items).toEqual([])
   })
 
@@ -254,7 +254,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
     memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
     // Revoked all the same: the token is gone; the host still has it, and says so.
     await expect(revokeProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'programs.errors.hostUnreachable' })
-    expect((await test.db.select().from(programs))[0]).toMatchObject({ status: 'revoked', tokenId: null })
+    expect((await test.owner.select().from(programs))[0]).toMatchObject({ status: 'revoked', tokenId: null })
     expect(memory.programs.has('model')).toBe(true)
     // Revoking again takes it off; once off, there is nothing to revoke.
     expect(await revokeProgram(asAnn(), 'model')).toMatchObject({ status: 'revoked' })
@@ -367,7 +367,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
       const personalData = memory.programHost.personalData
       memory.programHost.personalData = (async (name: string, operation: 'find' | 'erase', subject: { email: string }) => {
         if (operation === 'erase') {
-          accountsWhenAsked.push((await test.db.select({ id: accounts.id }).from(accounts)).length)
+          accountsWhenAsked.push((await test.owner.select({ id: accounts.id }).from(accounts)).length)
         }
         return (personalData as (n: string, o: 'find' | 'erase', s: { email: string }) => Promise<unknown>)(name, operation, subject)
       }) as typeof memory.programHost.personalData
@@ -375,7 +375,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
       // The program fails: the erase stops, and the account and its data stay.
       memory.failNext(new ProgramHostError('BAD_GATEWAY', 'model answered 500'))
       await expect(erasePersonalData(asAnn(), { email: 'ann@example.org' })).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'programs.errors.programFailed' })
-      expect(await test.db.select({ id: accounts.id }).from(accounts)).toHaveLength(1)
+      expect(await test.owner.select({ id: accounts.id }).from(accounts)).toHaveLength(1)
       expect(memory.kept.get('model')!.has(user!.id)).toBe(true)
       // The audit log says the erase stopped there, with nothing deleted (review F2).
       expect((await listAudit(system(), { action: 'privacy.erase' })).items).toMatchObject([{ meta: { failed: 'programs', deleted: {} } }])
@@ -384,7 +384,7 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
       const erased = await erasePersonalData(asAnn(), { email: 'ann@example.org' })
       expect(erased.deleted).toMatchObject({ 'programs': 1, 'account-account': 1 })
       expect(accountsWhenAsked).toEqual([1, 1])
-      expect(await test.db.select({ id: accounts.id }).from(accounts)).toHaveLength(0)
+      expect(await test.owner.select({ id: accounts.id }).from(accounts)).toHaveLength(0)
     })
 
     it('fails the lookup rather than leaving a program\'s data out unseen', async () => {
@@ -400,10 +400,10 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
     it('erases what a program keeps for a deleted account through a job, once the host can be reached', async () => {
       await approved({ capabilities: { personalData: { purpose: 'Saved quotes', kept: 'account' } } })
       await startProgram(asAnn(), 'model')
-      const [user] = await test.db.insert(accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning()
+      const [user] = await test.owner.insert(accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning()
       memory.kept.set('model', new Map([[user!.id, [{ quote: 12 }]]]))
       await deleteAccount(asAnn(), user!.id)
-      const jobs = await test.db.select().from(queueOutbox).where(eq(queueOutbox.queue, 'programs.erase-accounts'))
+      const jobs = await test.owner.select().from(queueOutbox).where(eq(queueOutbox.queue, 'programs.erase-accounts'))
       expect(jobs.map(job => job.payload)).toEqual([{ accountIds: [user!.id] }])
       // The worker runs it: the host is down the first time (tried again), then it erases.
       memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
@@ -414,10 +414,10 @@ describe('the client\'s programs on the host (decision 0006 point 2)', () => {
     })
 
     it('plans the erasure again a day later when its tries ran out: an erasure is owed, not given up on', async () => {
-      await test.db.delete(queueOutbox)
+      await test.owner.delete(queueOutbox)
       const before = Date.now()
       await programAccountErasures.giveUp(system(), { accountIds: ['a1'] }, new Error('host down'))
-      const [job] = await test.db.select().from(queueOutbox).where(eq(queueOutbox.queue, 'programs.erase-accounts'))
+      const [job] = await test.owner.select().from(queueOutbox).where(eq(queueOutbox.queue, 'programs.erase-accounts'))
       expect(job!.payload).toEqual({ accountIds: ['a1'] })
       expect(job!.runAt.getTime() - before).toBeGreaterThanOrEqual(23 * 3_600_000)
     })

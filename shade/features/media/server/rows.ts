@@ -8,6 +8,7 @@ import type { MediaUsage } from '../shared/media.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
 import { pluginMediaUsers } from './manifest.ts'
 import { media as mediaTable, mediaOrphans } from './media.sql.ts'
+import { db } from './data.ts'
 
 /*
  * What the library's services (media.ts) and its trash (trash.ts) read and do alike: an item's row, where it is used,
@@ -37,7 +38,7 @@ export async function findRow(db: DbOrTx, id: string, lock = false, place: 'libr
 export async function deleteOrRemember(ctx: ServiceContext, keys: readonly string[]): Promise<void> {
   const results = await Promise.allSettled(keys.map(key => ctx.files.delete(key)))
   const failed = keys.filter((_, index) => results[index]!.status === 'rejected')
-  if (failed.length) await ctx.db.insert(mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
+  if (failed.length) await db(ctx).insert(mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
   await mediaFilesDeleted(ctx, keys.filter((_, index) => results[index]!.status === 'fulfilled'))
 }
 
@@ -46,7 +47,7 @@ export async function deleteOrRemember(ctx: ServiceContext, keys: readonly strin
  * (a theme's fonts). Entries in the trash only with `trashed` (deleting forever: their rows still hold it), each marked.
  */
 export async function usageOf(db: DbOrTx, id: string, options: { trashed?: boolean } = {}): Promise<MediaUsage[]> {
-  const usage: MediaUsage[] = (await findMediaUsers(db, id)).filter(user => options.trashed || !user.trashed).map(user => ({
+  const usage: MediaUsage[] = (await findMediaUsers({ db }, id)).filter(user => options.trashed || !user.trashed).map(user => ({
     kind: user.kind ?? 'entry',
     collection: user.collection,
     id: user.id,

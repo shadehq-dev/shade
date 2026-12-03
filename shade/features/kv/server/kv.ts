@@ -9,6 +9,9 @@ import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilitie
 import { keyPage, normalizeUuid, startsWithPattern } from '../../../kernel/service-helpers.ts'
 import { isAccount } from '../../privacy/server/index.ts'
 import { pluginKvData } from './kv.sql.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { inTransaction } from '../../../kernel/context.ts'
 
 /*
  * kv (decision 0013 point 14; decision 0007 point 4): every plugin's own key-value storage with atomic counters,
@@ -171,7 +174,7 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
     async get<T extends KvValue = KvValue>(key: string): Promise<T | null> {
       const name = storedKey(scope, checkedKey(key))
       await check()
-      const [row] = await ctx.db.select({ value: t.value, counter: t.counter }).from(t).where(and(inScope(scope), eq(t.key, name), live()))
+      const [row] = await db(ctx).select({ value: t.value, counter: t.counter }).from(t).where(and(inScope(scope), eq(t.key, name), live()))
       if (!row) return null
       return (row.counter ?? row.value ?? null) as T | null
     },
@@ -185,7 +188,8 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
       const expected = 'ifUnchanged' in options && options.ifUnchanged !== undefined ? JSON.stringify(checkedValue(options.ifUnchanged, { ...limits, maxValueBytes: Number.MAX_SAFE_INTEGER })) : undefined
       const changed = () => conflict({ key: 'kv.errors.changed', params: { key } }, `The value of "${key}" changed since it was read: read it again and redo the change`)
       const expiresAt = ttlMs === undefined ? null : sql`now() + ${`${ttlMs} milliseconds`}::interval`
-      await ctx.db.transaction(async (tx) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         // A key it has already: no place taken, no lock. Conditional: only while it holds what was read (as `get` reads
         // it: an expired key is missing, a counter its count); a write that commits first makes this one match nothing.
         const unchanged = expected === undefined
@@ -206,14 +210,14 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
     async delete(key) {
       const name = storedKey(scope, checkedKey(key))
       await check()
-      await ctx.db.delete(t).where(and(inScope(scope), eq(t.key, name)))
+      await db(ctx).delete(t).where(and(inScope(scope), eq(t.key, name)))
     },
 
     async list(options = {}) {
       const { prefix, limit, cursor } = keyPage(options, KV_MAX_KEY_LENGTH)
       await check()
       const after = cursor ? [sql`${t.key} collate "C" > ${storedKey(scope, cursor)}`] : []
-      const rows = await ctx.db.select({ key: t.key, updatedAt: t.updatedAt }).from(t)
+      const rows = await db(ctx).select({ key: t.key, updatedAt: t.updatedAt }).from(t)
         .where(and(inScope(scope), like(t.key, startsWithPattern(storedKey(scope, prefix))), live(), ...after))
         .orderBy(asc(sql`${t.key} collate "C"`)).limit(limit + 1)
       const page = rows.slice(0, limit).map(row => ({ key: ownKey(scope, row.key), updatedAt: row.updatedAt.toISOString() }))
@@ -226,11 +230,12 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
       const limits = await check()
       const expired = sql`(${t.expiresAt} is not null and ${t.expiresAt} <= now())`
       // A counter it has: one statement, the row locked while it adds, so concurrent increments all count.
-      const [counted] = await ctx.db.update(t).set({ counter: sql`${t.counter} + ${step}`, updatedAt: sql`now()` })
+      const [counted] = await db(ctx).update(t).set({ counter: sql`${t.counter} + ${step}`, updatedAt: sql`now()` })
         .where(and(inScope(scope), eq(t.key, name), sql`${t.counter} is not null`, sql`not ${expired}`, sql`abs(${t.counter} + ${step}) <= ${MAX_COUNT}`))
         .returning({ counter: t.counter })
       if (counted) return counted.counter!
-      return ctx.db.transaction(async (tx) => {
+      return inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         await roomForOneMore(tx, scope, limits)
         // A new counter, or one that expired; the same upsert counts on when another call made it meanwhile.
         const [row] = await tx.insert(t).values({ plugin: scope.plugin, key: name, accountId: scope.accountId, value: null, counter: step, expiresAt: null, updatedAt: sql`now()` })
@@ -259,7 +264,7 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
       return scopedKv(ctx, { plugin: scope.plugin, accountId: id }, async () => {
         const limits = await check()
         // Nothing is kept for an account that does not exist: it would never be found or erased with anyone.
-        if (!await isAccount(ctx.db, id)) throw notFound({ key: 'kv.errors.noAccount' }, 'No account has this id')
+        if (!await isAccount(ctx, id)) throw notFound({ key: 'kv.errors.noAccount' }, 'No account has this id')
         return limits
       })
     }
@@ -293,31 +298,31 @@ function tracedKv(kv: PluginKv, plugin: string): PluginKv {
 // ── For core: privacy, uninstalling, the purge ──────────────────────────────────────────────────────────────
 
 /** An account's keys of every plugin, for a person's export (privacy's account data, decision 0017). */
-export async function kvOfAccounts(db: DbOrTx, accountIds: readonly string[]): Promise<{ plugin: string, key: string, value: unknown, updatedAt: string }[]> {
+export async function kvOfAccounts(ctx: DataContext, accountIds: readonly string[]): Promise<{ plugin: string, key: string, value: unknown, updatedAt: string }[]> {
   if (!accountIds.length) return []
-  const rows = await db.select().from(t).where(inArray(t.accountId, [...accountIds])).orderBy(asc(t.plugin), asc(t.key))
+  const rows = await db(ctx).select().from(t).where(inArray(t.accountId, [...accountIds])).orderBy(asc(t.plugin), asc(t.key))
   return rows.map(row => ({ plugin: row.plugin, key: ownKey({ plugin: row.plugin, accountId: row.accountId }, row.key), value: row.counter ?? row.value, updatedAt: row.updatedAt.toISOString() }))
 }
 
 /** Deletes accounts' keys of every plugin (their erasure, or their account deleted); returns how many. */
-export async function forgetKvOfAccounts(db: DbOrTx, accountIds: readonly string[]): Promise<number> {
+export async function forgetKvOfAccounts(ctx: DataContext, accountIds: readonly string[]): Promise<number> {
   if (!accountIds.length) return 0
-  return (await db.delete(t).where(inArray(t.accountId, [...accountIds])).returning({ key: t.key })).length
+  return (await db(ctx).delete(t).where(inArray(t.accountId, [...accountIds])).returning({ key: t.key })).length
 }
 
 /** A plugin's keys as stored, for its backup before uninstalling and its export. */
-export async function kvRowsOf(db: DbOrTx, plugin: string): Promise<(typeof pluginKvData.$inferSelect)[]> {
-  return db.select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
+export async function kvRowsOf(ctx: DataContext, plugin: string): Promise<(typeof pluginKvData.$inferSelect)[]> {
+  return db(ctx).select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
 }
 
 /** Deletes every key of a plugin (uninstalling it, after its backup); returns how many. */
-export async function forgetKv(db: DbOrTx, plugin: string): Promise<number> {
-  return (await db.delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
+export async function forgetKv(ctx: DataContext, plugin: string): Promise<number> {
+  return (await db(ctx).delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
 }
 
 // A plugin's kv, its own keys and its accounts', backed up and forgotten when it is uninstalled (review foundation 1).
 registerPluginOwnedData({
   key: 'kv',
-  backup: async (db, plugin) => ({ [getTableName(pluginKvData)]: await kvRowsOf(db, plugin) }),
-  forget: async (tx, plugin) => ({ kvKeys: await forgetKv(tx, plugin) })
+  backup: own(async (db, plugin) => ({ [getTableName(pluginKvData)]: await kvRowsOf({ db }, plugin) })),
+  forget: own(async (tx, plugin) => ({ kvKeys: await forgetKv({ db: tx }, plugin) }))
 })

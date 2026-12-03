@@ -57,7 +57,7 @@ describe('SHADE’s limits in front of Better Auth', () => {
     test = await createTestDatabase()
     redis = testRedis()
     reached.length = 0
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
   })
   afterEach(async () => {
     vi.restoreAllMocks()

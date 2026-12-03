@@ -49,7 +49,7 @@ describe('save checks', () => {
     test = await createTestDatabase()
     seen.length = 0
     published.length = 0
-    await loadEntryProbe(test.db, { extend: { saveChecks: { [PAGES]: check }, publishChecks: { [PAGES]: publishCheck } } })
+    await loadEntryProbe(test, { extend: { saveChecks: { [PAGES]: check }, publishChecks: { [PAGES]: publishCheck } } })
   })
   afterEach(async () => {
     await test.drop()
@@ -84,8 +84,8 @@ describe('save checks', () => {
   it('undoes what a check wrote when the save is refused', async () => {
     await createEntry(context('Ann'), POSTS, { data: { title: 'Untouched', slug: 'tidy-me' } })
     await expect(createEntry(context('Ann'), PAGES, { data: { title: 'X', slug: 'taken' } })).rejects.toMatchObject({ code: 'VALIDATION' })
-    expect((await test.db.select().from(entryProbePosts))[0]!.title).toBe('Untouched')
+    expect((await test.owner.select().from(entryProbePosts))[0]!.title).toBe('Untouched')
     await createEntry(context('Ann'), PAGES, { data: { title: 'Y', slug: 'free' } })
-    expect((await test.db.select().from(entryProbePosts))[0]!.title).toBe('Tidied')
+    expect((await test.owner.select().from(entryProbePosts))[0]!.title).toBe('Tidied')
   })
 })

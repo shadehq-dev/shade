@@ -29,7 +29,8 @@ function held<T extends object>(query: T, before: () => Promise<unknown>): T {
 
 /**
  * `db` (a database or a transaction), and every transaction it starts, with the first `verb` query on `table` running
- * `before` first: what another request did at that moment, or a wait for the test to let it go on.
+ * `before` first: what another request did at that moment, or a wait for the test to let it go on. A module's own
+ * handle (`db(ctx)`) opens its savepoints itself: a query inside one is not held, so hold one outside it.
  */
 export function beforeQuery<T extends object>(db: T, verb: Verb, table: object, before: () => Promise<unknown>): T {
   let done = false
@@ -37,8 +38,9 @@ export function beforeQuery<T extends object>(db: T, verb: Verb, table: object, 
     const original = handle as unknown as Record<string, (...args: unknown[]) => unknown>
     return Object.create(handle, {
       [verb]: {
-        value: (target: object, ...rest: unknown[]) => {
-          const query = original[verb]!.call(handle, target, ...rest) as object
+        // On the receiver, not `handle`: a module's handle made over this one (`db(ctx)`) runs it with its own scope.
+        value: function (this: object, target: object, ...rest: unknown[]) {
+          const query = original[verb]!.call(this, target, ...rest) as object
           if (done || target !== table) return query
           done = true
           return held(query, before)

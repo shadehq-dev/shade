@@ -91,8 +91,8 @@ describe('the read slot', () => {
   afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
-    await loadEntryProbe(test.db, { plugins: [shelf] })
+    await test.owner.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
+    await loadEntryProbe(test, { plugins: [shelf] })
   })
   afterEach(async () => {
     await test.drop()
@@ -108,23 +108,23 @@ describe('the read slot', () => {
     expect(await readPluginModel(token(), '/shelf/posts')).toEqual({ actor: { id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:shelf', plugin: 'shelf', readOnly: true }, total: 1 })
     // Never a write, though its uses list one and the token is an admin's.
     await expect(readPluginModel(token(), '/shelf/write')).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await test.db.$count(tables.auditLog)).toBe(1)
+    expect(await test.owner.$count(tables.auditLog)).toBe(1)
     // Nothing its uses don't list: another plugin's drafts.
     await expect(readPluginModel(token(), '/shelf/drafts')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('runs a read model and a site part in a read-only transaction, so not even its own SQL writes', async () => {
     await expect(readPluginModel(token(), '/shelf/raw')).rejects.toMatchObject({ cause: expect.objectContaining({ code: READ_ONLY_TRANSACTION }) })
-    await test.db.update(tables.settings).set({ values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'de', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
+    await test.owner.update(tables.settings).set({ values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'de', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never })
     await expect(getPublicSite(token(), 'de')).rejects.toMatchObject({ cause: expect.objectContaining({ code: READ_ONLY_TRANSACTION }) })
-    const made = await test.db.execute(sql`select to_regclass('shelf_raw') as raw, to_regclass('shelf_site') as site`)
+    const made = await test.owner.execute(sql`select to_regclass('shelf_raw') as raw, to_regclass('shelf_site') as site`)
     expect([...made][0]).toEqual({ raw: null, site: null })
   })
 
   it('keeps the transaction read-only when the read model\'s first statement asks for read-write', async () => {
     // Postgres: "transaction read-write mode must be set before any query", and core already ran one.
     await expect(readPluginModel(token(), '/shelf/reopen')).rejects.toMatchObject({ cause: expect.objectContaining({ code: ACTIVE_SQL_TRANSACTION }) })
-    const made = await test.db.execute(sql`select to_regclass('shelf_reopen') as reopen`)
+    const made = await test.owner.execute(sql`select to_regclass('shelf_reopen') as reopen`)
     expect([...made][0]).toEqual({ reopen: null })
   })
 
@@ -158,7 +158,7 @@ describe('the read slot', () => {
 
   it('serves a plugin\'s read models only under that plugin\'s prefix, so two plugins never meet', async () => {
     const twin = definePlugin({ name: 'twin', version: '0.1.0', shade: '*', description: 'Test only', uses: ['content.read'], read: { routes: [{ path: '/posts', summary: 'The same path as shelf\'s', handler: async () => 'twin' }] } })
-    await loadEntryProbe(test.db, { plugins: [shelf, twin] })
+    await loadEntryProbe(test, { plugins: [shelf, twin] })
     expect(await readPluginModel(token(), '/twin/posts')).toBe('twin')
     expect(await readPluginModel(token(), '/shelf/posts')).toMatchObject({ total: 0 })
     // Never without the prefix, never under another plugin's.
@@ -171,6 +171,6 @@ describe('the read slot', () => {
 
   it('refuses a second plugin on the same site key', async () => {
     const keys = definePlugin({ name: 'keys', version: '0.1.0', shade: '*', description: 'Test only', read: { site: { keys: ['shelf'], read: async () => ({}) } } })
-    await expect(loadEntryProbe(test.db, { plugins: [shelf, keys] })).rejects.toThrow('The keys and shelf plugins both give the site data\'s "shelf"')
+    await expect(loadEntryProbe(test, { plugins: [shelf, keys] })).rejects.toThrow('The keys and shelf plugins both give the site data\'s "shelf"')
   })
 })

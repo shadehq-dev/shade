@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, isNull, lt, lte, ne, notInArray, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { pluginOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery, sweepDeliveries } from '../../../kernel/deliveries.ts'
 import { ListQuery, type Paginated } from '../../../kernel/common.ts'
@@ -12,6 +12,8 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { ReportBuildHookInput, type BuildHookDelivery, type BuildHookStatus } from '../shared/build-hooks.ts'
 import { buildHookDeliveries } from './build-hooks.sql.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The one build-hook path (decision 0016): every call of a build hook, a frontend's (`rebuildFrontends`) or a plugin's
@@ -67,13 +69,13 @@ function ownedBy(owner: BuildHookOwner): SQL {
  * `pluginFetch` for a plugin) and keeps the call in the log: a `pending` row with the burst's reasons first, then `sent`
  * with the answer's status or `failed` with SHADE's own words, only while the row is still `pending`.
  */
-export async function deliverBuildHook(db: DbOrTx, owner: BuildHookOwner, burst: BuildHookBurst, call: () => Promise<BuildHookResult>): Promise<BuildHookResult> {
-  const [row] = await db.insert(buildHookDeliveries)
+export async function deliverBuildHook(ctx: DataContext, owner: BuildHookOwner, burst: BuildHookBurst, call: () => Promise<BuildHookResult>): Promise<BuildHookResult> {
+  const [row] = await db(ctx).insert(buildHookDeliveries)
     .values({ ...('frontendId' in owner ? { frontendId: owner.frontendId } : { plugin: owner.plugin }), reasons: [...burst.reasons], requestedById: burst.requestedById })
     .returning({ id: buildHookDeliveries.id })
   const result = await call()
   const status = result.ok ? 'sent' : 'failed'
-  await settleDelivery(db, buildHookDeliveries, eq(buildHookDeliveries.id, row!.id),
+  await settleDelivery(db(ctx), buildHookDeliveries, eq(buildHookDeliveries.id, row!.id),
     { status, error: result.ok ? null : result.error, responseStatus: result.status, finishedAt: new Date() },
     { status: BUILD_HOOK_TRANSITIONS[status] })
   return result
@@ -92,7 +94,7 @@ registerCoreSchedule({
   name: 'content-delivery.build-hooks.sweep',
   intervalMs: 60_000,
   run: async (ctx: ServiceContext): Promise<void> => {
-    await sweepBuildHookDeliveries(ctx.db)
+    await sweepBuildHookDeliveries(db(ctx))
   }
 })
 
@@ -149,8 +151,8 @@ export async function listBuildHooks(ctx: ServiceContext, query: z.input<typeof 
   const parsed = parseInput(ListQuery, query)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(buildHookDeliveries).where(owner).orderBy(desc(buildHookDeliveries.createdAt), desc(buildHookDeliveries.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(buildHookDeliveries).where(owner)
+    db(ctx).select().from(buildHookDeliveries).where(owner).orderBy(desc(buildHookDeliveries.createdAt), desc(buildHookDeliveries.id)).limit(limit).offset(offset),
+    db(ctx).select({ value: count() }).from(buildHookDeliveries).where(owner)
   ])
   return { items: rows.map(deliveryOf), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -166,10 +168,11 @@ export async function reportBuildHooks(ctx: ServiceContext, input: z.input<typeo
   const owner = pluginOwner(ctx)
   const { ok, error, startedAt } = parseInput(ReportBuildHookInput, input)
   const buildError = ok ? null : (error ?? 'The build failed')
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const settled = await settleBuildReport(tx, owner, { ok, error: buildError, startedAt: new Date(startedAt) })
     const builds = `${settled.length} build${settled.length === 1 ? '' : 's'}`
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'build.report',
       targetType: 'build',
       summary: ok ? `Build succeeded (${builds})` : `Build failed: ${buildError!.slice(0, 200)} (${builds})`,
@@ -198,5 +201,5 @@ registerRetention({
   help: 'retention.kinds.buildHookDeliveriesHelp',
   defaultDays: 90,
   minDays: 7,
-  purge: purgeBuildHookDeliveries
+  purge: own(purgeBuildHookDeliveries)
 })

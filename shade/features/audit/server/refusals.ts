@@ -4,6 +4,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { log } from '../../../kernel/log.ts'
 import type { Counters } from '../../../kernel/ports.ts'
 import { recordAuditAlone, type AuditInput } from './audit.ts'
+import { db } from './data.ts'
 
 /*
  * Refusals as audit entries (plan F2, decision 0018 point 6): a refused rate limit, a refused webhook call, a failed
@@ -56,7 +57,7 @@ export async function recordRefusal(on: RefusalRecorder, refusal: RefusalRecord,
       if (!marker.allowed) return false
     }
     const kept = reason === undefined ? meta : { ...meta, reason }
-    await recordAuditAlone(on.db, { actor: actor ?? null, via }, { ...entry, ...(kept ? { meta: kept } : {}) })
+    await recordAuditAlone(on, { actor: actor ?? null, via }, { ...entry, ...(kept ? { meta: kept } : {}) })
     return true
   } catch (error) {
     if (on.report) on.report(error)
@@ -89,7 +90,7 @@ export async function recordPluginRefusal(ctx: ServiceContext, refusal: PluginRe
   if (!plugin) throw new Error('recordPluginRefusal records a plugin\'s refusal: call it with the context SHADE gave the plugin\'s code')
   if (!refusal.action.startsWith(`${plugin}.`)) throw new Error(`A plugin's refusal is its own audit action: "${refusal.action}" does not start with "${plugin}."`)
   if (!Number.isSafeInteger(refusal.windowMs) || refusal.windowMs < 60_000) throw new Error('A plugin\'s refusal window is a whole number of milliseconds, at least a minute')
-  return recordRefusal({ db: ctx.db, ...(ctx.counters ? { counters: ctx.counters } : {}) }, {
+  return recordRefusal({ db: db(ctx), ...(ctx.counters ? { counters: ctx.counters } : {}) }, {
     kind: `plugin-${plugin}`,
     subject: `${refusal.action}:${refusal.subject}`,
     action: refusal.action,

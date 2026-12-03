@@ -3,16 +3,17 @@
  * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { advisoryLock } from '../kernel/db/locks.ts'
-import { publicMediaById } from '../features/media/server/index.ts'
+import { accountsForPlugins, entryTrashForPlugins, organisationMembersForPlugins } from '../kernel/upgrades/narrow-views.ts'
+import { findMediaTypes as mediaTypes, mediaIdsByFilename as mediaIdsByName, publicMediaById } from '../features/media/server/index.ts'
 import { accountsHoldingRole, assignAccountRoleAs } from '../features/accounts/server/roles.ts'
-import { contacts, fiscalRecords, media, teamMembers, accounts, organisationMembers, organisations } from '../exports/tables-all.ts'
-import { asPlugin, pluginOfContext, requirePluginOfContext, type ServiceContext } from '../kernel/context.ts'
+import { contacts, fiscalRecords, media, teamMembers, accounts, organisations } from '../exports/tables-all.ts'
+import { asPlugin, pluginOfContext, principalActorOf, requirePluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan, entriesConditionOf } from '../kernel/permissions.ts'
-import { groupIdsOf } from '../features/team/server/index.ts'
+import { memberGroupsOf, teamMemberNames as memberNames } from '../features/team/server/index.ts'
 import { teamMemberIdOf } from '../kernel/actor.ts'
 import type { Action } from '../kernel/actions.ts'
 import type * as z from 'zod'
@@ -24,10 +25,18 @@ import type { PublishedMedia } from '../features/media/shared/media.ts'
 import type { PluginAccount, PluginAccountRole } from '../kernel/plugins/define.ts'
 import { normalizeUuid } from '../kernel/service-helpers.ts'
 import { messagesFrom, pluginCatalogue, textsIn as catalogueTextsIn, type Messages } from '../kernel/messages.ts'
-import { readSiteSettings } from '../features/settings/server/settings.ts'
 // Every part of the manifest (each feature declares its own part, decision 0003).
 import '../exports/manifest-parts.ts'
 import type { ErrorLevel } from '../features/errors/shared/errors.ts'
+import { organisationsOfMember } from '../features/accounts/server/organisation-members.ts'
+import { trashedEntryIds as entriesInTrash } from '../features/entries/server/index.ts'
+import { hasPublicAddress as hasAddress, isSitePath as sitePath, itemPathsOf as itemPaths } from '../features/paths/server/index.ts'
+import { readSiteSettings as siteSettings } from '../features/settings/server/settings.ts'
+import { recordAudit as auditEntry } from '../features/audit/server/audit.ts'
+import { versionsAwaitingPublish as awaitingPublish } from '../features/entries/server/waiting.ts'
+import { lockLatestVersion as latestVersionLocked } from '../features/entries/server/collections.ts'
+import { languageGroups as emailLanguageGroups } from '../features/email/server/email.ts'
+import { handleFirst } from './handle-first.ts'
 
 export * from './shared.ts'
 
@@ -158,7 +167,8 @@ export { SHADE_VERSION } from '../kernel/version.ts'
 export { assertCan, can } from '../kernel/permissions.ts'
 // Each helper also takes a message by key first (decision 0003 point 19): `{ key, params }`, the key under `<plugin>.errors.`.
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors.ts'
-export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
+export { SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
+export const recordAudit = handleFirst(auditEntry)
 // A refusal recorded once per window, and the alert rule over it (plan F2; experimental): the manifest part `alerts`.
 export { recordPluginRefusal, type PluginRefusal } from '../features/audit/server/refusals.ts'
 export type { PluginAlertRule } from '../features/errors/server/manifest.ts'
@@ -170,16 +180,18 @@ export { teamMemberIdOf }
  * its own tables: `own` (only rows the team member created) or `group` (rows of their team groups, and their own), with
  * the member and their groups; null when the grant reaches every row, and for a caller who is no team member (a plugin's
  * own actor, a program, core's own work). Check the action first (`assertCan`); this only narrows. A collection's
- * entries need nothing: the entry services apply it. Experimental in 0.1.
+ * entries need nothing: the entry services apply it. Who the caller is comes from the principal SHADE made the request
+ * with, never from an `actor` set on a context made over it; their groups are read once a request. Experimental in 0.1.
  */
 export type EntriesCondition = { entries: 'own', member: string } | { entries: 'group', member: string, groups: string[] }
 
 /** The caller's `entries` condition on `action` (`EntriesCondition`), or null. Experimental in 0.1. */
 export async function conditionsOf(ctx: Pick<ServiceContext, 'db' | 'actor'>, action: Action): Promise<EntriesCondition | null> {
-  const member = teamMemberIdOf(ctx)
-  const entries = member ? entriesConditionOf(ctx.actor, action) : null
+  const actor = principalActorOf(ctx)
+  const member = teamMemberIdOf({ actor })
+  const entries = member ? entriesConditionOf(actor, action) : null
   if (!member || !entries) return null
-  return entries === 'own' ? { entries, member } : { entries, member, groups: await groupIdsOf(ctx.db, member) }
+  return entries === 'own' ? { entries, member } : { entries, member, groups: await memberGroupsOf(ctx, member) }
 }
 export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers.ts'
 
@@ -217,7 +229,8 @@ export function ownedBy(column: PgColumn, account: Pick<PluginAccount, 'id'> | P
   if (account && 'id' in account && typeof account.id === 'string' && account.id) return eq(column, account.id)
   if (account && 'email' in account && typeof account.email === 'string' && account.email.trim()) {
     // Addresses are stored lowercase.
-    return sql`${column} in (select ${accounts.id} from ${accounts} where ${accounts.email} = ${account.email.trim().toLowerCase()})`
+    // Read through the narrow view of accounts (only `id` and `email`), which shows rows to a plugin whose tables refer to accounts.
+    return sql`${column} in (select ${accountsForPlugins.id} from ${accountsForPlugins} where ${accountsForPlugins.email} = ${account.email.trim().toLowerCase()})`
   }
   throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
 }
@@ -298,9 +311,7 @@ export function ownedByContact(column: PgColumn, account: Pick<PluginAccount, 'i
  */
 export async function organisationsOf(ctx: Pick<ServiceContext, 'db'>, account: Pick<PluginAccount, 'id'> | null | undefined): Promise<{ id: string, name: string, rank: 'owner' | 'manager' | 'member' }[]> {
   if (!account || typeof account.id !== 'string' || !account.id) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
-  return ctx.db.select({ id: organisations.id, name: organisations.name, rank: organisationMembers.rank }).from(organisationMembers)
-    .innerJoin(organisations, eq(organisations.id, organisationMembers.organisationId))
-    .where(eq(organisationMembers.accountId, account.id)).orderBy(organisations.name)
+  return organisationsOfMember(ctx, account.id)
 }
 
 /**
@@ -312,7 +323,7 @@ export async function organisationsOf(ctx: Pick<ServiceContext, 'db'>, account: 
 export async function accountsWithRole(ctx: ServiceContext, role: string, scope?: string | null): Promise<{ id: string, email: string, name: string }[]> {
   const plugin = pluginOfContext(ctx)
   if (!plugin) throw forbidden({ key: 'common.errors.forbidden' }, 'accountsWithRole needs the context SHADE gave the plugin\u2019s code')
-  return accountsHoldingRole(ctx.db, plugin, role, scope ?? null)
+  return accountsHoldingRole(ctx, plugin, role, scope ?? null)
 }
 
 /**
@@ -327,11 +338,11 @@ export async function accountsWithRole(ctx: ServiceContext, role: string, scope?
 export function ownedByOrganisation(column: PgColumn, account: Pick<PluginAccount, 'id' | 'roles'> | Pick<PluginAccount, 'email'> | null | undefined, ability?: string): SQL {
   if (account && 'id' in account && typeof account.id === 'string' && account.id) {
     if (!ability) throw new Error('ownedByOrganisation needs the ability on an account route: the rows where a role per organisation gives it')
-    const member = sql`${column} in (select ${organisationMembers.organisationId} from ${organisationMembers} where ${organisationMembers.accountId} = ${account.id})`
+    const member = sql`${column} in (select ${organisationMembersForPlugins.organisationId} from ${organisationMembersForPlugins} where ${organisationMembersForPlugins.accountId} = ${account.id})`
     return and(inScope(column, account, ability), member)!
   }
   if (account && 'email' in account && typeof account.email === 'string' && account.email.trim()) {
-    return sql`${column} in (select ${organisationMembers.organisationId} from ${organisationMembers} inner join ${accounts} on ${accounts.id} = ${organisationMembers.accountId} where ${accounts.email} = ${account.email.trim().toLowerCase()})`
+    return sql`${column} in (select ${organisationMembersForPlugins.organisationId} from ${organisationMembersForPlugins} inner join ${accountsForPlugins} on ${accountsForPlugins.id} = ${organisationMembersForPlugins.accountId} where ${accountsForPlugins.email} = ${account.email.trim().toLowerCase()})`
   }
   throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
 }
@@ -401,34 +412,38 @@ export { listPublishedSummaries } from '../features/entries/server/collections.t
  */
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server/index.ts'
 // The trash (decision 0008 point 14): deleting an entry moves it there. A plugin that reads its collections' tables itself
-// leaves out what is in the trash with `notInTrash`, or names it with `trashedEntryIds`.
-export { notInTrash, trashedEntryIds } from '../features/entries/server/index.ts'
+// leaves out what is in the trash with `notInTrash`, or names it with `trashedEntryIds`. `notInTrash` reads the trash's
+// narrow view inside the plugin's own statement (`kernel/upgrades/narrow-views.ts`): rows for a plugin with collections.
+export function notInTrash(collection: string, id: SQLWrapper): SQL {
+  return sql`not exists (select 1 from ${entryTrashForPlugins} where ${entryTrashForPlugins.collection} = ${collection} and ${entryTrashForPlugins.entryId} = ${id}::text)`
+}
+export const trashedEntryIds = handleFirst(entriesInTrash)
 export type { Entry } from '../features/entries/shared/entries.ts'
 // Importing entries from a file (decision 0008 point 15; the import plugin, batch E5): the dry run's check of one save
 // (`checkEntryWrite`), how a cell's text becomes a field's value, entries found by slug, one language's stored text, an
 // entry's title, the room the entries limit leaves and media by file name. Experimental until a second plugin uses them.
 export { checkEntryWrite } from '../features/entries/server/collections.ts'
 export { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText, roomForEntries } from '../features/entries/server/index.ts'
-export { mediaIdsByFilename } from '../features/media/server/index.ts'
+export const mediaIdsByFilename = handleFirst(mediaIdsByName)
 // Work a team member starts in a trusted plugin's session route and the plugin finishes later on its own jobs as them,
 // with their role as it is at each step (decision 0010 point 11). Experimental until a second plugin uses them.
 export { actAsTeamMember, endMemberRun, startMemberRun } from '../features/team/server/member-runs.ts'
 // The names of team members by id, for a screen that says who started something (the import's result). Experimental.
-export { teamMemberNames } from '../features/team/server/index.ts'
+export const teamMemberNames = handleFirst(memberNames)
 export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server/index.ts'
 // An SVG the plugin drew, checked as an upload is and drawn as a PNG of a given size (decision 0012 point 19; the
 // website's generated social image). Experimental until a second plugin uses it.
 export { svgToPng } from '../features/media/server/index.ts'
 // The type of each media library file, read with the database alone, for a json field's check (a page's images).
-export { findMediaTypes } from '../features/media/server/index.ts'
+export const findMediaTypes = handleFirst(mediaTypes)
 export type { Media } from '../features/media/shared/media.ts'
 export type { PublishCheck, PublishPrecheck } from '../features/entries/server/publish-checks.ts'
 export type { DataSource } from '../features/data/server/sources.ts'
-export { itemPathsOf } from '../features/paths/server/index.ts'
-export { isSitePath } from '../features/paths/server/index.ts'
+export const itemPathsOf = handleFirst(itemPaths)
+export const isSitePath = handleFirst(sitePath)
 // Whether a page id has an address on the site (experimental; the forms plugin keeps a submission's page only then).
-export { hasPublicAddress } from '../features/paths/server/index.ts'
-export { readSiteSettings } from '../features/settings/server/settings.ts'
+export const hasPublicAddress = handleFirst(hasAddress)
+export const readSiteSettings = handleFirst(siteSettings)
 /**
  * The plugin's texts for visitors in a page's language (batch ES2; experimental until a second, different plugin uses
  * them): from its `locales/<language>.json` files, read when it loads, each key from the first of the page's language,
@@ -440,7 +455,7 @@ export { readSiteSettings } from '../features/settings/server/settings.ts'
 export async function messages(ctx: ServiceContext, language: string | null | undefined, options: { plugin?: string } = {}): Promise<Messages> {
   const owner = options.plugin ?? pluginOfContext(ctx)
   if (!owner) throw new Error('Texts are a plugin\'s own: call it on a plugin\'s context, or name the plugin')
-  const site = await readSiteSettings(ctx.db)
+  const site = await siteSettings(ctx)
   return messagesFrom(pluginCatalogue(owner), language ?? site.languages.default, site.languages.default, owner)
 }
 /**
@@ -450,7 +465,7 @@ export async function messages(ctx: ServiceContext, language: string | null | un
 export async function textsIn(ctx: ServiceContext, key: string, options: { languages?: readonly string[], plugin?: string } = {}): Promise<Record<string, string>> {
   const owner = options.plugin ?? pluginOfContext(ctx)
   if (!owner) throw new Error('Texts are a plugin\'s own: call it on a plugin\'s context, or name the plugin')
-  const site = await readSiteSettings(ctx.db)
+  const site = await siteSettings(ctx)
   const languages = options.languages ?? [site.languages.default, ...site.languages.others.map(other => other.code)]
   return catalogueTextsIn(pluginCatalogue(owner), key, languages, site.languages.default, owner)
 }
@@ -531,11 +546,12 @@ export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/
 // Versions and the public reads of entries (decision 0012): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections.ts'
 /** The versions of an entry something waits to publish (decision 0012): what belongs to the entry beside its versions stays while one of them has it. */
-export { versionsAwaitingPublish, type KeptVersions } from '../features/entries/server/waiting.ts'
+export const versionsAwaitingPublish = handleFirst(awaitingPublish)
+export type { KeptVersions } from '../features/entries/server/waiting.ts'
 // E4 (experimental): publishing several entries at once, all or nothing, and keeping a version only while it is the
 // latest (decision 0008 point 18: read with the entry's row locked, in the transaction that keeps it).
 export { publishMany, type PublishManyItem, type PublishManyOptions } from '../features/entries/server/publish-many.ts'
-export { lockLatestVersion } from '../features/entries/server/collections.ts'
+export const lockLatestVersion = handleFirst(latestVersionLocked)
 // A team member's entry limit (decision 0010 point 19) for one entry a plugin acts on for them (E4: scheduling, reviews).
 export { assertMayChangeEntry } from '../features/entries/server/index.ts'
 export type { EntryVersion, PublishedEntry, PublishedSummary } from '../features/entries/shared/entries.ts'
@@ -591,7 +607,8 @@ export { findEntryLinks, findMediaReferences } from '../fields/references.ts'
 export { isAvailable } from '../kernel/plugins/switch.ts'
 
 // Capabilities with a provider in core's modules (decision 0013).
-export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/email/server/email.ts'
+export { sendEmail, sendEmailInLanguages } from '../features/email/server/email.ts'
+export const languageGroups = handleFirst(emailLanguageGroups)
 export type { SendEmailResult } from '../features/email/shared/email.ts'
 // A plugin's emails an admin may edit (decision 0013 point 25, batch C8): declared in the manifest's `emailTemplates`, written with `composePluginEmail`. Experimental.
 export { composePluginEmail } from '../features/email/server/templates.ts'

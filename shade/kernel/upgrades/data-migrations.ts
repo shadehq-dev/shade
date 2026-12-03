@@ -94,6 +94,10 @@ export function batchVersion(registeredVersion: number, jobVersion: number): 'ru
   return registeredVersion < jobVersion ? 'later' : 'run'
 }
 
+/** A data migration's state (decision 0004 point 6.1). */
+export const DATA_MIGRATION_STATES = ['pending', 'running', 'done', 'failed', 'paused'] as const
+export type DataMigrationState = (typeof DATA_MIGRATION_STATES)[number]
+
 /** A data migration's row as the database holds it: its id, version and state. */
 export interface DataMigrationRecord {
   id: string

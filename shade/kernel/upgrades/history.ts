@@ -2,6 +2,7 @@ import { desc } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import { advisoryLock } from '../db/locks.ts'
 import { upgradeHistory, type AppliedMigrations } from './history.sql.ts'
+import { kernelData } from '../data/module-data.ts'
 
 /** A row of the upgrade history. */
 export type UpgradeRecord = typeof upgradeHistory.$inferSelect
@@ -27,6 +28,7 @@ const sameVersions = (a: Readonly<Record<string, string>>, b: Readonly<Record<st
  * containers migrating at once write one row: the comparison runs under a lock.
  */
 export async function recordUpgrade(db: Database, report: UpgradeReport): Promise<UpgradeRecord | null> {
+  db = kernelData.db({ db })
   return db.transaction(async (tx) => {
     await advisoryLock(tx, 'upgrades.history')
     const [last] = await tx.select().from(upgradeHistory).orderBy(desc(upgradeHistory.ranAt)).limit(1)
@@ -72,5 +74,6 @@ export function updateRebuildReason(row: UpgradeRecord): string | null {
 
 /** The upgrade history, newest first. */
 export async function listUpgrades(db: Database, options: { limit?: number } = {}): Promise<UpgradeRecord[]> {
+  db = kernelData.db({ db })
   return db.select().from(upgradeHistory).orderBy(desc(upgradeHistory.ranAt)).limit(options.limit ?? 50)
 }

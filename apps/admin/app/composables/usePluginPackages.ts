@@ -1,5 +1,6 @@
 import type { CollectionConfig } from '@shadestack/core/collections'
-import { registerActions, registerCollectionActions } from '@shadestack/core/permissions'
+import { registerCollectionActions } from '@shadestack/core/module-permissions'
+import { registerActions } from '@shadestack/core/permissions'
 import type { Action, PluginPackageAdmin } from '@shadestack/core/schema'
 
 /**
@@ -34,8 +35,8 @@ export function usePluginPackages() {
     installPluginHost()
     for (const pkg of list) {
       if (pkg.permissions) registerActions(pkg.name, pkg.permissions.actions as never, pkg.permissions.grants as Record<string, Action[]> as never)
-      // Its collections' `collections.<slug>.<verb>` actions, as for every collection.
-      if (pkg.collections.length) registerCollectionActions(pkg.collections as CollectionConfig[])
+      // Its collections' `collections.<slug>.<verb>` actions, as for every collection, the package's own.
+      if (pkg.collections.length) registerCollectionActions((pkg.collections as CollectionConfig[]).map(collection => ({ ...collection, plugin: pkg.name })))
       if (pkg.style && !document.querySelector(`link[data-plugin-package="${pkg.name}"]`)) {
         const link = document.createElement('link')
         link.rel = 'stylesheet'

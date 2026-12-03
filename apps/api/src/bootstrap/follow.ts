@@ -42,7 +42,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
   const { messages } = runtime.redis.ports
   const timing = options.clock ? { clock: options.clock } : {}
   // What the sandbox runs on now: the 5-second re-read compares against it.
-  let untrustedSeen = await untrustedSwitchState(runtime.db).catch(() => undefined)
+  let untrustedSeen = await untrustedSwitchState({ db: runtime.db }).catch(() => undefined)
   return [
     // The switch and the sandbox (decisions 0011, 0011): what a container runs follows what the admin chose.
     follow({
@@ -65,7 +65,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       channels: ['maintenance'],
       ...timing,
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
-      ...guarded('maintenance', 'could not re-read maintenance mode', () => refreshMaintenance(runtime.db))
+      ...guarded('maintenance', 'could not re-read maintenance mode', () => refreshMaintenance(runtime))
     }),
     // "Try now" on an outside service (decision 0018 point 13.10): every container asks the shared breaker again, instead of
     // refusing until the time it saw. The 60-second safety re-read does the same, which only costs a Redis call.
@@ -80,7 +80,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       messages,
       channels: ['roles'],
       ...timing,
-      ...guarded('roles', 'could not re-read the custom roles', () => loadCustomRoles(runtime.db))
+      ...guarded('roles', 'could not re-read the custom roles', () => loadCustomRoles(runtime))
     }),
     // Untrusted plugins must not wait a minute for a lost message (decision 0011): every 5 seconds one small query
     // compares their switch and versions with what this container saw, and the sandbox reloads only when they
@@ -91,7 +91,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       ...timing,
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
       ...guarded('untrusted-switch', 'could not re-read the untrusted plugins\' switch', async () => {
-        const state = await untrustedSwitchState(runtime.db)
+        const state = await untrustedSwitchState({ db: runtime.db })
         if (state === untrustedSeen) return
         untrustedSeen = state
         await runtime.reloadUntrustedPlugins({ action: 'the 5-second re-read of the untrusted plugins\' switch' })

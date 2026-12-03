@@ -1,6 +1,6 @@
 import { and, inArray, type SQL } from 'drizzle-orm'
 import { PgTransaction, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { pluginDb, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { recordAudit, type AuditInput } from '../../../features/audit/server/index.ts'
 import { emit, type EventSubject } from '../../../features/events/server/index.ts'
@@ -10,7 +10,7 @@ import { emit, type EventSubject } from '../../../features/events/server/index.t
  * where each status may go; a change writes the new status only where the row is still in one of the statuses it may
  * come from (`where status in sources`), with its audit entry and its event in the same transaction, the shape the
  * deliveries keep (`kernel/deliveries.ts`). Two changes that race: the first wins, the second changes nothing and is
- * told (null).
+ * told (null). The table is the plugin's own, so the move runs as the plugin whose context it is given (`pluginDb`).
  */
 
 /** A table whose rows have a `status`. */
@@ -62,13 +62,16 @@ export function defineLifecycle<S extends string, T extends LifecycleTable>(tabl
       if (!canMove(from, to)) throw conflict({ key: 'lifecycle.errors.cannotMove', params: { from, to } }, `Something that is ${from} cannot become ${to}`)
     },
     async move(ctx, where, to, options = {}) {
-      if (!(ctx.db instanceof PgTransaction)) throw new Error('A lifecycle move needs a transaction (inTransaction, or withDb on one): its audit entry and event go with it')
+      const plugin = pluginOfContext(ctx)
+      if (!plugin) throw new Error('A lifecycle move runs in the context of the plugin whose table it moves a row of')
+      const db = pluginDb(ctx.db, plugin)
+      if (!(db instanceof PgTransaction)) throw new Error('A lifecycle move needs a transaction (inTransaction, or withDb on one): its audit entry and event go with it')
       const sources = sourcesOf(to)
       if (!sources.length) return null
       const values = { ...options.set, status: to } as T['$inferInsert']
-      const [row] = await ctx.db.update(table).set(values).where(and(where, inArray(table.status, sources))).returning() as T['$inferSelect'][]
+      const [row] = await db.update(table).set(values).where(and(where, inArray(table.status, sources))).returning() as T['$inferSelect'][]
       if (!row) return null
-      if (options.audit) await recordAudit(ctx.db, ctx, typeof options.audit === 'function' ? options.audit(row) : options.audit)
+      if (options.audit) await recordAudit(ctx, ctx, typeof options.audit === 'function' ? options.audit(row) : options.audit)
       if (options.event) {
         const event = await options.event(row)
         await emit(ctx, event.name, event.subject, event.data)

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
@@ -7,7 +7,7 @@ import { defineModule } from '../../../../kernel/module.ts'
 import { registerModules, setModuleSwitch } from '../../../../kernel/module-switch.ts'
 import { log } from '../../../../kernel/log.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { defineEvent, DELIVERY_RETRIES, emitEvent, listFailedEventDeliveries, resendFailedEventDelivery, subscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
+import { defineEvent, deliveriesUnfinished, DELIVERY_RETRIES, emitEvent, listFailedEventDeliveries, resendFailedEventDelivery, subscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { setLimits } from '../../../../features/limits/server/index.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
@@ -54,13 +54,13 @@ describe('delivering events (decision 0014)', () => {
     heard.length = 0
     failing = 0
     setModuleSwitch([])
-    for (const table of [tables.queueOutbox, tables.events, tables.auditLog]) await test.db.delete(table)
+    for (const table of [tables.queueOutbox, tables.events, tables.auditLog]) await test.owner.delete(table)
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', log } as unknown as ServiceContext, 'probe')
   const admin = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin', log } as unknown as ServiceContext)
   const parcel = { type: 'parcel', id: 'P-1' }
   const send = (data: object = { weight: 2 }) => inTransaction(ctx(), tx => emitEvent(tx, 'probe.parcel.sent', parcel, data))
-  const deliveries = () => test.db.select().from(tables.queueOutbox).orderBy(tables.queueOutbox.queue)
+  const deliveries = () => test.owner.select().from(tables.queueOutbox).orderBy(tables.queueOutbox.queue)
 
   it('writes one delivery per durable subscriber with the event, and runs the immediate one once it committed', async () => {
     const event = await send()
@@ -118,14 +118,14 @@ describe('delivering events (decision 0014)', () => {
     heard.length = 0
     await runQueuedJobs(ctx())
     expect(heard.map(entry => entry.key)).toEqual(['probe.ledger'])
-    expect(await test.db.select({ action: tables.auditLog.action, targetId: tables.auditLog.targetId }).from(tables.auditLog)).toEqual([{ action: 'events.resend', targetId: event.id }])
+    expect(await test.owner.select({ action: tables.auditLog.action, targetId: tables.auditLog.targetId }).from(tables.auditLog)).toEqual([{ action: 'events.resend', targetId: event.id }])
   })
 
   it('refuses to send again a delivery whose event was purged, and lists it without its event', async () => {
     failing = DELIVERY_RETRIES + 1
     const event = await send()
     for (let attempt = 1; attempt <= DELIVERY_RETRIES + 1; attempt++) await runQueuedJobs(ctx(), attempt)
-    await test.db.delete(tables.events).where(eq(tables.events.id, event.id))
+    await test.owner.delete(tables.events).where(eq(tables.events.id, event.id))
     const [failed] = (await listFailedEventDeliveries(admin())).items
     expect(failed).toMatchObject({ event: null, subscriber: 'probe.ledger' })
     await expect(resendFailedEventDelivery(admin(), failed!.id)).rejects.toMatchObject({ code: 'CONFLICT', key: 'events.errors.eventGone' })
@@ -140,7 +140,7 @@ describe('delivering events (decision 0014)', () => {
   it('makes an event emitted by a subscriber the child of the one it handles', async () => {
     const lost = await inTransaction(ctx(), tx => emitEvent(tx, 'probe.parcel.lost', parcel, {}))
     await runQueuedJobs(ctx())
-    const [child] = await test.db.select().from(tables.events).where(eq(tables.events.name, 'probe.parcel.sent'))
+    const [child] = await test.owner.select().from(tables.events).where(eq(tables.events.name, 'probe.parcel.sent'))
     expect(child).toMatchObject({ parentId: lost.id, depth: 1, data: { by: 'claims' } })
   })
 
@@ -153,6 +153,23 @@ describe('delivering events (decision 0014)', () => {
     setModuleSwitch([])
     await runQueuedJobs(ctx())
     expect((await purgeExpired(admin(), later)).events).toBe(1)
+  })
+
+  // More waiting events than one statement takes parameters (65,535): the purge and the rebuild's wait pass them as one.
+  it('purges and waits with more events waiting than a statement takes parameters', async () => {
+    await test.owner.execute(sql`insert into queue_outbox (queue, payload, event_id) select 'probe.backlog', '{}'::jsonb, gen_random_uuid() from generate_series(1, 70000)`)
+    const at = new Date(Date.now() - 30 * 24 * 3600_000)
+    const old = (subjectId: string) => ({ name: 'probe.parcel.sent', source: 'probe', subjectType: 'parcel', subjectId, data: {}, at })
+    const [waiting] = await test.owner.insert(tables.events).values([old('waiting'), old('done')]).returning({ id: tables.events.id })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'probe.backlog', payload: {}, eventId: waiting!.id })
+    try {
+      expect((await purgeExpired(admin(), new Date())).events).toBe(1)
+      expect((await test.owner.select({ subjectId: tables.events.subjectId }).from(tables.events)).map(row => row.subjectId)).toEqual(['waiting'])
+      expect(await deliveriesUnfinished(ctx(), ['probe.parcel.sent'])).toBe(true)
+      expect(await deliveriesUnfinished(ctx(), ['probe.parcel.lost'])).toBe(false)
+    } finally {
+      await test.owner.delete(tables.queueOutbox)
+    }
   })
 
   it('refuses an immediate subscription that names no repair', () => {

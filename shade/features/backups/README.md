@@ -8,6 +8,8 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the backups module’s action
+  `backups.download` (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - Table: `shade/features/backups/server/backup-runs.sql.ts`, `backup_runs`: every backup and restore rehearsal the worker started, with
   its outcome, the backup's folder name, size, error and times.
 - Engine: `server/backup.ts`, `runBackup(ctx, options)` (needs `settings.update`; the system runs it) and `applyRetention`. It is given a `BackupTarget`
@@ -90,11 +92,16 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   backups taken before the last rotation.
 - Download (decision 0007 point 10): the `.tar` is SHADE's own writer, `shade/kernel/tar.ts` (ustar, with GNU's base-256 size for a part of 8 GiB or more, streamed, no dependency), uncompressed (the parts are encrypted): `README.md`, `<backup>/manifest.json.enc` and every part as stored, the layout of the console's handover. The form post `POST /api/instance/data/backup` answers with the exact `content-length`; a part that does not match its manifest ends the stream with an error and an error log entry. With backups not set up there is nothing to download and no action. `server/download.ts`: `listDownloadableBackups` and `backupDataProducer`, the kind `backup` of the one way a copy of the instance's data leaves it (the team's `server/take-data.ts`, which signs the admin in again, gives the ticket, holds the limits, audits `data.taken` and emails every admin). The producer checks that the backup is a good one in the bucket (NOT_FOUND `backups.errors.noBackup`, and `backups.errors.notSetUp` without a bucket), measures the `.tar` from the manifest and streams it from `shade/kernel/tar.ts` with every part checked; its email is `alerts.backup-downloaded`; `downloadReadme`. Action `backups.download`. API: `GET /api/backups/downloads` (`apps/api/src/http/controllers/backups.ts`), then `/api/instance/data/backup/…` with the options `{ id }` (`take-data.ts`). Admin: `admin/components/BackupDownloads.vue`, which opens the admin app's `TakeDataModal` with the backup's own wording. Restoring one: `restore --from <file>` and `check --from <file>`, reading the file through `apps/api/src/console/tar-source.ts`.
 - Client programs run by shade-programs: not part of a backup (decision 0007 point 9, step 3): their volumes are the operator's to back up.
-- Database user: `deploy/compose.yml` makes the role `shade` (no superuser, no CREATEDB) with an init script; `test/scripts/deploy-template.test.ts` holds it.
-  The role is `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`, its password `SHADE_DB_PASSWORD`, else
-  `POSTGRES_PASSWORD`; the init script owns `CREATE DATABASE shade OWNER shade`, and the bootstrap superuser `postgres`
-  is used only for it. The owner may create `unaccent` (a trusted extension) and run `pg_dump`, `pg_restore` and `drop
-  schema public cascade`. An existing volume keeps the user it was made with; the docs give the commands to move one.
+- Database roles (decision 0007 point 9): `deploy/compose.yml`'s init script makes three, from
+  `databaseRolesSql` (`shade/kernel/db/roles.ts`; `test/scripts/deploy-template.test.ts` holds the copies to it), none
+  a superuser or able to create databases or roles; the bootstrap superuser `postgres` is used only for it. `shade` owns
+  the database (`CREATE DATABASE shade OWNER shade`): it may create `unaccent` (a trusted extension), migrate, run
+  `pg_restore` and `drop schema public cascade`, and the restore (`DATABASE_OWNER_URL`) and the backup before migrations
+  run as it. `shade_backup` (`BYPASSRLS`, every transaction read-only) runs the worker's `pg_dump` and the backup's
+  snapshot (`DATABASE_BACKUP_URL`, `BackupOptions.reader`), so row-level security hides no row from a backup.
+  `shade_app` runs SHADE and writes the backup's records. The owner's default privileges give the other two every table
+  it makes, a restored one too (`pg_restore --no-owner --no-privileges` runs as the owner). A volume made before the
+  roles is set up again; the docs say how.
 - Shared: `shared/backups.ts`: the manifest's schema (`BackupManifest`), `BackupKeep`, the status types.
 - Node parts and settings (in the API): `apps/api/src/bootstrap/backups.ts` (`streamOf` for `pg_dump` and `tar` as child processes, `pgDumpArgs` and `pgRestoreArgs`, `pgEnvironment`,
   `appliedMigrations`, `backupOptionsFor`) and `SHADE_BACKUP_*` in `apps/api/src/config.ts`. The image carries `pg_dump` (`apps/api/Dockerfile`):
@@ -121,6 +128,6 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   `apps/api/test/bootstrap/backups.test.ts` (child streams in and out, `PG*` variables, the schedules, the snapshot id check), `backups.migrations.test.ts` and `backups.migrate.test.ts` (the backup before migrations: named, skipped, failing, plugins only, one per start).
 - `shade/test/features/backups/server/manual.test.ts`: Back up now (the request, its refusals and audit, the job under the lease); `backup.test.ts` also covers the media keys part.
 - `e2e/tests/backups.spec.ts`: the Backups card and Back up now (written, run by the reviewer).
-- `apps/api/test/console/restore-drill.test.ts` (the restore drill, Postgres): a seeded instance on a database owned by a role made as the deployment template makes `shade` (no superuser, no CREATEDB), backed up by `runBackup` with the real `pg_dump` and the media volume's `tar`, restored by the restore command with the real `pg_restore` and `tar -x` into a new, empty database and media folder, then the API on what came back: the admin signs in, the instance is closed until they open it, the upload is served, the form's submission, the read token and the stored secret (with the same `APP_SECRET`) are there. `pg_dump` and `pg_restore` from the path, else from the test Postgres container (`docker exec`); skipped without either. The same drill with the official plugins, by hand: shade-workspace plans/restore-drill-2026-11-14.md.
+- `apps/api/test/console/restore-drill.test.ts` (the restore drill, Postgres): a seeded instance on a database with the deployment template's three roles, backed up as the backup role by `runBackup` with the real `pg_dump` and the media volume's `tar`, restored by the restore command with the real `pg_restore` and `tar -x` into a new, empty database and media folder, then the API on what came back: the admin signs in, the instance is closed until they open it, the upload is served, the form's submission, the read token and the stored secret (with the same `APP_SECRET`) are there. `pg_dump` and `pg_restore` from the path, else from the test Postgres container (`docker exec`); skipped without either. The same drill with the official plugins, by hand: shade-workspace plans/restore-drill-2026-11-14.md.
 - The S3 client's multipart upload and listing: `shade/test/features/media/server/files/s3.test.ts`; by hand against a real bucket: `pnpm s3:check`.
-- Not run: the init script in a Postgres container, the image build, and `pnpm s3:check` against AWS, R2 and RustFS. `pg_dump` and `pg_restore` against a real database, as a non-superuser role, run in the restore drill.
+- Not run: the init script in a Postgres container, the image build, and `pnpm s3:check` against AWS, R2 and RustFS. `pg_dump` and `pg_restore` against a real database, as the backup role and the owner, run in the restore drill.

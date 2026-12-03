@@ -15,11 +15,17 @@ import '../features/accounts/server/alerts.ts'
  * `@shadestack/core/permissions`.
  */
 export {
+  actingAs,
   asPlugin,
+  bindPrincipal,
+  closeStep,
   bindRequestAccount,
   bindRequestMember,
   forPlugin,
+  inReadOnlyTransaction,
+  openStep,
   systemContext,
+  rootContext,
   type ServiceContext
 } from '../kernel/context.ts'
 // The structured logger and the request id of what is running (decision 0018 point 11).
@@ -166,6 +172,7 @@ export {
   rotateSecrets,
   secretsRotationStatus,
   RESEAL_BATCH_SIZE,
+  sampleSealedValues,
   type RotateSecretsResult
 } from '../features/plugin-manager/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10).
@@ -313,7 +320,7 @@ export {
   updateCustomRole
 } from '../features/team/server/roles.ts'
 export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
-export { teamMemberNames } from '../features/team/server/directory.ts'
+export { teamMemberByEmail, teamMemberNames } from '../features/team/server/directory.ts'
 export {
   confirmEmailChange,
   requestEmailChange,
@@ -544,6 +551,9 @@ export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus
 // Core's queues (decision 0013 point 15): the worker's relay and consumer run them.
 // Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.
 export { dataMigrationRecords, queueDataMigrations } from '../kernel/upgrades/data-migration-runner.ts'
+export { applyRowSecurity, assertRowSecurity, registeredCoreTables, rowSecurityProblems } from '../kernel/upgrades/row-security.ts'
+export { narrowViewProblems } from '../kernel/upgrades/narrow-views.ts'
+export { guardedTableNames } from '../kernel/plugins/loader.ts'
 export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../features/data-migrations/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, queueNames, relayOutbox, settleJob } from '../kernel/queue/queue.ts'
 export { pluginOfJobQueue } from '../kernel/queue/plugin-jobs.ts'

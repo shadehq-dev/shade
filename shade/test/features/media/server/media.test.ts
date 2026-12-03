@@ -37,7 +37,7 @@ describe('media service', () => {
   let root: string
   let rebuilds: string[]
   /** The events the changes wrote (decision 0014): what the plugins hear in `on`. */
-  const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
+  const eventNames = async () => (await test.owner.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   /** The media item a plugin says it uses beyond its collections (the `mediaUsers` feature part): a theme's web font. */
   let fontInUse: string | null = null
@@ -55,7 +55,7 @@ describe('media service', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     fontInUse = null
-    await loadEntryProbe(test.db, { plugins: [fontProbe] })
+    await loadEntryProbe(test, { plugins: [fontProbe] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-media-'))
     rebuilds = []
   })
@@ -140,7 +140,7 @@ describe('media service', () => {
     // Only images need alt text.
     expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.filename)).toEqual(['logo.png'])
     // Each file's type for a check, by the ids as given; ids that are no file, or no uuid, are left out.
-    const types = await findMediaTypes(test.db, [document.id.toUpperCase(), '7d2f9a2e-1c4b-4c8e-9a51-3f0f1b2c3d4e', 'nope'])
+    const types = await findMediaTypes(test, [document.id.toUpperCase(), '7d2f9a2e-1c4b-4c8e-9a51-3f0f1b2c3d4e', 'nope'])
     expect([...types]).toEqual([[document.id.toUpperCase(), 'application/pdf']])
   })
 
@@ -416,7 +416,7 @@ describe('media service', () => {
     await expectCode(replaceMedia(racing, media.id, { filename: 'nieuw.jpg', data: await photo(400, 200) }), 'NOT_FOUND')
     // Only the files of the item in the trash: none of the new ones.
     expect(await files()).toBe(1 + media.variants.length)
-    expect(await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'media.update'))).toEqual([])
+    expect(await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'media.update'))).toEqual([])
   })
 
   it('refuses a replace whose file another replace changed meanwhile, and leaves the other one standing (codebase review F7)', async () => {
@@ -436,7 +436,7 @@ describe('media service', () => {
     const flaky = { ...storage, delete: async () => Promise.reject(new Error('storage unreachable')) }
     await replaceMedia(Object.create(admin(), { files: { value: flaky } }) as ServiceContext, media.id, { filename: 'nieuw.jpg', data: await photo(400, 200) })
     const keys = [media.storageKey, ...media.variants.map(variant => variant.storageKey)]
-    expect((await test.db.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
+    expect((await test.owner.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
   })
 
   it('refuses a replace past the storage limit, for what it grows by (decision 0004 point 15)', async () => {
@@ -475,10 +475,10 @@ describe('media service', () => {
     let deleting: Promise<void> | null = null
     await test.db.transaction(async (tx) => {
       // A save's reference check, inside its transaction: the item it found is held until the save commits.
-      expect((await mediaBriefsOf(tx, [media.id])).has(media.id)).toBe(true)
+      expect((await mediaBriefsOf({ db: tx }, [media.id])).has(media.id)).toBe(true)
       deleting = deleteMedia(admin(), media.id).then(() => void (deleted = true))
       // Until the delete waits for the item's row (without the hold it would never wait, and this times out).
-      await vi.waitFor(async () => expect((await test.db.execute<{ waiting: number }>(sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`))[0]!.waiting).toBeGreaterThan(0), { timeout: 10_000, interval: 20 })
+      await vi.waitFor(async () => expect((await test.owner.execute<{ waiting: number }>(sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`))[0]!.waiting).toBeGreaterThan(0), { timeout: 10_000, interval: 20 })
       expect(deleted).toBe(false)
     })
     await deleting
@@ -495,20 +495,20 @@ describe('media service', () => {
     await deleteMedia(withFlaky(), media.id)
     await purgeMedia(withFlaky(), media.id)
     const keys = [media.storageKey, ...media.variants.map(variant => variant.storageKey)]
-    expect((await test.db.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
+    expect((await test.owner.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
     expect(await storage.exists(media.storageKey)).toBe(true)
 
     // Still down: counted, kept.
     expect(await deleteOrphanedFiles(withFlaky())).toEqual({ deleted: 0, failed: keys.length })
     down = false
     expect(await deleteOrphanedFiles(withFlaky())).toEqual({ deleted: keys.length, failed: 0 })
-    expect(await test.db.select().from(tables.mediaOrphans)).toEqual([])
+    expect(await test.owner.select().from(tables.mediaOrphans)).toEqual([])
     expect(await storage.exists(media.storageKey)).toBe(false)
   })
 
   it('writes media.file.deleted with the address of each deleted file, when it deletes it, for a CDN purge (decisions 0016 point 11.3, 0014)', async () => {
     const heard: string[] = []
-    const deleted = async () => (await test.db.select({ name: tables.events.name, data: tables.events.data }).from(tables.events))
+    const deleted = async () => (await test.owner.select({ name: tables.events.name, data: tables.events.data }).from(tables.events))
       .filter(row => row.name === 'media.file.deleted').map(row => (row.data as { url: string }).url)
     const listen = async () => {
       heard.length = 0
@@ -525,7 +525,7 @@ describe('media service', () => {
     expect(heard.sort()).toEqual(urlsOf(gone).sort())
 
     // Files the storage would not delete: written once they are really gone, from the orphans' job.
-    await test.db.delete(tables.events)
+    await test.owner.delete(tables.events)
     const storage = admin().files
     let down = true
     const flaky = { ...storage, delete: async (key: string) => (down ? Promise.reject(new Error('storage unreachable')) : storage.delete(key)) }

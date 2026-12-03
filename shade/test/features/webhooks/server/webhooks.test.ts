@@ -93,7 +93,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     gate = null
     useBreakers(null)
     setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
-    for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.db.delete(table)
+    for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.owner.delete(table)
   })
 
   const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
@@ -107,7 +107,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
   const send = async (event: string, data: unknown) => {
     const sent = await inTransaction(shopCtx(), txCtx => emit(txCtx, event, order, data))
     await runQueuedJobs(ctx())
-    return (await test.db.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.eventId, sent.id))).length
+    return (await test.owner.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.eventId, sent.id))).length
   }
 
   it('offers admins the events of the plugins that are on, and keeps addresses to admins', async () => {
@@ -134,7 +134,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     const { endpoint, secret } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'], description: 'Bookkeeping' })
     expect(secret).toMatch(/^whsec_/)
     expect(endpoint).toMatchObject({ url: 'https://hooks.example/in', events: ['shop.order.paid'], description: 'Bookkeeping', enabled: true, lastDelivery: null })
-    const [row] = await test.db.select().from(tables.webhookEndpoints)
+    const [row] = await test.owner.select().from(tables.webhookEndpoints)
     expect(row!.secretSealed).not.toContain(secret.slice(6))
     expect(vault.open(row!.secretSealed)).toBe(secret)
     expect(JSON.stringify(await listWebhookEndpoints(ctx()))).not.toContain(secret)
@@ -142,7 +142,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     expect((await listWebhookEndpoints(ctx()))[0]).toMatchObject({ events: ['shop.order.paid', 'shop.order.refunded'], enabled: false })
     await deleteWebhookEndpoint(ctx(), endpoint.id)
     expect(await listWebhookEndpoints(ctx())).toEqual([])
-    expect((await test.db.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(expect.arrayContaining(['webhooks.create', 'webhooks.update', 'webhooks.delete']))
+    expect((await test.owner.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(expect.arrayContaining(['webhooks.create', 'webhooks.update', 'webhooks.delete']))
   })
 
   it('edits an address whose event comes from a plugin that is switched off, and lets that event be dropped', async () => {
@@ -164,7 +164,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     // Removed meanwhile: not found, and nothing audited.
     await deleteWebhookEndpoint(ctx(), endpoint.id)
     await expect(updateWebhookEndpoint(ctx(), endpoint.id, { url: endpoint.url, events: endpoint.events, baseUpdatedAt: off.updatedAt })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    expect((await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'webhooks.update')).toHaveLength(1)
+    expect((await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'webhooks.update')).toHaveLength(1)
   })
 
   it('sends a plugin\'s event with its change to the addresses that take it, signed, once delivered', async () => {
@@ -180,7 +180,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
     await inTransaction(asPlugin(ctx(null), 'maybe'), txCtx => emit(txCtx, 'order.paid', order, {}))
     await runQueuedJobs(ctx())
-    expect(await test.db.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.plugin, 'maybe'))).toEqual([])
+    expect(await test.owner.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.plugin, 'maybe'))).toEqual([])
     await loadPlugins([shop, quiet], { db: undefined as never, migrate: false })
     setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     // A change that rolls back sends nothing.
@@ -211,7 +211,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
   it('drops a plugin\'s event only when webhooks itself is refused, and tries again when the check fails', async () => {
     await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     // The event's delivery to the webhooks (not the deliveries' own queue) that has not finished.
-    const waiting = () => test.db.select().from(tables.queueOutbox).where(and(isNull(tables.queueOutbox.finishedAt), ne(tables.queueOutbox.queue, webhookQueue.name)))
+    const waiting = () => test.owner.select().from(tables.queueOutbox).where(and(isNull(tables.queueOutbox.finishedAt), ne(tables.queueOutbox.queue, webhookQueue.name)))
     try {
       // The check fails for another reason (its database): never taken for "may not send", the event waits to be
       // tried again (and is recorded as failed on its outbox row after its last try).
@@ -220,7 +220,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
         throw new Error('the database went away')
       })
       await runQueuedJobs(ctx())
-      expect(await test.db.select().from(tables.webhookDeliveries)).toEqual([])
+      expect(await test.owner.select().from(tables.webhookDeliveries)).toEqual([])
       expect(await waiting()).toHaveLength(1)
 
       // Back: the next try writes the delivery and sends it.
@@ -242,7 +242,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     await runQueuedJobs(ctx(), 1)
     let [delivery] = (await listWebhookDeliveries(ctx(), endpoint.id)).items
     expect(delivery).toMatchObject({ status: 'queued', attempts: 1, responseStatus: 503, error: 'The webhook answered 503' })
-    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    expect(await test.owner.select().from(tables.errorLog)).toEqual([])
     // Not something to send again while it waits for its next try.
     await expect(resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)).rejects.toMatchObject({ code: 'CONFLICT' })
     // The tries are minutes apart, each past the time an open breaker waits (decision 0018 point 13): fresh breakers stand for that.
@@ -255,22 +255,22 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     expect(received).toHaveLength(WEBHOOK_RETRIES + 1)
     // Every try is the same message: the receiver takes it once by its id.
     expect(new Set(received.map(message => message.headers['webhook-id']))).toEqual(new Set([delivery!.id]))
-    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ plugin: 'shop', scope: 'webhooks.deliver' }])
-    expect(await failedWebhooksOf(test.db, 'shop')).toBe(1)
+    expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ plugin: 'shop', scope: 'webhooks.deliver' }])
+    expect(await failedWebhooksOf(test, 'shop')).toBe(1)
     // Sent again by an admin, it gets through.
     answer = 200
     await resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)
     await expect(resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)).rejects.toMatchObject({ code: 'CONFLICT' })
     await runQueuedJobs(ctx())
     expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'delivered', attempts: 1 })
-    expect(await failedWebhooksOf(test.db, 'shop')).toBe(0)
-    expect((await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'webhooks.resend')))).toHaveLength(1)
+    expect(await failedWebhooksOf(test, 'shop')).toBe(0)
+    expect((await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'webhooks.resend')))).toHaveLength(1)
   })
 
   it('leaves a delivery waiting, its try not counted and nothing logged, while the address\'s breaker is open (decision 0018 point 13)', async () => {
     const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     await send('order.paid', { id: 'o1' })
-    const [queued] = await test.db.select().from(tables.webhookDeliveries)
+    const [queued] = await test.owner.select().from(tables.webhookDeliveries)
     // The host failed five times for other deliveries: its breaker is open.
     answer = 503
     for (let i = 0; i < 5; i++) await postWebhook('https://hooks.example/other', { owner: 'webhooks', redirectMessage: webhookRedirectMessage, resolve: async () => ['8.8.8.8'], send: async () => new Response('', { status: 503 }) })
@@ -278,14 +278,14 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     expect(open).toMatchObject({ name: 'OutboundFailure', reason: 'open', target: 'hooks.example' })
     expect(received).toEqual([])
     expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'queued', attempts: 0 })
-    expect(await test.db.select().from(tables.errorLog)).toEqual([])
-    expect(await failedWebhooksOf(test.db, 'shop')).toBe(0)
+    expect(await test.owner.select().from(tables.errorLog)).toEqual([])
+    expect(await failedWebhooksOf(test, 'shop')).toBe(0)
   })
 
   it('lets a try that was cut off and finished late change nothing once its delivery was claimed again', async () => {
     const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     await send('order.paid', { id: 'o1' })
-    const [queued] = await test.db.select().from(tables.webhookDeliveries)
+    const [queued] = await test.owner.select().from(tables.webhookDeliveries)
     const job = { deliveryId: queued!.id }
     // The first try hangs at the receiver, and gets an error when it finally answers.
     let release: () => void = () => {}
@@ -296,7 +296,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     const first = webhookQueue.handle(ctx(null), job, { attempt: 1, last: true, signal: new AbortController().signal })
     await vi.waitFor(() => expect(received).toHaveLength(1))
     // Its claim ran out; the queue gives the job again, and the second try delivers.
-    await test.db.update(tables.webhookDeliveries).set({ at: new Date(Date.now() - 10 * 60_000) })
+    await test.owner.update(tables.webhookDeliveries).set({ at: new Date(Date.now() - 10 * 60_000) })
     gate = null
     answer = 200
     await webhookQueue.handle(ctx(null), job, { attempt: 2, last: true, signal: new AbortController().signal })
@@ -304,7 +304,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     release()
     await first
     expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'delivered', attempts: 2, responseStatus: 200, error: null })
-    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    expect(await test.owner.select().from(tables.errorLog)).toEqual([])
   })
 
   it('never sends into the server\'s own network', async () => {
@@ -325,6 +325,6 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     await erasePersonalData(ctx(), { email: 'ann@example.org' })
     expect((await listWebhookDeliveries(ctx(), endpoint.id)).items.map(delivery => delivery.event)).toHaveLength(1)
     await deleteWebhookEndpoint(ctx(), endpoint.id)
-    expect(await test.db.select().from(tables.webhookDeliveries)).toEqual([])
+    expect(await test.owner.select().from(tables.webhookDeliveries)).toEqual([])
   })
 })

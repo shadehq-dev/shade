@@ -66,7 +66,7 @@ describe('the bus\'s adapters (decision 0014)', () => {
   beforeEach(async () => {
     heard.length = 0
     setPluginSwitch(['shop', 'forwarder'], ['shop', 'forwarder'])
-    await test.db.delete(tables.events)
+    await test.owner.delete(tables.events)
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', log, messages: coordination.messages } as unknown as ServiceContext, 'test')
   const pay = () => inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1', email: 'Klant@Example.org' }))
@@ -86,17 +86,17 @@ describe('the bus\'s adapters (decision 0014)', () => {
     // Recorded while a subscriber handles the eighth event of a chain: still recorded, as a chain of its own.
     await runInEvent({ id: '00000000-0000-4000-8000-000000000001', depth: 7 }, () => recordError(ctx(), { source: 'job', scope: 'test', error: new Error('Deep in a chain') }))
     expect(reported).toEqual(['new'])
-    const [event] = await test.db.select().from(tables.events)
+    const [event] = await test.owner.select().from(tables.events)
     expect(event).toMatchObject({ name: 'errors.error.reported', depth: 0, parentId: null })
   })
 
   it('records nothing for an errors.error.reported handler that throws, so a broken forwarder never reports itself', async () => {
     forwarded.length = 0
-    await test.db.delete(tables.errorLog)
+    await test.owner.delete(tables.errorLog)
     await recordError(ctx(), { source: 'api', error: new Error('Saving failed') })
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(forwarded).toEqual(['Saving failed'])
-    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
+    expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
   })
 
   it('finds and erases the events that name a person', async () => {
@@ -104,6 +104,6 @@ describe('the bus\'s adapters (decision 0014)', () => {
     const found = await findPersonalData(ctx(), { email: 'klant@example.org' })
     expect(JSON.stringify(found)).toContain('shop.order.paid')
     await erasePersonalData(ctx(), { email: 'klant@example.org' })
-    expect(await test.db.select().from(tables.events)).toEqual([])
+    expect(await test.owner.select().from(tables.events)).toEqual([])
   })
 })

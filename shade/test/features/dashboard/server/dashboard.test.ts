@@ -21,7 +21,7 @@ describe('dashboard layouts', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     // A plugin that is installed, with a widget that has settings.
-    await loadEntryProbe(test.db, {
+    await loadEntryProbe(test, {
       extend: {
         admin: {
           widgets: [{
@@ -34,7 +34,7 @@ describe('dashboard layouts', () => {
         }
       }
     })
-    const rows = await test.db.insert(tables.teamMembers).values([
+    const rows = await test.owner.insert(tables.teamMembers).values([
       { email: 'admin@example.org', name: 'Admin', role: 'admin' },
       { email: 'ed@example.org', name: 'Ed', role: 'editor' },
       { email: 'ola@example.org', name: 'Ola', role: 'editor' }
@@ -47,8 +47,8 @@ describe('dashboard layouts', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.dashboardLayouts)
-    await test.db.delete(tables.auditLog)
+    await test.owner.delete(tables.dashboardLayouts)
+    await test.owner.delete(tables.auditLog)
   })
 
   const withActor = (actor: Actor | null): ServiceContext => testContext(test.db, { actor, via: 'api' })
@@ -72,7 +72,7 @@ describe('dashboard layouts', () => {
     await saveDashboardLayout(editor(), { cards: [card('core:greeting')], scope: 'own' })
     await saveDashboardLayout(editor(), { cards: [card('core:inbox')], scope: 'own' })
     expect((await getDashboardLayout(editor())).cards).toEqual([card('core:inbox')])
-    expect(await test.db.select().from(tables.dashboardLayouts)).toHaveLength(1)
+    expect(await test.owner.select().from(tables.dashboardLayouts)).toHaveLength(1)
   })
 
   it('saves two first layouts at once one after the other, never a database error (concurrency pass)', async () => {
@@ -85,14 +85,14 @@ describe('dashboard layouts', () => {
     held.release()
     await first
     expect((await second).cards).toEqual([card('core:inbox')])
-    expect(await test.db.select().from(tables.dashboardLayouts)).toHaveLength(1)
+    expect(await test.owner.select().from(tables.dashboardLayouts)).toHaveLength(1)
   })
 
   it('needs settings.update for the default, which editors without a layout of their own then see', async () => {
     await expect(saveDashboardLayout(editor(), { cards: [card('core:greeting')], scope: 'default' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await saveDashboardLayout(admin(), { cards: [card('core:greeting')], scope: 'default' })
     await saveDashboardLayout(admin(), { cards: [card('core:inbox')], scope: 'default' })
-    expect(await test.db.select().from(tables.dashboardLayouts)).toHaveLength(1)
+    expect(await test.owner.select().from(tables.dashboardLayouts)).toHaveLength(1)
     expect(await getDashboardLayout(editor())).toEqual({ cards: [card('core:inbox')], source: 'default', hasDefault: true })
     await expect(resetDashboardLayout(editor(), 'default')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })

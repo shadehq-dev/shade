@@ -6,7 +6,8 @@ import { createPage, getPage, loadEntryProbe, PAGES, publishPage, resetEntryProb
 import type { ServiceContext } from '../../kernel/context.ts'
 import type { Actor } from '../../kernel/actor.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
-import { dataTokenActions, decide } from '../../kernel/permissions.ts'
+import { decide } from '../../kernel/permissions.ts'
+import { dataTokenActions } from '../../features/entries/shared/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../features/audit/server/audit.ts'
 import { createTeamMember } from '../../features/team/server/team.ts'
 import type { TeamMember } from '../../features/team/shared/auth.ts'
@@ -26,7 +27,7 @@ describe('the AI never publishes, and no token does for it (decision 0002 point 
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     bot = await createTeamMember(system(), { email: 'bot@example.test', name: 'Bot', role: 'ai' })
     rita = await createTeamMember(system(), { email: 'rita@example.test', name: 'Rita', role: 'editor', password: 'a-long-enough-password' })
     draftId = (await createPage(as(bot), { title: 'Written by the AI', slug: 'written-by-ai' })).id

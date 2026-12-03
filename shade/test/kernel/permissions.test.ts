@@ -1,12 +1,21 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
-import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, CORE_STEPS, type Action, type CoreStep } from '../../kernel/actions.ts'
-import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, classesOf, customRoleOf, dataTokenActions, decide, entriesConditionOf, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, givableRolesOf, listActions, mayHold, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, roleGrants, roleView, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
-import { isAssignable } from '../../features/team/shared/roles.ts'
+import { ACTION_CLASSES, KERNEL_ACTIONS, type Action } from '../../kernel/actions.ts'
+import { MODULE_PERMISSIONS, type CoreStep } from '../../exports/permissions.ts'
+import type { ModulePermissions } from '../../kernel/module.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, TOKEN_PRESETS, classesOf, conditionOf, customRoleOf, declaredNamespaces, decide, entriesConditionOf, givableRolesOf, isRegistered, listActions, listSteps, mayHold, ownerOf, registerActions, registerModuleActions, registerModulePermissions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, systemActions, unregisterActions } from '../../kernel/permissions.ts'
+import { collectionVerbClasses, dataTokenActions, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, registerCollectionActions } from '../../features/entries/shared/permissions.ts'
+import { roleGrants, roleView, setCustomRoles, isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, programActor, systemActor } from '../../kernel/actor.ts'
 import { refusedAction, refusedPlugin, refusedReason, ShadeError } from '../../kernel/errors.ts'
+import { setPluginSwitch } from '../../kernel/plugins/switch.ts'
 // Collections with a site's pages (decision 0012: no longer built in): the entry-probe fixture's.
 import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
+
+/** The kernel's and the modules' actions, as declared (`KERNEL_ACTIONS`, `shade/exports/permissions.ts`). */
+const CORE_ACTIONS = [...Object.keys(KERNEL_ACTIONS), ...MODULE_PERMISSIONS.flatMap(module => Object.keys(module.actions))] as Action[]
+/** The modules' steps with their classes, as declared. */
+const STEPS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(MODULE_PERMISSIONS.flatMap(module => Object.entries(module.steps ?? {})))
 
 const actor = (role: Actor['role']): Actor => ({ id: '00000000-0000-4000-8000-000000000000', role, name: role })
 
@@ -115,7 +124,8 @@ describe('data tokens (decision 0010)', () => {
 
 describe('admin role', () => {
   it('can do everything', () => {
-    expect(ROLE_PERMISSIONS.admin).toEqual(CORE_ACTIONS)
+    expect(ROLE_PERMISSIONS.admin).toBe('all')
+    expect(builtInGrantsOf('admin')).toEqual([...CORE_ACTIONS].sort())
     // Except reporting builds: that is the build token's alone.
     for (const action of CORE_ACTIONS) expect(can(actor('admin'), action), action).toBe(action !== 'build.report')
   })
@@ -268,9 +278,10 @@ describe('the system actor (decision 0010 point 16)', () => {
     expect(system).toMatchObject({ role: 'system', name: 'system: retention' })
   })
 
-  it('holds exactly SYSTEM_ACTIONS of core\'s actions', () => {
-    for (const action of CORE_ACTIONS) expect(can(system, action), action).toBe((SYSTEM_ACTIONS as readonly string[]).includes(action))
-    expect(() => assertCan(system, 'team.manage')).toThrow('Core\'s own work (system: retention) may not perform "team.manage": it is not in SYSTEM_ACTIONS')
+  it('holds exactly the modules\' system grants of core\'s actions', () => {
+    expect(systemActions().sort()).toEqual(['content.read', 'email.send', 'errors.read', 'media.read', 'plugins.manage', 'plugins.read', 'settings.read', 'settings.update'])
+    for (const action of CORE_ACTIONS) expect(can(system, action), action).toBe(systemActions().includes(action))
+    expect(() => assertCan(system, 'team.manage')).toThrow('Core\'s own work (system: retention) may not perform "team.manage": it is not among the modules\' system grants')
   })
 
   it('reads every collection but never writes, publishes or deletes, and gets no plugin\'s actions', () => {
@@ -428,10 +439,12 @@ const catalog = [{ slug: 'forms', classes: ['never-plugin'] }, { slug: 'notes' }
 describe('the classes of every action (decision 0010 point 4)', () => {
   afterEach(() => resetPermissions())
 
-  it('decides the classes of every core action, from the known ones', () => {
-    expect(Object.keys(CORE_ACTION_CLASSES).sort()).toEqual([...CORE_ACTIONS].sort())
-    for (const [action, classes] of Object.entries(CORE_ACTION_CLASSES)) {
-      for (const cls of classes) expect(ACTION_CLASSES, action).toContain(cls)
+  it('decides the classes of every core action, from the known ones, as its declaration says', () => {
+    for (const declaration of [{ actions: KERNEL_ACTIONS }, ...MODULE_PERMISSIONS]) {
+      for (const [action, classes] of Object.entries(declaration.actions) as [string, readonly string[]][]) {
+        for (const cls of classes) expect(ACTION_CLASSES, action).toContain(cls)
+        expect(classesOf(action), action).toEqual(classes)
+      }
     }
   })
 
@@ -439,10 +452,13 @@ describe('the classes of every action (decision 0010 point 4)', () => {
     registerCollectionActions(probeCollections)
     registerActions('probe', { 'probe.read': [] } as never)
     for (const action of listActions()) expect(Array.isArray(classesOf(action)), action).toBe(true)
+    // The classes are those registered: a collection's carry its verb's, and are none until it is registered.
+    expect(classesOf('collections.entry-probe-notes.publish')).toEqual(['never-ai'])
+    expect(classesOf('collections.anything.publish')).toEqual([])
     // Publishing and deleting are never the AI's, in every collection, registered or not.
-    expect(classesOf('collections.anything.publish')).toEqual(['never-ai'])
-    expect(classesOf('collections.anything.delete')).toEqual(['never-ai'])
-    expect(classesOf('collections.anything.update')).toEqual([])
+    expect(collectionVerbClasses('collections.anything.publish')).toEqual(['never-ai'])
+    expect(collectionVerbClasses('collections.anything.delete')).toEqual(['never-ai'])
+    expect(collectionVerbClasses('collections.anything.update')).toEqual([])
   })
 
   it('refuses to custom roles exactly what stayed with admins', () => {
@@ -512,6 +528,77 @@ describe('decide (decision 0010 point 7)', () => {
     expect(decide(editor, 'collections.notes.read', theirs)).toEqual({ allowed: true })
     // Without the entry, the grant alone decides.
     expect(decide(editor, 'collections.notes.update')).toEqual({ allowed: true })
+  })
+})
+
+describe('one owner per action (decision 0010 point 7)', () => {
+  afterEach(() => {
+    setPluginSwitch([], [])
+    resetPermissions()
+  })
+
+  it('records the kernel, the declaring module or the plugin as each action\'s and step\'s owner', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never)
+    registerCollectionActions([{ slug: 'notes' }, { slug: 'shop-items', plugin: 'shop' }])
+    expect(ownerOf('modules.manage')).toEqual({ kind: 'kernel' })
+    expect(ownerOf('media.read')).toEqual({ kind: 'module', name: 'media' })
+    expect(ownerOf('team.sign-in')).toEqual({ kind: 'module', name: 'team' })
+    expect(ownerOf('collections.notes.read')).toEqual({ kind: 'module', name: 'content' })
+    expect(ownerOf('collections.shop-items.delete')).toEqual({ kind: 'plugin', name: 'shop' })
+    expect(ownerOf('shop.orders.read')).toEqual({ kind: 'plugin', name: 'shop' })
+    expect(ownerOf('nobody.knows')).toBeUndefined()
+  })
+
+  it('refuses a plugin\'s actions and its collections\' while it is off, by owner and never by name', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never)
+    // A collection named like another plugin is still its declarer's.
+    registerCollectionActions([{ slug: 'shop-items', plugin: 'shop' }, { slug: 'shop-extra-notes', plugin: 'shop-extra' }, { slug: 'shop-news' }])
+    setPluginSwitch(['shop', 'shop-extra'], ['shop-extra'])
+    const admin = actor('admin')
+    expect(decide(admin, 'shop.orders.read')).toEqual({ allowed: false, reason: 'switched-off' })
+    expect(decide(admin, 'collections.shop-items.read')).toEqual({ allowed: false, reason: 'switched-off' })
+    expect(decide(admin, 'collections.shop-extra-notes.read')).toEqual({ allowed: true })
+    expect(decide(admin, 'collections.shop-news.read')).toEqual({ allowed: true })
+  })
+
+  it('refuses a plugin\'s actions as switched off once a set switch does not know the plugin', () => {
+    registerActions('ghost', { 'ghost.things.read': [] } as never)
+    registerCollectionActions([{ slug: 'ghost-notes', plugin: 'ghost' }])
+    // Before the switch is set nothing is off, as `isAvailable` answers.
+    expect(decide(actor('admin'), 'ghost.things.read')).toEqual({ allowed: true })
+    expect(decide(actor('admin'), 'collections.ghost-notes.read')).toEqual({ allowed: true })
+    setPluginSwitch(['shop'], ['shop'])
+    expect(decide(actor('admin'), 'ghost.things.read')).toEqual({ allowed: false, reason: 'switched-off' })
+    expect(decide(actor('admin'), 'collections.ghost-notes.read')).toEqual({ allowed: false, reason: 'switched-off' })
+  })
+
+  it('forgets the owner of an action unregistered, so a plugin loaded again owns only what it registers', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never)
+    registerCollectionActions([{ slug: 'shop-items', plugin: 'shop' }])
+    unregisterActions(['shop.orders.read', 'collections.shop-items.read'])
+    expect(ownerOf('shop.orders.read')).toBeUndefined()
+    expect(ownerOf('collections.shop-items.read')).toBeUndefined()
+    expect(ownerOf('collections.shop-items.update')).toEqual({ kind: 'plugin', name: 'shop' })
+    // Registered again by content alone: content's, not the plugin's it was before.
+    unregisterActions(listActions().filter(action => action.startsWith('collections.')))
+    registerCollectionActions([{ slug: 'shop-items' }])
+    expect(ownerOf('collections.shop-items.update')).toEqual({ kind: 'module', name: 'content' })
+  })
+
+  it('forgets every plugin\'s and collection\'s owner on a reset, and keeps the kernel\'s and the modules\'', () => {
+    registerActions('shop', { 'shop.orders.read': [] } as never)
+    registerCollectionActions([{ slug: 'shop-items', plugin: 'shop' }])
+    resetPermissions()
+    expect(ownerOf('shop.orders.read')).toBeUndefined()
+    expect(ownerOf('collections.shop-items.read')).toBeUndefined()
+    expect(ownerOf('modules.manage')).toEqual({ kind: 'kernel' })
+    expect(ownerOf('media.read')).toEqual({ kind: 'module', name: 'media' })
+  })
+
+  it('gives a copy, so a caller cannot change who owns an action', () => {
+    const owner = ownerOf('media.read') as { kind: 'module', name: string }
+    owner.name = 'team'
+    expect(ownerOf('media.read')).toEqual({ kind: 'module', name: 'media' })
   })
 })
 
@@ -614,7 +701,7 @@ describe('steps: what only a ceiling limits (decision 0010 point 4)', () => {
     'media.edit': who => who.role !== 'ai' && who.role !== 'system'
   }
 
-  it.each(Object.keys(CORE_STEPS) as CoreStep[])('decides %s as the check it replaced did, for every principal and token', (step) => {
+  it.each(Object.keys(STEPS) as CoreStep[])('decides %s as the check it replaced did, for every principal and token', (step) => {
     for (const [name, who] of principals) expect(can(who, step), name).toBe(before[step](who))
   })
 
@@ -626,11 +713,138 @@ describe('steps: what only a ceiling limits (decision 0010 point 4)', () => {
   })
 
   it('keeps steps out of the actions anyone is granted: not listed, not a role\'s, not a plugin\'s', () => {
-    for (const step of Object.keys(CORE_STEPS)) {
+    expect(listSteps().sort()).toEqual(Object.keys(STEPS).sort())
+    for (const step of Object.keys(STEPS)) {
       expect(listActions(), step).not.toContain(step)
       expect(builtInGrantsOf('admin'), step).not.toContain(step)
-      expect(classesOf(step), step).toEqual(CORE_STEPS[step as CoreStep])
+      expect(classesOf(step), step).toEqual(STEPS[step])
       expect(() => setPluginGrants('shop', [step]), step).toThrow()
     }
+  })
+})
+
+describe('the modules declare their own permissions (decision 0019 point 1.3)', () => {
+  afterEach(() => resetPermissions())
+
+  it('registers every module\'s declaration at start: its actions, namespaces, defaults, system grants and steps', () => {
+    for (const declaration of MODULE_PERMISSIONS) {
+      for (const action of Object.keys(declaration.actions)) expect(listActions(), action).toContain(action)
+      for (const namespace of declaration.namespaces) expect(declaredNamespaces(), namespace).toContain(namespace)
+    }
+    expect(declaredNamespaces()).toContain('modules')
+    expect(builtInGrantsOf('editor')).toEqual(['build.report', 'content.read', 'media.delete', 'media.read', 'media.update', 'media.upload', 'rebuild.read', 'rebuild.trigger'])
+    expect(builtInGrantsOf('ai')).toEqual(['content.read', 'media.read', 'media.update'])
+  })
+
+  it('keeps the modules\' declarations through a reset, and skips one registered again', () => {
+    registerModulePermissions(MODULE_PERMISSIONS)
+    resetPermissions()
+    expect(can(actor('editor'), 'media.upload')).toBe(true)
+    expect(listSteps()).toContain('team.sign-in')
+  })
+
+  it('refuses a second declaration of a module, an action outside its namespaces, and a namespace someone else declared', () => {
+    const declaration = (module: string, rest: Partial<ModulePermissions>): ModulePermissions => ({ module, namespaces: [module], actions: {}, ...rest })
+    expect(() => registerModulePermissions([declaration('media', { actions: { 'media.read': [] } })])).toThrow('Module "media" has declared its permissions already')
+    expect(() => registerModulePermissions([declaration('probe', { actions: { 'media.crop': [] } })])).toThrow('Action "media.crop" must start with "probe."')
+    expect(() => registerModulePermissions([declaration('probe', { steps: { 'other.step': [] } })])).toThrow('Action "other.step" must start with "probe."')
+    expect(() => registerModulePermissions([declaration('probe', { namespaces: ['tokens'], actions: { 'tokens.rotate': [] } })])).toThrow('Namespace "tokens" is already declared by module team')
+    expect(() => registerModulePermissions([declaration('probe', { namespaces: ['modules'] })])).toThrow('Namespace "modules" is already declared by the kernel')
+    expect(() => registerActions('media', { 'media.crop': [] } as never)).toThrow('Namespace "media" is already declared by module media')
+    expect(() => registerModulePermissions([declaration('probe', { system: ['media.read'] })])).toThrow('Module "probe" names actions it does not declare: media.read')
+    expect(() => registerModulePermissions([declaration('probe', { grants: { editor: ['media.upload'] }, shared: ['team.read'] })])).toThrow('Module "probe" names actions it does not declare: media.upload, team.read')
+    expect(() => registerModulePermissions([declaration('probe', { actions: { 'probe.thing': ['admin'] }, grants: { editor: ['probe.thing'] } })])).toThrow('Cannot grant "probe.thing" to the editor role: it is admin')
+    // Nothing of a refused declaration stays.
+    expect(declaredNamespaces()).not.toContain('probe')
+    expect(listActions()).not.toContain('probe.thing')
+  })
+
+  it('gives core\'s own work what a module declares as system, and a token-only action to that token kind alone', async () => {
+    // A registry of its own, so the probe module never reaches the other tests (a reset keeps the modules\' declarations).
+    vi.resetModules()
+    const fresh = await import('../../kernel/permissions.ts')
+    fresh.registerModulePermissions([{ module: 'probe', namespaces: ['probe'], actions: { 'probe.sweep': [], 'probe.report': [] }, grants: { editor: ['probe.report'] }, system: ['probe.sweep'], tokenOnly: { 'probe.report': 'automation' } }])
+    expect(fresh.can(systemActor('probe'), 'probe.sweep' as Action)).toBe(true)
+    expect(fresh.can(systemActor('probe'), 'probe.report' as Action)).toBe(false)
+    expect(fresh.can(actor('editor'), 'probe.report' as Action)).toBe(false)
+    expect(fresh.can({ ...actor('editor'), token: { kind: 'automation', actions: ['probe.report'] } }, 'probe.report' as Action)).toBe(true)
+    expect(fresh.can({ ...actor('admin'), token: { kind: 'build', actions: [] } }, 'probe.report' as Action)).toBe(false)
+    vi.resetModules()
+    expect(declaredNamespaces()).not.toContain('probe')
+  })
+
+  it('refuses to decide, register a plugin\'s actions or name the reserved names before any module declared its permissions, so a start that skipped them fails loudly', async () => {
+    vi.resetModules()
+    const fresh = await import('../../kernel/permissions.ts')
+    const loader = await import('../../kernel/plugins/loader.ts')
+    expect(fresh.listActions()).toEqual(['modules.manage'])
+    expect(() => fresh.decide(actor('admin'), 'content.read')).toThrow('No module has declared its permissions')
+    expect(() => fresh.registerActions('shop', { 'shop.read': [] } as never)).toThrow('No module has declared its permissions')
+    expect(() => loader.reservedNames()).toThrow('No module has declared its permissions')
+    vi.resetModules()
+  })
+})
+
+describe('actions a module registers as they come (decision 0010 point 4)', () => {
+  afterEach(() => resetPermissions())
+  const ai = actor('ai')
+  const overMcp = { ...ai, token: { kind: 'mcp' as const, actions: [] } }
+  const lift = { class: 'never-ai', surface: 'mcp' } as const
+
+  it('never lets a plugin declare a lift (canary)', () => {
+    expect(() => registerActions('probe', { 'probe.items.delete': { classes: ['never-ai'], lift } } as never, { ai: ['probe.items.delete'] } as never)).toThrow('Action "probe.items.delete" declares a lift: only a module may lift a class')
+    expect(listActions()).not.toContain('probe.items.delete')
+    expect(declaredNamespaces()).not.toContain('probe')
+  })
+
+  it('keeps their classes, lifts one over its surface alone, and gives core\'s own work what they say', () => {
+    registerModuleActions('content', {
+      'collections.parts.read': { classes: [], system: true },
+      'collections.parts.delete': { classes: ['never-ai'], lift }
+    }, { ai: ['collections.parts.read', 'collections.parts.delete'] })
+    expect(classesOf('collections.parts.delete')).toEqual(['never-ai'])
+    expect(can(overMcp, 'collections.parts.delete' as Action)).toBe(true)
+    expect(can(ai, 'collections.parts.delete' as Action)).toBe(false)
+    expect(decide({ ...ai, token: { kind: 'data', actions: ['collections.parts.delete'] } }, 'collections.parts.delete')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-ai' })
+    expect(mayHold('ai', 'collections.parts.delete')).toBe(false)
+    expect(mayHold('ai', 'collections.parts.delete', ['mcp'])).toBe(true)
+    expect(can(systemActor('probe'), 'collections.parts.read' as Action)).toBe(true)
+    expect(can(systemActor('probe'), 'collections.parts.delete' as Action)).toBe(false)
+    // Forgotten with their lift and their system grant, and registered again as new.
+    unregisterActions(['collections.parts.read', 'collections.parts.delete'])
+    expect(isRegistered('collections.parts.delete')).toBe(false)
+    expect(systemActions()).not.toContain('collections.parts.read')
+    registerModuleActions('content', { 'collections.parts.delete': { classes: ['never-ai'] } })
+    expect(can(overMcp, 'collections.parts.delete' as Action)).toBe(false)
+  })
+
+  it('lifts never-ai over MCP alone: only the ai ceiling holds never-ai, and only the MCP token has the mcp surface', () => {
+    expect(Object.entries(CEILINGS).filter(([, classes]) => classes.includes('never-ai')).map(([holder]) => holder)).toEqual(['ai'])
+    expect(Object.entries(TOKEN_PRESETS).filter(([, preset]) => preset.surfaces.includes('mcp')).map(([kind]) => kind)).toEqual(['mcp'])
+  })
+
+  it('refuses a pattern with the g or y flag, which keeps its place between calls', () => {
+    for (const registers of [/^sticky\./g, /^sticky\./y]) {
+      const declaration: ModulePermissions = { module: 'sticky', namespaces: ['sticky'], actions: {}, registers }
+      expect(() => registerModulePermissions([declaration])).toThrow('Module "sticky" registers its actions by a pattern with the g or y flag')
+    }
+  })
+
+  it('refuses a module that declared nothing, a name its declaration does not register, and a lift of a class the action lacks', () => {
+    expect(() => registerModuleActions('probe', { 'probe.thing': { classes: [] } })).toThrow('Module "probe" has not declared its permissions')
+    expect(() => registerModuleActions('content', { 'content.write': { classes: [] } })).toThrow('Action "content.write" is not named as the module "content" registers its actions')
+    expect(() => registerModuleActions('content', { 'collections.parts.burn': { classes: [] } })).toThrow('is not named as the module "content" registers its actions')
+    expect(() => registerModuleActions('content', { 'collections.parts.update': { classes: [], lift } }, { ai: ['collections.parts.update'] })).toThrow('Action "collections.parts.update" lifts never-ai, which is not one of its classes')
+    expect(() => registerModuleActions('content', { 'collections.parts.publish': { classes: ['never-ai'] } }, { ai: ['collections.parts.publish'] })).toThrow('Cannot grant "collections.parts.publish" to the ai role: it is never-ai')
+    expect(listActions().filter(action => action.startsWith('collections.'))).toEqual([])
+  })
+
+  it('reads a grant\'s conditions, whatever the action', () => {
+    registerCollectionActions([{ slug: 'notes' }] as never)
+    setCustomRoles([{ key: 'clerk', grants: [{ action: 'collections.notes.update', entries: 'own', fields: { body: 'read' } }] }])
+    const clerk = { ...actor('editor'), customRole: 'clerk' }
+    expect(conditionOf(clerk, 'collections.notes.update')).toEqual({ action: 'collections.notes.update', entries: 'own', fields: { body: 'read' } })
+    expect(conditionOf(clerk, 'collections.notes.read')).toBeNull()
+    expect(conditionOf(actor('editor'), 'collections.notes.update')).toBeNull()
   })
 })

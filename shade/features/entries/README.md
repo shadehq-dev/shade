@@ -9,6 +9,16 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 
 ### Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the content module’s action `content.read`
+  (the editor’s, the AI’s and the system’s; a shared gate), the step `content.preview.make` and the namespace
+  `collections` (`defineModulePermissions`, gathered in `shade/exports/permissions.ts`), and holds everything about
+  collections’ permissions (decision 0010 points 4, 18 and 19): `registerCollectionActions`, which registers each
+  collection’s actions as they come (`registerModuleActions`, named as `registers` says) with their full classes
+  (`publish` and `delete` are `never-ai`, plus the definition’s `classes`), `system` on `read`, and the lift
+  `{ class: 'never-ai', surface: 'mcp' }` on the delete of a collection that says `aiDeletes`; field rules
+  (`FieldRules`, `fieldRulesOf`, `fieldRuleProblem`, `titleFieldOf`), entry limits (`EntryLimits`, `entryLimitOf`,
+  `entryLimitProblem`, `LIMITED_VERBS`), singletons, the site’s pages and data tokens (`isDataTokenCollection`,
+  `dataTokenActions`). Both conditions are read from the role’s grants through the kernel’s `conditionOf`.
 - **Definitions:** `shade/features/entries/shared/define.ts` (`CollectionConfig`, `COLLECTION_VERBS`),
   `builtin/`, and `registry.ts` (`registerCollections`, `validateCollections`). Startup registration is
   `registerContentModel`, which handles built-ins plus every loaded plugin's (their tables registered by
@@ -201,7 +211,9 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `shade/test/features/entries/server/publish-many.test.ts` (and the plugin's tests).
 - **Versions waiting to be published** (batch E4 point 2): `server/waiting.ts` keeps who waits for which versions, by
   plugin: trusted plugins say so with the manifest's `keptVersions` (`server/manifest.ts`,
-  experimental: `(db, collection, entryId?)` giving a select of one column of lowercase version ids). `keptVersionsQuery`
+  experimental: `{ tables, versions }`, `versions(db, collection, entryId?)` giving a select of one column of lowercase
+  version ids and `tables` the plugin's own tables it reads, which row-level security opens to content for select,
+  since the purge runs the query as content; `kernel/plugins/row-tables.ts`). `keptVersionsQuery`
   unions them for the versions' retention (`server/kept-data.ts`, inside its DELETE); `versionsAwaitingPublish(db, collection,
   id)` (SDK) lists them for one entry. Keeping a version only while it is the latest is the owner's
   (`lockLatestVersion`, SDK, experimental: the version read again `FOR SHARE`, against a save's `FOR UPDATE`; CONFLICT
@@ -346,7 +358,7 @@ do to entries, in the code, and its tests.
 ### Code
 
 - `server/field-rules.ts`: `fieldGuardOf(ctx, model)` (the actor's hidden and locked top-level fields, from the
-  kernel's `fieldRulesOf`), `shown` and `withoutHidden` (reads), `visibleModel` (what a list filters, sorts and
+  `fieldRulesOf`, `shared/permissions.ts`), `shown` and `withoutHidden` (reads), `visibleModel` (what a list filters, sorts and
   searches on), `fillLocked` and `keepLocked` (a save or create: locked fields left out are filled in from what is
   stored or the defaults; a read-only one sent changed, or a hidden one sent at all, is VALIDATION
   `entries.errors.fieldReadOnly` / `fieldHidden`), `keptAs` and `keptTranslations` (the write and a restore take the
@@ -400,7 +412,7 @@ the code, and its tests.
   unpublishing, deleting and restoring from the trash, restoring a version and deleting forever; `meta.limited` in
   lists and entries; a bulk publish with mixed results and a `publishMany` of someone else's entry; tokens; admins, plain editors and the AI unaffected; an admin changing an entry's groups; a deleted group; an entry deleted forever.
 - `shade/test/kernel/permissions.test.ts`, "entry limits of custom roles": `canOnEntry`, `entryLimitOf`,
-  `entryLimitProblem`.
+  `entryLimitProblem`; "actions a module registers as they come": the lift, which no plugin may declare.
 - `e2e/tests/entry-limits.spec.ts`: an admin makes a group and a role limited to "Their group’s entries" and puts a
   post in the group; a member of another group views it, locked, and the API refuses a save; a member of the group
   saves it.
@@ -500,7 +512,8 @@ Facts the guide used to give, kept here for developers.
   filters, search and sort through the public API work on those fields only), `ai: { read, write }` (MCP tools; off by
   default).
 - Collection permissions `collections.<slug>.<verb>` are registered at startup by `registerCollectionActions` in
-  `shade/kernel/permissions.ts`; editor gets all five verbs when a collection has no `access`; ai gets only
+  `shared/permissions.ts`, a plugin's collection's as that plugin's (`plugin`: refused while it is off, decision 0010
+  point 7); editor gets all five verbs when a collection has no `access`; ai gets only
   `access.ai`; the MCP tools also check the collection's `ai` option, and `validateCollections` refuses an `ai` option
   without the matching `access.ai` grants. Reading published entries over the public API checks
   `collections.<slug>.read` of the read token's owner.

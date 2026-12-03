@@ -3,13 +3,15 @@ import { advisoryLock } from '../../../kernel/db/index.ts'
 import { keyPage, startsWithPattern } from '../../../kernel/service-helpers.ts'
 import { and, asc, eq, getTableName, like, lt, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, validation } from '../../../kernel/errors.ts'
 import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { pluginFileData } from './files.sql.ts'
 import { assertRoom } from '../../limits/server/index.ts'
 // What private files count toward the storage limit (decision 0004 point 15).
 import './limit-counts.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Private files (decision 0013 point 17): every trusted plugin's own files, kept in Postgres (`plugin_files`) behind
@@ -86,14 +88,15 @@ export function pluginFiles(ctx: ServiceContext): PluginFiles {
       if (body.byteLength > PLUGIN_FILE_MAX_BYTES) throw validation({ key: 'files.errors.tooLarge' }, 'A file is at most 25 MB')
       const { plugin, maxBytes } = await checked(ctx)
       // A savepoint inside the change's own transaction when it gave one.
-      await ctx.db.transaction(async (tx) => {
+      await inTransaction(ctx, async (inTx) => {
+        const tx = db(inTx)
         // One writer per plugin at a time: two can't both take the last bytes.
         await advisoryLock(tx, `files:${plugin}`)
         const [used] = await tx.select({ bytes: sql<number>`coalesce(sum(${t.size}), 0)::bigint` }).from(t)
           .where(and(eq(t.plugin, plugin), sql`${t.key} <> ${name}`))
         // The instance's storage limit (decision 0004 point 15), for what this write adds over the file it replaces.
         const [before] = await tx.select({ size: t.size }).from(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
-        if (body.byteLength > (before?.size ?? 0)) await assertRoom(tx, 'storage', body.byteLength - (before?.size ?? 0))
+        if (body.byteLength > (before?.size ?? 0)) await assertRoom(withDb(ctx, tx), 'storage', body.byteLength - (before?.size ?? 0))
         if (Number(used?.bytes ?? 0) + body.byteLength > maxBytes) throw conflict(`The plugin's private files are full (${maxBytes} bytes)`)
         await tx.insert(t).values({ plugin, key: name, contentType: options.contentType, size: body.byteLength, body })
           .onConflictDoUpdate({ target: [t.plugin, t.key], set: { contentType: options.contentType, size: body.byteLength, body, updatedAt: sql`now()` } })
@@ -103,21 +106,21 @@ export function pluginFiles(ctx: ServiceContext): PluginFiles {
     async get(key) {
       const name = checkedKey(key)
       const { plugin } = await checked(ctx)
-      const [row] = await ctx.db.select({ ...info, body: t.body }).from(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
+      const [row] = await db(ctx).select({ ...info, body: t.body }).from(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
       return row ? isoOf(row) : null
     },
 
     async delete(key) {
       const name = checkedKey(key)
       const { plugin } = await checked(ctx)
-      await ctx.db.delete(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
+      await db(ctx).delete(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
     },
 
     async list(options = {}) {
       const { prefix, limit, cursor } = keyPage(options, PLUGIN_FILE_MAX_KEY_LENGTH)
       const { plugin } = await checked(ctx)
       // In byte order, as kv's: a cursor means the same in both.
-      const rows = await ctx.db.select(info).from(t)
+      const rows = await db(ctx).select(info).from(t)
         .where(and(eq(t.plugin, plugin), like(t.key, startsWithPattern(prefix)), cursor ? sql`${t.key} collate "C" > ${cursor}` : undefined))
         .orderBy(asc(sql`${t.key} collate "C"`)).limit(limit + 1)
       const files = rows.slice(0, limit).map(isoOf)
@@ -127,24 +130,24 @@ export function pluginFiles(ctx: ServiceContext): PluginFiles {
 }
 
 /** A plugin's files as stored, for its backup before uninstalling: each body as base64. */
-export async function fileRowsOf(db: DbOrTx, plugin: string): Promise<Record<string, unknown>[]> {
-  const rows = await db.select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
+export async function fileRowsOf(ctx: DataContext, plugin: string): Promise<Record<string, unknown>[]> {
+  const rows = await db(ctx).select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
   return rows.map(row => ({ ...row, body: Buffer.from(row.body).toString('base64') }))
 }
 
 /** Deletes every file of a plugin (uninstalling it, after its backup); returns how many. */
-export async function forgetFiles(db: DbOrTx, plugin: string): Promise<number> {
-  return (await db.delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
+export async function forgetFiles(ctx: DataContext, plugin: string): Promise<number> {
+  return (await db(ctx).delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
 }
 
 /** Deletes a plugin's files written before `before` (its retention kind's period); returns how many. */
-export async function purgeFiles(db: DbOrTx, plugin: string, before: Date): Promise<number> {
-  return (await db.delete(t).where(and(eq(t.plugin, plugin), lt(t.createdAt, before))).returning({ key: t.key })).length
+export async function purgeFiles(ctx: DataContext, plugin: string, before: Date): Promise<number> {
+  return (await db(ctx).delete(t).where(and(eq(t.plugin, plugin), lt(t.createdAt, before))).returning({ key: t.key })).length
 }
 
 // A plugin's private files, each body as base64, backed up and forgotten when it is uninstalled (review foundation 1).
 registerPluginOwnedData({
   key: 'files',
-  backup: async (db, plugin) => ({ [getTableName(pluginFileData)]: await fileRowsOf(db, plugin) }),
-  forget: async (tx, plugin) => ({ files: await forgetFiles(tx, plugin) })
+  backup: own(async (db, plugin) => ({ [getTableName(pluginFileData)]: await fileRowsOf({ db }, plugin) })),
+  forget: own(async (tx, plugin) => ({ files: await forgetFiles({ db: tx }, plugin) }))
 })

@@ -166,7 +166,7 @@ describe('the missing worker in the error log (decision 0018)', () => {
     const redis = instance(clock)
     const admins = [container('admin', redis, clock), container('admin', redis, clock)].map(runtime => Object.assign(runtime, { db: test.db }))
     const stops = admins.map((runtime, index) => watchForWorker(runtime, { holder: `admin-${index}`, clock }))
-    const logged = () => test.db.select().from(tables.errorLog)
+    const logged = () => test.owner.select().from(tables.errorLog)
     // A worker starting beside the admin has two minutes before anything is said.
     await clock.advance(119_000)
     expect(await logged()).toEqual([])
@@ -197,12 +197,12 @@ describe('the missing worker in the error log (decision 0018)', () => {
       const stop = await startBackground(worker, { holder: 'worker-1', clock, include: () => false })
       await stop()
       // Its first batch may have run before the stop: the row and its one job are there either way.
-      expect(await test.db.select({ id: tables.dataMigrationsTable.id, version: tables.dataMigrationsTable.version }).from(tables.dataMigrationsTable)).toEqual([{ id: 'core:worker-probe', version: 1 }])
-      expect(await test.db.select({ queue: tables.queueOutbox.queue }).from(tables.queueOutbox)).toEqual([{ queue: 'data-migrations.run' }])
+      expect(await test.owner.select({ id: tables.dataMigrationsTable.id, version: tables.dataMigrationsTable.version }).from(tables.dataMigrationsTable)).toEqual([{ id: 'core:worker-probe', version: 1 }])
+      expect(await test.owner.select({ queue: tables.queueOutbox.queue }).from(tables.queueOutbox)).toEqual([{ queue: 'data-migrations.run' }])
       // Started again at the same version: nothing new.
       const again = await startBackground(worker, { holder: 'worker-1', clock, include: () => false })
       await again()
-      expect(await test.db.select({ queue: tables.queueOutbox.queue }).from(tables.queueOutbox)).toHaveLength(1)
+      expect(await test.owner.select({ queue: tables.queueOutbox.queue }).from(tables.queueOutbox)).toHaveLength(1)
     } finally {
       unregisterDataMigration('core:worker-probe')
     }

@@ -1,7 +1,8 @@
 /**
  * Applies core's migrations the database lacks, then exits: for a deploy script, CI or Shade Desk that migrates before
  * it starts SHADE, instead of `MIGRATE_ON_START` on the admin container. The plugins' migrations still run when SHADE
- * starts, after the plugins are read (decision 0004 point 6).
+ * starts, after the plugins are read (decision 0004 point 6). The row-level policies are written after core's migrations
+ * for core and the installed plugins, as the admin's start writes them (`applyPluginRowSecurity`).
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/migrate.mjs`):
  *   migrate
@@ -18,10 +19,12 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, runMigrations, type Database } from '@shadestack/core/db'
 import { listUpgrades, pendingMigrations, recordUpgrade, type PendingMigrations } from '@shadestack/core/upgrades'
-import { SHADE_VERSION } from '@shadestack/core/services'
+import { log, SHADE_VERSION } from '@shadestack/core/services'
+import { applyPluginRowSecurity, loadPlugins, type AnyPlugin } from '@shadestack/core/plugins'
 import { upgradeBackupFor } from '../bootstrap/backups.ts'
+import { loadInstalledAndDevPlugins } from '../bootstrap/plugin-loading.ts'
 import { checkDatabase } from '../bootstrap/start.ts'
-import { loadConfig } from '../config.ts'
+import { loadConfig, type Config } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { consoleContext } from './context.ts'
 
@@ -84,26 +87,51 @@ export async function recordCoreMigrations(db: Database, applied: string[], back
   })
 }
 
+/**
+ * Core's migrations as the database's owner, then the row-security step for core and the plugins `installed` gives, the
+ * one the admin's start runs (`applyPluginRowSecurity`): the plugins' openings on core's tables and the narrow views
+ * they read are written as the start writes them, never dropped until it runs.
+ */
+export async function migrateAsOwner(owner: Database, migrationsDir: string, installed: () => Promise<readonly AnyPlugin[]>): Promise<void> {
+  await runMigrations(owner, migrationsDir)
+  await applyPluginRowSecurity(owner, await installed())
+}
+
+/** The trusted plugins the admin's start would load, read as it reads them, without migrating them or starting anything. */
+async function installedPlugins(config: Config, db: Database): Promise<readonly AnyPlugin[]> {
+  const { list, dirs } = await loadInstalledAndDevPlugins(config, db, async (report) => {
+    log.warn(`left out: ${report.source}`)
+  })
+  return (await loadPlugins(list, { db, migrate: false, pluginDirs: dirs })).plugins
+}
+
 async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
   const config = loadConfig()
+  // The migrations, and the backup before them, run as the database's owner (decision 0007 point 9); the rest as the running role.
+  if (!config.DATABASE_OWNER_URL) {
+    console.error('DATABASE_OWNER_URL is not set: the migrations run as the database\'s owner (run this in the admin container)')
+    return 1
+  }
   const db = createDb(config.DATABASE_URL, { max: 1 })
+  const owner = createDb(config.DATABASE_OWNER_URL, { max: 1 })
   try {
     await checkDatabase(db, config.DATABASE_URL)
-    const backup = upgradeBackupFor(config, db, consoleContext(db, 'migrate'))
+    await checkDatabase(owner, config.DATABASE_OWNER_URL)
+    const backup = upgradeBackupFor(config, owner, consoleContext(db, 'migrate'))
     return await runMigrate(argv, {
       pending: () => pendingMigrations(db, { core: config.MIGRATIONS_DIR }),
       backup: async (pending) => {
         await backup.before(pending)
         return backup.taken()
       },
-      migrate: () => runMigrations(db, config.MIGRATIONS_DIR),
+      migrate: () => migrateAsOwner(owner, config.MIGRATIONS_DIR, () => installedPlugins(config, db)),
       record: (applied, backupId) => recordCoreMigrations(db, applied, backupId, `console@${hostname()}`),
       out: line => console.log(line),
       err: line => console.error(line)
     })
   } finally {
-    await db.$client.end()
+    await Promise.all([db.$client.end(), owner.$client.end()])
   }
 }
 

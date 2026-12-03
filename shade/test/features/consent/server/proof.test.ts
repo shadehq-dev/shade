@@ -27,21 +27,21 @@ describe('proof of consent', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.consentReceipts)
-    await test.db.delete(tables.consentConfigurations)
-    await test.db.delete(tables.auditLog)
+    await test.owner.delete(tables.consentReceipts)
+    await test.owner.delete(tables.consentConfigurations)
+    await test.owner.delete(tables.auditLog)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, { actor: testActor(role, 'Admin') })
 
   it('logs each distinct configuration once, live until the next one, and none without categories', async () => {
-    const first = await recordConsentConfiguration(test.db, [video, maps])
-    expect(await recordConsentConfiguration(test.db, [video, maps])).toBe(first)
-    const second = await recordConsentConfiguration(test.db, [maps])
+    const first = await recordConsentConfiguration(test.owner, [video, maps])
+    expect(await recordConsentConfiguration(test.owner, [video, maps])).toBe(first)
+    const second = await recordConsentConfiguration(test.owner, [maps])
     expect(second).not.toBe(first)
-    expect(await recordConsentConfiguration(test.db, [])).toBeNull()
+    expect(await recordConsentConfiguration(test.owner, [])).toBeNull()
     // The same set again is a new row: a configuration is live in one stretch.
-    const again = await recordConsentConfiguration(test.db, [video, maps])
+    const again = await recordConsentConfiguration(test.owner, [video, maps])
     expect(again).not.toBe(first)
     const log = await listConsentConfigurations(ctx())
     expect(log.map(row => row.id)).toEqual([again, second, first])
@@ -49,22 +49,22 @@ describe('proof of consent', () => {
     // Bounded (mess review 4e): the newest only.
     expect((await listConsentConfigurations(ctx(), 2)).map(row => row.id)).toEqual([again, second])
     expect(log[0]).toMatchObject({ categories: [video, maps], shadeVersion: expect.any(String) })
-    expect((await test.db.select().from(tables.consentConfigurations).where(eq(tables.consentConfigurations.id, again!)))[0]?.hash).toBe(configurationHash([video, maps]))
+    expect((await test.owner.select().from(tables.consentConfigurations).where(eq(tables.consentConfigurations.id, again!)))[0]?.hash).toBe(configurationHash([video, maps]))
     await expect(listConsentConfigurations(ctx('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('logs one configuration when two readers see a new one at once', async () => {
-    const ids = await Promise.all([recordConsentConfiguration(test.db, [maps]), recordConsentConfiguration(test.db, [maps])])
+    const ids = await Promise.all([recordConsentConfiguration(test.owner, [maps]), recordConsentConfiguration(test.owner, [maps])])
     expect(ids[0]).toBe(ids[1])
-    expect(await test.db.select().from(tables.consentConfigurations)).toHaveLength(1)
+    expect(await test.owner.select().from(tables.consentConfigurations)).toHaveLength(1)
   })
 
   it('keeps a receipt only for a choice answering the configuration\'s categories at their versions, where one needs proof', async () => {
-    const configuration = (await recordConsentConfiguration(test.db, [video, maps]))!
+    const configuration = (await recordConsentConfiguration(test.owner, [video, maps]))!
     const receiptId = randomUUID()
     const choices = [{ key: 'videos.player', version: video.version, granted: false }, { key: 'maps.embed', version: maps.version, granted: true }]
-    await storeConsentReceipt(test.db, { receiptId, configuration, choices }, null)
-    const [row] = await test.db.select().from(tables.consentReceipts)
+    await storeConsentReceipt(test, { receiptId, configuration, choices }, null)
+    const [row] = await test.owner.select().from(tables.consentReceipts)
     expect(row).toMatchObject({ receiptId, configurationId: configuration, choices, accountId: null })
     // Nothing else is kept: these are its columns.
     expect(Object.keys(row!).sort()).toEqual(['accountId', 'choices', 'configurationId', 'createdAt', 'id', 'receiptId'])
@@ -76,18 +76,18 @@ describe('proof of consent', () => {
       { receiptId, configuration: randomUUID(), choices },
       { receiptId: 'not-a-uuid', configuration, choices },
       { receiptId, configuration, choices, address: '1.2.3.4' }
-    ]) await expect(storeConsentReceipt(test.db, bad, null), JSON.stringify(bad)).rejects.toMatchObject({ code: 'VALIDATION' })
+    ]) await expect(storeConsentReceipt(test, bad, null), JSON.stringify(bad)).rejects.toMatchObject({ code: 'VALIDATION' })
     // A banner where nothing needs proof keeps no receipt.
-    const plain = (await recordConsentConfiguration(test.db, [video]))!
-    await expect(storeConsentReceipt(test.db, { receiptId, configuration: plain, choices: [choices[0]] }, null)).rejects.toMatchObject({ code: 'VALIDATION' })
+    const plain = (await recordConsentConfiguration(test.owner, [video]))!
+    await expect(storeConsentReceipt(test, { receiptId, configuration: plain, choices: [choices[0]] }, null)).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('finds and erases a visitor\'s receipts by the id their banner showed them, admins only, audited without the id', async () => {
-    const configuration = (await recordConsentConfiguration(test.db, [maps]))!
+    const configuration = (await recordConsentConfiguration(test.owner, [maps]))!
     const mine = randomUUID()
     const theirs = randomUUID()
     for (const [receiptId, granted] of [[mine, true], [mine, false], [theirs, true]] as const) {
-      await storeConsentReceipt(test.db, { receiptId, configuration, choices: [{ key: 'maps.embed', version: maps.version, granted }] }, null)
+      await storeConsentReceipt(test, { receiptId, configuration, choices: [{ key: 'maps.embed', version: maps.version, granted }] }, null)
     }
     expect((await findConsentReceipts(ctx(), mine)).map(receipt => receipt.choices[0]?.granted)).toEqual([true, false])
     await expect(findConsentReceipts(ctx('editor'), mine)).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -102,13 +102,13 @@ describe('proof of consent', () => {
   })
 
   it('keeps a signed-in user\'s receipts as their account\'s data, erased with it', async () => {
-    const configuration = (await recordConsentConfiguration(test.db, [maps]))!
-    const [user] = await test.db.insert(tables.accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning({ id: tables.accounts.id })
-    await storeConsentReceipt(test.db, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, user!.id)
-    await storeConsentReceipt(test.db, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, null)
-    expect(await eraseAccountData(test.db, [user!.id])).toMatchObject({ 'consent-receipts': 1 })
-    expect(await test.db.select().from(tables.consentReceipts)).toHaveLength(1)
-    await test.db.delete(tables.accounts)
+    const configuration = (await recordConsentConfiguration(test.owner, [maps]))!
+    const [user] = await test.owner.insert(tables.accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning({ id: tables.accounts.id })
+    await storeConsentReceipt(test, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, user!.id)
+    await storeConsentReceipt(test, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, null)
+    expect(await eraseAccountData(test, [user!.id])).toMatchObject({ 'consent-receipts': 1 })
+    expect(await test.owner.select().from(tables.consentReceipts)).toHaveLength(1)
+    await test.owner.delete(tables.accounts)
   })
 
   it('keeps receipts 3 years, a period nobody changes', () => {

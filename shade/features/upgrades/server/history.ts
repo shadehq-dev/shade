@@ -2,6 +2,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { listUpgrades, type UpgradeRecord } from '../../../kernel/upgrades/history.ts'
 import type { UpgradeView } from '../shared/release.ts'
+import { db } from './data.ts'
 
 /*
  * The update history on Settings, Updates (decision 0004 point 6, batch UP1): the kernel's `upgrade_history`, newest
@@ -29,5 +30,5 @@ const viewOf = (row: UpgradeRecord): UpgradeView => ({
 /** The last 50 upgrades, newest first. Permission: `upgrades.read`. */
 export async function listUpgradeHistory(ctx: ServiceContext): Promise<UpgradeView[]> {
   assertCan(ctx.actor, 'upgrades.read')
-  return (await listUpgrades(ctx.db)).map(viewOf)
+  return (await listUpgrades(db(ctx))).map(viewOf)
 }

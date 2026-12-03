@@ -8,6 +8,7 @@ import { apiTokens, teamLinks } from './team.sql.ts'
 import { purgeExpiredSignIns } from './auth-store.ts'
 import { purgeTokenRequests } from './token-requests.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { db, own } from './data.ts'
 
 /*
  * What the team part keeps about team members, and for how long (decision 0017): their accounts, what they did (the
@@ -20,7 +21,7 @@ registerPersonalData({
   key: 'editor-account',
   label: 'privacy.kinds.editorAccount',
   keepReason: 'privacy.kinds.editorAccountKept',
-  find: async (ctx, email) => (await ctx.db.select({ name: teamMembers.name, email: teamMembers.email, role: teamMembers.role, createdAt: teamMembers.createdAt })
+  find: async (ctx, email) => (await db(ctx).select({ name: teamMembers.name, email: teamMembers.email, role: teamMembers.role, createdAt: teamMembers.createdAt })
     .from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })
@@ -32,9 +33,9 @@ registerPersonalData({
   label: 'privacy.kinds.auditLog',
   keepReason: 'privacy.kinds.auditLogKept',
   find: async (ctx, email) => {
-    const [account] = await ctx.db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email))
-    const own = account ? await findAuditEntries(ctx.db, { filter: { actorId: account.id } }) : []
-    const failed = await findAuditEntries(ctx.db, { filter: { all: [{ action: 'team.login-failed' }, { meta: ['email'], equals: email }] } })
+    const [account] = await db(ctx).select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email))
+    const own = account ? await findAuditEntries(ctx, { filter: { actorId: account.id } }) : []
+    const failed = await findAuditEntries(ctx, { filter: { all: [{ action: 'team.login-failed' }, { meta: ['email'], equals: email }] } })
     return [...own, ...failed].map(({ action, summary, createdAt }) => ({ action, summary, createdAt: toIso(createdAt) }))
   }
 })
@@ -46,9 +47,9 @@ registerRetention({
   help: 'retention.kinds.expiredTokensHelp',
   defaultDays: 90,
   minDays: 1,
-  purge: async (db, before) => (await db.delete(apiTokens)
+  purge: own(async (db, before) => (await db.delete(apiTokens)
     .where(and(isNotNull(apiTokens.expiresAt), lt(apiTokens.expiresAt, before)))
-    .returning({ id: apiTokens.id })).length
+    .returning({ id: apiTokens.id })).length)
 })
 
 // A token's recent calls (decision 0010 point 14): the route, status and duration, with the client as a keyed hash.
@@ -59,7 +60,7 @@ registerRetention({
   help: 'retention.kinds.tokenRequestsHelp',
   defaultDays: 30,
   minDays: 7,
-  purge: purgeTokenRequests
+  purge: own(purgeTokenRequests)
 })
 
 // Editors' sessions, sign-in codes and links (decision 0010): Better Auth refuses expired ones but never deletes them,
@@ -70,19 +71,19 @@ registerRetention({
   help: 'retention.kinds.expiredSessionsHelp',
   defaultDays: 1,
   minDays: 1,
-  purge: async (db, before) => {
+  purge: own(async (db, before) => {
     const links = await db.delete(teamLinks).where(lt(teamLinks.expiresAt, before)).returning({ id: teamLinks.id })
     return await purgeExpiredSignIns(db, before) + links.length
-  }
+  })
 })
 
 // The admin language an editor chose, so emails to the business are written in it (decision 0017).
 const chosen = (locale: string | null) => (locale === 'nl' || locale === 'en' ? locale : null)
 setEditorLanguages({
-  byEmail: async (db, emails) => new Map(emails.length
+  byEmail: own(async (db, emails) => new Map(emails.length
     ? (await db.select({ email: teamMembers.email, locale: teamMembers.locale }).from(teamMembers).where(inArray(teamMembers.email, [...emails])))
         .flatMap(teamMember => (chosen(teamMember.locale) ? [[teamMember.email, chosen(teamMember.locale)!] as const] : []))
-    : []),
-  byId: async (db, id) => chosen((await db.select({ locale: teamMembers.locale }).from(teamMembers).where(eq(teamMembers.id, id)))[0]?.locale ?? null),
-  addressOf: async (db, id) => (await db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.id, id), eq(teamMembers.active, true))))[0]?.email ?? null
+    : [])),
+  byId: own(async (db, id) => chosen((await db.select({ locale: teamMembers.locale }).from(teamMembers).where(eq(teamMembers.id, id)))[0]?.locale ?? null)),
+  addressOf: own(async (db, id) => (await db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.id, id), eq(teamMembers.active, true))))[0]?.email ?? null)
 })

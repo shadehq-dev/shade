@@ -53,7 +53,7 @@ describe('the update preview and history (decision 0004 point 6)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.teamMembers).values({ id: admin.id, email: 'ada@example.org', name: 'Ada', role: 'admin' })
+    await test.owner.insert(tables.teamMembers).values({ id: admin.id, email: 'ada@example.org', name: 'Ada', role: 'admin' })
   })
   afterEach(async () => {
     await test.drop()
@@ -69,14 +69,14 @@ describe('the update preview and history (decision 0004 point 6)', () => {
       steps: [{ version: '0.2.0', steps: [{ text: 'Set SHADE_NEXT.' }] }]
     }
   }
-  const install = (name: string, shade: string, extra: Record<string, unknown> = {}) => test.db.insert(tables.pluginPackages).values({ name, version: '1.0.0', package: { name, version: '1.0.0', shade, ...extra }, signedBy: 'rg-digital' })
+  const install = (name: string, shade: string, extra: Record<string, unknown> = {}) => test.owner.insert(tables.pluginPackages).values({ name, version: '1.0.0', package: { name, version: '1.0.0', shade, ...extra }, signedBy: 'rg-digital' })
 
   it('lists the steps, the migrations the database lacks, and the plugins that won\'t run after it', async () => {
     await install('shop', '^0.1.0')
     await install('forms', '>=0.1.0')
     await install('ledger', '>=0.1.0', { requires: { shop: '^1.0.0' } })
-    await test.db.insert(tables.dataMigrationsTable).values({ id: 'core:fill', version: 1, state: 'running' })
-    const preview = await planUpdate(test.db, await nextRelease(), '0.1.0')
+    await test.owner.insert(tables.dataMigrationsTable).values({ id: 'core:fill', version: 1, state: 'running' })
+    const preview = await planUpdate(test, await nextRelease(), '0.1.0')
     expect(preview).toMatchObject({ from: '0.1.0', to: '0.2.0', direction: 'newer', ready: false })
     expect(preview.steps).toEqual([{ version: '0.2.0', text: 'Set SHADE_NEXT.', plugins: [] }])
     expect(preview.migrations).toEqual([{ tag: '0099_next', note: 'A column `next`' }])
@@ -89,31 +89,31 @@ describe('the update preview and history (decision 0004 point 6)', () => {
 
   it('counts a package staged for the target in place of the installed one, so it is not listed among those that won\'t run (batch UP2)', async () => {
     await install('shop', '^0.1.0')
-    await test.db.insert(tables.pluginStagedPackages).values({ name: 'shop', version: '2.0.0', package: { name: 'shop', version: '2.0.0', shade: '^0.2.0' }, signedBy: 'rg-digital', accepted: {} })
-    const preview = await planUpdate(test.db, await nextRelease(), '0.1.0')
+    await test.owner.insert(tables.pluginStagedPackages).values({ name: 'shop', version: '2.0.0', package: { name: 'shop', version: '2.0.0', shade: '^0.2.0' }, signedBy: 'rg-digital', accepted: {} })
+    const preview = await planUpdate(test, await nextRelease(), '0.1.0')
     expect(preview.plugins).toEqual([])
     expect(preview.ready).toBe(true)
     // A package staged for another SHADE than the target's does not count.
-    await test.db.update(tables.pluginStagedPackages).set({ package: { name: 'shop', version: '2.0.0', shade: '^0.3.0' } })
-    expect((await planUpdate(test.db, await nextRelease(), '0.1.0')).plugins.map(plugin => plugin.name)).toEqual(['shop'])
+    await test.owner.update(tables.pluginStagedPackages).set({ package: { name: 'shop', version: '2.0.0', shade: '^0.3.0' } })
+    expect((await planUpdate(test, await nextRelease(), '0.1.0')).plugins.map(plugin => plugin.name)).toEqual(['shop'])
   })
 
   it('is ready when every plugin fits, and says when the file is this version or an older one', async () => {
     await install('forms', '>=0.1.0')
     const file = await nextRelease()
-    expect((await planUpdate(test.db, file, '0.1.0')).ready).toBe(true)
-    expect((await planUpdate(test.db, file, '0.2.0')).direction).toBe('same')
-    expect((await planUpdate(test.db, file, '0.3.0')).direction).toBe('older')
+    expect((await planUpdate(test, file, '0.1.0')).ready).toBe(true)
+    expect((await planUpdate(test, file, '0.2.0')).direction).toBe('same')
+    expect((await planUpdate(test, file, '0.3.0')).direction).toBe('older')
   })
 
   it('is for admins, audited with who looked, and changes nothing else', async () => {
     const file = await nextRelease()
     await expect(previewUpdate(context(editor), JSON.stringify(file), '0.1.0')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await previewUpdate(context(admin), JSON.stringify(file), '0.1.0')
-    const entries = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'upgrades.preview'))
+    const entries = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'upgrades.preview'))
     expect(entries).toHaveLength(1)
     expect(entries[0]).toMatchObject({ actorName: 'Ada', targetType: 'upgrade', targetId: '0.2.0' })
-    expect(await test.db.select().from(tables.upgradeHistory)).toEqual([])
+    expect(await test.owner.select().from(tables.upgradeHistory)).toEqual([])
   })
 
   it('shows the history newest first, with the plugins that changed and the backup before each', async () => {

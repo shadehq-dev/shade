@@ -9,6 +9,8 @@ import { createRegistry } from '../../../kernel/registry.ts'
 import { setRoomCheck } from '../../../kernel/queue/plugin-jobs.ts'
 import { LIMIT_NAMES, LIMITS_IN_MB, type LimitName, type LimitUsage, type UsageOverview } from '../shared/limits.ts'
 import { limitUsage } from './limit-usage.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Usage limits per instance (decision 0004 point 15). The operator sets them in the server's environment; apps/api reads them
@@ -120,26 +122,26 @@ function full(limit: LimitName) {
  * a lock per limit, so two writes can't both take the last room. The others read the worker's snapshot, or count live
  * while it is stale. API requests are never refused (point 5).
  */
-export async function assertRoom(db: DbOrTx, limit: Exclude<LimitName, 'api-requests'>, adding = 1, now = new Date()): Promise<void> {
+export async function assertRoom(ctx: DataContext, limit: Exclude<LimitName, 'api-requests'>, adding = 1, now = new Date()): Promise<void> {
   const max = limitMax(limit)
   if (max === null) return
   let used: number
   if (EXACT.has(limit)) {
-    await advisoryLock(db, `limits:${limit}`)
-    used = await countNow(db, limit, now)
+    await advisoryLock(db(ctx), `limits:${limit}`)
+    used = await countNow(db(ctx), limit, now)
   } else {
-    used = (await snapshotOrLive(db, limit, now)).used
+    used = (await snapshotOrLive(db(ctx), limit, now)).used
   }
   if (used + adding > max) throw full(limit)
 }
 
 // The kernel asks it before a plugin's new job (the room check port, `kernel/ports.ts`).
-setRoomCheck((db, limit) => assertRoom(db, limit))
+setRoomCheck((db, limit) => assertRoom({ db }, limit))
 
 /** Whether there is room, without refusing: for an email over the day's limit, logged as `limited` and not sent. */
-export async function hasRoom(db: DbOrTx, limit: Exclude<LimitName, 'api-requests'>, adding = 1, now = new Date()): Promise<boolean> {
+export async function hasRoom(ctx: DataContext, limit: Exclude<LimitName, 'api-requests'>, adding = 1, now = new Date()): Promise<boolean> {
   try {
-    await assertRoom(db, limit, adding, now)
+    await assertRoom(ctx, limit, adding, now)
     return true
   } catch (error) {
     if ((error as { key?: string }).key === `limits.errors.${limit}`) return false
@@ -157,10 +159,10 @@ export async function countRequest(counters: Counters | undefined, now = new Dat
  * The worker's snapshot, every 5 minutes (point 6): the database size, entries, emails today and queued jobs, and the
  * API requests of this hour and the last from Redis (each hour's whole count, so taking it again never counts twice).
  */
-export async function takeUsageSnapshot(db: DbOrTx, counters: Counters | undefined, now = new Date()): Promise<void> {
+export async function takeUsageSnapshot(ctx: DataContext, counters: Counters | undefined, now = new Date()): Promise<void> {
   for (const limit of ['database', 'entries', 'emails-per-day', 'queued-jobs'] as const) {
-    const used = await countNow(db, limit, now)
-    await db.insert(limitUsage).values({ limit, period: '', used, takenAt: now })
+    const used = await countNow(db(ctx), limit, now)
+    await db(ctx).insert(limitUsage).values({ limit, period: '', used, takenAt: now })
       .onConflictDoUpdate({ target: [limitUsage.limit, limitUsage.period], set: { used, takenAt: now } })
   }
   if (counters) {
@@ -168,11 +170,11 @@ export async function takeUsageSnapshot(db: DbOrTx, counters: Counters | undefin
       const used = await counters.peek(`usage:requests:${hour}`).catch(() => 0)
       if (!used) continue
       // The hour's count only grows while its counter lives: the larger of the two is the hour's.
-      await db.insert(limitUsage).values({ limit: 'api-requests', period: hour, used, takenAt: now })
+      await db(ctx).insert(limitUsage).values({ limit: 'api-requests', period: hour, used, takenAt: now })
         .onConflictDoUpdate({ target: [limitUsage.limit, limitUsage.period], set: { used: sql`greatest(${limitUsage.used}, ${used})`, takenAt: now } })
     }
   }
-  await db.delete(limitUsage).where(and(eq(limitUsage.limit, 'api-requests'), like(limitUsage.period, '____-__-__T__'), lt(limitUsage.takenAt, new Date(now.getTime() - REQUEST_HOURS_KEPT_MS))))
+  await db(ctx).delete(limitUsage).where(and(eq(limitUsage.limit, 'api-requests'), like(limitUsage.period, '____-__-__T__'), lt(limitUsage.takenAt, new Date(now.getTime() - REQUEST_HOURS_KEPT_MS))))
 }
 
 const levelOf = (used: number, max: number | null): 0 | 80 | 100 => (max === null ? 0 : used >= max ? 100 : used >= max * 0.8 ? 80 : 0)
@@ -193,14 +195,14 @@ async function usageOf(db: DbOrTx, now: Date): Promise<LimitUsage[]> {
 /** The Usage card (point 9): every limit, used and its maximum. Permission: `settings.read`. */
 export async function getUsage(ctx: ServiceContext, now = new Date()): Promise<UsageOverview> {
   assertCan(ctx.actor, 'settings.read')
-  const limits = await usageOf(ctx.db, now)
+  const limits = await usageOf(db(ctx), now)
   const taken = limits.map(limit => limit.takenAt).filter((at): at is string => !!at).sort().at(-1) ?? null
   return { limits, takenAt: taken }
 }
 
 /** For the operator's metrics (point 8): used and maximum per limit, the maximum omitted where there is none. */
-export async function usageForMetrics(db: DbOrTx, now = new Date()): Promise<LimitUsage[]> {
-  return usageOf(db, now)
+export async function usageForMetrics(ctx: DataContext, now = new Date()): Promise<LimitUsage[]> {
+  return usageOf(db(ctx), now)
 }
 
 /** The levels a limit was alerted at on `day`, from its `alerted` mark (`2026-11-11:80,100`). */
@@ -214,16 +216,16 @@ function alertedOn(alerted: string | null | undefined, day: string): number[] {
  * alerted. For the `limits` alert rule: each level raises once a day, however often the use moves between 80% and
  * 100% (and 80% after 100% on the same day raises nothing).
  */
-export async function limitsToAlert(db: DbOrTx, now = new Date()): Promise<{ limit: LimitName, level: 80 | 100 }[]> {
+export async function limitsToAlert(ctx: DataContext, now = new Date()): Promise<{ limit: LimitName, level: 80 | 100 }[]> {
   const day = now.toISOString().slice(0, 10)
   const found: { limit: LimitName, level: 80 | 100 }[] = []
-  for (const usage of await usageOf(db, now)) {
+  for (const usage of await usageOf(db(ctx), now)) {
     if (usage.level === 0) continue
-    const [row] = await db.select({ alerted: limitUsage.alerted }).from(limitUsage).where(and(eq(limitUsage.limit, usage.limit), eq(limitUsage.period, 'alert')))
+    const [row] = await db(ctx).select({ alerted: limitUsage.alerted }).from(limitUsage).where(and(eq(limitUsage.limit, usage.limit), eq(limitUsage.period, 'alert')))
     const levels = alertedOn(row?.alerted, day)
     if (levels.some(level => level >= usage.level)) continue
     const key = `${day}:${[...levels, usage.level].join(',')}`
-    await db.insert(limitUsage).values({ limit: usage.limit, period: 'alert', used: usage.used, takenAt: now, alerted: key })
+    await db(ctx).insert(limitUsage).values({ limit: usage.limit, period: 'alert', used: usage.used, takenAt: now, alerted: key })
       .onConflictDoUpdate({ target: [limitUsage.limit, limitUsage.period], set: { used: usage.used, takenAt: now, alerted: key } })
     found.push({ limit: usage.limit, level: usage.level })
   }
@@ -234,7 +236,7 @@ export async function limitsToAlert(db: DbOrTx, now = new Date()): Promise<{ lim
  * The database limit for what the team creates (decision 0004 point 15.4): refused for a team member (or their token), never
  * for a visitor's write, a plugin acting for one, or the system, so a full database never loses a customer's order.
  */
-export async function assertTeamRoom(db: DbOrTx, actor: { role: string } | null | undefined, now = new Date()): Promise<void> {
+export async function assertTeamRoom(ctx: DataContext, actor: { role: string } | null | undefined, now = new Date()): Promise<void> {
   // The team's roles (`TeamRole`): what they create is refused at the database limit; visitors', plugins' and the system's goes on.
-  if (actor && TeamRole.safeParse(actor.role).success) await assertRoom(db, 'database', 1, now)
+  if (actor && TeamRole.safeParse(actor.role).success) await assertRoom(ctx, 'database', 1, now)
 }

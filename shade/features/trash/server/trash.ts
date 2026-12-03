@@ -9,6 +9,7 @@ import { purgeExpiredMedia, purgeMedia, trashedMedia } from '../../media/server/
 import { registerRetention, retentionDays } from '../../retention/server/index.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
 import { TrashQuery, type EmptyTrashResult, type TrashItem } from '../shared/trash.ts'
+import { own } from './data.ts'
 
 /*
  * The trash (decision 0008 point 14): the one Trash screen for entries and media, "Empty trash", and retention's `trash`
@@ -40,15 +41,15 @@ export async function listTrash(ctx: ServiceContext, query: Partial<TrashQuery>)
   const slugs = type === 'media' ? [] : deletableCollections(ctx)
   const withMedia = type !== 'entry' && can(ctx.actor, 'media.delete')
   const [entries, media] = await Promise.all([
-    trashedEntries(ctx.db, slugs, wanted),
-    withMedia ? trashedMedia(ctx.db, wanted) : { items: [], total: 0 }
+    trashedEntries(ctx, slugs, wanted),
+    withMedia ? trashedMedia(ctx, wanted) : { items: [], total: 0 }
   ])
   const merged = [
     ...entries.items.map(item => ({ type: 'entry' as const, collection: item.collection, id: item.id, title: item.title, deletedAt: item.deletedAt, deletedBy: item.deletedBy })),
     ...media.items.map(item => ({ type: 'media' as const, collection: null, id: item.id, title: item.filename, deletedAt: item.deletedAt, deletedBy: item.deletedBy }))
   ].sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime()).slice((page - 1) * perPage, wanted)
-  const names = await teamMemberNames(ctx.db, merged.map(item => item.deletedBy))
-  const days = await retentionDays(ctx.db, TRASH_RETENTION)
+  const names = await teamMemberNames(ctx, merged.map(item => item.deletedBy))
+  const days = await retentionDays(ctx, TRASH_RETENTION)
   const limited = await limitedTrashedEntries(ctx, merged.flatMap(item => (item.collection ? [{ collection: item.collection, id: item.id }] : [])))
   return {
     items: merged.map(item => ({
@@ -112,5 +113,5 @@ registerRetention({
   help: 'retention.kinds.trashHelp',
   defaultDays: 30,
   minDays: 1,
-  purge: async (db, before) => await purgeExpiredEntries(db, before) + await purgeExpiredMedia(db, before)
+  purge: own(async (db, before) => await purgeExpiredEntries({ db }, before) + await purgeExpiredMedia({ db }, before))
 })

@@ -1,10 +1,12 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { db, own } from './data.ts'
 import * as z from 'zod'
 import { inTransaction, pluginOfContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { assertUnchangedSince, conflict, forbidden, fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { capabilityRefusal, settingsOfCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
@@ -100,10 +102,10 @@ async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
  */
 // The provider registry asks Postgres which plugins are on (under its lock), not this container's switch: a plugin
 // switched on elsewhere a moment ago still needs its providers (decision 0013).
-readPluginsOnWith(async db => [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name))
+readPluginsOnWith(own(async db => [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)))
 
-export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
-  const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
+export async function refreshPluginSwitch(ctx: DataContext): Promise<void> {
+  const enabled = [...(await rows(db(ctx))).values()].filter(row => row.enabled).map(row => row.name)
   setCatalogSwitch(installedPlugins().map(plugin => plugin.name), enabled)
 }
 
@@ -112,7 +114,7 @@ export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
 // read first, since the worker that delivers this may not have heard of the change yet. On the worker that builds, like
 // the path moves (`kernel/rebuild-lease.ts`).
 subscribe('plugins.plugin.switched', 'plugins.addresses', async (ctx) => {
-  await refreshPluginSwitch(ctx.db)
+  await refreshPluginSwitch(ctx)
   await followEveryAddress(ctx)
 }, { claimsHere: ctx => buildsHere(ctx.rebuild) })
 
@@ -181,18 +183,18 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
  */
 export async function listPlugins(ctx: ServiceContext, trust: Readonly<Record<string, PluginTrust>> = {}): Promise<PluginInfo[]> {
   assertCan(ctx.actor, 'plugins.read')
-  const all = await rows(ctx.db)
-  const ready = await readyProviders(ctx.db)
+  const all = await rows(db(ctx))
+  const ready = await readyProviders(db(ctx))
   // An approved plugin's badge names who approved it (decision 0011 point 6): their name, never their id.
   const approverIds = [...new Set(Object.values(trust).flatMap(known => known.level === 'trusted' && known.by === 'approval' && known.approvedBy ? [known.approvedBy] : []))]
-  const approvers = await teamMemberNames(ctx.db, approverIds)
-  return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready, trust, approvers)))
+  const approvers = await teamMemberNames(ctx, approverIds)
+  return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(db(ctx), plugin), ready, trust, approvers)))
 }
 
 /** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
 export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]> {
   assertSignedIn(ctx.actor)
-  const all = await rows(ctx.db)
+  const all = await rows(db(ctx))
   // A plugin counts as off while a plugin it requires is off (decision 0012), as the server's switch has it.
   const on = (name: string, seen: ReadonlySet<string> = new Set()): boolean => {
     const plugin = installedPlugins().find(candidate => candidate.name === name)
@@ -227,7 +229,8 @@ export async function switchPlugin(
 ): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
-  const changed = await inTransaction(ctx, async ({ db: tx }) => {
+  const changed = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // One switch at a time, so two admins cannot switch a plugin and its requirement off together; and none while a
     // provider it may need is switched or set up (the provider lock, decision 0013), always taken in this order.
     await advisoryLock(tx, 'plugins')
@@ -255,7 +258,7 @@ export async function switchPlugin(
     }
     await tx.insert(pluginsTable).values({ name, enabled, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: pluginsTable.name, set: { enabled, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: enabled ? 'plugins.enable' : 'plugins.disable',
       targetType: 'plugin',
       targetId: name,
@@ -273,7 +276,7 @@ export async function switchPlugin(
   })
 
   if (changed) {
-    await refreshPluginSwitch(ctx.db)
+    await refreshPluginSwitch(ctx)
     // Every other container re-reads the switch and brings its sandbox in line (decision 0007 point 3).
     announce(ctx, 'plugins', enabled ? 'enabled' : 'disabled')
     try {
@@ -336,7 +339,8 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
   const checkedSecrets = (secretSchema as z.ZodType<Record<string, string | null>>).safeParse(secretInput)
   if (!checkedSecrets.success) throw fromZodError(checkedSecrets.error)
 
-  const saved = await inTransaction(ctx, async ({ db: tx }) => {
+  const saved = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(pluginsTable).where(eq(pluginsTable.name, name))
     assertUnchangedSince(baseUpdatedAt, row?.updatedAt ?? null)
@@ -366,7 +370,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
     }
     await tx.insert(pluginsTable).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: pluginsTable.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, {
+    await recordAudit(withDb(ctx, tx), ctx, {
       action: 'plugins.settings',
       targetType: 'plugin',
       targetId: name,
@@ -382,7 +386,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
   if (saved) {
     announce(ctx, 'site', 'plugin-settings')
   }
-  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyProviders(ctx.db), {})
+  return infoOf(plugin, await rows(db(ctx)), await holdsData(db(ctx), plugin), await readyProviders(db(ctx)), {})
 }
 
 /**
@@ -423,7 +427,7 @@ function withDefaults(plugin: ShadePlugin, values: Record<string, unknown>): Rec
  */
 export async function readPluginSettings(ctx: { db: DbOrTx, vault?: ServiceContext['vault'] }, name: string): Promise<Record<string, unknown>> {
   const plugin = pluginNamed(name)
-  const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, name))
+  const [row] = await db(ctx).select().from(pluginsTable).where(eq(pluginsTable.name, name))
   const values: Record<string, unknown> = { ...row?.settings }
   for (const key of secretNames(plugin)) {
     values[key] = openSealed(ctx.vault, row?.secrets[key])

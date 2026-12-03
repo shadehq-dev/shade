@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
 import { checkedLocale, getLanguages, getSettings, updateSettings } from '../../../../features/settings/server/settings.ts'
-import { entryProbePosts } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
+import { entryProbePostsVersions } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
@@ -12,7 +12,7 @@ describe('site languages', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
   })
   afterEach(async () => {
     resetEntryProbe()
@@ -28,11 +28,11 @@ describe('site languages', () => {
 
   it('checks a requested language: none or the default reads the default, another of the site\'s languages (hidden too) is kept, any other is refused', async () => {
     await updateSettings(context('admin'), { languages: { default: 'nl', others: [{ code: 'en', visible: false }] } })
-    expect(await checkedLocale(test.db, undefined)).toBeUndefined()
-    expect(await checkedLocale(test.db, '')).toBeUndefined()
-    expect(await checkedLocale(test.db, 'nl')).toBeUndefined()
-    expect(await checkedLocale(test.db, 'en')).toBe('en')
-    await expect(checkedLocale(test.db, 'de')).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'locale', message: '"de" is not one of the site\'s languages' }] })
+    expect(await checkedLocale(test, undefined)).toBeUndefined()
+    expect(await checkedLocale(test, '')).toBeUndefined()
+    expect(await checkedLocale(test, 'nl')).toBeUndefined()
+    expect(await checkedLocale(test, 'en')).toBe('en')
+    await expect(checkedLocale(test, 'de')).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'locale', message: '"de" is not one of the site\'s languages' }] })
   })
 
   it('adds languages, hidden until made visible, each once', async () => {
@@ -55,9 +55,10 @@ describe('site languages', () => {
   it('fixes the default language also against a first entry being created at that moment (the concurrency pass)', async () => {
     const admin = context('admin')
     await updateSettings(admin, { languages: { default: 'en', others: [] } })
-    // The first entry is held just before it is stored; meanwhile an admin changes the default language.
+    // The first entry is held once its row is written, before its first version and its commit; meanwhile an admin
+    // changes the default language.
     const held = hold()
-    const creating = createEntry(contextBeforeQuery(admin, 'insert', entryProbePosts, held.wait), 'entry-probe-posts', { data: { title: 'Contact', slug: 'contact', date: '2026-11-01' } })
+    const creating = createEntry(contextBeforeQuery(admin, 'insert', entryProbePostsVersions, held.wait), 'entry-probe-posts', { data: { title: 'Contact', slug: 'contact', date: '2026-11-01' } })
     await held.reached
     const changing = updateSettings(admin, { languages: { default: 'nl', others: [] } })
     await waitingOrSettled(test.db, changing)

@@ -52,7 +52,7 @@ describe('the plugin switch as an event', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     await loadPlugins([shop, listener], { db: test.db, migrate: false, pluginsDir: '.' })
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
   })
   afterAll(async () => {
     setPluginSwitch([], [])
@@ -95,20 +95,20 @@ describe('the plugin switch as an event', () => {
     const sent: { to: string[], subject: string, text: string }[] = []
     const mailing: ServiceContext = Object.create(admin(), { mail: { value: { send: async (message: { to: string[], subject: string, text: string }) => void sent.push(message) } } })
     await updateEmailSettings(mailing, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
-    await test.db.insert(tables.teamMembers).values([
+    await test.owner.insert(tables.teamMembers).values([
       { email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' },
       { email: 'bob@example.org', name: 'Bob', role: 'admin', locale: 'en' }
     ])
-    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.plugin-switched-off', language: 'nl', subject: '{plugin} staat uit', body: '{who} zette {plugin} uit.\n{redirects}\nKlaar.' })
+    await test.owner.insert(tables.emailTemplates).values({ template: 'alerts.plugin-switched-off', language: 'nl', subject: '{plugin} staat uit', body: '{who} zette {plugin} uit.\n{redirects}\nKlaar.' })
     try {
       await setPluginEnabled(mailing, 'shop', { enabled: true })
       await turnOffPlugin(mailing, 'shop', {})
       expect(sent.find(message => message.to.includes('anna@example.org'))).toMatchObject({ subject: 'shop staat uit', text: 'CLI zette shop uit.\nKlaar.' })
       expect(sent.find(message => message.to.includes('bob@example.org'))).toMatchObject({ subject: 'The shop plugin was switched off', text: 'CLI switched off the shop plugin.\n\n\nThe plugin\'s data is kept. You can switch it on again, export or uninstall it on the Plugins page of your SHADE admin.' })
     } finally {
-      await test.db.delete(tables.teamMembers)
-      await test.db.delete(tables.emailTemplates)
-      await test.db.delete(tables.providerSettings)
+      await test.owner.delete(tables.teamMembers)
+      await test.owner.delete(tables.emailTemplates)
+      await test.owner.delete(tables.providerSettings)
     }
   })
 
@@ -156,7 +156,7 @@ describe('the plugin switch and the address list', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     await loadPlugins([mapper], { db: test.db, migrate: false, pluginsDir: '.' })
-    await refreshPluginSwitch(test.db)
+    await refreshPluginSwitch(test)
   })
   afterAll(async () => {
     setPluginSwitch([], [])
@@ -182,7 +182,7 @@ describe('the plugin switch and the address list', () => {
     await setPluginEnabled(admin(), 'mapper', { enabled: false })
     await runQueuedJobs(worker)
     expect(await listed()).toEqual([])
-    expect(await test.db.$count(tables.publicPaths, sql`${tables.publicPaths.live}`)).toBe(0)
+    expect(await test.owner.$count(tables.publicPaths, sql`${tables.publicPaths.live}`)).toBe(0)
     expect(requests).toEqual([])
   })
 })

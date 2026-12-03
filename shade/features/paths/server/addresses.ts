@@ -1,10 +1,12 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { forPlugin, pluginCallback, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { SiteSettings } from '../../settings/shared/index.ts'
 import type { PublishedPageSummary } from '../shared/index.ts'
 import { publicPaths } from './paths.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Public addresses (decision 0003, cleanup step 4; plugins' since decision 0012): the one place that says where
@@ -77,12 +79,22 @@ const live = (entry: { plugin?: string }) => !entry.plugin || isPluginOn(entry.p
  * (the `paths` feature part), whose sources count only while it is on.
  */
 export function registerAddressSource(source: AddressSource, plugin?: string): void {
-  sources.set(source.name, { ...(plugin ? { plugin } : {}), source })
+  sources.set(source.name, plugin ? { plugin, source: asPlugin(source, plugin) } : { source })
+}
+
+/** A plugin's source, run as the plugin (`forPlugin`): its handle reaches the plugin's own tables, as row-level security asks. */
+function asPlugin(source: AddressSource, plugin: string): AddressSource {
+  // Called through `source` each time, so a source replaced or spied on after it registered is the one run.
+  return {
+    ...source,
+    list: (ctx, languages) => source.list(forPlugin(ctx, plugin), languages),
+    ...(source.moved ? { moved: (ctx: ServiceContext, languages: PublishedLanguages, entry: { collection: string, id: string }) => source.moved!(forPlugin(ctx, plugin), languages, entry) } : {})
+  }
 }
 
 /** Adds a plugin's item paths (the `paths` feature part). */
 export function registerItemPaths(plugin: string, paths: ItemPaths): void {
-  itemPathSources.set(plugin, paths)
+  itemPathSources.set(plugin, pluginCallback(plugin, paths))
 }
 
 /** Forgets the plugins' sources and item paths (the feature part's reset); core's own stay. */
@@ -107,7 +119,7 @@ const byPath = (a: PublishedAddress, b: PublishedAddress) => a.path.localeCompar
 export async function publicAddresses(ctx: ServiceContext, languages: PublishedLanguages): Promise<PublishedAddress[]> {
   const locales = new Set([languages.default, ...languages.visible])
   const covered = new Map<string, boolean>()
-  const rows = await ctx.db.select({
+  const rows = await db(ctx).select({
     key: publicPaths.key,
     path: publicPaths.path,
     collection: publicPaths.collection,
@@ -188,10 +200,10 @@ export async function entryPaths(ctx: ServiceContext, languages: PublishedLangua
  * The path of a collection's items in a language (`@shadestack/plugin-sdk/server`): a function of the item's slug, or
  * null when no plugin that is on gives the collection's items pages (for the website plugin: no published template).
  */
-export async function itemPathsOf(db: DbOrTx, collection: string, locale?: string): Promise<((slug: string) => string) | null> {
+export async function itemPathsOf(ctx: DataContext, collection: string, locale?: string): Promise<((slug: string) => string) | null> {
   for (const [plugin, paths] of itemPathSources) {
     if (!isPluginOn(plugin)) continue
-    const found = await paths(db, collection, locale)
+    const found = await paths(db(ctx), collection, locale)
     if (found) return found
   }
   return null

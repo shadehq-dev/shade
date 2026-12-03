@@ -18,6 +18,8 @@ import { errorLog, errorLogHours, permissionRefusals, pluginRefusals } from './e
 import { cleanPath, describeError, fingerprint, MAX_MESSAGE, MAX_STACK, scrub } from './fingerprint.ts'
 import { log } from '../../../kernel/log.ts'
 import { currentRequestId } from '../../../kernel/log-context.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The error log (decision 0018). The API, the hook runner, the jobs, the plugin loader and the sandbox report what
@@ -128,12 +130,12 @@ defineEvent({
 
 export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
   const refused = refusedPlugin(report.error)
-  if (refused) await recordPermissionRefusal(ctx.db, { kind: 'plugin', plugin: refused, action: refusedAction(report.error) ?? '', reason: refusedReason(report.error), via: ctx.via }, now)
+  if (refused) await recordPermissionRefusal(ctx, { kind: 'plugin', plugin: refused, action: refusedAction(report.error) ?? '', reason: refusedReason(report.error), via: ctx.via }, now)
   let recorded: { group: ErrorGroup, occurrence: 'new' | 'reopened' | 'repeat' }
   try {
     const { print, values } = prepare(report, now)
     recorded = await inTransaction(ctx, async (inTx) => {
-      const tx = inTx.db
+      const tx = db(inTx)
       const [before] = await tx.select({ id: errorLog.id, resolvedAt: errorLog.resolvedAt }).from(errorLog).where(eq(errorLog.fingerprint, print)).for('update')
       const [row] = before
         ? await tx.update(errorLog)
@@ -172,9 +174,9 @@ export async function reportSiteError(ctx: ServiceContext, input: z.input<typeof
   const report = parseInput(SiteErrorInput, input)
   const error = { name: report.name || 'Error', message: report.message, stack: report.stack }
   const site: ErrorReport = { source: 'site', error, request: { path: report.path }, reported: 'browser', release: report.release ?? null }
-  const [known] = await ctx.db.select({ id: errorLog.id }).from(errorLog).where(eq(errorLog.fingerprint, prepare(site, now).print))
+  const [known] = await db(ctx).select({ id: errorLog.id }).from(errorLog).where(eq(errorLog.fingerprint, prepare(site, now).print))
   if (!known) {
-    const [recent] = await ctx.db.select({ value: count() }).from(errorLog)
+    const [recent] = await db(ctx).select({ value: count() }).from(errorLog)
       .where(and(eq(errorLog.source, 'site'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
     if ((recent?.value ?? 0) >= SITE_GROUPS_PER_HOUR) {
       const overflow = { name: 'SiteErrorOverflow', message: `More than ${SITE_GROUPS_PER_HOUR} different site errors in an hour: later ones are counted here` }
@@ -221,10 +223,10 @@ export async function reportPluginPartError(
     reported: 'browser',
     group: `admin-part ${scope}`
   }
-  const [known] = await ctx.db.select({ id: errorLog.id }).from(errorLog)
+  const [known] = await db(ctx).select({ id: errorLog.id }).from(errorLog)
     .where(and(eq(errorLog.fingerprint, prepare(part, now).print), eq(errorLog.reported, 'browser'), eq(errorLog.scope, scope)))
   if (!known) {
-    const [recent] = await ctx.db.select({ value: count() }).from(errorLog)
+    const [recent] = await db(ctx).select({ value: count() }).from(errorLog)
       .where(and(eq(errorLog.reported, 'browser'), like(errorLog.source, 'plugin:%'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
     if ((recent?.value ?? 0) >= PLUGIN_PART_GROUPS_PER_HOUR) {
       const overflow = { name: 'PluginPartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of plugins' admin parts in an hour: later ones are counted here` }
@@ -256,19 +258,19 @@ export type PermissionRefusal = {
  * error handler, MCP) or made (the plugin manager's checks, the sandbox's bridge). Never throws and never changes the
  * answer: the refusal stands when it cannot be recorded, and the kernel's log says why.
  */
-export async function recordPermissionRefusal(db: DbOrTx, refusal: PermissionRefusal, now = new Date()): Promise<void> {
+export async function recordPermissionRefusal(ctx: DataContext, refusal: PermissionRefusal, now = new Date()): Promise<void> {
   const action = refusal.action.slice(0, 200)
   const reason = refusal.reason ? refusal.reason.slice(0, 200) : undefined
   let first: boolean
   try {
-    first = refusal.kind === 'permission' ? await countForAccount(db, refusal.actor, action, now) : await countForPlugin(db, refusal.plugin, action, now)
+    first = refusal.kind === 'permission' ? await countForAccount(db(ctx), refusal.actor, action, now) : await countForPlugin(db(ctx), refusal.plugin, action, now)
   } catch (error) {
     log.error(`could not count a ${refusal.kind} refusal`, { error })
     return
   }
   if (!first) return
   const why = reason ? `: ${reason}` : ''
-  await recordRefusal({ db }, refusal.kind === 'permission'
+  await recordRefusal({ db: db(ctx) }, refusal.kind === 'permission'
     ? { kind: 'permission', subject: refusal.actor.id, action: 'refusal.permission', targetType: 'action', targetId: action, summary: `Refused "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: refusal.actor, windowMs: null }
     : { kind: 'plugin', subject: refusal.plugin, action: 'refusal.plugin', targetType: 'plugin', targetId: refusal.plugin, summary: `Refused the ${refusal.plugin} plugin "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: pluginActor(refusal.plugin), windowMs: null })
 }
@@ -299,8 +301,8 @@ const MAX_SURGES = 10
  * The accounts refused at least `atLeast` actions in the hour of `now`, with a refusal after `since`, most first (at
  * most ten), with the last action refused: for the team's surge rule (`permission-refusals`).
  */
-export async function permissionRefusalSurges(db: DbOrTx, since: Date, now: Date, atLeast: number): Promise<{ actorId: string, count: number, lastAction: string }[]> {
-  return db.select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction })
+export async function permissionRefusalSurges(ctx: DataContext, since: Date, now: Date, atLeast: number): Promise<{ actorId: string, count: number, lastAction: string }[]> {
+  return db(ctx).select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction })
     .from(permissionRefusals)
     .where(and(eq(permissionRefusals.hour, hourOf(now)), gte(permissionRefusals.count, atLeast), gt(permissionRefusals.lastAt, since)))
     .orderBy(desc(permissionRefusals.count)).limit(MAX_SURGES)
@@ -310,8 +312,8 @@ export async function permissionRefusalSurges(db: DbOrTx, since: Date, now: Date
  * The plugins acting as themselves refused at least `atLeast` actions in the hour of `now`, as
  * `permissionRefusalSurges`: for the plugin manager's surge rule (`plugin-refusals`).
  */
-export async function pluginRefusalSurges(db: DbOrTx, since: Date, now: Date, atLeast: number): Promise<{ plugin: string, count: number, lastAction: string }[]> {
-  return db.select({ plugin: pluginRefusals.plugin, count: pluginRefusals.count, lastAction: pluginRefusals.lastAction })
+export async function pluginRefusalSurges(ctx: DataContext, since: Date, now: Date, atLeast: number): Promise<{ plugin: string, count: number, lastAction: string }[]> {
+  return db(ctx).select({ plugin: pluginRefusals.plugin, count: pluginRefusals.count, lastAction: pluginRefusals.lastAction })
     .from(pluginRefusals)
     .where(and(eq(pluginRefusals.hour, hourOf(now)), gte(pluginRefusals.count, atLeast), gt(pluginRefusals.lastAt, since)))
     .orderBy(desc(pluginRefusals.count)).limit(MAX_SURGES)
@@ -323,8 +325,8 @@ export async function pluginRefusalSurges(db: DbOrTx, since: Date, now: Date, at
  * anyone can send it. For the plugin's measured health (decision 0013 point 19); every caller checks first. `level`
  * `warning` counts its warnings instead, which the health shows apart and never as a problem (decision 0018 point 2).
  */
-export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Date(), level: ErrorLevel = 'error'): Promise<number> {
-  const [row] = await db.select({ value: sql<number>`coalesce(sum(${errorLogHours.count}), 0)`.mapWith(Number) })
+export async function pluginErrorCount(ctx: DataContext, plugin: string, now = new Date(), level: ErrorLevel = 'error'): Promise<number> {
+  const [row] = await db(ctx).select({ value: sql<number>`coalesce(sum(${errorLogHours.count}), 0)`.mapWith(Number) })
     .from(errorLogHours)
     .innerJoin(errorLog, eq(errorLog.id, errorLogHours.groupId))
     .where(and(eq(errorLog.plugin, plugin), eq(errorLog.level, level), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, new Date(hourOf(now).getTime() - HOUR_MS))))
@@ -404,10 +406,10 @@ export async function listErrors(ctx: ServiceContext, query: z.input<typeof Erro
   const where = filters.length ? and(...filters) : undefined
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(errorLog).where(where).orderBy(desc(errorLog.lastSeenAt), desc(errorLog.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(errorLog).where(where)
+    db(ctx).select().from(errorLog).where(where).orderBy(desc(errorLog.lastSeenAt), desc(errorLog.id)).limit(limit).offset(offset),
+    db(ctx).select({ value: count() }).from(errorLog).where(where)
   ])
-  const daily = await dailyCounts(ctx.db, rows.map(row => row.id), now)
+  const daily = await dailyCounts(db(ctx), rows.map(row => row.id), now)
   return { items: rows.map(row => toGroup(row, daily.get(row.id))), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
@@ -421,7 +423,8 @@ export async function setErrorResolved(ctx: ServiceContext, id: string, input: z
   assertCan(ctx.actor, 'errors.manage')
   const { resolved, seenAt } = parseInput(ResolveErrorInput, input)
   const key = normalizeUuid(id)
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (txCtx) => {
+    const tx = db(txCtx)
     const seen = resolved && seenAt ? lte(errorLog.lastSeenAt, new Date(seenAt)) : undefined
     const [updated] = key
       ? await tx.update(errorLog).set({ resolvedAt: resolved ? now : null }).where(and(eq(errorLog.id, key), seen)).returning()
@@ -431,7 +434,7 @@ export async function setErrorResolved(ctx: ServiceContext, id: string, input: z
       if (current) return current
     }
     if (!updated) throw notFound({ key: 'errors.errors.notFound' }, 'Error not found')
-    await recordAudit(tx, ctx, {
+    await recordAudit(txCtx, ctx, {
       action: resolved ? 'errors.resolve' : 'errors.reopen',
       targetType: 'error',
       targetId: updated.id,
@@ -440,11 +443,11 @@ export async function setErrorResolved(ctx: ServiceContext, id: string, input: z
     })
     return updated
   })
-  return toGroup(row, (await dailyCounts(ctx.db, [row.id], now)).get(row.id))
+  return toGroup(row, (await dailyCounts(db(ctx), [row.id], now)).get(row.id))
 }
 
 /** How many error groups were first seen since `since` (`error_log_first_seen_at_idx`), for the metrics (decision 0018 point 11.4). */
-export async function countErrorGroupsOpenedSince(db: DbOrTx, since: Date): Promise<number> {
-  const [row] = await db.select({ value: count() }).from(errorLog).where(gte(errorLog.firstSeenAt, since))
+export async function countErrorGroupsOpenedSince(ctx: DataContext, since: Date): Promise<number> {
+  const [row] = await db(ctx).select({ value: count() }).from(errorLog).where(gte(errorLog.firstSeenAt, since))
   return row?.value ?? 0
 }

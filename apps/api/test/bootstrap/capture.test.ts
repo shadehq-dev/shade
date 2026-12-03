@@ -38,7 +38,7 @@ describe('where the API catches what fails (decision 0018)', () => {
   function withSchedules(schedules: BackgroundSchedule[] = []) {
     Object.assign(runtime, { plugins: vi.fn(async () => ({ plugins: [], routes: new Map(), schedules })) })
   }
-  const logged = () => test.db.select().from(tables.errorLog)
+  const logged = () => test.owner.select().from(tables.errorLog)
 
   it('records a job that throws as source job, with its plugin', async () => {
     let runs = 0

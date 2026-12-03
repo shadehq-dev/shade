@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalFiles } from '../../features/media/server/files/index.ts'
 import { forPlugin, type ServiceContext } from '../../kernel/context.ts'
 import { pluginActor, type Actor } from '../../kernel/actor.ts'
-import { setCustomRoles } from '../../kernel/permissions.ts'
+import { setCustomRoles } from '../../features/team/shared/roles.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../test/testing/fixtures/plugins/entry-probe/testing.ts'
 import * as tables from '../../exports/tables-all.ts'
@@ -105,7 +105,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db, { plugins: [writer, idle, viewer, publisher, mute, echo, shelf] })
+    await loadEntryProbe(test, { plugins: [writer, idle, viewer, publisher, mute, echo, shelf] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-sdk-content-'))
   })
   afterAll(async () => {
@@ -114,7 +114,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     await rm(root, { recursive: true, force: true })
   })
   beforeEach(async () => {
-    await test.db.delete(tables.auditLog)
+    await test.owner.delete(tables.auditLog)
   })
 
   /** A context as core hands a plugin's code: `ctx.plugin` set, with this actor. */
@@ -133,7 +133,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
   const asPublisher = () => context(pluginActor(publisher.name))
   /** The system, as core's own jobs and the CLI act: no row of `accounts`. */
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
-  const audit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt))).map(row => ({ action: row.action, actorId: row.actorId, actorName: row.actorName, actorPlugin: row.actorPlugin }))
+  const audit = async () => (await test.owner.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt))).map(row => ({ action: row.action, actorId: row.actorId, actorName: row.actorName, actorPlugin: row.actorPlugin }))
 
   it('refuses a plugin’s actor without the grant and allows it with the grant', async () => {
     await expect(listEntries(asIdle(), POSTS, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -164,7 +164,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     const media = await uploadMedia(context(system), { filename: 'chart.png', data: await photo() })
     expect(await audit()).toEqual([{ action: 'media.upload', actorId: null, actorName: 'System', actorPlugin: null }])
     // A plugin whose uses list media.upload uploads as itself, audited with its name and no account.
-    await test.db.delete(tables.auditLog)
+    await test.owner.delete(tables.auditLog)
     const own = await uploadMedia(asPublisher(), { filename: 'own.png', data: await photo() })
     expect(await audit()).toEqual([{ action: 'media.upload', actorId: null, actorName: 'plugin:sdk-publisher', actorPlugin: 'sdk-publisher' }])
     // Uploading is not looking around the library.

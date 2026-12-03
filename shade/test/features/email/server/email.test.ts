@@ -87,9 +87,9 @@ describe('email service', () => {
 
     const view = await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     expect(view).toMatchObject({ configured: true, secrets: { smtpPassword: true, brevoApiKey: false }, settings: { fromAddress: 'info@example.org' } })
-    const [row] = await test.db.select().from(tables.providerSettings)
+    const [row] = await test.owner.select().from(tables.providerSettings)
     expect(JSON.stringify(row)).not.toContain('geheim123')
-    expect(await isEmailConfigured(test.db)).toBe(true)
+    expect(await isEmailConfigured(test)).toBe(true)
 
     // Brevo needs its key before it is ready.
     expect((await updateEmailSettings(context(), { ...settings, driver: 'brevo' })).configured).toBe(false)
@@ -114,7 +114,7 @@ describe('email service', () => {
       { subject: 'SHADE test email', source: 'test', status: 'failed', error: 'Connection refused' },
       { subject: 'Nieuw bericht', source: 'forms', status: 'sent', to: ['ann@example.org'] }
     ])
-    expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
+    expect(JSON.stringify(await test.owner.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
   })
 
   it('sends core\'s own email only as the system or an admin, never as an editor or nobody (decision 0010 point 16)', async () => {
@@ -142,7 +142,7 @@ describe('email service', () => {
     failWith = 'Connection refused'
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'Bijgevoegd.', attachments: [invoice] }, { source: 'shop' })
     // The message, with its file, waits on the queue, not in the log.
-    const [job] = await test.db.select().from(tables.queueOutbox)
+    const [job] = await test.owner.select().from(tables.queueOutbox)
     expect(job).toMatchObject({ queue: emailQueue.name, payload: { message: { attachments: [invoice] } } })
     failWith = null
     await runQueuedJobs(context(), 1)
@@ -163,7 +163,7 @@ describe('email service', () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     setLimits({ 'emails-per-day': 2 })
     try {
-      await test.db.insert(limitUsage).values({ limit: 'emails-per-day', period: '', used: 2, takenAt: new Date() })
+      await test.owner.insert(limitUsage).values({ limit: 'emails-per-day', period: '', used: 2, takenAt: new Date() })
       const result = await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je bestelling', text: 'x' }, { source: 'shop' })
       expect(result).toEqual({ sent: [], suppressed: [], limited: true })
       await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://admin.example.org/reset?token=x' }, { source: 'password-reset', link: true })
@@ -180,10 +180,10 @@ describe('email service', () => {
     failWith = 'Connection refused'
     // The caller carries on (the person asks for a new link); the log shows the failure without the message.
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://admin.example.org/reset?token=geheim' }, { source: 'password-reset', link: true })
-    const rows = await test.db.select().from(tables.emailLog)
+    const rows = await test.owner.select().from(tables.emailLog)
     expect(rows).toMatchObject([{ subject: 'Nieuw wachtwoord', source: 'password-reset', status: 'failed' }])
     expect(JSON.stringify(rows)).not.toContain('token=geheim')
-    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+    expect(await test.owner.select().from(tables.queueOutbox)).toEqual([])
   })
 
   it('labels a plugin\'s email with the plugin itself, and refuses a source it names', async () => {
@@ -196,12 +196,12 @@ describe('email service', () => {
         .rejects.toMatchObject({ code: 'FORBIDDEN' })
       // A link mail skips the blocked addresses and the day's limit: SHADE's own sign-in and reset links only, never a
       // plugin's mail (decisions 0013 point 22.3, 22.0002 point 17.4).
-      await test.db.insert(tables.emailSuppressions).values({ address: 'gone@example.org', reason: 'complaint', source: 'manual' })
+      await test.owner.insert(tables.emailSuppressions).values({ address: 'gone@example.org', reason: 'complaint', source: 'manual' })
       await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['gone@example.org'], subject: 'Toch', text: 'x' }, { link: true }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })
-      expect(await test.db.select({ address: tables.emailSuppressions.address }).from(tables.emailSuppressions)).toEqual([{ address: 'gone@example.org' }])
+      expect(await test.owner.select({ address: tables.emailSuppressions.address }).from(tables.emailSuppressions)).toEqual([{ address: 'gone@example.org' }])
       await expect(sendEmail(asPlugin(context(), 'quiet'), { to: ['ann@example.org'], subject: 'Stil', text: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      expect(await test.db.select({ subject: tables.emailLog.subject, source: tables.emailLog.source }).from(tables.emailLog))
+      expect(await test.owner.select({ subject: tables.emailLog.subject, source: tables.emailLog.source }).from(tables.emailLog))
         .toEqual([{ subject: 'Je bestelling', source: 'shop' }])
     } finally {
       await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
@@ -216,10 +216,10 @@ describe('email service', () => {
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, { source: 'bookings' })
     // The source is only a label: mail labelled 'test' is retried like any other (architecture review, bug 9).
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Ook later', text: 'x' }, { source: 'test' })
-    expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later')))[0]).toMatchObject({ status: 'retrying' })
+    expect((await test.owner.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later')))[0]).toMatchObject({ status: 'retrying' })
     // Erased meanwhile (its person asked, decision 0017): the waiting email is not sent.
-    await test.db.delete(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later'))
-    const [waiting] = await test.db.select().from(tables.emailLog)
+    await test.owner.delete(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later'))
+    const [waiting] = await test.owner.select().from(tables.emailLog)
     expect(waiting).toMatchObject({ status: 'retrying', attempts: 1, error: 'Connection refused' })
     expect(JSON.stringify(waiting)).not.toContain('Persoonlijke tekst')
 
@@ -227,14 +227,14 @@ describe('email service', () => {
     failWith = null
     await runQueuedJobs(context(), 1)
     expect(sent).toMatchObject([{ to: ['ann@example.org'], subject: 'Je afspraak' }])
-    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 2, error: null }])
-    expect(JSON.stringify(await test.db.select().from(tables.queueOutbox))).not.toContain('Persoonlijke tekst')
+    expect(await test.owner.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 2, error: null }])
+    expect(JSON.stringify(await test.owner.select().from(tables.queueOutbox))).not.toContain('Persoonlijke tekst')
 
     // Down for good: five more tries (the queue's backoff), then it is marked failed.
     failWith = 'Connection refused'
     await sendEmail(context(), { to: ['bob@example.org'], subject: 'Je bestelling', text: 'Nog een tekst' }, { source: 'shop' })
     for (let attempt = 1; attempt <= emailQueue.retries + 1; attempt++) await runQueuedJobs(context(), attempt)
-    const [gaveUp] = await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Je bestelling'))
+    const [gaveUp] = await test.owner.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Je bestelling'))
     expect(gaveUp).toMatchObject({ status: 'failed', attempts: 6, error: 'Connection refused' })
     expect((await listEmailLog(context(), {})).items.find(item => item.subject === 'Je bestelling')).toMatchObject({ status: 'failed', attempts: 6 })
     expect(sent).toHaveLength(1)
@@ -246,30 +246,30 @@ describe('email service', () => {
     await sendEmail(context(), { to: ['ann@example.org', 'bob@example.org'], subject: 'Twee', text: 'x' }, { source: 'bookings' })
     await sendEmail(context(), { to: ['gone@example.org'], subject: 'Een', text: 'x' }, { source: 'bookings' })
     // An admin blocks addresses (or a hard bounce comes in) while the emails wait for their next try.
-    await test.db.insert(tables.emailSuppressions).values([{ address: 'bob@example.org', reason: 'manual', source: 'admin' }, { address: 'gone@example.org', reason: 'hard', source: 'smtp' }])
+    await test.owner.insert(tables.emailSuppressions).values([{ address: 'bob@example.org', reason: 'manual', source: 'admin' }, { address: 'gone@example.org', reason: 'hard', source: 'smtp' }])
     failWith = null
     await runQueuedJobs(context(), 1)
     expect(sent.map(message => message.to)).toEqual([['ann@example.org']])
-    const entries = await test.db.select().from(tables.emailLog)
+    const entries = await test.owner.select().from(tables.emailLog)
     expect(entries.find(entry => entry.subject === 'Twee')).toMatchObject({ status: 'sent' })
     expect(entries.find(entry => entry.subject === 'Een')).toMatchObject({ status: 'suppressed' })
   })
 
   it('waits while the provider\'s breaker is open: the email stays retrying, its try not counted (decision 0018 point 13)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    const [entry] = await test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Je afspraak', source: 'bookings', status: 'retrying', attempts: 1, error: 'Connection refused' }).returning()
+    const [entry] = await test.owner.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Je afspraak', source: 'bookings', status: 'retrying', attempts: 1, error: 'Connection refused' }).returning()
     const job = { logId: entry!.id, message: { to: ['ann@example.org'], subject: 'Je afspraak', text: 'x' } as never }
     const open = new OutboundFailure('open', 'smtp.example.org:587', 'SHADE stopped calling smtp.example.org:587 after repeated failures; it tries again at 14:32 UTC', Date.now() + 30_000)
     const down = Object.create(context(), { mail: { value: { send: async () => {
       throw open
     } } } }) as ServiceContext
     await expect(emailQueue.handle(down, job, { attempt: 2, last: false, signal: new AbortController().signal })).rejects.toBe(open)
-    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'retrying', attempts: 1, error: 'Connection refused' }])
+    expect(await test.owner.select().from(tables.emailLog)).toMatchObject([{ status: 'retrying', attempts: 1, error: 'Connection refused' }])
   })
 
   it('lets a try that was cut off and failed late change nothing once the email was sent by another try', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    const [entry] = await test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Je afspraak', source: 'bookings', status: 'retrying', error: 'Connection refused' }).returning()
+    const [entry] = await test.owner.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Je afspraak', source: 'bookings', status: 'retrying', error: 'Connection refused' }).returning()
     const message = { to: ['ann@example.org'], subject: 'Je afspraak', text: 'x' }
     const job = { logId: entry!.id, message: message as never }
     // The first try hangs at the provider and fails when it finally answers.
@@ -285,15 +285,15 @@ describe('email service', () => {
     const failed = first.catch((error: unknown) => error)
     // The queue gave the job again, and the second try sent it.
     await emailQueue.handle(context(), job, { attempt: 2, last: false, signal: new AbortController().signal })
-    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 3, error: null }])
+    expect(await test.owner.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 3, error: null }])
     release()
     expect(await failed).toMatchObject({ message: 'Timed out' })
-    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 3, error: null }])
+    expect(await test.owner.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 3, error: null }])
   })
 
   it('records an email a slow try sent after the entry was given up as sent: what happened wins', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    const [entry] = await test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Laat verstuurd', source: 'bookings', status: 'retrying', error: 'Connection refused' }).returning()
+    const [entry] = await test.owner.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Laat verstuurd', source: 'bookings', status: 'retrying', error: 'Connection refused' }).returning()
     const job = { logId: entry!.id, message: { to: ['ann@example.org'], subject: 'Laat verstuurd', text: 'x' } as never }
     let release: () => void = () => {}
     const held = new Promise<void>((resolve) => {
@@ -305,10 +305,10 @@ describe('email service', () => {
     const sending = emailQueue.handle(slow, job, { attempt: 3, last: true, signal: new AbortController().signal })
     // Meanwhile the queue gave it up.
     await emailQueue.giveUp!(context(), job, new Error('Timed out'))
-    expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.id, entry!.id)))[0]).toMatchObject({ status: 'failed' })
+    expect((await test.owner.select().from(tables.emailLog).where(eq(tables.emailLog.id, entry!.id)))[0]).toMatchObject({ status: 'failed' })
     release()
     await sending
-    expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.id, entry!.id)))[0]).toMatchObject({ status: 'sent', error: null })
+    expect((await test.owner.select().from(tables.emailLog).where(eq(tables.emailLog.id, entry!.id)))[0]).toMatchObject({ status: 'sent', error: null })
   })
 
   it('logs mails refused before sending, and filters the log by status', async () => {
@@ -361,7 +361,7 @@ describe('email service', () => {
 
   it('writes the test email in the language of the admin who sends it', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    const [dutch] = await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
+    const [dutch] = await test.owner.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
     await sendTestEmail(Object.create(context(), { actor: { value: { id: dutch!.id, role: 'admin', name: 'Anna' } } }) as ServiceContext, { to: 'anna@example.org' })
     expect(sent[0]).toMatchObject({ subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' })
   })
@@ -377,10 +377,10 @@ describe('the language of each recipient (batch ES2)', () => {
   })
 
   it('groups by tag: an editor\'s admin language, else the language a contact last used, else the site\'s default', async () => {
-    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'fr', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never })
-    await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'en' })
-    await test.db.insert(tables.contacts).values([{ email: 'jonas@example.org', language: 'de-AT' }, { email: 'anna@example.org', language: 'nl' }, { email: 'piet@example.org', language: null }])
-    expect(await languageGroups(test.db, ['jonas@example.org', 'Anna@example.org', 'piet@example.org', 'someone@example.org'])).toEqual([
+    await test.owner.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'fr', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never })
+    await test.owner.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'en' })
+    await test.owner.insert(tables.contacts).values([{ email: 'jonas@example.org', language: 'de-AT' }, { email: 'anna@example.org', language: 'nl' }, { email: 'piet@example.org', language: null }])
+    expect(await languageGroups(test, ['jonas@example.org', 'Anna@example.org', 'piet@example.org', 'someone@example.org'])).toEqual([
       { language: 'de-AT', to: ['jonas@example.org'] },
       { language: 'en', to: ['Anna@example.org'] },
       { language: 'fr', to: ['piet@example.org', 'someone@example.org'] }

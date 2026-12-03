@@ -36,7 +36,7 @@ export async function loadConsolePlugins(config: Config, db: Database): Promise<
   for (const name of Object.keys(atStart.leftOutPackages)) if (!leftOut.includes(name)) leftOut.push(name)
   const loaded = await loadPlugins(list, { db, migrate: false, pluginDirs: dirs })
   const accepted: ShadePlugin[] = []
-  for (const row of await listUntrustedPluginRows(db)) {
+  for (const row of await listUntrustedPluginRows({ db })) {
     try {
       const plugin = untrustedPluginOf(row, { route: noSandbox, event: noSandbox, health: noSandbox, schedule: noSandbox })
       setUntrustedPlugins([...accepted, plugin])

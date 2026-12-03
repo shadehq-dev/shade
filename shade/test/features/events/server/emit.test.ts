@@ -5,6 +5,7 @@ import { loadPlugins } from '../../../../exports/plugins-all.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { systemActor, pluginActor } from '../../../../kernel/actor.ts'
 import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -51,11 +52,11 @@ describe('emitting an event (decision 0014)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.events)
+    await test.owner.delete(tables.events)
   })
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli' } as unknown as ServiceContext, 'probe')
   const thing = { type: 'thing', id: 't-1' }
-  const stored = () => test.db.select().from(tables.events)
+  const stored = () => test.owner.select().from(tables.events)
 
   it('writes the event in the change\'s transaction, with who caused it and its request', async () => {
     const event = await inTransaction(Object.create(ctx(), { requestId: { value: 'req-1' } }) as ServiceContext, tx => emitEvent(tx, 'probe.thing.happened', thing, { size: 3, owner: 'Voorbeeld' }))
@@ -101,7 +102,7 @@ describe('emitting an event (decision 0014)', () => {
     const emitted: number[] = []
     const next = (): Promise<void> => inTransaction(ctx(), async (tx) => {
       const event = await emitEvent(tx, 'probe.thing.kept', thing, {})
-      const [row] = await tx.db.select({ depth: tables.events.depth, parentId: tables.events.parentId }).from(tables.events).where(eq(tables.events.id, event.id))
+      const [row] = await scopedDb(tx.db, { owner: 'events', tenant: MAIN_TENANT }).select({ depth: tables.events.depth, parentId: tables.events.parentId }).from(tables.events).where(eq(tables.events.id, event.id))
       expect(row!.parentId).toBe(parent.id || null)
       emitted.push(row!.depth)
       parent = { id: event.id, depth: row!.depth }
@@ -168,7 +169,7 @@ describe('emitting an event (decision 0014)', () => {
         const rows = await stored()
         expect(new Set(rows.map(row => row.id))).toEqual(new Set(emitted.map(event => event.id)))
         for (const key of ['probe-batch-a', 'probe-batch-b']) {
-          const deliveries = await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, `events:${key}`))
+          const deliveries = await test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, `events:${key}`))
           expect(deliveries.map(row => row.eventId).sort()).toEqual(emitted.map(event => event.id).sort())
           expect(deliveries.every(row => row.key === row.eventId)).toBe(true)
         }
@@ -220,7 +221,7 @@ describe('emitting an event (decision 0014)', () => {
       subscribe('shop.order.paid', 'probe.bookkeeping', async () => {})
       try {
         // One job waits already, and one is the most.
-        await test.db.insert(tables.queueOutbox).values({ queue: 'probe.waiting', payload: {} })
+        await test.owner.insert(tables.queueOutbox).values({ queue: 'probe.waiting', payload: {} })
         setLimits({ 'queued-jobs': 1 })
         await expect(inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))).rejects.toMatchObject({ code: 'CONFLICT', key: 'limits.errors.queued-jobs' })
         expect(await stored()).toEqual([])
@@ -229,7 +230,7 @@ describe('emitting an event (decision 0014)', () => {
       } finally {
         setLimits()
         unsubscribe('shop.order.paid', 'probe.bookkeeping')
-        await test.db.delete(tables.queueOutbox)
+        await test.owner.delete(tables.queueOutbox)
       }
     })
 

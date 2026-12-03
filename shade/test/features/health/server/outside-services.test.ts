@@ -47,7 +47,7 @@ describe('outside services (decision 0018 point 13)', () => {
     const after = await retryOutsideService(announcing, { key: 'email:smtp.example.org' })
     expect(after).toMatchObject([{ key: 'email:smtp.example.org', state: 'half-open' }])
     expect(published).toEqual([['breakers', { kind: 'reset' }]])
-    expect(await test.db.select().from(tables.auditLog)).toMatchObject([{ action: 'breakers.reset', targetType: 'breaker', targetId: 'email:smtp.example.org', summary: 'Tried smtp.example.org again for email', actorName: 'Ann' }])
+    expect(await test.owner.select().from(tables.auditLog)).toMatchObject([{ action: 'breakers.reset', targetType: 'breaker', targetId: 'email:smtp.example.org', summary: 'Tried smtp.example.org again for email', actorName: 'Ann' }])
     // The probe answers: closed, and nothing left to try.
     await throughBreaker('email', 'https://smtp.example.org', () => Promise.resolve(new Response('{}')), { timeoutMs: 10_000 })
     expect(await listOutsideServices(ctx())).toEqual([])

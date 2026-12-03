@@ -85,7 +85,7 @@ describe('the error log over HTTP (decision 0018)', () => {
     expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } })
     // Recorded after the answer (not waited for).
     const rows = await vi.waitFor(async () => {
-      const found = await test.db.select().from(tables.errorLog)
+      const found = await test.owner.select().from(tables.errorLog)
       expect(found).toMatchObject([{ source: 'api', name: 'Error', message: 'Saving failed', method: 'POST', path: '/test/boom', requestId: expect.any(String), count: 1 }])
       return found
     })
@@ -95,7 +95,7 @@ describe('the error log over HTTP (decision 0018)', () => {
 
   it('records the error of a plugin route as the plugin\'s, so it counts in its health (decision 0013 point 19)', async () => {
     expect((await app().request('/test/plugin-boom', { method: 'POST' })).status).toBe(500)
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', plugin: 'shop', message: 'The shipping provider answered 502', path: '/test/plugin-boom' }]))
+    await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'api', plugin: 'shop', message: 'The shipping provider answered 502', path: '/test/plugin-boom' }]))
   })
 
   it('answers an open breaker 503 with when to try again, and records no error (decision 0018 point 13)', async () => {
@@ -108,7 +108,7 @@ describe('the error log over HTTP (decision 0018)', () => {
     expect(Number(keyed.headers.get('retry-after'))).toBeGreaterThanOrEqual(89)
     expect(await keyed.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Email is not available just now. Try again in a few minutes.', key: 'email.errors.unavailable', params: { host: 'api.mollie.com' } } })
     await new Promise(resolve => setTimeout(resolve, 50))
-    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    expect(await test.owner.select().from(tables.errorLog)).toEqual([])
   })
 
   it('sends an error\'s key and values beside its message (decision 0003 point 19)', async () => {
@@ -125,8 +125,8 @@ describe('the error log over HTTP (decision 0018)', () => {
       const res = await app().request('/test/refuse', { method: 'POST' })
       expect(res.status).toBe(403)
       await app().request('/test/refuse', { method: 'POST' })
-      await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: '22222222-2222-4222-8222-222222222222', count: 2, lastAction: 'settings.update', hour: new Date('2026-10-18T10:00:00Z') }]))
-      expect(await test.db.select().from(tables.errorLog)).toEqual([])
+      await vi.waitFor(async () => expect(await test.owner.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: '22222222-2222-4222-8222-222222222222', count: 2, lastAction: 'settings.update', hour: new Date('2026-10-18T10:00:00Z') }]))
+      expect(await test.owner.select().from(tables.errorLog)).toEqual([])
     } finally {
       vi.useRealTimers()
     }
@@ -136,15 +136,15 @@ describe('the error log over HTTP (decision 0018)', () => {
     const res = await app().request('/test/refuse-plugin', { method: 'POST' })
     expect(res.status).toBe(403)
     await app().request('/test/refuse-plugin', { method: 'POST' })
-    await vi.waitFor(async () => expect(await test.db.select({ plugin: tables.pluginRefusals.plugin, count: tables.pluginRefusals.count, lastAction: tables.pluginRefusals.lastAction }).from(tables.pluginRefusals))
+    await vi.waitFor(async () => expect(await test.owner.select({ plugin: tables.pluginRefusals.plugin, count: tables.pluginRefusals.count, lastAction: tables.pluginRefusals.lastAction }).from(tables.pluginRefusals))
       .toEqual([{ plugin: 'shop', count: 2, lastAction: 'collections.posts.publish' }]))
     // An account's refusal after it is counted, so the plugin's would have been by then.
     await app().request('/test/refuse', { method: 'POST' })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toHaveLength(1))
-    expect(await test.db.select({ actorId: tables.permissionRefusals.actorId }).from(tables.permissionRefusals)).toEqual([{ actorId: '22222222-2222-4222-8222-222222222222' }])
+    await vi.waitFor(async () => expect(await test.owner.select().from(tables.permissionRefusals)).toHaveLength(1))
+    expect(await test.owner.select({ actorId: tables.permissionRefusals.actorId }).from(tables.permissionRefusals)).toEqual([{ actorId: '22222222-2222-4222-8222-222222222222' }])
     // And the plugin is counted however its route set the context: here none at all.
     await app().request('/test/refuse-plugin-bare', { method: 'POST' })
-    await vi.waitFor(async () => expect((await test.db.select({ count: tables.pluginRefusals.count }).from(tables.pluginRefusals))[0]?.count).toBe(3))
+    await vi.waitFor(async () => expect((await test.owner.select({ count: tables.pluginRefusals.count }).from(tables.pluginRefusals))[0]?.count).toBe(3))
   })
 
   it('answers a 500 and a refusal at once, without waiting for the error log', async () => {
@@ -167,13 +167,13 @@ describe('the error log over HTTP (decision 0018)', () => {
     const error = { name: 'TypeError', message: 'x is undefined', stack: 'TypeError: x is undefined\n    at buy (https://www.example.test/_astro/shop.js:1:20)', path: '/winkel?email=ann@example.org' }
     expect((await report(error, {})).status).toBe(403)
     expect((await report(error, { origin: 'https://evil.example' })).status).toBe(403)
-    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    expect(await test.owner.select().from(tables.errorLog)).toEqual([])
 
     const accepted = await report(error)
     expect(accepted.status).toBe(204)
     expect(accepted.headers.get('access-control-allow-origin')).toBe(SITE)
-    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'site', name: 'TypeError', path: '/winkel', method: null, requestId: null }])
-    expect(JSON.stringify(await test.db.select().from(tables.errorLog))).not.toContain('ann@example.org')
+    expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'site', name: 'TypeError', path: '/winkel', method: null, requestId: null }])
+    expect(JSON.stringify(await test.owner.select().from(tables.errorLog))).not.toContain('ann@example.org')
   })
 
   it('refuses a report that is too large or malformed, and more than 30 from one address in ten minutes', async () => {
@@ -194,6 +194,6 @@ describe('the error log over HTTP (decision 0018)', () => {
     const changed = await app().request('/api/errors/alert-rules', { method: 'PATCH', body: JSON.stringify({ rules: { 'new-error': false } }), headers: { 'content-type': 'application/json' } })
     expect(changed.status).toBe(401)
     // Nothing was switched off.
-    expect(await test.db.select().from(tables.providerSettings)).toEqual([])
+    expect(await test.owner.select().from(tables.providerSettings)).toEqual([])
   })
 })

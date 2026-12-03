@@ -100,7 +100,7 @@ describe('request protection', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const start = Math.ceil(Date.now() / 60_000) * 60_000 + 1_000
     vi.setSystemTime(start)
-    const audited = async () => (await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'protection.rate-limited')
+    const audited = async () => (await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'protection.rate-limited')
     for (let i = 0; i < 2; i++) expect((await post('/audited', '{}')).status).toBe(200)
     for (let i = 0; i < 4; i++) expect((await post('/audited', '{}')).status).toBe(429)
     expect(await audited()).toHaveLength(1)
@@ -114,7 +114,7 @@ describe('request protection', () => {
 
   it('still answers 429 when the refusal cannot be audited, and reports why', async () => {
     for (let i = 0; i < 2; i++) await post('/audited', '{}')
-    await test.db.execute(sql`drop table audit_log cascade`)
+    await test.owner.execute(sql`drop table audit_log cascade`)
     const refused = await post('/audited', '{}')
     expect(refused.status).toBe(429)
     expect(await refused.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
@@ -210,7 +210,7 @@ describe('request protection', () => {
   it('audits refused webhook calls once a minute per route, with why, and still refuses when it cannot audit', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Math.ceil(Date.now() / 60_000) * 60_000 + 1_000)
-    const audited = async () => (await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'protection.webhook-refused')
+    const audited = async () => (await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'protection.webhook-refused')
     const body = '{"a":1}'
     for (let i = 0; i < 3; i++) expect((await post('/standard', body, { 'webhook-id': 'm', 'webhook-timestamp': '1', 'webhook-signature': 'v1,AAAA' })).status).toBe(401)
     expect((await post('/hook', body, { 'x-signature': 'bad' })).status).toBe(401)
@@ -218,7 +218,7 @@ describe('request protection', () => {
     vi.setSystemTime(Date.now() + 60_000)
     await post('/hook', body, {})
     expect((await audited()).map(entry => entry.meta)).toContainEqual({ reason: 'no-signature' })
-    await test.db.execute(sql`drop table audit_log cascade`)
+    await test.owner.execute(sql`drop table audit_log cascade`)
     vi.setSystemTime(Date.now() + 60_000)
     expect((await post('/hook', body, { 'x-signature': 'bad' })).status).toBe(401)
     expect(reported).toMatchObject([{ source: 'api', scope: 'hook: webhook refusal audit' }])

@@ -16,8 +16,8 @@ describe('entries in other languages', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
-    await test.db.insert(tables.settings).values({
+    await loadEntryProbe(test)
+    await test.owner.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] }, defaultSeo: { titleTemplate: '%s' } } as never
     })
@@ -50,7 +50,7 @@ describe('entries in other languages', () => {
 
   it('lets editors save a page’s other languages, guarded against concurrent edits', async () => {
     const page = await createPage('Over ons', 'over-ons')
-    const [user] = await test.db.insert(tables.teamMembers).values({ email: 'ed@example.org', name: 'Ed', role: 'editor' }).returning()
+    const [user] = await test.owner.insert(tables.teamMembers).values({ email: 'ed@example.org', name: 'Ed', role: 'editor' }).returning()
     const editor = Object.create(admin(), { actor: { value: { id: user!.id, role: 'editor', name: 'Ed' } } }) as ServiceContext
     const input = { data: { title: 'About us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' }
     const en = await saveEntry(editor, PAGES, page.id, input)
@@ -112,7 +112,7 @@ describe('entries in other languages', () => {
   it('keeps the text of a removed language, so adding the language again brings it back', async () => {
     const page = await createPage('Over ons', 'over-ons')
     await saveEntry(admin(), PAGES, page.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' })
-    const languages = (others: { code: string, visible: boolean }[]) => test.db.update(tables.settings)
+    const languages = (others: { code: string, visible: boolean }[]) => test.owner.update(tables.settings)
       .set({ values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others }, defaultSeo: { titleTemplate: '%s' } } as never })
     // English goes, and the page is edited in Dutch meanwhile.
     await languages([{ code: 'de', visible: false }])

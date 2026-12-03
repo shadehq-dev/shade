@@ -62,20 +62,20 @@ describe('account roles (decision 0009)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
-    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, migrate: true, pluginsDir: fixtures })
-    const rows = await test.db.execute<{ id: string, name: string }>(sql`insert into account_probe_places (name) values ('Zuid'), ('Noord') returning id, name`)
+    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
+    const rows = await test.owner.execute<{ id: string, name: string }>(sql`insert into account_probe_places (name) values ('Zuid'), ('Noord') returning id, name`)
     places = { a: rows.find(row => row.name === 'Zuid')!.id, b: rows.find(row => row.name === 'Noord')!.id }
-    ;[admin] = await test.db.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' }).returning() as unknown as [{ id: string }]
+    ;[admin] = await test.owner.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' }).returning() as unknown as [{ id: string }]
   })
   afterAll(async () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.accounts)
-    await test.db.delete(tables.auditLog)
-    await test.db.delete(tables.securityAlerts)
-    await test.db.delete(tables.providerSettings)
-    await test.db.delete(accountProbeTasks)
+    await test.owner.delete(tables.accounts)
+    await test.owner.delete(tables.auditLog)
+    await test.owner.delete(tables.securityAlerts)
+    await test.owner.delete(tables.providerSettings)
+    await test.owner.delete(accountProbeTasks)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
@@ -87,7 +87,7 @@ describe('account roles (decision 0009)', () => {
   const accountCtx = (plugin: string, accountId: string) => forPlugin(bindRequestAccount(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, accountId, plugin), plugin)
 
   const account = async (email: string, confirmed = true) => (await insertAccounts(test.db, [{ email, name: email.split('@')[0]!, confirmed }]))[0]!
-  const rolesOf = async (id: string) => (await test.db.select().from(tables.accountRoles).where(eq(tables.accountRoles.accountId, id))).map(row => `${row.role}${row.scope ? `@${row.scope === places.a ? 'a' : 'b'}` : ''}`).sort()
+  const rolesOf = async (id: string) => (await test.owner.select().from(tables.accountRoles).where(eq(tables.accountRoles.accountId, id))).map(row => `${row.role}${row.scope ? `@${row.scope === places.a ? 'a' : 'b'}` : ''}`).sort()
 
   it('lets admins only give and take roles: a permission no custom role and no plugin can hold', async () => {
     const ann = await account('ann@example.test')
@@ -103,7 +103,7 @@ describe('account roles (decision 0009)', () => {
     await expect(takeAccountRole(ctx(), toAccountId(ann.id)!, given[0]!.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
 
     // Each change is audited: who, which account, which role and scope.
-    const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.roles'))
+    const audit = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.roles'))
     expect(audit.map(entry => [entry.targetId, entry.actorId, (entry.meta as { change: string }).change, (entry.meta as { role: string }).role, (entry.meta as { scope: string }).scope]))
       .toEqual([[ann.id, admin.id, 'give', 'account-probe:keeper', places.a], [ann.id, admin.id, 'take', 'account-probe:keeper', places.a]])
   })
@@ -175,13 +175,13 @@ describe('account roles (decision 0009)', () => {
     expect(await rolesOf(bob.id)).toEqual([])
 
     // Audited by the plugin acting as itself, naming the account who did it.
-    const entries = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, bob.id))
+    const entries = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, bob.id))
     expect(entries.map(entry => [entry.actorName, entry.summary, (entry.meta as { by: unknown }).by])).toEqual([
       ['plugin:account-probe', `Gave the account role account-probe:helper in places ${places.a}, as an account whose role can give it`, { account: kim.id }],
       ['plugin:account-probe', `Took the account role account-probe:helper in places ${places.a}, as an account whose role can give it`, { account: kim.id }]
     ])
     // A membership taken away: Kim gives nothing once she is no keeper.
-    await test.db.delete(tables.accountRoles).where(eq(tables.accountRoles.accountId, kim.id))
+    await test.owner.delete(tables.accountRoles).where(eq(tables.accountRoles.accountId, kim.id))
     await expect(as({ account: { id: bob.id }, role: 'helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
@@ -234,14 +234,14 @@ describe('account roles (decision 0009)', () => {
   it('counts a membership only while it fits its role\'s scope as declared now: never one given before a scope was added, for another table, or before it was removed', async () => {
     const kim = await account('kim@example.test')
     const bob = await account('bob@example.test')
-    const raw = (accountId: string, role: string, scopeTable: string | null, scope: string | null) => test.db.insert(tables.accountRoles).values({ accountId, role, scopeTable, scope })
+    const raw = (accountId: string, role: string, scopeTable: string | null, scope: string | null) => test.owner.insert(tables.accountRoles).values({ accountId, role, scopeTable, scope })
     // Kim became a keeper while keepers had no scope; then an update gave them one (places).
     await raw(kim.id, 'account-probe:keeper', null, null)
     // A helper membership from when helpers were per teams, with an id that happens to be a place's.
     await raw(kim.id, 'account-probe:helper', 'teams', places.a)
     // A member from when members were per places; members have no scope now.
     await raw(kim.id, 'account-probe:member', 'places', places.a)
-    expect(await accountRolesFor(test.db, kim.id, 'account-probe')).toEqual([])
+    expect(await accountRolesFor(test, kim.id, 'account-probe')).toEqual([])
     // Nor does the old keeper membership let her give the helper role anywhere.
     await expect(assignAccountRoleAs(accountCtx('account-probe', kim.id), 'account-probe', kim.id, { account: { id: bob.id }, role: 'helper', scope: places.b })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await rolesOf(bob.id)).toEqual([])
@@ -250,7 +250,7 @@ describe('account roles (decision 0009)', () => {
     expect(listed.map(row => [row.role, row.known, row.outdated])).toEqual([['account-probe:helper', true, true], ['account-probe:keeper', true, true], ['account-probe:member', true, true]])
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:member' })
-    expect(await accountRolesFor(test.db, kim.id, 'account-probe')).toEqual([
+    expect(await accountRolesFor(test, kim.id, 'account-probe')).toEqual([
       { role: 'keeper', scope: places.a, abilities: ['tasks.manage', 'tasks.read'] },
       { role: 'member', scope: null, abilities: ['ping'] }
     ])
@@ -272,7 +272,7 @@ describe('account roles (decision 0009)', () => {
       taken = resolve
     })
     // An admin takes Kim's keeper role in a transaction that has not committed yet...
-    const admin = test.db.transaction(async (tx) => {
+    const admin = test.owner.transaction(async (tx) => {
       await tx.delete(tables.accountRoles).where(eq(tables.accountRoles.accountId, kim.id))
       taken()
       await held
@@ -290,13 +290,13 @@ describe('account roles (decision 0009)', () => {
   })
 
   it('matches no row for a scope that is no id of a uuid column, instead of failing the query (inScope)', async () => {
-    await test.db.execute(sql`insert into account_probe_tasks (place_id, text) values (${places.a}, 'Zuid sweep'), (${places.b}, 'Noord sweep')`)
+    await test.owner.execute(sql`insert into account_probe_tasks (place_id, text) values (${places.a}, 'Zuid sweep'), (${places.b}, 'Noord sweep')`)
     const roles = [{ role: 'helper', scope: 'not-a-uuid', abilities: ['tasks.read'] }, { role: 'helper', scope: places.b, abilities: ['tasks.read'] }]
-    const rows = await test.db.select({ text: accountProbeTasks.text }).from(accountProbeTasks).where(inScope(accountProbeTasks.placeId, { id: 'x', roles }, 'tasks.read'))
+    const rows = await test.owner.select({ text: accountProbeTasks.text }).from(accountProbeTasks).where(inScope(accountProbeTasks.placeId, { id: 'x', roles }, 'tasks.read'))
     expect(rows.map(row => row.text)).toEqual(['Noord sweep'])
-    const none = await test.db.select({ text: accountProbeTasks.text }).from(accountProbeTasks).where(inScope(accountProbeTasks.placeId, { id: 'x', roles: [roles[0]!] }, 'tasks.read'))
+    const none = await test.owner.select({ text: accountProbeTasks.text }).from(accountProbeTasks).where(inScope(accountProbeTasks.placeId, { id: 'x', roles: [roles[0]!] }, 'tasks.read'))
     expect(none).toEqual([])
-    await test.db.execute(sql`delete from account_probe_tasks`)
+    await test.owner.execute(sql`delete from account_probe_tasks`)
   })
 
   it('shows each plugin its own roles and the shared roles of the plugins it requires, never any other', async () => {
@@ -304,46 +304,46 @@ describe('account roles (decision 0009)', () => {
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:keeper', scope: places.a })
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:helper', scope: places.b })
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'flat-roles:fan' })
-    expect(await accountRolesFor(test.db, ann.id, 'account-probe')).toEqual([
+    expect(await accountRolesFor(test, ann.id, 'account-probe')).toEqual([
       { role: 'helper', scope: places.b, abilities: ['tasks.read'] },
       { role: 'keeper', scope: places.a, abilities: ['tasks.manage', 'tasks.read'] }
     ])
     // The reader requires the probe, which shares only its helpers.
-    expect(await accountRolesFor(test.db, ann.id, 'probe-reader')).toEqual([{ role: 'account-probe:helper', scope: places.b, abilities: ['account-probe:tasks.read'] }])
-    expect(await accountRolesFor(test.db, ann.id, 'flat-roles')).toEqual([{ role: 'fan', scope: null, abilities: ['cheer'] }])
-    expect(await accountRolesFor(test.db, ann.id, 'stranger')).toEqual([])
+    expect(await accountRolesFor(test, ann.id, 'probe-reader')).toEqual([{ role: 'account-probe:helper', scope: places.b, abilities: ['account-probe:tasks.read'] }])
+    expect(await accountRolesFor(test, ann.id, 'flat-roles')).toEqual([{ role: 'fan', scope: null, abilities: ['cheer'] }])
+    expect(await accountRolesFor(test, ann.id, 'stranger')).toEqual([])
   })
 
   it('gives a default role to every confirmed account without a membership, never to an unconfirmed one, and nobody gives it (decision 0010 point 20)', async () => {
     const ann = await account('ann@example.test')
     const kim = await account('kim@example.test', false)
-    expect(await accountRolesFor(test.db, ann.id, 'everyone-roles')).toEqual([{ role: 'regular', scope: null, abilities: ['visit'] }])
-    expect(await accountRolesFor(test.db, kim.id, 'everyone-roles')).toEqual([])
-    expect(await accountRolesFor(test.db, ann.id, 'stranger')).toEqual([])
+    expect(await accountRolesFor(test, ann.id, 'everyone-roles')).toEqual([{ role: 'regular', scope: null, abilities: ['visit'] }])
+    expect(await accountRolesFor(test, kim.id, 'everyone-roles')).toEqual([])
+    expect(await accountRolesFor(test, ann.id, 'stranger')).toEqual([])
     // A role above it is given as any other, and has the default role's abilities too.
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'everyone-roles:vip' })
-    expect(await accountRolesFor(test.db, ann.id, 'everyone-roles')).toEqual([
+    expect(await accountRolesFor(test, ann.id, 'everyone-roles')).toEqual([
       { role: 'regular', scope: null, abilities: ['visit'] },
       { role: 'vip', scope: null, abilities: ['skip', 'visit'] }
     ])
     await expect(giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'everyone-roles:regular' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ key: 'accounts.errors.defaultRole' }] })
     // A membership given before the role became the default is not counted twice.
-    await test.db.insert(tables.accountRoles).values({ accountId: ann.id, role: 'everyone-roles:regular' })
-    expect((await accountRolesFor(test.db, ann.id, 'everyone-roles')).filter(role => role.role === 'regular')).toHaveLength(1)
+    await test.owner.insert(tables.accountRoles).values({ accountId: ann.id, role: 'everyone-roles:regular' })
+    expect((await accountRolesFor(test, ann.id, 'everyone-roles')).filter(role => role.role === 'regular')).toHaveLength(1)
     expect(await rolesOf(ann.id)).toEqual(['everyone-roles:regular', 'everyone-roles:vip'])
   })
 
   it('narrows rows to the scopes where the account has the ability (inScope), and throws without an account', async () => {
     const roles = [{ role: 'helper', scope: places.a, abilities: ['tasks.read'] }, { role: 'member', scope: null, abilities: ['ping', 'tasks.read'] }]
-    await test.db.execute(sql`insert into account_probe_tasks (place_id, text) values (${places.a}, 'Zuid sweep'), (${places.b}, 'Noord sweep')`)
-    const rows = async (where: ReturnType<typeof inScope>) => (await test.db.execute<{ text: string }>(sql`select text from account_probe_tasks where ${where} order by text`)).map(row => row.text)
+    await test.owner.execute(sql`insert into account_probe_tasks (place_id, text) values (${places.a}, 'Zuid sweep'), (${places.b}, 'Noord sweep')`)
+    const rows = async (where: ReturnType<typeof inScope>) => (await test.owner.execute<{ text: string }>(sql`select text from account_probe_tasks where ${where} order by text`)).map(row => row.text)
     expect(await rows(inScope(sql.identifier('place_id') as never, { id: 'x', roles }, 'tasks.read'))).toEqual(['Zuid sweep'])
     // A role without a scope never reaches rows here, and an ability nobody has matches nothing.
     expect(await rows(inScope(sql.identifier('place_id') as never, { id: 'x', roles }, 'ping'))).toEqual([])
     expect(await rows(inScope(sql.identifier('place_id') as never, { id: 'x', roles }, 'tasks.manage'))).toEqual([])
     expect(() => inScope(tables.accountRoles.scope, undefined, 'tasks.read')).toThrow('Sign in first')
     expect(() => inScope(tables.accountRoles.scope, { id: '', roles }, 'tasks.read')).toThrow('Sign in first')
-    await test.db.execute(sql`delete from account_probe_tasks`)
+    await test.owner.execute(sql`delete from account_probe_tasks`)
   })
 
   it('is personal data: found, exported to the account, erased, and gone with the account', async () => {
@@ -355,27 +355,27 @@ describe('account roles (decision 0009)', () => {
     expect(own.kinds.find(kind => kind.key === 'account-roles')?.records).toHaveLength(1)
     const erased = await erasePersonalData(ctx(), { email: 'ann@example.test' })
     expect(erased.deleted['account-roles']).toBe(1)
-    expect(await test.db.select().from(tables.accountRoles)).toEqual([])
+    expect(await test.owner.select().from(tables.accountRoles)).toEqual([])
 
     const bob = await account('bob@example.test')
     await giveAccountRole(ctx(), toAccountId(bob.id)!, { role: 'account-probe:member' })
-    await test.db.delete(tables.accounts).where(eq(tables.accounts.id, bob.id))
-    expect(await test.db.select().from(tables.accountRoles)).toEqual([])
+    await test.owner.delete(tables.accounts).where(eq(tables.accounts.id, bob.id))
+    expect(await test.owner.select().from(tables.accountRoles)).toEqual([])
   })
 
   it('finds, exports and erases a plugin\'s profile row with the account, and deletes it with the account (decision 0009 point 16)', async () => {
     const ann = await account('ann@example.test')
     const bob = await account('bob@example.test')
-    await test.db.execute(sql`insert into account_probe_profiles (account_id, nickname) values (${ann.id}, 'Annie'), (${bob.id}, 'Bobby')`)
+    await test.owner.execute(sql`insert into account_probe_profiles (account_id, nickname) values (${ann.id}, 'Annie'), (${bob.id}, 'Bobby')`)
     const found = await findPersonalData(ctx(), { email: 'ann@example.test' })
     expect(found.kinds.find(kind => kind.key === 'account-profiles')).toMatchObject({ label: 'privacy.kinds.accountProfiles', records: [{ plugin: 'account-probe', accountId: ann.id, nickname: 'Annie' }] })
     const own = await exportOwnPersonalData(ctx(), { email: 'ann@example.test' })
     expect(own.kinds.find(kind => kind.key === 'account-profiles')?.records).toHaveLength(1)
     const erased = await erasePersonalData(ctx(), { email: 'ann@example.test' })
     expect(erased.deleted['account-profiles']).toBe(1)
-    const left = async () => (await test.db.execute<{ nickname: string }>(sql`select nickname from account_probe_profiles`)).map(row => row.nickname)
+    const left = async () => (await test.owner.execute<{ nickname: string }>(sql`select nickname from account_probe_profiles`)).map(row => row.nickname)
     expect(await left()).toEqual(['Bobby'])
-    await test.db.delete(tables.accounts).where(eq(tables.accounts.id, bob.id))
+    await test.owner.delete(tables.accounts).where(eq(tables.accounts.id, bob.id))
     expect(await left()).toEqual([])
   })
 
@@ -383,7 +383,7 @@ describe('account roles (decision 0009)', () => {
     const kim = await account('kim@example.test')
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:member' })
-    const abilities = (await accountRolesFor(test.db, kim.id, 'account-probe')).flatMap(role => role.abilities)
+    const abilities = (await accountRolesFor(test, kim.id, 'account-probe')).flatMap(role => role.abilities)
     expect(abilities).toEqual(['tasks.manage', 'tasks.read', 'ping'])
     // An ability, in any spelling, never passes can(): not for an admin, an editor or the plugin acting as itself.
     for (const ability of abilities.flatMap(ability => [ability, `account-probe.${ability}`, `account-probe:${ability}`])) {
@@ -399,7 +399,7 @@ describe('account roles (decision 0009)', () => {
     const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
     await loadPlugins([probe!.plugin, reader, flat, everyone, stranger, lookalike], { db: test.db, migrate: false, pluginsDir: fixtures })
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'lookalike:boss' })
-    expect(await accountRolesFor(test.db, kim.id, 'lookalike')).toEqual([{ role: 'boss', scope: null, abilities: ['team.manage'] }])
+    expect(await accountRolesFor(test, kim.id, 'lookalike')).toEqual([{ role: 'boss', scope: null, abilities: ['team.manage'] }])
     expect(can(pluginActor('lookalike'), 'team.manage')).toBe(false)
     expect(can(pluginActor('lookalike'), 'lookalike.team.manage' as never)).toBe(false)
     await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, migrate: false, pluginsDir: fixtures })
@@ -409,7 +409,7 @@ describe('account roles (decision 0009)', () => {
     const ann = await account('ann@example.test')
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:member' })
     await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'flat-roles:fan' })
-    expect(await forgetAccountRolesOf(test.db, 'account-probe')).toBe(1)
+    expect(await forgetAccountRolesOf(test, 'account-probe')).toBe(1)
     expect(await rolesOf(ann.id)).toEqual(['flat-roles:fan'])
     const memberships = await listAccountRoleGrants(ctx(), toAccountId(ann.id)!)
     expect(memberships).toMatchObject([{ role: 'flat-roles:fan', known: true }])

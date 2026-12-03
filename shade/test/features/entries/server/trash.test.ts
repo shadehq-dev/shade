@@ -10,7 +10,7 @@ import type { ErrorCode } from '../../../../kernel/common.ts'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
 import { log } from '../../../../kernel/log.ts'
-import { setCustomRoles } from '../../../../kernel/permissions.ts'
+import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -39,7 +39,7 @@ describe('the trash (decision 0008 point 14)', () => {
   let root: string
   let rebuilds: string[]
   /** The events the changes wrote (decision 0014): what the plugins hear in `on`. */
-  const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
+  const eventNames = async () => (await test.owner.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
     resetEntryProbe()
@@ -47,7 +47,7 @@ describe('the trash (decision 0008 point 14)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     root = await mkdtemp(path.join(tmpdir(), 'shade-trash-'))
     rebuilds = []
   })
@@ -78,7 +78,7 @@ describe('the trash (decision 0008 point 14)', () => {
   }
   const createPage = (title: string, slug: string, content: unknown = tree()) => createEntry(admin(), PAGES, { data: { title, slug, content } })
   const link = (id: string) => ({ kind: 'entry', collection: PAGES, id, newTab: false })
-  const auditActions = async (target: string) => (await test.db.select({ action: tables.auditLog.action }).from(tables.auditLog)
+  const auditActions = async (target: string) => (await test.owner.select({ action: tables.auditLog.action }).from(tables.auditLog)
     .where(and(eq(tables.auditLog.targetId, target), like(tables.auditLog.action, '%trash%')))).map(row => row.action)
 
   it('moves a deleted page to the trash: off every read, unpublished with a rebuild, and back as a draft with its versions', async () => {
@@ -153,9 +153,9 @@ describe('the trash (decision 0008 point 14)', () => {
     await purgeEntry(admin(), PAGES, linker.id)
     await purgeEntry(admin(), PAGES, target.id)
     await expectCode(restoreEntry(admin(), PAGES, target.id), 'NOT_FOUND')
-    expect(await test.db.select().from(tables.entryTrash)).toEqual([])
+    expect(await test.owner.select().from(tables.entryTrash)).toEqual([])
     expect(await auditActions(target.id)).toEqual([`collections.${PAGES}.trash`])
-    expect((await test.db.select({ action: tables.auditLog.action }).from(tables.auditLog).where(eq(tables.auditLog.targetId, target.id))).map(row => row.action)).toContain(`collections.${PAGES}.purge`)
+    expect((await test.owner.select({ action: tables.auditLog.action }).from(tables.auditLog).where(eq(tables.auditLog.targetId, target.id))).map(row => row.action)).toContain(`collections.${PAGES}.purge`)
   })
 
   it('lets the AI move an entry of a collection that says aiDeletes to the trash, never restore or purge it (decision 0010 point 4)', async () => {
@@ -199,6 +199,6 @@ describe('the trash (decision 0008 point 14)', () => {
     const trash = pluginOwnedData().find(owned => owned.key === 'trash')!
     expect(await trash.backup!(test.db, 'entry-probe')).toMatchObject({ entry_trash: [{ collection: PAGES, entryId: page.id, title: 'Weg' }] })
     expect(await trash.forget(test.db, 'entry-probe')).toEqual({ trash: 1 })
-    expect(await test.db.select().from(tables.entryTrash)).toEqual([])
+    expect(await test.owner.select().from(tables.entryTrash)).toEqual([])
   })
 })

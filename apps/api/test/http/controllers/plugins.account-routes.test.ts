@@ -66,17 +66,17 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
-    loaded = await loadPlugins([probe!.plugin, echo], { db: test.db, migrate: true, pluginsDir: fixtures })
+    loaded = await loadPlugins([probe!.plugin, echo], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
   })
   afterAll(async () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.db.delete(tables.accounts)
+    await test.owner.delete(tables.accounts)
     // Each case counts its rate limits afresh: the instance's Redis, in memory.
     redis = memoryRedis()
-    await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
-    await test.db.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
+    await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
+    await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
   })
 
   /** The real app (both roles), on the test database, with the plugins above. */
@@ -84,7 +84,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     return testApp(test.db, { redis, site: SITE, plugins: loaded, accountAuth: true })
   }
 
-  const notesCount = async () => Number((await test.db.execute<{ count: string }>(sql`select count(*) as count from account_probe_notes`))[0]?.count)
+  const notesCount = async () => Number((await test.owner.execute<{ count: string }>(sql`select count(*) as count from account_probe_notes`))[0]?.count)
 
   /** Signs an account up, confirms their address as the admin would, and signs them in: their session cookie. */
   async function signedIn(api: ReturnType<typeof app>, email: string, ip: string): Promise<string> {
@@ -120,7 +120,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     const res = await call(api, 'GET', '/account-echo/who', { cookie })
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
-    const account = await test.db.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, 'ann@example.test'))
+    const account = await test.owner.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, 'ann@example.test'))
     expect(await res.json()).toEqual({ actor: pluginActor('account-echo'), plugin: 'account-echo', account: { id: account[0]!.id, email: 'ann@example.test', roles: [] } })
   })
 
@@ -143,11 +143,11 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.2')
     expect((await call(api, 'GET', '/account-probe/notes', { cookie })).status).toBe(200)
     // The address is no longer confirmed (an admin's doing, or a change of address): the session is not enough.
-    await test.db.update(tables.accountLogins).set({ emailVerified: false })
+    await test.owner.update(tables.accountLogins).set({ emailVerified: false })
     expect((await call(api, 'GET', '/account-probe/notes', { cookie })).status).toBe(401)
-    await test.db.update(tables.accountLogins).set({ emailVerified: true })
+    await test.owner.update(tables.accountLogins).set({ emailVerified: true })
 
-    await test.db.update(tables.providerSettings).set({ settings: { enabled: false } }).where(eq(tables.providerSettings.name, 'accounts'))
+    await test.owner.update(tables.providerSettings).set({ settings: { enabled: false } }).where(eq(tables.providerSettings.name, 'accounts'))
     const off = await call(api, 'GET', '/account-probe/notes', { cookie })
     expect(off.status).toBe(401)
     expect(await off.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
@@ -182,7 +182,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     expect((await call(api, 'DELETE', `/account-probe/notes/${added.id}`, { cookie: ann })).status).toBe(200)
     expect((await call(api, 'POST', '/account-probe/notes', { cookie: ann, body: { text: '', extra: true } })).status).toBe(422)
 
-    const audit = await test.db.select({ action: tables.auditLog.action, actorId: tables.auditLog.actorId, targetId: tables.auditLog.targetId }).from(tables.auditLog)
+    const audit = await test.owner.select({ action: tables.auditLog.action, actorId: tables.auditLog.actorId, targetId: tables.auditLog.targetId }).from(tables.auditLog)
       .where(eq(tables.auditLog.targetId, added.id))
     expect(audit.map(entry => entry.action).sort()).toEqual(['account-probe.note-add', 'account-probe.note-delete'])
     expect(audit.every(entry => entry.actorId === null)).toBe(true)
@@ -276,7 +276,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
   })
 
   it('sends the session cookie cross-origin for the site\'s own origin only', async () => {
-    await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
+    await test.owner.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
     const api = app()
     const preflight = (path: string, origin: string, method = 'POST') => api.request(`/api/v1/account${path}`, {
       method: 'OPTIONS',
@@ -366,7 +366,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     const admin: ServiceContext = { ...baseContext(testRuntime(), 'admin'), db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } }
     const erased = await erasePersonalData(admin, { email: 'ann@example.test' })
     expect(erased.deleted['account-account']).toBe(1)
-    expect(await test.db.$count(tables.accounts)).toBe(0)
+    expect(await test.owner.$count(tables.accounts)).toBe(0)
     expect(await notesCount()).toBe(0)
   })
 })

@@ -30,9 +30,11 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   `team_verifications`, `team_two_factors`, `team_passkeys`, and `api_tokens`.
   Postgres enum `role` = admin, editor, ai (`TeamRole`). An actor's `Role` adds `plugin`, a plugin acting as itself
   (decision 0011), which no account can have: the team schemas take `TeamRole`.
-- **Permissions**: `shade/kernel/actions.ts` (`CORE_ACTIONS`, the `ActionRegistry` interface that plugins extend
-  by declaration merging), `shade/kernel/permissions.ts` (`ROLE_PERMISSIONS`, `can`, `assertCan`,
-  `registerActions`, `registerCollectionActions`, `listActions`; for plugin actors `setPluginGrants`,
+- **Permissions**: the team's own actions (`team.*`, `tokens.*`) and steps (`team.sign-in`,
+  `team.sign-in.without-provider`) are declared in `shared/permissions.ts` (`defineModulePermissions`, decision 0019
+  point 1.3); `shade/kernel/actions.ts` (the classes, the `ActionRegistry` interface that plugins extend by declaration
+  merging), `shade/kernel/permissions.ts` (`registerModulePermissions`, `can`, `assertCan`,
+  `registerActions`, `listActions`; for plugin actors `setPluginGrants`,
   `CEILINGS`, `mayHold`, `decide`, decisions 0011 and 0010). `assertCan` throws UNAUTHORIZED without an actor and FORBIDDEN when the
   role lacks the action; a plugin actor holds only its plugin's `uses`. `can` also returns false for actions of plugins that are off
   (`isAvailable` in `shade/kernel/plugins/switch.ts`).
@@ -50,7 +52,8 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
     `roles.delete`; a member's role or custom role changed is `team.manage`); creating or changing a role, and
     changing a member's role, raise the `admins` security alert (`server/alerts.ts`);
     `loadCustomRoles` hands them to the permission check;
-  - permission check: `setCustomRoles` and `customRoleOf` in `shade/kernel/permissions.ts`. `can` checks an
+  - permission check: `setCustomRoles` and `customRoleOf` in `shade/kernel/permissions.ts` (`shared/roles.ts` has a
+    `setCustomRoles` that also takes a role as the Roles screen sets it, for tests and the SDK's testing entry). `can` checks an
     editor with a custom role against that role's actions only, never one that stays with admins (`CEILINGS.member`,
     whatever the stored row lists);
   - session and tokens: Better Auth's `additionalFields.customRole`, and `actorOf` / `resolveApiToken` carry it in
@@ -71,17 +74,17 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
     takes and gives a role's `grants` (`GrantInput`; a role's `origin` is `admin` or `plugin:<name>`); `checkGrants`
     refuses conditions that are not a collection's (the same `fields` on each of its grants, `entries` only on update,
     delete and publish: `team.errors.grantConditions`). The Roles screen edits them as actions, field rules and entry
-    limits per collection: `roleView(grants)` and `roleGrants(view)` (`kernel/permissions.ts`) convert. The member
+    limits per collection: `roleView(grants)` and `roleGrants(view)` (`shared/roles.ts`) convert. The member
     payload's `customRole` carries `grants`. The audit log's meta says `grants` (on an update `added`, `removed`, and
     the grants with conditions when those changed), and `gives` for the roles a plugin role gives.
   - field rules (decision 0010 point 18): the `fields` of a collection's grants, per collection the top-level
-    fields that are `read` or `hidden`, checked by `checkFieldRules` (the kernel's `fieldRuleProblem`: a registered collection and one of its
+    fields that are `read` or `hidden`, checked by `checkFieldRules` (content's `fieldRuleProblem`: a registered collection and one of its
     top-level fields, never Hidden for its title field, `titleFieldOf`; none on a plugin's role); `setCustomRoles`
     keeps them and `fieldRulesOf(actor, collection)` answers them for an editor with the role and their tokens. The Roles screen sets them in
     `admin/components/FieldRulesPicker.vue` for each collection the role may read; `/api/auth/me` sends them with the
     role (as `grants`). The entries apply them (`../entries/README.md`, "Field rules").
   - entry limits (decision 0010 point 19): the `entries` of a collection's grants, per collection `group` or `own`, checked by
-    `checkEntryLimits` (the kernel's `entryLimitProblem`: a registered collection that is no singleton; none on a
+    `checkEntryLimits` (content's `entryLimitProblem`: a registered collection that is no singleton; none on a
     plugin's role); `setCustomRoles` keeps them, `entryLimitOf(actor, collection)` answers them for an editor with the
     role and their tokens, and `canOnEntry` is `can` with the condition. The Roles screen sets them in
     `admin/components/EntryLimitsPicker.vue` for each collection the role may edit, delete or publish. The entries
@@ -89,7 +92,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
 - **Team groups** (decision 0010 point 19): `server/groups.sql.ts` (`team_groups`, unique name;
   `team_group_members`, cascading with the group and the member), `server/groups.ts` (`listTeamGroups`,
   `createTeamGroup`, `updateTeamGroup` with `baseUpdatedAt`, `deleteTeamGroup`, all `team.manage` and audited
-  `groups.*`; `groupIdsOf` and `existingGroupIds` for the entries, through the front door), `shared/groups.ts`, the
+  `groups.*`; `groupIdsOf` and `existingGroupIds` for the entries, through the front door; `memberGroupsOf`, a member's groups read once a request or job step for `conditionsOf`, forgotten by the group writes), `shared/groups.ts`, the
   routes `/api/team/groups` (`controllers/groups.ts`, session only) and the Team screen's Groups tab
   (`admin/components/TeamGroups.vue`).
 - **Plugin roles** (decision 0010): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,
@@ -475,7 +478,8 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
   `TOKEN_PRESETS` (`shade/kernel/permissions.ts`): the surfaces it is accepted on and its own set of actions:
   - `read`: surface `content`; every `….read` action;
   - `build`: surface `content`; the `….read` actions and `build.report`;
-  - `data`: surface `data`; its collections' actions (`dataTokenActions(grants)`: `read`, or every verb for `write`);
+  - `data`: surface `data`; its collections' actions (content's `dataTokenActions(grants)`: `read`, or every verb for
+    `write`);
   - `automation`: surface `admin` (the admin API by bearer); the actions chosen for it;
   - `mcp`: surface `mcp`; whatever its `ai` member may;
   - `program`: surfaces `content` and `data`; acts as the program (`programActor`), never as a member.
@@ -600,8 +604,8 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
 
 Facts the guide used to give, kept here for developers.
 
-- The ai role's limit on `media.update` (alt text only) is enforced inside the media service, not by the role table
-  (`ROLE_PERMISSIONS`).
+- The ai role's limit on `media.update` (alt text only) is enforced inside the media service through the step
+  `media.edit`, not by the role's default grants (the media's `shared/permissions.ts`).
 - Admin pages can declare the action they need with `definePageMeta({ can: 'team.read' })` (used by **Team** and **API
   tokens**); without it the admin's route middleware shows "You do not have access to this page." instead of loading
   the page. The sidebar entries each declare a `requires` action, checked with `useCan()`

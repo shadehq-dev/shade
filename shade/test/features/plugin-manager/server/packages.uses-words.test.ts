@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { PLUGIN_GRANTABLE_CORE_ACTIONS, PLUGIN_PACKAGE_LEFT_OUT_REASONS, pluginUseText } from '../../../../features/plugin-manager/shared/packages.ts'
+import { PLUGIN_PACKAGE_LEFT_OUT_REASONS, pluginGrantableCoreActions, pluginUseText } from '../../../../features/plugin-manager/shared/packages.ts'
 
 describe('the consent’s words for what a plugin’s own actor may do (decision 0011)', () => {
   const texts = (language: 'en' | 'nl') => JSON.parse(readFileSync(new URL(`../../../../features/plugin-manager/admin/locales/${language}.json`, import.meta.url), 'utf8')) as Record<string, unknown>
   const lookup = (messages: Record<string, unknown>, key: string): unknown => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], messages)
 
   it('words each core action a plugin can hold, each collection verb, and the plugin’s own actions, in English and Dutch', () => {
-    const actions = [...PLUGIN_GRANTABLE_CORE_ACTIONS, ...['read', 'create', 'update', 'publish', 'delete'].flatMap(verb => [`collections.posts.${verb}`, `collections.notes-pages.${verb}`]), 'notes.items.read']
+    const actions = [...pluginGrantableCoreActions(), ...['read', 'create', 'update', 'publish', 'delete'].flatMap(verb => [`collections.posts.${verb}`, `collections.notes-pages.${verb}`]), 'notes.items.read']
     for (const language of ['en', 'nl'] as const) {
       const messages = texts(language)
       for (const action of actions) expect(typeof lookup(messages, pluginUseText(action).key), `${language}: ${action}`).toBe('string')
@@ -24,7 +24,7 @@ describe('the consent’s words for what a plugin’s own actor may do (decision
 
   it('says all a grant allows: media.update replaces and crops files, content.read reaches data sources and schedules', () => {
     // What a plugin may be granted of core's own actions: each has words of its own, pinned here.
-    expect(PLUGIN_GRANTABLE_CORE_ACTIONS).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
+    expect(pluginGrantableCoreActions()).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
     const words = (language: 'en' | 'nl', action: string) => lookup(texts(language), pluginUseText(action).key)
     expect(words('en', 'media.update')).toBe('Change media in the library: replace and crop its files, and edit alt text, focal point and name')
     expect(words('nl', 'media.update')).toBe('Media in de bibliotheek wijzigen: de bestanden vervangen en bijsnijden, en de alt-tekst, het focuspunt en de naam aanpassen')

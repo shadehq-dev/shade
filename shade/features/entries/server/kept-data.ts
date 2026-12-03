@@ -4,6 +4,7 @@ import { listCollections } from '../shared/index.ts'
 import { entryAiVersions } from './ai-versions.sql.ts'
 import { column, resolveModel } from './model.ts'
 import { keptVersionsQuery } from './waiting.ts'
+import { own } from './data.ts'
 
 /*
  * How long old versions are kept (decision 0017). Registered by entries itself (cleanup step 5), so retention
@@ -18,7 +19,7 @@ registerRetention({
   help: 'retention.kinds.versionsHelp',
   defaultDays: 730,
   minDays: 30,
-  purge: async (db, before) => {
+  purge: own(async (db, before) => {
     let deleted = 0
     for (const collection of listCollections()) {
       const model = resolveModel(collection.slug)
@@ -37,5 +38,5 @@ registerRetention({
       await db.delete(entryAiVersions).where(and(eq(entryAiVersions.collection, collection.slug), sql`${entryAiVersions.versionId} not in (select ${id} from ${versions})`))
     }
     return deleted
-  }
+  })
 })

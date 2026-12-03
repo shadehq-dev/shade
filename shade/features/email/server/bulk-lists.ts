@@ -2,6 +2,8 @@ import { and, count, eq, gt, gte, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import { emailLog, emailSuppressions } from './email.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * The lists bulk mail goes to (decision 0013 point 24) are kept above email, by the business layer's mailing lists
@@ -50,8 +52,8 @@ export const addressBlockedNow = (address: SQL, now: Date): SQL<boolean> => sql<
  * count many rows: one pass over the blocks instead of one look-up per row. Same rule as `addressBlockedNow`. One row
  * per address (unique), so joining it never repeats a row.
  */
-export function blockedAddressesNow(db: DbOrTx, now: Date) {
-  return db.select({ address: emailSuppressions.address }).from(emailSuppressions)
+export function blockedAddressesNow(ctx: DataContext, now: Date) {
+  return db(ctx).select({ address: emailSuppressions.address }).from(emailSuppressions)
     .where(or(ne(emailSuppressions.reason, 'soft'), gt(emailSuppressions.until, now))).as('blocked_addresses')
 }
 
@@ -59,8 +61,8 @@ export function blockedAddressesNow(db: DbOrTx, now: Date) {
  * Bulk mail sent in the 24 hours before `now`, per plugin, counted as its cap counts it: a send refused for a block is no
  * send. Only `plugin`'s when given.
  */
-export async function bulkSentPerPlugin(db: DbOrTx, now: Date, plugin?: string): Promise<Map<string, number>> {
-  const rows = await db.select({ plugin: emailLog.source, sent: count() }).from(emailLog)
+export async function bulkSentPerPlugin(ctx: DataContext, now: Date, plugin?: string): Promise<Map<string, number>> {
+  const rows = await db(ctx).select({ plugin: emailLog.source, sent: count() }).from(emailLog)
     .where(and(eq(emailLog.kind, 'bulk'), gte(emailLog.createdAt, new Date(now.getTime() - 24 * 60 * 60_000)), ne(emailLog.status, 'suppressed'), plugin ? eq(emailLog.source, plugin) : undefined))
     .groupBy(emailLog.source)
   return new Map(rows.map(row => [row.plugin, row.sent]))

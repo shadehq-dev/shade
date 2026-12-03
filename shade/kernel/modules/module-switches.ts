@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../context.ts'
+import { inTransaction, type ServiceContext } from '../context.ts'
 import { announce } from '../coordination/follow.ts'
 import { advisoryLock, type DbOrTx } from '../db/index.ts'
 import { forbidden } from '../errors.ts'
@@ -7,6 +7,7 @@ import { log } from '../log.ts'
 import { isSwitchableModule, knownModules, setModuleSwitch, type ModuleProblem } from '../module-switch.ts'
 import type { AuditWrite } from '../ports.ts'
 import { moduleSwitches } from './module-switches.sql.ts'
+import { kernelData } from '../data/module-data.ts'
 
 /*
  * The module switch's stored side (decision 0003, points 20.5 and 20.6; decision 0019 point 1.1): the `module_switches`
@@ -44,6 +45,7 @@ const rowOf = (row: typeof moduleSwitches.$inferSelect): ModuleSwitchRow => ({
  * containers run beside the new release's rows (decision 0004 point 13.5), and must keep serving.
  */
 export async function moduleSwitchRows(db: DbOrTx, options: { unknown?: 'refuse' | 'skip' } = {}): Promise<ModuleSwitchRow[]> {
+  db = kernelData.db({ db })
   const rows = await db.select().from(moduleSwitches)
   const known = new Set(knownModules())
   const unknown = rows.filter(row => !known.has(row.name)).map(row => row.name)
@@ -62,17 +64,20 @@ export async function moduleSwitchRows(db: DbOrTx, options: { unknown?: 'refuse'
  * with a warning (`moduleSwitchRows`).
  */
 export async function refreshModuleSwitch(db: DbOrTx, options: { atStart?: boolean } = {}): Promise<void> {
+  db = kernelData.db({ db })
   const rows = await moduleSwitchRows(db, { unknown: options.atStart ? 'refuse' : 'skip' })
   setModuleSwitch(rows.filter(row => !row.enabled).map(row => row.name), rows.filter(row => row.enabled && row.pausedAt).map(row => row.name))
 }
 
 /** Takes the switch's lock in the caller's transaction: one switch, pause or resume at a time. */
 export async function lockModuleSwitch(tx: DbOrTx): Promise<void> {
+  tx = kernelData.db({ db: tx })
   await advisoryLock(tx, 'modules')
 }
 
 /** The stored row of one module, in the caller's transaction (after `lockModuleSwitch`); null when it has none (on). */
 export async function moduleSwitchRow(tx: DbOrTx, name: string): Promise<ModuleSwitchRow | null> {
+  tx = kernelData.db({ db: tx })
   const [row] = await tx.select().from(moduleSwitches).where(eq(moduleSwitches.name, name))
   return row ? rowOf(row) : null
 }
@@ -88,6 +93,7 @@ export interface ModuleSwitchWrite {
 
 /** Writes a module's row in the caller's transaction, creating it when it has none. The caller checks and audits. */
 export async function writeModuleSwitch(tx: DbOrTx, name: string, values: ModuleSwitchWrite): Promise<void> {
+  tx = kernelData.db({ db: tx })
   await tx.insert(moduleSwitches).values({ name, ...values })
     .onConflictDoUpdate({ target: moduleSwitches.name, set: { ...values, updatedAt: new Date() } })
 }
@@ -112,12 +118,13 @@ export async function pauseModule(ctx: ServiceContext, name: string, reason: rea
   if (!isSwitchableModule(name)) return false
   const write = auditWrite
   if (!write) throw new Error('No audit writer is installed, so a module can\'t be paused on the record: load the audit part (shade/exports/core)')
-  const paused = await ctx.db.transaction(async (tx) => {
+  const paused = await inTransaction(ctx, async (inTx) => {
+    const tx = kernelData.db(inTx)
     await lockModuleSwitch(tx)
     const row = await moduleSwitchRow(tx, name)
     if (row && (!row.enabled || row.pausedAt)) return false
     await writeModuleSwitch(tx, name, { enabled: true, pausedAt: new Date(), pausedReason: [...reason] })
-    await write(tx, ctx, {
+    await write({ db: tx }, ctx, {
       action: 'modules.pause',
       targetType: 'module',
       targetId: name,
@@ -127,7 +134,7 @@ export async function pauseModule(ctx: ServiceContext, name: string, reason: rea
     return true
   })
   if (paused) {
-    await refreshModuleSwitch(ctx.db)
+    await refreshModuleSwitch(kernelData.db(ctx))
     announce(ctx, 'modules', 'paused')
   }
   return paused

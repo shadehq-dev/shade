@@ -137,7 +137,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     const { a, b } = instance()
     await b.follow()
     expect(await b.frontendOrigins()).toEqual([])
-    await test.db.insert(tables.frontends).values({ name: 'Shop', origin: 'https://shop.example.test' })
+    await test.owner.insert(tables.frontends).values({ name: 'Shop', origin: 'https://shop.example.test' })
     // Without a message B keeps what it read.
     expect(await b.frontendOrigins()).toEqual([])
     await a.redis.ports.messages.publish('site', { kind: 'frontends' })
@@ -190,7 +190,7 @@ describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres'
     let restarts = 0
     const follower = followRestartRequests({
       messages: b.redis.ports.messages,
-      latest: () => latestRestartRequest(test.db),
+      latest: () => latestRestartRequest(test),
       startedAt: new Date(),
       onRequest: () => void restarts++
     })
@@ -260,8 +260,8 @@ describe('the 60-second safety re-read', () => {
     runtime = container(test, redis, clock)
     const reloads: string[] = []
     Object.assign(runtime, { reloadUntrustedPlugins: async (cause?: { action: string }) => void reloads.push(cause?.action ?? '') })
-    await test.db.insert(tables.untrustedPlugins).values({ name: 'greeter', version: '1.0.0', manifest: {} as never, code: 'export default {}' })
-    await test.db.insert(tables.plugins).values({ name: 'greeter', enabled: true, settings: {} })
+    await test.owner.insert(tables.untrustedPlugins).values({ name: 'greeter', version: '1.0.0', manifest: {} as never, code: 'export default {}' })
+    await test.owner.insert(tables.plugins).values({ name: 'greeter', enabled: true, settings: {} })
     await runtime.follow()
     expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
     reloads.length = 0
@@ -271,8 +271,8 @@ describe('the 60-second safety re-read', () => {
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(reloads).toEqual([])
     // The watchdog in another container stopped it, and the message was lost; the Site URL changed too, also unheard.
-    await test.db.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'greeter'))
-    await test.db.update(tables.untrustedPlugins).set({ stoppedReason: 'it used 95% CPU', updatedAt: new Date() }).where(eq(tables.untrustedPlugins.name, 'greeter'))
+    await test.owner.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'greeter'))
+    await test.owner.update(tables.untrustedPlugins).set({ stoppedReason: 'it used 95% CPU', updatedAt: new Date() }).where(eq(tables.untrustedPlugins.name, 'greeter'))
     await updateSettings(lost(adminOn(runtime)), { siteUrl: SITE })
     await clock.advance(UNTRUSTED_SWITCH_REREAD_MS - 1)
     expect(reloads).toEqual([])

@@ -1,5 +1,6 @@
 import { and, count, eq, gte, isNull, like } from 'drizzle-orm'
 import { registerPluginOwnedData } from '../plugins/owned-data.ts'
+import { kernelData } from '../data/module-data.ts'
 import { afterCommit, asPlugin, pluginOfContext, type ServiceContext } from '../context.ts'
 import type { DbOrTx } from '../db/index.ts'
 import { forbidden, notFound } from '../errors.ts'
@@ -125,28 +126,29 @@ export async function enqueueJob<T>(ctx: ServiceContext, name: string, data: T, 
     // The instance's queued-jobs limit (decision 0004 point 15): a plugin's new job is refused; core's own work and jobs already waiting go on.
     // Deny by default: without the limits' check (`setRoomCheck`), a plugin's job is refused, never let through.
     if (!roomCheck) throw new Error('No room check is installed, so a plugin\'s job can\'t be counted against the queued-jobs limit: load the limits part (shade/exports/core)')
-    await roomCheck(ctx.db, 'queued-jobs')
-    await enqueue(ctx.db, queue as never, data, options)
+    await roomCheck(kernelData.db(ctx), 'queued-jobs')
+    await enqueue(kernelData.db(ctx), queue as never, data, options)
     await afterCommit(ctx, () => announceJobs(ctx))
   })
 }
 
 /** Takes back the plugin's job waiting under `key`; whether there was one. */
 export async function cancelPluginJob(ctx: ServiceContext, name: string, key: string): Promise<boolean> {
-  return cancelJob(ctx.db, await ownJob(ctx, name), key)
+  return cancelJob(kernelData.db(ctx), await ownJob(ctx, name), key)
 }
 
 // A plugin's jobs not finished go when it is uninstalled: its queues are gone, so the relay would never send them and
 // they would count against the instance's queued-jobs limit for good. Its finished ones stay for their retention period.
 registerPluginOwnedData({
   key: 'jobs',
-  forget: async (tx, plugin) => ({
+  forget: kernelData.own(async (tx, plugin) => ({
     queuedJobs: (await tx.delete(queueOutbox).where(and(like(queueOutbox.queue, `${pluginJobQueue(plugin, '')}%`), isNull(queueOutbox.finishedAt))).returning({ id: queueOutbox.id })).length
-  })
+  }))
 })
 
 /** How many of a plugin's jobs gave up since `since`: its health card (decision 0013 point 19). */
 export async function failedJobsOf(db: DbOrTx, plugin: string, since: Date): Promise<number> {
+  db = kernelData.db({ db })
   const [row] = await db.select({ value: count() }).from(queueOutbox)
     .where(and(like(queueOutbox.queue, `plugin:${plugin}:%`), eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
   return row?.value ?? 0

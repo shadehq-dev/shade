@@ -6,10 +6,12 @@ import { keptPackageSwitch, listPluginPackages, packageJournal, stagedToSwitchIn
 import { inspectPluginPackages, installPluginPackage, installPluginPackages, removePluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
 import { generatePluginKeys } from '../../../../features/plugin-manager/server/signatures.ts'
 import type { PackageConsentInput } from '../../../../features/plugin-manager/shared/capabilities.ts'
-import type { ServiceContext } from '../../../../kernel/context.ts'
+import { asPlugin, openStep, type ServiceContext } from '../../../../kernel/context.ts'
+import { hasCapability } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../../plugin-sdk/tools/package.ts'
 import { testContext } from '../../../testing/context.ts'
+import { statementsOf } from '../../../testing/statements.ts'
 
 /*
  * A plugin's other versions (decision 0004 point 6, batch UP2): a package staged for a later SHADE and switched in at its
@@ -33,15 +35,15 @@ describe('plugin updates (batch UP2)', () => {
   const signed = (changes: Partial<PluginPackage> = {}) => signPluginPackage({ ...pkg, ...changes }, keys.privateKeyPem, 'rg-digital')
   const http: PackageConsentInput = { capabilities: { http: { on: true } } }
   const trusting = (accepted?: PackageConsentInput) => ({ acceptTrusted: true as const, ...(accepted ? { accepted } : {}) })
-  const installed = async () => (await test.db.select({ name: tables.pluginPackages.name, version: tables.pluginPackages.version }).from(tables.pluginPackages).orderBy(tables.pluginPackages.name))
-  const states = async () => (await test.db.select({ capability: tables.pluginCapabilities.capability, state: tables.pluginCapabilities.state, agreedBy: tables.pluginCapabilities.agreedBy }).from(tables.pluginCapabilities))
+  const installed = async () => (await test.owner.select({ name: tables.pluginPackages.name, version: tables.pluginPackages.version }).from(tables.pluginPackages).orderBy(tables.pluginPackages.name))
+  const states = async () => (await test.owner.select({ capability: tables.pluginCapabilities.capability, state: tables.pluginCapabilities.state, agreedBy: tables.pluginCapabilities.agreedBy }).from(tables.pluginCapabilities))
 
   beforeAll(async () => {
     pkg = await buildPluginPackage(probe)
   }, 60_000)
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.teamMembers).values({ id: memberId, email: 'ada@example.org', name: 'Ada', role: 'admin' })
+    await test.owner.insert(tables.teamMembers).values({ id: memberId, email: 'ada@example.org', name: 'Ada', role: 'admin' })
   })
   afterEach(async () => {
     await test.drop()
@@ -54,54 +56,54 @@ describe('plugin updates (batch UP2)', () => {
       expect(summary).toMatchObject({ staged: true, previousVersion: '0.0.1', version: '0.0.2' })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.1' }])
       expect((await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' }, {}, settings)).packages[0]).toMatchObject({ version: '0.0.1', active: true, staged: { version: '0.0.2', shade: '^99.0.0' } })
-      const [audit] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.stage'))
+      const [audit] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.stage'))
       expect(audit).toMatchObject({ summary: 'Staged the dev-probe package 0.0.2 (trusted, signed by rg-digital), for SHADE ^99.0.0', meta: { shade: '^99.0.0' } })
       // Not this SHADE's to switch in.
-      expect(await stagedToSwitchIn(test.db)).toEqual([])
-      expect(await switchInStagedPackages(test.db)).toEqual({ switched: [], dropped: [] })
+      expect(await stagedToSwitchIn(test)).toEqual([])
+      expect(await switchInStagedPackages(ctx())).toEqual({ switched: [], dropped: [] })
     })
 
     it('is refused for a plugin that is not installed: it is installed once SHADE runs a version it fits', async () => {
       await expect(installPluginPackage(ctx(), signed({ shade: '^99.0.0' }), trusting(http))).rejects.toMatchObject({ code: 'VALIDATION' })
-      expect(await test.db.$count(tables.pluginStagedPackages)).toBe(0)
+      expect(await test.owner.$count(tables.pluginStagedPackages)).toBe(0)
     })
 
     it('switches in at the start of a SHADE it fits: the installed version is kept, and what was agreed to is recorded', async () => {
       await installPluginPackage(ctx(), signed(), trusting(http))
       await installPluginPackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting())
       // SHADE moved on to a version the staged package fits (its range as the running SHADE reads it).
-      await test.db.execute(sql`update plugin_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
-      expect(await stagedToSwitchIn(test.db)).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
-      expect(await switchInStagedPackages(test.db)).toEqual({ switched: [{ name: 'dev-probe', from: '0.0.1', to: '0.0.2' }], dropped: [] })
+      await test.owner.execute(sql`update plugin_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
+      expect(await stagedToSwitchIn(test)).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
+      expect(await switchInStagedPackages(ctx())).toEqual({ switched: [{ name: 'dev-probe', from: '0.0.1', to: '0.0.2' }], dropped: [] })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
-      expect(await test.db.$count(tables.pluginStagedPackages)).toBe(0)
+      expect(await test.owner.$count(tables.pluginStagedPackages)).toBe(0)
       expect(await states()).toEqual([{ capability: 'http', state: 'active', agreedBy: memberId }])
-      expect(await test.db.select({ version: tables.pluginPreviousPackages.version }).from(tables.pluginPreviousPackages)).toEqual([{ version: '0.0.1' }])
+      expect(await test.owner.select({ version: tables.pluginPreviousPackages.version }).from(tables.pluginPreviousPackages)).toEqual([{ version: '0.0.1' }])
     })
 
     it('is dropped at the start, saying why, when what was agreed to no longer covers it', async () => {
       await installPluginPackage(ctx(), signed(), trusting(http))
       await installPluginPackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting())
-      await test.db.execute(sql`update plugin_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
+      await test.owner.execute(sql`update plugin_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
       // The installed version's states lost meanwhile: the staged one's http asks again, and nothing agreed to it.
-      await test.db.delete(tables.pluginCapabilities)
-      await test.db.update(tables.pluginPackages).set({ package: { ...signed(), capabilities: {} } as never })
-      const result = await switchInStagedPackages(test.db)
+      await test.owner.delete(tables.pluginCapabilities)
+      await test.owner.update(tables.pluginPackages).set({ package: { ...signed(), capabilities: {} } as never })
+      const result = await switchInStagedPackages(ctx())
       expect(result.switched).toEqual([])
       expect(result.dropped).toEqual([{ name: 'dev-probe', version: '0.0.2', problem: expect.stringContaining('http') }])
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.1' }])
-      expect(await test.db.$count(tables.pluginStagedPackages)).toBe(0)
+      expect(await test.owner.$count(tables.pluginStagedPackages)).toBe(0)
     })
 
     it('goes when the plugin is updated or removed meanwhile: it was agreed to against the version replaced', async () => {
       await installPluginPackage(ctx(), signed(), trusting(http))
       await installPluginPackage(ctx(), signed({ version: '0.0.3', shade: '^99.0.0' }), trusting())
       await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())
-      expect(await test.db.$count(tables.pluginStagedPackages)).toBe(0)
+      expect(await test.owner.$count(tables.pluginStagedPackages)).toBe(0)
       await installPluginPackage(ctx(), signed({ version: '0.0.3', shade: '^99.0.0' }), trusting())
       await removePluginPackage(ctx(), 'dev-probe')
-      expect(await test.db.$count(tables.pluginStagedPackages)).toBe(0)
-      expect(await test.db.$count(tables.pluginPreviousPackages)).toBe(0)
+      expect(await test.owner.$count(tables.pluginStagedPackages)).toBe(0)
+      expect(await test.owner.$count(tables.pluginPreviousPackages)).toBe(0)
     })
   })
 
@@ -116,7 +118,7 @@ describe('plugin updates (batch UP2)', () => {
       expect(summaries.map(summary => [summary.name, summary.previousVersion])).toEqual([['dev-probe', '0.0.1'], ['dev-probe-helper', null]])
       await installPluginPackages(ctx(), { acceptTrusted: true, packages: [{ file: signed({ version: '0.0.2' }) }, { file: helper(), accepted: http }] })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }, { name: 'dev-probe-helper', version: '1.0.0' }])
-      const audit = await test.db.select({ summary: tables.auditLog.summary, meta: tables.auditLog.meta }).from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.install'))
+      const audit = await test.owner.select({ summary: tables.auditLog.summary, meta: tables.auditLog.meta }).from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.install'))
       expect(audit.at(-1)).toMatchObject({ summary: 'Installed the dev-probe-helper package 1.0.0 (trusted, signed by rg-digital)', meta: { with: ['dev-probe'] } })
     })
 
@@ -136,6 +138,18 @@ describe('plugin updates (batch UP2)', () => {
       await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())
     }
 
+    it('reads the plugin again in the request that switches it, which kept what it read before (decision 0019 point 8.3)', async () => {
+      await updated()
+      const request = openStep(ctx())
+      const probe = asPlugin(request, 'dev-probe')
+      const statements = async (work: () => Promise<unknown>) => (await statementsOf(test.db, work)).length
+      expect(await statements(() => hasCapability(probe, 'http'))).toBe(1)
+      expect(await statements(() => hasCapability(probe, 'http'))).toBe(0)
+      await switchToKeptPackage(request, 'dev-probe', {}, settings)
+      expect(await statements(() => hasCapability(probe, 'http'))).toBe(1)
+      expect(await hasCapability(probe, 'http')).toBe(true)
+    })
+
     it('switches back while its data fits, restoring its states, then forward again with the same checks', async () => {
       await updated()
       expect((await listPluginPackages(ctx(), {}, {}, settings)).packages[0]).toMatchObject({ version: '0.0.2', kept: { version: '0.0.1', direction: 'back', problem: null } })
@@ -147,15 +161,15 @@ describe('plugin updates (batch UP2)', () => {
       expect((await listPluginPackages(ctx(), {}, {}, settings)).packages[0]).toMatchObject({ version: '0.0.1', kept: { version: '0.0.2', direction: 'forward', problem: null } })
       await switchToKeptPackage(ctx(), 'dev-probe', {}, settings)
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
-      const audit = await test.db.select({ summary: tables.auditLog.summary }).from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.switch-version'))
+      const audit = await test.owner.select({ summary: tables.auditLog.summary }).from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.switch-version'))
       expect(audit.map(entry => entry.summary)).toEqual(['Switched the dev-probe package back from 0.0.2 to 0.0.1', 'Switched the dev-probe package forward from 0.0.1 to 0.0.2'])
     })
 
     it('refuses while the installed version changed tables the kept one doesn\'t know', async () => {
       await updated()
-      await test.db.execute(sql`create schema if not exists drizzle`)
-      await test.db.execute(sql`create table drizzle.__drizzle_migrations_dev_probe (id serial primary key, hash text not null, created_at bigint)`)
-      await test.db.execute(sql`insert into drizzle.__drizzle_migrations_dev_probe (hash, created_at) values ('x', 1700000000000)`)
+      await test.owner.execute(sql`create schema if not exists drizzle`)
+      await test.owner.execute(sql`create table drizzle.__drizzle_migrations_dev_probe (id serial primary key, hash text not null, created_at bigint)`)
+      await test.owner.execute(sql`insert into drizzle.__drizzle_migrations_dev_probe (hash, created_at) values ('x', 1700000000000)`)
       const problem = 'The dev-probe plugin can\'t switch to 0.0.1: 0.0.2 changed the plugin\'s tables in a migration 0.0.1 doesn\'t have'
       await expect(switchToKeptPackage(ctx(), 'dev-probe', {}, settings)).rejects.toMatchObject({ code: 'CONFLICT', message: problem })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
@@ -166,7 +180,7 @@ describe('plugin updates (batch UP2)', () => {
 
     it('refuses once a data migration of the plugin ran since the installed version was', async () => {
       await updated()
-      await test.db.insert(tables.dataMigrationsTable).values({ id: 'dev-probe:reshape', version: 1, state: 'done', batches: 2, finishedAt: new Date() })
+      await test.owner.insert(tables.dataMigrationsTable).values({ id: 'dev-probe:reshape', version: 1, state: 'done', batches: 2, finishedAt: new Date() })
       await expect(switchToKeptPackage(ctx(), 'dev-probe', {}, settings)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('reshaped stored data since it was installed (dev-probe:reshape)') })
     })
 
@@ -179,13 +193,13 @@ describe('plugin updates (batch UP2)', () => {
 
     it('asks for consent when its states can\'t be restored as they were', async () => {
       await updated()
-      await test.db.update(tables.pluginPreviousPackages).set({ capabilities: [] })
+      await test.owner.update(tables.pluginPreviousPackages).set({ capabilities: [] })
       const view = await keptPackageSwitch(ctx(), 'dev-probe', settings)
       expect(view).toMatchObject({ restores: false, summary: { name: 'dev-probe', version: '0.0.1' } })
       // Against the installed version nothing asks again, so the consent screen's empty answer is enough.
       expect(await switchToKeptPackage(ctx(), 'dev-probe', {}, settings)).toMatchObject({ restores: false })
       expect((await states()).map(({ capability, state }) => ({ capability, state }))).toEqual([{ capability: 'http', state: 'active' }])
-      const [audit] = await test.db.select({ meta: tables.auditLog.meta }).from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.switch-version'))
+      const [audit] = await test.owner.select({ meta: tables.auditLog.meta }).from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.switch-version'))
       expect(audit?.meta).toMatchObject({ states: 'consented' })
     })
 
@@ -196,7 +210,7 @@ describe('plugin updates (batch UP2)', () => {
       await expect(switchToKeptPackage(ctx('editor'), 'dev-probe', {}, settings)).rejects.toMatchObject({ code: 'FORBIDDEN' })
       // The same version again keeps what was kept.
       await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())
-      expect(await test.db.select({ version: tables.pluginPreviousPackages.version }).from(tables.pluginPreviousPackages)).toEqual([{ version: '0.0.1' }])
+      expect(await test.owner.select({ version: tables.pluginPreviousPackages.version }).from(tables.pluginPreviousPackages)).toEqual([{ version: '0.0.1' }])
     })
   })
 })

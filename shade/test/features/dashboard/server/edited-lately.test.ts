@@ -3,7 +3,7 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { setCustomRoles } from '../../../../kernel/permissions.ts'
+import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { createEntry, deleteEntry } from '../../../../features/entries/server/collections.ts'
 import { editedLately } from '../../../../features/dashboard/server/edited-lately.ts'
 import { createPage, loadEntryProbe, POSTS, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -27,8 +27,8 @@ describe('edited lately (decision 0012 point 22.1)', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
-    const rows = await test.db.insert(tables.teamMembers).values([
+    await loadEntryProbe(test)
+    const rows = await test.owner.insert(tables.teamMembers).values([
       { email: 'admin@example.org', name: 'Admin', role: 'admin' },
       { email: 'ola@example.org', name: 'Ola', role: 'admin' }
     ]).returning()

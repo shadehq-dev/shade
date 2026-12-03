@@ -1,7 +1,8 @@
 import { and, count, countDistinct, desc, eq, gt, inArray, like, lt, lte, or, sql, type SQL } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { startsWithPattern } from '../../../kernel/service-helpers.ts'
 import { auditLog } from './audit.sql.ts'
+import { db } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * What other parts ask the audit log (decision 0003, point 20.2): the entries a security alert counts, the ones a
@@ -60,24 +61,24 @@ const whereOf = ({ filter, after, until }: AuditQuery) => and(
 const distinctOf = (by: AuditDistinct) => by === 'target' ? sql`${auditLog.targetId}` : sql`lower(${metaAt([by.lowerMeta], true)})`
 
 /** How many entries match, and how many different `distinctBy` among them (0 without it). */
-export async function countAuditEntries(db: DbOrTx, query: AuditQuery, distinctBy?: AuditDistinct): Promise<{ total: number, distinct: number }> {
-  const [row] = await db.select({ total: count(), distinct: distinctBy ? countDistinct(distinctOf(distinctBy)) : sql<number>`0` }).from(auditLog).where(whereOf(query))
+export async function countAuditEntries(ctx: DataContext, query: AuditQuery, distinctBy?: AuditDistinct): Promise<{ total: number, distinct: number }> {
+  const [row] = await db(ctx).select({ total: count(), distinct: distinctBy ? countDistinct(distinctOf(distinctBy)) : sql<number>`0` }).from(auditLog).where(whereOf(query))
   return { total: row?.total ?? 0, distinct: Number(row?.distinct ?? 0) }
 }
 
 /** The newest matching entries, at most `limit`. */
-export async function findAuditEntries(db: DbOrTx, query: AuditQuery, limit?: number): Promise<{ action: string, summary: string, actorName: string | null, createdAt: Date }[]> {
-  const rows = db.select({ action: auditLog.action, summary: auditLog.summary, actorName: auditLog.actorName, createdAt: auditLog.createdAt })
+export async function findAuditEntries(ctx: DataContext, query: AuditQuery, limit?: number): Promise<{ action: string, summary: string, actorName: string | null, createdAt: Date }[]> {
+  const rows = db(ctx).select({ action: auditLog.action, summary: auditLog.summary, actorName: auditLog.actorName, createdAt: auditLog.createdAt })
     .from(auditLog).where(whereOf(query)).orderBy(desc(auditLog.createdAt))
   return limit === undefined ? rows : rows.limit(limit)
 }
 
 /** The different (actor, target) pairs of the matching entries, at most `limit`. */
-export async function findAuditSubjects(db: DbOrTx, query: AuditQuery, limit: number): Promise<{ actorId: string | null, targetType: string, targetId: string | null }[]> {
-  return db.selectDistinct({ actorId: auditLog.actorId, targetType: auditLog.targetType, targetId: auditLog.targetId }).from(auditLog).where(whereOf(query)).limit(limit)
+export async function findAuditSubjects(ctx: DataContext, query: AuditQuery, limit: number): Promise<{ actorId: string | null, targetType: string, targetId: string | null }[]> {
+  return db(ctx).selectDistinct({ actorId: auditLog.actorId, targetType: auditLog.targetType, targetId: auditLog.targetId }).from(auditLog).where(whereOf(query)).limit(limit)
 }
 
 /** Deletes the entries recorded before `before` (retention's period); returns how many. */
-export async function purgeAuditLog(db: DbOrTx, before: Date): Promise<number> {
-  return (await db.delete(auditLog).where(lt(auditLog.createdAt, before)).returning({ id: auditLog.id })).length
+export async function purgeAuditLog(ctx: DataContext, before: Date): Promise<number> {
+  return (await db(ctx).delete(auditLog).where(lt(auditLog.createdAt, before)).returning({ id: auditLog.id })).length
 }

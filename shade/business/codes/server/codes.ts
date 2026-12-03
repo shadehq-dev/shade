@@ -13,6 +13,7 @@ import {
   type PeekedCode, type RedeemedCode
 } from '../shared/codes.ts'
 import { codes } from './codes.sql.ts'
+import { db, own } from './data.ts'
 
 /*
  * Codes and signed links (decision 0002 point 21.8). An owner (a plugin, or core's own parts) issues a secret for one
@@ -56,7 +57,7 @@ const ownerOf = (ctx: ServiceContext) => pluginOfContext(ctx) ?? 'core'
 
 async function store(ctx: ServiceContext, input: ReturnType<typeof IssueCodeInput.parse>, secret: string, now: Date): Promise<void> {
   const key = await keyToWrite(ctx)
-  await ctx.db.insert(codes).values({
+  await db(ctx).insert(codes).values({
     owner: ownerOf(ctx),
     purpose: input.purpose,
     subject: input.subject,
@@ -100,7 +101,7 @@ export async function issueCode(ctx: ServiceContext, input: IssueTypedCodeInput,
   const code = text.toUpperCase()
   const key = await keyToWrite(ctx)
   // An expired code of the same text goes first: its subject's uses are over.
-  await ctx.db.delete(codes).where(and(eq(codes.owner, ownerOf(ctx)), eq(codes.purpose, parsed.purpose), eq(codes.hash, keyedHash(key, code)), lte(codes.expiresAt, now)))
+  await db(ctx).delete(codes).where(and(eq(codes.owner, ownerOf(ctx)), eq(codes.purpose, parsed.purpose), eq(codes.hash, keyedHash(key, code)), lte(codes.expiresAt, now)))
   try {
     await store(ctx, parsed, code, now)
   } catch (error) {
@@ -130,7 +131,7 @@ function current(ctx: ServiceContext, purpose: string, hash: string, now: Date) 
 async function peek(ctx: ServiceContext, input: RedeemCodeInput, typed: boolean, now: Date): Promise<PeekedCode | null> {
   const { purpose, secret } = parseInput(RedeemCodeInput, input)
   for (const hash of await hashesOf(ctx, secret, typed)) {
-    const [row] = await ctx.db.select({ subject: codes.subject, uses: codes.uses, maxUses: codes.maxUses }).from(codes).where(current(ctx, purpose, hash, now))
+    const [row] = await db(ctx).select({ subject: codes.subject, uses: codes.uses, maxUses: codes.maxUses }).from(codes).where(current(ctx, purpose, hash, now))
     if (row) return { subject: row.subject, left: Math.max(0, row.maxUses - row.uses) }
   }
   return null
@@ -140,7 +141,7 @@ async function redeem(ctx: ServiceContext, input: RedeemCodeInput, typed: boolea
   const { purpose, secret } = parseInput(RedeemCodeInput, input)
   for (const hash of await hashesOf(ctx, secret, typed)) {
     // One statement: the row is locked while it is counted, so a second redeem at once sees the new count.
-    const [row] = await ctx.db.update(codes).set({ uses: sql`${codes.uses} + 1`, lastUsedAt: now })
+    const [row] = await db(ctx).update(codes).set({ uses: sql`${codes.uses} + 1`, lastUsedAt: now })
       .where(and(current(ctx, purpose, hash, now), lt(codes.uses, codes.maxUses)))
       .returning({ subject: codes.subject, contactId: codes.contactId })
     if (!row) continue
@@ -170,7 +171,7 @@ export const redeemCode = (ctx: ServiceContext, input: RedeemCodeInput, now = ne
 export async function releaseCode(ctx: ServiceContext, input: ReleaseCodeInput): Promise<boolean> {
   const { purpose, secret, subject } = parseInput(ReleaseCodeInput, input)
   for (const hash of await hashesOf(ctx, secret, true)) {
-    const [row] = await ctx.db.update(codes).set({ uses: sql`${codes.uses} - 1` })
+    const [row] = await db(ctx).update(codes).set({ uses: sql`${codes.uses} - 1` })
       .where(and(eq(codes.owner, ownerOf(ctx)), eq(codes.purpose, purpose), eq(codes.hash, hash), eq(codes.subject, subject), gt(codes.uses, 0)))
       .returning({ id: codes.id })
     if (row) return true
@@ -185,7 +186,7 @@ registerRetention({
   label: 'retention.kinds.codes',
   defaultDays: 30,
   minDays: 1,
-  purge: async (db, before) => (await db.delete(codes)
+  purge: own(async (db, before) => (await db.delete(codes)
     .where(or(lte(codes.expiresAt, before), and(sql`${codes.uses} >= ${codes.maxUses}`, lte(codes.lastUsedAt, before))))
-    .returning({ id: codes.id })).length
+    .returning({ id: codes.id })).length)
 })
