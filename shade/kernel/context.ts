@@ -3,7 +3,7 @@ import { pluginActor, pluginReader, systemActor, teamMemberIdOf, type Actor, typ
 import type { Database, DbOrTx } from './db/index.ts'
 import { holdersOf, TOKEN_PRESETS, type Holder, type TokenSurface } from './permissions.ts'
 import { tracedDb } from './db/traced.ts'
-import { isReadOnlyTransaction, KERNEL_OWNER, MAIN_TENANT, scopedDb, scopeOf } from './data/scoped.ts'
+import { isReadOnlyTransaction, KERNEL_OWNER, MAIN_TENANT, scopedDb, scopeOf, unscopedTransaction } from './data/scoped.ts'
 import { log, loggerFor, type Logger } from './log.ts'
 import { span, trace, traceFor, type TraceFn } from './trace.ts'
 import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
@@ -372,7 +372,8 @@ function pendingOf(db: object): AfterCommit | undefined {
  * Runs `work` in a transaction of `ctx`'s database, with `ctx` on that transaction (`withDb`), then, once it committed,
  * the steps `afterCommit` was given in it, in order. A transaction that rolls back drops them. Inside another
  * `inTransaction` it is a savepoint: its steps join the outer one's when the savepoint holds, and wait for the outer
- * commit.
+ * commit. On a context no one scoped, the scoped handle opens it (`unscopedTransaction`): `BEGIN` goes with the first
+ * module's settings, and `ctx.db` on it names no owner.
  */
 export function inTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
   return runTransaction(ctx, ctx.db, work)
@@ -394,7 +395,7 @@ async function runTransaction<C extends ServiceContext, T>(ctx: C, db: DbOrTx, w
   const mine: AfterCommit = { steps: [], open: true }
   let result: T
   try {
-    result = await span('db.transaction', { plugin: pluginOfContext(ctx) ?? undefined }, () => db.transaction((tx) => {
+    result = await span('db.transaction', { plugin: pluginOfContext(ctx) ?? undefined }, () => unscopedTransaction(db, (tx) => {
       pendingSteps.set(tx, mine)
       return work(withDb(ctx, tx))
     }, config))
