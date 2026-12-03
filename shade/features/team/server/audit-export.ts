@@ -5,6 +5,7 @@ import { AuditExportOptions, type AuditExportFormat, type AuditExportQuery } fro
 import { composeEmail } from '../../email/server/index.ts'
 import type { DataProducer } from './take-data.ts'
 import { withDb } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * Exporting the audit log (decision 0018 point 12): the producer `audit` of the one way a copy of the instance's data
@@ -37,7 +38,7 @@ export const auditDataProducer: DataProducer<{ format: AuditExportFormat, query:
   prepare: async (ctx, { format, query }) => {
     let snapshot: Snapshot | null = null
     try {
-      snapshot = await openSnapshot(ctx.db, 'an audit log export')
+      snapshot = await openSnapshot(db(ctx), 'an audit log export')
       const tx = snapshot.tx
       const file = await measure(counted => writeAuditExport(withDb(ctx, tx), query, format, counted))
       const opened = snapshot

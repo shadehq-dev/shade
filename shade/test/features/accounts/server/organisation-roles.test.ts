@@ -59,7 +59,7 @@ describe('roles per organisation (decision 0009)', () => {
     return row!.id
   }
   /** What an account route of the probe hands its handler: the account with its roles, read now. */
-  const asRoute = async (who: { id: AccountId, email: string }) => ({ id: who.id, email: who.email, name: '', roles: await accountRolesFor(test.db, who.id, 'organisation-probe') })
+  const asRoute = async (who: { id: AccountId, email: string }) => ({ id: who.id, email: who.email, name: '', roles: await accountRolesFor(test, who.id, 'organisation-probe') })
 
   it('lets an organisation\'s owners and managers give its roles, as far as their Membership reaches', async () => {
     const [owner, manager, member, outsider] = [await account('o@example.org'), await account('m@example.org'), await account('p@example.org'), await account('x@example.org')]
@@ -114,7 +114,7 @@ describe('roles per organisation (decision 0009)', () => {
     expect(found.kinds.find(kind => kind.key === 'organisation-probe.documents')).toMatchObject({ records: [{ title: 'Acme invoice' }], erasable: false })
 
     await removeMember(site(), { account: client.id }, acme, client.id)
-    expect(await accountRolesFor(test.db, client.id, 'organisation-probe')).toEqual([])
+    expect(await accountRolesFor(test, client.id, 'organisation-probe')).toEqual([])
     expect(await accountsHoldingRole({ db: test.db }, 'organisation-probe', 'client', acme)).toEqual([])
     expect(await listDocuments(site(), await asRoute(client))).toEqual([])
   })

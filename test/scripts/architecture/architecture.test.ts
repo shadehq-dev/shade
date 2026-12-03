@@ -301,8 +301,8 @@ ${list(found)}`).toEqual([])
 
   // Decision 0019 point 8.1: a module's front door takes the caller's context, and the module runs its statements as itself.
   describe('the module handle rule', () => {
-    const UNSCOPED_PIN = 142
-    const DEEP_HANDLE_PIN = 23
+    const UNSCOPED_PIN = 83
+    const DEEP_HANDLE_PIN = 14
 
     it('exports no front-door function that takes a database handle first', () => {
       const found = handleExports(graph, fileReader(SHADE_ROOT)).map(each => `${each.door}: ${each.name}(${each.first}) ← ${each.declaredIn}`)
@@ -363,7 +363,21 @@ ${list(found)}`).toEqual([])
       expect(uses('features/a/server/x.ts', 'await ctx.db.select()').handles).toEqual(['features/a/server/x.ts:1'])
       expect(uses('features/a/server/x.ts', 'const { db } = ctx\nfunction f({ db: handle }: Ctx) {}').handles).toEqual(['features/a/server/x.ts:1', 'features/a/server/x.ts:2'])
       expect(uses('features/a/server/x.ts', 'await db(ctx).select()\nawait f({ db: tx }, ctx)').handles).toEqual([])
-      expect(uses('features/a/server/x.ts', 'await check(pluginDb(context.db, plugin))').handles).toEqual([])
+      expect(uses('features/a/server/x.ts', 'await check(pluginDb(context.db, plugin))').handles).toEqual(['features/a/server/x.ts:1'])
+      expect(uses('features/a/server/x.ts', 'const tables = Object.values(plugin.db?.tables ?? {})\nconst more = plugin.db.tables').handles).toEqual([])
+    })
+
+    it('lets a handle through to pluginDb only when that is kernel/context.ts\'s', () => {
+      const withContext = new Set([...files, 'kernel/context.ts'])
+      const scoped = (file: string, text: string) => moduleDataUses(file, text, withContext, 'a').handles
+      const imported = 'import { pluginDb } from \'../../../kernel/context.ts\'\nawait check(pluginDb(ctx.db, plugin))'
+      expect(scoped('features/entries/server/save-checks.ts', imported)).toEqual([])
+      expect(scoped('features/entries/server/save-checks.ts', 'import { pluginDb as scope } from \'../../../kernel/context.ts\'\nawait scope(ctx.db, plugin)')).toEqual([])
+      expect(scoped('features/entries/server/save-checks.ts', 'import * as context from \'../../../kernel/context.ts\'\nawait context.pluginDb(ctx.db, plugin)')).toEqual([])
+      // A lookalike of the file's own reads the handle as it is.
+      const lookalike = 'const pluginDb = (db: DbOrTx, plugin: string) => db\nawait check(pluginDb(ctx.db, plugin))'
+      expect(scoped('features/a/server/x.ts', lookalike)).toEqual(['features/a/server/x.ts:2'])
+      expect(scoped('features/a/server/x.ts', `import { pluginDb as scope } from '../../../kernel/context.ts'\n${lookalike}`)).toEqual(['features/a/server/x.ts:3'])
     })
 
     it('finds another part\'s accessor and a module\'s accessor made outside its own file', () => {
@@ -405,6 +419,16 @@ ${list(found)}`).toEqual([])
       expect(imports('features/a/server/x.ts', 'import * as data from \'./data.ts\'\nexport { data }')).toEqual(['features/a/server/x.ts:2'])
       expect(imports('features/a/server/x.ts', 'import * as data from \'./data.ts\'\nexport const run = data.own')).toEqual(['features/a/server/x.ts:2'])
       expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport default own')).toEqual(['features/a/server/x.ts:2'])
+      // An object holding one, or a function handing one out: a handle, or someone else's callback run as the module.
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport const handle = { db }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const both = [{ run: own }]')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport function wrap(cb) { return own(cb) }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const wrap = (cb) => own(cb)')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function handleOf(ctx) { if (ctx) return db(ctx) }')).toEqual(['features/a/server/x.ts:2'])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport default function (ctx) { return { db } }')).toEqual(['features/a/server/x.ts:2'])
+      // The module's own callback and a query's answer are no handle sent on.
+      expect(imports('features/a/server/x.ts', 'import { own } from \'./data.ts\'\nexport const source = { find: own(async (db, ids) => db.select()) }')).toEqual([])
+      expect(imports('features/a/server/x.ts', 'import { db } from \'./data.ts\'\nexport function rows(ctx) { return db(ctx).select() }')).toEqual([])
       // Types of it are not values.
       expect(imports('features/a/server/index.ts', 'export type { DataContext } from \'../../../kernel/data/module-data.ts\'')).toEqual([])
     })

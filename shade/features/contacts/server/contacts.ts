@@ -50,7 +50,7 @@ const toContact = (row: ContactRow): Contact => ({
  */
 export async function findOrAddContact(ctx: Pick<ServiceContext, 'db'>, input: z.input<typeof FindOrAddContactInput>): Promise<string> {
   const { email, language } = parseInput(FindOrAddContactInput, input)
-  const [row] = await ctx.db.insert(contacts).values({ email, language: language ?? null })
+  const [row] = await db(ctx).insert(contacts).values({ email, language: language ?? null })
     .onConflictDoUpdate({
       target: contacts.email,
       set: { language: sql`coalesce(excluded.language, ${contacts.language})`, updatedAt: new Date() }
@@ -126,7 +126,7 @@ export function contactConfirmed(column: PgColumn): SQL<boolean> {
 export async function confirmContact(ctx: Pick<ServiceContext, 'db'>, contactId: string): Promise<void> {
   const id = normalizeUuid(contactId)
   if (!id) return
-  await ctx.db.update(contacts).set({ confirmedAt: new Date() }).where(sql`${contacts.id} = ${id} and ${contacts.confirmedAt} is null`)
+  await db(ctx).update(contacts).set({ confirmedAt: new Date() }).where(sql`${contacts.id} = ${id} and ${contacts.confirmedAt} is null`)
 }
 
 /**
@@ -153,8 +153,8 @@ export async function listContacts(ctx: ServiceContext, query: z.input<typeof Co
   const where = parsed.search ? ilike(contacts.email, likePattern(parsed.search)) : undefined
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(contacts).where(where).orderBy(desc(contacts.createdAt), desc(contacts.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(contacts).where(where)
+    db(ctx).select().from(contacts).where(where).orderBy(desc(contacts.createdAt), desc(contacts.id)).limit(limit).offset(offset),
+    db(ctx).select({ value: count() }).from(contacts).where(where)
   ])
   return { items: rows.map(toContact), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -163,7 +163,7 @@ export async function listContacts(ctx: ServiceContext, query: z.input<typeof Co
 export async function getContact(ctx: ServiceContext, contactId: string): Promise<Contact> {
   assertCan(ctx.actor, 'private.read')
   const id = normalizeUuid(contactId)
-  const [row] = id ? await ctx.db.select().from(contacts).where(eq(contacts.id, id)) : []
+  const [row] = id ? await db(ctx).select().from(contacts).where(eq(contacts.id, id)) : []
   if (!row) throw notFound({ key: 'contacts.errors.notFound' }, 'Contact not found')
   return toContact(row)
 }

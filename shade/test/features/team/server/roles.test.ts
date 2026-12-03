@@ -45,7 +45,7 @@ describe('custom roles', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
-    await loadCustomRoles(test.db)
+    await loadCustomRoles(test)
   })
   afterEach(async () => {
     await test.drop()
@@ -304,8 +304,8 @@ describe('plugin roles', () => {
   /** Loads the plugins, as the API does at start, then keeps their roles. */
   async function start(...plugins: ShadePlugin[]) {
     const loaded = await loadPlugins(plugins, { db: unusedDb, migrate: false })
-    await syncPluginRoles(test.db, loaded.plugins)
-    await loadCustomRoles(test.db)
+    await syncPluginRoles(test, loaded.plugins)
+    await loadCustomRoles(test)
   }
   const roleOf = async (key: string) => (await listCustomRoles(admin())).find(role => role.key === key)
 

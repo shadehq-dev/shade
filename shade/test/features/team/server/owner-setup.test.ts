@@ -68,7 +68,7 @@ describe('the owner\'s account on the first visit', () => {
     expect(signedIn.value).toMatchObject({ twoFactorRequired: false, teamMember: { id: made.id, role: 'admin' } })
     const entries = await test.db.select().from(auditLog)
     expect(entries).toContainEqual(expect.objectContaining({ action: 'team.manage', targetId: made.id, meta: expect.objectContaining({ ownerSetup: true }) }))
-    expect(await ownerSetupOpen(test.db)).toBe(false)
+    expect(await ownerSetupOpen(test)).toBe(false)
   })
 
   it('is refused once a team member exists, with a code that is still good, and prints no code then', async () => {

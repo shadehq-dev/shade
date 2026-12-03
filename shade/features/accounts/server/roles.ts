@@ -3,7 +3,7 @@ import { and, asc, eq, getTableColumns, getTableName, inArray, sql } from 'drizz
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { SYSTEM_ACTOR_ID } from '../../../kernel/actor.ts'
-import { requestAccountOf, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { requestAccountOf, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import { confirmedAmong, isConfirmed } from './auth-store.ts'
@@ -125,11 +125,11 @@ function visibleRoles(plugin: string): Map<string, { role: string, abilities: st
  * a plugin it requires shares them. The default roles (`default: true`) come with every account whose address is
  * confirmed, without a membership: read from the account now too, so an unconfirmed one never has them.
  */
-export async function accountRolesFor(db: DbOrTx, accountId: string, plugin: string): Promise<PluginAccountRole[]> {
+export async function accountRolesFor(ctx: DataContext, accountId: string, plugin: string): Promise<PluginAccountRole[]> {
   if (!seesRoles(plugin)) return []
   const visible = visibleRoles(plugin)
   if (!visible.size) return []
-  const rows = await db.select({ role: accountRoles.role, scope: accountRoles.scope, scopeTable: accountRoles.scopeTable }).from(accountRoles)
+  const rows = await db(ctx).select({ role: accountRoles.role, scope: accountRoles.scope, scopeTable: accountRoles.scopeTable }).from(accountRoles)
     .where(and(eq(accountRoles.accountId, accountId), inArray(accountRoles.role, [...visible.keys()])))
     .orderBy(asc(accountRoles.role), asc(accountRoles.scope))
   const held: PluginAccountRole[] = rows.filter(row => membershipFits(visible.get(row.role)!.source, row)).map((row) => {
@@ -139,7 +139,7 @@ export async function accountRolesFor(db: DbOrTx, accountId: string, plugin: str
   const defaults = [...visible.values()].filter(seen => seen.source.isDefault && !held.some(role => role.role === seen.role))
   if (!defaults.length) return held
   const key = normalizeUuid(accountId)
-  if (!key || !await isConfirmed(db, key)) return held
+  if (!key || !await isConfirmed(db(ctx), key)) return held
   return [...held, ...defaults.map(seen => ({ role: seen.role, scope: null, abilities: seen.abilities }))]
     .sort((a, b) => a.role.localeCompare(b.role) || (a.scope ?? '').localeCompare(b.scope ?? ''))
 }
@@ -262,7 +262,8 @@ export async function assignAccountRoleAs(ctx: ServiceContext, plugin: string, b
   if (change.role.includes(':') && !change.role.startsWith(`${plugin}:`)) throw forbidden({ key: 'accounts.errors.ownRolesOnly' }, 'A plugin gives only its own account roles')
   const role = roles.get(change.role.includes(':') ? change.role : storedAccountRole(plugin, change.role))
   if (!role || role.plugin !== plugin) throw notFound({ key: 'accounts.errors.noAccountRole', params: { plugin, role: change.role } }, `The ${plugin} plugin has no account role "${change.role}"`)
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const target = await accountOf(tx, change.account)
     if (!target || !await isConfirmed(tx, target.id)) throw notFound({ key: 'accounts.errors.noConfirmedAccount' }, 'No account with a confirmed address')
     if (target.id === by) throw forbidden({ key: 'accounts.errors.ownRoles' }, 'An account cannot change their own roles')
@@ -307,7 +308,7 @@ export async function listAccountRoleOptions(ctx: ServiceContext): Promise<Accou
   // A default role is every confirmed account's already: nobody gives it.
   for (const role of [...roles.values()].filter(role => !role.isDefault).sort((a, b) => a.stored.localeCompare(b.stored))) {
     const scopes = role.scope
-      ? (await ctx.db.select({ id: role.scope.id, label: role.scope.label ?? role.scope.id }).from(role.scope.table).orderBy(asc(role.scope.label ?? role.scope.id)).limit(SCOPE_OPTIONS))
+      ? (await db(ctx).select({ id: role.scope.id, label: role.scope.label ?? role.scope.id }).from(role.scope.table).orderBy(asc(role.scope.label ?? role.scope.id)).limit(SCOPE_OPTIONS))
           .map(row => ({ id: String(row.id), label: String(row.label ?? row.id) }))
       : []
     options.push({ ...optionOf(role), scopes })
@@ -335,10 +336,10 @@ async function scopeLabels(db: DbOrTx, rows: { role: string, scope: string | nul
  */
 export async function listAccountRoleGrants(ctx: ServiceContext, accountId: AccountId): Promise<AccountRoleGrant[]> {
   assertCan(ctx.actor, 'accounts.roles')
-  const account = await accountOf(ctx.db, { id: accountId })
+  const account = await accountOf(db(ctx), { id: accountId })
   if (!account) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
   const giver = sql`${accounts.id} = ${accountRoles.givenByAccount}`
-  const rows = await ctx.db.select({
+  const rows = await db(ctx).select({
     id: accountRoles.id,
     role: accountRoles.role,
     scope: accountRoles.scope,
@@ -349,7 +350,7 @@ export async function listAccountRoleGrants(ctx: ServiceContext, accountId: Acco
     accountName: sql<string | null>`(select ${accounts.name} from ${accounts} where ${giver})`
   }).from(accountRoles)
     .where(eq(accountRoles.accountId, account.id)).orderBy(asc(accountRoles.role), asc(accountRoles.scope))
-  const labels = await scopeLabels(ctx.db, rows)
+  const labels = await scopeLabels(db(ctx), rows)
   return rows.map((row) => {
     const role = roles.get(row.role)
     return {
@@ -376,7 +377,8 @@ export async function giveAccountRole(ctx: ServiceContext, accountId: AccountId,
   const role = roles.get(name)
   if (!role) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'No plugin has this account role', key: 'accounts.errors.noPluginRole' }])
   if (role.isDefault) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'Every account with a confirmed address has this role already', key: 'accounts.errors.defaultRole' }])
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const account = await accountOf(tx, { id: accountId })
     if (!account) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
     if (!await isConfirmed(tx, account.id)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'role', message: 'Roles are given only to accounts with a confirmed address', key: 'accounts.errors.confirmedOnly' }])
@@ -392,11 +394,12 @@ export async function takeAccountRole(ctx: ServiceContext, accountId: AccountId,
   assertCan(ctx.actor, 'accounts.roles')
   const accountKey = normalizeUuid(accountId)
   const key = normalizeUuid(membershipId)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [row] = accountKey && key ? await tx.delete(accountRoles).where(and(eq(accountRoles.id, key), eq(accountRoles.accountId, accountKey))).returning() : []
     if (!row) throw notFound({ key: 'accounts.errors.membershipNotFound' }, 'Membership not found')
     const role = roles.get(row.role)
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'accounts.roles',
       targetType: 'account',
       targetId: row.accountId,
@@ -461,9 +464,9 @@ async function giverRank(db: DbOrTx, organisationId: string, by: AccountId, lock
  */
 export async function organisationRoles(ctx: ServiceContext, by: AccountId | null, organisationId: string): Promise<OrganisationRoles> {
   if (!by) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
-  const options = givableBy(await giverRank(ctx.db, organisationId, by))
+  const options = givableBy(await giverRank(db(ctx), organisationId, by))
   const held = options.length
-    ? await ctx.db.select({ accountId: accountRoles.accountId, role: accountRoles.role }).from(accountRoles)
+    ? await db(ctx).select({ accountId: accountRoles.accountId, role: accountRoles.role }).from(accountRoles)
         .innerJoin(organisationMembers, and(eq(organisationMembers.accountId, accountRoles.accountId), sql`${organisationMembers.organisationId}::text = ${accountRoles.scope}`))
         .where(and(eq(accountRoles.scopeTable, ORGANISATION_SCOPE), eq(accountRoles.scope, organisationId), inArray(accountRoles.role, options.map(role => role.stored))))
     : []
@@ -484,7 +487,8 @@ export async function organisationRoles(ctx: ServiceContext, by: AccountId | nul
 export async function changeOrganisationRole(ctx: ServiceContext, by: AccountId | null, organisationId: string, input: ChangeOrganisationRoleInput): Promise<{ changed: boolean }> {
   if (!by) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
   const change = parseInput(ChangeOrganisationRoleInput, input)
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const rank = await giverRank(tx, organisationId, by, true)
     const role = givableBy(rank).find(one => one.stored === change.role)
     if (!role) throw forbidden({ key: 'accounts.organisations.errors.mayNotGiveRole' }, 'Your Membership does not give this role')

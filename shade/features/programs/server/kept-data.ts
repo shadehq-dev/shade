@@ -8,7 +8,7 @@ import { registerAccountData, registerPersonalData } from '../../privacy/server/
 import { defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
 import { hostRefusal } from './host.ts'
 import { programs } from './programs.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What the client's programs keep about people (decisions 0017 and 0006 point 2.8; programs host plan step H5). A
@@ -52,7 +52,7 @@ registerPersonalData({
   outsideDatabase: true,
   find: async (ctx, email, accountIds) => {
     const found: { program: string, records: unknown[] }[] = []
-    for (const { name, kept } of await keepingPrograms(ctx.db)) {
+    for (const { name, kept } of await keepingPrograms(db(ctx))) {
       const subject = subjectFor(kept, email, accountIds)
       if (!subject) continue
       const host = hostFor(ctx, name)
@@ -67,7 +67,7 @@ registerPersonalData({
   },
   erase: async (ctx, email, accountIds) => {
     let deleted = 0
-    for (const { name, kept } of await keepingPrograms(ctx.db)) {
+    for (const { name, kept } of await keepingPrograms(db(ctx))) {
       const subject = subjectFor(kept, email, accountIds)
       if (!subject) continue
       const host = hostFor(ctx, name)
@@ -96,7 +96,7 @@ export const programAccountErasures = defineQueue<{ accountIds: string[] }>({
   backoffMs: 60_000,
   timeoutMs: 55_000,
   handle: async (ctx, { accountIds }) => {
-    for (const { name } of await keepingPrograms(ctx.db, 'account')) {
+    for (const { name } of await keepingPrograms(db(ctx), 'account')) {
       try {
         await hostFor(ctx, name).personalData(name, 'erase', { accountIds })
       } catch (error) {
@@ -106,7 +106,7 @@ export const programAccountErasures = defineQueue<{ accountIds: string[] }>({
   },
   giveUp: async (ctx, data, error) => {
     await recordError(ctx, { source: 'job', scope: 'programs.erase-accounts', error }).catch(() => null)
-    await enqueue(ctx.db, programAccountErasures, data, { runAt: new Date(Date.now() + ERASE_AGAIN_AFTER_MS) })
+    await enqueue(db(ctx), programAccountErasures, data, { runAt: new Date(Date.now() + ERASE_AGAIN_AFTER_MS) })
   }
 })
 

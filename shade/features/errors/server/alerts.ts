@@ -3,7 +3,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import { and, count, desc, eq, gt, lte, not, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { systemContext, withDb, type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
 import { INVALID_INPUT, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -23,7 +23,7 @@ import { scrub } from './fingerprint.ts'
 import { teamPeople } from './team-people.ts'
 import { log } from '../../../kernel/log.ts'
 import { listBreakers } from '../../../kernel/breaker.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * Security alerts (decision 0018): rules over what core already records (the audit log, the error log, the
@@ -241,7 +241,7 @@ async function switches(db: DbOrTx): Promise<Record<string, boolean>> {
 /** The alert rules and whether each is on. Permission `errors.read`. */
 export async function getAlertRules(ctx: ServiceContext): Promise<AlertRulesView> {
   assertCan(ctx.actor, 'errors.read')
-  const on = await switches(ctx.db)
+  const on = await switches(db(ctx))
   return {
     rules: RULES.values().map(rule => ({ rule: rule.name, on: on[rule.name] ?? true, title: rule.title, help: rule.help })),
     emailConfigured: await isEmailConfigured(ctx)
@@ -259,7 +259,8 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
   const { rules } = parseInput(UpdateAlertRulesInput, input)
   const unknown = Object.keys(rules).filter(rule => !RULES.has(rule))
   if (unknown.length) throw validation(INVALID_INPUT, 'Invalid input', unknown.map(rule => ({ path: `rules.${rule}`, message: 'No such alert rule', key: 'errors.errors.noSuchRule' })))
-  const changed = await ctx.db.transaction(async (tx) => {
+  const changed = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // Read under the lock: a switch saved at the same moment is kept (the concurrency pass).
     await advisoryLock(tx, 'alert-rules')
     const before = await switches(tx)
@@ -270,7 +271,7 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
       await tx.insert(securityAlertRules).values({ rule, enabled, updatedBy })
         .onConflictDoUpdate({ target: securityAlertRules.rule, set: { enabled, updatedBy, updatedAt: new Date() } })
     }
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'settings.update',
       targetType: SETTINGS_TARGET,
       targetId: SETTINGS_TARGET,
@@ -303,7 +304,7 @@ function toAlert(row: typeof securityAlerts.$inferSelect): SecurityAlert {
 /** The latest alerts, newest first (at most 50). Permission `errors.read`. */
 export async function listAlerts(ctx: ServiceContext): Promise<SecurityAlert[]> {
   assertCan(ctx.actor, 'errors.read')
-  const rows = await ctx.db.select().from(securityAlerts).orderBy(desc(securityAlerts.lastAt), desc(securityAlerts.id)).limit(50)
+  const rows = await db(ctx).select().from(securityAlerts).orderBy(desc(securityAlerts.lastAt), desc(securityAlerts.id)).limit(50)
   return rows.map(toAlert)
 }
 
@@ -327,7 +328,7 @@ type Words = (typeof WORDS)['en']
 async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: Words, language: keyof AlertRuleText) => { title: string, items: string[] }): Promise<boolean> {
   try {
     if (!await isEmailConfigured(ctx)) return false
-    const admins = await teamPeople().adminEmails(ctx.db)
+    const admins = await teamPeople().adminEmails(db(ctx))
     if (!admins.length) return false
     const { siteName } = await readSiteSettings(ctx)
     for (const { language, to } of await languageGroups(ctx, admins)) {
@@ -396,7 +397,8 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
   assertCan(ctx.actor, 'errors.read')
   const checks: Record<string, AlertCheck> = Object.fromEntries(RULES.values().flatMap(rule => rule.mode === 'checked' ? [[rule.name, rule.check]] : []))
   const rules: Record<string, AlertCheck> = { ...checks, ...options.rules }
-  const raised = await ctx.db.transaction(async (tx) => {
+  const raised = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [checked] = await tx.select().from(securityAlertChecks)
     const behind = checked?.behind ?? {}
     const checkedSince = checked?.checkedAt ?? new Date(now.getTime() - ALERTS_INTERVAL_MS)
@@ -426,7 +428,7 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
   })
   for (const { rule, finding, id } of raised) {
     if (!await emailAdmins(ctx, rule, (_words, language) => ({ title: titleOf(rule, language), items: finding.items }))) continue
-    await ctx.db.update(securityAlerts).set({ emailedAt: new Date() }).where(eq(securityAlerts.id, id))
+    await db(ctx).update(securityAlerts).set({ emailedAt: new Date() }).where(eq(securityAlerts.id, id))
       .catch((error: unknown) => log.error(`could not mark the ${rule} alert as emailed`, { error }))
   }
   return raised.map(alert => alert.rule)
@@ -442,13 +444,14 @@ export async function raiseAlert(ctx: ServiceContext, rule: string, finding: Ale
   assertCan(ctx.actor, 'errors.read')
   if (RULES.get(rule)?.mode !== 'raised') throw new Error(`The alert rule ${rule} is not registered as raised`)
   if (!finding.count) return false
-  const alert = await ctx.db.transaction(async (tx) => {
+  const alert = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     if (!(await switches(tx))[rule]) return null
     return raise(tx, ctx, rule, { ...finding, items: finding.items.map(line) }, now)
   })
   if (!alert?.raised) return false
   if (await emailAdmins(ctx, rule, (_words, language) => ({ title: titleOf(rule, language), items: finding.items.map(line) }))) {
-    await ctx.db.update(securityAlerts).set({ emailedAt: new Date() }).where(eq(securityAlerts.id, alert.id))
+    await db(ctx).update(securityAlerts).set({ emailedAt: new Date() }).where(eq(securityAlerts.id, alert.id))
       .catch((error: unknown) => log.error(`could not mark the ${rule} alert as emailed`, { error }))
   }
   return true
@@ -473,4 +476,4 @@ export function alertsSchedule(db: Database): BackgroundSchedule {
 }
 
 // The worker runs it with core's other schedules, on the API's own pool (`coreSchedules`).
-registerCoreSchedule(({ db }) => alertsSchedule(db))
+registerCoreSchedule(environment => alertsSchedule(db(environment)))

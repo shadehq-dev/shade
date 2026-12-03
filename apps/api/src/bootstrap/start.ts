@@ -97,7 +97,7 @@ export async function printOwnerSetupCode(runtime: Pick<Runtime, 'db' | 'redis' 
     inFlight = true
     void (async () => {
       try {
-        if (runtime.lifecycle?.stopping || !await ownerSetupOpen(runtime.db)) return void clearInterval(timer)
+        if (runtime.lifecycle?.stopping || !await ownerSetupOpen(runtime)) return void clearInterval(timer)
         // The code lasts an hour: before it ends, a new one (an earlier one stays valid to its end).
         if (Date.now() - issuedAt >= OWNER_CODE_MS - 2 * repeatMs) {
           const renewed = await issue()

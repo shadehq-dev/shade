@@ -9,6 +9,7 @@ import type { DataProducer } from '../../team/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT, type InstanceExportFile, type InstanceExportManifest, type InstanceExportScope } from '../shared/instance-export.ts'
 import { jsonText, writeExport, type ExportSink } from './layout.ts'
 import { exportSize, measure, streamExport, type ExportPlan } from './stream.ts'
+import { db } from './data.ts'
 
 /*
  * Exporting an instance (decision 0007, points 11.1 to 11.6): the producer `instance` of the one way a copy of the
@@ -53,7 +54,7 @@ export const instanceDataProducer: DataProducer<Record<string, never>> = {
   prepare: async (ctx) => {
     let snapshot: Snapshot | null = null
     try {
-      snapshot = await openSnapshot(ctx.db, 'an instance export')
+      snapshot = await openSnapshot(db(ctx), 'an instance export')
       const inSnapshot = withDb(ctx, snapshot.tx)
       const plugins = await exportedPlugins(inSnapshot)
       const write = (sink: ExportSink) => writeExport(inSnapshot, sink, plugins)

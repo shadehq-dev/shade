@@ -126,15 +126,15 @@ export async function enqueueJob<T>(ctx: ServiceContext, name: string, data: T, 
     // The instance's queued-jobs limit (decision 0004 point 15): a plugin's new job is refused; core's own work and jobs already waiting go on.
     // Deny by default: without the limits' check (`setRoomCheck`), a plugin's job is refused, never let through.
     if (!roomCheck) throw new Error('No room check is installed, so a plugin\'s job can\'t be counted against the queued-jobs limit: load the limits part (shade/exports/core)')
-    await roomCheck(ctx.db, 'queued-jobs')
-    await enqueue(ctx.db, queue as never, data, options)
+    await roomCheck(kernelData.db(ctx), 'queued-jobs')
+    await enqueue(kernelData.db(ctx), queue as never, data, options)
     await afterCommit(ctx, () => announceJobs(ctx))
   })
 }
 
 /** Takes back the plugin's job waiting under `key`; whether there was one. */
 export async function cancelPluginJob(ctx: ServiceContext, name: string, key: string): Promise<boolean> {
-  return cancelJob(ctx.db, await ownJob(ctx, name), key)
+  return cancelJob(kernelData.db(ctx), await ownJob(ctx, name), key)
 }
 
 // A plugin's jobs not finished go when it is uninstalled: its queues are gone, so the relay would never send them and

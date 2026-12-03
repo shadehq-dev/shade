@@ -206,10 +206,10 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
       if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'realtime')) return end(SOCKET_CLOSE.off)
       if (!account) return
       if (declared?.accounts?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'accounts')) return end(SOCKET_CLOSE.off)
-      if (!await isAccountsOn(runtime.db)) return end(SOCKET_CLOSE.notAllowed)
+      if (!await isAccountsOn(runtime)) return end(SOCKET_CLOSE.notAllowed)
       const session = await resolveAccountSession(await runtime.accountAuth, admission.headers)
       if (session.account?.id !== account.id) return end(SOCKET_CLOSE.notAllowed)
-      account = { ...account, roles: await accountRolesFor(runtime.db, account.id, plugin) }
+      account = { ...account, roles: await accountRolesFor(runtime, account.id, plugin) }
       try {
         requireAccountAbility(account, definition)
       } catch {

@@ -165,7 +165,7 @@ async function accountContext(c: Context<AppEnv>, { plugin, route }: RouteMatch,
     await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { account: signedIn.id }, name: limitName })
   }
   // Their roles now, never from the session: a role taken away counts at once (decision 0009).
-  const account = { ...signedIn, roles: await accountRolesFor(ctx.db, signedIn.id, plugin) }
+  const account = { ...signedIn, roles: await accountRolesFor(ctx, signedIn.id, plugin) }
   requireAccountAbility(account, route)
   return { ctx, account }
 }
@@ -266,7 +266,7 @@ function checkedAnswer(schema: z.ZodType, answer: unknown, route: string): unkno
 export async function signedInAccount(c: Context<AppEnv>): Promise<PluginAccount> {
   const { runtime } = c.var
   if (fromElsewhere(c, await siteRule(c))) throw forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')
-  if (!await isAccountsOn(runtime.db)) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
+  if (!await isAccountsOn(runtime)) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
   const session = await resolveAccountSession(await runtime.accountAuth, c.req.raw.headers)
   forwardAuthHeaders(c, session.headers)
   if (!session.account) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')

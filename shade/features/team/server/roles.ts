@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
-import { rootContext, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { rootContext, type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -26,13 +26,13 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /** Loads the roles in this process, and tells the other containers to (after the change committed). */
 export async function customRolesChanged(ctx: Pick<ServiceContext, 'db' | 'messages'>): Promise<void> {
-  await loadCustomRoles(ctx.db)
+  await loadCustomRoles(ctx)
   announce(ctx, 'roles', 'changed')
 }
 
 /** Loads every custom role into the permission check. */
-export async function loadCustomRoles(db: DbOrTx): Promise<void> {
-  const rows = await db.select().from(teamRoles)
+export async function loadCustomRoles(ctx: DataContext): Promise<void> {
+  const rows = await db(ctx).select().from(teamRoles)
   setCustomRoles(rows.map(row => ({ key: row.key, name: row.name, grants: row.grants, plugin: row.plugin })))
 }
 
@@ -122,8 +122,8 @@ export async function listAssignableActions(ctx: ServiceContext): Promise<string
 /** Every custom role with how many team members have it. Permission: `team.manage`. */
 export async function listCustomRoles(ctx: ServiceContext): Promise<CustomRole[]> {
   assertCan(ctx.actor, 'team.manage')
-  const rows = await ctx.db.select().from(teamRoles).orderBy(asc(teamRoles.name))
-  const counts = await ctx.db.select({ key: teamMembers.customRole, teamMembers: count() }).from(teamMembers).groupBy(teamMembers.customRole)
+  const rows = await db(ctx).select().from(teamRoles).orderBy(asc(teamRoles.name))
+  const counts = await db(ctx).select({ key: teamMembers.customRole, teamMembers: count() }).from(teamMembers).groupBy(teamMembers.customRole)
   const usersOf = new Map(counts.map(row => [row.key, row.teamMembers]))
   return rows.map(row => toCustomRole(row, usersOf.get(row.key) ?? 0))
 }
@@ -149,7 +149,7 @@ export async function listBuiltInRoles(ctx: ServiceContext): Promise<BuiltInRole
 export async function explainPermission(ctx: ServiceContext, input: unknown): Promise<WhyAnswer> {
   assertCan(ctx.actor, 'team.manage')
   const { member, action } = parseInput(WhyQuery, input)
-  const [row] = await ctx.db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, customRole: teamMembers.customRole }).from(teamMembers).where(eq(teamMembers.id, member))
+  const [row] = await db(ctx).select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, customRole: teamMembers.customRole }).from(teamMembers).where(eq(teamMembers.id, member))
   if (!row) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   const decision = decide({ id: row.id, role: row.role, customRole: row.customRole }, action)
   const role = row.role === 'editor' && row.customRole ? row.customRole : row.role
@@ -166,11 +166,12 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
   assertCan(ctx.actor, 'team.manage')
   const { key, name, description, grants: chosen } = parseInput(CreateCustomRoleInput, input)
   const grants = checkGrants(chosen)
-  const created = await ctx.db.transaction(async (tx) => {
+  const created = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // The key's index decides: a create of the same key at the same moment waits for this one, then finds it taken.
     const [row] = await tx.insert(teamRoles).values({ key, name, description, grants }).onConflictDoNothing({ target: teamRoles.key }).returning()
     if (!row) throw conflict({ key: 'team.errors.roleTaken', params: { key } }, `A role "${key}" already exists`)
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { grants } })
+    await recordAudit(inTx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { grants } })
     return row
   })
   await customRolesChanged(ctx)
@@ -188,7 +189,8 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
 export async function updateCustomRole(ctx: ServiceContext, key: string, input: z.input<typeof UpdateCustomRoleInput>): Promise<CustomRole> {
   assertCan(ctx.actor, 'team.manage')
   const { name, description, grants: chosen, baseUpdatedAt } = parseInput(UpdateCustomRoleInput, input)
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [before] = await tx.select().from(teamRoles).where(eq(teamRoles.key, key)).for('update')
     if (!before) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
     assertUnchangedSince(baseUpdatedAt, before.updatedAt)
@@ -199,7 +201,7 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
     // Always later than the version read, even within its millisecond: a form read before this save must not match it.
     const updatedAt = new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1))
     await tx.update(teamRoles).set({ name, description, grants, updatedAt }).where(eq(teamRoles.key, key))
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'roles.update',
       targetType: 'role',
       targetId: key,
@@ -217,7 +219,8 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
  */
 export async function deleteCustomRole(ctx: ServiceContext, key: string): Promise<void> {
   assertCan(ctx.actor, 'team.manage')
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [role] = await tx.select().from(teamRoles).where(eq(teamRoles.key, key)).for('update')
     if (!role) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
     if (role.plugin && installedPlugins().some(plugin => plugin.name === role.plugin)) {
@@ -226,7 +229,7 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
     const [used] = await tx.select({ teamMembers: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
     if (used!.teamMembers > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.teamMembers } }, `${used!.teamMembers} team member(s) have this role: give them another role first`)
     await tx.delete(teamRoles).where(eq(teamRoles.key, key))
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
+    await recordAudit(inTx, ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
   })
   await customRolesChanged(ctx)
 }
@@ -242,10 +245,11 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
  * Only the plugins given: a plugin that did not load keeps its roles. Audit `roles.create`, `roles.update` and
  * `roles.delete` by `system: plugin roles` when something changed.
  */
-export async function syncPluginRoles(db: Database, plugins: readonly Pick<ShadePlugin, 'name' | 'permissions'>[]): Promise<void> {
+export async function syncPluginRoles(ctx: { db: Database }, plugins: readonly Pick<ShadePlugin, 'name' | 'permissions'>[]): Promise<void> {
   // The audit log shows the upkeep as `system: plugin roles`.
-  const upkeep = rootContext(db, 'plugin roles')
-  await db.transaction(async (tx) => {
+  const upkeep = rootContext(db(ctx), 'plugin roles')
+  await inTransaction(upkeep, async (inTx) => {
+    const tx = db(inTx)
     // One container at a time.
     await advisoryLock(tx, 'plugin-roles')
     for (const plugin of plugins) {
@@ -326,6 +330,6 @@ async function dropPluginRole(tx: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'v
  */
 export async function listGivableRoles(ctx: ServiceContext): Promise<CustomRole[]> {
   const scope = teamScopeOf(ctx.actor)
-  const rows = await ctx.db.select().from(teamRoles).where(scope.all ? undefined : inArray(teamRoles.key, [...scope.gives])).orderBy(asc(teamRoles.name))
+  const rows = await db(ctx).select().from(teamRoles).where(scope.all ? undefined : inArray(teamRoles.key, [...scope.gives])).orderBy(asc(teamRoles.name))
   return rows.map(row => toCustomRole(row, 0))
 }

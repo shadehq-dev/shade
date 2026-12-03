@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm'
-import { systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { systemContext, type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { toAccountId, type OrganisationId } from '../../../kernel/identity/ids.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -52,8 +52,8 @@ export async function createInvite(ctx: ServiceContext, organisation: { id: Orga
   // Checked before anything is written: an invitation goes out by email, or not at all.
   if (!await isEmailConfigured(ctx)) throw conflict({ key: 'accounts.errors.setUpEmail' }, 'Set up email first: invitations go out by email')
   const now = new Date()
-  await ctx.db.delete(organisationInvites).where(and(eq(organisationInvites.organisationId, organisation.id), eq(organisationInvites.email, wanted.email)))
-  const [row] = await ctx.db.insert(organisationInvites).values({
+  await db(ctx).delete(organisationInvites).where(and(eq(organisationInvites.organisationId, organisation.id), eq(organisationInvites.email, wanted.email)))
+  const [row] = await db(ctx).insert(organisationInvites).values({
     organisationId: organisation.id,
     email: wanted.email,
     rank: wanted.rank,
@@ -110,19 +110,20 @@ type AcceptedInvite
  * and the link is used (`use`, in the same transaction). Without such an account nothing changes. Audited.
  */
 export async function acceptInvite(ctx: ServiceContext, inviteId: string, use: (ctx: ServiceContext) => Promise<boolean>, now = new Date()): Promise<AcceptedInvite> {
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [invite] = await tx.select().from(organisationInvites).where(eq(organisationInvites.id, inviteId)).for('update')
     if (!invite || invite.expiresAt <= now) return { outcome: 'gone' }
     const [organisation] = await tx.select().from(organisations).where(eq(organisations.id, invite.organisationId)).for('update')
     if (!organisation) return { outcome: 'gone' }
     const [account] = await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.email, invite.email))
     if (!account || !await isConfirmed(tx, account.id)) return { outcome: 'no-account', organisation: organisation.name, email: invite.email }
-    if (!await use(withDb(ctx, tx))) return { outcome: 'gone' }
+    if (!await use(inTx)) return { outcome: 'gone' }
     await tx.delete(organisationInvites).where(eq(organisationInvites.id, invite.id))
     const [joined] = await tx.insert(organisationMembers).values({ organisationId: organisation.id, accountId: account.id, rank: invite.rank })
       .onConflictDoNothing().returning({ id: organisationMembers.id })
     if (!joined) return { outcome: 'member-already', organisation: organisation.name, rank: invite.rank }
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisation.id, summary: `Accepted an invitation as ${invite.rank}`, meta: { account: account.id, rank: invite.rank } })
+    await recordAudit(inTx, ctx, { action: 'accounts.organisations', targetType: 'organisation', targetId: organisation.id, summary: `Accepted an invitation as ${invite.rank}`, meta: { account: account.id, rank: invite.rank } })
     return { outcome: 'joined', organisation: organisation.name, rank: invite.rank }
   })
 }

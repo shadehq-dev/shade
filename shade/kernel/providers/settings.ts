@@ -5,6 +5,7 @@ import type { ServiceContext } from '../context.ts'
 import { advisoryLock, type DbOrTx } from '../db/index.ts'
 import { openSealed } from '../vault.ts'
 import { providerSettings } from './providers.sql.ts'
+import { kernelData } from '../data/module-data.ts'
 
 /*
  * Reading and writing a provider's settings (provider settings, decision 0013 point 1). Each validates its own;
@@ -26,7 +27,7 @@ export async function readProviderSettings(db: DbOrTx, name: string): Promise<St
 
 /** A provider's secrets in the clear, for its own server code. Missing or unreadable ones are null. */
 export async function readProviderSecrets(ctx: { db: DbOrTx, vault?: ServiceContext['vault'] }, name: string, keys: readonly string[]): Promise<Record<string, string | null>> {
-  const [row] = await ctx.db.select({ secrets: providerSettings.secrets }).from(providerSettings).where(eq(providerSettings.name, name))
+  const [row] = await kernelData.db(ctx).select({ secrets: providerSettings.secrets }).from(providerSettings).where(eq(providerSettings.name, name))
   return Object.fromEntries(keys.map(key => [key, openSealed(ctx.vault, row?.secrets[key])]))
 }
 

@@ -119,7 +119,7 @@ export async function runDataMigrationBatch(ctx: ServiceContext, job: DataMigrat
   } catch (error) {
     // A stop or the try's time limit is the queue's to count, and a batch left to another container no failure of the task.
     if (!(error instanceof QueueHandBack) && !signal.aborted) {
-      await ctx.db.update(dataMigrationsTable).set({ attempts: attempt, lastError: errorText(error), updatedAt: new Date() })
+      await kernelData.db(ctx).update(dataMigrationsTable).set({ attempts: attempt, lastError: errorText(error), updatedAt: new Date() })
         .where(and(eq(dataMigrationsTable.id, job.id), eq(dataMigrationsTable.version, job.version), eq(dataMigrationsTable.batches, job.batches), inArray(dataMigrationsTable.state, RUNNING)))
     }
     throw error
@@ -145,7 +145,7 @@ export const dataMigrationQueue = defineQueue<DataMigrationJob>({
   backoffMs: 30_000,
   timeoutMs: 55_000,
   handle: (ctx, job, { signal, attempt }) => runDataMigrationBatch(ctx, job, signal, attempt),
-  giveUp: (ctx, job, error) => failDataMigration(ctx.db, job, error)
+  giveUp: (ctx, job, error) => failDataMigration(kernelData.db(ctx), job, error)
 })
 
 /** Queues a task's batch `batches` in `tx`, under its key. */

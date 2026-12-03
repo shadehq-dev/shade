@@ -7,7 +7,7 @@ import { leaveAllOrganisations } from './organisation-members.ts'
 import { organisationInvites, organisationMembers, organisations } from './organisations.sql.ts'
 import { confirmedAmong, purgeExpiredAccountSignIns } from './auth-store.ts'
 import './account-table.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What accounts keep about accounts, and for how long (decisions 0010, 0017). Registered by accounts
@@ -20,11 +20,11 @@ import { own } from './data.ts'
 registerPersonalData({
   key: 'account-roles',
   label: 'privacy.kinds.accountRoles',
-  find: async (ctx, email) => (await ctx.db.select({ role: accountRoles.role, scope: accountRoles.scope, createdAt: accountRoles.createdAt })
+  find: async (ctx, email) => (await db(ctx).select({ role: accountRoles.role, scope: accountRoles.scope, createdAt: accountRoles.createdAt })
     .from(accountRoles).innerJoin(accounts, eq(accounts.id, accountRoles.accountId)).where(eq(accounts.email, email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
-  erase: async (ctx, email) => (await ctx.db.delete(accountRoles)
-    .where(inArray(accountRoles.accountId, ctx.db.select({ id: accounts.id }).from(accounts).where(eq(accounts.email, email))))
+  erase: async (ctx, email) => (await db(ctx).delete(accountRoles)
+    .where(inArray(accountRoles.accountId, db(ctx).select({ id: accounts.id }).from(accounts).where(eq(accounts.email, email))))
     .returning({ id: accountRoles.id })).length
 })
 
@@ -46,11 +46,11 @@ registerAccountData({
 registerPersonalData({
   key: 'organisation-invites',
   label: 'privacy.kinds.organisationInvites',
-  find: async (ctx, email) => (await ctx.db.select({ organisation: organisations.name, rank: organisationInvites.rank, expiresAt: organisationInvites.expiresAt, createdAt: organisationInvites.createdAt })
+  find: async (ctx, email) => (await db(ctx).select({ organisation: organisations.name, rank: organisationInvites.rank, expiresAt: organisationInvites.expiresAt, createdAt: organisationInvites.createdAt })
     .from(organisationInvites).innerJoin(organisations, eq(organisations.id, organisationInvites.organisationId))
     .where(eq(organisationInvites.email, email)))
     .map(row => ({ ...row, expiresAt: toIso(row.expiresAt), createdAt: toIso(row.createdAt) })),
-  erase: async (ctx, email) => (await ctx.db.delete(organisationInvites).where(eq(organisationInvites.email, email)).returning({ id: organisationInvites.id })).length
+  erase: async (ctx, email) => (await db(ctx).delete(organisationInvites).where(eq(organisationInvites.email, email)).returning({ id: organisationInvites.id })).length
 })
 
 registerPersonalData({
@@ -59,12 +59,12 @@ registerPersonalData({
   // Deleting the account cascades to plugins' rows that refer to it: theirs are erased first (review F2).
   accounts: true,
   find: async (ctx, email) => {
-    const rows = await ctx.db.select({ id: accounts.id, name: accounts.name, email: accounts.email, createdAt: accounts.createdAt }).from(accounts).where(eq(accounts.email, email))
-    const confirmed = await confirmedAmong(ctx.db, rows.map(row => row.id))
+    const rows = await db(ctx).select({ id: accounts.id, name: accounts.name, email: accounts.email, createdAt: accounts.createdAt }).from(accounts).where(eq(accounts.email, email))
+    const confirmed = await confirmedAmong(db(ctx), rows.map(row => row.id))
     return rows.map(({ id, ...row }) => ({ ...row, emailVerified: confirmed.has(id), createdAt: toIso(row.createdAt) }))
   },
   // Sessions and sign-in records go with the account (on delete cascade).
-  erase: async (ctx, email) => (await ctx.db.delete(accounts).where(eq(accounts.email, email)).returning({ id: accounts.id })).length
+  erase: async (ctx, email) => (await db(ctx).delete(accounts).where(eq(accounts.email, email)).returning({ id: accounts.id })).length
 })
 
 // Accounts' sessions and sign-in codes: Better Auth refuses expired ones but never deletes them, and they hold an IP

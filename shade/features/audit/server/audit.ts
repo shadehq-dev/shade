@@ -98,8 +98,8 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
   const { limit, offset } = pageOf(parsed)
 
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(log).where(where).orderBy(direction(log.createdAt), direction(log.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(log).where(where)
+    db(ctx).select().from(log).where(where).orderBy(direction(log.createdAt), direction(log.id)).limit(limit).offset(offset),
+    db(ctx).select({ value: count() }).from(log).where(where)
   ])
   return { items: rows.map(toAuditEntry), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -142,6 +142,6 @@ export function toAuditEntry(row: typeof auditLog.$inferSelect): AuditEntry {
 /** The actions recorded so far, A–Z: what the audit screen's action filter offers. Permission: `audit.read`. */
 export async function listAuditActions(ctx: ServiceContext): Promise<string[]> {
   assertCan(ctx.actor, 'audit.read')
-  const rows = await ctx.db.selectDistinct({ action: auditLog.action }).from(auditLog).orderBy(asc(auditLog.action))
+  const rows = await db(ctx).selectDistinct({ action: auditLog.action }).from(auditLog).orderBy(asc(auditLog.action))
   return rows.map(row => row.action)
 }

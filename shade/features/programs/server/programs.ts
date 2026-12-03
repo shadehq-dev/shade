@@ -16,7 +16,8 @@ import { apiTokenPrefixes, confirmIdentity, deleteProgramTokensOf, issueProgramT
 import { ApproveProgramInput, RegisterProgramInput, ProgramDeclaration, ProgramName, type ApprovedProgram, type ProgramSecondFactors, type ProgramView } from '../shared/programs.ts'
 import { hostRefusal, lockPrograms, notOnHost, registerOnHost } from './host.ts'
 import { programs } from './programs.sql.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
 
 /*
  * The client's programs (decision 0006 point 2; programs host plan step H2): an admin registers a program's declaration
@@ -79,7 +80,7 @@ const digestOf = (image: string) => image.slice(image.lastIndexOf('@') + 1)
 /** Every program, A–Z by name. Permission: `programs.read`. */
 export async function listPrograms(ctx: ServiceContext): Promise<ProgramView[]> {
   assertCan(ctx.actor, 'programs.read')
-  return viewsOf(ctx.db)
+  return viewsOf(db(ctx))
 }
 
 /**
@@ -121,7 +122,8 @@ export async function registerProgram(ctx: ServiceContext, input: unknown): Prom
   ]
   if (problems.length) throw validation({ key: 'programs.errors.notDeclaration' }, 'This is not a program declaration', problems)
 
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockPrograms(tx)
     const [existing] = await tx.select({ status: programs.status }).from(programs).where(eq(programs.name, declaration.name))
     if (existing?.status === 'approved') {
@@ -139,7 +141,7 @@ export async function registerProgram(ctx: ServiceContext, input: unknown): Prom
     }
     await tx.insert(programs).values({ name: declaration.name, ...values })
       .onConflictDoUpdate({ target: programs.name, set: values })
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'programs.register',
       targetType: 'program',
       targetId: declaration.name,
@@ -147,7 +149,7 @@ export async function registerProgram(ctx: ServiceContext, input: unknown): Prom
       meta: { image: declaration.image, uses: declaration.capabilities.uses ?? [], hosts: declaration.capabilities.network?.hosts ?? [] }
     })
   })
-  return viewOf(ctx.db, declaration.name)
+  return viewOf(db(ctx), declaration.name)
 }
 
 /** The admin's own second factors, for the approval dialog. Permission: `programs.manage`, a signed-in team member. */
@@ -169,7 +171,7 @@ export async function programPasskeyOptions(ctx: ServiceContext, identity: Progr
 
 /** Audits a refused approval (`programs.approve-failed`) in its own transaction: the refusal is kept. */
 async function approveFailed(ctx: ServiceContext, name: string, reason: string): Promise<void> {
-  await ctx.db.transaction(tx => recordAudit(withDb(ctx, tx), ctx, {
+  await inTransaction(ctx, inTx => recordAudit(inTx, ctx, {
     action: 'programs.approve-failed',
     targetType: 'program',
     targetId: name,
@@ -201,7 +203,7 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
   assertSignedIn(ctx.actor)
   const { confirm, password, code, passkey } = parseInput(ApproveProgramInput, input)
   if (confirm.trim() !== name) throw validation({ key: 'programs.errors.typeName', params: { name } }, `Type ${name} to approve it`, [{ path: 'confirm', message: `Type ${name} to approve it`, key: 'programs.errors.typeName', params: { name } }])
-  const [row] = ProgramName.safeParse(name).success ? await ctx.db.select().from(programs).where(eq(programs.name, name)) : []
+  const [row] = ProgramName.safeParse(name).success ? await db(ctx).select().from(programs).where(eq(programs.name, name)) : []
   if (!row) throw notFound({ key: 'programs.errors.notFound', params: { name } }, `There is no program ${name}`)
   if (row.status !== 'pending') throw conflict({ key: 'programs.errors.notPending', params: { name } }, `${name} is not waiting for approval`)
   const memberId = ctx.actor.id
@@ -221,7 +223,8 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
     throw validation({ key: 'common.errors.signInAgain' }, 'Sign in again: the password or the second factor is not right', [{ path: 'password', message: 'The password or the second factor is not right', key: 'common.errors.passwordOrFactor' }])
   }
 
-  const raw = await ctx.db.transaction(async (tx) => {
+  const raw = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockPrograms(tx)
     const [current] = await tx.select().from(programs).where(eq(programs.name, name))
     if (!current) throw notFound({ key: 'programs.errors.notFound', params: { name } }, `There is no program ${name}`)
@@ -229,11 +232,11 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
     if (current.status !== 'pending') throw conflict({ key: 'programs.errors.notPending', params: { name } }, `${name} is not waiting for approval`)
     if (current.updatedAt.getTime() !== row.updatedAt.getTime()) throw conflict({ key: 'programs.errors.changed', params: { name } }, `A new declaration of ${name} was registered meanwhile: review it again`)
     const uses = current.declaration.capabilities.uses ?? []
-    const token = await issueProgramToken(withDb(ctx, tx), { ownerId: memberId, program: name, actions: uses })
+    const token = await issueProgramToken(inTx, { ownerId: memberId, program: name, actions: uses })
     await tx.update(programs)
       .set({ status: 'approved', approvedBy: teamMemberIdOf(ctx), approvedAt: new Date(), tokenId: token.id, updatedAt: new Date() })
       .where(eq(programs.name, name))
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'programs.approve',
       targetType: 'program',
       targetId: name,
@@ -242,14 +245,14 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
     })
     return token.raw
   })
-  if (!ctx.programHost) return { program: await viewOf(ctx.db, name), token: raw }
+  if (!ctx.programHost) return { program: await viewOf(db(ctx), name), token: raw }
   let hostError: string | undefined
   try {
     await registerOnHost(ctx.programHost, row.declaration)
   } catch (error) {
     hostError = error instanceof Error ? error.message : String(error)
   }
-  return { program: await viewOf(ctx.db, name), ...(hostError !== undefined ? { hostError } : {}) }
+  return { program: await viewOf(db(ctx), name), ...(hostError !== undefined ? { hostError } : {}) }
 }
 
 /**
@@ -262,18 +265,19 @@ export async function approveProgram(ctx: ServiceContext, identity: ProgramIdent
  */
 export async function revokeProgram(ctx: ServiceContext, name: string): Promise<ProgramView> {
   assertCan(ctx.actor, 'programs.manage')
-  const revoked = await ctx.db.transaction(async (tx) => {
+  const revoked = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     await lockPrograms(tx)
     const [current] = ProgramName.safeParse(name).success ? await tx.select().from(programs).where(eq(programs.name, name)) : []
     if (!current) throw notFound({ key: 'programs.errors.notFound', params: { name } }, `There is no program ${name}`)
     if (current.status === 'revoked' && ctx.programHost) return false
     if (current.status !== 'approved') throw conflict({ key: 'programs.errors.notApproved', params: { name } }, `${name} is not approved`)
     // Every token of the program, also one a start left behind when it died before taking it (review F3).
-    await deleteProgramTokensOf(withDb(ctx, tx), name)
+    await deleteProgramTokensOf(inTx, name)
     await tx.update(programs)
       .set({ status: 'revoked', tokenId: null, updatedAt: new Date() })
       .where(eq(programs.name, name))
-    await recordAudit(withDb(ctx, tx), ctx, {
+    await recordAudit(inTx, ctx, {
       action: 'programs.revoke',
       targetType: 'program',
       targetId: name,
@@ -291,5 +295,5 @@ export async function revokeProgram(ctx: ServiceContext, name: string): Promise<
       if (!revoked) throw conflict({ key: 'programs.errors.notApproved', params: { name } }, `${name} is not approved`)
     }
   }
-  return viewOf(ctx.db, name)
+  return viewOf(db(ctx), name)
 }

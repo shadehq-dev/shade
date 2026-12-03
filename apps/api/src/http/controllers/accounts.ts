@@ -93,7 +93,7 @@ export async function destroy(c: Ctx) {
  * hour, and 3 reset links an hour of their own.
  */
 async function accountAuthStep(c: Ctx, action: AccountAuthAction): Promise<void> {
-  if (!await isAccountsOn(c.var.runtime.db)) throw notFound()
+  if (!await isAccountsOn(c.var.runtime)) throw notFound()
   await applyRateLimit(c, action === 'session' ? LIMITS.accountAuthRead : { ...LIMITS.accountAuthWrite, name: `account.auth.${action}` })
 }
 
@@ -187,7 +187,7 @@ export async function deleteOwn(c: Ctx) {
  */
 export async function confirm(c: Ctx) {
   const { runtime } = c.var
-  if (!await isAccountsOn(runtime.db)) throw notFound()
+  if (!await isAccountsOn(runtime)) throw notFound()
   // The site's rule, as the account routes: from the site's own page, never another site's (`siteRule`).
   if (fromElsewhere(c, await siteRule(c))) throw forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')
   const input = await body(c, ConfirmAccountAddressInput)

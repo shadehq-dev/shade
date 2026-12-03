@@ -48,7 +48,7 @@ describe('managing a plugin\'s team members', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const loaded = await loadPlugins([shop('my-shop'), shop('other-shop')], { db: unusedDb, migrate: false })
-    await syncPluginRoles(test.db, loaded.plugins)
+    await syncPluginRoles(test, loaded.plugins)
   })
   afterAll(async () => {
     await loadPlugins([], { db: unusedDb, migrate: false })
@@ -59,7 +59,7 @@ describe('managing a plugin\'s team members', () => {
     sent = []
     for (const table of [tables.teamVerifications, tables.teamSessions, tables.teamCredentials, tables.providerSettings, tables.auditLog, tables.teamMembers]) await test.db.delete(table)
     await test.db.delete(tables.teamRoles).where(isNull(tables.teamRoles.plugin))
-    await loadCustomRoles(test.db)
+    await loadCustomRoles(test)
   })
   afterEach(() => {
     sent = []
@@ -124,7 +124,7 @@ describe('managing a plugin\'s team members', () => {
 
   it('refuses giving a role outside the list: core\'s roles, an admin\'s role, another plugin\'s, none', async () => {
     await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', grants: [] })
-    await loadCustomRoles(test.db)
+    await loadCustomRoles(test)
     const { as } = await manager()
     const carl = await member('carl@example.test', 'my-shop.clerk')
     const refusals: [string, Parameters<typeof updateTeamMember>[2]][] = [

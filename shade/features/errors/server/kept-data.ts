@@ -5,7 +5,7 @@ import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { teamPeople } from './team-people.ts'
 import { errorLog, errorLogHours, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql.ts'
-import { own } from './data.ts'
+import { db, own } from './data.ts'
 
 /*
  * What the errors part keeps, and for how long (decisions 0017, 0018): the error log, the permission refusals
@@ -36,12 +36,12 @@ registerPersonalData({
   label: 'privacy.kinds.securityRecords',
   keepReason: 'privacy.kinds.securityRecordsKept',
   find: async (ctx, email) => {
-    const account = await accountOf(ctx.db, email)
+    const account = await accountOf(db(ctx), email)
     if (!account) return []
-    const refusals = (await ctx.db.select({ hour: permissionRefusals.hour, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction })
+    const refusals = (await db(ctx).select({ hour: permissionRefusals.hour, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction })
       .from(permissionRefusals).where(eq(permissionRefusals.actorId, account.id)))
       .map(row => ({ kind: 'refused actions', hour: toIso(row.hour), count: row.count, lastAction: row.lastAction }))
-    const alerts = (await ctx.db.select({ rule: securityAlerts.rule, items: securityAlerts.items, firstAt: securityAlerts.firstAt })
+    const alerts = (await db(ctx).select({ rule: securityAlerts.rule, items: securityAlerts.items, firstAt: securityAlerts.firstAt })
       .from(securityAlerts).where(arrayContains(securityAlerts.actorIds, [account.id])))
       .map(row => ({ kind: 'alert', rule: row.rule, items: row.items, at: toIso(row.firstAt) }))
     return [...refusals, ...alerts]

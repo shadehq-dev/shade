@@ -326,9 +326,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         throw error
       }).then(async (loaded) => {
         // The plugins' roles, kept as their custom roles, by the admin container role (decision 0010).
-        if (config.serveAdmin) await syncPluginRoles(db, loaded.plugins)
+        if (config.serveAdmin) await syncPluginRoles({ db }, loaded.plugins)
         // Custom roles (decision 0010), once the plugins registered their actions.
-        await loadCustomRoles(db)
+        await loadCustomRoles({ db })
         // Which switchable modules are off (decision 0003 point 20.5), before anything is served; a stored row naming no
         // module stops the start (later re-reads skip it with a warning).
         await refreshModuleSwitch(db, { atStart: true })

@@ -63,7 +63,7 @@ describe('proof of consent', () => {
     const configuration = (await recordConsentConfiguration(test.db, [video, maps]))!
     const receiptId = randomUUID()
     const choices = [{ key: 'videos.player', version: video.version, granted: false }, { key: 'maps.embed', version: maps.version, granted: true }]
-    await storeConsentReceipt(test.db, { receiptId, configuration, choices }, null)
+    await storeConsentReceipt(test, { receiptId, configuration, choices }, null)
     const [row] = await test.db.select().from(tables.consentReceipts)
     expect(row).toMatchObject({ receiptId, configurationId: configuration, choices, accountId: null })
     // Nothing else is kept: these are its columns.
@@ -76,10 +76,10 @@ describe('proof of consent', () => {
       { receiptId, configuration: randomUUID(), choices },
       { receiptId: 'not-a-uuid', configuration, choices },
       { receiptId, configuration, choices, address: '1.2.3.4' }
-    ]) await expect(storeConsentReceipt(test.db, bad, null), JSON.stringify(bad)).rejects.toMatchObject({ code: 'VALIDATION' })
+    ]) await expect(storeConsentReceipt(test, bad, null), JSON.stringify(bad)).rejects.toMatchObject({ code: 'VALIDATION' })
     // A banner where nothing needs proof keeps no receipt.
     const plain = (await recordConsentConfiguration(test.db, [video]))!
-    await expect(storeConsentReceipt(test.db, { receiptId, configuration: plain, choices: [choices[0]] }, null)).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(storeConsentReceipt(test, { receiptId, configuration: plain, choices: [choices[0]] }, null)).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('finds and erases a visitor\'s receipts by the id their banner showed them, admins only, audited without the id', async () => {
@@ -87,7 +87,7 @@ describe('proof of consent', () => {
     const mine = randomUUID()
     const theirs = randomUUID()
     for (const [receiptId, granted] of [[mine, true], [mine, false], [theirs, true]] as const) {
-      await storeConsentReceipt(test.db, { receiptId, configuration, choices: [{ key: 'maps.embed', version: maps.version, granted }] }, null)
+      await storeConsentReceipt(test, { receiptId, configuration, choices: [{ key: 'maps.embed', version: maps.version, granted }] }, null)
     }
     expect((await findConsentReceipts(ctx(), mine)).map(receipt => receipt.choices[0]?.granted)).toEqual([true, false])
     await expect(findConsentReceipts(ctx('editor'), mine)).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -104,8 +104,8 @@ describe('proof of consent', () => {
   it('keeps a signed-in user\'s receipts as their account\'s data, erased with it', async () => {
     const configuration = (await recordConsentConfiguration(test.db, [maps]))!
     const [user] = await test.db.insert(tables.accounts).values({ email: 'ann@example.org', name: 'Ann' }).returning({ id: tables.accounts.id })
-    await storeConsentReceipt(test.db, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, user!.id)
-    await storeConsentReceipt(test.db, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, null)
+    await storeConsentReceipt(test, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, user!.id)
+    await storeConsentReceipt(test, { receiptId: randomUUID(), configuration, choices: [{ key: 'maps.embed', version: maps.version, granted: true }] }, null)
     expect(await eraseAccountData(test, [user!.id])).toMatchObject({ 'consent-receipts': 1 })
     expect(await test.db.select().from(tables.consentReceipts)).toHaveLength(1)
     await test.db.delete(tables.accounts)

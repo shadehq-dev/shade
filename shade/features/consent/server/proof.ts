@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { desc, eq, inArray, isNull, lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
+import { advisoryLock, type Database } from '../../../kernel/db/index.ts'
 import { notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
@@ -12,8 +12,9 @@ import { registerRetention } from '../../retention/server/index.ts'
 import { sortedKeys } from './sorted.ts'
 import { ConsentReceiptInput, type ConsentConfigurationView, type ConsentReceiptView } from '../shared/consent.ts'
 import { consentConfigurations, consentReceipts, type LoggedConsentCategory } from './consent.sql.ts'
-import { own } from './data.ts'
-import { withDb } from '../../../kernel/context.ts'
+import { db, own } from './data.ts'
+import type { DataContext } from '../../../kernel/data/module-data.ts'
+import { inTransaction } from '../../../kernel/context.ts'
 
 /*
  * Proof of consent (decision 0017 point 6, batch B3d):
@@ -59,7 +60,7 @@ export async function recordConsentConfiguration(db: Database, categories: reado
  */
 export async function listConsentConfigurations(ctx: ServiceContext, limit = 100): Promise<ConsentConfigurationView[]> {
   assertCan(ctx.actor, 'settings.update')
-  const rows = await ctx.db.select().from(consentConfigurations).orderBy(desc(consentConfigurations.liveFrom), desc(consentConfigurations.id)).limit(limit)
+  const rows = await db(ctx).select().from(consentConfigurations).orderBy(desc(consentConfigurations.liveFrom), desc(consentConfigurations.id)).limit(limit)
   return rows.map(row => ({ id: row.id, categories: row.categories, shadeVersion: row.shadeVersion, liveFrom: toIso(row.liveFrom), liveTo: toIsoOrNull(row.liveTo) }))
 }
 
@@ -69,16 +70,17 @@ export async function listConsentConfigurations(ctx: ServiceContext, limit = 100
  * before a change). VALIDATION otherwise, and when no category needs proof. No permission: a visitor sends it (the
  * route limits how often); `accountId` when they are signed in.
  */
-export async function storeConsentReceipt(db: DbOrTx, input: unknown, accountId: string | null): Promise<void> {
+export async function storeConsentReceipt(ctx: DataContext, input: unknown, accountId: string | null): Promise<void> {
+  const handle = db(ctx)
   const receipt = parseInput(ConsentReceiptInput, input)
-  const [configuration] = await db.select({ id: consentConfigurations.id, categories: consentConfigurations.categories }).from(consentConfigurations).where(eq(consentConfigurations.id, receipt.configuration))
+  const [configuration] = await handle.select({ id: consentConfigurations.id, categories: consentConfigurations.categories }).from(consentConfigurations).where(eq(consentConfigurations.id, receipt.configuration))
   if (!configuration) throw validation(undefined, [{ path: 'configuration', message: 'Not a banner configuration of this site', key: 'privacy.receipts.errors.configuration' }])
   const asked = new Map(configuration.categories.map(category => [category.key, category]))
   const answered = new Set(receipt.choices.map(choice => choice.key))
   const matches = answered.size === receipt.choices.length && answered.size === asked.size && receipt.choices.every(choice => asked.get(choice.key)?.version === choice.version)
   if (!matches) throw validation(undefined, [{ path: 'choices', message: 'The choice must answer each category of the configuration at its version', key: 'privacy.receipts.errors.choices' }])
   if (!configuration.categories.some(category => category.needsProof === true)) throw validation(undefined, [{ path: 'configuration', message: 'No category of this configuration keeps proof', key: 'privacy.receipts.errors.noProof' }])
-  await db.insert(consentReceipts).values({ receiptId: receipt.receiptId, configurationId: configuration.id, choices: receipt.choices, accountId })
+  await handle.insert(consentReceipts).values({ receiptId: receipt.receiptId, configurationId: configuration.id, choices: receipt.choices, accountId })
 }
 
 const viewOf = (row: typeof consentReceipts.$inferSelect): ConsentReceiptView => ({
@@ -93,7 +95,7 @@ const viewOf = (row: typeof consentReceipts.$inferSelect): ConsentReceiptView =>
 export async function findConsentReceipts(ctx: ServiceContext, receiptId: string): Promise<ConsentReceiptView[]> {
   assertCan(ctx.actor, 'settings.update')
   const id = parseInput(ConsentReceiptInput.shape.receiptId, receiptId)
-  return (await ctx.db.select().from(consentReceipts).where(eq(consentReceipts.receiptId, id)).orderBy(consentReceipts.createdAt)).map(viewOf)
+  return (await db(ctx).select().from(consentReceipts).where(eq(consentReceipts.receiptId, id)).orderBy(consentReceipts.createdAt)).map(viewOf)
 }
 
 /**
@@ -103,10 +105,11 @@ export async function findConsentReceipts(ctx: ServiceContext, receiptId: string
 export async function eraseConsentReceipts(ctx: ServiceContext, receiptId: string): Promise<number> {
   assertCan(ctx.actor, 'settings.update')
   const id = parseInput(ConsentReceiptInput.shape.receiptId, receiptId)
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const deleted = (await tx.delete(consentReceipts).where(eq(consentReceipts.receiptId, id)).returning({ id: consentReceipts.id })).length
     if (!deleted) throw notFound({ key: 'privacy.receipts.errors.notFound' }, 'No consent receipts with that id')
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'privacy.erase', targetType: 'consent-receipt', summary: `Deleted ${deleted} consent receipt${deleted === 1 ? '' : 's'} on the visitor's request`, meta: { deleted: { 'consent-receipts': deleted } } })
+    await recordAudit(inTx, ctx, { action: 'privacy.erase', targetType: 'consent-receipt', summary: `Deleted ${deleted} consent receipt${deleted === 1 ? '' : 's'} on the visitor's request`, meta: { deleted: { 'consent-receipts': deleted } } })
     return deleted
   })
 }

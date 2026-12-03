@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../context.ts'
+import { inTransaction, type ServiceContext } from '../context.ts'
 import { announce } from '../coordination/follow.ts'
 import { advisoryLock, type DbOrTx } from '../db/index.ts'
 import { forbidden } from '../errors.ts'
@@ -7,6 +7,7 @@ import { log } from '../log.ts'
 import { isSwitchableModule, knownModules, setModuleSwitch, type ModuleProblem } from '../module-switch.ts'
 import type { AuditWrite } from '../ports.ts'
 import { moduleSwitches } from './module-switches.sql.ts'
+import { kernelData } from '../data/module-data.ts'
 
 /*
  * The module switch's stored side (decision 0003, points 20.5 and 20.6; decision 0019 point 1.1): the `module_switches`
@@ -112,7 +113,8 @@ export async function pauseModule(ctx: ServiceContext, name: string, reason: rea
   if (!isSwitchableModule(name)) return false
   const write = auditWrite
   if (!write) throw new Error('No audit writer is installed, so a module can\'t be paused on the record: load the audit part (shade/exports/core)')
-  const paused = await ctx.db.transaction(async (tx) => {
+  const paused = await inTransaction(ctx, async (inTx) => {
+    const tx = kernelData.db(inTx)
     await lockModuleSwitch(tx)
     const row = await moduleSwitchRow(tx, name)
     if (row && (!row.enabled || row.pausedAt)) return false
@@ -127,7 +129,7 @@ export async function pauseModule(ctx: ServiceContext, name: string, reason: rea
     return true
   })
   if (paused) {
-    await refreshModuleSwitch(ctx.db)
+    await refreshModuleSwitch(kernelData.db(ctx))
     announce(ctx, 'modules', 'paused')
   }
   return paused

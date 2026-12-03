@@ -18,6 +18,7 @@ import { teamLinks } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertManages, scopeMeta, teamScopeOf } from './scope.ts'
 import { log } from '../../../kernel/log.ts'
+import { db } from './data.ts'
 
 /*
  * Links for editors. Password links (known issue 3.5): "forgot your password" and invitations. Both email a one-time link to
@@ -40,7 +41,8 @@ const hashOf = (token: string) => createHash('sha256').update(token).digest('hex
  */
 async function issueLink(ctx: ServiceContext, teamMember: { id: string, email: string }, validForMs: number): Promise<string | null> {
   const token = randomBytes(32).toString('base64url')
-  const issued = await ctx.db.transaction(async (tx) => {
+  const issued = await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     const [still] = await tx.select({ id: teamMembers.id }).from(teamMembers)
       .where(and(eq(teamMembers.id, teamMember.id), eq(teamMembers.email, teamMember.email), eq(teamMembers.active, true), ne(teamMembers.role, 'ai')))
       .for('share')
@@ -72,7 +74,7 @@ async function wordsFor(ctx: ServiceContext, locale: string | null) {
  */
 export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPasswordInput): Promise<{ ok: true }> {
   const { email } = parseInput(ForgotPasswordInput, input)
-  const [teamMember] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.email, email))
+  const [teamMember] = await db(ctx).select().from(teamMembers).where(eq(teamMembers.email, email))
   if (!teamMember || !teamMember.active || teamMember.role === 'ai' || !await isEmailConfigured(ctx)) return { ok: true }
   // SHADE_OIDC_REQUIRED: only admins have a password to reset (decision 0009 point 10); the answer stays the same.
   if (ctx.teamOidcRequired && teamMember.role !== 'admin') return { ok: true }
@@ -105,7 +107,7 @@ export const invitationThroughProvider = (required: boolean | undefined, role: s
 export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{ ok: true }> {
   const scope = teamScopeOf(ctx.actor)
   const memberId = normalizeUuid(id)
-  const [teamMember] = memberId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, memberId)) : []
+  const [teamMember] = memberId ? await db(ctx).select().from(teamMembers).where(eq(teamMembers.id, memberId)) : []
   assertManages(scope, teamMember)
   if (!teamMember) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   if (teamMember.role === 'ai' || !teamMember.active) throw validation({ key: 'team.errors.inviteInactive' }, 'Only active editors and admins can be invited')
@@ -138,19 +140,20 @@ export async function forgetPasswordLinks(tx: DbOrTx, memberId: string): Promise
 export async function resetPasswordWithLink(ctx: ServiceContext, input: ResetPasswordInput): Promise<{ ok: true }> {
   const { token, newPassword } = parseInput(ResetPasswordInput, input)
   const invalid = () => validation(INVALID_INPUT, 'Invalid input', [{ path: 'token', message: 'This link is invalid or has expired', key: 'team.errors.linkInvalid' }])
-  const [link] = await ctx.db.select().from(teamLinks)
+  const [link] = await db(ctx).select().from(teamLinks)
     .where(and(eq(teamLinks.kind, 'password'), eq(teamLinks.key, hashOf(token)), gt(teamLinks.expiresAt, new Date())))
   if (!link) throw invalid()
-  const [teamMember] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, link.memberId))
+  const [teamMember] = await db(ctx).select().from(teamMembers).where(eq(teamMembers.id, link.memberId))
   if (!teamMember || !teamMember.active || teamMember.role === 'ai') throw invalid()
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
     // Checked again with their row held: made an AI account or deactivated meanwhile, they get no password (CP1).
     if (!await holdActiveMember(tx, teamMember.id)) throw invalid()
     // One use: this link and any other of theirs go.
     const removed = await tx.delete(teamLinks).where(and(eq(teamLinks.kind, 'password'), eq(teamLinks.memberId, teamMember.id))).returning({ id: teamLinks.id })
     if (!removed.some(row => row.id === link.id)) throw invalid()
     await setPasswordOf(tx, teamMember.id, newPassword)
-    await recordAudit(withDb(ctx, tx), { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: teamMember.id, summary: 'Set own password with an emailed link' })
+    await recordAudit(inTx, { actor: { id: teamMember.id, role: teamMember.role, name: teamMember.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: teamMember.id, summary: 'Set own password with an emailed link' })
   })
   return { ok: true }
 }
@@ -165,21 +168,21 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   assertInPerson(ctx.actor)
   const { email, currentPassword } = parseInput(RequestEmailChangeInput, input)
   const memberId = normalizeUuid(ctx.actor.id)
-  const [teamMember] = memberId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, memberId)) : []
+  const [teamMember] = memberId ? await db(ctx).select().from(teamMembers).where(eq(teamMembers.id, memberId)) : []
   if (!teamMember || !teamMember.active || teamMember.role === 'ai') throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   await countPasswordCheck(ctx, teamMember.id)
-  const hash = await passwordHashOf(ctx.db, teamMember.id)
+  const hash = await passwordHashOf(db(ctx), teamMember.id)
   if (!hash || !await verifyPassword(currentPassword, hash)) {
     await passwordCheckFailed(ctx, teamMember.id)
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect', key: 'team.errors.currentPasswordWrong' }])
   }
   if (email === teamMember.email) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'email', message: 'This is already your email address', key: 'team.errors.sameEmail' }])
-  const [taken] = await ctx.db.select({ id: teamMembers.id }).from(teamMembers).where(eq(teamMembers.email, email))
+  const [taken] = await db(ctx).select({ id: teamMembers.id }).from(teamMembers).where(eq(teamMembers.email, email))
   if (taken) throw conflict({ key: 'team.errors.emailTaken' }, 'A team member with this email already exists')
   if (!await isEmailConfigured(ctx)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
 
   const token = randomBytes(32).toString('base64url')
-  await ctx.db.insert(teamLinks).values({ kind: 'email', key: hashOf(token), memberId: teamMember.id, newEmail: email, expiresAt: new Date(Date.now() + EMAIL_MS) })
+  await db(ctx).insert(teamLinks).values({ kind: 'email', key: hashOf(token), memberId: teamMember.id, newEmail: email, expiresAt: new Date(Date.now() + EMAIL_MS) })
   const url = `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
   const { language, siteName } = await wordsFor(ctx, teamMember.locale)
   await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [email], ...await composeEmail(ctx, 'team.email-change', language, { name: teamMember.name, siteName, link: url }) }, { source: 'email-change', link: true })
@@ -200,14 +203,15 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
 export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmailChangeInput): Promise<{ email: string }> {
   const { token } = parseInput(ConfirmEmailChangeInput, input)
   const invalid = () => validation(INVALID_INPUT, 'Invalid input', [{ path: 'token', message: 'This link is invalid or has expired', key: 'team.errors.linkInvalid' }])
-  const [link] = await ctx.db.select().from(teamLinks)
+  const [link] = await db(ctx).select().from(teamLinks)
     .where(and(eq(teamLinks.kind, 'email'), eq(teamLinks.key, hashOf(token)), gt(teamLinks.expiresAt, new Date())))
   if (!link?.newEmail) throw invalid()
   const email = link.newEmail
-  const [teamMember] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, link.memberId))
+  const [teamMember] = await db(ctx).select().from(teamMembers).where(eq(teamMembers.id, link.memberId))
   if (!teamMember || !teamMember.active || teamMember.role === 'ai') throw invalid()
   try {
-    await inTransaction(ctx, async ({ db: tx }) => {
+    await inTransaction(ctx, async (inTx) => {
+      const tx = db(inTx)
       // Their row first: a password link being issued to the old address is waited for, and then forgotten below (CP1).
       await tx.select({ id: teamMembers.id }).from(teamMembers).where(eq(teamMembers.id, teamMember.id)).for('update')
       const removed = await tx.delete(teamLinks)

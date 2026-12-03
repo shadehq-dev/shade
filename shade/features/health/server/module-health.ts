@@ -2,6 +2,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { measureModules, type ModuleSchedules } from '../../../kernel/modules/fault-boundary.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import type { ModuleHealth } from '../shared/health.ts'
+import { db } from './data.ts'
 
 /**
  * Every module's health (`plugins.read`, as the plugins' is), in the order the modules are registered, for the Plugins
@@ -10,5 +11,5 @@ import type { ModuleHealth } from '../shared/health.ts'
  */
 export async function listModuleHealth(ctx: ServiceContext, schedules: ModuleSchedules, now = new Date()): Promise<ModuleHealth[]> {
   assertCan(ctx.actor, 'plugins.read')
-  return measureModules(ctx.db, ctx.cache, schedules, now)
+  return measureModules(db(ctx), ctx.cache, schedules, now)
 }

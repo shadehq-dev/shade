@@ -6,6 +6,7 @@ import { lastWorkerHeartbeat, WORKER_MISSING_AFTER_MS } from '../../errors/serve
 import { usageForMetrics } from '../../limits/server/index.ts'
 import { failedJobsByQueue, queueBacklog, queueNames } from '../../../kernel/queue/queue.ts'
 import type { QueueStatus, SystemStatus } from '../shared/status.ts'
+import { db } from './data.ts'
 
 /*
  * The System status page's collector (decision 0018 point 11.8): one read of how the instance is doing, from the parts
@@ -34,8 +35,8 @@ export async function getSystemStatus(ctx: ServiceContext, options: SystemStatus
   const failedSince = new Date(now.getTime() - FAILED_WINDOW_MS)
   const [heartbeat, backlog, failed, usage, backups, staleAfterMs, emails, copy] = await Promise.all([
     lastWorkerHeartbeat(ctx.cache),
-    queueBacklog(ctx.db, now),
-    failedJobsByQueue(ctx.db, failedSince),
+    queueBacklog(db(ctx), now),
+    failedJobsByQueue(db(ctx), failedSince),
     usageForMetrics(ctx, now),
     readBackupStatus(ctx, options.backups),
     savedBackupStaleAfterMs(ctx, now),
