@@ -64,8 +64,10 @@ function rawOf(source: ts.SourceFile): (node: ts.Node) => boolean {
   collect(source)
   return (node) => {
     if (ts.isIdentifier(node)) return rawNames.has(node.text) && !ts.isBindingElement(node.parent) && !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)
-    const on = ts.isPropertyAccessExpression(node) ? (node.name.text === 'raw' ? node.expression : null)
-      : ts.isElementAccessExpression(node) ? (literalTexts(node.argumentExpression).includes('raw') ? node.expression : null)
+    const on = ts.isPropertyAccessExpression(node)
+      ? (node.name.text === 'raw' ? node.expression : null)
+      : ts.isElementAccessExpression(node)
+        ? (literalTexts(node.argumentExpression).includes('raw') ? node.expression : null)
         : null
     return !!on && ts.isIdentifier(on) && sqlNames.has(on.text)
   }
