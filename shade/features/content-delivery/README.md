@@ -9,6 +9,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 
 ### Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the delivery module’s actions `rebuild.*`
+  and `build.report` (only a build token’s, `tokenOnly`) (`defineModulePermissions`), gathered in
+  `shade/exports/permissions.ts`.
 - **Code:** `shade/features/content-delivery/`
   - `server/rebuild-trigger.ts`: `createRebuildTrigger({ db, debounceMs, maxWaitMs, context, network, onError })` →
     `RebuildTrigger` (`request(reason, actorId)`, `flush()`). One per API process, exposed to services as `ctx.rebuild`.

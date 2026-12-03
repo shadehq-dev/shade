@@ -9,6 +9,9 @@ What [Plugins](https://docs.shadehq.dev/guide/plugins/managing) in the docs is m
 
 ### Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the plugins module’s actions
+  `plugins.read` and `plugins.manage` (both also the system’s) (`defineModulePermissions`), gathered in
+  `shade/exports/permissions.ts`.
 How to write a plugin (manifest, routes, settings, guards, migrations) is in
 [Plugins](https://docs.shadehq.dev/developers/plugins); the architecture is in
 [Architecture](https://docs.shadehq.dev/developers/architecture). Map of the switching side:
@@ -145,8 +148,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `apps/api/src/http/errors.ts`), never for the accounts' alert, and the `plugin-refusals` rule alerts at 10 within an
   hour (see [Errors and alerts](../errors/README.md)). `uses` is signed in the package beside its
   capabilities (`packageUses`); the consent words each grant with `pluginUseText` (with words of their own for
-  `collections.website-pages.publish` and `collections.website-pages.delete`, under `uses.pages`) and `PLUGIN_GRANTABLE_CORE_ACTIONS`
-  (`shared/packages.ts`), its texts under `plugins.packages.consent.uses`. Each capability is worded under
+  `collections.website-pages.publish` and `collections.website-pages.delete`, under `uses.pages`) and `pluginGrantableCoreActions`
+  (`shared/packages.ts`, read from the registry), its texts under `plugins.packages.consent.uses`. Each capability is worded under
   `plugins.capabilities.describe`. The SDK's content services are exported
   by `shade/plugin-sdk/server.ts` (entries from `features/entries/server`, media from media's front door).
 - **Updates (batch UP2, decision 0004 point 6):** `server/package-versions.ts`. A signed server package whose `shade`
@@ -926,9 +929,10 @@ What decision 0011 (trusted and untrusted plugins) said about the code before it
   `errors.nl.json`, its admin texts, the name of its email source) and its declaration, all covered by the signature.
   The reasons a package is left out at start: `invalid`, `signature`, `approval` (an approval that no longer holds),
   `shade`, `modules`, `capabilities`, `requires`.
-- **Reserved names**: `RESERVED_NAMES` in `shade/kernel/plugins/loader.ts`: core's action namespaces, parts, built-in
-  collections and URL prefixes, among them the areas under `/api/plugins` (`catalog`, `packages`, `uploads`,
-  `capabilities`, `trust`, `approvals`, `processes`, `health`, `setup`). `analytics` left it when analytics became a plugin.
+- **Reserved names**: `reservedNames()` in `shade/kernel/plugins/loader.ts`: every module's name and part, every
+  declared action namespace (the kernel's and the modules'), and `RESERVED_WORDS`: `collections` (the collections'
+  namespace), URL prefixes and core tables' first words, among them the areas under `/api/plugins` (`catalog`,
+  `packages`, `untrusted`, `capabilities`, `trust`, `approvals`, `processes`, `health`, `setup`). `analytics` left it when analytics became a plugin.
 - **Core's fixture plugins** (`shade/test/testing/fixtures/plugins`): `content-probe`, `dev-probe`, `entry-probe`,
   `lead-probe`, `loader-test`, `package-probe`, `process-probe`, `slot-probe`, `task-probe`, `test-consent`,
   `user-probe`. `scripts/plugin-names.mjs` is an ESLint rule for code and a check of every other file, with the official
@@ -971,7 +975,7 @@ What decision 0011 (trusted and untrusted plugins) said about the code before it
 - **Optional capabilities**: switched with `plugin_capabilities`, audited `plugins.capability`; what one gives while it
   is off is refused by `requireCapability` (trusted plugins' providers) and `needCapability` (the bridge).
 - **The plugin actor**: `{ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:<name>', plugin: name }` from
-  `pluginActor(name)` (`shade/kernel/actor.ts`); `ROLE_PERMISSIONS.plugin` is empty and `setPluginGrants` gives it its
+  `pluginActor(name)` (`shade/kernel/actor.ts`); the `plugin` role holds nothing by default (`ROLE_PERMISSIONS`) and `setPluginGrants` gives it its
   `uses`. Public and account routes get it from the dispatcher (`apps/api/src/http/controllers/plugins.ts`). Which
   plugin a context is for is a module-level `WeakMap` that `forPlugin` and `asPlugin` (`shade/kernel/context.ts`) fill
   and `pluginOfContext` reads along the prototypes. Core reads settings with `readPluginSettings`, which is not in the

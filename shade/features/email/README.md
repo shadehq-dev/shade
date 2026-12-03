@@ -7,6 +7,8 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the email module’s action `email.send`,
+  held by admins and the system (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - `shade/features/email/shared/email.ts`: schemas `EmailSettings`, `UpdateEmailSettingsInput`, `EmailMessage` (with
   `attachments`: at most 5 and 10 MB together, PDF, calendar, CSV, PNG or JPEG, each in base64), `EmailAttachment`,
   `SendTestEmailInput`, `EmailLogEntry`, `EmailLogQuery`; `attachmentContent(bytes)`; type `EmailSettingsView`.

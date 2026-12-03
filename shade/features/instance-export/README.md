@@ -10,6 +10,8 @@ code, and its tests. Decision [0007 point 11](../../../docs/decisions/0007-postg
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the export module’s actions
+  `instance.export` and `instance.import` (`defineModulePermissions`), gathered in `shade/exports/permissions.ts`.
 - **Code:** `shade/features/instance-export/` (the `export` module; uses the plugin manager).
   - `server/export.ts` — `instanceDataProducer`, the kind `instance` of the one way a copy of the instance's data
     leaves it (the team's `server/take-data.ts`: signing in again, the ticket, one at a time and five a day, the audit

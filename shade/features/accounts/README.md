@@ -8,6 +8,9 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
 
 ## Code
 
+- **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the accounts module’s actions
+  `accounts.roles`, `accounts.organisations.read` and `accounts.organisations.manage` (`defineModulePermissions`),
+  gathered in `shade/exports/permissions.ts`.
 - **Names** (decision 0009, the glossary): the manifest part `accounts`, its `can` and `accounts.roles.give`, the route
   auth `'account' | { account: '<ability>' }`, `request.account`, the action `accounts.roles`, the capability
   `accounts` (with `http` for the routes) and the account API under `/api/v1/account/*`. "Visitor" keeps its meaning:

@@ -1,8 +1,8 @@
-import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 // Its alert rules register with the errors part (review foundation 9).
 import './alerts.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { declaredActionsOf, type ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { isCoreAction } from '../../../kernel/permissions.ts'
 import { repeatProblems } from '../../../kernel/plugins/names.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { builtinCollections, holdsJson, type FieldDescriptor } from '../../entries/shared/index.ts'
@@ -79,7 +79,6 @@ registerManifestPart({
 })
 
 const COLLECTION_VERBS = new Set(['read', 'create', 'update', 'publish', 'delete'])
-const CORE = new Set<string>(CORE_ACTIONS)
 
 /**
  * What is wrong with an action the plugin's admin part names (`requires`): it must be one of the plugin's own
@@ -91,7 +90,7 @@ function requiresProblem(plugin: ShadePlugin, where: string, action: string, col
   if (action.startsWith(`${plugin.name}.`)) {
     return declaredActionsOf(plugin.permissions).includes(action) ? null : `${where}: "${action}" is not one of the plugin's own actions (permissions.actions)`
   }
-  if (CORE.has(action)) return null
+  if (isCoreAction(action)) return null
   const collection = /^collections\.([a-z0-9-]+)\.([a-z]+)$/.exec(action)
   if (collection && COLLECTION_VERBS.has(collection[2]!) && collections.has(collection[1]!)) return null
   return `${where}: "${action}" is neither one of the plugin's own actions, a core action, nor an action of core's collections or the plugin's own`

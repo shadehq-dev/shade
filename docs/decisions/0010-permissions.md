@@ -71,9 +71,9 @@ only because the email service checked no permission. Plugins had their own acto
    never `in-person`), MCP (the AI member's grants, on MCP) and a program's token (point 6). At run time a token holds what both its member's role and its own set allow, so every kind of a demoted
    member's tokens shrinks at once. A route asks for a surface, not for a kind.
 6. **Plugins, programs and the system hold grants directly.** A plugin's `uses` and a program's declared uses are their
-   grant sets, under their ceilings. The system holds its fixed set and reads every collection (point 16). A program
-   stays its own principal, not its approving admin's token ([0006](0006-programs-and-shade-desk.md) point 2); its
-   token only carries the principal.
+   grant sets, under their ceilings. The system holds the set the modules declare as their `system` grants and reads
+   every collection (point 16). A program stays its own principal, not its approving admin's token
+   ([0006](0006-programs-and-shade-desk.md) point 2); its token only carries the principal.
 7. **One decision function**, `decide(principal, action, target?)`, replaced the branches of `can()`. It answers
    `allowed`, or `refused` with a reason, checked in this order: `switched-off` (plugin, feature), `ceiling` (the
    class), `not-granted` (an unknown action too) or `condition` (field or entry). Maintenance stays a request's check,
@@ -177,10 +177,11 @@ only because the email service checked no permission. Plugins had their own acto
     or nothing; an AI context without a token gets no tool.
 16. **A system actor for core's own work.** Work no person started acts as the system, never as a made-up admin or as
     nobody, so the audit log tells it from a person and a bug in it cannot do what an admin can.
-    - 16.1. A `system` role holds the actions core's background work needs, listed in one place (reading content,
+    - 16.1. A `system` role holds the actions core's background work needs, each declared by the module that owns it
+      as a `system` grant ([0019](0019-kernel-modules-and-flavours.md) point 1.3; reading content,
       media, settings, the error log and plugins; updating settings; managing plugins; sending core's email), and
       reads every collection, never writing, publishing or deleting one or holding a plugin's actions. A new
-      background job adds what it needs there in the same change. Anything else is refused like any actor, and
+      background job adds what it needs to its module's declaration in the same change. Anything else is refused like any actor, and
       nothing that needs a signed-in person accepts it.
     - 16.2. One function builds the system's context from the one it is given, so no context is built by hand. The
       audit log shows `system: <name>`. Made over a plugin's context it is no plugin's: the system's actions never mix
@@ -412,7 +413,7 @@ only because the email service checked no permission. Plugins had their own acto
 | An email link's token reaching the page, a binding, the state, analytics or the history | Read once by the island runtime, taken off the address bar at once (also an older `?token=`), kept in memory, given only to its step | `account.test.ts`: "takes an email link's token off the address bar at once, and gives it only to its own step"; the site's `e2e/site.spec.ts`: "the account pages keep the token of a link off the address bar, and out of the page" |
 | More of the visitor than their name and email in the page | The account state holds `name` and `email` only, whatever the session answers | `account.test.ts`: "reads who is signed in, their name and email only, with the visitor's cookie" |
 | Learning who has an account from the reset form | A reset request says the same either way | `account.test.ts`: "links emails back to this page, and says a reset link was sent whether the address has an account or not" |
-| A bug in background work doing what an admin can (point 16) | The `system` role holds only `SYSTEM_ACTIONS` and reads collections | `permissions.test.ts`: "holds exactly SYSTEM_ACTIONS of core's actions", "reads every collection but never writes, publishes or deletes, and gets no plugin's actions" |
+| A bug in background work doing what an admin can (point 16) | The `system` role holds only the modules' `system` grants and reads collections | `permissions.test.ts`: "holds exactly the modules' system grants of core's actions", "reads every collection but never writes, publishes or deletes, and gets no plugin's actions" |
 | Background work passing as a signed-in person (point 16) | `assertSignedIn` refuses the system actor | `permissions.test.ts`: "is nobody signed in" |
 | Core's own work started in a plugin's context passing as that plugin, or the plugin as the system (point 16) | `systemContext` records its context as no plugin's | `shade/test/kernel/context.test.ts`: "is no plugin’s: core’s own work never carries the plugin it was called in" |
 | Core's email sent by any caller (point 16) | `sendEmail` checks `email.send` for core's own mail | `shade/test/features/email/server/email.test.ts`: "sends core's own email only as the system or an admin, never as an editor or nobody" |
@@ -422,6 +423,7 @@ only because the email service checked no permission. Plugins had their own acto
 | An AI context without its MCP token calls a tool | Each tool call is checked again in core (`runMcpTool`): an AI member with its MCP token, or nothing | `shade/test/features/ai/server/mcp/tools.test.ts`: "refuses every tool to anyone but an AI team member with its MCP token: an AI context without one gets nothing"; the service sweep's rule `mcp-token` (`shade/test/contract/service-principals.ts`) |
 | A token is used on an API it was not made for | Each kind's surfaces are its preset's; a route asks for a surface | `shade/test/features/team/server/team.tokens.test.ts`: "accepts each kind on its own surfaces only"; the access sweep (`apps/api/test/sweep`) |
 | A plugin role grants a core action | Plugin roles may only hold the plugin's own actions | `teamRoleProblems` today; (to be built) the same rule on the unified roles |
+| A plugin takes a core namespace, and with it a module's actions or its reserved name | Each namespace has one declarer, refused at registration; a plugin's name may not be a module, a part or a namespace core declares (`reservedNames()`), and no plugin registers before the modules have | `shade/test/kernel/permissions.test.ts`: "refuses a second declaration of a module, an action outside its namespaces, and a namespace someone else declared"; `shade/test/contract/reserved-names.test.ts`: "reserves every module's name and part and every declared namespace, as the modules registered them" |
 | `team.roles.give` lets a member hand out a role above their own | `team.roles.give` only names roles of the same plugin and never `admin`; only a plugin role holds it, in person | `shade/test/kernel/plugins/loader.test.ts`: "rejects a team role naming a core action, another plugin's action or another plugin's role (plugin roles)"; `shade/test/kernel/permissions.test.ts`: "gives the roles of a plugin role's team.roles.give to its holder in person, never to a token of theirs or the AI"; `shade/test/features/team/server/team.plugin-roles.test.ts` |
 | AI publishes | `never-ai` on publish and delete of every collection, in the ceiling, not in a tool list | `shade/test/kernel/permissions.test.ts`: "refuses to the AI exactly what MCP never reached, with publishing and deleting every collection", "refuses a collection that grants the AI publishing or deleting, or names unknown classes" |
 | A plugin acts as a member who never started its work, or keeps acting after they lost their rights (point 11) | A run starts only on the member's own session request of that plugin, recorded by the dispatcher; each step reads the member as they are now and refuses an inactive one; untrusted plugins never get one | `shade/test/features/team/server/member-runs.test.ts`: "starts nothing for an id not from a session request: a job, a made-up context, another plugin's request", "reads the member's role as it is at each step: a role changed mid-run counts at once", "refuses a member no longer active", "refuses an untrusted plugin, and a context SHADE did not make for a plugin" |
@@ -449,5 +451,7 @@ do their reviews check it.
   never by switching `/verify-email` back on.
 - Redis outages make the 503 on sign-in a real cost.
 - A client needs a member with two roles at once.
+- After 0.1.0, a client needs a custom role that reads some modules' settings and not others: `settings.read` is one
+  shared gate, so a custom role holding it reads every module's configuration.
 - A plugin needs a condition other than fields, entries or scope.
 - Users need an ability that also needs an admin action (it would cross 0009's line).

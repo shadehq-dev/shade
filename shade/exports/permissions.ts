@@ -1,0 +1,58 @@
+/*
+ * Every module's permissions (decision 0010, decision 0019 point 1.3), gathered from the browser-safe
+ * `shared/permissions.ts` each module declares them in (`defineModulePermissions`, `kernel/module.ts`). The server
+ * registers them at start with the modules (`register-modules.ts`), before any plugin loads; the admin registers them
+ * beside the plugins' (`apps/admin/app/plugins/plugin-permissions.ts`), as `@shadestack/core/module-permissions`.
+ * Browser-safe: no server code.
+ */
+import { accountsPermissions } from '../features/accounts/shared/permissions.ts'
+import { aiPermissions } from '../features/ai/shared/permissions.ts'
+import { auditPermissions } from '../features/audit/shared/permissions.ts'
+import { backupsPermissions } from '../features/backups/shared/permissions.ts'
+import { deliveryPermissions } from '../features/content-delivery/shared/permissions.ts'
+import { emailPermissions } from '../features/email/shared/permissions.ts'
+import { contentPermissions } from '../features/entries/shared/permissions.ts'
+import { errorsPermissions } from '../features/errors/shared/permissions.ts'
+import { exportPermissions } from '../features/instance-export/shared/permissions.ts'
+import { mediaPermissions } from '../features/media/shared/permissions.ts'
+import { pluginsPermissions } from '../features/plugin-manager/shared/permissions.ts'
+import { privacyPermissions } from '../features/privacy/shared/permissions.ts'
+import { programsPermissions } from '../features/programs/shared/permissions.ts'
+import { settingsPermissions } from '../features/settings/shared/permissions.ts'
+import { teamPermissions } from '../features/team/shared/permissions.ts'
+import { operationsPermissions } from '../features/upgrades/shared/permissions.ts'
+
+/** In the order they register: the order the Roles screen lists their actions in. */
+export const MODULE_PERMISSIONS = [
+  contentPermissions,
+  mediaPermissions,
+  settingsPermissions,
+  privacyPermissions,
+  accountsPermissions,
+  teamPermissions,
+  auditPermissions,
+  errorsPermissions,
+  deliveryPermissions,
+  emailPermissions,
+  pluginsPermissions,
+  operationsPermissions,
+  programsPermissions,
+  backupsPermissions,
+  exportPermissions,
+  aiPermissions
+] as const
+
+type Declared = (typeof MODULE_PERMISSIONS)[number]
+type ActionsOf<D> = D extends { actions: infer A } ? keyof A & string : never
+type StepsOf<D> = D extends { steps?: infer S } ? keyof NonNullable<S> & string : never
+
+/** Every action a module declares: a new one fails to compile until its classes are decided in its declaration. */
+export type CoreAction = ActionsOf<Declared>
+
+/** Every step a module declares. */
+export type CoreStep = StepsOf<Declared>
+
+declare module '../kernel/actions.ts' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface ActionRegistry extends Record<CoreAction | CoreStep, true> {}
+}

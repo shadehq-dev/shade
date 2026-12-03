@@ -268,7 +268,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/media/:id', trash.purgeMediaAction))
 
   // Managing plugins (cleanup step 7b): the areas under `/api/plugins`, whose names no plugin may take
-  // (`RESERVED_NAMES`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
+  // (`reservedNames`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
   // Untrusted plugins (decision 0011), under the area's name `untrusted`.
   api.group({ prefix: '/plugins/untrusted' }, group => group
     .get('/settings', untrustedPlugins.settings)

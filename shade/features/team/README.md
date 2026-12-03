@@ -30,8 +30,10 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
   `team_verifications`, `team_two_factors`, `team_passkeys`, and `api_tokens`.
   Postgres enum `role` = admin, editor, ai (`TeamRole`). An actor's `Role` adds `plugin`, a plugin acting as itself
   (decision 0011), which no account can have: the team schemas take `TeamRole`.
-- **Permissions**: `shade/kernel/actions.ts` (`CORE_ACTIONS`, the `ActionRegistry` interface that plugins extend
-  by declaration merging), `shade/kernel/permissions.ts` (`ROLE_PERMISSIONS`, `can`, `assertCan`,
+- **Permissions**: the team's own actions (`team.*`, `tokens.*`) and steps (`team.sign-in`,
+  `team.sign-in.without-provider`) are declared in `shared/permissions.ts` (`defineModulePermissions`, decision 0019
+  point 1.3); `shade/kernel/actions.ts` (the classes, the `ActionRegistry` interface that plugins extend by declaration
+  merging), `shade/kernel/permissions.ts` (`registerModulePermissions`, `can`, `assertCan`,
   `registerActions`, `registerCollectionActions`, `listActions`; for plugin actors `setPluginGrants`,
   `CEILINGS`, `mayHold`, `decide`, decisions 0011 and 0010). `assertCan` throws UNAUTHORIZED without an actor and FORBIDDEN when the
   role lacks the action; a plugin actor holds only its plugin's `uses`. `can` also returns false for actions of plugins that are off
@@ -600,8 +602,8 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
 
 Facts the guide used to give, kept here for developers.
 
-- The ai role's limit on `media.update` (alt text only) is enforced inside the media service, not by the role table
-  (`ROLE_PERMISSIONS`).
+- The ai role's limit on `media.update` (alt text only) is enforced inside the media service through the step
+  `media.edit`, not by the role's default grants (the media's `shared/permissions.ts`).
 - Admin pages can declare the action they need with `definePageMeta({ can: 'team.read' })` (used by **Team** and **API
   tokens**); without it the admin's route middleware shows "You do not have access to this page." instead of loading
   the page. The sidebar entries each declare a `requires` action, checked with `useCan()`

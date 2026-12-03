@@ -171,6 +171,40 @@ export const RUNTIME_LIBRARY: readonly string[] = [
 export const RUNTIME_LIBRARY_TYPE_IMPORTS: readonly string[] = ['kernel/log-context.ts']
 
 /**
+ * Where a file of the kernel still writes a module's action as a string (decision 0019 point 1.3: the kernel names no
+ * module), by action and file: `{ action: { file: reason } }`. Each goes when the module declares what the kernel needs
+ * of it. The list may only shrink, like `ALWAYS_NEEDS_SWITCHED`: an entry the code no longer has fails the test until it
+ * is taken out (`scripts/architecture/permissions.ts`).
+ */
+export const KERNEL_NAMES_MODULE_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'team.roles.give': {
+    'kernel/permissions.ts': 'the `roles` condition of a grant (`TEAM_ROLES_GIVE`, `givableRolesOf`) and the helpers of the Roles screen, which go to the team with the rules of collections',
+    'kernel/plugins/team-roles.ts': 'the team roles of a plugin, a core part of the manifest, may give their own roles through it'
+  },
+  'content.read': {
+    'kernel/plugins/loader.ts': 'the reader of an untrusted plugin reads published content behind its `content` capability (`untrustedUses`)'
+  }
+}
+
+/**
+ * Where a module checks another module's action by name although none of its parts needs that module and the action is
+ * no shared gate (decision 0019 point 1.3), by module: `{ module: { action: reason } }`. The list may only shrink: a
+ * pair the code no longer has fails the test until it is taken out (`scripts/architecture/permissions.ts`), and the test
+ * pins the pairs, so a new one is a change in review.
+ */
+export const MODULE_CHECKS_OTHERS_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  channels: {
+    'plugins.manage': 'channels are set up for plugins on the Plugins pages, by whoever manages plugins; it goes when channels declare an action of their own'
+  },
+  operations: {
+    'plugins.read': 'the module health and outside services lists sit beside the plugins health and are read by whoever reads the plugins; it goes when operations declares a health action'
+  },
+  webhooks: {
+    'plugins.manage': 'outgoing webhooks are set up on the Plugins pages, by whoever manages plugins; it goes when webhooks declare an action of their own'
+  }
+}
+
+/**
  * Where an always-on module needs a switched one (decision 0019 point 3), by module: `{ from: { to: reason } }`. It is
  * safe today because a switched module stays loaded while off (only its routes and background work stop), and each
  * pair is inverted (a registration the switched module makes, or an event on the bus) when its modules are ported. The

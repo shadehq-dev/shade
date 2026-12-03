@@ -512,8 +512,8 @@ export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
 
 /**
  * The context for core's own work that no person started (decision 0010 point 16): `ctx` acting as the system actor
- * (`systemActor`), audited as `system: <name>`, holding exactly `SYSTEM_ACTIONS`. Without spreading, so lazy parts
- * (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
+ * (`systemActor`), audited as `system: <name>`, holding exactly the modules' `system` grants. Without spreading, so lazy
+ * parts (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
  * reading the site's public addresses. Made over a plugin's context, it is no plugin's (`pluginOfContext` is null).
  */
 export function systemContext<C extends ServiceContext>(ctx: C, name: string, via: Via = 'cli'): C {
