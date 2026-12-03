@@ -56,9 +56,9 @@ export function sqlOn(db: ReturnType<typeof createDb>) {
 
 /**
  * The environment of an API process on this instance (the browser tests' site run's, e2e/site-server.ts). It runs as
- * `as`: the running role, as a deployment does, or the owner, for a baseline measured without the running role.
+ * the running role, as a deployment does.
  */
-export function apiEnvironment(info: InstanceInfo, port: number, role: string, extra: NodeJS.ProcessEnv = {}, as: 'app' | 'owner' = 'app'): NodeJS.ProcessEnv {
+export function apiEnvironment(info: InstanceInfo, port: number, role: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   return {
     ...process.env,
     SHADE_API_ROLE: role,
@@ -67,7 +67,7 @@ export function apiEnvironment(info: InstanceInfo, port: number, role: string, e
     MIGRATIONS_DIR: `${SHADE}shade/kernel/db/migrations`,
     SHADE_API_URL: info.apiUrl,
     // As a deployment runs: the running role for the app, the owner for the migrations (decision 0007 point 9).
-    DATABASE_URL: as === 'app' ? asTestRole(info.databaseUrl, 'app') : info.databaseUrl,
+    DATABASE_URL: asTestRole(info.databaseUrl, 'app'),
     DATABASE_OWNER_URL: info.databaseUrl,
     REDIS_URL: process.env.SHADE_TEST_REDIS_URL,
     REDIS_PREFIX: `perf-${info.name}:`,
@@ -83,9 +83,9 @@ export function apiEnvironment(info: InstanceInfo, port: number, role: string, e
 }
 
 /** Starts the built API on the instance; resolves once `/health` answers. */
-export async function startApi(info: InstanceInfo, port: number, role: string, extra: NodeJS.ProcessEnv = {}, as: 'app' | 'owner' = 'app'): Promise<{ child: ChildProcess, readyMs: number }> {
+export async function startApi(info: InstanceInfo, port: number, role: string, extra: NodeJS.ProcessEnv = {}): Promise<{ child: ChildProcess, readyMs: number }> {
   const started = performance.now()
-  const child = spawn(process.execPath, [`${SHADE}apps/api/dist/server.mjs`], { cwd: `${SHADE}apps/api`, stdio: ['ignore', 'ignore', 'inherit'], env: apiEnvironment(info, port, role, extra, as) })
+  const child = spawn(process.execPath, [`${SHADE}apps/api/dist/server.mjs`], { cwd: `${SHADE}apps/api`, stdio: ['ignore', 'ignore', 'inherit'], env: apiEnvironment(info, port, role, extra) })
   const until = Date.now() + 90_000
   while (Date.now() < until) {
     try {
