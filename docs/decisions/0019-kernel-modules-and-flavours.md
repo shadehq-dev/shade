@@ -188,13 +188,13 @@ production, so no migration is needed. It changes the shape only: the stack, the
     7. **A flavour signs its resolved list.** The release job resolves a flavour into one list of modules (each
        installed one with its exact version and hash, in requirement order) and signs it with the release key; the
        instance checks it again at install and fetches nothing it doesn't name (point 5).
-8. **The words change later.** "Plugin" stops naming anything of SHADE's: repositories `shade-module-<name>`, the SDK
+    8. **The words change later.** "Plugin" stops naming anything of SHADE's: repositories `shade-module-<name>`, the SDK
        `@shadestack/module-sdk`, official modules `@shadestack/module-<name>`, the files `.shade-module.json` and
        `module.mjs`, the principal `package:<name>` for `plugin:<name>` ([0011](0011-trusted-and-untrusted-plugins.md)
        points 16 and 17), "module" in Dutch too; "package", "signed", "approved" and "official" keep their meanings. It
        lands with the second migration squash, before anything is published, amending the records the Status line names;
-       until then the code, the SDK and the records say plugin, but for the operator's install command, `shade module
-       install`, a subcommand of the server's `shade` script from the start; authors keep a separate tool
+       until then the code, the SDK and the records say plugin, but for the operator's install command,
+       `shade module install`, a subcommand of the server's `shade` script from the start; authors keep a separate tool
        (`shade-plugin`, then `shade-module`).
 
 ## Rejected alternatives
