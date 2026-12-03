@@ -5,7 +5,8 @@ import { coreRowTables, CROSS_OWNER, FEATURES } from '../../../exports/row-secur
 import { MAIN_TENANT, scopedDb } from '../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import type { AnyPlugin } from '../../../kernel/plugins/define.ts'
-import { pluginRowTables } from '../../../kernel/plugins/row-tables.ts'
+import { pluginRowTables, pluginViewReaders } from '../../../kernel/plugins/row-tables.ts'
+import { ACCOUNT_ADDRESSES, NARROW_VIEWS, narrowViewSql } from '../../../kernel/upgrades/narrow-views.ts'
 import { applyRowSecurity, assertRowSecurity, registeredCoreTables, ROW_VERBS, rowSecurityProblems, tablePolicySql, type RowTable } from '../../../kernel/upgrades/row-security.ts'
 
 /*
@@ -57,10 +58,26 @@ describe('row-level security', () => {
     return Object.fromEntries(Object.entries(table).map(([name, byVerb]) => [name, Object.fromEntries(ROW_VERBS.filter(verb => byVerb[verb]).map(verb => [verb, byVerb[verb]!]))]))
   }
 
-  it('gives every table of core the policies its declarations say, as the committed snapshot does', async () => {
+  /** The narrow views of accounts (`kernel/upgrades/narrow-views.ts`): the columns each shows, its barrier and the owners it shows rows to. */
+  async function narrowViews(): Promise<Record<string, { columns: string[], securityBarrier: boolean, select: string[] }>> {
+    const rows = await test.owner.execute<{ view: string, columns: string[], options: string[] | null, definition: string }>(sql`
+      select c.relname as view, c.reloptions as options, pg_get_viewdef(c.oid) as definition,
+        (select array_agg(a.attname::text order by a.attnum) from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped) as columns
+      from pg_class c where c.relkind = 'v' and c.relnamespace = 'public'::regnamespace and c.relname in ${NARROW_VIEWS.map(view => view.view)}
+      order by c.relname`)
+    return Object.fromEntries(rows.map(row => [`${row.view} (view)`, {
+      columns: row.columns,
+      securityBarrier: (row.options ?? []).includes('security_barrier=true'),
+      select: [...row.definition.matchAll(/'(plugin:[a-z0-9-]+)'/g)].map(match => match[1]!)
+    }]))
+  }
+
+  it('gives every table of core the policies its declarations say, and the narrow views theirs, as the committed snapshot does', async () => {
     const table = await decisionTable()
     expect(Object.keys(table).sort()).toEqual(registeredCoreTables().map(row => row.table).sort())
-    await expect(`${JSON.stringify(table, null, 2)}\n`).toMatchFileSnapshot('./row-security.snapshot.json')
+    const views = await narrowViews()
+    expect(Object.keys(views)).toEqual(NARROW_VIEWS.map(view => `${view.view} (view)`))
+    await expect(`${JSON.stringify({ ...table, ...views }, null, 2)}\n`).toMatchFileSnapshot('./row-security.snapshot.json')
   })
 
   it('leaves no table of the schema without row-level security', async () => {
@@ -149,6 +166,79 @@ describe('row-level security', () => {
     } finally {
       await applyRowSecurity(test.owner, registeredCoreTables())
       await test.owner.delete(all.contacts).where(eq(all.contacts.email, 'plugin-reads@example.org'))
+    }
+  })
+
+  // The plugin SDK's ownedBy(column, { email }) and ownedByOrganisation read an account's id and an organisation's members
+  // inside a plugin's statement, through two narrow views: rows for a plugin whose tables refer to accounts or
+  // organisations, none for any other owner, and never `accounts` or `organisation_members` themselves.
+  it('shows the narrow views of accounts to a plugin whose tables refer to them, and nothing else to anyone', async () => {
+    const all = await import('../../../exports/tables-all.ts')
+    const { ownedBy, ownedByOrganisation } = await import('../../../plugin-sdk/server.ts')
+    const plugin = (name: string, refers: 'account' | 'organisation' | null) => ({
+      name,
+      db: {
+        tables: {
+          notes: pgTable(`${name.replaceAll('-', '_')}_notes`, {
+            id: uuid('id').primaryKey(),
+            ...(refers === 'account' ? { accountId: uuid('account_id').references(() => all.accounts.id) } : {}),
+            ...(refers === 'organisation' ? { organisationId: uuid('organisation_id').references(() => all.organisations.id) } : {})
+          })
+        }
+      }
+    }) as unknown as AnyPlugin
+    expect(pluginViewReaders(plugin('rls-accounts', 'account'))).toEqual(['plugin:rls-accounts'])
+    expect(pluginViewReaders(plugin('rls-organisations', 'organisation'))).toEqual(['plugin:rls-organisations'])
+    expect(pluginViewReaders(plugin('rls-none', null))).toEqual([])
+    // No policy on the tables themselves for any plugin.
+    for (const name of ['rls-accounts', 'rls-organisations', 'rls-none']) {
+      const refers = name === 'rls-none' ? null : name === 'rls-accounts' ? 'account' : 'organisation'
+      expect(pluginRowTables(plugin(name, refers)).map(row => row.table)).not.toEqual(expect.arrayContaining(['accounts']))
+      expect(pluginRowTables(plugin(name, refers)).map(row => row.table)).not.toEqual(expect.arrayContaining(['organisation_members']))
+    }
+    const [account] = await test.owner.insert(all.accounts).values({ email: 'narrow-view@example.org', name: 'Narrow' }).returning({ id: all.accounts.id })
+    const [organisation] = await test.owner.insert(all.organisations).values({ name: 'Narrow view' }).returning({ id: all.organisations.id })
+    await test.owner.insert(all.organisationMembers).values({ organisationId: organisation!.id, accountId: account!.id, rank: 'owner' })
+    const as = (owner: string) => scopedDb(test.db, { owner, tenant: MAIN_TENANT })
+    const column = uuid('owner_id')
+    const condition = (where: ReturnType<typeof sql>) => sql`select count(*)::int as count from (values (${account!.id}::uuid), (${organisation!.id}::uuid)) as rls_probe_owned(owner_id) where ${where}`
+    const count = async (owner: string, query: ReturnType<typeof sql>) => (await as(owner).execute<{ count: number }>(query))[0]!.count
+    const probe = pgTable('rls_probe_owned', { ownerId: column })
+    try {
+      await applyRowSecurity(test.owner, registeredCoreTables(), ['plugin:rls-accounts', 'plugin:rls-organisations'])
+      // A referring plugin's conditions work.
+      expect(await count('plugin:rls-accounts', condition(ownedBy(probe.ownerId, { email: 'Narrow-View@example.org' })))).toBe(1)
+      expect(await count('plugin:rls-organisations', condition(ownedByOrganisation(probe.ownerId, { email: 'narrow-view@example.org' })))).toBe(1)
+      expect(await count('plugin:rls-organisations', condition(ownedByOrganisation(probe.ownerId, { id: account!.id, roles: [{ role: 'x', abilities: ['notes.read'], scope: organisation!.id }] }, 'notes.read')))).toBe(1)
+      // A plugin whose tables don't refer to them, and core's other owners, see no rows.
+      for (const owner of ['plugin:rls-none', 'content', 'business']) {
+        expect(await count(owner, condition(ownedBy(probe.ownerId, { email: 'narrow-view@example.org' }))), owner).toBe(0)
+        expect(await count(owner, sql`select count(*)::int as count from organisation_members_for_plugins`), owner).toBe(0)
+      }
+      // The tables themselves stay closed to every plugin.
+      for (const owner of ['plugin:rls-accounts', 'plugin:rls-organisations']) {
+        expect(await count(owner, sql`select count(*)::int as count from accounts`), owner).toBe(0)
+        expect(await count(owner, sql`select count(*)::int as count from organisation_members`), owner).toBe(0)
+      }
+      // The views show their two columns and nothing else, and nobody but their owner writes through them.
+      const columns = await test.db.execute<{ view: string, column: string }>(sql`
+        select table_name as view, column_name as column from information_schema.columns
+        where table_schema = 'public' and table_name in ('accounts_for_plugins', 'organisation_members_for_plugins') order by table_name, ordinal_position`)
+      expect(columns.map(row => `${row.view}.${row.column}`)).toEqual(['accounts_for_plugins.id', 'accounts_for_plugins.email', 'organisation_members_for_plugins.organisation_id', 'organisation_members_for_plugins.account_id'])
+      expect(await refusal(as('plugin:rls-accounts').execute(sql`select password from accounts_for_plugins`))).toMatch(/does not exist/)
+      expect(await refusal(as('plugin:rls-accounts').execute(sql`update accounts_for_plugins set email = email`))).toMatch(/permission denied/)
+      expect(await refusal(as('plugin:rls-organisations').execute(sql`delete from organisation_members_for_plugins`))).toMatch(/permission denied/)
+      // The accounts module still reads its own rows and columns.
+      expect(await count('accounts', sql`select count(*)::int as count from accounts where email = 'narrow-view@example.org' and name = 'Narrow'`)).toBe(1)
+      expect(await count('accounts', sql`select count(*)::int as count from organisation_members where account_id = ${account!.id}`)).toBe(1)
+      // Applied without readers, as for core alone, the views show rows to nobody.
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      expect(await count('plugin:rls-accounts', condition(ownedBy(probe.ownerId, { email: 'narrow-view@example.org' })))).toBe(0)
+      expect(() => narrowViewSql(ACCOUNT_ADDRESSES, ['content'])).toThrow(/no plugin/)
+    } finally {
+      await applyRowSecurity(test.owner, registeredCoreTables())
+      await test.owner.delete(all.organisations).where(eq(all.organisations.id, organisation!.id))
+      await test.owner.delete(all.accounts).where(eq(all.accounts.id, account!.id))
     }
   })
 

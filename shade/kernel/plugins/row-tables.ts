@@ -14,6 +14,14 @@ const ACCOUNT_SCOPE: RowOpening = { to: 'accounts', verbs: ['select'], why: 'an 
 /** The accounts module finds, exports and erases an account's profile row (decision 0009 point 16). */
 const ACCOUNT_PROFILE: RowOpening = { to: 'accounts', verbs: ['select', 'delete'], why: 'the account\'s profile row is found, exported and erased with the account' }
 
+/** The accounts module counts what an organisation's deletion takes with it (decision 0009 point 27). */
+const ORGANISATION_KEPT: RowOpening = { to: 'accounts', verbs: ['select'], why: 'its rows go with an organisation: deleting one first counts them' }
+
+/** Whether a table's rows go with an organisation (`organisationReference` without `keep`: on delete cascade), as `registerOrganisationTables` finds them. */
+function goesWithOrganisation(table: Table): boolean {
+  return getTableConfig(table as PgTable).foreignKeys.some(key => getTableName(key.reference().foreignTable) === 'organisations' && key.onDelete === 'cascade' && key.reference().columns.length === 1)
+}
+
 /**
  * The versions' retention runs a plugin's `keptVersions` query as content inside its DELETE, so a version kept while the
  * purge runs survives it: content reads the tables that query names, and no other of the plugin's.
@@ -35,6 +43,21 @@ const CONTACTS = { table: 'contacts', owner: 'contacts' }
  */
 function refersToContacts(tables: readonly Table[]): boolean {
   return tables.some(table => getTableConfig(table as PgTable).foreignKeys.some(key => getTableName(key.reference().foreignTable) === CONTACTS.table))
+}
+
+/** Core's tables a plugin's `accountReference` and `organisationReference` columns point at. */
+const ACCOUNT_TABLES = new Set(['accounts', 'organisations'])
+
+/**
+ * The owners the narrow views of `accounts` and `organisation_members` show rows to (`kernel/upgrades/narrow-views.ts`):
+ * the plugin, when one of its tables refers to an account or an organisation (`accountReference`,
+ * `organisationReference`), which is what the SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read them
+ * for; none otherwise. The foreign key is the declaration, as for contacts.
+ */
+export function pluginViewReaders(plugin: AnyPlugin): string[] {
+  const own = [...Object.values(plugin.db?.tables ?? {}), ...tablesIn(plugin.db?.collectionTables)]
+  const refers = own.some(table => getTableConfig(table as PgTable).foreignKeys.some(key => ACCOUNT_TABLES.has(getTableName(key.reference().foreignTable))))
+  return refers ? [`plugin:${plugin.name}`] : []
 }
 
 /** Every table in a collection's set of tables (`main`, `versions`, its children and locales, at any depth). */
@@ -67,11 +90,13 @@ export function pluginRowTables(plugin: AnyPlugin): RowTable[] {
   const contacts: RowTable[] = refersToContacts(own)
     ? [{ ...CONTACTS, opened: [{ to: owner, verbs: ['select'], why: 'its rows refer to contacts: the SDK’s contactEmail, contactConfirmed and ownedByContact read the address in its own query' }] }]
     : []
+  const organisational = new Set(own.filter(goesWithOrganisation).map(table => getTableName(table)))
   return [...contacts, ...[...names].map(table => ({
     table,
     owner,
     opened: [
       PLUGINS,
+      ...(organisational.has(table) ? [ORGANISATION_KEPT] : []),
       ...(collections.has(table) ? [CONTENT] : []),
       ...(kept.has(table) && !collections.has(table) ? [KEPT_VERSIONS] : []),
       ...(scopes.has(table) ? [ACCOUNT_SCOPE] : []),

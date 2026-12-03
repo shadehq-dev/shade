@@ -649,6 +649,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   stagedToSwitchIn: internal('which staged packages fit the running SHADE, read at start by a container waiting for the admin to switch them in (batch UP2)'),
   applyRowSecurity: internal(`${CORE_WORK}: the database's owner writes the row-level policies after the migrations (decision 0019 point 8.2), on the container that migrates or by the console; no person asks for it`),
   assertRowSecurity: internal(`${CORE_WORK}: the start reads whether every table has row-level security on and stops if not (decision 0019 point 8.2)`),
+  narrowViewProblems: internal(`${CORE_WORK}: the doctor reads whether the narrow views plugins read accounts through are as the row-security step made them (decision 0019 point 8.2)`),
   rowSecurityProblems: internal(`${CORE_WORK}: the start and the doctor read which tables have row-level security off (decision 0019 point 8.2)`),
   switchInStagedPackages: open(`${CORE_WORK}: switches in the staged packages on the container that migrates, at start, before the plugins load (decision 0004 point 6); no person asks for it`),
   summaryOf: internal('what installing a checked package would do, read inside a service that checked already (installing or approving, decision 0011)'),

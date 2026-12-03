@@ -6,6 +6,7 @@ import postgres from 'postgres'
 import { createDb, type Database } from './client.ts'
 import { runMigrations } from './migrate.ts'
 import { DATABASE_ROLES, defaultPrivilegesSql } from './roles.ts'
+import { NARROW_VIEWS, narrowViewSql } from '../upgrades/narrow-views.ts'
 import { applyRowSecurity, registeredCoreTables } from '../upgrades/row-security.ts'
 
 /**
@@ -66,6 +67,7 @@ export const templatePrefix = (slot: number): string => `shade_test_template_${s
 export function templateName(prefix = templatePrefix(SLOT), folder = migrationsFolder): string {
   // What the template is made with besides the migrations: a change here makes a new one too.
   const hash = createHash('sha256').update(defaultPrivilegesSql(DATABASE_ROLES)).update(JSON.stringify(registeredCoreTables()))
+    .update(NARROW_VIEWS.flatMap(view => narrowViewSql(view, [])).join(';'))
   const files = [join('meta', '_journal.json'), ...readdirSync(folder).filter(file => file.endsWith('.sql')).sort()]
   for (const file of files) hash.update(file).update(readFileSync(join(folder, file)))
   return `${prefix}${hash.digest('hex').slice(0, 16)}`

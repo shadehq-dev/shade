@@ -1532,5 +1532,21 @@
     "delete": [
       "webhooks"
     ]
+  },
+  "accounts_for_plugins (view)": {
+    "columns": [
+      "id",
+      "email"
+    ],
+    "securityBarrier": true,
+    "select": []
+  },
+  "organisation_members_for_plugins (view)": {
+    "columns": [
+      "organisation_id",
+      "account_id"
+    ],
+    "securityBarrier": true,
+    "select": []
   }
 }

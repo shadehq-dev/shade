@@ -6,7 +6,9 @@ import '../../../../features/plugin-manager/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context.ts'
+import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { accountsForPlugins } from '../../../../kernel/upgrades/narrow-views.ts'
+import { applyRowSecurity, registeredCoreTables } from '../../../../kernel/upgrades/row-security.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { listAudit } from '../../../../features/audit/server/audit.ts'
@@ -60,17 +62,20 @@ describe('personal data per person', () => {
   })
 
   it('erases a plugin’s data of a user before the user account, so its erase still finds the account (review F2)', async () => {
-    // As a plugin's erase does with `ownedBy`: its rows are found through the account, which must still be there.
+    // As a plugin's erase does with `ownedBy`: its rows are found through the account, which must still be there, read
+    // as the plugin through the narrow view of accounts that a plugin whose tables refer to accounts reads.
     registerPersonalData({ key: 'probe.notes', label: 'x', find: async () => [], erase: async (ctx, email) => {
-      const accounts = await ctx.db.select({ id: tables.accounts.id }).from(tables.accounts).where(eq(tables.accounts.email, email))
+      const accounts = await asPlugin(ctx, 'probe').db.select({ id: accountsForPlugins.id }).from(accountsForPlugins).where(eq(accountsForPlugins.email, email))
       return accounts.length
     } })
     try {
+      await applyRowSecurity(test.owner, registeredCoreTables(), ['plugin:probe'])
       await seed()
       const erased = await erasePersonalData(ctx(), { email: 'ann@example.org' })
       expect(erased.deleted).toMatchObject({ 'probe.notes': 1, 'account-account': 1 })
     } finally {
       unregisterPersonalData('probe.notes')
+      await applyRowSecurity(test.owner, registeredCoreTables())
     }
   })
 

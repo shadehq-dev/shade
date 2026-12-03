@@ -257,9 +257,20 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   only with `unguarded: [{ table, why }]`, which only the search index does (its policy made search more than four times
   slower; the search service checks owner and tenant itself), held by `UNGUARDED_TABLES` in
   `scripts/architecture/map.ts`, a list that only shrinks. The kernel opens a plugin's tables to `plugins` (select and
-  delete: the uninstall's backup, the export, the clean-up), its collection tables to `content`, and an account scope or
-  profile table to `accounts` (`plugins/row-tables.ts`).
-- `upgrades/row-security.ts`: `applyRowSecurity(owner, tables)` runs as the owner in one transaction after core's and
+  delete: the uninstall's backup, the export, the clean-up), its collection tables to `content`, an account scope or
+  profile table, or one whose rows go with an organisation (counted before one is deleted), to `accounts`, and the
+  tables its `keptVersions` names to `content` for select; `contacts` goes to each plugin whose tables refer to it, for
+  select (`plugins/row-tables.ts`).
+- Narrow views (`upgrades/narrow-views.ts`): the SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read
+  `accounts_for_plugins` (`id`, `email`) and `organisation_members_for_plugins` (`organisation_id`, `account_id`)
+  instead of the tables. The row-security step makes them anew as the owner, who owns the tables and so sees their rows
+  past the policies, with `security_barrier`, filtered on the statement's owner being a plugin whose tables refer to
+  accounts or organisations (`pluginViewReaders`); every other owner gets no rows, and every privilege but select is
+  taken back so only the owner writes through them. Plugins get no policy on `accounts` or `organisation_members`. A
+  column grant can't do this: every owner runs as the one running role. The doctor's `row-security` check reports a
+  missing view, one without its barrier, one showing another column or one another role may write
+  (`narrowViewProblems`).
+- `upgrades/row-security.ts`: `applyRowSecurity(owner, tables, viewReaders)` runs as the owner in one transaction after core's and
   plugins' migrations (the admin's start with `MIGRATE_ON_START`, the console's `migrate`, installing or updating a
   plugin): it switches row-level security on for every table of the schema, drops SHADE's policies and writes them again
   from the declarations, so it is idempotent and never in the migration history. A table no declaration names keeps

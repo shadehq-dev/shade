@@ -14,6 +14,7 @@ import { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 import { bindPrincipal, forPlugin } from '../kernel/context.ts'
 import type { Database } from '../kernel/db/index.ts'
 import { createTestDatabase, ownerOfTestDatabase } from '../kernel/db/testing.ts'
+import { MAIN_TENANT, scopedDb } from '../kernel/data/scoped.ts'
 import { resetPermissions } from '../kernel/permissions.ts'
 // The modules and their permissions, as at start: `resetPermissions` keeps them.
 import '../exports/register-modules.ts'
@@ -253,11 +254,12 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
     await syncPluginRoles(test, plugins)
     await loadCustomRoles(test)
     setPluginSwitch(names, names)
-    await test.db.insert(settingsTable).values({
+    // Seeded by the database's owner, as core's own tests seed: the rows belong to the settings and plugins modules.
+    await test.owner.insert(settingsTable).values({
       id: 1,
       values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, ...options.site } as never
     })
-    for (const name of names) await test.db.insert(pluginsTable).values({ name, enabled: true, settings: options.settings?.[name] ?? {} })
+    for (const name of names) await test.owner.insert(pluginsTable).values({ name, enabled: true, settings: options.settings?.[name] ?? {} })
   } catch (error) {
     await test.drop()
     throw error
@@ -317,7 +319,8 @@ export async function fakeProgramHost(db: Database, answers: Readonly<Record<str
       limits: { cpus: 1, memoryMb: 128, diskMb: 64 },
       ports: [8080]
     })
-    await db.insert(programsTable).values({ name, description: declaration.description, declaration, imageDigest: `sha256:${'0'.repeat(64)}`, status: 'approved', approvedAt: new Date() })
+    // As the programs module approves one: the row is its own under row-level security.
+    await scopedDb(db, { owner: 'programs', tenant: MAIN_TENANT }).insert(programsTable).values({ name, description: declaration.description, declaration, imageDigest: `sha256:${'0'.repeat(64)}`, status: 'approved', approvedAt: new Date() })
       .onConflictDoUpdate({ target: programsTable.name, set: { declaration, status: 'approved' } })
     await memory.programHost.register(declaration, true)
     await memory.programHost.start(name, 'shd_a-stand-in-token-for-tests')

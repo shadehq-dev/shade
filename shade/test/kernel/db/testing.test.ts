@@ -2,12 +2,15 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { templateName, templatePrefix } from '../../../kernel/db/testing.ts'
+import { registerCoreTables } from '../../../kernel/upgrades/row-security.ts'
 
 const migrations = fileURLToPath(new URL('../../../kernel/db/migrations', import.meta.url))
 
 describe('the migrated template\'s name (kernel/db/testing.ts)', () => {
+  // The name hashes core's row-level declarations too; which they are doesn't matter here, only that they're registered.
+  beforeAll(() => registerCoreTables([]))
   const copies: string[] = []
   afterEach(() => copies.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true })))
   /** A copy of the migrations to change. */

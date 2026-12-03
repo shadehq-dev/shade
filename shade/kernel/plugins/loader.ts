@@ -29,7 +29,7 @@ import { WEBHOOK_SCHEMES } from '../protection/webhooks.ts'
 import { readLocales, setPluginMessages, type MessageCatalogue } from '../messages.ts'
 import { pendingMigrations, pluginMigrationsTable, type MigrationSources } from '../upgrades/migrations.ts'
 import { applyRowSecurity, registeredCoreTables } from '../upgrades/row-security.ts'
-import { pluginRowTables } from './row-tables.ts'
+import { pluginRowTables, pluginViewReaders } from './row-tables.ts'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -784,7 +784,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     if (Object.keys(migrated).length) await options.backup?.before({ core: [], plugins: migrated })
     for (const { name, folder } of sources) await runMigrations(owner, folder, { migrationsTable: pluginMigrationsTable(name) })
     // Every table under row-level security, core's and these plugins' policies written anew (decision 0019 point 8.2).
-    await applyRowSecurity(owner, [...registeredCoreTables(), ...plugins.flatMap(pluginRowTables)])
+    await applyRowSecurity(owner, [...registeredCoreTables(), ...plugins.flatMap(pluginRowTables)], plugins.flatMap(pluginViewReaders))
   }
 
   let registered: ReturnType<typeof registerCatalog>

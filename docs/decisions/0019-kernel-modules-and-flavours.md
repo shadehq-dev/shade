@@ -122,7 +122,13 @@ production, so no migration is needed. It changes the shape only: the stack, the
         on it only when the scoped handle runs it as that owner in the one tenant. Another owner reaches it only where
         the table's part declares it (`policies`: the table, the owner, the verbs and why), and the kernel opens a
         plugin's tables to the plugin manager (read and delete: the uninstall's backup, the export, the clean-up), its
-        collection tables to content, and an account scope or profile table to accounts. The owner writes the policies
+        collection tables to content, an account scope or profile table, or one whose rows go with an organisation, to
+        accounts, and the tables a plugin's `keptVersions` names to content, for select. `contacts` is opened for
+        select to each plugin whose tables refer to it. A plugin reads accounts only through two narrow views the
+        owner makes in the same step, `accounts_for_plugins` (`id`, `email`) and `organisation_members_for_plugins`
+        (`organisation_id`, `account_id`), with `security_barrier`: they show rows to a plugin whose tables refer to
+        accounts or organisations, none to any other owner, and no role but the owner writes through them; a column
+        grant could not do it, since every owner runs as the one running role. The owner writes the policies
         after core's and plugins' migrations, anew from the declarations each time, never into the migration history.
         Deny by default: a table nobody declares gets row-level security and no policy, a statement run without the
         handle sees and writes nothing, and every container refuses to start while a guarded table has row-level
@@ -240,6 +246,7 @@ production, so no migration is needed. It changes the shape only: the stack, the
 |---|---|---|
 | A module reads or writes another module's data, or any data, with the raw client | Modules never get the client; the architecture test refuses the import; row-level security on every table | The import and `.$client`: `test/scripts/architecture/architecture.test.ts` ("the scoped database handle rule"); `shade/test/kernel/upgrades/row-security.test.ts`: "lets an unscoped statement and another tenant see and write nothing, and the running role not write the migration history" |
 | A bug in one module's policy opens another module's rows | Postgres row-level security underneath, by module and tenant, opened only by a declaration | `shade/test/kernel/upgrades/row-security.test.ts`: "gives every table of core the policies its declarations say, as the committed snapshot does", "opens a table to another owner only for the verbs declared, and shuts it again when the declaration goes"; the declarations: `architecture.test.ts`, "finds row-level policies on a table the part does not own and an unguarded table nobody listed" |
+| A plugin reads an account's password, sessions or other columns | Plugins get no policy on `accounts` or `organisation_members`; two narrow views show only the ids and the address, only to plugins whose tables refer to accounts or organisations, and only their owner writes through them; `doctor` checks their columns, barrier and writers | `shade/test/kernel/upgrades/row-security.test.ts`: "shows the narrow views of accounts to a plugin whose tables refer to them, and nothing else to anyone"; `apps/api/test/console/doctor.database.test.ts` |
 | A table is left without row-level security | Every container's start refuses it and `doctor` names it | `row-security.test.ts`: "leaves no table of the schema without row-level security"; `apps/api/test/console/doctor.database.test.ts` |
 | A forged or altered catalogue, flavour or package | The index and every flavour are signed by the release key, every package by its signer and matched to the index's hash; one that fails is refused | To be built (today's package signatures: `shade/test/kernel/plugins/trust.test.ts`) |
 | An older, vulnerable official version is offered again | The revocation list names its hash, and a list only adds; install refuses a version outside the flavour's range | To be built |

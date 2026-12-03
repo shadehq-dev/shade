@@ -19,7 +19,7 @@
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, runningRoleProblems, type Database } from '@shadestack/core/db'
-import { createVault, openSealed, parseBackupKey, readKeptSecretsCopy, rowSecurityProblems, sampleSealedValues as sampleCoreSealedValues } from '@shadestack/core/services'
+import { createVault, narrowViewProblems, openSealed, parseBackupKey, readKeptSecretsCopy, rowSecurityProblems, sampleSealedValues as sampleCoreSealedValues } from '@shadestack/core/services'
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
 import { readAppSecret, readAppSecretPrevious, readBackupKey, readConfig, readRedisUrl, readReleasePaths } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
@@ -80,6 +80,8 @@ export interface DatabaseState {
   roleProblems: string[]
   /** The tables without row-level security (`rowSecurityProblems`): empty when every one has it. */
   noRowSecurity: string[]
+  /** What is wrong with the narrow views of accounts and organisation members (`narrowViewProblems`): empty when nothing. */
+  narrowViews: string[]
   pendingCore: string[]
   lastUpgrade: { shadeTo: string, ranAt: Date, ranBy: string } | null
   keptCopy?: { known: boolean, confirmed: boolean, confirmedAt: string | null }
@@ -290,7 +292,11 @@ export function databaseRoleCheck(state: DatabaseState | Error): DoctorCheck {
 export function rowSecurityCheck(state: DatabaseState | Error): DoctorCheck {
   if (state instanceof Error) return check('row-security', 'warning', 'Not read: the database could not be read (see the migrations check).')
   const missing = state.noRowSecurity
-  if (!missing.length) return check('row-security', 'ok', 'Every table has row-level security on.')
+  if (!missing.length && !state.narrowViews.length) return check('row-security', 'ok', 'Every table has row-level security on.')
+  if (!missing.length) {
+    return check('row-security', 'failed', `The narrow views plugins read accounts through are not as made: ${state.narrowViews.join('; ')}. `
+      + 'Run node console/migrate.mjs in the admin container, or start it with MIGRATE_ON_START: the owner makes them again after the migrations.')
+  }
   const shown = missing.slice(0, 5).join(', ') + (missing.length > 5 ? `, and ${missing.length - 5} more` : '')
   return check('row-security', 'failed', `Row-level security is off on ${missing.length === 1 ? 'a table' : `${missing.length} tables`} (${shown}): the API refuses to start. `
     + 'Run node console/migrate.mjs in the admin container, or start it with MIGRATE_ON_START: the owner switches it on after the migrations.')
@@ -371,8 +377,8 @@ async function databaseChecks(read: (() => Promise<DatabaseState>) | null): Prom
  */
 export async function readDatabaseState(db: Database, migrationsDir: string, fingerprint: string | null = null): Promise<DatabaseState> {
   try {
-    const [roleProblems, noRowSecurity, { core }, [last], keptCopy] = await Promise.all([runningRoleProblems(db), rowSecurityProblems(db), pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 }), readKeptSecretsCopy({ db }, fingerprint)])
-    return { roleProblems, noRowSecurity, pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null, keptCopy }
+    const [roleProblems, noRowSecurity, narrowViews, { core }, [last], keptCopy] = await Promise.all([runningRoleProblems(db), rowSecurityProblems(db), narrowViewProblems(db), pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 }), readKeptSecretsCopy({ db }, fingerprint)])
+    return { roleProblems, noRowSecurity, narrowViews, pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null, keptCopy }
   } catch (error) {
     // The driver's reason, not drizzle's query text.
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error

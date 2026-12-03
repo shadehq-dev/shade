@@ -16,12 +16,13 @@ describe('the doctor\'s database state, on the database', () => {
   afterEach(() => test.drop())
 
   it('finds nothing pending on a migrated database, and the newest upgrade row', async () => {
-    expect(await readDatabaseState(test.db, CORE_MIGRATIONS)).toEqual({ roleProblems: [], noRowSecurity: [], pendingCore: [], lastUpgrade: null, keptCopy: { known: false, confirmed: false, confirmedAt: null } })
+    expect(await readDatabaseState(test.db, CORE_MIGRATIONS)).toEqual({ roleProblems: [], noRowSecurity: [], narrowViews: [], pendingCore: [], lastUpgrade: null, keptCopy: { known: false, confirmed: false, confirmedAt: null } })
     await test.owner.execute(sql`insert into upgrade_history (shade_from, shade_to, ran_by, ran_at) values
       (null, '0.0.9', 'admin@web-1', '2026-11-01T08:00:00Z'), ('0.0.9', '0.1.0', 'admin@web-2', '2026-11-20T09:30:00Z')`)
     expect(await readDatabaseState(test.db, CORE_MIGRATIONS)).toEqual({
       roleProblems: [],
       noRowSecurity: [],
+      narrowViews: [],
       pendingCore: [],
       lastUpgrade: { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-2' },
       keptCopy: { known: false, confirmed: false, confirmedAt: null }
@@ -58,6 +59,20 @@ describe('the doctor\'s database state, on the database', () => {
     const state = await readDatabaseState(test.db, CORE_MIGRATIONS)
     expect(state.noRowSecurity).toEqual(['module_switches'])
     expect(rowSecurityCheck(state)).toMatchObject({ name: 'row-security', status: 'failed', message: expect.stringContaining('Row-level security is off on a table (module_switches)') })
+  })
+
+  it('fails the row-security check for a narrow view of accounts that shows more, lost its barrier or can be written', async () => {
+    expect((await readDatabaseState(test.db, CORE_MIGRATIONS)).narrowViews).toEqual([])
+    await test.owner.execute(sql.raw(`drop view accounts_for_plugins; create view accounts_for_plugins as select id, email, name from accounts; grant update on accounts_for_plugins to shade_app`))
+    const state = await readDatabaseState(test.db, CORE_MIGRATIONS)
+    expect(state.narrowViews).toEqual([
+      'accounts_for_plugins has no security_barrier',
+      'accounts_for_plugins shows id, email, name instead of id, email',
+      'accounts_for_plugins can be written by shade_app'
+    ])
+    expect(rowSecurityCheck(state)).toMatchObject({ name: 'row-security', status: 'failed', message: expect.stringContaining('accounts_for_plugins has no security_barrier') })
+    await test.owner.execute(sql`drop view organisation_members_for_plugins`)
+    expect((await readDatabaseState(test.db, CORE_MIGRATIONS)).narrowViews).toContain('organisation_members_for_plugins is missing')
   })
 
   it('says why when the upgrade history cannot be read, without the query drizzle sent', async () => {

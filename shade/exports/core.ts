@@ -552,6 +552,7 @@ export { rebuildSearchIndex, searchEntries, searchPublished, searchRebuildStatus
 // Background data migrations (decision 0004 point 6.1): the worker queues them at start; Settings shows and steers them.
 export { dataMigrationRecords, queueDataMigrations } from '../kernel/upgrades/data-migration-runner.ts'
 export { applyRowSecurity, assertRowSecurity, registeredCoreTables, rowSecurityProblems } from '../kernel/upgrades/row-security.ts'
+export { narrowViewProblems } from '../kernel/upgrades/narrow-views.ts'
 export { guardedTableNames } from '../kernel/plugins/loader.ts'
 export { listDataMigrations, pauseDataMigration, resumeDataMigration, retryDataMigration } from '../features/data-migrations/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, queueBacklog, queueNames, relayOutbox, settleJob } from '../kernel/queue/queue.ts'
