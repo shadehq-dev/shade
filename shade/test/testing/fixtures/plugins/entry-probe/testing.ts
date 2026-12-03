@@ -23,10 +23,10 @@ const pluginsDir = fileURLToPath(new URL('..', import.meta.url))
 
 /**
  * Registers the built-in collections and the fixture's (`collections` replaces a fixture collection by its slug, so a
- * test can change one's options), loads the fixture with its migrations on `db` (and the other `plugins`, from the
+ * test can change one's options), loads the fixture with its migrations, run as `owner` (and the other `plugins`, from the
  * fixtures folder), and switches them on. `extend` adds manifest parts to the fixture (its save or publish checks).
  */
-export async function loadEntryProbe(db: TestDatabase['db'], options: { collections?: readonly CollectionConfig[], plugins?: readonly ShadePlugin[], extend?: Partial<ShadePlugin> } = {}): Promise<Awaited<ReturnType<typeof loadPlugins>>> {
+export async function loadEntryProbe({ db, owner }: Pick<TestDatabase, 'db' | 'owner'>, options: { collections?: readonly CollectionConfig[], plugins?: readonly ShadePlugin[], extend?: Partial<ShadePlugin> } = {}): Promise<Awaited<ReturnType<typeof loadPlugins>>> {
   const replaced = new Map((options.collections ?? []).map(collection => [collection.slug, collection]))
   const collections = [...builtinCollections, ...probeCollections.map(collection => replaced.get(collection.slug) ?? collection)]
   clearCollections()
@@ -34,7 +34,7 @@ export async function loadEntryProbe(db: TestDatabase['db'], options: { collecti
   registerCollections(collections)
   registerCollectionActions(collections)
   const all = [{ ...entryProbe, ...options.extend }, ...(options.plugins ?? [])] as ShadePlugin[]
-  const loaded = await loadPlugins(all, { db, migrate: true, pluginsDir })
+  const loaded = await loadPlugins(all, { db, owner, migrate: true, pluginsDir })
   setPluginSwitch(loaded.plugins.map(plugin => plugin.name), loaded.plugins.map(plugin => plugin.name))
   return loaded
 }

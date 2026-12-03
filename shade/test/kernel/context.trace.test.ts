@@ -18,7 +18,7 @@ describe('spans on a context', () => {
   let recording: ReturnType<typeof recordSpans> | undefined
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.execute(sql`create table notes (text text not null)`)
+    await test.owner.execute(sql`create table notes (text text not null)`)
   })
   afterEach(async () => {
     recording?.restore()

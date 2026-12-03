@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createVault } from '@shadestack/core/services'
 import { BACKUP_TARGET_NAMES, type BackupTargetName, type BackupTargetOrigin, type BackupTargetSource } from '../../src/backup-target.ts'
-import { backupKeyCheck, backupTargetCheck, envCheck, keptCopyCheck, lastUpgradeCheck, migrationsCheck, outsideRouteCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
+import { backupKeyCheck, backupTargetCheck, databaseRoleCheck, envCheck, keptCopyCheck, lastUpgradeCheck, migrationsCheck, outsideRouteCheck, redisCheck, runDoctor, sealedValuesCheck, secretsCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
 
 /* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0007 point 13). */
 
@@ -9,7 +9,7 @@ const SECRET = 'the current app secret of at least 32 characters'
 const OLD = 'the previous app secret of at least 32 characters'
 const BACKUP_KEY = Buffer.alloc(32, 7).toString('base64')
 const ENV = {
-  DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade',
+  DATABASE_URL: 'postgres://shade_app:shade_app@localhost:5432/shade',
   REDIS_URL: 'redis://:shade@localhost:6379',
   APP_SECRET: SECRET
 }
@@ -34,7 +34,7 @@ describe('the secrets check (decision 0004 point 17)', () => {
   })
 
   it('warns until the owner confirmed a kept copy of APP_SECRET and the backup key, as they are now', () => {
-    const upgrade = { pendingCore: [], lastUpgrade: null }
+    const upgrade = { roleProblems: [], pendingCore: [], lastUpgrade: null }
     expect(keptCopyCheck({ ...upgrade, keptCopy: { known: true, confirmed: false, confirmedAt: null } })).toMatchObject({ name: 'kept-copy', status: 'warning', message: expect.stringMatching(/^Not confirmed: .*POST \/api\/backups\/kept-copy/) })
     expect(keptCopyCheck(upgrade)).toMatchObject({ status: 'warning' })
     expect(keptCopyCheck({ ...upgrade, keptCopy: { known: true, confirmed: true, confirmedAt: '2026-11-21T10:00:00.000Z' } })).toMatchObject({ status: 'ok' })
@@ -225,21 +225,30 @@ describe('the migrations and last-upgrade checks', () => {
   const upgraded = { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-1' }
 
   it('passes when core\'s migrations are applied, and tells the last upgrade', () => {
-    const state = { pendingCore: [], lastUpgrade: upgraded }
+    const state = { roleProblems: [], pendingCore: [], lastUpgrade: upgraded }
     expect(migrationsCheck(state)).toEqual({ name: 'migrations', status: 'ok', message: 'Core\'s migrations are applied.' })
     expect(lastUpgradeCheck(state)).toEqual({ name: 'last-upgrade', status: 'ok', message: 'SHADE 0.1.0, recorded 2026-11-20T09:30:00.000Z by admin@web-1.' })
   })
 
   it('fails with the pending migrations and how to apply them', () => {
-    const check = migrationsCheck({ pendingCore: ['0003_orders', '0004_refunds'], lastUpgrade: upgraded })
+    const check = migrationsCheck({ roleProblems: [], pendingCore: ['0003_orders', '0004_refunds'], lastUpgrade: upgraded })
     expect(check.status).toBe('failed')
     expect(check.message).toMatch(/^2 of core's migrations are pending \(0003_orders, 0004_refunds\)\. /)
     expect(check.message).toContain('node console/migrate.mjs')
-    expect(migrationsCheck({ pendingCore: ['0003_orders'], lastUpgrade: null }).message).toMatch(/^1 of core's migrations is pending/)
+    expect(migrationsCheck({ roleProblems: [], pendingCore: ['0003_orders'], lastUpgrade: null }).message).toMatch(/^1 of core's migrations is pending/)
+  })
+
+  it('fails for a running role row-level security would not apply to, with the fix', () => {
+    expect(databaseRoleCheck({ roleProblems: [], pendingCore: [], lastUpgrade: null }).status).toBe('ok')
+    const check = databaseRoleCheck({ roleProblems: ['"shade" is a superuser'], pendingCore: [], lastUpgrade: null })
+    expect(check.status).toBe('failed')
+    expect(check.message).toContain('"shade" is a superuser')
+    expect(check.message).toContain('DATABASE_OWNER_URL')
+    expect(databaseRoleCheck(new Error('connect ECONNREFUSED 127.0.0.1:5432')).status).toBe('warning')
   })
 
   it('says when no upgrade is recorded yet, and why neither was read', () => {
-    expect(lastUpgradeCheck({ pendingCore: [], lastUpgrade: null })).toMatchObject({ status: 'ok', message: expect.stringMatching(/^No upgrade recorded yet/) })
+    expect(lastUpgradeCheck({ roleProblems: [], pendingCore: [], lastUpgrade: null })).toMatchObject({ status: 'ok', message: expect.stringMatching(/^No upgrade recorded yet/) })
     const unread = new Error('connect ECONNREFUSED 127.0.0.1:5432')
     expect(migrationsCheck(unread)).toEqual({ name: 'migrations', status: 'failed', message: 'connect ECONNREFUSED 127.0.0.1:5432' })
     expect(lastUpgradeCheck(unread)).toMatchObject({ status: 'warning' })
@@ -298,10 +307,10 @@ describe('the doctor command', () => {
   function deps(overrides: Partial<DoctorDeps> = {}) {
     const out: string[] = []
     const real: DoctorDeps = {
-      env: { ...ENV, SHADE_BACKUP_URL: 's3://bucket', SHADE_BACKUP_KEY: BACKUP_KEY, SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'key' },
+      env: { ...ENV, DATABASE_BACKUP_URL: 'postgres://shade_backup:shade_backup@localhost:5432/shade', SHADE_BACKUP_URL: 's3://bucket', SHADE_BACKUP_KEY: BACKUP_KEY, SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'key' },
       pingRedis: async () => {},
       sampleSealed: async () => sealWith(SECRET, 2),
-      databaseState: async () => ({ pendingCore: [], lastUpgrade: { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-1' }, keptCopy: { known: true, confirmed: true, confirmedAt: '2026-11-21T10:00:00.000Z' } }),
+      databaseState: async () => ({ roleProblems: [], pendingCore: [], lastUpgrade: { shadeTo: '0.1.0', ranAt: new Date('2026-11-20T09:30:00Z'), ranBy: 'admin@web-1' }, keptCopy: { known: true, confirmed: true, confirmedAt: '2026-11-21T10:00:00.000Z' } }),
       out: line => void out.push(line),
       ...overrides
     }
@@ -314,11 +323,12 @@ describe('the doctor command', () => {
     expect(run.out).toEqual([
       'ok       env: The environment is valid: the API starts with it.',
       'ok       secrets: SHADE_SECRETS_DIR is not set: every secret comes from the environment, and none is generated.',
-      'ok       url-passwords: The passwords in DATABASE_URL, REDIS_URL are URL-safe.',
+      'ok       url-passwords: The passwords in DATABASE_URL, DATABASE_BACKUP_URL, REDIS_URL are URL-safe.',
       'ok       redis: Redis answered.',
       'ok       sealed-values: APP_SECRET opened 2 of 2 sealed values tried.',
       'ok       backup-key: SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.',
       'ok       backup-target: Backups go to s3://bucket; set in the environment: SHADE_BACKUP_URL, SHADE_BACKUP_S3_ACCESS_KEY_ID, SHADE_BACKUP_S3_SECRET_ACCESS_KEY.',
+      'ok       database-role: DATABASE_URL\'s role owns no table, schema or database, is no superuser, has no BYPASSRLS and is a member of no role that has one of these.',
       'ok       migrations: Core\'s migrations are applied.',
       'ok       last-upgrade: SHADE 0.1.0, recorded 2026-11-20T09:30:00.000Z by admin@web-1.',
       'ok       kept-copy: The owner confirmed on 2026-11-21T10:00:00.000Z that a copy of APP_SECRET and SHADE_BACKUP_KEY is kept apart from this server.',
@@ -343,7 +353,7 @@ describe('the doctor command', () => {
     expect(await runDoctor([], failed.real)).toBe(1)
     expect(failed.out).toContain('failed   redis: no answer within 3 s')
     expect(failed.out.at(-1)).toBe('1 check failed.')
-    const pending = deps({ databaseState: async () => ({ pendingCore: ['0042_new'], lastUpgrade: null }) })
+    const pending = deps({ databaseState: async () => ({ roleProblems: [], pendingCore: ['0042_new'], lastUpgrade: null }) })
     expect(await runDoctor([], pending.real)).toBe(1)
     expect(pending.out.find(line => line.includes(' migrations: '))).toMatch(/^failed {3}migrations: 1 of core's migrations is pending \(0042_new\)/)
   })
@@ -354,7 +364,7 @@ describe('the doctor command', () => {
     expect(run.out).toHaveLength(1)
     const report = JSON.parse(run.out[0]!)
     expect(report.ok).toBe(true)
-    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'backup-target ok', 'migrations ok', 'last-upgrade ok', 'kept-copy ok', 'account-route ok'])
+    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'secrets ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning', 'backup-target ok', 'database-role ok', 'migrations ok', 'last-upgrade ok', 'kept-copy ok', 'account-route ok'])
     expect(Object.keys(report.checks[0])).toEqual(['name', 'status', 'message'])
   })
 

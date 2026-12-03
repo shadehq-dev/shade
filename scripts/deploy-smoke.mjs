@@ -109,7 +109,7 @@ function backgroundWork(password, service = 'admin') {
 function secretsGenerated(service) {
   const files = compose(['exec', '-T', service, 'sh', '-c', 'stat -c "%a %n" /app/secrets/*/*']).stdout.trim().split('\n').sort()
   // The app and backup folders; the database's superuser password stays in Postgres's own volume.
-  const expected = ['400 /app/secrets/app/APP_SECRET', '400 /app/secrets/app/SHADE_DB_PASSWORD', '440 /app/secrets/app/REDIS_PASSWORD', '400 /app/secrets/backup/REHEARSAL_POSTGRES_PASSWORD', '400 /app/secrets/backup/SHADE_BACKUP_KEY'].sort()
+  const expected = ['400 /app/secrets/app/APP_SECRET', '400 /app/secrets/app/SHADE_DB_PASSWORD', '440 /app/secrets/app/REDIS_PASSWORD', '400 /app/secrets/owner/SHADE_DB_OWNER_PASSWORD', '400 /app/secrets/backup-role/SHADE_DB_BACKUP_PASSWORD', '400 /app/secrets/backup/REHEARSAL_POSTGRES_PASSWORD', '400 /app/secrets/backup/SHADE_BACKUP_KEY'].sort()
   check(`${service}: the secrets generated on the first start, each readable by its owner only`, JSON.stringify(files) === JSON.stringify(expected), files.join(', '))
   const write = compose(['exec', '-T', service, 'sh', '-c', 'touch /app/secrets/app/smoke 2>&1; echo $?'])
   check(`${service}: the secrets volume is read-only`, write.stdout.trim().split('\n').at(-1) !== '0', write.stdout)
@@ -206,8 +206,8 @@ try {
   const open = compose(['exec', '-T', 'redis', 'sh', '-c', 'VALKEYCLI_AUTH= valkey-cli ping 2>&1']).stdout.trim()
   check('redis: asks for its password', /NOAUTH/.test(open), open)
   secretsGenerated('admin')
-  const publicSecrets = compose(['exec', '-T', 'public', 'sh', '-c', 'ls -A /app/secrets/backup /app/secrets/database']).stdout.trim().split('\n').filter(line => line && !line.endsWith(':'))
-  check('public: holds neither the backup key nor the database\'s superuser password', publicSecrets.length === 0, publicSecrets.join(', '))
+  const publicSecrets = compose(['exec', '-T', 'public', 'sh', '-c', 'ls -A /app/secrets/owner /app/secrets/backup /app/secrets/backup-role /app/secrets/database']).stdout.trim().split('\n').filter(line => line && !line.endsWith(':'))
+  check('public: holds neither the backup key, the database owner\'s and backup role\'s passwords nor the superuser\'s', publicSecrets.length === 0, publicSecrets.join(', '))
 
   const health = inside('public', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
   check('public: answers its health check as the public role', health.status === 200 && health.body.role === 'public', JSON.stringify(health))

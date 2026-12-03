@@ -9,9 +9,12 @@
  *
  * Install writes, each readable only by the container that needs it:
  * - `.env`: the server's settings for Docker Compose (the image, the domains, the profile). No secret is in it.
- * - `shade.env`: SHADE's env file (env-file.ts's `envFileText`), with a new APP_SECRET and the database's and Redis's passwords,
- *   for SHADE's user (uid 1000), mode 600.
- * - `postgres-password`, `shade-db-password` (and `rehearsal-password`): for Postgres's user (uid 70), mode 600.
+ * - `shade.env`: SHADE's env file (env-file.ts's `envFileText`), with a new APP_SECRET and the passwords of the database
+ *   role SHADE runs as and of Redis, for SHADE's user (uid 1000), mode 600.
+ * - `shade-owner.env` and `shade-backup.env`: the database owner's address, mounted in the admin only, and the backup
+ *   role's, in the worker only (decision 0007 point 9), for SHADE's user, mode 600.
+ * - `postgres-password`, `shade-db-password`, `shade-db-owner-password`, `shade-db-backup-password` (and
+ *   `rehearsal-password`): for Postgres's user (uid 70), mode 600.
  * - `redis.conf`: Redis's settings and password, for Valkey's user (uid 999), mode 600.
  * - `compose.yml`: deploy/server/compose.yml (or compose.small.yml) from this image; `compose.override.yml`, empty, for
  *   the operator's own services (the site), never written again.
@@ -134,17 +137,28 @@ export function generatedFiles(settings: ServerSettings, deployDir: string): Ser
 /** The admin's stickiness policy with the secret the cookie is keyed with, read by Caddy alone (the Caddyfile imports the file). */
 const lbCookieFile = (): ServerFile => ({ path: 'caddy/lb-cookie', text: `lb_policy cookie ${ADMIN_COOKIE} ${password()}\n`, mode: 0o600, owner: 'caddy', secret: true })
 
-/** The secrets of a new server: SHADE's env file and the passwords, generated once. */
+/** An env file of one database role's address (SHADE_ENV_FILE lists it after shade.env), for SHADE's user. */
+const roleEnvFile = (path: string, note: string, line: string): ServerFile => ({
+  path,
+  text: `# ${note} (decision 0007 point 9; docs: Self-hosting, "The database's roles")\n${line}\n`,
+  mode: 0o600,
+  owner: 'shade',
+  secret: true
+})
+
+/** The secrets of a new server: SHADE's env files and the passwords, generated once. */
 export function secretFiles(settings: ServerSettings): ServerFile[] {
   const { domains, profile } = settings
   const db = password()
+  const owner = password()
+  const backup = password()
   const redis = password()
   const rehearsal = password()
   const files: ServerFile[] = [
     {
       path: 'shade.env',
       text: envFileText(`https://${domains.api}`, {
-        databaseUrl: `postgres://shade:${db}@postgres:5432/shade`,
+        databaseUrl: `postgres://shade_app:${db}@postgres:5432/shade`,
         redisUrl: `redis://:${redis}@redis:6379`,
         ...domains.admin ? { adminUrl: `https://${domains.admin}` } : {},
         ...domains.site ? { accountUrl: `https://${domains.site}` } : {},
@@ -155,7 +169,11 @@ export function secretFiles(settings: ServerSettings): ServerFile[] {
       secret: true
     },
     { path: 'postgres-password', text: password(), mode: 0o600, owner: 'postgres', secret: true },
+    roleEnvFile('shade-owner.env', 'The database\'s owner, for the migrations: the admin\'s only.', `DATABASE_OWNER_URL=postgres://shade:${owner}@postgres:5432/shade`),
+    roleEnvFile('shade-backup.env', 'The backup role, for the backups: the worker\'s only.', `DATABASE_BACKUP_URL=postgres://shade_backup:${backup}@postgres:5432/shade`),
     { path: 'shade-db-password', text: db, mode: 0o600, owner: 'postgres', secret: true },
+    { path: 'shade-db-owner-password', text: owner, mode: 0o600, owner: 'postgres', secret: true },
+    { path: 'shade-db-backup-password', text: backup, mode: 0o600, owner: 'postgres', secret: true },
     {
       path: 'redis.conf',
       text: [`requirepass ${redis}`, 'maxmemory 64mb', 'maxmemory-policy noeviction', 'appendonly no', 'save ""', ''].join('\n'),

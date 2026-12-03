@@ -5,4 +5,5 @@
  */
 export { createDb, type Database, type DbOrTx } from '../kernel/db/client.ts'
 export { runMigrations } from '../kernel/db/migrate.ts'
+export { assertRunningRole, DATABASE_ROLES, databaseRolesSql, defaultPrivilegesSql, runningRoleProblems } from '../kernel/db/roles.ts'
 export { markSecret, secretColumnsIn, type SecretColumn } from '../kernel/db/columns.ts'

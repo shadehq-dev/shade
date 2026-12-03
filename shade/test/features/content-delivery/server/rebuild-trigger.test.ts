@@ -129,7 +129,7 @@ describe('the rebuild trigger and the address index', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
   })
   afterAll(async () => {
     resetEntryProbe()

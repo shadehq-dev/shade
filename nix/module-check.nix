@@ -9,6 +9,8 @@ let
     apiUrl = "https://api.example.org";
     environmentFile = "/run/secrets/example.env";
     redis.passwordFile = "/run/secrets/example-redis";
+    database.ownerPasswordFile = "/run/secrets/example-db-owner";
+    database.backupPasswordFile = "/run/secrets/example-db-backup";
   } extra;
 
   evaluate = instances: (pkgs.nixos {
@@ -42,6 +44,8 @@ let
     "refuses a database address with a password in settings" = refusedFor "a secret" { example = instance { settings.SHADE_BACKUP_REHEARSAL_DATABASE_URL = "postgres://a:b@c/d"; }; };
     "refuses what the module sets" = refusedFor "set by the module" { example = instance { settings.DATABASE_URL = "postgres://x"; }; };
     "refuses a secret file in the Nix store" = typeRefuses { example = instance { environmentFile = "${builtins.storeDir}/x-example.env"; }; } "example" "environmentFile";
+    "refuses a database owner's password file in the Nix store" = typeRefuses { example = instance { database.ownerPasswordFile = "${builtins.storeDir}/x-owner"; }; } "example" "database";
+    "refuses the owner's address in settings" = refusedFor "set by the module" { example = instance { settings.DATABASE_OWNER_URL = "postgres://x"; }; };
     "refuses a Redis password file in the Nix store" = typeRefuses { example = instance { redis.passwordFile = "${builtins.storeDir}/x-redis"; }; } "example" "redis";
     "refuses a relative secret file" = typeRefuses { example = instance { environmentFile = "secret.env"; }; } "example" "environmentFile";
     "refuses all beside another role" = refusedFor "stands alone" { example = instance { roles = [ "all" "admin" ]; }; };

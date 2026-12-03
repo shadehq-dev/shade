@@ -21,7 +21,7 @@ describe('versions waiting to be published', () => {
   afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
   })
   afterEach(async () => {
     await test.drop()
@@ -37,13 +37,13 @@ describe('versions waiting to be published', () => {
     expect(await waiting()).toEqual([])
     const v2 = (await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, title: 'Summer 2' }, baseVersionId: v1 })).meta.latestVersionId!
     // The plugin waits for V2 (in capitals, as some column might keep it) and for V1 too: each once.
-    await loadEntryProbe(test.db, { extend: { keptVersions: (_db, collection, entryId) => sql`select lower(v) from (values (${v2.toUpperCase()}), (${v1})) as kept(v) where ${collection} = ${PAGES} and ${entryId ?? page.id} = ${page.id}` } })
+    await loadEntryProbe(test, { extend: { keptVersions: (_db, collection, entryId) => sql`select lower(v) from (values (${v2.toUpperCase()}), (${v1})) as kept(v) where ${collection} = ${PAGES} and ${entryId ?? page.id} = ${page.id}` } })
     expect(await waiting()).toEqual([v1, v2].sort())
     // Only this entry's: another collection, or another entry, holds none of them.
     expect(await versionsAwaitingPublish(test.db, POSTS, page.id)).toEqual([])
     expect(await versionsAwaitingPublish(test.db, PAGES, '00000000-0000-4000-8000-000000000000')).toEqual([])
     // Loaded again without it: none.
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     expect(await waiting()).toEqual([])
   })
 
@@ -57,7 +57,7 @@ describe('versions waiting to be published', () => {
       }
       return []
     }
-    await loadEntryProbe(test.db, { extend: { saveChecks: { [PAGES]: holding } } })
+    await loadEntryProbe(test, { extend: { saveChecks: { [PAGES]: holding } } })
     /** Whether a statement of another connection waits for a lock. */
     const waitingForLock = async () => {
       for (let tries = 0; tries < 100; tries++) {

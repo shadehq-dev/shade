@@ -39,7 +39,7 @@ describe('newsletter-probe: a plugin\'s mailing list through the public SDK', ()
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/newsletter-probe`])
-    await loadPlugins([probe!.plugin], { db: test.db, migrate: true, pluginsDir: fixtures })
+    await loadPlugins([probe!.plugin], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
     setPluginSwitch(['newsletter-probe'], ['newsletter-probe'])
     routes = probe!.plugin.server?.routes ?? []
     await updateEmailSettings(admin(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' }, smtpPassword: 'geheim123' })

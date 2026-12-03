@@ -81,7 +81,7 @@ export function accessSweep(file: string): void {
       writeFileSync(join(scratch, 'index.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
       writeFileSync(join(scratch, '200.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
       const plugins = await loadDevPlugins(['content-probe', 'account-probe', 'slot-probe'].map(name => `${fixtures}/${name}`))
-      loaded = await loadEntryProbe(test.db, { plugins: [...plugins.map(({ plugin }) => plugin), accessProbe] })
+      loaded = await loadEntryProbe(test, { plugins: [...plugins.map(({ plugin }) => plugin), accessProbe] })
       // The untrusted plugin joins as the runtime adds untrusted plugins, and is switched on with the others.
       setUntrustedPlugins([sandboxProbe])
       const names = [...loaded.plugins.map(plugin => plugin.name), sandboxProbe.name]

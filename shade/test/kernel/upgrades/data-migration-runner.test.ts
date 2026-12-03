@@ -31,7 +31,7 @@ describe('background data migrations (decision 0004 point 6.1)', () => {
   beforeEach(async () => {
     await test.db.delete(tables.queueOutbox)
     await test.db.delete(tables.dataMigrationsTable)
-    await createProbeRows(test.db, 25)
+    await createProbeRows(test.owner, 25)
   })
   afterEach(() => {
     for (const id of dataMigrationIds()) unregisterDataMigration(id)

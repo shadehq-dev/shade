@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes. The kernel's other parts are described where they are used (the features' READMEs) and in
 `kernel/db/migrations/README.md`; this page holds what decision 0003 point 19, decision 0010 (permissions), decision
-0007 points 2, 3, 6 and 13 and decision 0018 points 11 and 13 decide, as built, the numbers of the background work of
+0007 points 2, 3, 6, 9 (the database's roles) and 13 and decision 0018 points 11 and 13 decide, as built, the numbers of the background work of
 decision 0013 points 10, 12, 13 and 21, and the names SHADE's code and runtime use (decision 0001 point 27).
 
 ## Error messages by key (decision 0003 point 19)
@@ -153,10 +153,36 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   `shade/test/kernel/schedules/scheduler.test.ts`, `test/scripts/redis-imports.test.ts` and
   `test/scripts/deploy-template.test.ts`.
 
+## The database's roles (decision 0007 point 9)
+
+- `db/roles.ts`: `DATABASE_ROLES` (`shade` the owner, `shade_app` the running role, `shade_backup` the backup role),
+  `databaseRolesSql` (the roles, the database and the owner's default privileges, as the deployment templates' init
+  scripts, development's `docker-compose.yml` and the flake run them once as the server's superuser) and
+  `defaultPrivilegesSql` (every table, sequence and schema the owner makes later is the running role's to read and
+  write and the backup role's to read: a new migration's or a plugin's needs no grant of its own).
+- `runningRoleProblems` and `assertRunningRole`: the API's start (`apps/api/src/bootstrap/start.ts`) refuses a
+  `DATABASE_URL` role that is a superuser, bypasses row-level security, or owns a table, a schema or the database, and
+  one that is a member of such a role (`pg_has_role(..., 'MEMBER')`: it could act as it); the doctor's `database-role`
+  check reports the same.
+- Not yet: the running role may write drizzle's migration history (the default privileges cannot leave one schema
+  out). A REVOKE on the history tables after each migration run belongs with the step that makes row-level security's
+  policies, which runs as the owner.
+- Who holds which address: `DATABASE_URL` every container role; `DATABASE_OWNER_URL` the admin and `all` roles (core's
+  and plugins' migrations, the backup before them; `Runtime.ownerDb`) and the console's `migrate` and `restore`;
+  `DATABASE_BACKUP_URL` the worker and `all` (`pg_dump`, the backup's snapshot; `Runtime.backupDb`). The config empties
+  the other two on a role that may not hold them (`withoutDatabaseRolesOthersHold`, `apps/api/src/instance-secrets.ts`).
+  `OWNER_USERS` in `scripts/architecture/map.ts` lists the files that may use the owner's address; the architecture test
+  holds it, and the list only shrinks.
+- Tests run as `shade_app` too: `db/testing.ts` makes the roles once on the test server, sets the default privileges in
+  each template, and gives `TestDatabase.db` the running role and `TestDatabase.owner` the server's user, for the
+  migrations and DDL a test needs. Tests: `shade/test/kernel/db/roles.test.ts`, `test/scripts/deploy-template.test.ts`,
+  `apps/api/test/console/restore-drill.test.ts`.
+
 ## The console's doctor (decision 0007 point 13)
 
 - `node console/doctor.mjs [--json]` (`apps/api/src/console/doctor.ts`), run in each container whose environment is to
-  be checked. It reads only (selects, a ping). Five checks, each `ok`, `warning` or `failed` with its reason: `env` (the
+  be checked. It reads only (selects, a ping). Its checks, each `ok`, `warning` or `failed` with its reason, include
+  `database-role` (the running role, refused as the start refuses it: decision 0007 point 9), `env` (the
   API's own start check, `readConfig` in `config.ts`, which `loadConfig` also uses), `url-passwords` (the password in
   every `*_URL` the API reads is URL-safe or percent-encoded; it names the variable, never the value), `redis` (a ping
   within 3 seconds), `sealed-values` (up to 20 rows of each store sealed with the vault, opened with `APP_SECRET` and

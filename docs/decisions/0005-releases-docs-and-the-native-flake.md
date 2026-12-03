@@ -131,7 +131,9 @@ What the image assumes (read in the code on 15 November 2026) is in `README.md`,
    server (0004 point 15), each with its container roles as systemd services or one `all` service for the small profile
    (0004 point 3; `admin` alone migrates); its own system user, state folder, Postgres database and Redis server; its
    addresses and settings; secrets only from files read at start, never written into the Nix store, which every user of
-   the host can read, and the database reached over the local socket as the instance's own user, with no password; an
+   the host can read, and the database reached over the local socket as the instance's own user, with no password (the
+   owner and the backup role of [0007](0007-postgres-and-redis.md) point 9 with passwords from files, each only where it
+   is used); an
    optional proxy with the template's routing, without which the operator routes the ports themselves; systemd
    hardening on every service, no capabilities, only the state folder writable, memory limits from the small-server budget (0004 point 10), never `MemoryDenyWriteExecute`,
    which V8 cannot run under; readiness and graceful shutdown as in 0004 point 13.
@@ -220,7 +222,7 @@ and checking the native path needs Linux (WSL2 with Nix on Windows) while CI is 
 | History moved to the new repository carries a secret into the open (0016 point 12) | History is scanned before the move and before going public | `pnpm security:scan secrets` (gitleaks) run on the copy before its first push (24 November 2026), and again before going public |
 | A kit release breaks against an older or newer SHADE (0016 point 12) | The kit names a SHADE range and reads only `/api/v1/*` | Browser tests in the workspace, against the SHADE pinned there (0016 point 12.6): built for the site; the range's older releases are covered by `/api/v1/*` staying stable, not by a test |
 | An unpublished SHADE change is used by the kit before it is released (0016 point 12) | The kit depends on published `@shadestack/core` only; the workspace link is for development | To be built: the kit's CI installs from npm, not the workspace |
-| Secrets end up in the world-readable Nix store | Secrets only through `environmentFile` and `redis.passwordFile`, named by a path outside the store; `settings` refuses a secret's name | `nix/module-check.nix` (`checks.<system>.module`): "refuses APP_SECRET in settings", "refuses a secret file in the Nix store" and the other cases; the VM test: no secret in the units |
+| Secrets end up in the world-readable Nix store | Secrets only through `environmentFile`, `redis.passwordFile` and the database roles' password files, named by a path outside the store; `settings` refuses a secret's name | `nix/module-check.nix` (`checks.<system>.module`): "refuses APP_SECRET in settings", "refuses a secret file in the Nix store" and the other cases; the VM test: no secret in the units |
 | The patched `workerd` behaves unlike the image's | The same pinned version; the VM test runs an untrusted plugin | `nix/test.nix` (`checks.<system>.nixos`): "an untrusted plugin runs in the sandbox"; the package's install check starts it; `apps/api/test/sandbox/host.test.ts`: "starts workerd from the path it is given…" |
 | A service gets more rights than it needs | One system user per instance, systemd hardening, only the state folder writable | `nix/test.nix`: "each service runs as the instance's user, hardened, and no secret is in its unit" |
 | A stale dependency hash ships old packages | The fixed-output download is pinned by its hash, so a changed `pnpm-lock.yaml` fails the build until the hash is updated; the release script builds it where Nix is | `pnpm release:gates`, gate `nix` (`nix flake check`; advisory while experimental): `test/scripts/release-gates.test.ts`, "runs nix flake check where Nix is, and says it skipped it where Nix is not" |

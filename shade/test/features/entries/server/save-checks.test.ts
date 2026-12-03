@@ -49,7 +49,7 @@ describe('save checks', () => {
     test = await createTestDatabase()
     seen.length = 0
     published.length = 0
-    await loadEntryProbe(test.db, { extend: { saveChecks: { [PAGES]: check }, publishChecks: { [PAGES]: publishCheck } } })
+    await loadEntryProbe(test, { extend: { saveChecks: { [PAGES]: check }, publishChecks: { [PAGES]: publishCheck } } })
   })
   afterEach(async () => {
     await test.drop()

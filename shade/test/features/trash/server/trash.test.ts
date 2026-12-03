@@ -38,7 +38,7 @@ describe('the Trash screen and its period (decision 0008 point 14)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     root = await mkdtemp(path.join(tmpdir(), 'shade-trash-'))
     rebuilds = []
   })

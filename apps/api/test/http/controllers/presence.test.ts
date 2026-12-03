@@ -26,7 +26,7 @@ describe('who else has an entry open, over the API', () => {
   afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     setModuleSwitch([])
     redis = testRedis()
     const options = { env: { SHADE_API_URL: ADMIN }, plugins: 'none' as const, frontendOrigins: [], adminFrames: [], teamAuth: ADMIN }

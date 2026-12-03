@@ -32,7 +32,7 @@ describe('core\'s events to webhooks (decision 0014)', () => {
   beforeEach(async () => {
     received.length = 0
     test ??= await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.events]) await test.db.delete(table)
     setWebhookSeams({
       resolve: async () => ['8.8.8.8'],

@@ -54,7 +54,7 @@ describe('recording a refusal', () => {
   it('never throws when it cannot record: the refusal stands, and the reporter is told why', async () => {
     const { counters } = memoryCoordination()
     const reported: unknown[] = []
-    await test.db.execute(sql`drop table audit_log cascade`)
+    await test.owner.execute(sql`drop table audit_log cascade`)
     expect(await recordRefusal({ db: test.db, counters, report: error => reported.push(error) }, refusal('route:client-a'))).toBe(false)
     expect(reported).toHaveLength(1)
     // A window marker without the counters is a caller's mistake, reported the same way.

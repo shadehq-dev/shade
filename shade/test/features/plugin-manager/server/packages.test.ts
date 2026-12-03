@@ -420,7 +420,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     // A first install has no data of its own to wait for.
     expect(await inspectPluginPackage(ctx(), contracting)).toMatchObject({ name: 'ledger' })
     // Its schema migrations ran: from now on its marks count.
-    await test.db.execute(sql.raw('create table drizzle.__drizzle_migrations_ledger (id serial primary key, hash text not null, created_at bigint)'))
+    await test.owner.execute(sql.raw('create table drizzle.__drizzle_migrations_ledger (id serial primary key, hash text not null, created_at bigint)'))
     await test.db.execute(sql.raw(`insert into drizzle.__drizzle_migrations_ledger (hash, created_at) values ('a', 1700000000000)`))
     try {
       await installPluginPackage(ctx(), declaring({ name: 'ledger', version: '1.0.0' }), trusting())
@@ -432,7 +432,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     } finally {
       await test.db.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'ledger'))
       await test.db.delete(tables.dataMigrationsTable)
-      await test.db.execute(sql.raw('drop table if exists drizzle.__drizzle_migrations_ledger'))
+      await test.owner.execute(sql.raw('drop table if exists drizzle.__drizzle_migrations_ledger'))
     }
   })
 

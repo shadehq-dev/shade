@@ -19,7 +19,7 @@ describe('the data API', () => {
   afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     const runtime = testRuntime()
     // No plugins: the document adds the public and user routes of those that are on (plugin-account-routes.test.ts).
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })

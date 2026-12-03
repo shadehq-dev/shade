@@ -81,7 +81,7 @@ describe('account roles on plugins’ account routes (decision 0009)', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
-    loaded = await loadPlugins([probe!.plugin, reader, flat, forger], { db: test.db, migrate: true, pluginsDir: fixtures })
+    loaded = await loadPlugins([probe!.plugin, reader, flat, forger], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
     const rows = await test.db.execute<{ id: string, name: string }>(sql`insert into account_probe_places (name) values ('Zuid'), ('Noord') returning id, name`)
     places = { a: rows.find(row => row.name === 'Zuid')!.id, b: rows.find(row => row.name === 'Noord')!.id }
     await test.db.execute(sql`insert into account_probe_tasks (place_id, text) values (${places.a}, 'Zuid: sweep the floor'), (${places.b}, 'Noord: paint the gate')`)

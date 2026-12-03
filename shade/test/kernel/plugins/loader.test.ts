@@ -617,7 +617,7 @@ describe('loadPlugins', () => {
 
   it('refuses to migrate a plugin without generated migrations', async () => {
     const table = pgTable('no_migrations_items', { id: serial('id').primaryKey() })
-    await expect(loadPlugins([testPlugin('no-migrations', { db: { tables: { table }, migrationsFolder: 'migrations' } })], { db: unusedDb, migrate: true, pluginsDir }))
+    await expect(loadPlugins([testPlugin('no-migrations', { db: { tables: { table }, migrationsFolder: 'migrations' } })], { db: unusedDb, owner: unusedDb, migrate: true, pluginsDir }))
       .rejects.toThrow(/no migrations/)
   })
 
@@ -629,7 +629,7 @@ describe('loadPlugins', () => {
       await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, migrate: false, pluginsDir })
       expect(await exists()).toBeNull()
       resetPermissions()
-      await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, migrate: true, pluginsDir })
+      await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, owner: test.owner, migrate: true, pluginsDir })
       expect(await exists()).toBe('loader_test_items')
       const history = await test.db.execute<{ found: string | null }>(sql`select to_regclass('drizzle.__drizzle_migrations_loader_test') as found`)
       expect(history[0]?.found).toBe('drizzle.__drizzle_migrations_loader_test')
@@ -648,7 +648,7 @@ describe('loadPlugins', () => {
       const failing = { before: vi.fn(async () => {
         throw new Error('the backup failed')
       }) }
-      await expect(loadPlugins([plugin()], { db: test.db, migrate: true, pluginsDir, backup: failing })).rejects.toThrow('the backup failed')
+      await expect(loadPlugins([plugin()], { db: test.db, owner: test.owner, migrate: true, pluginsDir, backup: failing })).rejects.toThrow('the backup failed')
       expect(failing.before).toHaveBeenCalledWith({ core: [], plugins: { 'loader-test': [expect.stringMatching(/^0000_/)] } })
       expect(await exists()).toBeNull()
 
@@ -657,7 +657,7 @@ describe('loadPlugins', () => {
         // Asked before anything runs.
         expect(await exists()).toBeNull()
       }) }
-      const loaded = await loadPlugins([plugin()], { db: test.db, migrate: true, pluginsDir, backup })
+      const loaded = await loadPlugins([plugin()], { db: test.db, owner: test.owner, migrate: true, pluginsDir, backup })
       expect(backup.before).toHaveBeenCalledOnce()
       expect(loaded.migrated).toEqual({ 'loader-test': [expect.stringMatching(/^0000_/)] })
       expect(await exists()).toBe('loader_test_items')
@@ -665,7 +665,7 @@ describe('loadPlugins', () => {
       // Nothing pending: no backup asked, nothing migrated.
       resetPermissions()
       const idle = { before: vi.fn(async () => {}) }
-      expect((await loadPlugins([plugin()], { db: test.db, migrate: true, pluginsDir, backup: idle })).migrated).toEqual({})
+      expect((await loadPlugins([plugin()], { db: test.db, owner: test.owner, migrate: true, pluginsDir, backup: idle })).migrated).toEqual({})
       expect(idle.before).not.toHaveBeenCalled()
     } finally {
       await test.drop()
@@ -679,6 +679,7 @@ describe('loadPlugins', () => {
       const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
       await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], {
         db: test.db,
+        owner: test.owner,
         migrate: true,
         pluginsDir: fileURLToPath(new URL('../../../kernel/plugins/nowhere', import.meta.url)),
         pluginDirs: { 'loader-test': `${pluginsDir}/loader-test` }

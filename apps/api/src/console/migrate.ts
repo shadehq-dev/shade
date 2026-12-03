@@ -87,23 +87,30 @@ export async function recordCoreMigrations(db: Database, applied: string[], back
 async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
   const config = loadConfig()
+  // The migrations, and the backup before them, run as the database's owner (decision 0007 point 9); the rest as the running role.
+  if (!config.DATABASE_OWNER_URL) {
+    console.error('DATABASE_OWNER_URL is not set: the migrations run as the database\'s owner (run this in the admin container)')
+    return 1
+  }
   const db = createDb(config.DATABASE_URL, { max: 1 })
+  const owner = createDb(config.DATABASE_OWNER_URL, { max: 1 })
   try {
     await checkDatabase(db, config.DATABASE_URL)
-    const backup = upgradeBackupFor(config, db, consoleContext(db, 'migrate'))
+    await checkDatabase(owner, config.DATABASE_OWNER_URL)
+    const backup = upgradeBackupFor(config, owner, consoleContext(db, 'migrate'))
     return await runMigrate(argv, {
       pending: () => pendingMigrations(db, { core: config.MIGRATIONS_DIR }),
       backup: async (pending) => {
         await backup.before(pending)
         return backup.taken()
       },
-      migrate: () => runMigrations(db, config.MIGRATIONS_DIR),
+      migrate: () => runMigrations(owner, config.MIGRATIONS_DIR),
       record: (applied, backupId) => recordCoreMigrations(db, applied, backupId, `console@${hostname()}`),
       out: line => console.log(line),
       err: line => console.error(line)
     })
   } finally {
-    await db.$client.end()
+    await Promise.all([db.$client.end(), owner.$client.end()])
   }
 }
 

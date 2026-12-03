@@ -66,7 +66,7 @@ describe('a content export (decision 0007 point 11.12)', () => {
   afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db, { plugins: [shop] })
+    await loadEntryProbe(test, { plugins: [shop] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-content-export-'))
   })
   afterEach(async () => {

@@ -50,4 +50,27 @@ describe('the step of a request', () => {
     await cache.read(ctx, 'shop', async () => ++reads)
     expect(reads).toBe(2)
   })
+
+  it('closes the step when the handler throws', async () => {
+    const kept: ServiceContext[] = []
+    let reads = 0
+    const load = async () => ++reads
+    const server = new Hono<AppEnv>()
+      .use(async (c, next) => {
+        c.set('runtime', runtime)
+        await next()
+      })
+      .use(closeRequestSteps)
+      .get('/', async (c) => {
+        const ctx = requestContext(c, 'admin')
+        kept.push(ctx)
+        await cache.read(ctx, 'shop', load)
+        throw new Error('the handler failed')
+      })
+      .onError((_error, c) => c.text('failed', 500))
+    expect((await server.request('/')).status).toBe(500)
+    // The step was closed although the handler threw: the kept context reads every time.
+    expect(await cache.read(kept[0]!, 'shop', load)).toBe(2)
+    expect(await cache.read(kept[0]!, 'shop', load)).toBe(3)
+  })
 })

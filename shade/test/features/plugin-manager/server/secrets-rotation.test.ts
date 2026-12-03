@@ -51,7 +51,7 @@ describe('rotating APP_SECRET', () => {
 
   /** A plugin keeping sealed tokens in a table of its own, as the fleet plugin will. */
   async function pluginWithItsOwnTable(): Promise<AnyPlugin> {
-    await test.db.execute(sql`create table probe_tokens (id int primary key, token text not null)`)
+    await test.owner.execute(sql`create table probe_tokens (id int primary key, token text not null)`)
     await test.db.execute(sql`insert into probe_tokens values (1, ${old.seal('token-1')}), (2, ${old.seal('token-2')})`)
     return definePlugin({
       name: 'probe-fleet',

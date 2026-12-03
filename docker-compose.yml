@@ -1,5 +1,9 @@
 # Local development only: Postgres and Redis (decision 0007). SHADE and the site run on the host via `pnpm dev`.
-# - `postgres`: the development database (`pnpm dev` starts it), kept in a volume.
+# - `postgres`: the development database (`pnpm dev` starts it), kept in a volume, with SHADE's three roles as the
+#   deployment template makes them (decision 0007 point 9): `shade` owns the tables and migrates, `shade_app` runs SHADE
+#   (DATABASE_URL) and `shade_backup` backs up; each password is the role's name. The superuser is `postgres`, for the
+#   init script only. A volume made before the roles has `shade` as its superuser, which SHADE refuses to run as:
+#   remove it (`docker compose down postgres && docker volume rm shade_postgres-data`) and start again.
 # - `postgres-test`: the tests' server (scripts/test-database.mjs starts it): throwaway databases only, in memory.
 # - `redis`: the development Redis (`pnpm dev` starts it; REDIS_URL=redis://:shade@localhost:6379 in .env).
 # - `redis-test`: the tests' Redis (scripts/test-redis.mjs starts it): one database per test slot, nothing on disk.
@@ -14,13 +18,16 @@ services:
     # default of 64 locks per transaction runs out ("out of shared memory").
     command: postgres -c max_locks_per_transaction=256
     environment:
-      POSTGRES_USER: shade
-      POSTGRES_PASSWORD: shade
-      POSTGRES_DB: shade
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
     ports:
       - '5432:5432'
     volumes:
       - postgres-data:/var/lib/postgresql
+    configs:
+      - source: postgres-init
+        target: /docker-entrypoint-initdb.d/10-shade-roles.sh
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U shade -d shade']
       interval: 2s
@@ -74,6 +81,27 @@ services:
       interval: 2s
       timeout: 5s
       retries: 20
+
+# The development database's roles: the deployment template's init script (deploy/compose.yml), with development
+# passwords. test/scripts/deploy-template.test.ts holds the SQL to the template's.
+configs:
+  postgres-init:
+    content: |
+      #!/bin/sh
+      set -e
+      psql -v ON_ERROR_STOP=1 -v owner_password=shade -v app_password=shade_app -v backup_password=shade_backup --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
+      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'owner_password';
+      CREATE ROLE shade_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'app_password';
+      CREATE ROLE shade_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD :'backup_password';
+      ALTER ROLE shade_backup SET default_transaction_read_only = on;
+      CREATE DATABASE shade OWNER shade;
+      \connect shade
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT USAGE ON SCHEMAS TO shade_app, shade_backup;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO shade_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT USAGE, SELECT ON SEQUENCES TO shade_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT ON TABLES TO shade_backup;
+      ALTER DEFAULT PRIVILEGES FOR ROLE shade GRANT SELECT ON SEQUENCES TO shade_backup;
+      SQL
 
 volumes:
   postgres-data:
