@@ -97,7 +97,7 @@ describe('the modules\' fault boundary (decision 0003 point 20.6)', () => {
     expect(await healthOf('content')).toMatchObject({ healthy: false, problems: [{ kind: 'errors', count: 11 }], measured: { errors: 11 } })
   })
 
-  it('measures a round with three round trips (four statements), however many modules and parts there are', async () => {
+  it('measures a round with three round trips (six statements), however many modules and parts there are', async () => {
     const client = (test.db as unknown as { session: { client: { unsafe: (...args: unknown[]) => unknown } } }).session.client
     const unsafe = client.unsafe.bind(client)
     let queries = 0
@@ -110,9 +110,9 @@ describe('the modules\' fault boundary (decision 0003 point 20.6)', () => {
     } finally {
       client.unsafe = unsafe
     }
-    // The error log's query runs as the errors module, scoped on the pool: its settings go as a fourth statement in the
-    // same round trip.
-    expect(queries).toBe(4)
+    // Each query runs scoped on the pool, the switches and the failed jobs as the kernel and the error log's as the errors
+    // module: its settings go as a statement of its own in the same round trip.
+    expect(queries).toBe(6)
   })
 
   it('pauses a failing module through the ports: the errors part\'s count in, its alert out', async () => {
