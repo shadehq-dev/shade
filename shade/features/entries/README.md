@@ -510,7 +510,8 @@ Facts the guide used to give, kept here for developers.
   filters, search and sort through the public API work on those fields only), `ai: { read, write }` (MCP tools; off by
   default).
 - Collection permissions `collections.<slug>.<verb>` are registered at startup by `registerCollectionActions` in
-  `shared/permissions.ts`; editor gets all five verbs when a collection has no `access`; ai gets only
+  `shared/permissions.ts`, a plugin's collection's as that plugin's (`plugin`: refused while it is off, decision 0010
+  point 7); editor gets all five verbs when a collection has no `access`; ai gets only
   `access.ai`; the MCP tools also check the collection's `ai` option, and `validateCollections` refuses an `ai` option
   without the matching `access.ai` grants. Reading published entries over the public API checks
   `collections.<slug>.read` of the read token's owner.

@@ -73,13 +73,13 @@ function onWithRequirements(name: string, seen: ReadonlySet<string>, enabled: Re
 }
 
 /**
- * The plugin something belongs to, by its name: an action (`appointments.read`), a data source
- * (`appointments.booking`), a collection action (`collections.commerce-products.read`) or a collection slug
- * (`commerce-products`). Undefined for core.
+ * The plugin something belongs to, by its name: a data source (`appointments.booking`) or a collection slug
+ * (`commerce-products`). Undefined for core. An action's owner is recorded as it registers (`ownerOf`,
+ * `kernel/permissions.ts`), never guessed from its name.
  */
 export function pluginOf(id: string): string | undefined {
   if (owners.has(id)) return owners.get(id)
-  const owner = ownerOf(id)
+  const owner = ownerByName(id)
   // Data-source names come from requests: long ones are worked out each time, not remembered.
   if (id.length > MAX_OWNER_ID) return owner
   if (owners.size >= MAX_OWNERS) owners.clear()
@@ -87,9 +87,8 @@ export function pluginOf(id: string): string | undefined {
   return owner
 }
 
-function ownerOf(id: string): string | undefined {
-  const [first, second] = id.split('.')
-  if (first === 'collections' && second) return pluginOf(second)
+function ownerByName(id: string): string | undefined {
+  const [first] = id.split('.')
   if (first && known.includes(first)) return first
   // The longest name wins: `shop-extra-items` belongs to `shop-extra`, not to `shop`.
   return byLength.find(name => id.startsWith(`${name}-`))

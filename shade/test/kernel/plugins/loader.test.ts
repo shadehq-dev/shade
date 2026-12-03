@@ -5,7 +5,7 @@ import * as z from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isMcpForbidden, MCP_TOOLS } from '../../../features/ai/server/mcp/tools.ts'
 import { createTestDatabase } from '../../../kernel/db/testing.ts'
-import { can, listActions, listCoreActions, mayHold, pluginGrantsOf, resetPermissions, setPluginGrants } from '../../../kernel/permissions.ts'
+import { can, decide, listActions, listCoreActions, mayHold, ownerOf, pluginGrantsOf, resetPermissions, setPluginGrants } from '../../../kernel/permissions.ts'
 import { registerCollectionActions } from '../../../features/entries/shared/permissions.ts'
 import { privateAction, privateCollection } from '../../testing/fixtures/private-collection.ts'
 import { pluginActor } from '../../../kernel/actor.ts'
@@ -810,6 +810,15 @@ describe('one way to register (cleanup step 6)', () => {
     await loadPlugins([testPlugin('shelf', { collections: [collection], db: tables })], { db: unusedDb, migrate: false, pluginsDir })
     expect(getCollection('shelf-items')?.labels.plural).toBe('Items')
     expect(can({ role: 'admin' }, 'collections.shelf-items.read' as never)).toBe(true)
+    // The plugin owns its collections' actions: they are refused while it is off.
+    expect(ownerOf('collections.shelf-items.read')).toEqual({ kind: 'plugin', name: 'shelf' })
+    setPluginSwitch(['shelf'], [])
+    expect(decide({ role: 'admin' }, 'collections.shelf-items.read')).toEqual({ allowed: false, reason: 'switched-off' })
+    setPluginSwitch([], [])
+    // Loaded again without it: nothing of it is owned any more.
+    await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+    expect(ownerOf('collections.shelf-items.read')).toBeUndefined()
+    await loadPlugins([testPlugin('shelf', { collections: [collection], db: tables })], { db: unusedDb, migrate: false, pluginsDir })
 
     const broken = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'relation', name: 'owner', label: 'Owner', to: 'nowhere' }] } as never
     await expect(loadPlugins([testPlugin('shelf', { collections: [broken], db: tables })], { db: unusedDb, migrate: false, pluginsDir }))

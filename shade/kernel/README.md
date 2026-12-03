@@ -92,11 +92,16 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   and `team.sign-in.without-provider` (admins), the content's `content.preview.make` (a person signed in, never the AI
   or a token), the AI's `ai.changes.revert` and the media's `media.edit` (never the AI). Not registered actions: no role, token or `uses` grants them.
 - **One decision (point 7).** `decide(actor, action, target?)` in `kernel/permissions.ts` answers `allowed` or a
-  `Refusal`, checked in order: `switched-off` (`isAvailable`, `kernel/plugins/switch.ts`), `ceiling`, `not-granted`,
-  `condition`. `can`, `assertCan` and `canOnEntry` (the entry as target) wrap it; `assertSignedIn` and `assertInPerson`
-  refuse the system and tokens. Maintenance is the request's check before any service (`allowTeamMember`,
-  `../features/settings/README.md`). The refusal's reason reaches the audit (`refusal.permission`) and the Roles screen's
-  `explainPermission`.
+  `Refusal`, checked in order: `switched-off`, `ceiling`, `not-granted`, `condition`. `switched-off` asks the
+  action's owner (`ownerOf`, an `ActionOwner`), recorded as it registers: the kernel (never off), the module that
+  declares it or registers it as it comes (off or paused, `moduleState`, `kernel/module-switch.ts`), or the plugin
+  that declares it (off, `isPluginOn`, `kernel/plugins/switch.ts`); content registers a plugin's collections' actions
+  as that plugin's (`ModuleAction.plugin`). `unregisterActions` and `resetPermissions` forget the owners with the
+  actions. An action's name never says its owner: `pluginOf` reads only data sources' names and collection slugs.
+  `can`, `assertCan` and `canOnEntry` (the entry as target) wrap it; `assertSignedIn` and `assertInPerson` refuse the
+  system and tokens. Maintenance is the request's check before any service (`allowTeamMember`,
+  `../features/settings/README.md`). The refusal's reason reaches the audit (`refusal.permission`) and the Roles
+  screen's `explainPermission`.
 - **Tokens (point 5).** `TOKEN_PRESETS` (surfaces and own set per kind; what only one kind holds, a build token's
   `build.report`, is the declaring module's `tokenOnly`) in `permissions.ts`; a data token's own set is content's
   (`dataTokenActions(grants)`, and `isDataTokenCollection`: no collection that is `linkable`, the site's pages).

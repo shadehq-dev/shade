@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { pluginActor, pluginReader, programActor, systemActor, type Actor, type ApiTokenKind } from '../../kernel/actor.ts'
 import { classesOf, decide, listActions, listSteps, registerActions, resetPermissions, setPluginGrants, type DecideTarget, type Decision } from '../../kernel/permissions.ts'
 import { registerCollectionActions } from '../../features/entries/shared/permissions.ts'
@@ -9,7 +9,7 @@ import { setPluginSwitch } from '../../kernel/plugins/switch.ts'
  * The decision table (decision 0010 point 7): `decide`'s answer and reason for every registered action, core's, a
  * fixture collection's and a fixture plugin's, and every step, against every kind of principal, with the plugin's
  * switch unset, on and off; and `classesOf` for each. The snapshot beside this file is committed: a change that moves
- * it changes who may do what, and says so in its pull request.
+ * it changes who may do what, and says so in its pull request. Below it, the rows of a switched module's action.
  */
 
 const ID = '00000000-0000-4000-8000-000000000001'
@@ -54,7 +54,7 @@ function register(): void {
     { slug: 'notes', fields: [{ name: 'title', kind: 'text' }, { name: 'body', kind: 'text' }] },
     { slug: 'faq', aiDeletes: true, access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'update', 'delete'] } },
     { slug: 'landing', linkable: true, classes: ['never-plugin'], access: { editor: ['read', 'update'] } },
-    { slug: 'probe-things', access: { editor: ['read', 'create'], ai: ['read'] } }
+    { slug: 'probe-things', plugin: 'probe', access: { editor: ['read', 'create'], ai: ['read'] } }
   ])
   registerActions('probe', {
     'probe.items.read': [],
@@ -106,5 +106,26 @@ describe('the decision table', () => {
       ownEntry: table({ entry: { createdBy: ID, groups: [] }, groups: [] }, action => /^(collections|probe)\./.test(action))
     }
     await expect(`${JSON.stringify(snapshot, null, 2)}\n`).toMatchFileSnapshot('./decision-table.snapshot.json')
+  })
+
+  it('refuses a switched module\'s action and step to every principal, admin included, while the module is off or paused', async () => {
+    // A registry of its own, so the fixture module never reaches the snapshot (a reset keeps the modules' declarations).
+    vi.resetModules()
+    const permissions = await import('../../kernel/permissions.ts')
+    const modules = await import('../../kernel/module-switch.ts')
+    modules.registerModules([{ name: 'fixture', parts: ['fixture'], always: false, switch: true }])
+    permissions.registerModulePermissions([{ module: 'fixture', namespaces: ['fixture'], actions: { 'fixture.run': [] }, steps: { 'fixture.confirm': [] } }])
+    const rows = (state: 'on' | 'off' | 'paused') => {
+      modules.setModuleSwitch(state === 'off' ? ['fixture'] : [], state === 'paused' ? ['fixture'] : [])
+      return Object.fromEntries(['fixture.run', 'fixture.confirm'].map(action => [action, Object.fromEntries(Object.entries(PRINCIPALS).map(([name, actor]) => [name, answer(permissions.decide(actor, action))]))]))
+    }
+    const everyone = (reason: string) => Object.fromEntries(Object.keys(PRINCIPALS).map(name => [name, reason]))
+    expect(rows('off')).toEqual({ 'fixture.run': everyone('switched-off'), 'fixture.confirm': everyone('switched-off') })
+    expect(rows('paused')).toEqual({ 'fixture.run': everyone('switched-off'), 'fixture.confirm': everyone('switched-off') })
+    const on = rows('on')
+    expect(on['fixture.run']!.admin).toBe('allowed')
+    expect(on['fixture.confirm']!.admin).toBe('allowed')
+    expect(Object.values(on).flatMap(row => Object.values(row))).not.toContain('switched-off')
+    vi.resetModules()
   })
 })

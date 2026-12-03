@@ -31,5 +31,6 @@ export function registerContentModel(plugins: readonly ShadePlugin[] = []): void
   // The content model replaces an earlier one: its collections' actions go first (the admin adds packages' later).
   unregisterActions(listActions().filter(action => action.startsWith('collections.')))
   registerCollections(collections)
-  registerCollectionActions(collections)
+  // A plugin's collections' actions are the plugin's: they are refused while it is off (`ownerOf`).
+  registerCollectionActions([...builtinCollections, ...plugins.flatMap(plugin => (plugin.collections ?? []).map(collection => ({ ...collection, plugin: plugin.name })))])
 }
