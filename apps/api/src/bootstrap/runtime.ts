@@ -64,7 +64,23 @@ export { UNTRUSTED_SWITCH_REREAD_MS } from './follow.ts'
  */
 export interface Runtime {
   config: Config
+  /** As the running role (DATABASE_URL), which owns nothing (decision 0007 point 9): every request, job and schedule. */
   db: Database
+  /**
+   * As the database's owner (DATABASE_OWNER_URL), for the migrations alone: core's at start, the plugins' and the
+   * backup before them. Opened on first use, where the container role holds the address (admin, all); elsewhere it throws.
+   */
+  readonly ownerDb: Database
+  /**
+   * Closes the owner's pool once the start's migrations are done: nothing after them changes the schema, so the
+   * container keeps no connection as the owner. A later `ownerDb` opens it again.
+   */
+  closeOwnerDb(): Promise<void>
+  /**
+   * As the backup role (DATABASE_BACKUP_URL), which reads every row and writes none: the backups' snapshot. Opened on
+   * first use, where the container role holds the address (worker, all); elsewhere it throws.
+   */
+  readonly backupDb: Database
   readonly files: FilesDriver
   /**
    * Better Auth for editors (sessions, passwords), created on first use: Better Auth itself is imported then, not when
@@ -189,6 +205,17 @@ export interface RuntimeOptions {
 
 export function createRuntime(config: Config, options: RuntimeOptions = {}): Runtime {
   const { db, close: closeDb } = createDbWithClose(config)
+  // The other roles' pools, opened on first use: few connections, for the migrations and the backups' snapshot.
+  const others = new Map<'DATABASE_OWNER_URL' | 'DATABASE_BACKUP_URL', Database>()
+  const otherDb = (name: 'DATABASE_OWNER_URL' | 'DATABASE_BACKUP_URL'): Database => {
+    let opened = others.get(name)
+    if (!opened) {
+      if (!config[name]) throw new Error(`${name} is not set for the ${config.SHADE_API_ROLE} role`)
+      opened = createDb(config[name], { max: 2 })
+      others.set(name, opened)
+    }
+    return opened
+  }
   // A password hash takes about 128 MiB: only so many at once in this process (crypto.ts).
   limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)
   let files: FilesDriver | undefined
@@ -225,6 +252,20 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const runtime: Runtime = {
     config,
     db,
+    get ownerDb() {
+      return otherDb('DATABASE_OWNER_URL')
+    },
+    get backupDb() {
+      return otherDb('DATABASE_BACKUP_URL')
+    },
+    async closeOwnerDb() {
+      const owner = others.get('DATABASE_OWNER_URL')
+      if (!owner) return
+      others.delete('DATABASE_OWNER_URL')
+      // The backup before migrations holds the owner's handle: made again if ever needed.
+      upgradeBackup = undefined
+      await owner.$client.end({ timeout: 5 })
+    },
     lifecycle: createLifecycle(),
     siteOrigin: site.get,
     siteTimeZone: timeZone.get,
@@ -278,7 +319,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         // (decision 0004 point 13.2), not ready meanwhile.
         const migrate = config.MIGRATE_ON_START && config.serveAdmin
         if (!migrate) await waitForMigrations(runtime, { plugins: pluginMigrationSources(list, { pluginDirs: dirs }) }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
-        return loadPlugins(list, { db, migrate, pluginDirs: dirs, ...migrate ? { backup: runtime.upgradeBackup } : {} })
+        return loadPlugins(list, { db, migrate, pluginDirs: dirs, ...migrate ? { owner: runtime.ownerDb, backup: runtime.upgradeBackup } : {} })
       }).catch(async (error: unknown) => {
         // Start-up stops here; the log keeps why.
         await runtime.reportError({ source: 'api', scope: 'loading the plugins', error })
@@ -297,7 +338,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return plugins
     },
     get upgradeBackup() {
-      upgradeBackup ??= upgradeBackupFor(config, db, system('backups.migrate'))
+      // On the role that migrates, as the owner: it reads every row, as the backup role does on the worker.
+      upgradeBackup ??= upgradeBackupFor(config, runtime.ownerDb, system('backups.migrate'))
       return upgradeBackup
     },
     reloadUntrustedPlugins(cause) {
@@ -343,7 +385,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       }
       if (tokenRequests) await tokenRequests.flush()
       await redis?.close()
-      await closeDb()
+      await Promise.all([closeDb(), ...[...others.values()].map(other => other.$client.end({ timeout: 5 }))])
     }
   }
   return runtime

@@ -8,7 +8,7 @@ import { createPluginRepository } from './template.ts'
 
 /*
  * `shade-plugin`, the plugin SDK's command (decision 0011):
- *   shade-plugin build [folder] [--out <folder>]            → <name>-<version>.shade-plugin.json
+ *   shade-plugin build [folder] [--out <folder>] [--release] → <name>-<version>.shade-plugin.json (--release: a direct fetch is an error)
  *   shade-plugin sign <package> --name <key name> [--key <private key file>]
  *   shade-plugin keys --out <private key file>              → prints the public key for SHADE_TRUSTED_PLUGIN_KEYS
  *   shade-plugin init <name> [--out <folder>]               → a new plugin repository, ./shade-plugin-<name>
@@ -18,7 +18,7 @@ import { createPluginRepository } from './template.ts'
  */
 
 const USAGE = `Usage:
-  shade-plugin build [folder] [--out <folder>]
+  shade-plugin build [folder] [--out <folder>] [--release]
   shade-plugin sign <package> --name <key name> [--key <private key file>]
   shade-plugin keys --out <private key file>
   shade-plugin init <name> [--out <folder>]
@@ -28,10 +28,10 @@ const USAGE = `Usage:
 /** Runs one command; returns the exit code. `log` and `fail` print (tests pass their own). */
 export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, log = console.info, fail = console.error): Promise<number> {
   const [command, ...rest] = argv
-  const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { out: { type: 'string' }, key: { type: 'string' }, name: { type: 'string' } } })
+  const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { out: { type: 'string' }, key: { type: 'string' }, name: { type: 'string' }, release: { type: 'boolean' } } })
   try {
     if (command === 'build') {
-      const pkg = await buildPluginPackage(resolve(positionals[0] ?? '.'), { onWarning: message => log(`Warning: ${message}`), onNotice: message => log(`Notice: ${message}`) })
+      const pkg = await buildPluginPackage(resolve(positionals[0] ?? '.'), { release: values.release, onWarning: message => log(`Warning: ${message}`), onNotice: message => log(`Notice: ${message}`) })
       const out = resolve(values.out ?? '.')
       // `--out dist` in a fresh checkout: the folder may not exist yet.
       mkdirSync(out, { recursive: true })

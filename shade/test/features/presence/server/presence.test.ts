@@ -28,7 +28,7 @@ describe('who else has an entry open', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     setModuleSwitch([])
     // A role that may read the posts only, not the pages.
     setCustomRoles([{ key: 'posts-reader', actions: [`collections.${POSTS}.read`] }])

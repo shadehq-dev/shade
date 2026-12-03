@@ -15,7 +15,7 @@ describe('the plugins left out at start for a data migration not done (decision 
 
   const ledger = { name: 'ledger', version: '2.0.0', contractAfter: { prices: 2 } }
   const migrated = async (plugin: string) => {
-    await test.db.execute(sql.raw(`create table drizzle.__drizzle_migrations_${plugin} (id serial primary key, hash text not null, created_at bigint)`))
+    await test.owner.execute(sql.raw(`create table drizzle.__drizzle_migrations_${plugin} (id serial primary key, hash text not null, created_at bigint)`))
     await test.db.execute(sql.raw(`insert into drizzle.__drizzle_migrations_${plugin} (hash, created_at) values ('a', 1700000000000)`))
   }
 

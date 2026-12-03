@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm'
-import { requestMemberOf, requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { actingAs, requestMemberOf, requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden } from '../../../kernel/errors.ts'
 import { isUntrustedPlugin } from '../../../kernel/plugins/loader.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
@@ -51,7 +51,7 @@ export async function actAsTeamMember<C extends ServiceContext>(ctx: C, runId: s
   if (!run) throw forbidden({ key: 'team.errors.memberRunNotFound' }, 'No team member started this work in this plugin')
   const member = (await teamMembersOf(ctx.db, [run.memberId])).get(run.memberId)
   if (!member?.active) throw forbidden({ key: 'team.errors.memberRunInactive' }, 'The team member who started this work is no longer active')
-  return Object.create(ctx, { actor: { value: actorOf(member), enumerable: true }, via: { value: 'admin', enumerable: true } }) as C
+  return actingAs(ctx, actorOf(member), 'admin')
 }
 
 /** Ends run `runId` of the plugin (its work is done or stopped): `actAsTeamMember` refuses it from then on. */

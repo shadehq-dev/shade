@@ -18,7 +18,7 @@ describe('a published entry has its version', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     // The entry-probe fixture's tables carry the check.
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     await query(`insert into entry_probe_posts (id, status) values ('${PUBLISHED}', 'draft'), ('${DRAFT}', 'draft')`)
     await query(`insert into entry_probe_posts_versions (id, parent_id) values ('${VERSION}', '${PUBLISHED}')`)
     await query(`update entry_probe_posts set status = 'published', published_version_id = '${VERSION}', latest_version_id = '${VERSION}', published_at = now() where id = '${PUBLISHED}'`)

@@ -19,7 +19,7 @@
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { ne } from 'drizzle-orm'
-import { createDb, type Database } from '@shadestack/core/db'
+import { createDb, runningRoleProblems, type Database } from '@shadestack/core/db'
 import { createVault, openSealed, parseBackupKey, readKeptSecretsCopy } from '@shadestack/core/services'
 import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/tables'
 import { listUpgrades, pendingMigrations } from '@shadestack/core/upgrades'
@@ -78,6 +78,8 @@ export interface DoctorDeps {
  * whether the owner confirmed a kept copy of the secrets this container runs with (decision 0004 point 17).
  */
 export interface DatabaseState {
+  /** Why DATABASE_URL's role may not run SHADE (`runningRoleProblems`): empty when it may. */
+  roleProblems: string[]
   pendingCore: string[]
   lastUpgrade: { shadeTo: string, ranAt: Date, ranBy: string } | null
   keptCopy?: { known: boolean, confirmed: boolean, confirmedAt: string | null }
@@ -273,6 +275,17 @@ export async function outsideRouteCheck(env: NodeJS.ProcessEnv, ask: NonNullable
   return check(name, 'ok', `${ACCOUNT_API_PREFIX} answers on ${address}.`)
 }
 
+/**
+ * DATABASE_URL's role (decision 0007 point 9): no superuser, no BYPASSRLS, no table, schema or database of its own,
+ * and no member of a role that is or has one, or row-level security would not hold for it. The API refuses to start
+ * otherwise (`runningRoleProblems`).
+ */
+export function databaseRoleCheck(state: DatabaseState | Error): DoctorCheck {
+  if (state instanceof Error) return check('database-role', 'warning', 'Not read: the database could not be read (see the migrations check).')
+  if (!state.roleProblems.length) return check('database-role', 'ok', 'DATABASE_URL\'s role owns no table, schema or database, is no superuser, has no BYPASSRLS and is a member of no role that has one of these.')
+  return check('database-role', 'failed', `The API refuses to start: ${state.roleProblems.join('; ')}. Give DATABASE_URL the role that owns nothing (shade_app in the deployment templates), and the owner DATABASE_OWNER_URL.`)
+}
+
 /** Core's migrations are all applied; failed with the pending ones and how to apply them. */
 export function migrationsCheck(state: DatabaseState | Error): DoctorCheck {
   if (state instanceof Error) return check('migrations', 'failed', state.message)
@@ -339,7 +352,7 @@ export async function runDoctor(argv: string[], deps: DoctorDeps): Promise<numbe
 /** The migrations and last-upgrade checks, from one read of the database's state (null: DATABASE_URL is not set). */
 async function databaseChecks(read: (() => Promise<DatabaseState>) | null): Promise<DoctorCheck[]> {
   const state = read ? await read().catch((error: unknown) => error instanceof Error ? error : new Error(String(error))) : new Error('Not tried: DATABASE_URL is not set (see the env check).')
-  return [migrationsCheck(state), lastUpgradeCheck(state), keptCopyCheck(state)]
+  return [databaseRoleCheck(state), migrationsCheck(state), lastUpgradeCheck(state), keptCopyCheck(state)]
 }
 
 /**
@@ -348,8 +361,8 @@ async function databaseChecks(read: (() => Promise<DatabaseState>) | null): Prom
  */
 export async function readDatabaseState(db: Database, migrationsDir: string, fingerprint: string | null = null): Promise<DatabaseState> {
   try {
-    const [{ core }, [last], keptCopy] = await Promise.all([pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 }), readKeptSecretsCopy(db, fingerprint)])
-    return { pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null, keptCopy }
+    const [roleProblems, { core }, [last], keptCopy] = await Promise.all([runningRoleProblems(db), pendingMigrations(db, { core: migrationsDir }), listUpgrades(db, { limit: 1 }), readKeptSecretsCopy(db, fingerprint)])
+    return { roleProblems, pendingCore: core, lastUpgrade: last ? { shadeTo: last.shadeTo, ranAt: last.ranAt, ranBy: last.ranBy } : null, keptCopy }
   } catch (error) {
     // The driver's reason, not drizzle's query text.
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error

@@ -22,12 +22,16 @@ in
       "d /run/secrets 0700 root root -"
       "f+ /run/secrets/example.env 0600 root root - APP_SECRET=${appSecret}"
       "f+ /run/secrets/example-redis 0600 root root - 0123456789abcdef0123456789abcdef"
+      "f+ /run/secrets/example-db-owner 0600 root root - 1123456789abcdef0123456789abcdef"
+      "f+ /run/secrets/example-db-backup 0600 root root - 2123456789abcdef0123456789abcdef"
     ];
 
     services.shade.instances.example = {
       apiUrl = "http://localhost:4000";
       environmentFile = "/run/secrets/example.env";
       redis.passwordFile = "/run/secrets/example-redis";
+      database.ownerPasswordFile = "/run/secrets/example-db-owner";
+      database.backupPasswordFile = "/run/secrets/example-db-backup";
       settings.SHADE_LOG_FORMAT = "text";
     };
 
@@ -56,6 +60,16 @@ in
                 assert line in shown, f"{unit}: expected {line!r} in {shown}"
             machine.fail(f"systemctl cat {unit} | grep -F '${appSecret}'")
         machine.succeed("test \"$(stat -c %U /var/lib/shade/example)\" = shade-example")
+        # The owner's password reaches the admin alone, the backup role's the worker alone (decision 0007 point 9).
+        for role, held in [("admin", "db-owner-password"), ("worker", "db-backup-password")]:
+            machine.succeed(f"systemctl show shade-example-{role}.service -p LoadCredential | grep -F {held}")
+        machine.fail("systemctl show shade-example-public.service -p LoadCredential | grep -F db-")
+
+    with subtest("SHADE runs as a role that owns nothing; the owner owns the tables"):
+        owner = machine.succeed("sudo -u postgres psql -tAc \"select tableowner from pg_tables where tablename = 'team_members'\" shade-example").strip()
+        assert owner == "shade-example-owner", owner
+        roles = machine.succeed("sudo -u postgres psql -tAc \"select rolname, rolsuper, rolbypassrls from pg_roles where rolname like 'shade-example%' order by rolname\"")
+        assert roles.split() == ["shade-example|f|f", "shade-example-backup|f|t", "shade-example-owner|f|f"], roles
 
     with subtest("the console makes an admin and a read token"):
         created = json.loads(machine.succeed("echo '${password}' | shade-example create-admin --email admin@example.org --name Admin --password-stdin --json"))

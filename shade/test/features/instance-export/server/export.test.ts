@@ -100,7 +100,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     // The entry-probe fixture's collections hold the content: no other plugin is installed.
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     root = await mkdtemp(path.join(tmpdir(), 'shade-export-'))
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     clock = manualClock(Date.now())

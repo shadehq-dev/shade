@@ -5,7 +5,8 @@ import { parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type Team
 import { devPluginFolders, devPluginsRefusal } from '@shadestack/core/plugins'
 import * as z from 'zod'
 import { withoutBackupSettings } from './backup-target.ts'
-import { servedFolderProblem } from './env-file.ts'
+import { withoutDatabaseRolesOthersHold } from './instance-secrets.ts'
+import { envFiles, servedFolderProblem } from './env-file.ts'
 import { securityContacts } from './http/security-txt.ts'
 
 const bool = z.enum(['true', 'false', '1', '0']).transform(value => value === 'true' || value === '1')
@@ -52,7 +53,7 @@ export function redisUrlProblem(value: string): string | null {
  * values come from (the environment, SHADE_ENV_FILE, the development .env): env-file.ts.
  */
 const Env = z.object({
-  SHADE_ENV_FILE: z.string().default('').describe('A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts); read before this is parsed.'),
+  SHADE_ENV_FILE: z.string().default('').describe('A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts), or several separated by commas, the first winning; read before this is parsed.'),
   SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all').describe('The container role (decision 0004 point 3). `admin`: the team, the content and data API, MCP, uploads. `public`: visitor-facing routes, and the content API to read tokens only. `worker`: background work (core\'s and plugins\' schedules, queued jobs and plugins\' processes) and `/health` only; every split deployment has one, and `admin` never falls back to running it. `all`: everything in one process, for development and for the small profile (`deploy/compose.small.yml`).'),
   SHADE_MAINTENANCE: bool.default(false).describe('Maintenance mode from the environment (decision 0004 point 14.1), for when the database cannot be used (a restore, a broken database): the container skips start-up (no database, no Redis, no plugins), answers the health checks and refuses everything else with 503 until it is started again without it. Wins over the switch in the admin.'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000).describe('Where the API\'s own server listens (src/server.ts).'),
@@ -63,10 +64,12 @@ const Env = z.object({
   SHADE_DRAIN_DELAY_MS: z.coerce.number().int().min(0).max(60_000).optional().describe('How long a stopping container keeps serving after `/health` turned 503, before it stops listening, in milliseconds (bootstrap/shutdown.ts; decision 0004 point 13.4): a proxy that has not seen readiness change yet does not find a kept connection cut. Default 3000 when NODE_ENV is production, 0 otherwise.'),
   SHADE_MIGRATION_WAIT_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000).describe('How long a container that never migrates (`public`, `worker`, and `admin` without `MIGRATE_ON_START`) waits for the database to hold every migration its image carries before it stops with an error, in milliseconds (bootstrap/start.ts; decision 0004 point 13). While it waits, `/health` says not ready. 0 does not wait.'),
 
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required').describe('The Postgres database: postgres://<user>:<password>@<host>:5432/<database>, the password percent-encoded where it has characters a URL cannot hold.'),
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required').describe('The Postgres database, as the role SHADE runs as (decision 0007 point 9: `shade_app` in the deployment templates, a role that owns nothing, is no superuser and has no BYPASSRLS; the start refuses any other): postgres://<user>:<password>@<host>:5432/<database>, the password percent-encoded where it has characters a URL cannot hold.'),
+  DATABASE_OWNER_URL: z.string().default('').describe('The same database as its owner (`shade` in the deployment templates), which owns every table and alone changes them: core\'s and the plugins\' migrations where they run (MIGRATE_ON_START on the admin and all roles, where it is required) and the console\'s migrate and restore. The public and worker roles drop it, whatever their host gives them.'),
+  DATABASE_BACKUP_URL: z.string().default('').describe('The same database as the backup role (`shade_backup` in the deployment templates: it reads every row, bypassing row-level security, and writes nothing), for `pg_dump` and the backup\'s snapshot. Required with SHADE_BACKUP_URL on the worker and all roles; the public and admin roles drop it.'),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10).describe('How many connections to Postgres this process keeps open at most.'),
   APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters').describe('Signs sessions and preview tokens. Long, random, stable. Generated on the first start with SHADE_SECRETS_DIR when not set.'),
-  SHADE_SECRETS_DIR: z.string().default('').describe('A folder only the instance\'s containers can read (deploy/compose.yml: the `secrets` volumes) where SHADE keeps the secrets it generates on the first start: APP_SECRET, SHADE_BACKUP_KEY, and the passwords of its own Postgres and Redis (SHADE_DB_PASSWORD, REDIS_PASSWORD, REHEARSAL_POSTGRES_PASSWORD, POSTGRES_PASSWORD), one file each, named as the variable, in a subfolder by who reads it (app, backup, database); each container role loads only its own. A value set in the environment always wins; a connection address without a password takes its generated one. Empty: nothing is generated, and APP_SECRET is required.'),
+  SHADE_SECRETS_DIR: z.string().default('').describe('A folder only the instance\'s containers can read (deploy/compose.yml: the `secrets` volumes) where SHADE keeps the secrets it generates on the first start: APP_SECRET, SHADE_BACKUP_KEY, and the passwords of its own Postgres and Redis (SHADE_DB_PASSWORD, SHADE_DB_OWNER_PASSWORD, SHADE_DB_BACKUP_PASSWORD, REDIS_PASSWORD, REHEARSAL_POSTGRES_PASSWORD, POSTGRES_PASSWORD), one file each, named as the variable, in a subfolder by who reads it (app, owner, backup, backup-role, database); each container role loads only its own. A value set in the environment always wins; a connection address without a password takes its generated one. Empty: nothing is generated, and APP_SECRET is required.'),
   APP_SECRET_PREVIOUS: z.string().default('').transform((value, context) => {
     const secrets = value.split(',').map(secret => secret.trim()).filter(Boolean)
     // The secrets are never repeated.
@@ -219,6 +222,19 @@ const Env = z.object({
   }
   if (!value.SHADE_PROGRAMS_URL !== !value.SHADE_PROGRAMS_TOKEN) {
     context.addIssue({ code: 'custom', path: [value.SHADE_PROGRAMS_URL ? 'SHADE_PROGRAMS_TOKEN' : 'SHADE_PROGRAMS_URL'], message: 'SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN go together: set both to run services, or neither', params: { key: 'api.errors.hostUrlAndToken' } })
+  }
+  // The owner's and the backup role's addresses (decision 0007 point 9): the same database as DATABASE_URL, where the role needs them.
+  for (const name of ['DATABASE_OWNER_URL', 'DATABASE_BACKUP_URL'] as const) {
+    if (value[name] && placeOf(value[name]) !== placeOf(value.DATABASE_URL)) {
+      context.addIssue({ code: 'custom', path: [name], message: `${name} must name the same database as DATABASE_URL (host, port and database), as another role` })
+    }
+  }
+  const migrates = value.MIGRATE_ON_START && (value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all')
+  if (migrates && !value.DATABASE_OWNER_URL) {
+    context.addIssue({ code: 'custom', path: ['DATABASE_OWNER_URL'], message: 'DATABASE_OWNER_URL is required with MIGRATE_ON_START: the migrations run as the database\'s owner, never as DATABASE_URL\'s role', params: { key: 'api.errors.databaseOwnerUrl' } })
+  }
+  if (value.SHADE_BACKUP_URL && (value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all') && !value.DATABASE_BACKUP_URL) {
+    context.addIssue({ code: 'custom', path: ['DATABASE_BACKUP_URL'], message: 'DATABASE_BACKUP_URL is required with SHADE_BACKUP_URL: backups read the database as the backup role', params: { key: 'api.errors.databaseBackupUrl' } })
   }
   if (value.SHADE_BACKUP_URL) {
     if (!/^s3:\/\/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](\/[^\s?#]*)?$/.test(value.SHADE_BACKUP_URL)) {
@@ -733,13 +749,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 /** The environment parsed as `loadConfig` does, or every problem it would refuse to start for (`doctor`), never exiting. */
 export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Config } | { problems: string[] } {
   // The public role takes no backups and reads none of their settings, whatever its host gives it (Coolify gives every
-  // container every variable): it neither needs SHADE_BACKUP_KEY nor holds the bucket's keys.
+  // container every variable): it neither needs SHADE_BACKUP_KEY nor holds the bucket's keys. Each role reads only the
+  // database addresses it uses: the owner's the admin, the backup role's the worker, neither the public role.
   // Without an address SHADE would start on localhost and hand out links, webhooks and sign-in cookies for it: in production
   // that is a setup mistake (a host that leaves the variable empty), not a default.
   if (env.NODE_ENV === 'production' && !unsetEmpty(env).SHADE_API_URL) {
     return { problems: ['SHADE_API_URL: not set. Set it to the address the API answers on (https://admin.example.com), or on Coolify give the router service a domain'] }
   }
-  const parsed = Env.safeParse(unsetEmpty(env.SHADE_API_ROLE === 'public' ? withoutBackupSettings(env) : env))
+  const parsed = Env.safeParse(unsetEmpty(withoutDatabaseRolesOthersHold(env.SHADE_API_ROLE === 'public' ? withoutBackupSettings(env) : env)))
   if (!parsed.success) return { problems: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`) }
   const value = parsed.data
   const devPlugins = devPluginFolders(value.SHADE_DEV_PLUGINS, fileURLToPath(new URL('../../../', import.meta.url)))
@@ -747,7 +764,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
   if (refusal) return { problems: [refusal] }
   // The env file (env-file.ts) never where SHADE serves files from.
   const served = [value.ADMIN_DIST, ...(value.STORAGE_DRIVER === 'local' ? [value.STORAGE_LOCAL_ROOT] : []), value.PLUGIN_PACKAGES_DIR]
-  const exposed = env.SHADE_ENV_FILE ? servedFolderProblem(env.SHADE_ENV_FILE, served) : null
+  const exposed = envFiles(env.SHADE_ENV_FILE).map(file => servedFolderProblem(file, served)).find(Boolean) ?? null
   if (exposed) return { problems: [exposed] }
   const apiUrl = value.SHADE_API_URL.replace(/\/+$/, '')
   const adminUrl = (value.SHADE_ADMIN_URL || value.SHADE_API_URL).replace(/\/+$/, '')

@@ -114,7 +114,7 @@ describe('request protection', () => {
 
   it('still answers 429 when the refusal cannot be audited, and reports why', async () => {
     for (let i = 0; i < 2; i++) await post('/audited', '{}')
-    await test.db.execute(sql`drop table audit_log cascade`)
+    await test.owner.execute(sql`drop table audit_log cascade`)
     const refused = await post('/audited', '{}')
     expect(refused.status).toBe(429)
     expect(await refused.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
@@ -218,7 +218,7 @@ describe('request protection', () => {
     vi.setSystemTime(Date.now() + 60_000)
     await post('/hook', body, {})
     expect((await audited()).map(entry => entry.meta)).toContainEqual({ reason: 'no-signature' })
-    await test.db.execute(sql`drop table audit_log cascade`)
+    await test.owner.execute(sql`drop table audit_log cascade`)
     vi.setSystemTime(Date.now() + 60_000)
     expect((await post('/hook', body, { 'x-signature': 'bad' })).status).toBe(401)
     expect(reported).toMatchObject([{ source: 'api', scope: 'hook: webhook refusal audit' }])

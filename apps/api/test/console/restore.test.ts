@@ -9,7 +9,7 @@ import { auditLog, maintenance, media, pluginFileData, writeTar } from '@shadest
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
-import { instanceName, maintenanceAfterRestore, runRestore, type RestoreDeps } from '../../src/console/restore.ts'
+import { instanceName, maintenanceAfterRestore, restoreDepsFor, runRestore, type RestoreDeps } from '../../src/console/restore.ts'
 import { CACHES_CLEARED, cachesNotCleared } from '../../src/console/caches.ts'
 import { tarFileTarget } from '../../src/console/tar-source.ts'
 import { chunks, fakeTarget, rowsDump, rowsSink, stampedMigrations } from '../../../../shade/test/testing/backups.ts'
@@ -51,10 +51,10 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     const real: RestoreDeps = {
       config: { ...config, STORAGE_DRIVER: 'local' },
       source: { target: bucket.target, key },
-      open: () => database.db,
+      open: () => database.owner,
       migrations: stampedMigrations,
       close: async () => {},
-      restoreDatabase: rowsSink(database.db),
+      restoreDatabase: rowsSink(database.owner),
       mediaBucket: null,
       secrets: { backupKey: 'BACKUPKEYVALUE', appSecret: 'APPSECRETVALUE' },
       fromFile: async file => ({ target: await tarFileTarget(file), key }),
@@ -97,7 +97,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
 
   it('restores into an empty database, the media into the volume, and says the migrations and rows match', async () => {
     const bucket = await backedUp()
-    await emptyDatabase(other.db)
+    await emptyDatabase(other.owner)
     const run = deps(bucket, other)
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(0)
     expect(run.out).toEqual(expect.arrayContaining([expect.stringMatching(/^Restored backup-20261111T030000Z: \d+ tables, the migrations and the sample of private files match the backup\.$/), expect.stringMatching(/^Remove SHADE_MAINTENANCE and start every container now/)]))
@@ -116,7 +116,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
 
   it('says plainly when Redis could not be reached to clear the plugins\' cached values, and still restores', async () => {
     const bucket = await backedUp()
-    await emptyDatabase(other.db)
+    await emptyDatabase(other.owner)
     const run = deps(bucket, other, [], false, false)
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(0)
     expect(run.out).toContain(cachesNotCleared('restore'))
@@ -194,9 +194,9 @@ describe('the restore command (decision 0007 point 9.6)', () => {
 
   it('says so, with exit code 2, when what came back differs from the manifest', async () => {
     const bucket = await backedUp()
-    await emptyDatabase(other.db)
+    await emptyDatabase(other.owner)
     const run = deps(bucket, other)
-    run.real.restoreDatabase = rowsSink(other.db, (dump) => {
+    run.real.restoreDatabase = rowsSink(other.owner, (dump) => {
       dump.team_members = []
     })
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(2)
@@ -211,7 +211,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     })
     expect(manifest.parts.map(part => part.name)).toEqual(['database', 'mediaKeys'])
     expect(manifest.media).toEqual({ driver: 's3', keys: 2 })
-    await emptyDatabase(other.db)
+    await emptyDatabase(other.owner)
     const run = deps({ ...bucket, manifest }, other)
     let listed = ''
     run.real.mediaBucket = { list: async (prefix) => {
@@ -221,6 +221,18 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     expect(await runRestore(['restore', manifest.id], run.real)).toBe(0)
     expect(listed).toBe('media/')
     expect(run.out).toEqual(expect.arrayContaining(['1 of the 2 media keys the backup recorded are not in the media bucket now (the bucket is the client\'s: look in its versions, or restore them from its own backup):', '  - media/2026/11/a-1.webp']))
+  })
+
+  it('lists and checks without the owner\'s address, which only opening and restoring the database read (the worker has none)', async () => {
+    const bucket = await backedUp()
+    expect(config.DATABASE_OWNER_URL).toBe('')
+    const out: string[] = []
+    const real = { ...restoreDepsFor(config, ''), source: { target: bucket.target, key }, out: (line: string) => out.push(line) }
+    expect(await runRestore(['list'], real)).toBe(0)
+    expect(out[0]).toMatch(/^backup-20261111T030000Z /)
+    expect(await runRestore(['check', bucket.manifest.id], real)).toBe(0)
+    expect(out.at(-1)).toContain('checks out')
+    expect(() => real.open()).toThrow('DATABASE_OWNER_URL is not set')
   })
 
   describe('handover', () => {
@@ -319,7 +331,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     it('checks and restores from the file with no bucket at all, as from the bucket', async () => {
       const bucket = await backedUp()
       const file = await downloaded(bucket)
-      await emptyDatabase(other.db)
+      await emptyDatabase(other.owner)
       const run = deps(bucket, other)
       const noBucket = { ...run.real, source: null }
       expect(await runRestore(['check', '--from', file], noBucket)).toBe(0)

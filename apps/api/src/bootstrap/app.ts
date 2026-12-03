@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'
 import type { AppEnv } from '../http/env.ts'
 import { UNREADY_HEADER, unreadyOf } from './lifecycle.ts'
+import { closeRequestSteps } from '../http/context.ts'
 import { maintenanceGate } from '../http/middleware/maintenance.ts'
 import { requestLog } from '../http/middleware/request-log.ts'
 import { recordTokenRequests } from '../http/middleware/token-requests.ts'
@@ -58,6 +59,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     c.set('runtime', runtime)
     await next()
   })
+  // What a request keeps (a plugin's capability state, a member's groups) is dropped once it is answered.
+  app.use(closeRequestSteps)
   // Each call of an API token, once answered, for its recent calls (decision 0010 point 14).
   app.use(recordTokenRequests())
   // The server listens before start-up is done, so `/health` can say not ready (decision 0004 point 13.2): nothing else is served yet.

@@ -256,9 +256,9 @@ const PER_BLOCK = Number(process.env.PER_BLOCK ?? 300)
 const PAIRS = Number(process.env.PAIRS ?? 60)
 
 // 1. The statements alone, on one connection each, in round-robin blocks so every case meets the same noise.
-const ownerDb = createDb(info.databaseUrl, { max: 1 })
+const baselineDb = createDb(info.databaseUrl, { max: 1 })
 const appDb = createDb(appUrl(info), { max: 1 })
-const owner = ownerDb.$client
+const owner = baselineDb.$client
 const app = appDb.$client
 const ownerReserved = await createDb(info.databaseUrl, { max: 1 }).$client.reserve()
 const appReserved = await createDb(appUrl(info), { max: 1 }).$client.reserve()
@@ -353,6 +353,6 @@ for (const { item, path } of ITEMS) {
 }
 await stopAll(children)
 writeFileSync(`${OUT}/pass-${PASS}.json`, JSON.stringify({ statements, requests }, null, 1))
-await ownerDb.$client.end()
+await baselineDb.$client.end()
 await appDb.$client.end()
 process.exit(0)

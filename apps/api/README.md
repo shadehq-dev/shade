@@ -47,9 +47,13 @@ webhook signature checks as middleware (`http/middleware/`).
 - Before `config.ts` parses it, `env-file.ts` fills what is unset (an empty value is unset) from `SHADE_ENV_FILE`, the
   repository's `.env` in development, and the instance's secrets in `SHADE_SECRETS_DIR` (decision 0004 point 17):
   `instance-secrets.ts` reads each secret its container role loads (`SHADE_API_ROLE`: the backup key only in `admin`,
-  `worker` and `all`) from its folder (`app`, `backup`, `database`), or generates it there when there is none (written
-  aside, synced and linked in, so containers starting at once read the same one), and gives `DATABASE_URL`, `REDIS_URL`
-  and `SHADE_BACKUP_REHEARSAL_DATABASE_URL` their generated password when they hold none. The doctor only reads them,
+  `worker` and `all`; the database owner's password only in `admin` and `all`, the backup role's only in `worker` and
+  `all`) from its folder (`app`, `owner`, `backup`, `backup-role`, `database`), or generates it there when there is none (written
+  aside, synced and linked in, so containers starting at once read the same one), and gives `DATABASE_URL`,
+  `DATABASE_OWNER_URL`, `DATABASE_BACKUP_URL`, `REDIS_URL` and `SHADE_BACKUP_REHEARSAL_DATABASE_URL` their generated
+  password when they hold none. A container role empties the database roles' addresses it may not hold (decision 0007
+  point 9: `withoutDatabaseRolesOthersHold`), and `SHADE_ENV_FILE` may list several files, comma-separated, so a server
+  gives the owner's address to the admin alone (`deploy/server/compose.yml`). The doctor only reads them,
   and says which were generated and which set; `env --check` says the same of a file. The owner confirms a kept copy of
   `APP_SECRET` and `SHADE_BACKUP_KEY` with `POST /api/backups/kept-copy` (admins in person, audited, tied to a hash of
   both: `keptSecretsFingerprint`); the System status (`backups.keptCopy`) and the doctor's `kept-copy` check say whether

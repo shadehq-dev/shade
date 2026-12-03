@@ -53,7 +53,7 @@ const deps = (container = admin(), overrides: Partial<BackupTargetDeps> = {}): B
 
 beforeEach(() => {
   dir = mkdtempSync(join(scratch, 'instance-'))
-  for (const name of ['app', 'backup', 'database']) mkdirSync(join(dir, name))
+  for (const name of ['app', 'owner', 'backup', 'backup-role', 'database']) mkdirSync(join(dir, name))
   for (const list of [out, err, audits, listed]) list.length = 0
 })
 

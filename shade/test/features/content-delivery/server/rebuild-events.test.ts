@@ -43,7 +43,7 @@ describe('the rebuild as a subscriber (decision 0014)', () => {
     test = await createTestDatabase()
     redirects.length = 0
     builds.length = 0
-    await loadEntryProbe(test.db, { plugins: [listener] })
+    await loadEntryProbe(test, { plugins: [listener] })
     trigger = createRebuildTrigger({ db: test.db, debounceMs: 1, maxWaitMs: 5_000, pendingPollMs: 10 })
   })
   afterEach(async () => {

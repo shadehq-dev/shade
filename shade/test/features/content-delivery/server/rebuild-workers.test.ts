@@ -49,7 +49,7 @@ describe('the rebuild with two workers', () => {
     test = await createTestDatabase()
     builds.length = 0
     building = null
-    await loadEntryProbe(test.db, { plugins: [counter] })
+    await loadEntryProbe(test, { plugins: [counter] })
     ports = memoryCoordination()
     workers = ['w1', 'w2'].map((name) => {
       // A quiet period longer than the test, so a burst is what `settle` builds.

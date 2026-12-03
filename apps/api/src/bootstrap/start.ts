@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { runMigrations, type Database } from '@shadestack/core/db'
+import { assertRunningRole, runMigrations, type Database } from '@shadestack/core/db'
 import { pendingMigrations, recordUpgrade, updateRebuildReason, upgradeInOrder } from '@shadestack/core/upgrades'
 import { accountUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
@@ -8,8 +8,9 @@ import type { Runtime } from './runtime.ts'
 import { issueOwnerSetupCode, log, logHereOnly, OWNER_CODE_MS, ownerSetupOpen, SHADE_VERSION, switchInStagedPackages, useBreakers, useOutboundCounters } from '@shadestack/core/services'
 
 /**
- * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
- * MIGRATE_ON_START, after the backup), then the plugins (their own migrations after the backup, or the wait for them;
+ * Start-up, before the first request is served: the database checks (it answers, and DATABASE_URL's role is one that
+ * row-level security applies to), the Redis check, core migrations (admin role, MIGRATE_ON_START, after the backup, as
+ * the owner), then the plugins (their own migrations after the backup, or the wait for them;
  * permissions, routes), then the content model, which may hold plugins' collections; the container that migrated
  * writes a row of the upgrade history; last the process follows other containers' changes through messages. Each
  * step is logged, so a start that hangs shows where. The schedules start after this, on the worker container role
@@ -19,6 +20,8 @@ export async function start(runtime: Runtime): Promise<void> {
   const { config } = runtime
   log.info('starting: checking the database')
   await checkDatabase(runtime.db, config.DATABASE_URL)
+  // A superuser, a BYPASSRLS role or a table's owner would skip row-level security: the start stops (decision 0007 point 9).
+  await assertRunningRole(runtime.db)
   log.info('checking Redis')
   await checkRedis(runtime.redis, config.REDIS_URL)
   // The circuit breakers for outside services are shared through Redis by every container role (decision 0018 point 13).
@@ -34,7 +37,7 @@ export async function start(runtime: Runtime): Promise<void> {
       backup: runtime.upgradeBackup,
       migrateCore: async () => {
         log.info(`applying migrations from ${config.MIGRATIONS_DIR}`)
-        await runMigrations(runtime.db, config.MIGRATIONS_DIR)
+        await runMigrations(runtime.ownerDb, config.MIGRATIONS_DIR)
       },
       switchStaged: () => switchInStaged(runtime),
       loadPlugins: async () => {
@@ -44,6 +47,7 @@ export async function start(runtime: Runtime): Promise<void> {
       },
       record: (migrations, loaded, backupId) => recordUpgradeAtStart(runtime, migrations, loaded.plugins, backupId)
     })
+    await runtime.closeOwnerDb()
   } else {
     // This container never migrates: it waits for the admin to (decision 0004 point 13.2), and for the plugins'
     // migrations once it knows its plugins (`runtime.plugins`).
@@ -169,7 +173,7 @@ export async function checkDatabase(db: Database, url: string): Promise<void> {
     const reason = cause instanceof Error ? cause.message : String(cause)
     throw new Error(
       `Cannot reach the database at ${redact(url)}: ${reason}. Check DATABASE_URL; in development it must match `
-      + 'docker-compose.yml (postgres://shade:shade@localhost:5432/shade) and Postgres must run (docker compose up -d postgres).',
+      + 'docker-compose.yml (postgres://shade_app:shade_app@localhost:5432/shade) and Postgres must run (docker compose up -d postgres).',
       { cause }
     )
   }

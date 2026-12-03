@@ -475,6 +475,9 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   systemContext: open('not a service: the same context acting as the system (decision 0010 point 16), which holds only the modules\' system grants; reads nothing'),
   rootContext: internal('not a service: a context acting as the system built from a database alone (decision 0010 point 16.2), which holds only the modules\' system grants; reads nothing'),
   pluginReaderContext: open('not a service: the same context acting as a plugin’s reader (the plugin’s own actor, reading only), made for the plugin; reads nothing'),
+  bindPrincipal: open('not a service: records the principal of a request the API or a job made, once, on a context that has none (decision 0010 point 1); reads nothing'),
+  actingAs: open('not a service: the same context acting as another actor, with that actor recorded as its principal (decision 0010 point 1); reads nothing'),
+  principalActorOf: open('not a service: the actor the kernel recorded for the context, or its actor when it has none; reads nothing'),
   sessionRouteContext: open('not a service: binds the team member of a session route to the context, for tests; reads nothing'),
   accountRouteContext: open('not a service: binds the user of a user route to the context; reads nothing'),
 

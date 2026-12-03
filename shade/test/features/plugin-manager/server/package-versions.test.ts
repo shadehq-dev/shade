@@ -6,7 +6,8 @@ import { keptPackageSwitch, listPluginPackages, packageJournal, stagedToSwitchIn
 import { inspectPluginPackages, installPluginPackage, installPluginPackages, removePluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
 import { generatePluginKeys } from '../../../../features/plugin-manager/server/signatures.ts'
 import type { PackageConsentInput } from '../../../../features/plugin-manager/shared/capabilities.ts'
-import type { ServiceContext } from '../../../../kernel/context.ts'
+import { asPlugin, openStep, type ServiceContext } from '../../../../kernel/context.ts'
+import { hasCapability } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../../plugin-sdk/tools/package.ts'
 import { testContext } from '../../../testing/context.ts'
@@ -136,6 +137,28 @@ describe('plugin updates (batch UP2)', () => {
       await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())
     }
 
+    it('reads the plugin again in the request that switches it, which kept what it read before (decision 0019 point 8.3)', async () => {
+      await updated()
+      const request = openStep(ctx())
+      const probe = asPlugin(request, 'dev-probe')
+      const statements = async (work: () => Promise<unknown>) => {
+        const seen: string[] = []
+        const client = test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
+        client.options.debug = (_connection, query) => void seen.push(query)
+        try {
+          await work()
+        } finally {
+          client.options.debug = undefined
+        }
+        return seen.length
+      }
+      expect(await statements(() => hasCapability(probe, 'http'))).toBe(1)
+      expect(await statements(() => hasCapability(probe, 'http'))).toBe(0)
+      await switchToKeptPackage(request, 'dev-probe', {}, settings)
+      expect(await statements(() => hasCapability(probe, 'http'))).toBe(1)
+      expect(await hasCapability(probe, 'http')).toBe(true)
+    })
+
     it('switches back while its data fits, restoring its states, then forward again with the same checks', async () => {
       await updated()
       expect((await listPluginPackages(ctx(), {}, {}, settings)).packages[0]).toMatchObject({ version: '0.0.2', kept: { version: '0.0.1', direction: 'back', problem: null } })
@@ -153,8 +176,8 @@ describe('plugin updates (batch UP2)', () => {
 
     it('refuses while the installed version changed tables the kept one doesn\'t know', async () => {
       await updated()
-      await test.db.execute(sql`create schema if not exists drizzle`)
-      await test.db.execute(sql`create table drizzle.__drizzle_migrations_dev_probe (id serial primary key, hash text not null, created_at bigint)`)
+      await test.owner.execute(sql`create schema if not exists drizzle`)
+      await test.owner.execute(sql`create table drizzle.__drizzle_migrations_dev_probe (id serial primary key, hash text not null, created_at bigint)`)
       await test.db.execute(sql`insert into drizzle.__drizzle_migrations_dev_probe (hash, created_at) values ('x', 1700000000000)`)
       const problem = 'The dev-probe plugin can\'t switch to 0.0.1: 0.0.2 changed the plugin\'s tables in a migration 0.0.1 doesn\'t have'
       await expect(switchToKeptPackage(ctx(), 'dev-probe', {}, settings)).rejects.toMatchObject({ code: 'CONFLICT', message: problem })

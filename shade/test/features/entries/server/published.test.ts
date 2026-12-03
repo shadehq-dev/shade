@@ -21,7 +21,7 @@ describe('listPublishedSummaries', () => {
     test = await createTestDatabase()
     // Posts keep their summary out of the public API.
     const hidden = { ...probePosts, publicApi: { fields: ['title', 'slug', 'date'] } }
-    await loadEntryProbe(test.db, { collections: [hidden], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? hidden : collection)) } })
+    await loadEntryProbe(test, { collections: [hidden], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? hidden : collection)) } })
     await test.db.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] }, defaultSeo: { titleTemplate: '%s' } } as never

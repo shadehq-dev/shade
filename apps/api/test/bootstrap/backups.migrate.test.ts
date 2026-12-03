@@ -22,7 +22,9 @@ coreJournal.entries.push({ ...coreLast, idx: coreLast.idx + 1, when: coreLast.wh
 writeFileSync(join(MIGRATIONS, 'meta', '_journal.json'), JSON.stringify(coreJournal))
 afterAll(() => rmSync(MIGRATIONS, { recursive: true, force: true }))
 const ENV = {
-  DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade',
+  DATABASE_URL: 'postgres://shade_app:shade_app@localhost:5432/shade',
+  DATABASE_OWNER_URL: 'postgres://shade:shade@localhost:5432/shade',
+  DATABASE_BACKUP_URL: 'postgres://shade_backup:shade_backup@localhost:5432/shade',
   APP_SECRET: 'x'.repeat(32),
   REDIS_URL: 'redis://:secret@redis:6379',
   MIGRATIONS_DIR: MIGRATIONS,
@@ -46,7 +48,7 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
   /** The engine's settings with a bucket in memory and a stand-in dump. */
   function options(config = loadConfig(ENV), over: Partial<NonNullable<ReturnType<typeof backupOptionsFor>>> = {}) {
     const bucket = fakeTarget()
-    return { bucket, options: { ...backupOptionsFor(config)!, target: bucket.target, dump: () => chunks('dump'), ...over } }
+    return { bucket, options: { ...backupOptionsFor(config, config.DATABASE_OWNER_URL)!, target: bucket.target, dump: () => chunks('dump'), ...over } }
   }
   /** What start-up asks the port with before core's migrations. */
   const corePending = () => pendingMigrations(test.db, { core: MIGRATIONS })
@@ -55,7 +57,7 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
     (engine ? upgradeBackupFor(config, test.db, context(), engine) : upgradeBackupFor(config, test.db, context())).before(pending)
   /** A plugin's history holding one migration, so the plugin is not a new install. */
   const pluginRan = async (table: string) => {
-    await test.db.execute(sql.raw(`create table drizzle.${table} (id serial primary key, hash text not null, created_at bigint)`))
+    await test.owner.execute(sql.raw(`create table drizzle.${table} (id serial primary key, hash text not null, created_at bigint)`))
     await test.db.execute(sql.raw(`insert into drizzle.${table} (hash, created_at) values ('a', 1700000000000)`))
   }
   /** The database one migration behind the image: it holds core's migrations, not the image's next one. */

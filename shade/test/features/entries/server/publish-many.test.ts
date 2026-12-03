@@ -20,7 +20,7 @@ describe('publishMany', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     rebuilds = []
   })
   afterEach(async () => {

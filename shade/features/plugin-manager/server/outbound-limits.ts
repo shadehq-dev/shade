@@ -9,7 +9,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { SetOutboundLimitInput, type OutboundCalls, type OutboundLimit } from '../shared/outbound.ts'
-import { declaredCallsPerMinute } from './capabilities.ts'
+import { declaredCallsPerMinute, forgetCapabilityStates, outboundCallsOf } from './capabilities.ts'
 import { pluginOutboundLimits } from './outbound-limits.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 
@@ -21,8 +21,13 @@ import { untrustedPlugins } from './untrusted.sql.ts'
 
 /** The calls a minute to each host that `plugin` may make: the lowest of the default, its declaration and an admin's. */
 export async function outboundLimitOf(db: DbOrTx, plugin: string): Promise<number> {
-  const [row] = await db.select({ callsPerMinute: pluginOutboundLimits.callsPerMinute }).from(pluginOutboundLimits).where(eq(pluginOutboundLimits.plugin, plugin))
-  return effectiveOutboundLimit(await declaredCallsPerMinute(db, plugin), row?.callsPerMinute)
+  return outboundLimitIn({ db }, plugin)
+}
+
+/** `outboundLimitOf`, read with the plugin's capabilities: once in `ctx`'s request or step (decision 0019 point 8.3). */
+export async function outboundLimitIn(ctx: { db: DbOrTx }, plugin: string): Promise<number> {
+  const { declared, admin } = await outboundCallsOf(ctx, plugin)
+  return effectiveOutboundLimit(declared, admin)
 }
 
 const installedNames = async (db: DbOrTx): Promise<string[]> => [
@@ -73,5 +78,6 @@ export async function setOutboundLimit(ctx: ServiceContext, input: SetOutboundLi
       meta: { plugin, callsPerMinute }
     })
   })
+  forgetCapabilityStates(ctx)
   return listOutboundCalls(ctx)
 }

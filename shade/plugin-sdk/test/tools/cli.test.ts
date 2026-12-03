@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -31,6 +31,28 @@ describe('shade-plugin', () => {
 
     const signed = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
     expect(signatureOf(signed, [{ name: 'rg-digital', publicKey }])).toEqual({ status: 'trusted', key: 'rg-digital' })
+  })
+
+  it('builds with --release: a direct fetch is an error there and a warning otherwise', async () => {
+    const dir = join(scratch, 'direct-release')
+    mkdirSync(join(dir, 'server'), { recursive: true })
+    writeFileSync(join(dir, 'server', 'now.ts'), 'export const now = async () => (await fetch(\'https://api.weather.example/now\')).json()\n')
+    writeFileSync(join(dir, 'plugin.ts'), [
+      'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
+      'import { now } from \'./server/now\'',
+      'export const used = [now]',
+      'export default definePlugin({ name: \'direct-release\', version: \'0.0.1\', shade: \'*\', description: \'Calls out itself\', capabilities: { http: {} },',
+      '  server: { routes: [{ method: \'GET\', path: \'/now\', handler: async () => null }] } })',
+      ''
+    ].join('\n'))
+    const said: string[] = []
+    const log = (line: string) => void said.push(line)
+    expect(await run(['build', dir, '--out', join(scratch, 'direct-dist')], {}, log, log)).toBe(0)
+    expect(said.join('\n')).toMatch(/Warning: Plugin "direct-release" calls out past pluginFetch/)
+    said.length = 0
+    expect(await run(['build', dir, '--out', join(scratch, 'direct-dist-release'), '--release'], {}, log, log)).toBe(1)
+    expect(said.join('\n')).toMatch(/Plugin "direct-release" calls out past pluginFetch \(server\/now\.ts: fetch\).*release build refuses/)
+    expect(existsSync(join(scratch, 'direct-dist-release'))).toBe(false)
   })
 
   it('starts a new plugin repository', async () => {

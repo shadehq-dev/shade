@@ -72,7 +72,7 @@ describe('publish prechecks', () => {
     checked.length = 0
     refusal = []
     gate = null
-    await loadEntryProbe(test.db, { extend: { publishPrechecks: { [PAGES]: precheck }, publishChecks: { [PAGES]: check } } })
+    await loadEntryProbe(test, { extend: { publishPrechecks: { [PAGES]: precheck }, publishChecks: { [PAGES]: check } } })
   })
   afterEach(async () => {
     await test.drop()

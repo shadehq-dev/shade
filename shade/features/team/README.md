@@ -92,7 +92,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
 - **Team groups** (decision 0010 point 19): `server/groups.sql.ts` (`team_groups`, unique name;
   `team_group_members`, cascading with the group and the member), `server/groups.ts` (`listTeamGroups`,
   `createTeamGroup`, `updateTeamGroup` with `baseUpdatedAt`, `deleteTeamGroup`, all `team.manage` and audited
-  `groups.*`; `groupIdsOf` and `existingGroupIds` for the entries, through the front door), `shared/groups.ts`, the
+  `groups.*`; `groupIdsOf` and `existingGroupIds` for the entries, through the front door; `memberGroupsOf`, a member's groups read once a request or job step for `conditionsOf`, forgotten by the group writes), `shared/groups.ts`, the
   routes `/api/team/groups` (`controllers/groups.ts`, session only) and the Team screen's Groups tab
   (`admin/components/TeamGroups.vue`).
 - **Plugin roles** (decision 0010): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,

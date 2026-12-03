@@ -77,7 +77,7 @@ describe('the plugin route dispatcher', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    loaded = await loadPlugins([echo, optional], { db: test.db, migrate: true })
+    loaded = await loadPlugins([echo, optional], { db: test.db, owner: test.owner, migrate: true })
   })
   afterAll(async () => {
     await test.drop()

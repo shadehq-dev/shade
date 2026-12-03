@@ -16,7 +16,7 @@ describe('the lifecycle guard (decision 0002 point 21.10)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
-    await test.db.execute(sql`create table lifecycle_parcels (id text primary key, status text not null, note text)`)
+    await test.owner.execute(sql`create table lifecycle_parcels (id text primary key, status text not null, note text)`)
   })
   afterAll(async () => {
     await test.drop()

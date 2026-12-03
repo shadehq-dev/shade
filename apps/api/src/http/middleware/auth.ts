@@ -1,9 +1,9 @@
-import { resolveApiTokenUse, resolveSession, unauthorized, type ServiceContext } from '@shadestack/core/services'
+import { bindPrincipal, resolveApiTokenUse, resolveSession, unauthorized, type ServiceContext } from '@shadestack/core/services'
 import type { TokenSurface } from '@shadestack/core/permissions'
 import type { Via } from '@shadestack/core/schema'
 import type { Context, MiddlewareHandler } from 'hono'
 import { getConnInfo } from '@hono/node-server/conninfo'
-import { baseContext } from '../context.ts'
+import { requestContext } from '../context.ts'
 import { clientIp, PROXY_CLIENT_HEADER, PROXY_SECRET_HEADER, proxiedClientIp } from '../client-ip.ts'
 import type { AppEnv } from '../env.ts'
 import { allowTeamMember } from './maintenance.ts'
@@ -75,10 +75,11 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
     if (c.req.header('cookie') !== undefined) throw unauthorized({ key: 'api.errors.tokenOrCookie' }, 'Send an automation token or a session cookie, not both')
     return contextFromToken(c, 'admin', 'api')
   }
-  const ctx = baseContext(c.var.runtime, 'admin')
+  const ctx = requestContext(c, 'admin')
   // The admin's background polls read the session without extending it (`x-shade-background: 1`): an idle tab ends.
   const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers, { refresh: !options.background && c.req.header('x-shade-background') !== '1' })
-  ctx.actor = session.value
+  // Read once for the request (decision 0019 point 8.3): a session ended or a role changed meanwhile counts from the next one.
+  bindPrincipal(ctx, session.value)
   forwardAuthHeaders(c, session.headers)
   // In maintenance only admins work, and everyone may sign in and out (decision 0004 point 14.3).
   allowTeamMember(ctx, c.req.path)
@@ -94,14 +95,13 @@ export async function contextFromToken(
   surface: TokenSurface,
   via: Via = surface === 'mcp' ? 'mcp' : 'api'
 ): Promise<ServiceContext> {
-  const ctx = baseContext(c.var.runtime, via)
+  const ctx = requestContext(c, via)
   const match = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)
   const resolved = match?.[1] ? await resolveApiTokenUse(ctx, match[1], surface) : null
-  if (resolved) {
-    ctx.actor = resolved.actor
-    // The call is recorded under the token once it is answered (`recordTokenRequests`).
-    c.set('apiTokenId', resolved.tokenId)
-  }
+  // Read once for the request (decision 0019 point 8.3): a token revoked meanwhile is refused from the next one.
+  bindPrincipal(ctx, resolved?.actor ?? null)
+  // The call is recorded under the token once it is answered (`recordTokenRequests`).
+  if (resolved) c.set('apiTokenId', resolved.tokenId)
   if (!ctx.actor) throw unauthorized({ key: 'api.errors.apiTokenRequired' }, 'A valid API token is required')
   return ctx
 }

@@ -70,7 +70,7 @@ describe('pluginCache (decision 0007 point 3)', () => {
   })
   /** The plugin's cache, as core makes its context for its routes (another container than the admin's, same Redis). */
   const own = (plugin = 'cache-a', cache?: Cache) => pluginCache(asPlugin(admin(cache), plugin))
-  const load = (...plugins: ReturnType<typeof definePlugin>[]) => loadEntryProbe(test.db, { plugins: plugins.length ? plugins : [cachePlugin('cache-a')] })
+  const load = (...plugins: ReturnType<typeof definePlugin>[]) => loadEntryProbe(test, { plugins: plugins.length ? plugins : [cachePlugin('cache-a')] })
   const warnings = () => lines.filter(line => line.includes('"warn"') || line.includes('WARN'))
 
   it('keeps each plugin\'s values and tags to itself', async () => {

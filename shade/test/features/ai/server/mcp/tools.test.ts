@@ -165,7 +165,7 @@ describe('MCP tools (runtime)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db, { plugins: [shelfTools] })
+    await loadEntryProbe(test, { plugins: [shelfTools] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-mcp-'))
     ai = await createTeamMember(admin(), { email: 'ai@example.com', name: 'Assistant', role: 'ai' })
   })

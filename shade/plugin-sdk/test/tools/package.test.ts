@@ -165,7 +165,7 @@ describe('packaging a plugin (decision 0011)', () => {
     await expect(buildPluginPackage(probe)).resolves.toMatchObject({ name: 'dev-probe' })
   })
 
-  it('warns when a plugin\'s own code calls out past pluginFetch: the global fetch or node\'s network modules (decision 0011 point 13)', async () => {
+  it('warns when a plugin\'s own code calls out past pluginFetch: the global fetch or node\'s network modules (decision 0011 point 13), and refuses it in a release build', async () => {
     const dir = join(scratch, 'direct-caller')
     mkdirSync(join(dir, 'server'), { recursive: true })
     writeFileSync(join(dir, 'server', 'weather.ts'), [
@@ -192,6 +192,9 @@ describe('packaging a plugin (decision 0011)', () => {
     const quiet: string[] = []
     await buildPluginPackage(probe, { onWarning: message => quiet.push(message) })
     expect(quiet.filter(message => message.includes('pluginFetch'))).toEqual([])
+    // A package the release job signs (`release: true`) is refused instead: the official catalogue's code goes through the SDK's network capability.
+    await expect(buildPluginPackage(dir, { release: true })).rejects.toThrow(/^Plugin "direct-caller" calls out past pluginFetch \(server\/weather\.ts: fetch, node:https\)\..*release/)
+    await expect(buildPluginPackage(probe, { release: true })).resolves.toMatchObject({ name: 'dev-probe' })
   })
 
   it('refuses a plugin whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0009)', async () => {

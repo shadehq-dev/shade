@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { eq, sql } from 'drizzle-orm'
 import { builtinCollections } from '@shadestack/core/collections'
 import { registerCollectionActions, registerCollections } from '@shadestack/core/testing'
-import { createDb, runMigrations, type Database } from '@shadestack/core/db'
+import { assertRunningRole, createDb, defaultPrivilegesSql, runMigrations, type Database } from '@shadestack/core/db'
 import { TEST_DATABASE_URL } from '@shadestack/core/db/testing'
 import { createApiToken, createLocalFiles, createTeamMember, createVault, log, openSealed, runBackup, SYSTEM_ACTOR_ID, trace, updateEmailSettings, uploadMedia, type ServiceContext } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/testing'
@@ -23,9 +23,10 @@ import { fakeTarget, MIGRATIONS_DIR } from '../../../../shade/test/testing/backu
 
 /*
  * The restore drill (decision 0007 points 9.6 and 9.7) with the real tools: a seeded instance on a database of its own,
- * owned by a role made as the deployment template makes `shade` (no superuser, no CREATEDB), backed up by `runBackup` with
- * `pg_dump` and the media volume's tar, restored by the restore command with `pg_restore` and `tar -x` into a new, empty
- * database and a new media folder, and the API started on what came back: an admin signs in, the restored instance is
+ * with the three roles the deployment template makes (point 9: the owner, the running role and the backup role, none a
+ * superuser), migrated by the owner, backed up by `runBackup` with `pg_dump` as the backup role and the media volume's
+ * tar, restored by the restore command as the owner with `pg_restore` and `tar -x` into a new, empty database and a new
+ * media folder, and the API started as the running role on what came back: an admin signs in, the restored instance is
  * closed until they open it, the upload is served, the stored secret and the read token are there.
  *
  * `pg_dump` and `pg_restore` are the ones on the path when their major version is at least the server's, or else those in
@@ -88,25 +89,32 @@ const EMAIL = 'anna@example.test'
 describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar into a new database${pg ? '' : ` (skipped: ${MISSING})`}`, () => {
   const tag = randomBytes(4).toString('hex')
   // Named as the test databases are, so a run cut off leaves nothing a later cleanup does not recognise.
-  const role = `shade_test_${tag}_owner`
+  const roles = { owner: `shade_test_${tag}_owner`, app: `shade_test_${tag}_app`, backup: `shade_test_${tag}_backup` }
   const password = randomBytes(12).toString('hex')
   const from = `shade_test_${tag}_from`
   const to = `shade_test_${tag}_to`
   const key = randomBytes(32)
   let server: Database
+  /** The source database as its owner and as the running role, and the restored one likewise. */
   let source: Database
+  let sourceApp: Database
   let restored: Database
+  let restoredApp: Database
   let folders: { from: string, to: string }
 
-  const urlOf = (database: string) => {
+  const urlOf = (database: string, role: keyof typeof roles | 'server' = 'owner') => {
     const url = new URL(TEST_DATABASE_URL!)
-    url.username = role
-    url.password = password
+    if (role !== 'server') {
+      url.username = roles[role]
+      url.password = password
+    }
     url.pathname = `/${database}`
     return url.toString()
   }
   const configFor = (database: string, media: string) => loadConfig({
-    DATABASE_URL: urlOf(database),
+    DATABASE_URL: urlOf(database, 'app'),
+    DATABASE_OWNER_URL: urlOf(database, 'owner'),
+    DATABASE_BACKUP_URL: urlOf(database, 'backup'),
     APP_SECRET,
     REDIS_URL: 'redis://:test@127.0.0.1:1',
     SHADE_API_URL: ADMIN,
@@ -121,33 +129,46 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
 
   beforeAll(async () => {
     server = createDb(TEST_DATABASE_URL!, { max: 1 })
-    // As the deployment template's init script: a role that owns its databases, and nothing more.
-    await server.execute(sql.raw(`CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${password}'`))
-    await server.execute(sql.raw(`CREATE DATABASE ${from} OWNER ${role}`))
-    await server.execute(sql.raw(`CREATE DATABASE ${to} OWNER ${role}`))
+    // As the deployment template's init script (databaseRolesSql): the owner of the databases, the running role and the
+    // backup role, and the owner's default privileges in each database.
+    await server.execute(sql.raw(`CREATE ROLE ${roles.owner} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '${password}'`))
+    await server.execute(sql.raw(`CREATE ROLE ${roles.app} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '${password}'`))
+    await server.execute(sql.raw(`CREATE ROLE ${roles.backup} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD '${password}'`))
+    await server.execute(sql.raw(`ALTER ROLE ${roles.backup} SET default_transaction_read_only = on`))
+    for (const database of [from, to]) {
+      await server.execute(sql.raw(`CREATE DATABASE ${database} OWNER ${roles.owner}`))
+      const inside = createDb(urlOf(database, 'server'), { max: 1 })
+      try {
+        await inside.execute(sql.raw(defaultPrivilegesSql(roles)))
+      } finally {
+        await inside.$client.end()
+      }
+    }
     source = createDb(urlOf(from), { max: 4 })
+    sourceApp = createDb(urlOf(from, 'app'), { max: 4 })
     restored = createDb(urlOf(to), { max: 4 })
+    restoredApp = createDb(urlOf(to, 'app'), { max: 4 })
     folders = { from: await mkdtemp(join(tmpdir(), 'shade-drill-from-')), to: await mkdtemp(join(tmpdir(), 'shade-drill-to-')) }
   }, 60_000)
   afterAll(async () => {
-    await source?.$client.end()
-    await restored?.$client.end()
+    for (const db of [source, sourceApp, restored, restoredApp]) await db?.$client.end()
     if (server) {
       for (const name of [from, to]) await server.execute(sql.raw(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`))
-      await server.execute(sql.raw(`DROP ROLE IF EXISTS ${role}`))
+      for (const role of Object.values(roles)) await server.execute(sql.raw(`DROP ROLE IF EXISTS ${role}`))
       await server.$client.end()
     }
     for (const folder of Object.values(folders ?? {})) await rm(folder, { recursive: true, force: true })
   })
 
   it('backs up a seeded instance, restores it into a new database and folder, and the API serves what came back', async () => {
-    // The instance: migrated by its own role, as the admin container does on its first start.
+    // The instance: migrated by its owner, as the admin container does on its first start; run as the running role.
     await runMigrations(source, MIGRATIONS_DIR)
+    await assertRunningRole(sourceApp)
     registerCollections(builtinCollections)
     registerCollectionActions(builtinCollections)
     const vault = createVault(APP_SECRET, 'shade:plugin-settings')
     const system: ServiceContext = {
-      db: source,
+      db: sourceApp,
       actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Drill' },
       via: 'cli',
       files: createLocalFiles({ root: folders.from, publicBaseUrl: `${ADMIN}/uploads` }),
@@ -158,25 +179,28 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
     }
     const anna = await createTeamMember(system, { email: EMAIL, name: 'Anna Admin', role: 'admin', password: TEST_PASSWORD })
     const image = await uploadMedia(system, { filename: 'sky.png', data: new Uint8Array(await readFile(new URL('../../../../e2e/fixtures/sky.png', import.meta.url))) })
-    await source.insert(tables.pluginFileData).values({ plugin: 'shop', key: 'invoice-1.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
+    await sourceApp.insert(tables.pluginFileData).values({ plugin: 'shop', key: 'invoice-1.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
     // A stored secret, sealed with APP_SECRET, and a read token: both must work again with the same APP_SECRET.
     await updateEmailSettings(system, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: 'site' }, smtpPassword: 'smtp-wachtwoord' })
     const { raw: token } = await createApiToken({ ...system, actor: { id: anna.id, role: 'admin', name: anna.name } }, { name: 'Site build', kind: 'build' })
 
-    // The backup, as the worker takes it: the real dump and tar, into a bucket in memory.
+    // The backup, as the worker takes it: the real dump and tar as the backup role, into a bucket in memory.
     const fromConfig = configFor(from, folders.from)
-    const options = backupOptionsFor(fromConfig)!
+    const options = backupOptionsFor(fromConfig, fromConfig.DATABASE_BACKUP_URL)!
     const bucket = fakeTarget()
+    const reader = createDb(fromConfig.DATABASE_BACKUP_URL, { max: 2 })
     const manifest = await runBackup(system, {
       ...options,
-      db: source,
+      db: sourceApp,
+      reader,
       target: bucket.target,
-      ...(pg!.local ? {} : { dump: (snapshot: string) => streamOf(...pg!.command('pg_dump', pgDumpArgs(snapshot), pgEnvironment(fromConfig.DATABASE_URL))) })
-    })
+      ...(pg!.local ? {} : { dump: (snapshot: string) => streamOf(...pg!.command('pg_dump', pgDumpArgs(snapshot), pgEnvironment(fromConfig.DATABASE_BACKUP_URL))) })
+    }).finally(() => reader.$client.end())
     expect(manifest.parts.map(part => part.name)).toEqual(['database', 'media'])
     expect(manifest.tables).toMatchObject({ team_members: 1, plugin_files: 1, media: 1 })
 
-    // The restore, as an operator runs the command: into the new, empty database and an empty media folder.
+    // The restore, as an operator runs the command in the admin container: as the owner, into the new, empty database and
+    // an empty media folder.
     const toConfig = configFor(to, folders.to)
     const out: string[] = []
     const code = await runRestore(['restore', manifest.id], {
@@ -188,7 +212,7 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
       open: () => restored,
       migrations: tx => appliedMigrations(tx, MIGRATIONS_DIR),
       close: async () => {},
-      restoreDatabase: pg!.local ? restoreDatabaseInto(toConfig, toConfig.DATABASE_URL) : stream => pipeInto(...pg!.command('pg_restore', pgRestoreArgs(to), pgEnvironment(toConfig.DATABASE_URL)), stream),
+      restoreDatabase: pg!.local ? restoreDatabaseInto(toConfig, toConfig.DATABASE_OWNER_URL) : stream => pipeInto(...pg!.command('pg_restore', pgRestoreArgs(to), pgEnvironment(toConfig.DATABASE_OWNER_URL)), stream),
       extractMedia: extractMediaInto(toConfig),
       mediaBucket: null,
       secrets: { backupKey: '', appSecret: '' },
@@ -201,9 +225,11 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
     expect(out.join('\n'), out.join('\n')).toContain(`Restored ${manifest.id}: ${Object.keys(manifest.tables).length} tables, the migrations and the sample of private files match the backup.`)
     expect(code).toBe(0)
 
-    // The API on the restored database and media folder, as after `docker compose up` with the same APP_SECRET.
+    // The API on the restored database and media folder, as after `docker compose up` with the same APP_SECRET: as the
+    // running role, which owns nothing of what came back and may still read and write it.
+    await assertRunningRole(restoredApp)
     let address = 0
-    const api = testApp(restored, { env: { SHADE_API_URL: ADMIN, STORAGE_DRIVER: 'local', STORAGE_LOCAL_ROOT: folders.to }, redis: memoryRedis(), plugins: 'none', frontendOrigins: [], adminFrames: [], teamAuth: ADMIN })
+    const api = testApp(restoredApp, { env: { SHADE_API_URL: ADMIN, STORAGE_DRIVER: 'local', STORAGE_LOCAL_ROOT: folders.to }, redis: memoryRedis(), plugins: 'none', frontendOrigins: [], adminFrames: [], teamAuth: ADMIN })
     const request = (path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) =>
       api.request(path, { ...init, headers: { 'origin': ADMIN, 'x-forwarded-for': `2001:db8:${(++address).toString(16)}::1`, ...init.headers } })
     const cookie = await signInTeam(request, EMAIL)
@@ -220,11 +246,11 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
     expect(site.status).toBe(200)
 
     // The stored secret opens with the same APP_SECRET, and with another one only reads as not set.
-    const [email] = await restored.select().from(tables.providerSettings).where(eq(tables.providerSettings.name, 'email'))
+    const [email] = await restoredApp.select().from(tables.providerSettings).where(eq(tables.providerSettings.name, 'email'))
     expect(openSealed(vault, email!.secrets.smtpPassword)).toBe('smtp-wachtwoord')
     expect(openSealed(createVault('y'.repeat(32), 'shade:plugin-settings'), email!.secrets.smtpPassword)).toBeNull()
-    // What comes back is the role's own: it can change it, as the instance will.
+    // What comes back is the owner's: it can change it, as the next migrations will.
     const [owner] = await restored.execute<{ owner: string }>(sql`select tableowner as owner from pg_tables where tablename = 'team_members'`)
-    expect(owner!.owner).toBe(role)
+    expect(owner!.owner).toBe(roles.owner)
   }, 180_000)
 })

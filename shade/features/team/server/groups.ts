@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { stepCache, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
@@ -26,6 +26,16 @@ const nameTaken = (name: string) => conflict({ key: 'team.errors.groupTaken', pa
 export async function groupIdsOf(db: DbOrTx, memberId: string): Promise<string[]> {
   const rows = await db.select({ id: teamGroupMembers.groupId }).from(teamGroupMembers).where(eq(teamGroupMembers.memberId, memberId))
   return rows.map(row => row.id).sort()
+}
+
+const memberGroups = stepCache<string[]>()
+
+/**
+ * `groupIdsOf` for `ctx`'s request or job step (decision 0019 point 8.3): read once there, and again after a group
+ * changes in it; another request's change counts from the next request on.
+ */
+export function memberGroupsOf(ctx: { db: DbOrTx }, memberId: string): Promise<string[]> {
+  return memberGroups.read(ctx, memberId, () => groupIdsOf(ctx.db, memberId))
 }
 
 /** Every group with its members, A–Z by name. Permission: `team.manage`. */
@@ -60,7 +70,7 @@ export async function createTeamGroup(ctx: ServiceContext, input: z.input<typeof
     if (members.length) await tx.insert(teamGroupMembers).values(members.map(memberId => ({ groupId: row.id, memberId })))
     await recordAudit(tx, ctx, { action: 'groups.create', targetType: 'group', targetId: row.id, summary: `Created the group ${name}`, meta: { members } })
     return toGroup(row, members)
-  })
+  }).finally(() => memberGroups.forget(ctx))
 }
 
 /**
@@ -99,7 +109,7 @@ export async function updateTeamGroup(ctx: ServiceContext, id: string, input: z.
       meta: { added, removed, ...(renamed ? { name: { from: before.name, to: name } } : {}) }
     })
     return toGroup(row!, members)
-  })
+  }).finally(() => memberGroups.forget(ctx))
 }
 
 /**
@@ -114,7 +124,7 @@ export async function deleteTeamGroup(ctx: ServiceContext, id: string): Promise<
     const [row] = await tx.delete(teamGroups).where(eq(teamGroups.id, key)).returning()
     if (!row) throw groupNotFound()
     await recordAudit(tx, ctx, { action: 'groups.delete', targetType: 'group', targetId: key, summary: `Deleted the group ${row.name}` })
-  })
+  }).finally(() => memberGroups.forget(ctx))
 }
 
 /** The groups among `ids` that exist, for an entry's groups. No permission check: the caller has made it. */

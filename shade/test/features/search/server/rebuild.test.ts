@@ -26,7 +26,7 @@ describe('rebuilding the search index (decision 0008 point 12.4)', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await loadEntryProbe(test.db)
+    await loadEntryProbe(test)
     setModuleSwitch([])
   })
   afterEach(async () => {

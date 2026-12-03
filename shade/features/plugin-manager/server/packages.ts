@@ -24,7 +24,7 @@ import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type Plugin
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts.ts'
 import { InstallPluginPackageConsent, InstallPluginPackagesInput, PackageConsentInput } from '../shared/capabilities.ts'
 import { packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason, type PluginPackageSummary } from '../shared/packages.ts'
-import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities.ts'
+import { agreedOptional, capabilityConsent, forgetCapabilityStates, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshPluginSwitch } from './plugins.ts'
 import { turnOffPlugin } from './turn-off.ts'
@@ -511,6 +511,7 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
   await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
     .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })
   await recordCapabilityStates(tx, teamMemberIdOf(ctx), pkg.name, summary.consent, summary.capabilities, on)
+  forgetCapabilityStates(ctx)
   return { summary, on }
 }
 
@@ -571,6 +572,7 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
   await customRolesChanged(ctx)
   await refreshPluginSwitch(ctx.db)
   // Switched off in every container at once (decision 0007 point 3).
+  forgetCapabilityStates(ctx)
   announce(ctx, 'plugins', 'removed')
 }
 

@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context.ts'
+import { asPlugin, openStep, type ServiceContext } from '../../../../kernel/context.ts'
+import { hasCapability } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -419,7 +420,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     // A first install has no data of its own to wait for.
     expect(await inspectPluginPackage(ctx(), contracting)).toMatchObject({ name: 'ledger' })
     // Its schema migrations ran: from now on its marks count.
-    await test.db.execute(sql.raw('create table drizzle.__drizzle_migrations_ledger (id serial primary key, hash text not null, created_at bigint)'))
+    await test.owner.execute(sql.raw('create table drizzle.__drizzle_migrations_ledger (id serial primary key, hash text not null, created_at bigint)'))
     await test.db.execute(sql.raw(`insert into drizzle.__drizzle_migrations_ledger (hash, created_at) values ('a', 1700000000000)`))
     try {
       await installPluginPackage(ctx(), declaring({ name: 'ledger', version: '1.0.0' }), trusting())
@@ -431,7 +432,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     } finally {
       await test.db.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, 'ledger'))
       await test.db.delete(tables.dataMigrationsTable)
-      await test.db.execute(sql.raw('drop table if exists drizzle.__drizzle_migrations_ledger'))
+      await test.owner.execute(sql.raw('drop table if exists drizzle.__drizzle_migrations_ledger'))
     }
   })
 
@@ -541,5 +542,15 @@ describe('plugin packages with full access (decision 0011)', () => {
     await expect(requestRestart(ctx('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const { requestedAt } = await requestRestart(ctx())
     expect((await latestRestartRequest(test.db))?.toISOString()).toBe(requestedAt)
+  })
+
+  it('counts an install and a removal in the request that makes them, though it keeps what it read (decision 0019 point 8.3)', async () => {
+    const request = openStep(ctx())
+    const probe = asPlugin(request, 'dev-probe')
+    expect(await hasCapability(probe, 'http')).toBe(false)
+    await installPluginPackage(request, signed(), trusting({ capabilities: { http: { on: true } } }))
+    expect(await hasCapability(probe, 'http')).toBe(true)
+    await removePluginPackage(request, 'dev-probe')
+    expect(await hasCapability(probe, 'http')).toBe(false)
   })
 })
