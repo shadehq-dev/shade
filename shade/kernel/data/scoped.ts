@@ -2,6 +2,7 @@ import { PgTransaction, type PgDialect, type PgTransactionConfig } from 'drizzle
 import { PostgresJsSession, PostgresJsTransaction } from 'drizzle-orm/postgres-js'
 import type postgres from 'postgres'
 import type { DbOrTx, Tx } from '../db/client.ts'
+import { log } from '../log.ts'
 
 /*
  * The scoped database handle (decision 0019 point 8.1): every statement it sends runs in a transaction whose
@@ -11,13 +12,15 @@ import type { DbOrTx, Tx } from '../db/client.ts'
  * working and `instanceof PgTransaction` still holds. drizzle's session only asks its client for `unsafe(…)`, which
  * the scoped client answers:
  *
- * - On a database (the pool), a statement reserves a connection and sends `BEGIN`, the settings, itself and `COMMIT`
- *   together (pipelined: one round trip).
+ * - On a database (the pool), a statement goes with the settings as one batch ended by one Sync: Postgres runs the two
+ *   in one implicit transaction, so the settings last until its end, and the pool may pipeline the batch on any
+ *   connection as it does a plain query (no reserved connection, no `BEGIN` or `COMMIT`).
  * - A transaction opened on the handle reserves a connection and sends `BEGIN` (with its isolation level and access
- *   mode: never a later `SET TRANSACTION`, which fails once the settings' `select` ran) together with the settings and
- *   its first statement. The settings are sent again only when a statement's owner differs from the one the
- *   transaction holds: another module's or a plugin's handle on the same transaction. A savepoint that rolls back
- *   undoes what was set inside it, so the owner is then forgotten and sent with the next statement.
+ *   mode: never a later `SET TRANSACTION`, which fails once the settings' `select` ran) and the settings as one simple
+ *   query, together with its first statement. The settings are sent again only when a statement's owner differs from
+ *   the one the transaction holds: another module's or a plugin's handle on the same transaction. A savepoint that
+ *   rolls back undoes what was set inside it, so the owner is then forgotten and sent with the next statement. A
+ *   read-only transaction's `COMMIT` is not waited for: the connection goes back to the pool once it is answered.
  * - On a transaction opened elsewhere (drizzle's or postgres.js's own `transaction`), the handle does not know what
  *   ran on it, so the settings go with every statement.
  *
@@ -40,7 +43,7 @@ export interface Scope {
 const OWNER = /^(plugin:)?[a-z][a-z0-9-]*$/
 const ISOLATION_LEVELS = new Set(['read uncommitted', 'read committed', 'repeatable read', 'serializable'])
 const ACCESS_MODES = new Set(['read only', 'read write'])
-const SETTINGS = 'select set_config(\'shade.owner\', $1, true), set_config(\'shade.tenant\', $2, true)'
+const SETTINGS = 'select set_config(\'shade.owner\', $1::text, true), set_config(\'shade.tenant\', $2::text, true)'
 
 /** Where the statements of a transaction's handles go. */
 interface Lane {
@@ -202,7 +205,16 @@ function send(sql: postgres.ReservedSql | postgres.TransactionSql, query: string
   return (values ? pending.values() : pending).execute()
 }
 
-const settings = (sql: postgres.ReservedSql | postgres.TransactionSql, scope: Scope): Promise<unknown> => send(sql, SETTINGS, [scope.owner, scope.tenant])
+const settings = (sql: postgres.ReservedSql | postgres.TransactionSql, scope: Scope): Promise<unknown> => send(sql, SETTINGS, [scope.owner, scope.tenant], { prepare: true })
+
+/**
+ * `begin` and the settings as one simple query: one message, parsed once. The owner and the tenant are written into it,
+ * which only their checks in `scopedDb` allow (a name of lowercase letters, digits and dashes; the one tenant).
+ */
+function opening(begin: string, scope: Scope): string {
+  if (!OWNER.test(scope.owner) || scope.tenant !== MAIN_TENANT) throw new Error('scopedDb: an unchecked scope')
+  return `${begin}; select set_config('shade.owner', '${scope.owner}', true), set_config('shade.tenant', '${scope.tenant}', true)`
+}
 
 /** Waits for every promise in `sent`; the first that failed is thrown once all are done, so the connection is quiet. */
 async function settled(sent: Promise<unknown>[]): Promise<unknown[]> {
@@ -217,22 +229,19 @@ function committed(result: unknown): void {
   if ((result as { command?: string }).command !== 'COMMIT') throw new Error('The transaction was rolled back: a statement in it failed')
 }
 
-/** On the pool: `BEGIN`, the settings, the statement and `COMMIT`, pipelined on a reserved connection. */
+/**
+ * On the pool: the settings and the statement as one batch, ended by one Sync, so Postgres runs them in one implicit
+ * transaction (the settings last until its end) and the pool may pipeline them on any connection, as a plain query.
+ * The settings are a prepared statement: parsed once per connection, the owner and the tenant sent as parameters.
+ */
 function poolClient(pool: postgres.Sql, scope: Scope): ScopedClient {
   return clientFor(async (query, parameters, options, values) => {
-    const reserved = await pool.reserve()
-    try {
-      const [, , answer, commit] = await settled([
-        send(reserved, 'begin'),
-        settings(reserved, scope),
-        send(reserved, query, parameters, options, values),
-        send(reserved, 'commit')
-      ])
-      committed(commit)
-      return answer
-    } finally {
-      reserved.release()
-    }
+    const settings = pool.unsafe(SETTINGS, [scope.owner, scope.tenant], { prepare: true })
+    const statement = pool.unsafe(query, parameters as postgres.ParameterOrJSON<never>[], options)
+    // `values()` marks the query itself (it runs only with the batch); `batch`'s types take only a query answering rows.
+    if (values) void statement.values()
+    const [, answer] = await pool.batch([settings, statement])
+    return answer
   })
 }
 
@@ -242,10 +251,10 @@ function laneClient(lane: Lane, scope: Scope): ScopedClient {
     if (lane.ended) throw new Error('This transaction is over: its handle runs nothing more')
     const sent = lane.pending.splice(0)
     if (lane.begin !== null) {
-      sent.push(send(lane.sql, lane.begin))
+      sent.push(send(lane.sql, opening(lane.begin, scope)))
       lane.begin = null
-    }
-    if (!lane.own || lane.owner !== scope.owner) {
+      lane.owner = scope.owner
+    } else if (!lane.own || lane.owner !== scope.owner) {
       sent.push(settings(lane.sql, scope))
       if (lane.own) lane.owner = scope.owner
     }
@@ -302,6 +311,8 @@ async function open(entry: Made, work: Work, config: PgTransactionConfig | undef
   const lane: Lane = { sql: reserved, own: true, begin, owner: undefined, pending: [], ended: false, savepoints: 0 }
   const raw = transactionOver(reserved, base)
   const begun = () => lane.begin === null
+  /** Set once the connection's release waits for a read-only commit's answer. */
+  let released = false
   try {
     let result: unknown
     try {
@@ -315,10 +326,20 @@ async function open(entry: Made, work: Work, config: PgTransactionConfig | undef
       throw error
     }
     lane.ended = true
-    if (begun()) committed(await reserved.unsafe('commit'))
+    if (!begun()) return result
+    if (config?.accessMode === 'read only') {
+      // Nothing to keep: the caller has its answer without waiting for the commit, and the connection goes back to the
+      // pool once the commit is answered. A failure is logged; what was read stands.
+      released = true
+      void reserved.unsafe('commit').then(committed)
+        .catch((error: unknown) => log.warn('a read-only transaction did not commit', { error }))
+        .finally(() => reserved.release())
+      return result
+    }
+    committed(await reserved.unsafe('commit'))
     return result
   } finally {
-    reserved.release()
+    if (!released) reserved.release()
   }
 }
 
