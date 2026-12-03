@@ -685,20 +685,24 @@ describe('team service', () => {
       const request = await requestWith(made.raw)
       expect(can(request.actor, 'media.upload')).toBe(true)
 
-      // What a team role grants is read at every check: a grant taken away counts in the request in flight.
-      setCustomRoles([{ key: 'reader', grants: [{ action: 'media.read' }] }])
-      const asReader = bindPrincipal(openStep(anonymous()), { ...principalOf(request)!.actor!, role: 'editor', customRole: 'reader' })
-      expect(can(asReader.actor, 'media.upload')).toBe(false)
-      setCustomRoles([{ key: 'reader', grants: [{ action: 'media.read' }, { action: 'media.upload' }] }])
-      expect(can(asReader.actor, 'media.upload')).toBe(true)
-      setCustomRoles([{ key: 'reader', grants: [{ action: 'media.read' }] }])
-      expect(can(asReader.actor, 'media.upload')).toBe(false)
-      setCustomRoles([])
-
       // The role itself is who they are: the request in flight keeps it, the next request reads the new one.
       await updateTeamMember(system(), eda.id, { role: 'editor' })
       expect(principalOf(request)!.actor).toMatchObject({ role: 'admin' })
-      expect(principalOf(await requestWith(made.raw))!.actor).toMatchObject({ role: 'editor' })
+      expect(can(request.actor, 'media.upload')).toBe(true)
+      const next = await requestWith(made.raw)
+      expect(principalOf(next)!.actor).toMatchObject({ role: 'editor' })
+
+      // What a team role grants is read at every check: a grant taken away counts in the request in flight.
+      await test.db.insert(tables.teamRoles).values({ key: 'reader', name: 'Reader' })
+      setCustomRoles([{ key: 'reader', grants: [{ action: 'media.read' }, { action: 'media.upload' }] }])
+      await updateTeamMember(system(), eda.id, { customRole: 'reader' })
+      const reader = await requestWith(made.raw)
+      expect(principalOf(reader)!.actor).toMatchObject({ role: 'editor', customRole: 'reader' })
+      expect(can(reader.actor, 'media.upload')).toBe(true)
+      setCustomRoles([{ key: 'reader', grants: [{ action: 'media.read' }] }])
+      expect(can(reader.actor, 'media.upload')).toBe(false)
+      setCustomRoles([])
+
       await updateTeamMember(system(), eda.id, { active: false })
       expect(principalOf(await requestWith(made.raw))!.actor).toBeNull()
     })

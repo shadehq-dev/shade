@@ -6,7 +6,8 @@ import { keptPackageSwitch, listPluginPackages, packageJournal, stagedToSwitchIn
 import { inspectPluginPackages, installPluginPackage, installPluginPackages, removePluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
 import { generatePluginKeys } from '../../../../features/plugin-manager/server/signatures.ts'
 import type { PackageConsentInput } from '../../../../features/plugin-manager/shared/capabilities.ts'
-import type { ServiceContext } from '../../../../kernel/context.ts'
+import { asPlugin, openStep, type ServiceContext } from '../../../../kernel/context.ts'
+import { hasCapability } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../../plugin-sdk/tools/package.ts'
 import { testContext } from '../../../testing/context.ts'
@@ -135,6 +136,28 @@ describe('plugin updates (batch UP2)', () => {
       await installPluginPackage(ctx(), signed(), trusting(http))
       await installPluginPackage(ctx(), signed({ version: '0.0.2' }), trusting())
     }
+
+    it('reads the plugin again in the request that switches it, which kept what it read before (decision 0019 point 8.3)', async () => {
+      await updated()
+      const request = openStep(ctx())
+      const probe = asPlugin(request, 'dev-probe')
+      const statements = async (work: () => Promise<unknown>) => {
+        const seen: string[] = []
+        const client = test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
+        client.options.debug = (_connection, query) => void seen.push(query)
+        try {
+          await work()
+        } finally {
+          client.options.debug = undefined
+        }
+        return seen.length
+      }
+      expect(await statements(() => hasCapability(probe, 'http'))).toBe(1)
+      expect(await statements(() => hasCapability(probe, 'http'))).toBe(0)
+      await switchToKeptPackage(request, 'dev-probe', {}, settings)
+      expect(await statements(() => hasCapability(probe, 'http'))).toBe(1)
+      expect(await hasCapability(probe, 'http')).toBe(true)
+    })
 
     it('switches back while its data fits, restoring its states, then forward again with the same checks', async () => {
       await updated()

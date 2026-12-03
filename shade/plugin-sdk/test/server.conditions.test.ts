@@ -3,7 +3,7 @@ import * as tables from '../../exports/tables-all.ts'
 import { actingAs, bindPrincipal, forPlugin, openStep, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { registerActions, resetPermissions, setCustomRoles } from '../../kernel/permissions.ts'
-import { createTeamGroup, updateTeamGroup } from '../../features/team/server/groups.ts'
+import { createTeamGroup, deleteTeamGroup, updateTeamGroup } from '../../features/team/server/groups.ts'
 import { conditionsOf, SYSTEM_ACTOR_ID } from '../server.ts'
 import { pluginActor } from '../../kernel/actor.ts'
 import { testContext } from '../../test/testing/context.ts'
@@ -65,6 +65,11 @@ describe('conditionsOf (decision 0010 point 8)', () => {
     const asCleo = forPlugin(actingAs(inRequest, cleo), 'shop')
     expect(await conditionsOf(asCleo, 'shop.orders.read' as never)).toMatchObject({ groups: [] })
     await updateTeamGroup(inRequest, north.id, { members: [clerk!.id] })
+    expect(await conditionsOf(asCleo, 'shop.orders.read' as never)).toMatchObject({ groups: [north.id] })
+    // A group made or deleted in the request counts at once too.
+    const south = await createTeamGroup(inRequest, { name: 'South', members: [clerk!.id] })
+    expect((await conditionsOf(asCleo, 'shop.orders.read' as never) as { groups: string[] }).groups.sort()).toEqual([north.id, south.id].sort())
+    await deleteTeamGroup(inRequest, south.id)
     expect(await conditionsOf(asCleo, 'shop.orders.read' as never)).toMatchObject({ groups: [north.id] })
 
     // A context the plugin's code makes over the request can't say it is someone else.

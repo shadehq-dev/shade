@@ -3,10 +3,10 @@ import { Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { WebSocketServer, type RawData, type WebSocket } from 'ws'
 import type { Hono } from 'hono'
-import { bindPrincipal, bindRequestAccount, capabilityActive, forPlugin, isShadeError, isAccountsOn, log, metrics, pluginActor, resolveAccountSession, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, accountRolesFor, type SocketConnection } from '@shadestack/core/services'
+import { bindPrincipal, bindRequestAccount, closeStep, openStep, capabilityActive, forPlugin, isShadeError, isAccountsOn, log, metrics, pluginActor, resolveAccountSession, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, accountRolesFor, type SocketConnection } from '@shadestack/core/services'
 import { installedPlugins, isModuleOn, isPluginOn, type PluginAccount } from '@shadestack/core/plugins'
 import type { Runtime } from '../bootstrap/runtime.ts'
-import { requestContext } from './context.ts'
+import { baseContext } from './context.ts'
 import { requireAccountAbility } from './controllers/plugins.ts'
 import { admissionOf, expectUpgrade, type SocketAdmission } from './controllers/sockets.ts'
 import type { AppEnv } from './env.ts'
@@ -231,7 +231,8 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
       const parsed = schema.safeParse(envelope.data)
       if (!parsed.success) return end(SOCKET_CLOSE.invalid)
       // As for a route call: the plugin's own actor on this request's context, with the visitor as `message.account`.
-      const ctx = bindPrincipal(requestContext(runtime, 'api'), pluginActor(plugin))
+      // A step of its own per message, closed once it is handled (decision 0019 point 8.3).
+      const ctx = bindPrincipal(openStep(baseContext(runtime, 'api')), pluginActor(plugin))
       if (account) bindRequestAccount(ctx, account.id, plugin)
       try {
         await definition.message(forPlugin(ctx, plugin), { type: envelope.type, data: parsed.data, params, ...(account ? { account } : {}) }, connection)
@@ -239,6 +240,8 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
         if (isShadeError(error)) return connection.send('error', { code: error.code, message: error.message })
         void runtime.reportError({ source: 'api', plugin, scope: 'socket', error })
         end(SOCKET_CLOSE.failed)
+      } finally {
+        closeStep(ctx)
       }
     }
 

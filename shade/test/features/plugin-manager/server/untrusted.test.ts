@@ -33,7 +33,8 @@ import {
 } from '../../../../features/plugin-manager/server/untrusted.ts'
 import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-manager/server/signatures.ts'
 import { getUntrustedPluginPage, listUntrustedPluginPages, saveUntrustedPluginPage } from '../../../../features/plugin-manager/server/plugin-pages.ts'
-import { inTransaction } from '../../../../kernel/context.ts'
+import { asPlugin, inTransaction, openStep } from '../../../../kernel/context.ts'
+import { hasCapability } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { mediaFilesDeleted } from '../../../../features/media/server/deleted-files.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
@@ -225,6 +226,17 @@ describe('uploaded plugins', () => {
     expect((await getSwitches(as())).plugins).toContain('weather')
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['kv', 'network:request'], hosts: ['api.open-meteo.com'] })
+  })
+
+  it('counts an install and a removal in the request that makes them, though it keeps what it read (decision 0019 point 8.3)', async () => {
+    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
+    const request = openStep(as())
+    const weather = asPlugin(request, 'weather')
+    expect(await hasCapability(weather, 'kv')).toBe(false)
+    await installSandboxPackage(request, { file: file(), confirm: 'weather' })
+    expect(await hasCapability(weather, 'kv')).toBe(true)
+    await removeUntrustedPlugin(request, 'weather', { confirm: 'weather' })
+    expect(await hasCapability(weather, 'kv')).toBe(false)
   })
 
   it('adds admin pages described with fields, saved into its own storage (decision 0011)', async () => {

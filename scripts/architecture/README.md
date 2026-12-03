@@ -31,9 +31,10 @@ in `shade/ARCHITECTURE.md`.
   `programActor(…)`, `pluginReader(…)`), nor an `actor` through a context descriptor. It finds an object literal with
   `actor` set to a maker's answer (directly, through a local variable, shorthand included, as a descriptor value, or in
   `Object.assign`), any assignment `x.actor = …` or `x['actor'] = …`, any `actor` key in a descriptor passed to
-  `Object.create` or `Object.defineProperties`, and `Object.defineProperty(x, 'actor', …)`. It follows aliased imports and
+  `Object.create` or `Object.defineProperties`, `Object.defineProperty(x, 'actor', …)`, and a copy of a context (a spread of
+  something named `ctx` or `context`) or an object with `db` given any `actor` but `null`. It follows aliased imports and
   namespace calls. An audit entry (`actor` beside `action` and `summary`) and exactly `{ actor, tokenId }` are data and
-  pass; a hand-written actor object is out of scope, and tests and `kernel/context.ts` are exempt. Contexts come from the
+  pass, as does a literal with no context in it (a payload naming who asked); tests and `kernel/context.ts` are exempt. Contexts come from the
   kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`, `pluginReaderContext`), a request's principal from
   `bindPrincipal` and a member's or a preview link's maker from `actingAs`. There are no exceptions.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with

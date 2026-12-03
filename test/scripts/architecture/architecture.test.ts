@@ -581,9 +581,18 @@ describe('the architecture checks', () => {
       expect(found('ctx.actor = programActor(\'x\', [])')).toEqual(['x.ts:1'])
       expect(found('function f() { const actor = systemActor(\'x\'); return { db, actor } }')).toEqual(['x.ts:1'])
       expect(found('function f() { const reader = pluginReader(\'x\'); return Object.create(ctx, { actor: { value: reader } }) }')).toEqual(['x.ts:1'])
-      // A variable from elsewhere is not a maker's; an assignment is refused whatever it assigns.
-      expect(found('function f(actor) { return { db, actor } }')).toEqual([])
+      // An assignment is refused whatever it assigns.
       expect(found('ctx.actor = session.value')).toEqual(['x.ts:1'])
+    })
+
+    it('finds a copy of a context, or one made from a database, given any actor, but not a payload or nobody', () => {
+      expect(found('function f(actor) { return { db, actor } }')).toEqual(['x.ts:1'])
+      expect(found('const a = { db, actor: { id, role, name }, via: ctx.via }')).toEqual(['x.ts:1'])
+      expect(found('const forged = { ...ctx, actor: other }')).toEqual(['x.ts:1'])
+      expect(found('const forged = { ...baseContext(runtime, \'admin\'), actor: member }')).toEqual(['x.ts:1'])
+      expect(found('const nobody = { ...ctx, actor: null }')).toEqual([])
+      expect(found('send({ ...(body ? { body } : {}), method, actor: { id, role } })')).toEqual([])
+      expect(found('const who = { actor: member, label }')).toEqual([])
     })
 
     it('finds a maker imported under another name or called through a namespace', () => {
@@ -617,7 +626,6 @@ describe('the architecture checks', () => {
     it('lets audit data, a made actor kept for later and a context from the kernel through', () => {
       expect(found('audit({ action: \'a.b\', summary: \'s\', via: \'api\', actor: pluginActor(\'x\'), windowMs: null })')).toEqual([])
       expect(found('return { actor: programActor(row.name, row.actions), tokenId: row.id }')).toEqual([])
-      expect(found('const a = { db, actor: { id, role, name }, via: ctx.via }')).toEqual([])
       expect(found('const a = systemContext(ctx, \'x\'), b = rootContext(db, \'y\')')).toEqual([])
       expect(found('const a = bindPrincipal(requestContext(runtime, \'api\'), pluginActor(plugin)), b = actingAs(ctx, maker)')).toEqual([])
     })

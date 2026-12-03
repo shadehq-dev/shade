@@ -342,6 +342,8 @@ async function capabilityOf(db: DbOrTx, state: RunState, capability: CapabilityN
   const { declared } = state
   const entry = declared?.resolved[capability]
   if (!declared || !entry) return { entry: null, why: 'not declared' }
+  // Only `accounts` depends on the instance (whether accounts are on); no other definition reads the environment, which
+  // `capability-reads.test.ts` pins, so the others skip that read.
   const env = capability === 'accounts' ? await instanceCapabilityEnvironment(db) : DEFAULT_CAPABILITY_ENVIRONMENT
   const row = state.states[capability]
   const verdict = stateOf(capability, entry, declared.trust, row === undefined ? undefined : { state: row }, env)

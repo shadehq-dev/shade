@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { pluginActor, programActor, SYSTEM_ACTOR_ID, type Actor } from '../../kernel/actor.ts'
-import { actingAs, asPlugin, bindPrincipal, forPlugin, inTransaction, openStep, pluginReaderContext, principalOf, rootContext, stepCache, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
+import { actingAs, asPlugin, bindPrincipal, closeStep, forPlugin, inStep, inTransaction, openStep, pluginReaderContext, principalOf, rootContext, stepCache, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { testContext } from '../testing/context.ts'
 
@@ -130,9 +130,28 @@ describe('what a request or a job step keeps (stepCache)', () => {
       expect(await cache.read(tx, 'shop', load)).toBe(5)
       expect(await cache.read(tx, 'shop', load)).toBe(6)
     })
-    // What the step kept before is still used inside one.
+    // Nor what the step kept before: a transaction may have changed it (a capability switched in it), so it reads live.
     expect(await cache.read(step, 'shop', load)).toBe(7)
-    await inTransaction(step, async tx => expect(await cache.read(tx, 'shop', load)).toBe(7))
+    await inTransaction(step, async tx => expect(await cache.read(tx, 'shop', load)).toBe(8))
+    expect(await cache.read(step, 'shop', load)).toBe(7)
+  })
+
+  it('ends with its request or job try: a context kept past it reads every time', async () => {
+    const cache = stepCache<number>()
+    const { load, reads } = counted()
+    const step = openStep(testContext(test.db))
+    const plugin = asPlugin(step, 'shop')
+    await cache.read(step, 'shop', load)
+    expect(await cache.read(plugin, 'shop', load)).toBe(1)
+    closeStep(step)
+    expect(await cache.read(plugin, 'shop', load)).toBe(2)
+    expect(await cache.read(step, 'shop', load)).toBe(3)
+    // One call reading twice still reads once, in a step of its own.
+    const once = inStep(plugin)
+    expect(once).not.toBe(plugin)
+    expect(await cache.read(once, 'shop', load)).toBe(4)
+    expect(await cache.read(once, 'shop', load)).toBe(4)
+    expect(reads()).toBe(4)
   })
 
   it('forgets a read that failed', async () => {

@@ -2,7 +2,8 @@
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
-import { asPlugin, bindPrincipal, openStep, type ServiceContext } from '../../../../kernel/context.ts'
+import { asPlugin, bindPrincipal, closeStep, inTransaction, openStep, type ServiceContext } from '../../../../kernel/context.ts'
+import { capabilityDefinition, capabilityNames } from '../../../../kernel/plugins/capabilities/registry.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin, loadPlugins } from '../../../../kernel/plugins/index.ts'
 import { useOutboundCounters } from '../../../../kernel/outbound-limit.ts'
@@ -98,6 +99,40 @@ describe('what a capability check reads (decision 0019 point 8.3)', () => {
     expect(await hasCapability(own(admin), 'kv')).toBe(true)
     await setOptionalCapability(admin, 'shop', 'kv', { on: false })
     expect(await hasCapability(own(admin), 'kv')).toBe(false)
+  })
+
+  it('reads again in a context kept past its request or job try, after a switch-off', async () => {
+    await setOptionalCapability(request(), 'shop', 'kv', { on: true })
+    const kept = request()
+    expect(await hasCapability(own(kept), 'kv')).toBe(true)
+    // Answered (or the try ended), and the context kept by work left running (a timer, a body still streaming).
+    closeStep(kept)
+    await setOptionalCapability(request(), 'shop', 'kv', { on: false })
+    expect(await hasCapability(own(kept), 'kv')).toBe(false)
+    expect(await statements(() => hasCapability(own(kept), 'kv'))).toHaveLength(1)
+    expect(await statements(() => hasCapability(own(kept), 'kv'))).toHaveLength(1)
+  })
+
+  it('reads live inside a transaction: a switch made in it counts at once, and what the request kept is not used', async () => {
+    await setOptionalCapability(request(), 'shop', 'kv', { on: false })
+    const admin = request()
+    expect(await hasCapability(own(admin), 'kv')).toBe(false)
+    await inTransaction(admin, async (tx) => {
+      await setOptionalCapability(tx, 'shop', 'kv', { on: true })
+      expect(await hasCapability(own(tx), 'kv')).toBe(true)
+      expect(await statements(() => hasCapability(own(tx), 'kv'))).toHaveLength(1)
+    })
+    // Forgotten in the request after it: read again, as committed.
+    expect(await hasCapability(own(admin), 'kv')).toBe(true)
+  })
+
+  it('reads whether accounts are on only for the accounts capability: no other depends on the instance', () => {
+    const others = capabilityNames().filter(name => name !== 'accounts')
+    expect(others.length).toBeGreaterThan(5)
+    for (const name of others) {
+      const definition = capabilityDefinition(name)!
+      expect(definition.available({ accountsOn: false }), name).toBe(definition.available({ accountsOn: true }))
+    }
   })
 
   it('takes an admin\'s outbound limit in the request that sets it', async () => {

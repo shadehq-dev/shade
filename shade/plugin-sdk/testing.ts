@@ -11,7 +11,7 @@ import type { ShadePlugin } from '../kernel/plugins/define.ts'
 import { notFound } from '../kernel/errors.ts'
 import { loadPlugins } from '../kernel/plugins/loader.ts'
 import { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
-import { forPlugin } from '../kernel/context.ts'
+import { bindPrincipal, forPlugin } from '../kernel/context.ts'
 import type { Database } from '../kernel/db/index.ts'
 import { createTestDatabase } from '../kernel/db/testing.ts'
 import { registerCollectionActions, resetPermissions } from '../kernel/permissions.ts'
@@ -250,19 +250,22 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   return {
     db: test.db,
-    ctx: (role = 'admin', { plugin = names[0]!, extra = {} } = {}) => forPlugin({
-      db: test.db,
-      actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null,
-      via: role ? 'admin' : 'api',
-      get files(): never {
-        throw new Error('The test instance has no files driver: give one in extra')
-      },
-      rebuild: { request: () => {}, flush: async () => {} },
-      vault,
-      apiUrl: 'https://admin.example.org',
-      ...options.context?.(),
-      ...extra
-    } as ServiceContext, plugin),
+    ctx: (role = 'admin', { plugin = names[0]!, extra = {} } = {}) => {
+      // Who acts is recorded by the kernel (`bindPrincipal`), as for a request: an `actor` in `extra` replaces the role's.
+      const { actor = role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null, ...rest } = { ...options.context?.(), ...extra } as Partial<ServiceContext>
+      return forPlugin(bindPrincipal({
+        db: test.db,
+        actor: null,
+        via: role ? 'admin' : 'api',
+        get files(): never {
+          throw new Error('The test instance has no files driver: give one in extra')
+        },
+        rebuild: { request: () => {}, flush: async () => {} },
+        vault,
+        apiUrl: 'https://admin.example.org',
+        ...rest
+      } as ServiceContext, actor), plugin)
+    },
     close: async () => {
       setPluginSwitch([], [])
       clearCollections()

@@ -19,13 +19,12 @@ hand: a made-up admin that could do anything and showed as an admin in the audit
 only because the email service checked no permission. Plugins had their own actor; core's own work had none.
 
 ## What it decides
-1. **Principals.** What `decide` judges is one of five kinds: **member** (a team member, person or AI account),
-   **token** (always of a member), **plugin** (a plugin acting as itself), **program** (an approved client program)
-   and **system** (core's unattended work). An **account** (a visitor signed in with an account) is a principal of
-   the accounts module's routes only, held to its abilities (point 27), never to `decide`. Each request or job step
-   has exactly one, which the kernel records when it makes the context and keeps for that request or step: code that
-   makes a context over it can't change it, and the next request or step reads it again. Running plugin code for the
-   caller keeps the caller's, acting as the plugin uses the plugin's.
+1. **Principals.** Everything that acts is one of six kinds: **member** (a team member, person or AI account),
+   **token** (always of a member), **plugin** (a plugin acting as itself), **program** (an approved client program),
+   **system** (core's unattended work) and **account** (a visitor signed in with an account). Each request or job has exactly one;
+   running plugin code for the caller keeps the caller's, acting as the plugin uses the plugin's. The principal is the
+   kernel's: recorded when it makes the context, it travels with every context made from it, and code that makes a
+   context over it can't change it.
 2. **A grant** is an action, optionally with **conditions**, which only narrow. Two exist, for collection actions only:
    - `fields`: per top-level field, `read` or `hidden` (point 18);
    - `entries`: `own` or `group`, for update, delete and publish (point 19); groups stay team groups.

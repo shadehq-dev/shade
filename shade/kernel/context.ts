@@ -178,7 +178,8 @@ export function principalOf(ctx: object): Principal | null {
 
 /**
  * The actor of `ctx`'s principal, or, for a context made by hand that has none (tests, scripts), its `actor`: what a
- * service reads when a context code made over a recorded one must not change who acts.
+ * service reads when a context code made over a recorded one must not change who acts. The fallback is temporary: it
+ * goes once services take the scoped handle built on the principal, and every context then has one.
  */
 export function principalActorOf(ctx: Pick<ServiceContext, 'actor'>): Readonly<Actor> | null {
   const principal = principalOf(ctx)
@@ -213,10 +214,18 @@ export function actingAs<C extends ServiceContext>(ctx: C, actor: Actor, via?: V
 
 /*
  * What the kernel reads once in a request or a job step and keeps until it ends (decision 0019 point 8.3): a plugin's
- * capability state, a team member's groups. Each request (the API) and each job and schedule run (the worker) opens a
- * step; a process, a long-lived connection and a context made by hand have none, and read every time.
+ * capability state, a team member's groups. Each request (the API) and each queued job's try (the worker) opens a step
+ * and closes it once answered or done (`closeStep`); a context kept past that (a timer, a body still streaming, work
+ * left running) reads every time, as a process, a long-lived connection and a context made by hand do.
  */
 const steps = new WeakMap<object, Map<object, Map<string, Promise<unknown>>>>()
+const closedSteps = new WeakSet<object>()
+
+/** The open step `ctx` is in, if any. */
+function openStepOf(ctx: object): Map<object, Map<string, Promise<unknown>>> | undefined {
+  const step = nearest(steps, ctx)
+  return step && !closedSteps.has(step) ? step : undefined
+}
 
 /** A context for one request or job step, made from `ctx`: what a `stepCache` reads in it is kept until it ends. */
 export function openStep<C extends object>(ctx: C): C {
@@ -227,14 +236,23 @@ export function openStep<C extends object>(ctx: C): C {
 
 /** `ctx` when it is in a step already, else a step of its own: one call that reads the same thing twice reads it once. */
 export function inStep<C extends object>(ctx: C): C {
-  return nearest(steps, ctx) ? ctx : openStep(ctx)
+  return openStepOf(ctx) ? ctx : openStep(ctx)
+}
+
+/** Ends the step `ctx` is in: what it kept is dropped, and every context made from it reads every time from now on. */
+export function closeStep(ctx: object): void {
+  const step = nearest(steps, ctx)
+  if (!step) return
+  step.clear()
+  closedSteps.add(step)
 }
 
 /** What one owner keeps per step, by key (`stepCache`). */
 export interface StepCache<V> {
   /**
-   * The value for `key` in `ctx`'s step, read with `load` the first time. Without a step it reads every time. Inside
-   * a transaction it uses what the step kept, and what it reads there is not kept: the transaction may roll back.
+   * The value for `key` in `ctx`'s step, read with `load` the first time. Without an open step it reads every time,
+   * and inside a transaction too: there it neither uses nor keeps a value, since the transaction may have changed what
+   * was read (a capability switched in it) and may roll back.
    */
   read(ctx: { db: DbOrTx }, key: string, load: () => Promise<V>): Promise<V>
   /** Forgets `key`, or every key, in `ctx`'s step: after a write that changes what was read. */
@@ -245,7 +263,7 @@ export interface StepCache<V> {
 export function stepCache<V>(): StepCache<V> {
   const owner = {}
   const keptIn = (ctx: object, make: boolean): Map<string, Promise<unknown>> | undefined => {
-    const step = nearest(steps, ctx)
+    const step = openStepOf(ctx)
     if (!step) return undefined
     let kept = step.get(owner)
     if (!kept && make) step.set(owner, kept = new Map<string, Promise<unknown>>())
@@ -253,10 +271,11 @@ export function stepCache<V>(): StepCache<V> {
   }
   return {
     read(ctx, key, load) {
+      if (ctx.db instanceof PgTransaction) return load()
       const kept = keptIn(ctx, true)
       const known = kept?.get(key) as Promise<V> | undefined
       if (known) return known
-      if (!kept || ctx.db instanceof PgTransaction) return load()
+      if (!kept) return load()
       const reading = load()
       kept.set(key, reading)
       reading.catch(() => {

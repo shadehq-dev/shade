@@ -75,7 +75,7 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
     if (c.req.header('cookie') !== undefined) throw unauthorized({ key: 'api.errors.tokenOrCookie' }, 'Send an automation token or a session cookie, not both')
     return contextFromToken(c, 'admin', 'api')
   }
-  const ctx = requestContext(c.var.runtime, 'admin')
+  const ctx = requestContext(c, 'admin')
   // The admin's background polls read the session without extending it (`x-shade-background: 1`): an idle tab ends.
   const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers, { refresh: !options.background && c.req.header('x-shade-background') !== '1' })
   // Read once for the request (decision 0019 point 8.3): a session ended or a role changed meanwhile counts from the next one.
@@ -95,7 +95,7 @@ export async function contextFromToken(
   surface: TokenSurface,
   via: Via = surface === 'mcp' ? 'mcp' : 'api'
 ): Promise<ServiceContext> {
-  const ctx = requestContext(c.var.runtime, via)
+  const ctx = requestContext(c, via)
   const match = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)
   const resolved = match?.[1] ? await resolveApiTokenUse(ctx, match[1], surface) : null
   // Read once for the request (decision 0019 point 8.3): a token revoked meanwhile is refused from the next one.

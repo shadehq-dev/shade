@@ -140,7 +140,7 @@ async function routeContext(c: Context<AppEnv>, match: RouteMatch, auth: PluginA
   if (auth === 'token') return { ctx: await contextFromToken(c, 'content') }
   if (auth === 'account') return accountContext(c, match, limit, limitName)
   // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0011).
-  const ctx = bindPrincipal(requestContext(c.var.runtime, 'api'), pluginActor(match.plugin))
+  const ctx = bindPrincipal(requestContext(c, 'api'), pluginActor(match.plugin))
   return { ctx }
 }
 
@@ -158,7 +158,7 @@ async function sessionContext(c: Context<AppEnv>, { plugin, route }: RouteMatch)
 async function accountContext(c: Context<AppEnv>, { plugin, route }: RouteMatch, limit: RouteLimit, limitName: string): Promise<{ ctx: ServiceContext, account: PluginAccount }> {
   const signedIn = await signedInAccount(c)
   // The account is not an actor and holds no permissions (decision 0009): the plugin acts as itself (0011).
-  const ctx = bindPrincipal(requestContext(c.var.runtime, 'api'), pluginActor(plugin))
+  const ctx = bindPrincipal(requestContext(c, 'api'), pluginActor(plugin))
   // Whom this request's context acts for: `assignAccountRole` gives roles only as this account (decision 0009).
   bindRequestAccount(ctx, signedIn.id, plugin)
   if (limit?.key === 'account') {

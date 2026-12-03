@@ -10,10 +10,12 @@ import { fileReader, SHADE_ROOT, type Graph } from './graph.ts'
  * - an object literal with `actor` set to an actor maker's answer (`systemActor(…)`, `pluginActor(…)`, `programActor(…)`,
  *   `pluginReader(…)`), directly, as a descriptor (`{ actor: { value: … } }` for `Object.create` or `defineProperties`) or
  *   through a local variable the maker filled, shorthand included, whatever else the literal holds (`Object.assign`'s too);
- * - an assignment to `x.actor` of anything: a request's principal is bound by the kernel (`bindPrincipal`).
+ * - an assignment to `x.actor` of anything: a request's principal is bound by the kernel (`bindPrincipal`);
+ * - a copy of a context (a spread of something named `ctx` or `context`) or an object with `db`, given any `actor` but
+ *   `null`: whoever it names, hand-written or a context's, the kernel didn't record it.
  * Makers are found through aliased imports (`import { systemActor as sa }`) and namespace calls (`k.systemActor(…)`). An
- * audit entry (`actor` beside `action`) and `{ actor, tokenId }` are data, not contexts; a hand-written actor object
- * (`{ id, role, name }`) is out of scope. `kernel/context.ts` is exempt, and nothing else is.
+ * audit entry (`actor` beside `action`) and `{ actor, tokenId }` are data, not contexts, and so is a literal with
+ * no context in it (a call's payload naming who asked). `kernel/context.ts` is exempt, and nothing else is.
  */
 
 /** The actor makers (`kernel/actor.ts`) a context may not be given by hand. */
@@ -72,12 +74,18 @@ export function handBuiltContexts(file: string, text: string): string[] {
     if (ts.isObjectLiteralExpression(node)) {
       const names = new Set<string>()
       let made: ts.Node | undefined
+      let actor: ts.Node | undefined
+      let spread = false
       for (const property of node.properties) {
+        // A spread of a context (`...ctx`, `...this.context`, `...baseContext(…)`): what else is spread is data (a payload).
+        if (ts.isSpreadAssignment(property) && /ctx|context/i.test(property.expression.getText(source))) spread = true
         if (ts.isSpreadAssignment(property) || !property.name) continue
         const name = nameOf(property.name)
         if (!name) continue
         names.add(name)
         if (name !== 'actor') continue
+        // Anyone but nobody: `actor: null` gives a copy no one to act as.
+        if (!(ts.isPropertyAssignment(property) && property.initializer.kind === ts.SyntaxKind.NullKeyword)) actor = property
         if (ts.isShorthandPropertyAssignment(property) && scope.has(property.name.text)) made = property
         else if (ts.isPropertyAssignment(property)) {
           const value = property.initializer
@@ -90,6 +98,8 @@ export function handBuiltContexts(file: string, text: string): string[] {
       // Data, not a context: an audit entry (`actor` beside `action`, with its summary), or exactly `{ actor, tokenId }`.
       const data = (names.has('action') && names.has('summary') && !names.has('db')) || (names.size === 2 && names.has('tokenId'))
       if (made && !data) flag(made)
+      // A copy of a context, or one made from a database, given an actor: whoever it names, the kernel didn't record it.
+      else if (actor && !data && (spread || names.has('db'))) flag(actor)
     } else if (ts.isCallExpression(node) && (isObjectCall(node, 'create') || isObjectCall(node, 'defineProperties')) && node.arguments[1]) {
       // A descriptor for `actor`, whatever its value.
       const find = (child: ts.Node): void => {
