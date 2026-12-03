@@ -60,7 +60,7 @@ describe('plugin updates (batch UP2)', () => {
       expect(audit).toMatchObject({ summary: 'Staged the dev-probe package 0.0.2 (trusted, signed by rg-digital), for SHADE ^99.0.0', meta: { shade: '^99.0.0' } })
       // Not this SHADE's to switch in.
       expect(await stagedToSwitchIn(test)).toEqual([])
-      expect(await switchInStagedPackages(test)).toEqual({ switched: [], dropped: [] })
+      expect(await switchInStagedPackages(ctx())).toEqual({ switched: [], dropped: [] })
     })
 
     it('is refused for a plugin that is not installed: it is installed once SHADE runs a version it fits', async () => {
@@ -74,7 +74,7 @@ describe('plugin updates (batch UP2)', () => {
       // SHADE moved on to a version the staged package fits (its range as the running SHADE reads it).
       await test.db.execute(sql`update plugin_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
       expect(await stagedToSwitchIn(test)).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
-      expect(await switchInStagedPackages(test)).toEqual({ switched: [{ name: 'dev-probe', from: '0.0.1', to: '0.0.2' }], dropped: [] })
+      expect(await switchInStagedPackages(ctx())).toEqual({ switched: [{ name: 'dev-probe', from: '0.0.1', to: '0.0.2' }], dropped: [] })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
       expect(await test.db.$count(tables.pluginStagedPackages)).toBe(0)
       expect(await states()).toEqual([{ capability: 'http', state: 'active', agreedBy: memberId }])
@@ -88,7 +88,7 @@ describe('plugin updates (batch UP2)', () => {
       // The installed version's states lost meanwhile: the staged one's http asks again, and nothing agreed to it.
       await test.db.delete(tables.pluginCapabilities)
       await test.db.update(tables.pluginPackages).set({ package: { ...signed(), capabilities: {} } as never })
-      const result = await switchInStagedPackages(test)
+      const result = await switchInStagedPackages(ctx())
       expect(result.switched).toEqual([])
       expect(result.dropped).toEqual([{ name: 'dev-probe', version: '0.0.2', problem: expect.stringContaining('http') }])
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.1' }])
