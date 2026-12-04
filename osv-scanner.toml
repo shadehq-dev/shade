@@ -42,3 +42,126 @@ reason = "esbuild 0.18.20 only loads drizzle-kit's config in development; the ad
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-02-25
 reason = "minimatch 10.2.6 only runs in ESLint over SHADE's own lint patterns; not in the image. Minimatch 11 breaks eslint-plugin-import-x (makeRe). Reviewed 25 November 2026."
+
+# Another advisory against the same minimatch 10.2.6 (ESLint, SHADE's own lint patterns); the fix is in 11.0.8 only.
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-03-04
+reason = "minimatch 10.2.6 only runs in ESLint over SHADE's own lint patterns; not in the image. Reviewed 4 December 2026."
+
+# node-tar 7.5.22 comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft traces
+# files and never unpacks an archive, and the admin is built to static files: SHADE reads no archive with this tar and it
+# is not in the image. The fixes are in tar 8.0.0 to 8.0.2 (28 to 29 November), which pnpm does not install before its
+# minimumReleaseAge of a week has passed, and node-pre-gyp asks for tar ^7.
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-ph3c-p786-j4rp"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9"
+ignoreUntil = 2027-03-04
+reason = "node-tar comes with @mapbox/node-pre-gyp through @vercel/nft, which only traces files when the admin is built; no archive is unpacked and it is not in the image. The fix, tar 8.0.2, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+# cross-spawn 7.0.6 comes with Nuxt devtools (execa) and the Model Context Protocol packages; SHADE uses their HTTP transport,
+# and the advisories concern Windows, while the image runs on Linux. The fix, 7.1.0 (28 November), is still inside
+# minimumReleaseAge.
+[[IgnoredVulns]]
+id = "GHSA-ghv9-86vm-4v8m"
+ignoreUntil = 2027-03-04
+reason = "cross-spawn comes with Nuxt devtools and the MCP packages; nothing starts a program through their stdio transport, the advisory concerns Windows and the image runs on Linux. The fix, 7.1.0, is inside minimumReleaseAge. Reviewed 4 December 2026."
+
+[[IgnoredVulns]]
+id = "GHSA-m6qr-m48x-3xhh"
+ignoreUntil = 2027-03-04
+reason = "cross-spawn comes with Nuxt devtools and the MCP packages; nothing starts a program through their stdio transport, the advisory concerns Windows and the image runs on Linux. The fix, 7.1.0, is inside minimumReleaseAge. Reviewed 4 December 2026."

@@ -66,6 +66,8 @@ const base = `http://127.0.0.1:${PORT}`
 let ip = 0
 const clientIp = () => `10.1.${(++ip >> 8) & 255}.${ip & 255}`
 const readHeaders = { authorization: `Bearer ${info.token}` }
+// The load test talks to the instance it started itself, on 127.0.0.1 (`base` above).
+// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
 const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': info.apiUrl, 'x-shade-proxy-secret': PROXY_SECRET, 'x-shade-client-ip': clientIp() }, body: JSON.stringify(info.admin) })
 if (login.status !== 200) throw new Error(`The admin could not sign in (${login.status})`)
 const adminHeaders = { cookie: login.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; '), origin: info.apiUrl }
@@ -170,6 +172,8 @@ if (scale === 1) {
   await measure(K, 'Admin: audit log', http('GET', '/api/audit?perPage=20', adminHeaders))
   const wrong = { 'content-type': 'application/json', 'origin': info.apiUrl, 'x-shade-proxy-secret': PROXY_SECRET }
   const signIn = (password: string) => async () => {
+    // The load test talks to the instance it started itself, on 127.0.0.1 (`base` above).
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
     const response = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { ...wrong, 'x-shade-client-ip': clientIp() }, body: JSON.stringify({ email: info.admin.email, password }) })
     await response.text()
     return { status: response.status }

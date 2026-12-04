@@ -1,4 +1,154 @@
 {
   "$comment": "High or critical advisories that pnpm audit --prod finds and that don't reach SHADE, each with why, the projects (the first step of pnpm's paths) the reason holds for, and when it was reviewed (a reason holds for 3 months, then the audit fails until it is reviewed again). scripts/dependency-audit.mjs reads it (decision 0018); a finding through another project fails. Remove an entry once the advisory is gone.",
-  "advisories": {}
+  "advisories": {
+    "GHSA-25mm-r35j-6hgm": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-3wwj-8j6r-q339": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-4pf9-5fpx-xmr6": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-6wwr-g865-f46r": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-72fp-85cc-g945": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-7c32-79xj-j3jp": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-98v3-7xjr-fg83": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-9hmx-4f52-v64x": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-ffhw-4r4q-5cwv": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-ghv9-86vm-4v8m": {
+      "reason": "cross-spawn comes with Nuxt devtools (through execa) and with the Model Context Protocol packages, which SHADE uses for its HTTP transport only: nothing starts a program through their stdio transport. The advisory concerns Windows, and the image runs on Linux. The fix is cross-spawn 7.1.0 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed. Remove this once the lockfile has 7.1.0 or later.",
+      "importers": [
+        "apps__admin",
+        "shade"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-gvrf-jx37-rjv5": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-hqgx-p3r3-2cfg": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-jmj2-9c5q-vw73": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-m6qr-m48x-3xhh": {
+      "reason": "cross-spawn comes with Nuxt devtools (through execa) and with the Model Context Protocol packages, which SHADE uses for its HTTP transport only: nothing starts a program through their stdio transport. The advisory concerns Windows, and the image runs on Linux. The fix is cross-spawn 7.1.0 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed. Remove this once the lockfile has 7.1.0 or later.",
+      "importers": [
+        "apps__admin",
+        "shade"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-mhqm-9wj8-w7r4": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-mpg7-vg3p-wc3m": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-ph3c-p786-j4rp": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-qv2w-fc3h-pm27": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-rgjp-p5j7-w36x": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-wpwg-r92p-fjjh": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    },
+    "GHSA-xm6h-2993-3ch9": {
+      "reason": "node-tar comes with @mapbox/node-pre-gyp, through @vercel/nft, which Nitro runs when the admin is built. nft only reads files to trace what a build needs and never unpacks an archive, and the admin is built to static files (decision 0004): no Nuxt or Nitro code runs in the image, and SHADE reads no archive with this tar. The fix is tar 8.0.2 (28 November), which pnpm will not install before its minimumReleaseAge of a week has passed and which @mapbox/node-pre-gyp (asking for ^7) has not been tested with. Remove this once the lockfile has tar 8.0.2 or later.",
+      "importers": [
+        "apps__admin"
+      ],
+      "reviewed": "2026-12-04"
+    }
+  }
 }
