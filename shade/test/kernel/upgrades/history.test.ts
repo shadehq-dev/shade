@@ -13,7 +13,7 @@ describe('the upgrade history (decision 0004 point 6)', () => {
 
   const report = (over: Partial<UpgradeReport> = {}): UpgradeReport => ({
     shadeVersion: '0.1.0',
-    plugins: { shop: '1.0.0' },
+    modules: { shop: '1.0.0' },
     migrations: { core: [], modules: {} },
     ranBy: 'admin@abc123',
     ...over
@@ -47,11 +47,11 @@ describe('the upgrade history (decision 0004 point 6)', () => {
     const first = await recordUpgrade(test.db, report())
     const shade = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0' }))
     expect(shade).toMatchObject({ shadeFrom: '0.1.0', shadeTo: '0.2.0' })
-    const updated = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0', plugins: { shop: '1.1.0', forms: '1.0.0' } }))
+    const updated = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0', modules: { shop: '1.1.0', forms: '1.0.0' } }))
     expect(updated).toMatchObject({ modulesFrom: { shop: '1.0.0' }, modulesTo: { shop: '1.1.0', forms: '1.0.0' } })
-    const removed = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0', plugins: { shop: '1.1.0' } }))
+    const removed = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0', modules: { shop: '1.1.0' } }))
     expect(removed).toMatchObject({ modulesFrom: { shop: '1.1.0', forms: '1.0.0' }, modulesTo: { shop: '1.1.0' } })
-    const migrated = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0', plugins: { shop: '1.1.0' }, migrations: { core: [], modules: { shop: ['0003_x'], forms: [] } } }))
+    const migrated = await recordUpgrade(test.db, report({ shadeVersion: '0.2.0', modules: { shop: '1.1.0' }, migrations: { core: [], modules: { shop: ['0003_x'], forms: [] } } }))
     expect(migrated?.migrations).toEqual({ core: [], modules: { shop: ['0003_x'] } })
     // Newest first.
     expect((await listUpgrades(test.db)).map(row => row.id)).toEqual([migrated, removed, updated, shade, first].map(row => row!.id))

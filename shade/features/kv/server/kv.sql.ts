@@ -9,7 +9,7 @@ import { updatedAt } from '../../../kernel/db/columns.ts'
  * so uninstalling or removing a module deletes its keys (after its backup).
  */
 export const moduleKvData = pgTable('module_kv', {
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   key: text('key').notNull(),
   /**
    * The user account the key belongs to (`forAccount`, `personal: 'account'`), or null; its key is then
@@ -24,6 +24,6 @@ export const moduleKvData = pgTable('module_kv', {
   expiresAt: timestamp('expires_at', { withTimezone: true }),
   updatedAt: updatedAt()
 }, t => [
-  primaryKey({ columns: [t.plugin, t.key] }),
+  primaryKey({ columns: [t.module, t.key] }),
   index('module_kv_account_id_idx').on(t.accountId)
 ])

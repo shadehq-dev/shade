@@ -15,7 +15,7 @@ async function confirmedAmong(db: DbOrTx, list: { plugin: string, list: string }
   const byAddress = await contactIdsByEmail({ db }, addresses)
   if (!byAddress.size) return []
   const rows = await db.select({ contactId: subs.contactId }).from(subs).where(and(
-    eq(subs.plugin, list.plugin),
+    eq(subs.module, list.plugin),
     eq(subs.list, list.list),
     eq(subs.status, 'confirmed'),
     inArray(subs.contactId, [...byAddress.values()])

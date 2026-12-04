@@ -175,7 +175,7 @@ describe('the error log (decision 0018)', () => {
       await reportModulePartError(context(editor), report, known)
       await reportModulePartError(context(admin), report, known)
       const [group] = await test.owner.select().from(tables.errorLog)
-      expect(group).toMatchObject({ source: 'package:slot-probe', plugin: 'slot-probe', scope: 'widget broken', reported: 'browser', message: 'The widget is broken on purpose', path: '/collections/posts/1', count: 2 })
+      expect(group).toMatchObject({ source: 'package:slot-probe', module: 'slot-probe', scope: 'widget broken', reported: 'browser', message: 'The widget is broken on purpose', path: '/collections/posts/1', count: 2 })
       // Who reported it is not kept: the log holds no personal data.
       expect(JSON.stringify(group)).not.toContain(editor.id)
       expect(JSON.stringify(group)).not.toContain('secret')
@@ -307,7 +307,7 @@ describe('the error log (decision 0018)', () => {
     await recordError(context(), { source: 'api', error: refused })
     const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.package'))
     expect(entry).toMatchObject({ targetId: 'shop', meta: { action: 'collections.posts.publish', reason: 'not-granted' }, via: 'admin' })
-    expect(await test.owner.select().from(tables.moduleRefusals)).toMatchObject([{ plugin: 'shop', count: 1 }])
+    expect(await test.owner.select().from(tables.moduleRefusals)).toMatchObject([{ module: 'shop', count: 1 }])
   })
 
   it('never throws and never audits when a refusal cannot be counted', async () => {

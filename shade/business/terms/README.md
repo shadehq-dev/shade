@@ -5,7 +5,7 @@ code it describes.
 
 The business layer's terms acceptance (decision 0002 point 21.11, batch EB7): which version of which terms a person
 accepted and when, and the EU's 14-day right of withdrawal with its exceptions. What the module SDK's `acceptTerms` in
-the docs' [background and services](https://docs.shadehq.dev/developers/plugins/background-and-services) page is made
+the docs' [background and services](https://docs.shadehq.dev/developers/modules/background-and-services) page is made
 of.
 
 ## Code

@@ -22,7 +22,7 @@ import { setInstalledModuleSwitch } from '../kernel/modules/switch.ts'
 import { createVault } from '../kernel/vault.ts'
 import { readLocales, setModuleMessages } from '../kernel/messages.ts'
 import { builtinCollections, clearCollections, registerCollectionActions, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
-import { moduleCapabilities as moduleCapabilitiesTable, plugins as modulesTable, programs as programsTable, settings as settingsTable } from '../exports/tables-all.ts'
+import { moduleCapabilities as moduleCapabilitiesTable, modules as modulesTable, programs as programsTable, settings as settingsTable } from '../exports/tables-all.ts'
 import { withProcessConnections } from '../features/packages/server/connections.ts'
 import { refreshInstalledModuleSwitch as refreshSwitch } from '../exports/core.ts'
 import { handleFirst } from './handle-first.ts'
@@ -371,6 +371,6 @@ export async function setModuleSettings(db: Database, plugin: string, settings: 
 
 /** Agrees to a capability for a module in a test, as an admin does on the consent screen: active, with its parameters. */
 export async function grantCapability(db: Database, plugin: string, capability: string, params: Record<string, unknown> = {}): Promise<void> {
-  await scopedDb(db, { owner: 'packages', tenant: MAIN_TENANT }).insert(moduleCapabilitiesTable).values({ plugin, capability, state: 'active', params })
-    .onConflictDoUpdate({ target: [moduleCapabilitiesTable.plugin, moduleCapabilitiesTable.capability], set: { state: 'active', reason: null, params } })
+  await scopedDb(db, { owner: 'packages', tenant: MAIN_TENANT }).insert(moduleCapabilitiesTable).values({ module: plugin, capability, state: 'active', params })
+    .onConflictDoUpdate({ target: [moduleCapabilitiesTable.module, moduleCapabilitiesTable.capability], set: { state: 'active', reason: null, params } })
 }

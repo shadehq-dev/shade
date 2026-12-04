@@ -21,8 +21,8 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /** Where the instance is, for the plan: read from its database. Sandbox packages have no SHADE range and no migrations, so they are not in it. */
 export async function upgradeState(ctx: DataContext): Promise<UpgradeState> {
-  const [core, plugins, dataMigrations] = await Promise.all([appliedStamps(db(ctx), CORE_MIGRATIONS_TABLE), installedPackagesForPlan(ctx), dataMigrationRecords(db(ctx))])
-  return { plugins, applied: { core: [...core], plugins: {} }, dataMigrations }
+  const [core, modules, dataMigrations] = await Promise.all([appliedStamps(db(ctx), CORE_MIGRATIONS_TABLE), installedPackagesForPlan(ctx), dataMigrationRecords(db(ctx))])
+  return { modules, applied: { core: [...core], modules: {} }, dataMigrations }
 }
 
 /** The operator steps of the releases after `from`, up to `to`, for every instance or one running a module they name, oldest first. */
@@ -31,8 +31,8 @@ export function stepsBetween(file: ReleaseFile, from: string, to: string, instal
     .filter(release => compareVersions(release.version, from) > 0 && compareVersions(release.version, to) <= 0)
     .sort((a, b) => compareVersions(a.version, b.version))
     .flatMap(release => release.steps
-      .filter(step => !step.plugins || step.plugins.some(name => installed.has(name)))
-      .map(step => ({ version: release.version, text: step.text, plugins: step.plugins ?? [] })))
+      .filter(step => !step.modules || step.modules.some(name => installed.has(name)))
+      .map(step => ({ version: release.version, text: step.text, modules: step.modules ?? [] })))
 }
 
 /**
@@ -43,16 +43,16 @@ export function stepsBetween(file: ReleaseFile, from: string, to: string, instal
 export async function planUpdate(ctx: DataContext, file: ReleaseFile, current: string): Promise<UpdatePreview> {
   const [state, staged] = await Promise.all([upgradeState(ctx), stagedPackagesForPlan(ctx)])
   // The packages staged for a later SHADE replace the installed ones where the target fits them, as its start switches them in (batch UP2).
-  const plan = upgradePlan({ shade: file.shade, journal: file.migrations, plugins: staged.filter(pkg => satisfiesVersion(file.shade, pkg.shade)) }, state)
+  const plan = upgradePlan({ shade: file.shade, journal: file.migrations, modules: staged.filter(pkg => satisfiesVersion(file.shade, pkg.shade)) }, state)
   const order = compareVersions(file.shade, current)
   const notes = new Map(file.migrations.map(migration => [migration.tag, migration.note]))
   return {
     from: current,
     to: file.shade,
     direction: order > 0 ? 'newer' : order === 0 ? 'same' : 'older',
-    steps: stepsBetween(file, current, file.shade, new Set(state.plugins.map(plugin => plugin.name))),
+    steps: stepsBetween(file, current, file.shade, new Set(state.modules.map(plugin => plugin.name))),
     migrations: plan.migrations.core.map(tag => ({ tag, note: notes.get(tag) ?? '' })),
-    plugins: plan.plugins,
+    modules: plan.modules,
     openDataMigrations: plan.openDataMigrations,
     blocking: plan.blocking,
     ready: plan.ready
@@ -72,7 +72,7 @@ export async function previewUpdate(ctx: ServiceContext, text: string, current: 
     targetType: 'upgrade',
     targetId: file.shade,
     summary: `Previewed the update from SHADE ${current} to ${file.shade}`,
-    meta: { from: current, to: file.shade, migrations: preview.migrations.length, leftOut: preview.plugins.map(plugin => plugin.name), ready: preview.ready }
+    meta: { from: current, to: file.shade, migrations: preview.migrations.length, leftOut: preview.modules.map(plugin => plugin.name), ready: preview.ready }
   })
   return preview
 }

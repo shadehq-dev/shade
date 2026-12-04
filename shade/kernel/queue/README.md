@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 How it works, and its rules: [Core's queues](https://docs.shadehq.dev/developers/redis#cores-queues) in the developer
-docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-services#jobs) for modules.
+docs, and [Jobs](https://docs.shadehq.dev/developers/modules/background-and-services#jobs) for modules.
 
 The queues, the outbox and its relay are the kernel's (decision 0019 point 1.1), beside the consumer. The admin's side
 (the console's report and cancelling a job, what the queue keeps and counts) is the `queue` part of the operations

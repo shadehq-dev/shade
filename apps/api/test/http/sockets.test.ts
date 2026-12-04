@@ -83,8 +83,8 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
   })
   beforeEach(async () => {
     await test.owner.delete(tables.accounts)
-    await test.owner.delete(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.plugin, 'socket-chat'))
-    await test.owner.insert(tables.moduleCapabilities).values([{ plugin: 'socket-chat', capability: 'realtime', state: 'active' }, { plugin: 'socket-chat', capability: 'accounts', state: 'active' }])
+    await test.owner.delete(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.module, 'socket-chat'))
+    await test.owner.insert(tables.moduleCapabilities).values([{ module: 'socket-chat', capability: 'realtime', state: 'active' }, { module: 'socket-chat', capability: 'accounts', state: 'active' }])
     await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
     await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
     setInstalledModuleSwitch([], [])

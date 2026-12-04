@@ -88,17 +88,17 @@ describe('the plugin route dispatcher', () => {
     await test.owner.delete(tables.idempotencyKeys)
     await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
     await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
-    await test.owner.delete(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.plugin, 'dispatch-optional'))
+    await test.owner.delete(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.module, 'dispatch-optional'))
     await test.owner.insert(tables.moduleCapabilities).values([
-      { plugin: 'dispatch-optional', capability: 'http', state: 'active' },
-      { plugin: 'dispatch-optional', capability: 'accounts', state: 'active' }
+      { module: 'dispatch-optional', capability: 'http', state: 'active' },
+      { module: 'dispatch-optional', capability: 'accounts', state: 'active' }
     ])
   })
 
   const call = (path: string, headers: Record<string, string> = {}) =>
     createApp(runtime).request(`/api/v1/account${path}`, { headers: { 'x-forwarded-for': '203.0.113.70', 'origin': SITE, ...headers } })
   const skip = (capability: string) => test.owner.update(tables.moduleCapabilities).set({ state: 'skipped', reason: 'admin' })
-    .where(and(eq(tables.moduleCapabilities.plugin, 'dispatch-optional'), eq(tables.moduleCapabilities.capability, capability)))
+    .where(and(eq(tables.moduleCapabilities.module, 'dispatch-optional'), eq(tables.moduleCapabilities.capability, capability)))
 
   it('runs the route at the plugin\'s root, and hands repeated query keys over as a list', async () => {
     expect(await (await call('/dispatch-echo')).json()).toEqual({ root: true })

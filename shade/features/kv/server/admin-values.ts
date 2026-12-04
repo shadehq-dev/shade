@@ -19,7 +19,7 @@ export const ADMIN_KV_PREFIX = 'admin:'
 /** The value kept under `key` for the module, as a plain value of its own (not an account's), with when it was written; null when there is none. */
 export async function readAdminKvValue(ctx: DataContext, plugin: string, key: string): Promise<{ value: unknown, updatedAt: Date } | null> {
   const d = moduleKvData
-  const [stored] = await db(ctx).select({ value: d.value, updatedAt: d.updatedAt }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, key), isNull(d.accountId)))
+  const [stored] = await db(ctx).select({ value: d.value, updatedAt: d.updatedAt }).from(d).where(and(eq(d.module, plugin), eq(d.key, key), isNull(d.accountId)))
   return stored ?? null
 }
 
@@ -31,14 +31,14 @@ export async function readAdminKvValue(ctx: DataContext, plugin: string, key: st
 export async function writeAdminKvValue(ctx: DataContext, plugin: string, key: string, value: Record<string, unknown>, baseUpdatedAt?: string | null): Promise<void> {
   if (!key.startsWith(ADMIN_KV_PREFIX)) throw new Error(`An admin's value is kept under ${ADMIN_KV_PREFIX}…, not ${key}`)
   const d = moduleKvData
-  const [current] = await db(ctx).select({ updatedAt: d.updatedAt }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, key))).for('update')
+  const [current] = await db(ctx).select({ updatedAt: d.updatedAt }).from(d).where(and(eq(d.module, plugin), eq(d.key, key))).for('update')
   assertUnchangedSince(baseUpdatedAt, current?.updatedAt ?? null)
   if (!current && baseUpdatedAt !== undefined) {
     // Nothing was there when the page was loaded: a first value written meanwhile is someone else's.
-    const [made] = await db(ctx).insert(d).values({ plugin, key, value }).onConflictDoNothing().returning({ key: d.key })
+    const [made] = await db(ctx).insert(d).values({ module: plugin, key, value }).onConflictDoNothing().returning({ key: d.key })
     if (!made) throw changedMeanwhile()
     return
   }
-  await db(ctx).insert(d).values({ plugin, key, value })
-    .onConflictDoUpdate({ target: [d.plugin, d.key], set: { value, counter: null, accountId: null, expiresAt: null, updatedAt: new Date() } })
+  await db(ctx).insert(d).values({ module: plugin, key, value })
+    .onConflictDoUpdate({ target: [d.module, d.key], set: { value, counter: null, accountId: null, expiresAt: null, updatedAt: new Date() } })
 }

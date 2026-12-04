@@ -44,7 +44,7 @@ const INTERRUPTED_AFTER_MS = 60_000
 export const INTERRUPTED_ERROR = 'Interrupted: SHADE stopped during the webhook call'
 
 /** Whose build hook: a frontend's, or a module's. */
-type BuildHookOwner = { frontendId: string } | { plugin: string }
+type BuildHookOwner = { frontendId: string } | { module: string }
 
 /** How a call of a build hook went: the answer's status only, never the other side's text. */
 export interface BuildHookResult {
@@ -61,7 +61,7 @@ export interface BuildHookBurst {
 }
 
 function ownedBy(owner: BuildHookOwner): SQL {
-  return 'frontendId' in owner ? eq(buildHookDeliveries.frontendId, owner.frontendId) : eq(buildHookDeliveries.plugin, owner.plugin)
+  return 'frontendId' in owner ? eq(buildHookDeliveries.frontendId, owner.frontendId) : eq(buildHookDeliveries.module, owner.module)
 }
 
 /**
@@ -71,7 +71,7 @@ function ownedBy(owner: BuildHookOwner): SQL {
  */
 export async function deliverBuildHook(ctx: DataContext, owner: BuildHookOwner, burst: BuildHookBurst, call: () => Promise<BuildHookResult>): Promise<BuildHookResult> {
   const [row] = await db(ctx).insert(buildHookDeliveries)
-    .values({ ...('frontendId' in owner ? { frontendId: owner.frontendId } : { plugin: owner.plugin }), reasons: [...burst.reasons], requestedById: burst.requestedById })
+    .values({ ...('frontendId' in owner ? { frontendId: owner.frontendId } : { module: owner.module }), reasons: [...burst.reasons], requestedById: burst.requestedById })
     .returning({ id: buildHookDeliveries.id })
   const result = await call()
   const status = result.ok ? 'sent' : 'failed'
@@ -136,10 +136,10 @@ export async function lastFrontendDeliveries(db: DbOrTx, frontendIds: readonly s
 }
 
 /** The module `ctx` was made for; a build hook's log is kept per module. */
-export function moduleOwner(ctx: ServiceContext): { plugin: string } {
-  const plugin = moduleOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'contentDelivery.errors.buildHookNeedsModule' }, 'A plugin\'s build hook is called with the context SHADE gave the plugin')
-  return { plugin }
+export function moduleOwner(ctx: ServiceContext): { module: string } {
+  const name = moduleOfContext(ctx)
+  if (!name) throw forbidden({ key: 'contentDelivery.errors.buildHookNeedsModule' }, 'A module\'s build hook is called with the context SHADE gave the module')
+  return { module: name }
 }
 
 /**
@@ -187,8 +187,8 @@ export async function reportBuildHooks(ctx: ServiceContext, input: z.input<typeo
  * newest, so a site or frontend not rebuilt for longer than the period still shows its last build. How many went.
  */
 export async function purgeBuildHookDeliveries(db: DbOrTx, before: Date): Promise<number> {
-  const newest = db.selectDistinctOn([buildHookDeliveries.frontendId, buildHookDeliveries.plugin], { id: buildHookDeliveries.id }).from(buildHookDeliveries)
-    .orderBy(buildHookDeliveries.frontendId, buildHookDeliveries.plugin, desc(buildHookDeliveries.createdAt), desc(buildHookDeliveries.id))
+  const newest = db.selectDistinctOn([buildHookDeliveries.frontendId, buildHookDeliveries.module], { id: buildHookDeliveries.id }).from(buildHookDeliveries)
+    .orderBy(buildHookDeliveries.frontendId, buildHookDeliveries.module, desc(buildHookDeliveries.createdAt), desc(buildHookDeliveries.id))
   const gone = await db.delete(buildHookDeliveries)
     .where(and(lt(buildHookDeliveries.createdAt, before), notInArray(buildHookDeliveries.id, newest)))
     .returning({ id: buildHookDeliveries.id })

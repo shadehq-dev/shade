@@ -76,7 +76,7 @@ async function seed(databaseUrl: string, plugins: readonly E2eModule[]): Promise
     // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-module.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.modulePackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
-    await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
+    await db.insert(tables.modules).values({ name: 'dev-probe', enabled: true, settings: {} })
     // And one changed after it was signed (renamed): the API leaves it out at start, and the Modules screen says why.
     await db.insert(tables.modulePackages).values({ name: 'tampered-probe', version: '0.0.1', package: { ...probe, name: 'tampered-probe' }, signedBy: 'shade-tests-packages' })
     // And one that builds on a module that is not installed (decision 0012): the API leaves it out at start too.

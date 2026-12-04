@@ -29,7 +29,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     // The scratch database starts empty, as the operator's is.
     await emptyDatabase({ db: scratch.owner })
     await live.owner.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
-    await live.owner.insert(tables.moduleFileData).values({ plugin: 'shop', key: 'invoices/1.pdf', contentType: 'application/pdf', size: 5, body: new Uint8Array([37, 80, 68, 70, 45]) })
+    await live.owner.insert(tables.moduleFileData).values({ module: 'shop', key: 'invoices/1.pdf', contentType: 'application/pdf', size: 5, body: new Uint8Array([37, 80, 68, 70, 45]) })
   })
   afterEach(async () => {
     await live.drop()

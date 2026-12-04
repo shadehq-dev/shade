@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is made of in the code, and its tests.
+What [Programs](https://docs.shadehq.dev/guide/modules/programs) in the docs is made of in the code, and its tests.
 
 ## Code
 

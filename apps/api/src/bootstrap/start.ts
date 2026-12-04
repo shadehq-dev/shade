@@ -152,7 +152,7 @@ async function recordUpgradeAtStart(runtime: Runtime, migrations: { core: string
   try {
     const row = await recordUpgrade(runtime.db, {
       shadeVersion: SHADE_VERSION,
-      plugins: Object.fromEntries(plugins.map(plugin => [plugin.name, plugin.version])),
+      modules: Object.fromEntries(plugins.map(plugin => [plugin.name, plugin.version])),
       migrations,
       ranBy: `${runtime.config.SHADE_API_ROLE}@${hostname()}`,
       backupId

@@ -46,15 +46,15 @@ describe('the build hooks\' delivery log', () => {
 
     const log = (await rows()).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
     expect(log).toMatchObject([
-      { frontendId, plugin: null, status: 'sent', responseStatus: 200, error: null, reasons: ['Published a page', 'Published a post'] },
-      { frontendId, plugin: null, status: 'failed', responseStatus: 500, error: 'The webhook answered 500', reasons: ['Unpublished a page'] }
+      { frontendId, module: null, status: 'sent', responseStatus: 200, error: null, reasons: ['Published a page', 'Published a post'] },
+      { frontendId, module: null, status: 'failed', responseStatus: 500, error: 'The webhook answered 500', reasons: ['Unpublished a page'] }
     ])
     expect(log.every(row => row.finishedAt)).toBe(true)
   })
 
   it('is pending while the call is under way, and never marked sent once the sweep failed it', async () => {
-    const result = await deliverBuildHook(test, { plugin: 'site-builder' }, burst, async () => {
-      expect(await rows()).toMatchObject([{ plugin: 'site-builder', status: 'pending', finishedAt: null }])
+    const result = await deliverBuildHook(test, { module: 'site-builder' }, burst, async () => {
+      expect(await rows()).toMatchObject([{ module: 'site-builder', status: 'pending', finishedAt: null }])
       // SHADE stopped during the call, as far as the sweep can tell: a minute and more ago.
       await test.owner.update(tables.buildHookDeliveries).set({ createdAt: new Date(Date.now() - 5 * 60_000) })
       expect(await sweepBuildHookDeliveries(delivery())).toBe(1)
@@ -68,7 +68,7 @@ describe('the build hooks\' delivery log', () => {
     const ago = (ms: number) => new Date(Date.now() - ms)
     await test.owner.insert(tables.buildHookDeliveries).values([
       { frontendId, status: 'pending', reasons: ['before a restart'], createdAt: ago(5 * 60_000) },
-      { plugin: 'site-builder', status: 'pending', reasons: ['under way'], createdAt: new Date() },
+      { module: 'site-builder', status: 'pending', reasons: ['under way'], createdAt: new Date() },
       { frontendId, status: 'sent', reasons: ['old, sent'], createdAt: ago(5 * 60_000) },
       { frontendId, status: 'failed', reasons: ['old, failed'], error: 'The webhook answered 500', createdAt: ago(5 * 60_000) }
     ])
@@ -89,7 +89,7 @@ describe('the build hooks\' delivery log', () => {
       { frontendId, status: 'sent', reasons: ['early'], createdAt: at(0) },
       { frontendId, status: 'failed', reasons: ['hook down'], createdAt: at(1) },
       { frontendId, status: 'sent', reasons: ['during the build'], createdAt: at(5) },
-      { plugin: 'site-builder', status: 'sent', reasons: ['the site'], createdAt: at(0) }
+      { module: 'site-builder', status: 'sent', reasons: ['the site'], createdAt: at(0) }
     ])
     expect(await settleBuildReport(delivery(), { frontendId }, { ok: false, error: 'build exited with 1', startedAt: at(2) })).toHaveLength(1)
     expect(await settleBuildReport(delivery(), { frontendId }, { ok: true, error: null, startedAt: at(6) })).toHaveLength(1)
@@ -114,8 +114,8 @@ describe('the build hooks\' delivery log', () => {
     await test.owner.insert(tables.buildHookDeliveries).values([
       { frontendId, status: 'sent', reasons: ['frontend, a year ago'], createdAt: daysAgo(365) },
       { frontendId, status: 'sent', reasons: ['frontend, last month'], createdAt: daysAgo(30) },
-      { plugin: 'site-builder', status: 'sent', reasons: ['site, a year ago'], createdAt: daysAgo(365) },
-      { plugin: 'site-builder', status: 'failed', reasons: ['site, four months ago'], createdAt: daysAgo(120) }
+      { module: 'site-builder', status: 'sent', reasons: ['site, a year ago'], createdAt: daysAgo(365) },
+      { module: 'site-builder', status: 'failed', reasons: ['site, four months ago'], createdAt: daysAgo(120) }
     ])
     const kind = retentionTargets().find(target => target.key === 'build-hook-deliveries')!
     expect(kind).toMatchObject({ defaultDays: 90, minDays: 7 })

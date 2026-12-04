@@ -14,7 +14,7 @@ export {
   accountCredentials, accountLogins, accountRoles, accounts, apiTokens, auditLog, backupRuns, dataMigrationsTable, errorLog,
   frontends, idempotencyKeys, maintenance, media, permissionRefusals, moduleBackups, moduleCapabilities, moduleFileData,
   moduleKvData, moduleOauthGrants, moduleOauthStates, moduleOutboundLimits, modulePackages, moduleProcessStatus,
-  moduleRefusals, plugins, moduleStagedPackages, providerSettings, queueOutbox, teamCredentials, teamLinks, teamMembers,
+  moduleRefusals, modules, moduleStagedPackages, providerSettings, queueOutbox, teamCredentials, teamLinks, teamMembers,
   teamSessions, untrustedModules
 } from './tables-all.ts'
 

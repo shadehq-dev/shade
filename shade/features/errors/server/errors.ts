@@ -84,7 +84,7 @@ function prepare(report: ErrorReport, now: Date) {
     values: {
       source: report.source,
       level: report.level ?? 'error',
-      plugin,
+      module: plugin,
       feature: report.feature ?? null,
       scope: report.scope ? report.scope.slice(0, 200) : null,
       reported: report.reported ?? 'server',
@@ -288,8 +288,8 @@ async function countForAccount(db: DbOrTx, actor: Pick<Actor, 'id'>, action: str
 /** One more refusal of the module this hour; true for the hour's first. */
 async function countForModule(db: DbOrTx, plugin: string, action: string, now: Date): Promise<boolean> {
   if (!plugin) return false
-  const [row] = await db.insert(moduleRefusals).values({ plugin: plugin.slice(0, 100), hour: hourOf(now), count: 1, lastAction: action, lastAt: now })
-    .onConflictDoUpdate({ target: [moduleRefusals.plugin, moduleRefusals.hour], set: { count: sql`${moduleRefusals.count} + 1`, lastAction: action, lastAt: now } })
+  const [row] = await db.insert(moduleRefusals).values({ module: plugin.slice(0, 100), hour: hourOf(now), count: 1, lastAction: action, lastAt: now })
+    .onConflictDoUpdate({ target: [moduleRefusals.module, moduleRefusals.hour], set: { count: sql`${moduleRefusals.count} + 1`, lastAction: action, lastAt: now } })
     .returning({ count: moduleRefusals.count })
   return row?.count === 1
 }
@@ -313,7 +313,7 @@ export async function permissionRefusalSurges(ctx: DataContext, since: Date, now
  * `permissionRefusalSurges`: for the module manager's surge rule (`module-refusals`).
  */
 export async function moduleRefusalSurges(ctx: DataContext, since: Date, now: Date, atLeast: number): Promise<{ plugin: string, count: number, lastAction: string }[]> {
-  return db(ctx).select({ plugin: moduleRefusals.plugin, count: moduleRefusals.count, lastAction: moduleRefusals.lastAction })
+  return db(ctx).select({ plugin: moduleRefusals.module, count: moduleRefusals.count, lastAction: moduleRefusals.lastAction })
     .from(moduleRefusals)
     .where(and(eq(moduleRefusals.hour, hourOf(now)), gte(moduleRefusals.count, atLeast), gt(moduleRefusals.lastAt, since)))
     .orderBy(desc(moduleRefusals.count)).limit(MAX_SURGES)
@@ -329,7 +329,7 @@ export async function moduleErrorCount(ctx: DataContext, plugin: string, now = n
   const [row] = await db(ctx).select({ value: sql<number>`coalesce(sum(${errorLogHours.count}), 0)`.mapWith(Number) })
     .from(errorLogHours)
     .innerJoin(errorLog, eq(errorLog.id, errorLogHours.groupId))
-    .where(and(eq(errorLog.plugin, plugin), eq(errorLog.level, level), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, new Date(hourOf(now).getTime() - HOUR_MS))))
+    .where(and(eq(errorLog.module, plugin), eq(errorLog.level, level), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, new Date(hourOf(now).getTime() - HOUR_MS))))
   return row?.value ?? 0
 }
 
@@ -370,7 +370,7 @@ function toGroup(row: typeof errorLog.$inferSelect, daily?: number[]): ErrorGrou
     id: row.id,
     source: row.source as ErrorSource,
     level: row.level === 'warning' ? 'warning' : 'error',
-    plugin: row.plugin,
+    plugin: row.module,
     scope: row.scope,
     reported: row.reported === 'browser' ? 'browser' : 'server',
     name: row.name,

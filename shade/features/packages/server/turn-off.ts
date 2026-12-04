@@ -21,7 +21,7 @@ import { languagesOf, publicAddresses } from '../../paths/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { activeAdmins } from '../../team/server/index.ts'
 import { moduleOwnedRows, moduleSettingsWithoutSecrets } from './export-data.ts'
-import { moduleBackups, plugins as modulesTable } from './modules.sql.ts'
+import { moduleBackups, modules as modulesTable } from './modules.sql.ts'
 import { untrustedModules } from './untrusted.sql.ts'
 import { log } from '../../../kernel/log.ts'
 import { db } from './data.ts'
@@ -240,7 +240,7 @@ export async function uninstallModule(ctx: ServiceContext, name: string, input: 
     if (dependents.length) throw conflict({ key: 'packages.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     // Read under the lock, in the transaction that deletes: nothing written before the switch was held is left out.
     const backup = await collectModuleData(txCtx, plugin)
-    const [saved] = await tx.insert(moduleBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: teamMemberIdOf(ctx) }).returning()
+    const [saved] = await tx.insert(moduleBackups).values({ module: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: teamMemberIdOf(ctx) }).returning()
     // The module's own clean-up (decision 0011), with the backup safe; if it fails, nothing is removed.
     if (plugin.onUninstall) await plugin.onUninstall(forModule(txCtx, name))
     const moduleTables = Object.values(plugin.db?.tables ?? {})
@@ -277,7 +277,7 @@ export async function uninstallModule(ctx: ServiceContext, name: string, input: 
 }
 
 function summaryOf(row: typeof moduleBackups.$inferSelect): ModuleBackupSummary {
-  return { id: row.id, plugin: row.plugin, version: row.version, rows: row.rows, createdAt: toIso(row.createdAt) }
+  return { id: row.id, plugin: row.module, version: row.version, rows: row.rows, createdAt: toIso(row.createdAt) }
 }
 
 /** Backups made by uninstalls, newest first. Permission: `packages.manage`. */
@@ -293,7 +293,7 @@ export async function getModuleBackup(ctx: ServiceContext, id: string): Promise<
   const key = normalizeUuid(id)
   const [row] = key ? await db(ctx).select().from(moduleBackups).where(eq(moduleBackups.id, key)) : []
   if (!row) throw notFound({ key: 'packages.errors.backupNotFound' }, 'Backup not found')
-  await recordAuditAlone(ctx, ctx, { action: 'packages.backup.download', targetType: 'package', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
+  await recordAuditAlone(ctx, ctx, { action: 'packages.backup.download', targetType: 'package', targetId: row.module, summary: `Downloaded a backup of the ${row.module} plugin` })
   return row.data
 }
 
@@ -305,7 +305,7 @@ export async function deleteModuleBackup(ctx: ServiceContext, id: string): Promi
     const tx = db(inTx)
     const [row] = key ? await tx.delete(moduleBackups).where(eq(moduleBackups.id, key)).returning() : []
     if (!row) throw notFound({ key: 'packages.errors.backupNotFound' }, 'Backup not found')
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.backup.delete', targetType: 'package', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.backup.delete', targetType: 'package', targetId: row.module, summary: `Deleted a backup of the ${row.module} plugin` })
   })
 }
 

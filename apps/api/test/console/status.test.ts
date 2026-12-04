@@ -7,8 +7,8 @@ const NOW = Date.parse('2026-11-26T12:00:00Z')
 /** An instance that is ready: every part answers, nothing pending, a heartbeat 5 seconds ago. */
 const ready = (parts: Partial<StatusDeps> = {}): StatusDeps => ({
   database: async () => {},
-  pending: async (): Promise<PendingMigrations> => ({ core: [], plugins: {} }),
-  plugins: async () => ({ loaded: ['shop'], leftOut: [], migrations: [{ name: 'shop', folder: '/modules/shop/migrations' }] }),
+  pending: async (): Promise<PendingMigrations> => ({ core: [], modules: {} }),
+  modules: async () => ({ loaded: ['shop'], leftOut: [], migrations: [{ name: 'shop', folder: '/modules/shop/migrations' }] }),
   heartbeat: async () => ({ worker: 'worker-1', at: NOW - 5000 }),
   now: () => NOW,
   out: () => {},
@@ -16,42 +16,42 @@ const ready = (parts: Partial<StatusDeps> = {}): StatusDeps => ({
 })
 
 /** The shop module's migration pending, once the modules' folders are asked about. */
-const shopPending = (plugins: readonly unknown[]): PendingMigrations => ({ core: [], plugins: plugins.length ? { shop: ['0002_stock'] } : {} })
+const shopPending = (modules: readonly unknown[]): PendingMigrations => ({ core: [], modules: modules.length ? { shop: ['0002_stock'] } : {} })
 
 describe('the status report', () => {
   it('is ok when every part is', async () => {
     expect(await readStatus(ready())).toEqual({
       ok: true,
       database: { ok: true, message: 'The database answered.' },
-      migrations: { ok: true, core: [], plugins: {} },
+      migrations: { ok: true, core: [], modules: {} },
       worker: { ok: true, lastSeenAt: '2026-11-26T11:59:55.000Z', worker: 'worker-1' },
-      plugins: { ok: true, loaded: ['shop'], leftOut: [] }
+      modules: { ok: true, loaded: ['shop'], leftOut: [] }
     })
   })
 
-  it('reads the plugins\' pending migrations from where the loaded plugins keep them', async () => {
+  it('reads the modules\' pending migrations from where the loaded modules keep them', async () => {
     const asked: string[][] = []
     const report = await readStatus(ready({
-      pending: async (plugins) => {
-        asked.push(plugins.map(plugin => plugin.name))
-        return shopPending(plugins)
+      pending: async (modules) => {
+        asked.push(modules.map(module => module.name))
+        return shopPending(modules)
       }
     }))
     expect(asked).toEqual([[], ['shop']])
-    expect(report).toMatchObject({ ok: false, migrations: { ok: false, core: [], plugins: { shop: ['0002_stock'] } } })
+    expect(report).toMatchObject({ ok: false, migrations: { ok: false, core: [], modules: { shop: ['0002_stock'] } } })
   })
 
-  it('does not load the plugins while core\'s migrations are pending', async () => {
+  it('does not load the modules while core\'s migrations are pending', async () => {
     let loaded = false
     const report = await readStatus(ready({
-      pending: async () => ({ core: ['0001_a'], plugins: {} }),
-      plugins: async () => {
+      pending: async () => ({ core: ['0001_a'], modules: {} }),
+      modules: async () => {
         loaded = true
         return { loaded: [], leftOut: [], migrations: [] }
       }
     }))
     expect(loaded).toBe(false)
-    expect(report).toMatchObject({ ok: false, migrations: { ok: false, core: ['0001_a'] }, plugins: { ok: false, message: 'Not read: core\'s migrations are pending.' } })
+    expect(report).toMatchObject({ ok: false, migrations: { ok: false, core: ['0001_a'] }, modules: { ok: false, message: 'Not read: core\'s migrations are pending.' } })
   })
 
   it('says why the database did not answer, and reads nothing that needs it', async () => {
@@ -64,14 +64,14 @@ describe('the status report', () => {
       ok: false,
       database: { ok: false, message: 'Cannot reach the database at localhost:5432/shade: refused' },
       migrations: { ok: false, message: 'Not read: the database did not answer.' },
-      plugins: { ok: false, message: 'Not read: the database did not answer.' },
+      modules: { ok: false, message: 'Not read: the database did not answer.' },
       worker: { ok: true }
     })
   })
 
-  it('names the plugins left out', async () => {
-    const report = await readStatus(ready({ plugins: async () => ({ loaded: [], leftOut: ['shop'], migrations: [] }) }))
-    expect(report.plugins).toEqual({ ok: false, loaded: [], leftOut: ['shop'] })
+  it('names the modules left out', async () => {
+    const report = await readStatus(ready({ modules: async () => ({ loaded: [], leftOut: ['shop'], migrations: [] }) }))
+    expect(report.modules).toEqual({ ok: false, loaded: [], leftOut: ['shop'] })
   })
 
   it('says the worker is not running without a heartbeat in two minutes, and why Redis did not answer', async () => {
@@ -86,12 +86,12 @@ describe('the status report', () => {
   })
 
   it('reads as one line per part', async () => {
-    const report = await readStatus(ready({ pending: async plugins => shopPending(plugins) }))
+    const report = await readStatus(ready({ pending: async modules => shopPending(modules) }))
     expect(statusLines(report, NOW)).toEqual([
       'database   ok     The database answered.',
       'migrations failed 1 pending (shop: 0002_stock)',
       'worker     ok     Last heartbeat 5 seconds ago, from worker-1.',
-      'plugins    ok     Loaded: shop.'
+      'modules    ok     Loaded: shop.'
     ])
   })
 })

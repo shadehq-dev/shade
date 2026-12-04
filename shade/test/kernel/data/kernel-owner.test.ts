@@ -80,8 +80,8 @@ describe('the kernel\'s functions that take a handle', () => {
   })
 
   it('writes the upgrade history as the kernel, whoever\'s handle it is given', async () => {
-    await recordUpgrade(scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }), { shadeVersion: '0.1.0', plugins: {}, migrations: { core: ['0000_baseline'], modules: {} }, ranBy: 'test' })
-    await recordUpgrade(test.db, { shadeVersion: '0.2.0', plugins: {}, migrations: { core: [], modules: {} }, ranBy: 'test' })
+    await recordUpgrade(scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }), { shadeVersion: '0.1.0', modules: {}, migrations: { core: ['0000_baseline'], modules: {} }, ranBy: 'test' })
+    await recordUpgrade(test.db, { shadeVersion: '0.2.0', modules: {}, migrations: { core: [], modules: {} }, ranBy: 'test' })
     expect(await seen()).toEqual(['upgrade_history: kernel', 'upgrade_history: kernel'])
   })
 

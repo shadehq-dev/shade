@@ -13,7 +13,7 @@ export const notificationStatusEnum = pgEnum('notification_status', ['scheduled'
  */
 export const notifications = pgTable('notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   key: text('key').notNull(),
   recipient: text('recipient').notNull(),
   subject: text('subject').notNull(),
@@ -27,7 +27,7 @@ export const notifications = pgTable('notifications', {
   error: text('error'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
-  unique('notifications_module_key_unique').on(t.plugin, t.key),
+  unique('notifications_module_key_unique').on(t.module, t.key),
   index('notifications_due_idx').on(t.sendAt).where(sql`${t.status} = 'scheduled'`),
   index('notifications_recipient_idx').on(t.recipient)
 ])

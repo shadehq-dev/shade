@@ -6,7 +6,7 @@ import { teamMembers } from '../../team/server/index.ts'
  * State and settings of each module of the catalog (decision 0011). No row: the module is off, with no settings.
  * Modules' own tables always exist (created on start), empty while unused.
  */
-export const plugins = pgTable('modules', {
+export const modules = pgTable('modules', {
   /** The module's name (`appointments`). */
   name: text('name').primaryKey(),
   enabled: boolean('enabled').notNull().default(false),
@@ -17,7 +17,7 @@ export const plugins = pgTable('modules', {
   updatedBy: uuid('updated_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   updatedAt: updatedAt()
 })
-markSecret(plugins, ['secrets'])
+markSecret(modules, ['secrets'])
 
 /**
  * What an uninstall deleted (decision 0011: uninstall takes a backup first): the module's settings without
@@ -26,7 +26,7 @@ markSecret(plugins, ['secrets'])
  */
 export const moduleBackups = pgTable('module_backups', {
   id: id(),
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   version: text('version').notNull(),
   /** Rows backed up, over all tables and collections. */
   rows: integer('rows').notNull(),

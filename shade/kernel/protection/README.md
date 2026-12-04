@@ -53,7 +53,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
   user), counted per user (`applyRateLimit`'s `{ user: id }` key) after the session is read, and always
   `ACCOUNT_ROUTE_IP_LIMIT` (300 a minute per IP, named `<plugin>:<METHOD> <path>:ip`) before it. An idempotent
   user route keeps its keys per user (`withIdempotency(c, body, run, owner)`). See
-  [Writing a module](https://docs.shadehq.dev/developers/plugins).
+  [Writing a module](https://docs.shadehq.dev/developers/modules).
 - **App setup** (`apps/api/src/bootstrap/app.ts` and the route groups in `apps/api/src/routes/`): request id, logger, secure headers, body limit, CORS for
   `/api/v1/account/*`, role-based mounting (the `worker` container role mounts `/health` only). Config in `apps/api/src/config.ts` (`SHADE_API_ROLE`,
   `SHADE_API_URL`, `SHADE_ADMIN_URL`, `APP_SECRET`, `BODY_LIMIT_BYTES`; the site's origin is the Site URL setting, decision 0016). The `public` role's 404 for admin screens is

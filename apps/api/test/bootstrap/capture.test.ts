@@ -49,7 +49,7 @@ describe('where the API catches what fails (decision 0018)', () => {
     // The worker container role's background work, with only the test's schedule (bootstrap/worker.ts).
     const stop = await startBackground(runtime, { include: schedule => schedule.name === 'shop.sync' })
     try {
-      await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'job', plugin: 'shop', scope: 'shop.sync', message: 'The stock sync failed' }]), { timeout: 5_000 })
+      await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'job', module: 'shop', scope: 'shop.sync', message: 'The stock sync failed' }]), { timeout: 5_000 })
     } finally {
       await stop()
     }
@@ -60,7 +60,7 @@ describe('where the API catches what fails (decision 0018)', () => {
   it('records an uploaded plugin\'s process that stopped by itself as source sandbox', async () => {
     // The sandbox calls this when a module's process exits on its own (sandbox/host.test.ts stops one for real).
     sandboxCrashes(report => runtime.reportError(report))('counter', 3)
-    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'sandbox', plugin: 'counter', name: 'SandboxCrash', message: 'The untrusted counter plugin stopped (exit code 3)' }]))
+    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'sandbox', module: 'counter', name: 'SandboxCrash', message: 'The untrusted counter plugin stopped (exit code 3)' }]))
   })
 
   it('records an unhandled rejection, then stops the process with exit code 1', async () => {

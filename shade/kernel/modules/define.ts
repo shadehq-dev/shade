@@ -234,7 +234,7 @@ export interface ModuleRoute {
  * collections, data sources, publish checks, MCP tools, retention, personal data, consent, the
  * admin's pages, sidebar, dashboard widgets, entry panels and settings sections) are
  * added by that feature's `manifest.ts` (module augmentation, decision 0003), which also checks and registers
- * them. See shade-docs: content/4.developers/3.plugins/2.manifest.md.
+ * them. See shade-docs: content/4.developers/3.modules/2.manifest.md.
  */
 export interface ShadeModule<N extends string = string> {
   /** kebab-case, unique. Prefix of its tables (snake_case), actions, routes and admin paths. */

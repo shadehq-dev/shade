@@ -85,7 +85,7 @@ describe('the worker\'s processes', () => {
   beforeEach(async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    for (const table of [tables.plugins, tables.moduleProcessStatus, tables.moduleCapabilities, tables.errorLog, tables.auditLog]) await test.owner.delete(table)
+    for (const table of [tables.modules, tables.moduleProcessStatus, tables.moduleCapabilities, tables.errorLog, tables.auditLog]) await test.owner.delete(table)
     threads.length = 0
     clock = manualClock(Date.now())
     redis = memoryRedis(clock)
@@ -160,7 +160,7 @@ describe('the worker\'s processes', () => {
     expect(threads).toHaveLength(5)
 
     // The optional process capability: off by default, so its process waits; switched on, it runs on both workers.
-    await test.owner.insert(tables.plugins).values({ name: 'optional-probe', enabled: true, settings: {} })
+    await test.owner.insert(tables.modules).values({ name: 'optional-probe', enabled: true, settings: {} })
     await setOptionalCapability(admin(one), 'optional-probe', 'process', { on: true })
     await eventually(() => expect(live().filter(name => name.includes('tidy'))).toEqual(['w1 optional-probe:tidy', 'w2 optional-probe:tidy']))
     await setOptionalCapability(admin(one), 'optional-probe', 'process', { on: false })
@@ -177,8 +177,8 @@ describe('the worker\'s processes', () => {
     await setModuleEnabled(admin(worker), 'process-probe', { enabled: true })
     await eventually(() => expect(live()).toContain('w1 process-probe:crash'))
     threads.find(thread => thread.spec.process === 'crash')!.exit(1, 'The probe crashed on purpose')
-    await eventually(async () => expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.plugin, 'process-probe'))).toMatchObject([
-      { source: 'package:process-probe', plugin: 'process-probe', scope: 'process:crash', message: 'The crash process of the process-probe plugin stopped: The probe crashed on purpose' }
+    await eventually(async () => expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.module, 'process-probe'))).toMatchObject([
+      { source: 'package:process-probe', module: 'process-probe', scope: 'process:crash', message: 'The crash process of the process-probe plugin stopped: The probe crashed on purpose' }
     ]))
     await eventually(async () => expect((await listProcessStatus(admin(worker), 'process-probe')).find(row => row.process === 'crash')).toMatchObject({ status: 'backoff', restarts: 1, lastError: 'The probe crashed on purpose' }))
   })

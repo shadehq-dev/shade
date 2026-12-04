@@ -261,7 +261,7 @@ describe('the 60-second safety re-read', () => {
     const reloads: string[] = []
     Object.assign(runtime, { reloadUntrustedModules: async (cause?: { action: string }) => void reloads.push(cause?.action ?? '') })
     await test.owner.insert(tables.untrustedModules).values({ name: 'greeter', version: '1.0.0', manifest: {} as never, code: 'export default {}' })
-    await test.owner.insert(tables.plugins).values({ name: 'greeter', enabled: true, settings: {} })
+    await test.owner.insert(tables.modules).values({ name: 'greeter', enabled: true, settings: {} })
     await runtime.follow()
     expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
     reloads.length = 0
@@ -271,7 +271,7 @@ describe('the 60-second safety re-read', () => {
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(reloads).toEqual([])
     // The watchdog in another container stopped it, and the message was lost; the Site URL changed too, also unheard.
-    await test.owner.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'greeter'))
+    await test.owner.update(tables.modules).set({ enabled: false }).where(eq(tables.modules.name, 'greeter'))
     await test.owner.update(tables.untrustedModules).set({ stoppedReason: 'it used 95% CPU', updatedAt: new Date() }).where(eq(tables.untrustedModules.name, 'greeter'))
     await updateSettings(lost(adminOn(runtime)), { siteUrl: SITE })
     await clock.advance(UNTRUSTED_SWITCH_REREAD_MS - 1)

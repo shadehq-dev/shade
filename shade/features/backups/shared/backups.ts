@@ -35,7 +35,7 @@ export const BackupManifest = z.object({
   /** The migrations applied when the backup was taken: core's tags, and each module's `created_at` stamps by its history table. */
   migrations: z.object({
     core: z.array(z.string()),
-    plugins: z.record(z.string(), z.array(z.number()))
+    modules: z.record(z.string(), z.array(z.number()))
   }),
   /** A sample of the private files with the SHA-256 of what was stored, for a rehearsal to read back. */
   files: z.array(z.object({ plugin: z.string(), key: z.string(), size: z.number().int().min(0), sha256: z.string().regex(/^[0-9a-f]{64}$/) })),

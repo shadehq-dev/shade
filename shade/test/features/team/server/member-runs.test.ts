@@ -88,7 +88,7 @@ describe('member runs (decision 0010 point 11)', () => {
     await startMemberRun(session('blog'))
     const forget = moduleOwnedData().find(data => data.key === 'member-runs')!
     expect(await forget.forget(test.db, 'shop')).toEqual({ memberRuns: 1 })
-    expect((await test.owner.select().from(tables.teamMemberRuns)).map(run => run.plugin)).toEqual(['blog'])
+    expect((await test.owner.select().from(tables.teamMemberRuns)).map(run => run.module)).toEqual(['blog'])
     await test.owner.delete(tables.teamMembers).where(eq(tables.teamMembers.id, member.id))
     expect(await test.owner.select().from(tables.teamMemberRuns)).toEqual([])
   })

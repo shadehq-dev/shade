@@ -129,17 +129,17 @@ describe('moduleFetch (decision 0011 point 13)', () => {
     useOutboundCounters(memoryCoordination().counters)
     answers = () => [PUBLIC]
     seen.length = 0
-    for (const table of [tables.plugins, tables.moduleCapabilities, tables.moduleRefusals, tables.moduleOutboundLimits]) await test.owner.delete(table)
+    for (const table of [tables.modules, tables.moduleCapabilities, tables.moduleRefusals, tables.moduleOutboundLimits]) await test.owner.delete(table)
   })
 
   const as = (): ServiceContext => testContext(test.db, { vault })
   const own = (plugin = 'fetcher') => asModule(as(), plugin)
   const refusals = async (plugin = 'fetcher') =>
-    (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, plugin)))[0]?.count ?? 0
+    (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, plugin)))[0]?.count ?? 0
   /** The hook setting, as an admin sets it on the Modules page (a secret, sealed). */
   const setHook = async (url: string) => {
-    await test.owner.insert(tables.plugins).values({ name: 'fetcher', enabled: true, settings: {}, secrets: { hookUrl: vault.seal(url) } } as never)
-      .onConflictDoUpdate({ target: tables.plugins.name, set: { secrets: { hookUrl: vault.seal(url) } } as never })
+    await test.owner.insert(tables.modules).values({ name: 'fetcher', enabled: true, settings: {}, secrets: { hookUrl: vault.seal(url) } } as never)
+      .onConflictDoUpdate({ target: tables.modules.name, set: { secrets: { hookUrl: vault.seal(url) } } as never })
   }
   const refused = (message: string) => ({ code: 'FORBIDDEN', message })
 

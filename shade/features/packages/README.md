@@ -6,9 +6,9 @@ request as the code it describes.
 The module manager installs signed server packages and sandboxed (untrusted) packages, turns modules on and off,
 keeps their settings, secrets and consent, and shows their health and outbound calls. Trusted modules run in the API
 process; untrusted ones run in a sandbox with only the capabilities they declare. The guides are
-[Managing modules](https://docs.shadehq.dev/guide/plugins/managing) and
-[Untrusted modules](https://docs.shadehq.dev/guide/plugins/untrusted); the developer pages are
-[Modules](https://docs.shadehq.dev/developers/plugins), [Trust](https://docs.shadehq.dev/developers/trust),
+[Managing modules](https://docs.shadehq.dev/guide/modules/managing) and
+[Untrusted modules](https://docs.shadehq.dev/guide/modules/untrusted); the developer pages are
+[Modules](https://docs.shadehq.dev/developers/modules), [Trust](https://docs.shadehq.dev/developers/trust),
 [Capabilities](https://docs.shadehq.dev/developers/capabilities) and
 [Processes](https://docs.shadehq.dev/developers/processes).
 

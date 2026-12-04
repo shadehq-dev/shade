@@ -17,7 +17,7 @@ import { moduleApprovals, modulePackagePending } from '../../../../features/pack
 import { installModulePackage, modulePackagesForStart } from '../../../../features/packages/server/packages.ts'
 import { listModulePackages } from '../../../../features/packages/server/package-versions.ts'
 import { modulePackages } from '../../../../features/packages/server/packages.sql.ts'
-import { plugins as modulesTable } from '../../../../features/packages/server/modules.sql.ts'
+import { modules as modulesTable } from '../../../../features/packages/server/modules.sql.ts'
 import { generateModuleKeys, signModuleFile } from '../../../../features/packages/server/signatures.ts'
 import type { InstallModulePackageConsent, PackageConsentInput } from '../../../../features/packages/shared/capabilities.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'

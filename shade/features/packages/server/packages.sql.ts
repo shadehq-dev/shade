@@ -7,7 +7,7 @@ import { moduleApprovals } from './approvals.sql.ts'
  * Server packages of trusted modules (decision 0011): signed by a trusted key or approved by an admin (point 6), loaded
  * by the API at start.
  * `package` is the file as it was signed, signature included, so every start checks it again (a key taken out of
- * SHADE_TRUSTED_MODULE_KEYS stops its packages from loading). Their switch and settings are rows of `plugins`.
+ * SHADE_TRUSTED_MODULE_KEYS stops its packages from loading). Their switch and settings are rows of `modules`.
  */
 export const modulePackages = pgTable('module_packages', {
   name: text('name').primaryKey(),

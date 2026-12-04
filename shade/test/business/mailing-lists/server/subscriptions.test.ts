@@ -76,7 +76,7 @@ describe('bulk mail rules', () => {
   }, now)
   const confirmTokenOf = (message: { text: string }) => new URL(/https:\S+/.exec(message.text)![0]).searchParams.get('token')!
   const rowOf = async (address: string, list = 'launch', plugin = 'news') => (await test.owner.select(withAddress).from(subs)
-    .where(and(eq(subs.plugin, plugin), eq(subs.list, list), eq(contactEmail(subs.contactId), address))))[0]!
+    .where(and(eq(subs.module, plugin), eq(subs.list, list), eq(contactEmail(subs.contactId), address))))[0]!
   const bulk = (to: string, list = 'launch', ctx = news()) => sendBulkEmail(ctx, { list, to, subject: 'Launch day', text: 'We are live.', language: 'en', unsubscribeUrl: URLS.unsubscribeUrl })
   /** A subscriber who went through the whole double opt-in. */
   async function subscribe(address: string, list = 'launch', ctx = news()) {
@@ -226,7 +226,7 @@ describe('bulk mail rules', () => {
 
     const fill = await findOrAddContacts(test, Array.from({ length: CONFIRMS_PER_HOUR }, (_, i) => `fill${i}@example.org`))
     await test.owner.insert(subs).values(Array.from({ length: CONFIRMS_PER_HOUR }, (_, i) => ({
-      plugin: 'news', list: 'launch', contactId: fill.get(`fill${i}@example.org`)!, status: 'pending', consentText: CONSENT, unsubscribeToken: `fill-token-${i}`, confirmSentAt: new Date(start.getTime() + CONFIRM_COOLDOWN_MS)
+      module: 'news', list: 'launch', contactId: fill.get(`fill${i}@example.org`)!, status: 'pending', consentText: CONSENT, unsubscribeToken: `fill-token-${i}`, confirmSentAt: new Date(start.getTime() + CONFIRM_COOLDOWN_MS)
     })))
     sent = []
     expect(await signUp('new@example.org', 'launch', news(), new Date(start.getTime() + CONFIRM_COOLDOWN_MS + 2000))).toEqual({ status: 'limited' })

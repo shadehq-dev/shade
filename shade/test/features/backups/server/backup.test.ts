@@ -40,7 +40,7 @@ describe('backups (decision 0007 point 9)', () => {
       keep: { daily: 7, weekly: 4, monthly: 6 },
       dump: () => chunks('PGDMP', ' the whole database'),
       mediaDriver: 'local',
-      migrations: async () => ({ core: ['0000_baseline'], plugins: { shop: [1_700_000_000_000] } }),
+      migrations: async () => ({ core: ['0000_baseline'], modules: { shop: [1_700_000_000_000] } }),
       ...over
     }
   }
@@ -65,7 +65,7 @@ describe('backups (decision 0007 point 9)', () => {
 
     const stored = BackupManifest.parse(JSON.parse((await readEncrypted(objects.get('backup-20261111T030000Z/manifest.json.enc')!)).toString()))
     expect(stored).toEqual(manifest)
-    expect(manifest).toMatchObject({ id: 'backup-20261111T030000Z', reason: 'schedule', createdAt: now.toISOString(), media: { driver: 'local' }, migrations: { core: ['0000_baseline'], plugins: { shop: [1_700_000_000_000] } } })
+    expect(manifest).toMatchObject({ id: 'backup-20261111T030000Z', reason: 'schedule', createdAt: now.toISOString(), media: { driver: 'local' }, migrations: { core: ['0000_baseline'], modules: { shop: [1_700_000_000_000] } } })
     expect(manifest.tables.team_members).toBe(1)
     expect(manifest.postgresVersion).toMatch(/^\d+/)
     // Each part's hash is of the bytes as stored, and the parts decrypt to what the dump and the tar said.

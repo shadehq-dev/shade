@@ -94,7 +94,7 @@ describe('the sandbox', () => {
       code: CODE,
       manifest: { format: 1, formatVersion: 2, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test'] } }, routes: [], on: [], schedules: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
     })
-    await test.owner.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: { greeting: 'Hallo' } })
+    await test.owner.insert(tables.modules).values({ name: 'counter', enabled: true, settings: { greeting: 'Hallo' } })
     // The call limit counts on the instance's counters (Redis), here in memory.
     host = new SandboxHost({ db: test.db, counters: memoryCoordination().counters } as never, {
       fetch: async (target) => {
@@ -126,7 +126,7 @@ describe('the sandbox', () => {
     expect(await (await call('/count')).json()).toEqual({ count: 1, actor: null })
     expect(await (await call('/count', { id: 'u1', role: 'editor' })).json()).toEqual({ count: 2, actor: '{"id":"u1","role":"editor"}' })
     const [stored] = await test.owner.select().from(tables.moduleKvData)
-    expect(stored).toMatchObject({ plugin: 'counter', key: 'count', value: 2 })
+    expect(stored).toMatchObject({ module: 'counter', key: 'count', value: 2 })
   })
 
   it('gives the plugin its own settings', async () => {
@@ -171,7 +171,7 @@ describe('the sandbox', () => {
     expect(await host.health('counter', signal)).toEqual({ ok: true, note: 'Counting' })
     await call('/break')
     await expect(host.health('counter', signal)).rejects.toThrow('The health answer is not JSON')
-    await test.owner.delete(tables.moduleKvData).where(and(eq(tables.moduleKvData.plugin, 'counter'), eq(tables.moduleKvData.key, 'broken')))
+    await test.owner.delete(tables.moduleKvData).where(and(eq(tables.moduleKvData.module, 'counter'), eq(tables.moduleKvData.key, 'broken')))
     await expect(host.health('nobody', signal)).rejects.toThrow('The plugin is not running')
   })
 
@@ -199,14 +199,14 @@ describe('the sandbox', () => {
       await expect(host.health('counter', AbortSignal.timeout(5_000))).rejects.toThrow('The health answer is longer than 4 KB')
       expect(Date.now() - started).toBeLessThan(2_000)
     } finally {
-      await test.owner.delete(tables.moduleKvData).where(and(eq(tables.moduleKvData.plugin, 'counter'), eq(tables.moduleKvData.key, 'endless')))
+      await test.owner.delete(tables.moduleKvData).where(and(eq(tables.moduleKvData.module, 'counter'), eq(tables.moduleKvData.key, 'endless')))
     }
   })
 
   it('gives an untrusted plugin kv.increment only with the kv capability, atomically', async () => {
     // counter's package declares kv.
     expect(await (await call('/hits')).json()).toEqual({ counts: Array.from({ length: 20 }, (_, i) => i + 1), error: null, total: 20 })
-    const [stored] = await test.owner.select().from(tables.moduleKvData).where(and(eq(tables.moduleKvData.plugin, 'counter'), eq(tables.moduleKvData.key, 'hits')))
+    const [stored] = await test.owner.select().from(tables.moduleKvData).where(and(eq(tables.moduleKvData.module, 'counter'), eq(tables.moduleKvData.key, 'hits')))
     expect(stored).toMatchObject({ counter: 20, value: null, accountId: null })
     // A package that declares capabilities without kv gets no kv: refused, counted for the module, nothing written.
     await test.owner.insert(tables.untrustedModules).values({
@@ -215,11 +215,11 @@ describe('the sandbox', () => {
       code: CODE,
       manifest: { format: 1, formatVersion: 2, name: 'nokv', version: '1.0.0', description: 'No kv', capabilities: { http: {} }, routes: [], on: [], adminPages: [] } as never
     })
-    await test.owner.insert(tables.plugins).values({ name: 'nokv', enabled: true, settings: {} })
+    await test.owner.insert(tables.modules).values({ name: 'nokv', enabled: true, settings: {} })
     await host.sync([{ name: 'counter', code: CODE }, { name: 'nokv', code: CODE }])
     expect(await (await host.route('nokv', { method: 'GET', path: '/hits', query: {}, headers: {}, actor: null })).json()).toEqual({ counts: null, error: 'FORBIDDEN', total: null })
-    expect(await test.owner.select().from(tables.moduleKvData).where(eq(tables.moduleKvData.plugin, 'nokv'))).toEqual([])
-    const [refused] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, 'nokv'))
+    expect(await test.owner.select().from(tables.moduleKvData).where(eq(tables.moduleKvData.module, 'nokv'))).toEqual([])
+    const [refused] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'nokv'))
     expect(refused).toMatchObject({ lastAction: 'capability.kv' })
     expect(refused!.count).toBeGreaterThanOrEqual(1)
     await host.sync([{ name: 'counter', code: CODE }])
@@ -255,10 +255,10 @@ describe('the sandbox', () => {
   it('records a plugin process that stops by itself in the error log as source sandbox (decision 0018)', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
     process.kill(host.pids.counter!)
-    await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'sandbox', plugin: 'counter', name: 'SandboxCrash' }]), { timeout: 10_000 })
+    await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'sandbox', module: 'counter', name: 'SandboxCrash' }]), { timeout: 10_000 })
     expect(host.plugins).toEqual([])
     // The watchdog's stop of `busy` above was no crash: it is not in the log.
-    expect((await test.owner.select().from(tables.errorLog)).map(row => row.plugin)).toEqual(['counter'])
+    expect((await test.owner.select().from(tables.errorLog)).map(row => row.module)).toEqual(['counter'])
     quiet.mockRestore()
   })
 

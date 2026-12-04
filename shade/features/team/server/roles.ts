@@ -33,7 +33,7 @@ export async function customRolesChanged(ctx: Pick<ServiceContext, 'db' | 'messa
 /** Loads every custom role into the permission check. */
 export async function loadCustomRoles(ctx: DataContext): Promise<void> {
   const rows = await db(ctx).select().from(teamRoles)
-  setCustomRoles(rows.map(row => ({ key: row.key, name: row.name, grants: row.grants, plugin: row.plugin })))
+  setCustomRoles(rows.map(row => ({ key: row.key, name: row.name, grants: row.grants, plugin: row.module })))
 }
 
 /** The actions a custom role may hold now: every registered action except the admins' own. */
@@ -41,10 +41,10 @@ function assignable(): string[] {
   return listActions().filter(isAssignable)
 }
 
-function checkActions(actions: readonly string[], role?: Pick<CustomRoleRow, 'plugin' | 'required'>): string[] {
+function checkActions(actions: readonly string[], role?: Pick<CustomRoleRow, 'module' | 'required'>): string[] {
   const chosen = sorted(actions)
   // A module's role holds only the module's own actions, and always its required ones (module roles).
-  const plugin = role?.plugin ?? null
+  const plugin = role?.module ?? null
   const allowed = new Set(plugin ? moduleActions(plugin) : assignable())
   const refused = chosen.filter(action => !allowed.has(action))
   if (refused.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: plugin ? `Not one of the ${plugin} plugin's actions: ${refused.join(', ')}` : `Not allowed in a custom role: ${refused.join(', ')}` }])
@@ -59,9 +59,9 @@ type CustomRoleRow = typeof teamRoles.$inferSelect
  * A role's field rules as stored (decision 0010 point 18). VALIDATION for a collection or a top-level field that does
  * not exist, and for any rule on a module's role, which holds no collection's actions.
  */
-function checkFieldRules(rules: FieldRules, role?: Pick<CustomRoleRow, 'plugin'>): void {
-  const problem = role?.plugin && Object.keys(rules).length
-    ? `The ${role.plugin} plugin's role holds no collection's actions, so it has no field rules`
+function checkFieldRules(rules: FieldRules, role?: Pick<CustomRoleRow, 'module'>): void {
+  const problem = role?.module && Object.keys(rules).length
+    ? `The ${role.module} plugin's role holds no collection's actions, so it has no field rules`
     : fieldRuleProblem(rules)
   if (problem) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: problem }])
 }
@@ -70,9 +70,9 @@ function checkFieldRules(rules: FieldRules, role?: Pick<CustomRoleRow, 'plugin'>
  * A role's entry limits as stored (decision 0010 point 19). VALIDATION for a collection that does not exist or holds a
  * single entry, and for any limit on a module's role, which holds no collection's actions.
  */
-function checkEntryLimits(limits: EntryLimits, role?: Pick<CustomRoleRow, 'plugin'>): void {
-  const problem = role?.plugin && Object.keys(limits).length
-    ? `The ${role.plugin} plugin's role holds no collection's actions, so it has no entry limits`
+function checkEntryLimits(limits: EntryLimits, role?: Pick<CustomRoleRow, 'module'>): void {
+  const problem = role?.module && Object.keys(limits).length
+    ? `The ${role.module} plugin's role holds no collection's actions, so it has no entry limits`
     : entryLimitProblem(limits)
   if (problem) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'grants', message: problem }])
 }
@@ -89,7 +89,7 @@ const sameGrants = (a: readonly Grant[], b: readonly Grant[]): boolean =>
  * when the conditions sent differ from those: a collection's field rules on only some of its grants, an entry limit
  * on reading or creating, or a condition on an action that is no collection's.
  */
-function checkGrants(input: readonly Grant[], role?: Pick<CustomRoleRow, 'plugin' | 'required'>, gives: readonly string[] = []): Grant[] {
+function checkGrants(input: readonly Grant[], role?: Pick<CustomRoleRow, 'module' | 'required'>, gives: readonly string[] = []): Grant[] {
   const actions = checkActions(input.map(grant => grant.action), role)
   const view = roleView(input)
   checkFieldRules(view.fieldRules, role)
@@ -129,7 +129,7 @@ export async function listCustomRoles(ctx: ServiceContext): Promise<CustomRole[]
 }
 
 function toCustomRole(row: CustomRoleRow, teamMembers: number): CustomRole {
-  return { key: row.key, name: row.name, description: row.description, origin: row.plugin ? `package:${row.plugin}` : 'admin', plugin: row.plugin, required: row.required, grants: row.grants, teamMembers, updatedAt: row.updatedAt.toISOString() }
+  return { key: row.key, name: row.name, description: row.description, origin: row.module ? `package:${row.module}` : 'admin', plugin: row.module, required: row.required, grants: row.grants, teamMembers, updatedAt: row.updatedAt.toISOString() }
 }
 
 /**
@@ -206,7 +206,7 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
       targetType: 'role',
       targetId: key,
       summary: `Changed the role ${name}`,
-      meta: { added: actions.filter(action => !was.includes(action)), removed: was.filter(action => !actions.includes(action)), ...(sameGrants(conditional(grants), conditional(before.grants)) ? {} : { grants: conditional(grants) }), ...(before.plugin ? { plugin: before.plugin } : {}) }
+      meta: { added: actions.filter(action => !was.includes(action)), removed: was.filter(action => !actions.includes(action)), ...(sameGrants(conditional(grants), conditional(before.grants)) ? {} : { grants: conditional(grants) }), ...(before.module ? { plugin: before.module } : {}) }
     })
   })
   await customRolesChanged(ctx)
@@ -223,8 +223,8 @@ export async function deleteCustomRole(ctx: ServiceContext, key: string): Promis
     const tx = db(inTx)
     const [role] = await tx.select().from(teamRoles).where(eq(teamRoles.key, key)).for('update')
     if (!role) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
-    if (role.plugin && installedModules().some(plugin => plugin.name === role.plugin)) {
-      throw conflict({ key: 'team.errors.moduleRoleInstalled', params: { plugin: role.plugin } }, `This role belongs to the ${role.plugin} plugin: it goes when the plugin is removed`)
+    if (role.module && installedModules().some(plugin => plugin.name === role.module)) {
+      throw conflict({ key: 'team.errors.moduleRoleInstalled', params: { plugin: role.module } }, `This role belongs to the ${role.module} plugin: it goes when the plugin is removed`)
     }
     const [used] = await tx.select({ teamMembers: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
     if (used!.teamMembers > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.teamMembers } }, `${used!.teamMembers} team member(s) have this role: give them another role first`)
@@ -254,7 +254,7 @@ export async function syncModuleRoles(ctx: { db: Database }, plugins: readonly P
     await advisoryLock(tx, 'plugin-roles')
     for (const plugin of plugins) {
       const own = new Set<string>(declaredActionsOf(plugin.permissions))
-      const rows = await tx.select().from(teamRoles).where(eq(teamRoles.plugin, plugin.name)).for('update')
+      const rows = await tx.select().from(teamRoles).where(eq(teamRoles.module, plugin.name)).for('update')
       const keys = new Set<string>()
       for (const [name, role] of declaredTeamRoles(plugin.permissions)) {
         const key = teamRoleKey(plugin.name, name)
@@ -265,7 +265,7 @@ export async function syncModuleRoles(ctx: { db: Database }, plugins: readonly P
         const before = rows.find(row => row.key === key)
         if (!before) {
           const actions = sorted([...required, ...defaults])
-          await tx.insert(teamRoles).values({ key, name: role.label, description: role.description ?? '', grants: roleGrants({ actions, gives }), plugin: plugin.name, required, declared: defaults })
+          await tx.insert(teamRoles).values({ key, name: role.label, description: role.description ?? '', grants: roleGrants({ actions, gives }), module: plugin.name, required, declared: defaults })
           await recordAudit({ db: tx }, upkeep, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Added the ${plugin.name} plugin's role ${name}`, meta: { plugin: plugin.name, grants: roleGrants({ actions, gives }), required } })
           continue
         }
@@ -296,7 +296,7 @@ export async function syncModuleRoles(ctx: { db: Database }, plugins: readonly P
  */
 export async function removeModuleRoles(ctx: DataContext, by: Pick<ServiceContext, 'actor' | 'via'>, plugin: string): Promise<{ roles: number, deactivated: number }> {
   const tx = db(ctx)
-  const rows = await tx.select().from(teamRoles).where(eq(teamRoles.plugin, plugin)).for('update')
+  const rows = await tx.select().from(teamRoles).where(eq(teamRoles.module, plugin)).for('update')
   let deactivated = 0
   for (const row of rows) deactivated += await dropModuleRole(tx, by, row)
   return { roles: rows.length, deactivated }
@@ -314,13 +314,13 @@ async function dropModuleRole(tx: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'v
         action: 'team.manage',
         targetType: 'team-member',
         targetId: member.id,
-        summary: `Deactivated ${member.email}: the ${role.plugin ?? ''} plugin's role ${role.name} is gone`,
-        meta: { plugin: role.plugin, changes: { active: { from: member.active, to: false }, customRole: { from: role.key, to: null } } }
+        summary: `Deactivated ${member.email}: the ${role.module ?? ''} plugin's role ${role.name} is gone`,
+        meta: { plugin: role.module, changes: { active: { from: member.active, to: false }, customRole: { from: role.key, to: null } } }
       })
     }
   }
   await tx.delete(teamRoles).where(eq(teamRoles.key, role.key))
-  await recordAudit({ db: tx }, ctx, { action: 'roles.delete', targetType: 'role', targetId: role.key, summary: `Removed the ${role.plugin ?? ''} plugin's role ${role.name}`, meta: { plugin: role.plugin, members: members.length } })
+  await recordAudit({ db: tx }, ctx, { action: 'roles.delete', targetType: 'role', targetId: role.key, summary: `Removed the ${role.module ?? ''} plugin's role ${role.name}`, meta: { plugin: role.module, members: members.length } })
   return members.length
 }
 

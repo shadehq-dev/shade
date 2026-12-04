@@ -5,7 +5,7 @@ code it describes.
 
 The business layer's lifecycle guard (decision 0002 point 21.10, batch EB6): an SDK helper, not a workflow engine. What
 the module SDK's `defineLifecycle` in the docs'
-[background and services](https://docs.shadehq.dev/developers/plugins/background-and-services) page is made of.
+[background and services](https://docs.shadehq.dev/developers/modules/background-and-services) page is made of.
 
 ## Code
 

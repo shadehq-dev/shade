@@ -524,14 +524,14 @@ describe('plugin packages with full access (decision 0011)', () => {
 
   it('removes a package, which stops after a restart, and restarts on request', async () => {
     // A removed package doesn't stay on (architecture review, bug 7); its settings stay.
-    await test.owner.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: { kept: true } })
+    await test.owner.insert(tables.modules).values({ name: 'dev-probe', enabled: true, settings: { kept: true } })
     // Its team roles go, and their members are deactivated, kept with their history (module roles).
-    await test.owner.insert(tables.teamRoles).values({ key: 'dev-probe.clerk', name: 'Clerk', plugin: 'dev-probe' })
+    await test.owner.insert(tables.teamRoles).values({ key: 'dev-probe.clerk', name: 'Clerk', module: 'dev-probe' })
     const [carl] = await test.owner.insert(tables.teamMembers).values({ email: 'carl@example.test', name: 'Carl', role: 'editor', customRole: 'dev-probe.clerk' }).returning()
     await removeModulePackage(ctx(), 'dev-probe')
-    expect(await test.owner.select({ enabled: tables.plugins.enabled, settings: tables.plugins.settings }).from(tables.plugins).where(eq(tables.plugins.name, 'dev-probe')))
+    expect(await test.owner.select({ enabled: tables.modules.enabled, settings: tables.modules.settings }).from(tables.modules).where(eq(tables.modules.name, 'dev-probe')))
       .toEqual([{ enabled: false, settings: { kept: true } }])
-    expect(await test.owner.select().from(tables.teamRoles).where(eq(tables.teamRoles.plugin, 'dev-probe'))).toEqual([])
+    expect(await test.owner.select().from(tables.teamRoles).where(eq(tables.teamRoles.module, 'dev-probe'))).toEqual([])
     expect(await test.owner.select({ active: tables.teamMembers.active, customRole: tables.teamMembers.customRole }).from(tables.teamMembers).where(eq(tables.teamMembers.id, carl!.id)))
       .toEqual([{ active: false, customRole: null }])
     expect((await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'packages.remove'))).map(entry => entry.meta)).toContainEqual({ version: '0.0.2', roles: 1, deactivated: 1 })

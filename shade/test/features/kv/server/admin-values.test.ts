@@ -48,7 +48,7 @@ describe('an admin\'s values in a plugin\'s kv', () => {
   })
 
   it('makes whatever the key held a plain value of its own that never expires', async () => {
-    await test.owner.insert(moduleKvData).values({ plugin: 'shop', key: 'admin:settings', counter: 3, expiresAt: new Date(Date.now() + 60_000), accountId: '11111111-1111-4111-8111-111111111111' })
+    await test.owner.insert(moduleKvData).values({ module: 'shop', key: 'admin:settings', counter: 3, expiresAt: new Date(Date.now() + 60_000), accountId: '11111111-1111-4111-8111-111111111111' })
     // A value an account holds is not the admin's: reading gives none.
     expect(await readAdminKvValue(test, 'shop', 'admin:settings')).toBeNull()
     await writeAdminKvValue(test, 'shop', 'admin:settings', { greeting: 'Hallo' })

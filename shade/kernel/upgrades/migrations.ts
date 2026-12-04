@@ -19,13 +19,13 @@ export interface JournalEntry {
 /** Where the migrations come from: core's folder, and each module's with its name. */
 export interface MigrationSources {
   core?: string
-  plugins?: readonly { name: string, folder: string }[]
+  modules?: readonly { name: string, folder: string }[]
 }
 
 /** The migrations the database lacks, by tag: core's, and each module's that lacks any. */
 export interface PendingMigrations {
   core: string[]
-  plugins: Record<string, string[]>
+  modules: Record<string, string[]>
 }
 
 /** The history table of a module's migrations, in the `drizzle` schema. */
@@ -81,22 +81,22 @@ export function missingTags(journal: readonly JournalEntry[], applied: ReadonlyS
  */
 export async function pendingMigrations(db: Database, sources: MigrationSources): Promise<PendingMigrations> {
   const core = sources.core ? await missingFrom(db, sources.core, CORE_MIGRATIONS_TABLE) : []
-  const plugins: Record<string, string[]> = {}
-  for (const { name, folder } of sources.plugins ?? []) {
+  const modules: Record<string, string[]> = {}
+  for (const { name, folder } of sources.modules ?? []) {
     const missing = await missingFrom(db, folder, moduleMigrationsTable(name))
-    if (missing.length) plugins[name] = missing
+    if (missing.length) modules[name] = missing
   }
-  return { core, plugins }
+  return { core, modules }
 }
 
 /** How many migrations are pending in all. */
 export function countPending(pending: PendingMigrations): number {
-  return pending.core.length + Object.values(pending.plugins).reduce((sum, tags) => sum + tags.length, 0)
+  return pending.core.length + Object.values(pending.modules).reduce((sum, tags) => sum + tags.length, 0)
 }
 
 /** The first pending migration, named for a message: `0064_x` for core's, `shop: 0003_x` for a module's. */
 export function firstPending(pending: PendingMigrations): string | undefined {
   if (pending.core[0]) return pending.core[0]
-  const [name, tags] = Object.entries(pending.plugins)[0] ?? []
+  const [name, tags] = Object.entries(pending.modules)[0] ?? []
   return name && tags?.[0] ? `${name}: ${tags[0]}` : undefined
 }

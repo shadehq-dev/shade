@@ -51,8 +51,8 @@ export async function recordProcessStatus(ctx: DataContext, change: ProcessStatu
     connections: change.connections.map(connection => ({ ...connection, lastError: connection.lastError === null ? null : scrub(connection.lastError, PROCESS_NOTE_MAX) })),
     updatedAt: new Date(change.at)
   }
-  await db(ctx).insert(moduleProcessStatus).values({ plugin: change.plugin, process: change.process, holder: change.holder, ...values })
-    .onConflictDoUpdate({ target: [moduleProcessStatus.plugin, moduleProcessStatus.process, moduleProcessStatus.holder], set: values })
+  await db(ctx).insert(moduleProcessStatus).values({ module: change.plugin, process: change.process, holder: change.holder, ...values })
+    .onConflictDoUpdate({ target: [moduleProcessStatus.module, moduleProcessStatus.process, moduleProcessStatus.holder], set: values })
 }
 
 /** Marks this worker's rows as seen (every minute while it runs), so they outlive the purge and show as current. */
@@ -64,7 +64,7 @@ export async function touchProcessStatus(ctx: DataContext, holder: string, now =
 export async function purgeProcessStatus(db: DbOrTx, now = new Date()): Promise<number> {
   const deleted = await db.delete(moduleProcessStatus)
     .where(lt(moduleProcessStatus.updatedAt, new Date(now.getTime() - PROCESS_STATUS_KEEP_MS)))
-    .returning({ plugin: moduleProcessStatus.plugin })
+    .returning({ plugin: moduleProcessStatus.module })
   return deleted.length
 }
 
@@ -84,10 +84,10 @@ export const PROCESS_STATUS_PURGE_SCHEDULE = {
 export async function listProcessStatus(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<ProcessStatusView[]> {
   assertCan(ctx.actor, 'packages.read')
   const rows = await db(ctx).select().from(moduleProcessStatus)
-    .where(plugin === undefined ? undefined : eq(moduleProcessStatus.plugin, plugin))
-    .orderBy(moduleProcessStatus.plugin, moduleProcessStatus.process, desc(moduleProcessStatus.updatedAt), moduleProcessStatus.holder)
+    .where(plugin === undefined ? undefined : eq(moduleProcessStatus.module, plugin))
+    .orderBy(moduleProcessStatus.module, moduleProcessStatus.process, desc(moduleProcessStatus.updatedAt), moduleProcessStatus.holder)
   return rows.map(row => ({
-    plugin: row.plugin,
+    plugin: row.module,
     process: row.process,
     holder: row.holder,
     mode: row.mode as ProcessStatusView['mode'],
@@ -114,7 +114,7 @@ export async function requestProcessRestart(ctx: ServiceContext, plugin: string,
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const asked = await tx.update(moduleProcessStatus).set({ restartRequestedAt: sql`now()` })
-      .where(and(eq(moduleProcessStatus.plugin, plugin), eq(moduleProcessStatus.process, process)))
+      .where(and(eq(moduleProcessStatus.module, plugin), eq(moduleProcessStatus.process, process)))
       .returning({ holder: moduleProcessStatus.holder })
     if (!asked.length) throw notFound({ key: 'packages.errors.processNotFound' }, 'Process not found')
     await recordAudit(withDb(ctx, tx), ctx, {
@@ -134,10 +134,10 @@ export async function requestProcessRestart(ctx: ServiceContext, plugin: string,
  * restarts a process it runs when the value grows past what it saw.
  */
 export async function processRestartRequests(ctx: DataContext): Promise<Map<string, number>> {
-  const rows = await db(ctx).select({ plugin: moduleProcessStatus.plugin, process: moduleProcessStatus.process, at: max(moduleProcessStatus.restartRequestedAt) })
+  const rows = await db(ctx).select({ plugin: moduleProcessStatus.module, process: moduleProcessStatus.process, at: max(moduleProcessStatus.restartRequestedAt) })
     .from(moduleProcessStatus)
     .where(isNotNull(moduleProcessStatus.restartRequestedAt))
-    .groupBy(moduleProcessStatus.plugin, moduleProcessStatus.process)
+    .groupBy(moduleProcessStatus.module, moduleProcessStatus.process)
   return new Map(rows.flatMap(row => (row.at ? [[`${row.plugin}:${row.process}`, new Date(row.at).getTime()] as const] : [])))
 }
 
@@ -147,7 +147,7 @@ export async function processRestartRequests(ctx: DataContext): Promise<Map<stri
  * process counts as unhealthy while it is `failed` or in `backoff` on a current worker.
  */
 export async function processHealthOf(db: DbOrTx, plugin: string, now = new Date()): Promise<{ process: string, status: ProcessStatus, restarts: number, healthy: boolean }[]> {
-  const rows = await db.select().from(moduleProcessStatus).where(eq(moduleProcessStatus.plugin, plugin)).orderBy(moduleProcessStatus.process, desc(moduleProcessStatus.updatedAt))
+  const rows = await db.select().from(moduleProcessStatus).where(eq(moduleProcessStatus.module, plugin)).orderBy(moduleProcessStatus.process, desc(moduleProcessStatus.updatedAt))
   return rows
     .filter(row => now.getTime() - row.updatedAt.getTime() < PROCESS_SEEN_MS)
     .map(row => ({ process: row.process, status: row.status as ProcessStatus, restarts: row.restarts, healthy: row.status !== 'failed' && row.status !== 'backoff' }))

@@ -345,7 +345,7 @@ export function folderProblems(plugin: ShadeModule, dir: string): string[] {
  * Where each module with migrations keeps them (its `db.migrationsFolder` in its own folder), as the kernel's
  * `pendingMigrations` reads them: what the API waits for on a container that does not migrate.
  */
-export function moduleMigrationSources(plugins: readonly AnyModule[], options: Pick<LoadModulesOptions, 'modulesDir' | 'moduleDirs'>): NonNullable<MigrationSources['plugins']> {
+export function moduleMigrationSources(plugins: readonly AnyModule[], options: Pick<LoadModulesOptions, 'modulesDir' | 'moduleDirs'>): NonNullable<MigrationSources['modules']> {
   return (plugins as readonly ShadeModule[]).flatMap(plugin => plugin.db ? [{ name: plugin.name, folder: resolve(dirOf(plugin, options), plugin.db.migrationsFolder) }] : [])
 }
 
@@ -780,9 +780,9 @@ export async function loadModules(all: readonly AnyModule[], options: LoadModule
     const owner = options.owner
     if (!owner) throw new Error('Migrating the plugins needs the database owner\'s handle (`owner`)')
     const sources = moduleMigrationSources(plugins, options)
-    migrated = (await pendingMigrations(options.db, { plugins: sources })).plugins
+    migrated = (await pendingMigrations(options.db, { modules: sources })).modules
     // The backup first (decision 0004 point 6): when it fails, nothing is migrated.
-    if (Object.keys(migrated).length) await options.backup?.before({ core: [], plugins: migrated })
+    if (Object.keys(migrated).length) await options.backup?.before({ core: [], modules: migrated })
     for (const { name, folder } of sources) await runMigrations(owner, folder, { migrationsTable: moduleMigrationsTable(name) })
     // Every table under row-level security, core's and these modules' policies written anew (decision 0019 point 8.2).
     await applyModuleRowSecurity(owner, plugins)

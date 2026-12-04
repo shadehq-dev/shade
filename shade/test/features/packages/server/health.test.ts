@@ -136,8 +136,8 @@ describe('plugin health (decision 0013)', () => {
     const started = Date.now()
     await runHealthChecks(host({ timeoutMs: 100 }), new AbortController().signal)
     expect(Date.now() - started).toBeLessThan(2000)
-    const rows = await test.owner.select().from(tables.moduleHealthChecks).orderBy(tables.moduleHealthChecks.plugin)
-    expect(rows.map(row => [row.plugin, row.ok, row.outcome, row.note])).toEqual([['shop', false, 'timeout', null], ['weather', false, 'timeout', null]])
+    const rows = await test.owner.select().from(tables.moduleHealthChecks).orderBy(tables.moduleHealthChecks.module)
+    expect(rows.map(row => [row.module, row.ok, row.outcome, row.note])).toEqual([['shop', false, 'timeout', null], ['weather', false, 'timeout', null]])
     expect((await installedModuleHealth(context(), 'shop')).problems).toEqual([{ kind: 'own-check', outcome: 'timeout' }])
 
     // Throwing, or answering something else, is unhealthy too; the error is kept scrubbed.
@@ -146,8 +146,8 @@ describe('plugin health (decision 0013)', () => {
     }
     sandboxAnswer = async () => 'fine' as never
     await runHealthChecks(host(), new AbortController().signal)
-    const after = await test.owner.select().from(tables.moduleHealthChecks).orderBy(tables.moduleHealthChecks.plugin)
-    expect(after.map(row => [row.plugin, row.ok, row.outcome, row.note])).toEqual([
+    const after = await test.owner.select().from(tables.moduleHealthChecks).orderBy(tables.moduleHealthChecks.module)
+    expect(after.map(row => [row.module, row.ok, row.outcome, row.note])).toEqual([
       ['shop', false, 'failed', 'The key for [email] expired'],
       ['weather', false, 'failed', 'The check answered something other than { ok, note }']
     ])

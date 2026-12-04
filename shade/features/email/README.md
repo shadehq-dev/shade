@@ -95,7 +95,7 @@ await sendEmail(ctx, { to: ['info@example.org'], subject: 'New message', text: '
 ```
 
 Wrap it in `try/catch` when the visitor's action must succeed regardless (as every current caller does). See
-[Writing a module](https://docs.shadehq.dev/developers/plugins/background-and-services#services).
+[Writing a module](https://docs.shadehq.dev/developers/modules/background-and-services#services).
 - Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts today's mail (site time zone; sent, retrying, bounced, complained; `SENT_STATUSES` and `startOfSiteDay` in `server/today.ts`, whose `emailsToday` gives the System status page its sent and bounced counts, list mail too). Over the day's limit a mail is logged `limited` and not sent, `SendEmailResult.limited` is true and a planned notify ends `skipped`; mail with a link and core's sources in `LIMIT_EXEMPT` always go. The Email log filters on `limited`.
 
 ## Tests

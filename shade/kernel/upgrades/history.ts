@@ -10,7 +10,7 @@ export type UpgradeRecord = typeof upgradeHistory.$inferSelect
 /** What a start that migrates reports: the versions it runs now, the migrations it applied, and who ran it. */
 export interface UpgradeReport {
   shadeVersion: string
-  plugins: Readonly<Record<string, string>>
+  modules: Readonly<Record<string, string>>
   migrations: AppliedMigrations
   ranBy: string
   /** The backup taken before its migrations, or null (none needed, or backups not set up). */
@@ -33,7 +33,7 @@ export async function recordUpgrade(db: Database, report: UpgradeReport): Promis
     await advisoryLock(tx, 'upgrades.history')
     const [last] = await tx.select().from(upgradeHistory).orderBy(desc(upgradeHistory.ranAt)).limit(1)
     const applied = report.migrations.core.length > 0 || Object.values(report.migrations.modules).some(tags => tags.length > 0)
-    if (last && !applied && last.shadeTo === report.shadeVersion && sameVersions(last.modulesTo, report.plugins)) return null
+    if (last && !applied && last.shadeTo === report.shadeVersion && sameVersions(last.modulesTo, report.modules)) return null
     const migrations: AppliedMigrations = {
       core: report.migrations.core,
       modules: Object.fromEntries(Object.entries(report.migrations.modules).filter(([, tags]) => tags.length > 0))
@@ -42,7 +42,7 @@ export async function recordUpgrade(db: Database, report: UpgradeReport): Promis
       shadeFrom: last?.shadeTo ?? null,
       shadeTo: report.shadeVersion,
       modulesFrom: last?.modulesTo ?? {},
-      modulesTo: { ...report.plugins },
+      modulesTo: { ...report.modules },
       migrations,
       ranBy: report.ranBy,
       backupId: report.backupId ?? null

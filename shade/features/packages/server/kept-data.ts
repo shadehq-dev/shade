@@ -17,7 +17,7 @@ registerPersonalData({
   key: 'plugin-backups',
   label: 'privacy.kinds.moduleBackups',
   keepReason: 'privacy.kinds.moduleBackupsKept',
-  find: async (ctx, email) => (await db(ctx).select({ plugin: moduleBackups.plugin, version: moduleBackups.version, createdAt: moduleBackups.createdAt })
+  find: async (ctx, email) => (await db(ctx).select({ plugin: moduleBackups.module, version: moduleBackups.version, createdAt: moduleBackups.createdAt })
     .from(moduleBackups).where(mentionsAddress(moduleBackups.data, email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })

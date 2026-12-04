@@ -209,7 +209,7 @@ async function queueDeliveries(ctx: ServiceContext, channelIds: string[], plugin
     const tx = db(inTx)
     const ids: string[] = []
     for (const channelId of channelIds) {
-      const [delivery] = await tx.insert(channelDeliveries).values({ id: randomUUID(), channelId, plugin, kind, message, status: 'queued' }).returning({ id: channelDeliveries.id })
+      const [delivery] = await tx.insert(channelDeliveries).values({ id: randomUUID(), channelId, module: plugin, kind, message, status: 'queued' }).returning({ id: channelDeliveries.id })
       await enqueue(tx, channelQueue, { deliveryId: delivery!.id })
       ids.push(delivery!.id)
     }
@@ -327,7 +327,7 @@ export function requestFor(channel: typeof channels.$inferSelect, secret: string
 
 async function recordTry(ctx: ServiceContext, row: typeof channelDeliveries.$inferSelect, result: { ok: boolean, status: number | null, error: string | null }, last: boolean): Promise<void> {
   if (await settleTry(db(ctx), channelDeliveries, row, result, last) === 'failed') {
-    await recordError(ctx, { ...sourceOf(row.plugin), scope: 'channels.deliver', error: new Error(`The ${row.kind} message did not get through to its channel: ${result.error ?? 'no answer'}`) }).catch(() => null)
+    await recordError(ctx, { ...sourceOf(row.module), scope: 'channels.deliver', error: new Error(`The ${row.kind} message did not get through to its channel: ${result.error ?? 'no answer'}`) }).catch(() => null)
   }
 }
 
@@ -365,6 +365,6 @@ export const channelQueue = defineQueue<{ deliveryId: string }>({
   },
   giveUp: async (ctx, { deliveryId }, error) => {
     const row = await giveUpDelivery(db(ctx), channelDeliveries, deliveryId, error)
-    if (row) await recordError(ctx, { ...sourceOf(row.plugin), scope: 'channels.deliver', error }).catch(() => null)
+    if (row) await recordError(ctx, { ...sourceOf(row.module), scope: 'channels.deliver', error }).catch(() => null)
   }
 })

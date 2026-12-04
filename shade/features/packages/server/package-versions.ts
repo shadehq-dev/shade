@@ -230,9 +230,9 @@ export async function switchToKeptPackage(ctx: ServiceContext, name: string, inp
     if (consented) {
       await recordCapabilityStates(tx, teamMemberIdOf(ctx), name, consented.summary.consent, consented.summary.capabilities, consented.on)
     } else {
-      await tx.delete(moduleCapabilities).where(eq(moduleCapabilities.plugin, name))
+      await tx.delete(moduleCapabilities).where(eq(moduleCapabilities.module, name))
       if (kept.capabilities.length) {
-        await tx.insert(moduleCapabilities).values(kept.capabilities.map(state => ({ plugin: name, capability: state.capability, state: state.state, reason: state.reason, params: state.params, agreedBy: state.agreedBy, agreedAt: new Date(state.agreedAt) })))
+        await tx.insert(moduleCapabilities).values(kept.capabilities.map(state => ({ module: name, capability: state.capability, state: state.state, reason: state.reason, params: state.params, agreedBy: state.agreedBy, agreedAt: new Date(state.agreedAt) })))
       }
     }
     await recordAudit(withDb(ctx, tx), ctx, {

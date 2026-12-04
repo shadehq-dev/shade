@@ -17,7 +17,7 @@ interface FileHash {
 }
 
 const columns = {
-  plugin: moduleFileData.plugin,
+  plugin: moduleFileData.module,
   key: moduleFileData.key,
   size: moduleFileData.size,
   sha256: sql<string>`encode(sha256(${moduleFileData.body}), 'hex')`
@@ -25,11 +25,11 @@ const columns = {
 
 /** Up to `limit` files, the same ones every time the files are the same (ordered by a hash of their names, not by age). No permission check: the backup engine's own read. */
 export async function sampleFileHashes(ctx: DataContext, limit: number): Promise<FileHash[]> {
-  return db(ctx).select(columns).from(moduleFileData).orderBy(sql`md5(${moduleFileData.plugin} || ':' || ${moduleFileData.key})`).limit(limit)
+  return db(ctx).select(columns).from(moduleFileData).orderBy(sql`md5(${moduleFileData.module} || ':' || ${moduleFileData.key})`).limit(limit)
 }
 
 /** The hashes of these files as the database holds them now; a file that is not there is left out. */
 export async function readFileHashes(ctx: DataContext, refs: readonly { plugin: string, key: string }[]): Promise<FileHash[]> {
   if (!refs.length) return []
-  return db(ctx).select(columns).from(moduleFileData).where(or(...refs.map(ref => and(eq(moduleFileData.plugin, ref.plugin), eq(moduleFileData.key, ref.key)))))
+  return db(ctx).select(columns).from(moduleFileData).where(or(...refs.map(ref => and(eq(moduleFileData.module, ref.plugin), eq(moduleFileData.key, ref.key)))))
 }

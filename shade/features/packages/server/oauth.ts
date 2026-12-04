@@ -181,7 +181,7 @@ export async function startOAuth(ctx: ServiceContext, sessionId: string | null, 
   await db(ctx).delete(states).where(lt(states.expiresAt, new Date()))
   await db(ctx).insert(states).values({
     stateHash: vault.hash(state),
-    plugin: name,
+    module: name,
     provider: providerName,
     account,
     verifierSealed: vault.seal(pkce.verifier),
@@ -232,15 +232,15 @@ export async function finishOAuth(ctx: ServiceContext, sessionId: string | null,
   if (!callback.state || callback.state.length > 512) return refuse('no-state', null)
   const [pending] = await db(ctx).delete(states).where(eq(states.stateHash, vault.hash(callback.state))).returning()
   if (!pending) return refuse('unknown-state', null)
-  if (pending.expiresAt.getTime() <= Date.now()) return refuse('expired-state', pending.plugin)
+  if (pending.expiresAt.getTime() <= Date.now()) return refuse('expired-state', pending.module)
   // Bound to the session that started it: a link made in another browser (CSRF on the callback) finishes nothing.
   if (!sessionId || !vault.hashMatches(sessionId, pending.sessionHash) || teamMemberIdOf(ctx) !== pending.teamMemberId) {
-    return refuse('other-session', pending.plugin)
+    return refuse('other-session', pending.module)
   }
-  if (callback.error !== undefined) return refuse('provider-error', pending.plugin, { error: /^[\w.-]{1,64}$/.test(callback.error) ? callback.error : 'other' })
-  if (!callback.code || callback.code.length > 4096) return refuse('no-code', pending.plugin)
+  if (callback.error !== undefined) return refuse('provider-error', pending.module, { error: /^[\w.-]{1,64}$/.test(callback.error) ? callback.error : 'other' })
+  if (!callback.code || callback.code.length > 4096) return refuse('no-code', pending.module)
   assertCan(ctx.actor, 'packages.manage')
-  const plugin = trustedModule(pending.plugin)
+  const plugin = trustedModule(pending.module)
   const provider = providerOf(plugin, pending.provider)
   const client = await clientOf(ctx, plugin.name, provider)
   let tokens: OAuthTokens
@@ -267,8 +267,8 @@ export async function finishOAuth(ctx: ServiceContext, sessionId: string | null,
   }
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
-    await tx.insert(grants).values({ plugin: plugin.name, provider: pending.provider, account: pending.account, ...sealed })
-      .onConflictDoUpdate({ target: [grants.plugin, grants.provider, grants.account], set: sealed })
+    await tx.insert(grants).values({ module: plugin.name, provider: pending.provider, account: pending.account, ...sealed })
+      .onConflictDoUpdate({ target: [grants.module, grants.provider, grants.account], set: sealed })
     await recordAudit(withDb(ctx, tx), ctx, {
       action: 'packages.oauth.connect',
       targetType: 'package',
@@ -282,7 +282,7 @@ export async function finishOAuth(ctx: ServiceContext, sessionId: string | null,
 
 function accountOf(row: typeof grants.$inferSelect): OAuthAccount {
   return {
-    plugin: row.plugin,
+    plugin: row.module,
     provider: row.provider,
     account: row.account,
     status: row.status,
@@ -298,13 +298,13 @@ function accountOf(row: typeof grants.$inferSelect): OAuthAccount {
 export async function listOAuthAccounts(ctx: ServiceContext, plugin: string): Promise<OAuthAccount[]> {
   assertCan(ctx.actor, 'packages.manage')
   trustedModule(plugin)
-  return (await db(ctx).select().from(grants).where(eq(grants.plugin, plugin)).orderBy(grants.provider, grants.account)).map(accountOf)
+  return (await db(ctx).select().from(grants).where(eq(grants.module, plugin)).orderBy(grants.provider, grants.account)).map(accountOf)
 }
 
 /** The module's own connected accounts (the SDK's `oauthAccounts`), without tokens. */
 export async function oauthAccounts(ctx: ServiceContext): Promise<OAuthAccount[]> {
   const plugin = callingModule(ctx)
-  return (await db(ctx).select().from(grants).where(eq(grants.plugin, plugin)).orderBy(grants.provider, grants.account)).map(accountOf)
+  return (await db(ctx).select().from(grants).where(eq(grants.module, plugin)).orderBy(grants.provider, grants.account)).map(accountOf)
 }
 
 function callingModule(ctx: ServiceContext): string {
@@ -362,7 +362,7 @@ const unavailable = (provider: string) =>
 export async function oauthAccessToken(ctx: ServiceContext, provider: string, account = 'default'): Promise<string> {
   const plugin = callingModule(ctx)
   const vault = vaultOf(ctx)
-  const where = and(eq(grants.plugin, plugin), eq(grants.provider, provider), eq(grants.account, account))
+  const where = and(eq(grants.module, plugin), eq(grants.provider, provider), eq(grants.account, account))
   const waitUntil = Date.now() + REFRESH_WAIT_MS
   for (;;) {
     const [row] = await db(ctx).select().from(grants).where(where)
@@ -487,7 +487,7 @@ interface TakenGrant {
 
 /** Takes the module's grants out of the store (opened, so they can be revoked after the transaction). */
 async function takeGrants(db: DbOrTx, vault: Vault | undefined, plugin: string, only?: { provider: string, account: string }): Promise<TakenGrant[]> {
-  const where = only ? and(eq(grants.plugin, plugin), eq(grants.provider, only.provider), eq(grants.account, only.account)) : eq(grants.plugin, plugin)
+  const where = only ? and(eq(grants.module, plugin), eq(grants.provider, only.provider), eq(grants.account, only.account)) : eq(grants.module, plugin)
   const rows = await db.delete(grants).where(where).returning()
   return rows.map((row) => {
     const refresh = openSealed(vault, row.refreshTokenSealed)

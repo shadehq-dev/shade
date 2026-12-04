@@ -318,7 +318,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         // Only the admin role migrates, like core, after the backup; the others wait for its modules' migrations too
         // (decision 0004 point 13.2), not ready meanwhile.
         const migrate = config.MIGRATE_ON_START && config.serveAdmin
-        if (!migrate) await waitForMigrations(runtime, { plugins: moduleMigrationSources(list, { moduleDirs: dirs }) }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
+        if (!migrate) await waitForMigrations(runtime, { modules: moduleMigrationSources(list, { moduleDirs: dirs }) }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
         return loadModules(list, { db, migrate, moduleDirs: dirs, ...migrate ? { owner: runtime.ownerDb, backup: runtime.upgradeBackup } : {} })
       }).catch(async (error: unknown) => {
         // Start-up stops here; the log keeps why.

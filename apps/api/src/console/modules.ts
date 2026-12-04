@@ -9,7 +9,7 @@
  */
 import { eq } from 'drizzle-orm'
 import { listUntrustedModuleRows, log, untrustedModuleOf } from '@shadestack/core/services'
-import { plugins as modulesTable } from '@shadestack/core/tables'
+import { modules as modulesTable } from '@shadestack/core/tables'
 import { loadModules, moduleMigrationSources, setUntrustedModules, type ShadeModule } from '@shadestack/core/installed'
 import type { Database } from '@shadestack/core/db'
 import type { MigrationSources } from '@shadestack/core/upgrades'
@@ -24,7 +24,7 @@ const noSandbox = () => {
 export interface ConsoleModules {
   loaded: readonly ShadeModule[]
   leftOut: string[]
-  migrations: NonNullable<MigrationSources['plugins']>
+  migrations: NonNullable<MigrationSources['modules']>
 }
 
 /** Loads every installed module; resolves to what it loaded and the names of those that could not be loaded or are on but not installed. */

@@ -86,7 +86,7 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     // API and compiles it with the site (roadmap 15.3).
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-module.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.modulePackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
-    await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
+    await db.insert(tables.modules).values({ name: 'dev-probe', enabled: true, settings: {} })
     // Core's test-consent fixture (one consent category, so the site shows its banner) and a module repository's own
     // package (SHADE_E2E_MODULES), installed and switched on; their content is seeded once the API runs (modules.ts).
     await installE2eModules(db, plugins, { enabled: true })

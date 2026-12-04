@@ -73,7 +73,7 @@ describe('incoming webhooks on a plugin\'s routes (decision 0002 point 9.9)', ()
   const refusals = async () => (await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'protection.webhook-refused').map(entry => [entry.targetId, entry.meta])
 
   it('keeps the signing secrets sealed in the vault, never as they were typed', async () => {
-    const [row] = await test.owner.select().from(tables.plugins)
+    const [row] = await test.owner.select().from(tables.modules)
     expect(JSON.stringify(row?.secrets)).not.toContain(STRIPE)
     expect(JSON.stringify(row?.secrets)).toMatch(/v2\./)
   })
