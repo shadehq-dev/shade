@@ -37,13 +37,13 @@ const PLUGIN_CITATION = new RegExp(String.raw`(?<![\w.#:/\\-])([a-z][a-z0-9-]*):
   + String.raw`(?:(?:'s)?,? points? (${LABEL}(?:(?:, | and | to | or |, and )${LABEL})*))?`, 'g')
 
 /**
- * The official modules beside a checkout (`plugins/<name>` in the SHADE workspace): name → its records (number →
+ * The official modules beside a checkout (`modules/<name>` in the SHADE workspace): name → its records (number →
  * `{ file, points }`), empty when it has none.
  */
 export function moduleRecords(folders) {
   const plugins = new Map()
   for (const folder of folders) {
-    const dir = join(folder, 'plugins')
+    const dir = join(folder, 'modules')
     if (!existsSync(dir)) continue
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue

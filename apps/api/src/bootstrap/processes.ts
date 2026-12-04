@@ -28,7 +28,7 @@ import { log } from '@shadestack/core/services'
  * `module_process_status`, and crashes in the error log (`package:<name>`, scope `process:<process>`). Processes never run
  * outside the worker: only `startBackground` starts this.
  *
- * What runs follows the `plugins` channel (decision 0007 point 3): a module switched on starts its processes, one
+ * What runs follows the `packages` channel (decision 0007 point 3): a module switched on starts its processes, one
  * switched off (or removed, or its optional process capability switched off) stops them, and an admin's Restart
  * (`requestProcessRestart`, asked for in Postgres) restarts them on every worker; the 60-second safety re-read catches a
  * lost message. An update takes effect after the restart an admin asks for: the worker stops every process gracefully
@@ -87,7 +87,7 @@ export function threadConfig(config: Config): Config {
   return { ...config, ...Object.fromEntries(OTHER_ROLES_ADDRESSES.map(name => [name, ''])), DATABASE_POOL_MAX: THREAD_DATABASE_POOL_MAX }
 }
 
-/** Starts the supervisor and follows the `plugins` channel. Resolves to a function that stops every process. */
+/** Starts the supervisor and follows the `packages` channel. Resolves to a function that stops every process. */
 export async function startProcesses(runtime: Runtime, options: ProcessesOptions): Promise<{ stop: () => Promise<void>, supervisor: ProcessSupervisor }> {
   const { config } = runtime
   const clock = options.clock ?? systemClock
@@ -124,7 +124,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
   let seen: Map<string, number> | undefined
   const follower = follow({
     messages: runtime.redis.ports.messages,
-    channels: ['plugins'],
+    channels: ['packages'],
     ...(options.clock ? { clock: options.clock } : {}),
     reread: async () => {
       await refreshInstalledModuleSwitch(runtime)

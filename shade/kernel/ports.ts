@@ -352,7 +352,7 @@ export interface WorkQueue {
  * `ShadeModule`, instead of the kernel listing every feature's.
  */
 interface ShadeChannels {
-  plugins: true
+  packages: true
   /** Which switchable modules are switched off (decision 0003 point 20.5, `kernel/module-switch.ts`). */
   modules: true
   /** Maintenance mode (decision 0004 point 14, `kernel/maintenance.ts`). */

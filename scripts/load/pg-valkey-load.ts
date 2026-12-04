@@ -104,7 +104,7 @@ if (backend) {
   const wake = new Waker()
   const relayWake = new Waker()
   const unsubscribe = backend === 'valkey'
-    ? await ports.ports.messages.subscribe('plugins', () => relayWake.fire())
+    ? await ports.ports.messages.subscribe('packages', () => relayWake.fire())
     : await pool.sql.listen('queue', () => wake.fire()).then(listener => () => listener.unlisten())
   // The relay (outbox variant only) and four consumers.
   if (queue.relay) {

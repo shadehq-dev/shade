@@ -23,7 +23,7 @@ const catalogue = {
 }
 
 /** The catalogue's package files: fixtures signed with keys the test instance trusts. */
-const files: Record<string, string> = { 'shelf': 'shelf-1.2.0.shade-plugin.json', 'greeter-signed': 'greeter-signed.shade-plugin.json' }
+const files: Record<string, string> = { 'shelf': 'shelf-1.2.0.shade-module.json', 'greeter-signed': 'greeter-signed.shade-module.json' }
 
 /** The catalogue's answers, until the step is finished; returns the bodies the step sent. */
 async function standInCatalogue(page: Page) {
@@ -34,7 +34,7 @@ async function standInCatalogue(page: Page) {
     sent.finish.push(route.request().postDataJSON())
     return route.fulfill({ status: 204 })
   })
-  await page.route('**/api/packages/packages', (route) => {
+  await page.route('**/api/packages/server', (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     sent.packages.push(route.request().postDataJSON())
     return route.fulfill({ status: 201, json: {} })
@@ -54,7 +54,7 @@ test('asks nothing where modules are installed or no catalogue is set', async ({
   await page.goto('/')
   await expect(page).toHaveURL(/\/$/)
   await page.goto('/setup')
-  await expect(page).toHaveURL(/\/plugins$/)
+  await expect(page).toHaveURL(/\/modules$/)
 })
 
 test('a new instance asks what the site is for, preselects modules and installs each through its install screen', async ({ page }) => {

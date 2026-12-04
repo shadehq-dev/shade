@@ -207,7 +207,7 @@ export async function importContent(ctx: ServiceContext, source: ContentImportSo
     for (const [slug, rows] of entries) for (const entry of rows) await importEntryShell(inTx, tx, slug, entry)
     for (const [slug, rows] of entries) for (const entry of rows) await importEntryContent(inTx, tx, slug, entry)
     for (const { name } of manifest.plugins) {
-      const path = `plugins/${name}/settings.json`
+      const path = `modules/${name}/settings.json`
       if (!source.paths.includes(path)) continue
       const values = await jsonOf(source, path)
       if (values && typeof values === 'object' && Object.keys(values).length) await leaveIfRefused(name, () => updateModuleSettings(inTx, name, { values: values as Record<string, unknown> }))

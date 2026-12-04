@@ -291,11 +291,11 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const modulePlaces: SidebarLink[] = [
     ...input.catalog
       .filter(plugin => plugin.enabled && (plugin.settings || input.settingsSectionModules.includes(plugin.name)))
-      .map(plugin => ({ label: input.moduleTitle(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/plugin-settings/${plugin.name}`, requires: 'packages.manage' as Action })),
+      .map(plugin => ({ label: input.moduleTitle(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/module-settings/${plugin.name}`, requires: 'packages.manage' as Action })),
     ...input.modulePages.map(page => ({
       label: (input.locale === 'nl' ? page.title.nl : undefined) ?? page.title.en,
       icon: page.icon,
-      to: `/plugin-pages/${page.plugin}/${page.slug}`,
+      to: `/module-pages/${page.plugin}/${page.slug}`,
       requires: 'packages.manage' as Action
     })),
     ...input.moduleSidebar.filter(entry => entry.area === 'settings').map(moduleLink)
@@ -363,12 +363,12 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
 
 /** Whether a path is in the settings area: its home, one of its entries' screens or under one, a module's settings or page. */
 export function inSettingsArea(path: string, settingsGroups: readonly SettingsNavGroup[]): boolean {
-  const under = (to: string) => path === to || (to !== '/plugins' && path.startsWith(`${to}/`))
+  const under = (to: string) => path === to || (to !== '/modules' && path.startsWith(`${to}/`))
   return path === SETTINGS_HOME || settingsGroups.some(group => group.links.some(link => typeof link.to === 'string' && under(link.to)))
-    || path.startsWith('/plugin-settings/') || path.startsWith('/plugin-pages/')
+    || path.startsWith('/module-settings/') || path.startsWith('/module-pages/')
 }
 
-const PLUGINS_SCREEN = '/plugins'
+const PLUGINS_SCREEN = '/modules'
 
 /**
  * The place of a path in the navigation: the link that leads to it or to the screen it is under (the longest that
@@ -385,7 +385,7 @@ export function placeOf(path: string, nav: Pick<AdminNav, 'work' | 'settingsMenu
       // A pinned row is a copy of a page that has its place in a section.
       else if (!('pinned' in item)) {
         const to = typeof item.to === 'string' ? item.to.split('#')[0]! : ''
-        // A module's own pages (/plugins/<name>/…) are not items of core's Modules screen (/plugins).
+        // A module's own pages (/modules/<name>/…) are not items of core's Modules screen (/modules).
         const above = path.startsWith(`${to}/`) && to !== PLUGINS_SCREEN
         if (to && to !== '/' && to.length > length && (path === to || above)) {
           length = to.length

@@ -121,7 +121,7 @@ export const SandboxSchedule = z.union([
 ])
 export type SandboxSchedule = z.infer<typeof SandboxSchedule>
 
-/** The sandbox package (format 1), `<name>.shade-plugin.json`. */
+/** The sandbox package (format 1), `<name>.shade-module.json`. */
 export const SandboxPackageFile = z.object({
   format: z.literal(1),
   /** Version 2 (`SANDBOX_FORMAT_VERSION`), the only one SHADE reads. */

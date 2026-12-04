@@ -117,8 +117,8 @@ async function freshValkey(): Promise<void> {
 
 type QueueMaker = (sql: Sql, workers: Sql) => { queue: Queue, subscribe(wake: () => void): Promise<() => Promise<void>> }
 const queueMakers: QueueMaker[] = [
-  () => ({ queue: valkeyQueue(queuePorts), subscribe: wake => queuePorts.ports.messages.subscribe('plugins', wake) }),
-  sql => ({ queue: outboxQueue(sql, queuePorts), subscribe: wake => queuePorts.ports.messages.subscribe('plugins', wake) }),
+  () => ({ queue: valkeyQueue(queuePorts), subscribe: wake => queuePorts.ports.messages.subscribe('packages', wake) }),
+  sql => ({ queue: outboxQueue(sql, queuePorts), subscribe: wake => queuePorts.ports.messages.subscribe('packages', wake) }),
   (sql, workers) => ({
     queue: postgresQueue(sql, 'recommended', workers),
     async subscribe(wake) {
@@ -398,7 +398,7 @@ async function counterCases(name: string, counter: Counter, kill: () => Promise<
   log('messages')
   const pool = open(database.url, 16)
   const sides: { name: string, send(): Promise<void>, listen(handler: () => void): Promise<() => Promise<void>> }[] = [
-    { name: 'Valkey publish', send: () => ports.ports.messages.publish('plugins', { kind: 'ping' } as never), listen: handler => ports.ports.messages.subscribe('plugins', handler) },
+    { name: 'Valkey publish', send: () => ports.ports.messages.publish('packages', { kind: 'ping' } as never), listen: handler => ports.ports.messages.subscribe('packages', handler) },
     {
       name: 'Postgres NOTIFY',
       send: async () => {

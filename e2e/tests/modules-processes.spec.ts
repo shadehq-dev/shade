@@ -32,7 +32,7 @@ test('shows an admin a plugin\'s processes with their state, restarts and last e
   await expect.poll(async () => (await rowOf(page, 'crash'))?.status, { timeout: 30_000 }).toBe('failed')
   await expect.poll(async () => (await rowOf(page, 'counter'))?.status, { timeout: 30_000 }).toBe('running')
 
-  await page.goto('/plugins')
+  await page.goto('/modules')
   const table = page.getByTestId('plugin-processes-process-probe')
   await expect(table.getByTestId('plugin-process-status-process-probe-counter')).toHaveText('Running')
   await expect(table.getByTestId('plugin-process-status-process-probe-crash')).toHaveText('Failed')

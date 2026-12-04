@@ -15,7 +15,7 @@ import type { InstalledModuleAction } from '../../../kernel/modules/define.ts'
  */
 
 /**
- * A page of the module's own, at `path` (under `/plugins/<name>/`). `file` is a .vue file relative to the module's
+ * A page of the module's own, at `path` (under `/modules/<name>/`). `file` is a .vue file relative to the module's
  * folder. A `fullScreen` page gets the whole window, without the admin's sidebar: it brings its own header, with a way
  * back (the website editor).
  */
@@ -31,7 +31,7 @@ export interface ModuleSidebarEntry<N extends string = string> {
   label: string
   /** Iconify name, e.g. `i-lucide-inbox`. */
   icon: string
-  /** Admin route, under `/plugins/<name>/`. */
+  /** Admin route, under `/modules/<name>/`. */
   to: string
   /** Hidden unless the user can perform this action. */
   requires: InstalledModuleAction<N> | Action
@@ -84,7 +84,7 @@ export interface ModuleInboxSource<N extends string = string> {
   count: string
   /** One of the module's routes (`/inbox`), under `/api/packages/<name>`, answering `ModuleInboxItems`. */
   items: string
-  /** Admin route under `/plugins/<name>/`: the module's screen with all of it ("See all"). */
+  /** Admin route under `/modules/<name>/`: the module's screen with all of it ("See all"). */
   to: string
 }
 
@@ -98,7 +98,7 @@ export interface ModuleInboxItem {
   detail?: string
   /** When it arrived (ISO 8601): the Inbox lists every source's items newest first. */
   at: string
-  /** Admin route under `/plugins/<name>/` that opens it; another is left out. */
+  /** Admin route under `/modules/<name>/` that opens it; another is left out. */
   to: string
 }
 
@@ -132,7 +132,7 @@ export interface ModuleSearchItem {
   title: string
   /** A line beside the title: the customer's name, the status. */
   detail?: string
-  /** Admin route under `/plugins/<name>/` that opens it; another is left out. */
+  /** Admin route under `/modules/<name>/` that opens it; another is left out. */
   to: string
 }
 
@@ -236,7 +236,7 @@ export interface ModuleSettingsSection {
 export interface ModuleListAction {
   label: string
   icon: string
-  /** One of the module's pages (`/plugins/<name>/…`). */
+  /** One of the module's pages (`/modules/<name>/…`). */
   to: string
 }
 
@@ -282,7 +282,7 @@ export interface ModuleEntryColumnValues {
 
 /** The manifest's `admin` part. */
 export interface ModuleAdmin<N extends string = string> {
-  /** Admin pages, mounted at `path` (must start with `/plugins/<name>/`). */
+  /** Admin pages, mounted at `path` (must start with `/modules/<name>/`). */
   pages?: ModuleAdminPage[]
   /**
    * Folder with the module's admin texts, one `<language>.json` per admin language (`en.json`, `nl.json`),
@@ -464,12 +464,12 @@ const opensFor = (plugin: string | null) => (to: string) => plugin === null ? co
 
 /**
  * What is wrong with a path of the module's admin part, or null: `where` names it. Pages and sidebar links stay under
- * `/plugins/<name>/`, and a badge is one of the module's routes; none has a `.` or `..` segment, an empty one (`//`),
- * a backslash or an escape (`%2e`), which a browser would resolve to another place (`/plugins/x/../../accounts`). A link
+ * `/modules/<name>/`, and a badge is one of the module's routes; none has a `.` or `..` segment, an empty one (`//`),
+ * a backslash or an escape (`%2e`), which a browser would resolve to another place (`/modules/x/../../accounts`). A link
  * may end in a query or a fragment; a page path may use the router's syntax for parameters (`:id`, `:id?`).
  */
 export function adminPathProblem(where: string, path: string, kind: 'page' | 'link' | 'badge', plugin: string): string | null {
-  const base = kind === 'badge' ? '/' : `/plugins/${plugin}/`
+  const base = kind === 'badge' ? '/' : `/modules/${plugin}/`
   const what = kind === 'page' ? 'be under' : kind === 'link' ? 'link under' : 'be a path of one of the plugin\'s routes, under'
   const route = kind === 'page' ? path : path.split(/[?#]/)[0]!
   const rest = route.startsWith(base) ? route.slice(base.length) : null

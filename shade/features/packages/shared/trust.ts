@@ -110,7 +110,7 @@ export interface ApprovalChecks {
   hosts: { declared: string[], undeclared: string[] }
   /** Imports of the SDK's testing entries. */
   testEntries: string[]
-  /** `process.env` reads anywhere in `plugin.mjs`, dependencies included. */
+  /** `process.env` reads anywhere in `module.mjs`, dependencies included. */
   environmentReads: number
   /** Whether its admin stylesheet keeps to the module's own markup; null without a stylesheet. */
   stylesheetScoped: boolean | null

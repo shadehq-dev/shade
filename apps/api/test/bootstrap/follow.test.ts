@@ -79,9 +79,9 @@ describe('followChanges', () => {
   describe('on a message', () => {
     it('reloads the untrusted plugins on the plugins channel, and forgets the addresses', async () => {
       await start()
-      await announce('plugins')
+      await announce('packages')
       expect(reload).toHaveBeenCalledTimes(1)
-      expect(reload).toHaveBeenCalledWith({ action: 're-reading the plugins for a plugins message (changed)' })
+      expect(reload).toHaveBeenCalledWith({ action: 're-reading the plugins for a packages message (changed)' })
       expect(forgetAddresses).toHaveBeenCalledTimes(1)
       expect(reads.refreshModuleSwitch).not.toHaveBeenCalled()
       expect(reads.loadCustomRoles).not.toHaveBeenCalled()
@@ -226,7 +226,7 @@ describe('followChanges', () => {
   it('stops every timer and subscription with the followers', async () => {
     await start()
     await Promise.all(followers.map(follower => follower.stop()))
-    await announce('plugins')
+    await announce('packages')
     await announce('modules')
     ports.reconnect()
     await clock.advance(SAFETY_REREAD_MS * 2)

@@ -21,7 +21,7 @@ function setup() {
   const container = { value: 1, causes: [] as RereadCause['by'][] }
   const follower = follow({
     messages: ports.messages,
-    channels: ['plugins', 'roles'],
+    channels: ['packages', 'roles'],
     clock,
     reread: async (cause) => {
       container.causes.push(cause.by)
@@ -37,7 +37,7 @@ describe('a container following messages', () => {
     await follower.ready
     container.causes.length = 0
     truth.value = 2
-    announce({ messages: ports.messages }, 'plugins', 'switched')
+    announce({ messages: ports.messages }, 'packages', 'switched')
     await settle()
     expect(container.value).toBe(2)
     expect(container.causes).toEqual(['message'])
@@ -186,7 +186,7 @@ describe('a container following messages', () => {
     await follower.ready
     await follower.stop()
     container.causes.length = 0
-    await ports.messages.publish('plugins', { kind: 'switched' })
+    await ports.messages.publish('packages', { kind: 'switched' })
     await clock.advance(SAFETY_REREAD_MS * 2)
     expect(container.causes).toEqual([])
   })

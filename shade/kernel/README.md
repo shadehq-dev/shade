@@ -262,7 +262,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   delete: the uninstall's backup, the export, the clean-up), its collection tables to `content`, an account scope or
   profile table, or one whose rows go with an organisation (counted before one is deleted), to `accounts`, and the
   tables its `keptVersions` names to `content` for select; `contacts` goes to each module whose tables refer to it, for
-  select (`plugins/row-tables.ts`).
+  select (`modules/row-tables.ts`).
 - Narrow views (`upgrades/narrow-views.ts`): the SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read
   `accounts_for_packages` (`id`, `email`) and `organisation_members_for_packages` (`organisation_id`, `account_id`)
   instead of the tables. The row-security step makes them anew as the owner, who owns the tables and so sees their rows
@@ -500,7 +500,7 @@ of their names, so they are not confused with the worker container role or worke
     modules it requires and runs the process as the module's own actor, with its own database pool (2 connections) and
     no environment. The hooks a process fires reach the modules in its thread; the untrusted modules' sandbox stays in
     the worker's main thread.
-  - What runs follows the `plugins` message: a module switched on starts its processes, one switched off or whose
+  - What runs follows the `packages` message: a module switched on starts its processes, one switched off or whose
     optional capability is switched off stops them, and an admin's Restart (asked for in Postgres, `packages.manage`,
     audited `packages.process-restart`) restarts the process on every worker that has it. Each change is written to
     `module_process_status` (per module, process and worker, the last error scrubbed), each crash to the error log

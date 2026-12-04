@@ -73,12 +73,12 @@ async function save() {
 
 <template>
   <UPageCard variant="subtle" class="form-grid-wide">
-    <form class="flex flex-col gap-4" data-testid="plugin-settings-form" @submit.prevent="save">
+    <form class="flex flex-col gap-4" data-testid="module-settings-form" @submit.prevent="save">
       <section
         v-for="section in sections"
         :key="section.title ?? ''"
         class="flex flex-col gap-4"
-        data-testid="plugin-settings-section"
+        data-testid="module-settings-section"
       >
         <h3 v-if="section.title" class="border-b border-default pb-1 text-sm font-semibold text-highlighted">
           {{ section.title }}
@@ -121,7 +121,7 @@ async function save() {
           </template>
         </div>
       </section>
-      <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="plugin-settings-changed" @reload="emit('reload')" />
+      <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="module-settings-changed" @reload="emit('reload')" />
       <div class="flex justify-end gap-2">
         <UButton
           type="submit"

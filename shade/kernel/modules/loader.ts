@@ -361,10 +361,11 @@ const RESERVED_WORDS: readonly string[] = [
   // Organisations (decision 0009): core's tables and the account API's `/organisations` routes.
   'organisation', 'organisations',
   // The areas for managing modules under `/api/packages` (cleanup step 7b; `capabilities`, decision 0011; `trust` and
-  // `approvals`, decision 0011; `processes`, decision 0013 point 12; `health`, decision 0013 point 19).
+  // `approvals`, decision 0011; `processes`, decision 0013 point 12; `health`, decision 0013 point 19; `server`, the server
+  // packages' own area).
   // `untrusted`, the untrusted modules' own area (decisions 0003 point 18 and 0011); `oauth`, modules' OAuth2
   // connections (decision 0002 point 9.9); `setup`, the first-run module step (decision 0011 point 10).
-  'catalog', 'setup', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
+  'catalog', 'setup', 'packages', 'server', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health', 'outbound', 'oauth',
   // Core tables' first words.
   'audit', 'backup', 'channel', 'channels', 'codes', 'contacts', 'links', 'custom', 'entry', 'error', 'events', 'fiscal', 'frontends', 'hold', 'holds', 'idempotency', 'instance', 'limit', 'locations', 'mailing', 'media', 'module',
   'notification', 'notifications', 'notify', 'number', 'permission', 'plugin', 'preview', 'provider', 'purge', 'queue', 'row', 'search', 'security', 'settings', 'tax', 'terms', 'time',

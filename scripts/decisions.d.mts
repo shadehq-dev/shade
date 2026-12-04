@@ -12,7 +12,7 @@ export function notADecision(text: string, index: number, number: string): boole
 export function unknownCitations(file: string, text: string, known: Map<string, string>, own?: Map<string, string>): string[]
 /** A plugin's records: number → its file and points. */
 export type PluginRecords = Map<string, { file: string, points: Set<string> }>
-/** The official plugins under each folder's `plugins/`: name → its records. */
+/** The official plugins under each folder's `modules/`: name → its records. */
 export function pluginRecords(folders: string[]): Map<string, PluginRecords>
 /** What a file cites of a plugin's records that is not there, as `file:line: package:number` (and `point N`). */
 export function unknownPluginCitations(file: string, text: string, plugins: Map<string, PluginRecords>): string[]

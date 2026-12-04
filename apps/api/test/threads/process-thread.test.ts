@@ -90,7 +90,7 @@ describe('runProcessThread', () => {
       expect(isInstalledModuleOn('process-probe')).toBe(true)
       // Switched off in another container: the row changes and the message comes.
       await test.owner.update(tables.plugins).set({ enabled: false })
-      await messages.publish('plugins', { kind: 'switched' })
+      await messages.publish('packages', { kind: 'switched' })
       await until(() => !isInstalledModuleOn('process-probe'))
     } finally {
       counter.stop()

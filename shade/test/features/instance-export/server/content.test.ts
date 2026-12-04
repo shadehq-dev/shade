@@ -105,15 +105,15 @@ describe('a content export (decision 0007 point 11.12)', () => {
       'media/media.ndjson',
       `media/files/${media.id}/voorbeeld.png`,
       'settings.json',
-      'plugins/entry-probe/settings.json',
-      'plugins/shop/settings.json'
+      'modules/entry-probe/settings.json',
+      'modules/shop/settings.json'
     ])
     for (const file of manifest.files) expect(sha256(files.get(file.path)!)).toBe(file.sha256)
 
     // The post with its draft, the settings without their secrets.
     expect(lines(files.get('collections/entry-probe-posts.ndjson'))).toEqual([expect.objectContaining({ id: post.id, status: 'published', data: expect.objectContaining({ title: 'Contact' }), draft: expect.objectContaining({ data: expect.objectContaining({ title: 'Contact opnemen' }) }) })])
     expect(JSON.parse(files.get('settings.json')!.toString('utf8'))).toMatchObject({ providers: { email: { smtp: { host: 'smtp.example.org' } } } })
-    expect(JSON.parse(files.get('plugins/shop/settings.json')!.toString('utf8'))).toEqual({ currency: 'EUR' })
+    expect(JSON.parse(files.get('modules/shop/settings.json')!.toString('utf8'))).toEqual({ currency: 'EUR' })
 
     // No person and no secret, byte for byte.
     const [account] = await test.owner.select().from(tables.teamCredentials)

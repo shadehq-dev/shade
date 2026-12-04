@@ -47,7 +47,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
     // The switch and the sandbox (decisions 0011, 0011): what a container runs follows what the admin chose.
     follow({
       messages,
-      channels: ['plugins', 'sandbox'],
+      channels: ['packages', 'sandbox'],
       ...timing,
       ...guarded('plugin-switch', 'could not re-read which plugins are on', cause => runtime.reloadUntrustedModules({ action: rereadAction(cause, 'the plugins') }))
     }),
@@ -110,7 +110,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
     // them again. A module switched on or off frames its addresses or stops.
     follow({
       messages,
-      channels: ['site', 'plugins'],
+      channels: ['site', 'packages'],
       ...timing,
       reread: async () => options.forgetAddresses()
     })

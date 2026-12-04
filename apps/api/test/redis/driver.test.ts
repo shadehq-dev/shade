@@ -64,12 +64,12 @@ describe('the Redis driver', () => {
     const other = createRedisPorts(url, { prefix: otherPrefix })
     try {
       const heard: string[] = []
-      await redis.ports.messages.subscribe('plugins', message => heard.push(`own ${message.kind}`))
-      await other.ports.messages.subscribe('plugins', message => heard.push(`other ${message.kind}`))
-      await redis.ports.messages.publish('plugins', { kind: 'switched' })
+      await redis.ports.messages.subscribe('packages', message => heard.push(`own ${message.kind}`))
+      await other.ports.messages.subscribe('packages', message => heard.push(`other ${message.kind}`))
+      await redis.ports.messages.publish('packages', { kind: 'switched' })
       // Then one under the other prefix: Redis delivers a connection's messages in order, so once the other driver
       // hears its own, anything of ours it would have heard came before it.
-      await other.ports.messages.publish('plugins', { kind: 'switched' })
+      await other.ports.messages.publish('packages', { kind: 'switched' })
       await vi.waitFor(() => expect(heard).toHaveLength(2))
       expect(heard.sort()).toEqual(['other switched', 'own switched'])
       await redis.ports.cache.set('k', 1, 60_000)

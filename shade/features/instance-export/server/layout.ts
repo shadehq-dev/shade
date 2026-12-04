@@ -99,9 +99,9 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
   for (const provider of [...listProviders()].sort((a, b) => a.name.localeCompare(b.name))) providers[provider.name] = (await readProviderSettings(handle, provider.name)).settings
   await sink.write('settings.json', prettyJson({ site, providers, emailTemplates: await exportedEmailTemplates(ctx) }))
 
-  // plugins/<name>/: the module's own files (trusted, with `export`), or SHADE's default; a content export only its settings.
+  // modules/<name>/: the module's own files (trusted, with `export`), or SHADE's default; a content export only its settings.
   for (const { plugin, untrusted } of plugins) {
-    const folder = `plugins/${plugin.name}`
+    const folder = `modules/${plugin.name}`
     if (scope === 'content') {
       await sink.write(`${folder}/settings.json`, prettyJson(await moduleSettingsWithoutSecrets(ctx, plugin)))
       continue

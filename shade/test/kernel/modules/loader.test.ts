@@ -68,7 +68,7 @@ describe('validateModule', () => {
     // The forms module may take its own name: core keeps no form builder.
     expect(() => validateModule(testModule('forms'))).not.toThrow()
     // The areas for managing modules under /api/packages, next to the modules' own routes (cleanup step 7b).
-    for (const name of ['catalog', 'packages', 'untrusted']) expect(() => validateModule(testModule(name)), name).toThrow(/reserved/)
+    for (const name of ['catalog', 'packages', 'server', 'untrusted']) expect(() => validateModule(testModule(name)), name).toThrow(/reserved/)
     // The account API's prefix, and the visitor API's before it.
     for (const name of ['account', 'visitor']) expect(() => validateModule(testModule(name)), name).toThrow(/reserved/)
   })
@@ -79,7 +79,7 @@ describe('validateModule', () => {
       .toThrow(/table "items" must start with "my_shop_"/)
   })
 
-  it('rejects admin pages outside /plugins/<name>/', () => {
+  it('rejects admin pages outside /modules/<name>/', () => {
     expect(() => validateModule(testModule('my-shop', { admin: { pages: [{ path: '/orders', file: 'src/admin/Orders.vue' }] } })))
       .toThrow(/admin page "\/orders"/)
   })
@@ -456,7 +456,7 @@ describe('loadModules', () => {
   })
 
   it('refuses a server package whose manifest sets sandbox: it runs in the API\'s process, so it may not show as untrusted', async () => {
-    // What a server package's plugin.mjs exports, as the start hands it over: `sandbox` is SHADE's to set, for sandbox
+    // What a server package's module.mjs exports, as the start hands it over: `sandbox` is SHADE's to set, for sandbox
     // packages only. Judged by it, this one would pass as untrusted and show as one on the Modules screen.
     const sandbox = { author: null, capabilities: [], hosts: [], installedAt: '2026-11-26T10:00:00.000Z' }
     const claiming: ShadeModule = { name: 'claims-sandbox', version: '1.0.0', description: 'Test plugin', shade: '*', sandbox }

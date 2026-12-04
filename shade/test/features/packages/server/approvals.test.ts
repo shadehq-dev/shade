@@ -47,7 +47,7 @@ const serverPackage = (version = '1.0.0', changes: Record<string, unknown> = {})
   uses: [],
   adminPlaces: {},
   bundled: ['lodash@4.17.20', 'zod-extra@1.0.0'],
-  files: { 'plugin.mjs': 'import { readFile } from "node:fs/promises"\nexport default { name: "approve-probe", version: "1.0.0", description: "x" }\nconst docs = "https://example.org/docs"\n' },
+  files: { 'module.mjs': 'import { readFile } from "node:fs/promises"\nexport default { name: "approve-probe", version: "1.0.0", description: "x" }\nconst docs = "https://example.org/docs"\n' },
   ...changes
 })
 
@@ -331,7 +331,7 @@ describe('the approval flow (decision 0011)', () => {
     await submitForApproval(as(ann), ON, file)
     await approveAsAnn(file)
     // The stored file changed behind SHADE's back: its hash is no longer the approved one.
-    await test.owner.update(modulePackages).set({ package: { ...file, files: { 'plugin.mjs': `${file.files['plugin.mjs']} ` } } }).where(eq(modulePackages.name, 'approve-probe'))
+    await test.owner.update(modulePackages).set({ package: { ...file, files: { 'module.mjs': `${file.files['module.mjs']} ` } } }).where(eq(modulePackages.name, 'approve-probe'))
     const { packages, skipped } = await modulePackagesForStart(test, [], { approvalsOn: true })
     expect(packages).toEqual([])
     expect(skipped).toEqual([{ name: 'approve-probe', version: '1.0.0', reason: 'approval', detail: 'This version of approve-probe is not the one an admin approved' }])
@@ -375,7 +375,7 @@ describe('the approval flow (decision 0011)', () => {
     const approvalId = await approveAsAnn(file)
     await test.owner.insert(modulesTable).values({ name: 'approve-probe', enabled: true })
     const published: string[] = []
-    await ports.messages.subscribe('plugins', message => published.push(message.kind))
+    await ports.messages.subscribe('packages', message => published.push(message.kind))
 
     await revokeModuleApproval(as(ann), ON, approvalId)
     // Switched off at once, in every container: its processes and schedules stop with it.

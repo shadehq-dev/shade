@@ -15,7 +15,7 @@ const allBut = (...refused: string[]) => (action: string) => !refused.includes(a
 /** What waits: core's AI changes and a module's messages. */
 const inboxSources: InboxSource[] = [
   { key: 'core:ai-changes', plugin: null, label: 'nav.ai-changes', icon: 'i-lucide-sparkles', requires: 'ai.review', count: '/api/ai-changes/count', items: '/api/ai-changes/inbox', to: '/ai-changes', feature: 'ai' },
-  { key: 'greeter:messages', plugin: 'greeter', label: 'Messages', icon: 'i-lucide-mail', requires: 'greeter.read', count: '/api/packages/greeter/count', items: '/api/packages/greeter/inbox', to: '/plugins/greeter/inbox' }
+  { key: 'greeter:messages', plugin: 'greeter', label: 'Messages', icon: 'i-lucide-mail', requires: 'greeter.read', count: '/api/packages/greeter/count', items: '/api/packages/greeter/inbox', to: '/modules/greeter/inbox' }
 ]
 
 const core: AdminNavEntry[] = [
@@ -27,7 +27,7 @@ const core: AdminNavEntry[] = [
   workEntry('/contacts', 'customers', { requires: 'private.read' }),
   settingsEntry('/settings', 'business', { requires: 'settings.read' }),
   settingsEntry('/team', 'team', { requires: 'team.read', orManagesTeam: true }),
-  settingsEntry('/plugins', 'modules', { requires: 'packages.manage' }),
+  settingsEntry('/modules', 'modules', { requires: 'packages.manage' }),
   settingsEntry('/audit', 'records', { requires: 'audit.read' })
 ]
 
@@ -40,9 +40,9 @@ function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
       { label: 'Secret', collections: [{ slug: 'hidden', labels: { plural: 'Hidden' } }] }
     ],
     moduleSidebar: [
-      { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read' },
-      { plugin: 'site-tools', group: { label: 'Website', icon: 'i-lucide-globe' }, label: 'Redirects', icon: 'i-lucide-route', to: '/plugins/site-tools/redirects', requires: 'site-tools.read' },
-      { plugin: 'greeter', area: 'settings', label: 'Greeter keys', icon: 'i-lucide-key', to: '/plugins/greeter/keys', requires: 'packages.manage' }
+      { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/modules/greeter/inbox', requires: 'greeter.read' },
+      { plugin: 'site-tools', group: { label: 'Website', icon: 'i-lucide-globe' }, label: 'Redirects', icon: 'i-lucide-route', to: '/modules/site-tools/redirects', requires: 'site-tools.read' },
+      { plugin: 'greeter', area: 'settings', label: 'Greeter keys', icon: 'i-lucide-key', to: '/modules/greeter/keys', requires: 'packages.manage' }
     ],
     catalog: [
       { name: 'greeter', enabled: true, settings: null },
@@ -87,10 +87,10 @@ describe('the admin’s navigation', () => {
         { label: 'Website', collections: [{ slug: 'pages', labels: { plural: 'Pages' } }, { slug: 'posts', labels: { plural: 'Posts' }, admin: { section: 'website' } }] }
       ],
       moduleSidebar: [
-        { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', badge: '/api/packages/greeter/count', section: 'customers' },
-        { plugin: 'till', label: 'Orders', icon: 'i-lucide-receipt', to: '/plugins/till/orders', requires: 'till.read', section: 'sales' },
-        { plugin: 'till', label: 'Till keys', icon: 'i-lucide-key', to: '/plugins/till/keys', requires: 'till.read', area: 'settings' },
-        { plugin: 'loose', label: 'Loose', icon: 'i-lucide-dot', to: '/plugins/loose/one', requires: 'loose.read' }
+        { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/modules/greeter/inbox', requires: 'greeter.read', badge: '/api/packages/greeter/count', section: 'customers' },
+        { plugin: 'till', label: 'Orders', icon: 'i-lucide-receipt', to: '/modules/till/orders', requires: 'till.read', section: 'sales' },
+        { plugin: 'till', label: 'Till keys', icon: 'i-lucide-key', to: '/modules/till/keys', requires: 'till.read', area: 'settings' },
+        { plugin: 'loose', label: 'Loose', icon: 'i-lucide-dot', to: '/modules/loose/one', requires: 'loose.read' }
       ]
     })).work)
     expect(work).toEqual([
@@ -128,8 +128,8 @@ describe('the admin’s navigation', () => {
     const work = buildAdminNav(input({
       collectionGroups: [{ label: 'Shop', collections: [{ slug: 'products', labels: { plural: 'Products' }, admin: { section: 'sales' } }] }],
       moduleSidebar: [
-        { plugin: 'till', label: 'Slots', icon: 'i-lucide-clock', to: '/plugins/till/slots', requires: 'till.read', section: 'bookings' },
-        { plugin: 'stats', label: 'Visits', icon: 'i-lucide-chart-line', to: '/plugins/stats/visits', requires: 'stats.read', section: 'insights' }
+        { plugin: 'till', label: 'Slots', icon: 'i-lucide-clock', to: '/modules/till/slots', requires: 'till.read', section: 'bookings' },
+        { plugin: 'stats', label: 'Visits', icon: 'i-lucide-chart-line', to: '/modules/stats/visits', requires: 'stats.read', section: 'insights' }
       ]
     })).work
     expect(work.filter(item => item.value).map(item => [item.value, item.icon])).toEqual([
@@ -144,20 +144,20 @@ describe('the admin’s navigation', () => {
 
   it('shares one More row between plugins with no section, a group each, and hides it when a plugin may not be used', () => {
     const moduleSidebar: AdminNavInput['moduleSidebar'] = [
-      { plugin: 'loose', label: 'Loose one', icon: 'i-lucide-dot', to: '/plugins/loose/one', requires: 'loose.read' },
-      { plugin: 'loose', label: 'Loose two', icon: 'i-lucide-dot', to: '/plugins/loose/two', requires: 'loose.read' },
-      { plugin: 'other', group: { label: 'Other things', icon: 'i-lucide-box' }, label: 'Other one', icon: 'i-lucide-dot', to: '/plugins/other/one', requires: 'other.read' }
+      { plugin: 'loose', label: 'Loose one', icon: 'i-lucide-dot', to: '/modules/loose/one', requires: 'loose.read' },
+      { plugin: 'loose', label: 'Loose two', icon: 'i-lucide-dot', to: '/modules/loose/two', requires: 'loose.read' },
+      { plugin: 'other', group: { label: 'Other things', icon: 'i-lucide-box' }, label: 'Other one', icon: 'i-lucide-dot', to: '/modules/other/one', requires: 'other.read' }
     ]
     const more = buildAdminNav(input({ moduleSidebar })).work.find(item => item.value === 'section:more')
     expect(more?.icon).toBe('i-lucide-ellipsis')
     expect(more?.children?.map(group => [group.label, group.children?.map((child: NavigationMenuItem) => child.to)])).toEqual([
-      ['Loose', ['/plugins/loose/one', '/plugins/loose/two']],
-      ['Other things', ['/plugins/other/one']]
+      ['Loose', ['/modules/loose/one', '/modules/loose/two']],
+      ['Other things', ['/modules/other/one']]
     ])
     expect(buildAdminNav(input({ moduleSidebar, can: allBut('loose.read', 'other.read') })).work.some(item => item.value === 'section:more')).toBe(false)
     // Search still finds every page in it.
     const found = buildAdminNav(input({ moduleSidebar })).search.flatMap(group => (group.items ?? []).map(item => item.to))
-    expect(found).toEqual(expect.arrayContaining(['/plugins/loose/two', '/plugins/other/one']))
+    expect(found).toEqual(expect.arrayContaining(['/modules/loose/two', '/modules/other/one']))
   })
 
   it('counts new items next to their entry', () => {
@@ -173,7 +173,7 @@ describe('the admin’s navigation', () => {
     expect(waiting({ '/contacts': 1 })).toEqual([['section:content', false], ['section:customers', true], ['section:more', false]])
     expect(waiting({ '/ai-changes': 0 })).toEqual([['section:content', false], ['section:customers', false], ['section:more', false]])
     // A count on a module’s page in More marks the More row.
-    expect(waiting({ '/plugins/greeter/inbox': 2 })).toEqual([['section:content', false], ['section:customers', false], ['section:more', true]])
+    expect(waiting({ '/modules/greeter/inbox': 2 })).toEqual([['section:content', false], ['section:customers', false], ['section:more', true]])
     // The Inbox row is not marked: it keeps its own number.
     expect(buildAdminNav(input({ badges: { '/ai-changes': 3 } })).work.find(item => item.to === '/inbox')).not.toHaveProperty('waiting')
   })
@@ -200,11 +200,11 @@ describe('the admin’s navigation', () => {
   it('lists in Modules the settings of each plugin that is on, untrusted plugins’ pages and plugins’ settings entries', () => {
     const plugins = buildAdminNav(input({ locale: 'nl' })).settingsGroups.find(group => group.group === 'modules')
     expect(plugins?.links.map(link => [link.label, link.to])).toEqual([
-      ['«nav.plugins»', '/plugins'],
-      ['Greeter', '/plugin-settings/greeter'],
-      ['Mailer', '/plugin-settings/mailer'],
-      ['Boxed instellen', '/plugin-pages/boxed/setup'],
-      ['Greeter keys', '/plugins/greeter/keys']
+      ['«nav.modules»', '/modules'],
+      ['Greeter', '/module-settings/greeter'],
+      ['Mailer', '/module-settings/mailer'],
+      ['Boxed instellen', '/module-pages/boxed/setup'],
+      ['Greeter keys', '/modules/greeter/keys']
     ])
   })
 
@@ -231,7 +231,7 @@ describe('the admin’s navigation', () => {
   it('searches every screen of both places, the screens reached another way and the site’s settings cards', () => {
     const search = buildAdminNav(input()).search
     const work = search.find(group => group.id === 'work')!.items!.map(item => item.to)
-    expect(work).toEqual(expect.arrayContaining(['/', '/ai-changes', '/collections/pages', '/plugins/site-tools/redirects', '/changes', '/contacts', '/trash']))
+    expect(work).toEqual(expect.arrayContaining(['/', '/ai-changes', '/collections/pages', '/modules/site-tools/redirects', '/changes', '/contacts', '/trash']))
     const site = search.find(group => group.id === 'settings-business')!.items!.map(item => item.to)
     expect(site).toEqual(expect.arrayContaining(['/settings', '/settings#retention', '/settings#security-alerts']))
     const reader = buildAdminNav(input({ can: allBut('settings.read') })).search
@@ -257,13 +257,13 @@ describe('the settings area', () => {
     expect(inSettingsArea(SETTINGS_HOME, groups)).toBe(true)
     expect(inSettingsArea('/team', groups)).toBe(true)
     expect(inSettingsArea('/audit/42', groups)).toBe(true)
-    expect(inSettingsArea('/plugin-settings/mailer', groups)).toBe(true)
-    expect(inSettingsArea('/plugin-pages/boxed/setup', groups)).toBe(true)
+    expect(inSettingsArea('/module-settings/mailer', groups)).toBe(true)
+    expect(inSettingsArea('/module-pages/boxed/setup', groups)).toBe(true)
   })
 
-  it('leaves plugins’ own work pages under /plugins in work', () => {
-    expect(inSettingsArea('/plugins', groups)).toBe(true)
-    expect(inSettingsArea('/plugins/greeter/inbox', groups)).toBe(false)
+  it('leaves plugins’ own work pages under /modules in work', () => {
+    expect(inSettingsArea('/modules', groups)).toBe(true)
+    expect(inSettingsArea('/modules/greeter/inbox', groups)).toBe(false)
     expect(inSettingsArea('/collections/pages', groups)).toBe(false)
     expect(inSettingsArea('/contacts', groups)).toBe(false)
   })
@@ -315,8 +315,8 @@ describe('the place of a screen', () => {
   })
 
   it('never puts a plugin\'s own pages under core\'s Modules screen', () => {
-    expect(placeOf('/plugins/stock/collection', nav)).toEqual({})
-    expect(placeOf('/plugins/greeter/inbox/7', nav)).toMatchObject({ screen: { to: '/plugins/greeter/inbox' } })
+    expect(placeOf('/modules/stock/collection', nav)).toEqual({})
+    expect(placeOf('/modules/greeter/inbox/7', nav)).toMatchObject({ screen: { to: '/modules/greeter/inbox' } })
   })
 })
 
@@ -331,7 +331,7 @@ describe('the top bar', () => {
 
   it('goes back to the screen a page names, in that screen\'s place, whether the navigation lists it or not', () => {
     // A module's screen for one collection goes back to that collection, not to the Modules screen.
-    expect(topBarOf('/plugins/stock/collection', buildAdminNav(input()), { label: 'Posts', to: '/collections/posts' })).toEqual({ place: 'Website', parent: { label: 'Posts', to: '/collections/posts' } })
+    expect(topBarOf('/modules/stock/collection', buildAdminNav(input()), { label: 'Posts', to: '/collections/posts' })).toEqual({ place: 'Website', parent: { label: 'Posts', to: '/collections/posts' } })
     // A tab's item goes back to its own tab, with or without the right to the settings tab.
     expect(topBarOf('/email/messages/welcome', withEmail(allBut()), messages)).toEqual({ place: '«app.nav.groups.business»', parent: messages })
     expect(topBarOf('/email/messages/welcome', withEmail(allBut('settings.update')), messages)).toEqual({ parent: messages })
@@ -363,11 +363,11 @@ describe('the admin’s search', () => {
     const search = buildAdminNav(input({
       texts,
       core: core.map(entry => entry.to === '/contacts' ? { ...entry, keywords: ['kw.contacts'] } : entry),
-      moduleSidebar: [{ plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read', keywords: ['letter, post'] }]
+      moduleSidebar: [{ plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/modules/greeter/inbox', requires: 'greeter.read', keywords: ['letter, post'] }]
     })).search
     const work = search.find(group => group.id === 'work')!.items!
     expect(work.find(item => item.to === '/contacts')).toMatchObject({ keywords: ['customer', 'client'] })
-    expect(work.find(item => item.to === '/plugins/greeter/inbox')).toMatchObject({ keywords: ['letter', 'post'] })
+    expect(work.find(item => item.to === '/modules/greeter/inbox')).toMatchObject({ keywords: ['letter', 'post'] })
     expect(work.find(item => item.to === '/media')).not.toHaveProperty('keywords')
   })
 
@@ -403,7 +403,7 @@ describe('the phone’s bottom bar', () => {
     expect(bottomTabOf('/inbox', nav)).toBe('inbox')
     expect(bottomTabOf('/collections/pages', nav)).toBe('content')
     expect(bottomTabOf('/collections/pages/p1', nav)).toBe('content')
-    expect(bottomTabOf('/plugins/site-tools/redirects', nav)).toBe('content')
+    expect(bottomTabOf('/modules/site-tools/redirects', nav)).toBe('content')
     expect(bottomTabOf('/media', nav)).toBe('content')
     // Elsewhere, no tab: the menu holds it.
     expect(bottomTabOf('/contacts', nav)).toBeUndefined()
@@ -411,14 +411,14 @@ describe('the phone’s bottom bar', () => {
   })
 
   it('takes the longest link that fits, at any depth and without its place on the screen, Content’s or another’s', () => {
-    const shop: NavigationMenuItem[] = [{ label: 'Shop', children: [{ label: 'Catalogue', children: [{ label: 'Products', to: '/plugins/shop#products' }] }] }]
-    const work: NavigationMenuItem[] = [{ label: 'Content', type: 'label' }, ...shop, { label: 'Sales', type: 'label' }, { label: 'Orders', to: '/plugins/shop/orders' }]
+    const shop: NavigationMenuItem[] = [{ label: 'Shop', children: [{ label: 'Catalogue', children: [{ label: 'Products', to: '/modules/shop#products' }] }] }]
+    const work: NavigationMenuItem[] = [{ label: 'Content', type: 'label' }, ...shop, { label: 'Sales', type: 'label' }, { label: 'Orders', to: '/modules/shop/orders' }]
     const nested = { work, settingsMenu: [], content: shop }
-    expect(bottomTabOf('/plugins/shop', nested)).toBe('content')
-    expect(bottomTabOf('/plugins/shop/products/1', nested)).toBe('content')
+    expect(bottomTabOf('/modules/shop', nested)).toBe('content')
+    expect(bottomTabOf('/modules/shop/products/1', nested)).toBe('content')
     // A longer link outside Content wins: its screens are not Content's.
-    expect(bottomTabOf('/plugins/shop/orders', nested)).toBeUndefined()
-    expect(bottomTabOf('/plugins/shop/orders/7', nested)).toBeUndefined()
+    expect(bottomTabOf('/modules/shop/orders', nested)).toBeUndefined()
+    expect(bottomTabOf('/modules/shop/orders/7', nested)).toBeUndefined()
   })
 })
 
@@ -435,8 +435,8 @@ describe('the admin’s pinned pages', () => {
   })
 
   it('leaves out a pin to a page that does not exist, that this team member may not open or that is switched off', () => {
-    const pinned = ['/nowhere', '/contacts', '/media', '/plugins/greeter/inbox', INBOX_SCREEN, '/settings#site', '/']
-    expect(rows(buildAdminNav(input({ pinned, can: allBut('private.read') })))).toEqual(['/', INBOX_SCREEN, '/media', '/plugins/greeter/inbox', 'section:content', 'section:customers', 'section:more'])
+    const pinned = ['/nowhere', '/contacts', '/media', '/modules/greeter/inbox', INBOX_SCREEN, '/settings#site', '/']
+    expect(rows(buildAdminNav(input({ pinned, can: allBut('private.read') })))).toEqual(['/', INBOX_SCREEN, '/media', '/modules/greeter/inbox', 'section:content', 'section:customers', 'section:more'])
     expect(rows(buildAdminNav(input({ pinned, can: allBut('private.read', 'greeter.read'), offModules: ['media'] })))).toEqual(['/', INBOX_SCREEN, 'section:content', 'section:customers'])
   })
 
@@ -448,7 +448,7 @@ describe('the admin’s pinned pages', () => {
 
   it('lists the pages that can be pinned, and not the Inbox, Home or a section', () => {
     const nav = buildAdminNav(input())
-    expect(nav.pinnable.map(page => page.to)).toEqual(expect.arrayContaining(['/media', '/organisations', '/collections/posts', '/plugins/greeter/inbox']))
+    expect(nav.pinnable.map(page => page.to)).toEqual(expect.arrayContaining(['/media', '/organisations', '/collections/posts', '/modules/greeter/inbox']))
     expect(nav.pinnable.map(page => page.to)).not.toContain(INBOX_SCREEN)
     expect(nav.pinnable.map(page => page.to)).not.toContain('/')
     expect(nav.pinnable.map(page => page.to)).not.toContain('/settings')

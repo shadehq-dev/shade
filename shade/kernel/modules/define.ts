@@ -320,7 +320,7 @@ export interface ShadeModule<N extends string = string> {
     /** Drizzle tables. Every table name must start with `<name in snake_case>_`. */
     tables: Record<string, PgTable>
     /**
-     * The module's drizzle-kit migrations folder, relative to the module's own folder (`plugins/<name>/`), e.g.
+     * The module's drizzle-kit migrations folder, relative to the module's own folder (`modules/<name>/`), e.g.
      * `migrations`. Resolved against the server's modules directory (`PLUGINS_DIR`), never through
      * `import.meta.url`, which points into the bundle once the server is built.
      */

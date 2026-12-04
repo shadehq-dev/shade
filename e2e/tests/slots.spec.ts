@@ -80,7 +80,7 @@ test('applies a package’s stylesheet to the module’s own markup only, respon
   await widget.getByRole('button', { name: 'Details' }).click()
   const dialog = page.getByRole('dialog', { name: 'Probe details' })
   await expect(dialog.getByTestId('slot-probe-modal-wide')).toBeVisible()
-  await expect(page.locator('#shade-plugin-portal-slot-probe[data-shade-plugin="slot-probe"]').getByRole('dialog')).toHaveCount(1)
+  await expect(page.locator('#shade-module-portal-slot-probe[data-shade-module="slot-probe"]').getByRole('dialog')).toHaveCount(1)
   await expectAccessible(page)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -91,8 +91,8 @@ test('applies a package’s stylesheet to the module’s own markup only, respon
   await expect(page.locator('body')).toHaveCSS('letter-spacing', 'normal')
   // A module page gets it through the layout's scope (by the route's `meta.plugin`), and so does a modal the page
   // opens with `useOverlay().create(…)`, which Nuxt UI mounts at the admin's root (the host wraps it in the scope).
-  await page.goto('/plugins/slot-probe/form')
-  const scope = page.locator('[data-shade-plugin="slot-probe"]')
+  await page.goto('/modules/slot-probe/form')
+  const scope = page.locator('[data-shade-module="slot-probe"]')
   await expect(scope.getByTestId('slot-probe-page-wide')).toBeVisible()
   await page.getByRole('button', { name: 'Open the overlay' }).click()
   const overlay = page.getByRole('dialog', { name: 'Probe overlay' })
@@ -144,8 +144,8 @@ test('gives an admin its settings section on the plugin\'s settings page', async
   // In the settings area's Modules group (navigation rework N1), with its fields above.
   await page.goto('/settings')
   await page.getByTestId('settings-nav').getByRole('link', { name: 'Slot probe' }).click()
-  await expect(page).toHaveURL(/\/plugin-settings\/slot-probe$/)
-  await expect(page.getByTestId('plugin-settings-form')).toBeVisible()
+  await expect(page).toHaveURL(/\/module-settings\/slot-probe$/)
+  await expect(page.getByTestId('module-settings-form')).toBeVisible()
   const section = page.getByTestId('slot-probe-settings')
   await section.getByLabel('Greeting').fill(`Hallo ${stamp}`)
   await section.getByRole('button', { name: 'Save probe settings' }).click()
@@ -163,14 +163,14 @@ test('gives an admin its settings section on the plugin\'s settings page', async
   await expect(broken).toContainText('Broken settings could not be shown')
   await expect(broken).not.toContainText('on purpose')
   await expect(async () => {
-    expect(await moduleErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe settings section is broken on purpose', scope: 'settings broken', path: '/plugin-settings/slot-probe', reported: 'browser' })]))
+    expect(await moduleErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe settings section is broken on purpose', scope: 'settings broken', path: '/module-settings/slot-probe', reported: 'browser' })]))
   }).toPass()
-  await expect(page.getByTestId('plugin-settings-form')).toBeVisible()
+  await expect(page.getByTestId('module-settings-form')).toBeVisible()
   await expect(page.getByTestId('slot-probe-settings').getByLabel('Greeting')).toHaveValue(`Hallo ${stamp}`)
 })
 
 test('builds a module page’s form from the admin host’s field components', async ({ page }) => {
-  await page.goto('/plugins/slot-probe/form')
+  await page.goto('/modules/slot-probe/form')
   const form = page.getByTestId('slot-probe-form')
   await form.getByRole('button', { name: 'Send' }).click()
   // The server's message, next to its field, as on SHADE's own screens.
@@ -200,7 +200,7 @@ test('shows an editor only the parts their role may see, and module settings to 
   await expect(editor.getByLabel('Title', { exact: true })).toHaveValue(`Werkplaats ${stamp} editor`)
   await expect(editor.getByTestId('panel-slot-probe-facts')).toHaveCount(0)
   // The API sends editors no settings sections at all.
-  const parts = await (await editor.request.get('/api/packages/packages/admin')).json() as { name: string, settings: unknown[], widgets: unknown[] }[]
+  const parts = await (await editor.request.get('/api/packages/server/admin')).json() as { name: string, settings: unknown[], widgets: unknown[] }[]
   expect(parts.find(pkg => pkg.name === 'slot-probe')).toMatchObject({ settings: [], widgets: [expect.anything(), expect.anything(), expect.anything()] })
   expect((await editor.request.post('/api/packages/slot-probe/check')).status()).toBe(403)
   await editor.context().close()
@@ -217,7 +217,7 @@ test('shows an editor only the parts their role may see, and module settings to 
   await reader.goto('/settings')
   await expect(reader.locator('input[name="siteName"]')).toBeVisible()
   await expect(reader.getByTestId('settings-nav').getByRole('link', { name: 'Slot probe' })).toHaveCount(0)
-  await reader.goto('/plugin-settings/slot-probe')
+  await reader.goto('/module-settings/slot-probe')
   await expect(reader.getByTestId('slot-probe-settings')).toHaveCount(0)
   expect((await reader.request.put('/api/packages/catalog/slot-probe/settings', { data: { values: { greeting: 'Not mine' } } })).status()).toBe(403)
   // Nor the section's own route: the server checks packages.manage, not the module's own action the role holds.
@@ -231,8 +231,8 @@ test('shows nothing of the module once it is off', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.getByTestId('dashboard-greeting')).toBeVisible()
   await expect(page.getByTestId('dashboard-cards').locator('[data-testid^="widget-slot-probe"]')).toHaveCount(0)
-  await page.goto('/plugin-settings/slot-probe')
-  await expect(page.getByTestId('plugin-settings-form')).toBeVisible()
+  await page.goto('/module-settings/slot-probe')
+  await expect(page.getByTestId('module-settings-form')).toBeVisible()
   await expect(page.getByTestId('slot-probe-settings')).toHaveCount(0)
 })
 

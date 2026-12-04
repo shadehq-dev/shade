@@ -394,12 +394,12 @@ test('on a phone the menu has the same views, nested', async ({ page }) => {
 
 /** Adds a made-up package to what the admin reads, with one work page that names no section: it goes in the More row. */
 async function withSectionlessPackage(page: Page) {
-  await page.route('**/api/packages/packages/admin', async (route) => {
+  await page.route('**/api/packages/server/admin', async (route) => {
     const response = await route.fetch()
     const list = await response.json() as unknown[]
     const stub = {
       name: 'more-probe', version: '0.0.1', pages: [], permissions: null, collections: [], messages: {}, labels: {}, errors: {}, style: null,
-      sidebar: [{ label: 'More probe page', icon: 'i-lucide-flask-conical', to: '/plugins/more-probe/page', requires: 'content.read' }],
+      sidebar: [{ label: 'More probe page', icon: 'i-lucide-flask-conical', to: '/modules/more-probe/page', requires: 'content.read' }],
       sidebarGroup: null, widgets: [], panels: [], contactPanels: [], organisationPanels: [], settings: [], listActions: [], entryActions: [], entryChips: [], entryColumns: [], inbox: [], search: []
     }
     await route.fulfill({ response, json: [...list, stub] })

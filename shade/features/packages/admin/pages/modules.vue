@@ -135,7 +135,7 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
 </script>
 
 <template>
-  <UDashboardPanel id="plugins">
+  <UDashboardPanel id="modules">
     <template #header>
       <AdminTopBar :title="t('packages.title')" />
     </template>
@@ -276,7 +276,7 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
                 size="sm"
                 icon="i-lucide-settings"
                 :label="t('packages.settings.open')"
-                :to="`/plugin-settings/${plugin.name}`"
+                :to="`/module-settings/${plugin.name}`"
               />
               <USwitch
                 :model-value="plugin.enabled"

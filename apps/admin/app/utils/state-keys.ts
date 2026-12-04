@@ -8,5 +8,5 @@ export const STATE_KEYS = {
   /** The switchable modules that are off, by name (useInstalledModuleSwitch); empty until read. */
   offModules: 'off-features',
   /** The server packages' admin screens (useModulePackages); null until read. */
-  modulePackages: 'plugin-packages'
+  modulePackages: 'module-packages'
 } as const

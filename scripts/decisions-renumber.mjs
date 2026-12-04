@@ -193,7 +193,7 @@ export function isRenumbered(file) {
     && !/(^|\/)scripts\/(decisions-map\.json|(decisions|decisions-renumber|decision-points)\.(mjs|d\.mts))$/.test(file)
     && !/(^|\/)test\/scripts\/decisions(-renumber)?\.test\.ts$/.test(file)
     && !/(^|\/)docs\/decisions\//.test(file)
-    && !/\.shade-plugin\.json$/.test(file)
+    && !/\.shade-module\.json$/.test(file)
 }
 
 /** The lines each file added since `ref`: file → set of line numbers. */

@@ -8,7 +8,7 @@ self:
 let
   appSecret = "vm-test-app-secret-0123456789abcdefghijklmnopqrstuvwxyz";
   password = "a long password for the VM test 2026";
-  greeter = ../e2e/fixtures/greeter.shade-plugin.json;
+  greeter = ../e2e/fixtures/greeter.shade-module.json;
 in
 {
   name = "shade";

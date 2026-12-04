@@ -98,7 +98,7 @@ export async function loadInstalledAndDevModules(
   // Experimental manifest parts they set (decision 0012 point 6): they work, but may change in a minor version.
   for (const notice of moduleExperimentalNotices([...running, ...devLoaded])) log.info(notice)
   const dirs: Record<string, string> = { ...Object.fromEntries(running.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs }
-  // A folder's module is its module.ts, a package's its plugin.mjs (dev.ts, module-packages.ts).
+  // A folder's module is its module.ts, a package's its module.mjs (dev.ts, module-packages.ts).
   const fromFolder = new Set(Object.keys(withDev.dirs))
   const atStart: ModulesAtStart = {
     // The Modules screen says why (listModulePackages).
@@ -116,7 +116,7 @@ export async function loadInstalledAndDevModules(
     },
     moduleEntries: met.plugins.flatMap(({ name }) => {
       const dir = dirs[name]
-      return dir ? [{ name, dir, entry: join(dir, fromFolder.has(name) ? 'plugin.ts' : 'plugin.mjs') }] : []
+      return dir ? [{ name, dir, entry: join(dir, fromFolder.has(name) ? 'module.ts' : 'module.mjs') }] : []
     })
   }
   return { list: met.plugins, dirs, atStart }

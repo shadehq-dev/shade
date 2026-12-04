@@ -263,7 +263,7 @@ function includeAdminFilesInTypes(nuxt: Nuxt, plugins: DevModules): void {
  */
 function addModuleComponents(): void {
   addTemplate({
-    filename: 'shade-plugin-components.mjs',
+    filename: 'shade-module-components.mjs',
     getContents: ({ app }) => {
       const byName = new Map<string, (typeof app.components)[number]>()
       for (const component of [...app.components].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
@@ -278,7 +278,7 @@ function addModuleComponents(): void {
   })
   // Its types beside it, as for `shade-dev-module-parts.mjs`.
   addTemplate({
-    filename: 'shade-plugin-components.d.mts',
+    filename: 'shade-module-components.d.mts',
     write: true,
     getContents: () => 'export const components: Record<string, () => Promise<import(\'vue\').Component>>\n'
   })

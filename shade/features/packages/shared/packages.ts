@@ -6,7 +6,7 @@ import { ModuleAdminPlaces } from './admin-parts.ts'
 import { ResolvedCapabilitiesSchema, type CapabilityConsent } from './capabilities.ts'
 
 /*
- * A server package (decision 0011): one file, `<name>-<version>.shade-plugin.json`, made by `shade-module build` and
+ * A server package (decision 0011): one file, `<name>-<version>.shade-module.json`, made by `shade-module build` and
  * installed as a trusted module when it is signed by a trusted key or an admin approved it (point 6). Format 2; format 1
  * is the sandbox package of decision 0011 (untrusted.ts). Its `files` mirror the module's folder, so installing is
  * unpacking them.
@@ -82,7 +82,7 @@ export const ModulePackageFile = z.object({
    */
   uses: z.array(z.string().min(1).max(300)).max(500),
   /**
-   * The packages bundled into its plugin.mjs, `name@version` (esbuild's inputs from node_modules), written by the
+   * The packages bundled into its module.mjs, `name@version` (esbuild's inputs from node_modules), written by the
    * build: the approval flow compares them with the advisory list shipped with SHADE (decision 0011 point 6).
    */
   bundled: z.array(z.string().min(1).max(300)).max(5000).optional(),
@@ -94,8 +94,8 @@ export const ModulePackageFile = z.object({
   adminPlaces: ModuleAdminPlaces,
   /** What changed in each version, newest first (`shared/changelog.ts`), from its CHANGELOG.md; covered by the signature. */
   changelog: ModuleChangelog.optional(),
-  /** Path inside the module's folder → contents (UTF-8 text). `plugin.mjs` is the manifest and server code. */
-  files: z.record(PackagePath, z.string()).refine(files => 'plugin.mjs' in files, 'A package needs plugin.mjs'),
+  /** Path inside the module's folder → contents (UTF-8 text). `module.mjs` is the manifest and server code. */
+  files: z.record(PackagePath, z.string()).refine(files => 'module.mjs' in files, 'A package needs module.mjs'),
   signature: z.object({ key: z.string(), value: z.string() }).optional()
 })
 export type ModulePackageFile = z.infer<typeof ModulePackageFile>
@@ -155,7 +155,7 @@ export interface KeptPackageSwitch extends KeptModulePackage {
  * - `requires`: a module it builds on is missing, of a version outside its range, or left out itself; modules
  *   require each other in a cycle; it is granted a collection another module does not share with it; or its manifest
  *   requires other modules than its signed list (decision 0012).
- * - `load`: its plugin.mjs threw when it was imported, or is not the module its package names.
+ * - `load`: its module.mjs threw when it was imported, or is not the module its package names.
  * - `contract`: a data migration it must find done (`contractAfter`) is not done yet, or its manifest names other
  *   marks than its signed list (decision 0004 point 6.1).
  */

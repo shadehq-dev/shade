@@ -25,7 +25,7 @@ useSeoMeta({ title: () => t('packages.settings.title', { name: title.value }) })
 </script>
 
 <template>
-  <UDashboardPanel id="plugin-settings">
+  <UDashboardPanel id="module-settings">
     <template #header>
       <AdminTopBar :title="t('packages.settings.title', { name: title })" />
     </template>
@@ -54,7 +54,7 @@ useSeoMeta({ title: () => t('packages.settings.title', { name: title.value }) })
               :key="section.id"
               :title="label(section.label)"
               variant="subtle"
-              :data-testid="`plugin-settings-part-${section.id}`"
+              :data-testid="`module-settings-part-${section.id}`"
             >
               <ModulePart :part="section" :attrs="{ plugin: section.plugin }" />
             </UPageCard>

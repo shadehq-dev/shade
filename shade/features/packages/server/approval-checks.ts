@@ -1,5 +1,5 @@
 import { satisfiesVersion } from '../../../kernel/modules/compat.ts'
-import { ADMIN_STYLE_PATH, PLUGIN_ROOT_ATTRIBUTE } from '../shared/admin-host.ts'
+import { ADMIN_STYLE_PATH, MODULE_ROOT_ATTRIBUTE } from '../shared/admin-host.ts'
 import { packageCapabilities, packageUses } from '../shared/packages.ts'
 import type { AdvisoryList, ApprovalChecks, ApprovalFinding } from '../shared/trust.ts'
 import { importedModules } from './packages.ts'
@@ -72,11 +72,11 @@ const GROUPING = new Set(['media', 'supports', 'layer', 'container', 'document',
 
 /**
  * The style rules of a stylesheet that reach outside the module's own markup: every selector of every style rule
- * must be under `[data-shade-plugin="<name>"]`, as `shade-module build` scopes them. `@import` and `@scope` are never
+ * must be under `[data-shade-module="<name>"]`, as `shade-module build` scopes them. `@import` and `@scope` are never
  * scoped. Strings and comments are stepped over.
  */
 export function unscopedRules(css: string, plugin: string): string[] {
-  const markers = [`[${PLUGIN_ROOT_ATTRIBUTE}="${plugin}"]`, `[${PLUGIN_ROOT_ATTRIBUTE}='${plugin}']`, `[${PLUGIN_ROOT_ATTRIBUTE}=${plugin}]`]
+  const markers = [`[${MODULE_ROOT_ATTRIBUTE}="${plugin}"]`, `[${MODULE_ROOT_ATTRIBUTE}='${plugin}']`, `[${MODULE_ROOT_ATTRIBUTE}=${plugin}]`]
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '')
   const found: string[] = []
   const stack: ('rules' | 'other')[] = ['rules']
@@ -120,12 +120,12 @@ export function unscopedRules(css: string, plugin: string): string[] {
 /**
  * The checks of one server package (its files, `bundled` list and declaration) against the shipped advisory list
  * (decision 0011 point 6; module platform design §2.3 step 2, its seven checks):
- * 1. imports: the modules `plugin.mjs` imports (`importedModules`), risky `node:` built-ins flagged;
+ * 1. imports: the modules `module.mjs` imports (`importedModules`), risky `node:` built-ins flagged;
  * 2. what it declares it does (capabilities, uses, admin places), which every start holds the code to;
  * 3. known-vulnerable dependencies: `bundled` against the advisory list, "unknown" without `bundled`;
- * 4. outbound hosts: those `network` declares, and those in `https?://` literals of `plugin.mjs` that it doesn't;
- * 5. no testing entries: imports of the SDK's testing entries in `plugin.mjs` and its admin files;
- * 6. environment reads: `process.env` anywhere in `plugin.mjs`, dependencies included; and calls of the global
+ * 4. outbound hosts: those `network` declares, and those in `https?://` literals of `module.mjs` that it doesn't;
+ * 5. no testing entries: imports of the SDK's testing entries in `module.mjs` and its admin files;
+ * 6. environment reads: `process.env` anywhere in `module.mjs`, dependencies included; and calls of the global
  *    `fetch`, which `moduleFetch`'s rules don't bound (decision 0011 point 13);
  * 7. stylesheet scoped: every rule of `admin-dist/style.css` under the module's own markup.
  * Every finding the admin must acknowledge is in `findings`, with an id that stays the same for the same package.
@@ -133,7 +133,7 @@ export function unscopedRules(css: string, plugin: string): string[] {
 export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisories: AdvisoryList): ApprovalChecks {
   const name = typeof pkg.name === 'string' ? pkg.name : ''
   const files = (pkg.files && typeof pkg.files === 'object' ? pkg.files : {}) as Record<string, unknown>
-  const code = typeof files['plugin.mjs'] === 'string' ? files['plugin.mjs'] : ''
+  const code = typeof files['module.mjs'] === 'string' ? files['module.mjs'] : ''
   const findings: ApprovalFinding[] = []
 
   const imports = importedModules(code).map(module => ({ module, risky: builtinOf(module) !== null }))
@@ -172,7 +172,7 @@ export function approvalChecks(pkg: Readonly<Record<string, unknown>>, advisorie
   const undeclared = [...found].filter(host => !isDeclared(host, declaredHosts)).sort()
   for (const host of undeclared) findings.push({ id: `host:${host}`, kind: 'host', subject: host })
 
-  const scripts = Object.entries(files).filter(([path, text]) => typeof text === 'string' && (path === 'plugin.mjs' || /^admin-dist\/.*\.m?js$/.test(path)))
+  const scripts = Object.entries(files).filter(([path, text]) => typeof text === 'string' && (path === 'module.mjs' || /^admin-dist\/.*\.m?js$/.test(path)))
   const testEntries = [...new Set(scripts.flatMap(([, text]) => [...(text as string).matchAll(TEST_ENTRY_IMPORT)].map(match => match[1]!)))].sort()
   for (const entry of testEntries) findings.push({ id: `test-entry:${entry}`, kind: 'test-entry', subject: entry })
 

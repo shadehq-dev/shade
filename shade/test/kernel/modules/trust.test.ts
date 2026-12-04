@@ -16,7 +16,7 @@ const stranger = generateModuleKeys()
 const trustedKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]
 
 /** A server package (format 2) as `shade-module build` writes it, before signing. */
-const serverPackage = { format: 2, name: 'readme-cards', version: '1.0.0', shade: '*', description: 'Cards', capabilities: {}, uses: [], adminPlaces: {}, files: { 'plugin.mjs': 'export default {}' } }
+const serverPackage = { format: 2, name: 'readme-cards', version: '1.0.0', shade: '*', description: 'Cards', capabilities: {}, uses: [], adminPlaces: {}, files: { 'module.mjs': 'export default {}' } }
 /** A sandbox package (format 1). */
 const sandboxPackage = { format: 1, formatVersion: 2, name: 'greeter', version: '1.0.0', description: 'Greets', capabilities: {}, routes: [], code: 'export default {}' }
 
@@ -74,7 +74,7 @@ describe('trustOf (decision 0011)', () => {
     const signed = signModuleFile(sandboxPackage, keys.privateKeyPem, 'rg-digital')
     expect(trustOf(input({ format: 1, file: signed }))).toEqual({ level: 'untrusted', by: 'sandbox', signedBy: 'rg-digital' })
     // Approved, in a development folder: still untrusted. The format sets the ceiling.
-    expect(trustOf(input({ format: 1, file: signed, approvalsOn: true, approvals: [approvalOf(signed)], devFolder: '/plugins/greeter' }))).toMatchObject({ level: 'untrusted' })
+    expect(trustOf(input({ format: 1, file: signed, approvalsOn: true, approvals: [approvalOf(signed)], devFolder: '/modules/greeter' }))).toMatchObject({ level: 'untrusted' })
     // A key this instance doesn't trust, or a file changed after signing, is no signer.
     expect(trustOf(input({ format: 1, file: signModuleFile(sandboxPackage, stranger.privateKeyPem, 'rg-digital') }))).toEqual({ level: 'untrusted', by: 'sandbox', signedBy: null })
     expect(trustOf(input({ format: 1, file: { ...signed, description: 'Changed' } }))).toEqual({ level: 'untrusted', by: 'sandbox', signedBy: null })
@@ -103,7 +103,7 @@ describe('trustOf (decision 0011)', () => {
     })
     // The hash is SHA-256 of the whole package's canonical JSON: the order of its keys doesn't count, a byte does.
     expect(packageHash({ ...serverPackage })).toBe(packageHash(Object.fromEntries(Object.entries(serverPackage).reverse())))
-    expect(trustOf(input({ approvalsOn: true, approvals: [approval], file: { ...serverPackage, files: { 'plugin.mjs': 'export default {} ' } } }))).toBeNull()
+    expect(trustOf(input({ approvalsOn: true, approvals: [approval], file: { ...serverPackage, files: { 'module.mjs': 'export default {} ' } } }))).toBeNull()
     expect(trustOf(input({ approvalsOn: true, approvals: [approval], file: { ...serverPackage, version: '1.0.1' } }))).toBeNull()
     // A revoked approval, or one for another module's name with the same hash, is none.
     expect(trustOf(input({ approvalsOn: true, approvals: [approvalOf(serverPackage, { revokedAt: '2026-10-22T10:00:00.000Z' })] }))).toBeNull()

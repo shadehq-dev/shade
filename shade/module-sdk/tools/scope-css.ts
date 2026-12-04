@@ -1,12 +1,12 @@
 import { optimize } from '@tailwindcss/node'
-import { PLUGIN_ROOT_ATTRIBUTE } from '../../features/packages/shared/admin-host.ts'
+import { MODULE_ROOT_ATTRIBUTE } from '../../features/packages/shared/admin-host.ts'
 
 /*
  * A package's stylesheet, scoped to the module's own markup (decision 0012). The admin links it into every screen
  * once it starts, so a rule that matched anywhere could change the admin's own screens: a package's `w-full`, coming
  * after the admin's stylesheet, beat the admin's `lg:w-[35rem]` on the page editor; a `<style>` block's `body` or
  * `.card` rule would restyle every screen. So every style rule of the stylesheet (its Tailwind classes, its pages'
- * `<style>` blocks, the CSS of what it bundles) is put under `:where([data-shade-plugin="<name>"])`, the element
+ * `<style>` blocks, the CSS of what it bundles) is put under `:where([data-shade-module="<name>"])`, the element
  * around the module's pages, widgets, panels, settings sections and overlays (ModuleScope in the admin):
  * - outside the module's markup no rule of it ever matches;
  * - inside it, its rules keep their own specificity (`:where` adds none) and come after the admin's, in the same
@@ -32,7 +32,7 @@ const LAYER_STATEMENT = /^@layer\b[^{]*;$/i
 /** The selector of a module's own markup in the admin. */
 export function moduleRootSelector(plugin: string): string {
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(plugin)) throw new Error(`"${plugin}" is not a plugin name`)
-  return `:where([${PLUGIN_ROOT_ATTRIBUTE}="${plugin}"])`
+  return `:where([${MODULE_ROOT_ATTRIBUTE}="${plugin}"])`
 }
 
 /** Where the string starting at `start` (a quote) ends: the index of its closing quote, past escapes. */

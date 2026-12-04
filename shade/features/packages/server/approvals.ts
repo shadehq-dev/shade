@@ -98,7 +98,7 @@ function assertApprovals(ctx: ServiceContext, setting: ApprovalSetting): asserts
 }
 
 /** One change to the server packages at a time. */
-const lockPackages = (tx: DbOrTx) => advisoryLock(tx, 'plugin-packages')
+const lockPackages = (tx: DbOrTx) => advisoryLock(tx, 'module-packages')
 
 /** A pending row's package, checked again as at upload (a stored row is never trusted to still be one). */
 function pendingPackage(row: typeof modulePackagePending.$inferSelect): ModulePackageFile {
@@ -296,7 +296,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
  *   minutes, unused, for this team member, this session and this package's hash. Taking it uses it up; the checks
  *   above (and the consent's) run before it is taken, so a VALIDATION leaves it for the corrected call.
  * - NOT_FOUND unless that package is waiting; CONFLICT when a newer upload replaced it meanwhile.
- * - Under the `shade:plugin-packages` lock, in one transaction: the approval recorded (hash, checks, approver, time),
+ * - Under the `shade:module-packages` lock, in one transaction: the approval recorded (hash, checks, approver, time),
  *   the package installed (no signature, its approval), the pending row deleted, the capabilities' states recorded, and
  *   the audit `packages.approve` with the hash, version, findings and capabilities, which raises the `plugins` alert.
  */
@@ -397,5 +397,5 @@ export async function revokeModuleApproval(ctx: ServiceContext, setting: Approva
   })
   await refreshInstalledModuleSwitch(ctx)
   // Every container switches it off at once; the workers stop its processes and skip its schedules (decision 0007 point 3).
-  if (switchedOff) announce(ctx, 'plugins', 'disabled')
+  if (switchedOff) announce(ctx, 'packages', 'disabled')
 }

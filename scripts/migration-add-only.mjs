@@ -17,7 +17,7 @@
 //
 // "Since the last release tag" is read from git, per repository: the newest `v<major>.<minor>.<patch>` tag in the
 // history, and the migration files added since it (committed, staged or not yet added). Core's migrations are checked
-// in this checkout; the modules' only where the workspace holds them next to it (`plugins/*/migrations`, each its own
+// in this checkout; the modules' only where the workspace holds them next to it (`modules/*/migrations`, each its own
 // repository with its own tags): a module's own repository does not run this check yet. A shallow clone with no tag found
 // warns that the tags may be missing. With no tag yet nothing is live and the history is squashed before the first release,
 // so the check passes and says why: it bites from the first migration after the 0.1.0 tag.
@@ -284,7 +284,7 @@ export function changedSince(repo, tag, dir, run = git) {
  */
 export function migrationFolders(checkout = root) {
   const folders = [{ name: 'core', dir: join(checkout, CORE_MIGRATIONS) }]
-  const plugins = join(dirname(checkout), 'plugins')
+  const plugins = join(dirname(checkout), 'modules')
   if (existsSync(plugins)) {
     for (const entry of readdirSync(plugins, { withFileTypes: true })) {
       const dir = join(plugins, entry.name, 'migrations')

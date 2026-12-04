@@ -169,7 +169,7 @@ describe('the error log (decision 0018)', () => {
 
   describe('plugins’ admin parts (decision 0012)', () => {
     const known = (plugin: string, part: string, id: string) => plugin === 'slot-probe' && part === 'widget' && id === 'broken'
-    const report = { plugin: 'slot-probe', part: 'widget' as const, id: 'broken', name: 'Error', message: 'The widget is broken on purpose', stack: 'Error: x\n    at setup (http://localhost/api/packages/packages/slot-probe/0.1.0/admin-dist/admin/BrokenWidget.mjs:1:20)', path: '/collections/posts/1?token=secret#top' }
+    const report = { plugin: 'slot-probe', part: 'widget' as const, id: 'broken', name: 'Error', message: 'The widget is broken on purpose', stack: 'Error: x\n    at setup (http://localhost/api/packages/server/slot-probe/0.1.0/admin-dist/admin/BrokenWidget.mjs:1:20)', path: '/collections/posts/1?token=secret#top' }
 
     it('records a failing widget as the plugin’s error, with the part as its scope and the admin’s path only', async () => {
       await reportModulePartError(context(editor), report, known)

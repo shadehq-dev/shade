@@ -22,7 +22,7 @@ test('switches a module on and off', async ({ page }) => {
   await page.request.post('/api/packages/catalog/dev-probe/turn-off')
 
   // Off: no sidebar entry, its routes answer 404. Its card has the title from its own texts.
-  await page.goto('/plugins')
+  await page.goto('/modules')
   const card = page.getByTestId('plugin-dev-probe')
   await expect(card.getByRole('switch', { name: 'Probe on' })).not.toBeChecked()
   expect(await inWork()).toBe(0)
@@ -45,7 +45,7 @@ test('switches a module on and off', async ({ page }) => {
   await expect.poll(inWork).toBe(0)
   expect((await page.request.get('/api/packages/dev-probe/notes')).status()).toBe(404)
   // Its admin page is gone too, not just its sidebar entry.
-  await page.goto('/plugins/dev-probe/probe')
+  await page.goto('/modules/dev-probe/probe')
   await expect(page.getByText('This module is switched off.')).toBeVisible()
 
   // On again for the tests after this one.
@@ -57,7 +57,7 @@ test('switches a module on and off', async ({ page }) => {
  * package by server.ts): what it may do, active or skipped with the reason, and a switch for its optional email.
  */
 test('shows a plugin\'s capabilities, and switches an optional one on and off (decision 0011)', async ({ page }) => {
-  await page.goto('/plugins')
+  await page.goto('/modules')
   const card = page.getByTestId('plugin-event-probe')
   await card.getByRole('button', { name: 'Capabilities' }).click()
   const webhooks = card.getByTestId('plugin-capability-event-probe-webhooks')
@@ -87,8 +87,8 @@ test('shows a plugin\'s capabilities, and switches an optional one on and off (d
  * refused, said, and reloaded. With the fixture module `slot-probe`, whose settings page shows whether it is on or off.
  */
 test('refuses module settings saved on a stale form, and reloads them', async ({ page }) => {
-  await page.goto('/plugin-settings/slot-probe')
-  const form = page.getByTestId('plugin-settings-form')
+  await page.goto('/module-settings/slot-probe')
+  const form = page.getByTestId('module-settings-form')
   await expect(form.getByLabel('Greeting')).toBeVisible()
   // Meanwhile another admin saves a greeting.
   const theirs = `Hallo ${Date.now()}`
@@ -96,12 +96,12 @@ test('refuses module settings saved on a stale form, and reloads them', async ({
 
   await form.getByLabel('Greeting').fill('Mijn groet')
   await form.getByRole('button', { name: 'Save' }).click()
-  const changed = page.getByTestId('plugin-settings-changed')
+  const changed = page.getByTestId('module-settings-changed')
   await expect(changed).toContainText('Someone else changed this meanwhile')
   await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled()
   expect((await (await page.request.get('/api/packages/catalog')).json()).find((plugin: { name: string }) => plugin.name === 'slot-probe').settings.values.greeting).toBe(theirs)
 
   await changed.getByRole('button', { name: 'Reload' }).click()
-  await expect(page.getByTestId('plugin-settings-form').getByLabel('Greeting')).toHaveValue(theirs)
-  await expect(page.getByTestId('plugin-settings-changed')).toHaveCount(0)
+  await expect(page.getByTestId('module-settings-form').getByLabel('Greeting')).toHaveValue(theirs)
+  await expect(page.getByTestId('module-settings-changed')).toHaveCount(0)
 })

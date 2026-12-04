@@ -132,7 +132,7 @@ describe('importing a content export (decision 0007 point 11.12)', () => {
     for (const [name, file] of exported) {
       if (name.endsWith('.ndjson') && name.startsWith('collections/')) expect(linesOf(again.get(name)), name).toEqual(linesOf(file))
     }
-    for (const name of ['media/media.ndjson', 'plugins/entry-probe/settings.json']) expect(again.get(name)!.toString('utf8'), name).toBe(exported.get(name)!.toString('utf8'))
+    for (const name of ['media/media.ndjson', 'modules/entry-probe/settings.json']) expect(again.get(name)!.toString('utf8'), name).toBe(exported.get(name)!.toString('utf8'))
     // The settings, with the emails' wording but for when it was saved.
     const settingsOf = (files: Map<string, Buffer>) => {
       const settings = JSON.parse(files.get('settings.json')!.toString('utf8')) as { emailTemplates: { updatedAt?: string }[] }

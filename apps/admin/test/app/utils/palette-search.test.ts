@@ -26,8 +26,8 @@ describe('the admin’s search sources', () => {
   })
 
   it('keep only a source’s items that open its own pages, at most five; a contact opens its screen', async () => {
-    const items = Array.from({ length: 7 }, (_, index) => ({ id: `o${index}`, title: `Order ${index}`, to: `/plugins/ledger/orders?order=o${index}` }))
-    const found = await readSearchSource(ledger, 'or', answering({ items: [{ id: 'x', title: 'Elsewhere', to: '/plugins/greeter/inbox' }, ...items] }))
+    const items = Array.from({ length: 7 }, (_, index) => ({ id: `o${index}`, title: `Order ${index}`, to: `/modules/ledger/orders?order=o${index}` }))
+    const found = await readSearchSource(ledger, 'or', answering({ items: [{ id: 'x', title: 'Elsewhere', to: '/modules/greeter/inbox' }, ...items] }))
     expect(found).toHaveLength(5)
     expect(found).not.toContainEqual(expect.objectContaining({ id: 'x' }))
 
@@ -52,7 +52,7 @@ describe('the admin’s search sources', () => {
 
 describe('reading the search sources', () => {
   const greeter: SearchSource = { ...ledger, key: 'greeter:messages', plugin: 'greeter' }
-  const one = [{ id: '1', title: 'One', to: '/plugins/ledger/orders' }]
+  const one = [{ id: '1', title: 'One', to: '/modules/ledger/orders' }]
 
   it('shows each source as it answers, leaves out a late one and asks nothing for less than two characters', async () => {
     let finish = () => {}
@@ -137,12 +137,12 @@ describe('the search palette’s groups of what was found', () => {
   it('are one per source that found something, in order, left as they are by the palette; a failed one is one line', () => {
     const sources = [ledger, { ...ledger, key: 'greeter:messages', label: 'Messages' }, { ...ledger, key: 'core:entries', label: 'app.search.entries' }]
     const groups = searchResultGroups(sources, {
-      'ledger:orders': [{ id: '1', title: '2026-0001', detail: 'Anna', to: '/plugins/ledger/orders?order=1' }],
+      'ledger:orders': [{ id: '1', title: '2026-0001', detail: 'Anna', to: '/modules/ledger/orders?order=1' }],
       'greeter:messages': 'failed',
       'core:entries': []
     }, { name: label => label.toUpperCase(), failed: name => `${name} failed` })
     expect(groups).toEqual([
-      { id: 'found-ledger:orders', label: 'ORDERS', ignoreFilter: true, items: [{ label: '2026-0001', suffix: 'Anna', icon: 'i-lucide-shopping-bag', to: '/plugins/ledger/orders?order=1' }] },
+      { id: 'found-ledger:orders', label: 'ORDERS', ignoreFilter: true, items: [{ label: '2026-0001', suffix: 'Anna', icon: 'i-lucide-shopping-bag', to: '/modules/ledger/orders?order=1' }] },
       { id: 'found-greeter:messages', label: 'MESSAGES', ignoreFilter: true, items: [{ label: 'MESSAGES failed', icon: 'i-lucide-circle-alert', disabled: true }] }
     ])
   })

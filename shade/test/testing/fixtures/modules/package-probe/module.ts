@@ -43,7 +43,7 @@ export default defineModule({
   permissions: { actions: ACTIONS },
   admin: {
     locales: 'admin/locales',
-    pages: [{ path: '/plugins/dev-probe/probe', name: 'dev-probe', file: 'admin/ProbePage.vue' }],
-    sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/plugins/dev-probe/probe', requires: 'dev-probe.read' }]
+    pages: [{ path: '/modules/dev-probe/probe', name: 'dev-probe', file: 'admin/ProbePage.vue' }],
+    sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/modules/dev-probe/probe', requires: 'dev-probe.read' }]
   }
 })

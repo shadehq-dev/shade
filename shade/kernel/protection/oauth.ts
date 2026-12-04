@@ -137,7 +137,7 @@ export function needsRefresh(expiresAt: Date | null, now: number, marginMs = OAU
 }
 
 /**
- * Whether `returnTo` is a path on the admin's own origin (`/plugins/calendars`): it starts with one `/`, has no
+ * Whether `returnTo` is a path on the admin's own origin (`/modules/calendars`): it starts with one `/`, has no
  * backslash, scheme or host, so the callback never sends the person to another site.
  */
 export function isLocalPath(returnTo: string): boolean {

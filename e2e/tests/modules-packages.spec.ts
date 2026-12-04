@@ -25,7 +25,7 @@ test('an installed package’s admin screen loads at runtime, with its texts, co
   // Its sidebar entry, with the label from its own texts.
   await openProbeGroup(page)
   await page.getByRole('link', { name: 'Probe', exact: true }).click()
-  await expect(page).toHaveURL(/\/plugins\/dev-probe\/probe$/)
+  await expect(page).toHaveURL(/\/modules\/dev-probe\/probe$/)
   const probe = page.getByTestId('dev-probe-page')
   // Its own component, its texts, and its route's answer through the admin's useFetch.
   await expect(probe.getByTestId('dev-probe-answer')).toHaveText('The route says: from a folder')
@@ -40,7 +40,7 @@ test('an installed package’s admin screen loads at runtime, with its texts, co
   await expect(toasts(page).getByText('Pong 1', { exact: true })).toBeVisible()
 
   // A link straight to the page works too: the admin mounts the package's pages before it gives up on the path.
-  await page.goto('/plugins/dev-probe/probe')
+  await page.goto('/modules/dev-probe/probe')
   await expect(page.getByTestId('dev-probe-answer')).toHaveText('The route says: from a folder')
 })
 
@@ -63,7 +63,7 @@ test('an installed package’s collection has its own tables, and screens like a
  * them out.
  */
 test('shows the instance’s trust and each module’s trust badge', async ({ page }) => {
-  await page.goto('/plugins')
+  await page.goto('/modules')
   const trust = page.getByTestId('instance-trust')
   // First what trusted and untrusted mean, and what runs, in plain words.
   await expect(trust.getByTestId('instance-trust-summary')).toHaveText('Trusted modules run with full access to this setup. Untrusted modules run in a sandbox and can only do what you agreed to when installing them.')
@@ -106,24 +106,24 @@ test('a package installed with full access runs on the instance, and an update w
 
   // The Modules screen asks for the catalog, trust, processes and backups before the packages: under load that can take
   // longer than an expectation waits, so the test waits for the packages to arrive.
-  const listed = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/packages/packages')
-  await page.goto('/plugins')
+  const listed = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/packages/server')
+  await page.goto('/modules')
   expect((await listed).ok()).toBe(true)
-  const panel = page.getByTestId('plugin-packages')
+  const panel = page.getByTestId('module-packages')
   await expect(panel.getByTestId('plugin-package-dev-probe')).toContainText('0.0.1')
   await expect(panel.getByTestId('plugin-package-dev-probe')).toContainText('Running')
-  await expect(panel.getByTestId('plugin-packages-restart')).toHaveCount(0)
+  await expect(panel.getByTestId('module-packages-restart')).toHaveCount(0)
 
   // A package changed after it was signed is refused, and nothing is installed.
-  await panel.getByTestId('plugin-packages-file').setInputFiles({
-    name: 'tampered.shade-plugin.json',
+  await panel.getByTestId('module-packages-file').setInputFiles({
+    name: 'tampered.shade-module.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ ...JSON.parse(readFileSync(fixture('dev-probe-0.0.2.shade-plugin.json'), 'utf8')) as object, description: 'Changed' }))
+    buffer: Buffer.from(JSON.stringify({ ...JSON.parse(readFileSync(fixture('dev-probe-0.0.2.shade-module.json'), 'utf8')) as object, description: 'Changed' }))
   })
   await expect(toasts(page).getByText('This is not a SHADE server package', { exact: true })).toBeVisible()
 
   // A version that can do more (a route for accounts): the consent says so and marks what is new.
-  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.3.shade-plugin.json'))
+  await panel.getByTestId('module-packages-file').setInputFiles(fixture('dev-probe-0.0.3.shade-module.json'))
   const more = page.getByTestId('plugin-install')
   // Generated from its signed capabilities declaration (decision 0011).
   await expect(more.getByTestId('plugin-install-asks-more')).toContainText('This version asks for more than 0.0.1')
@@ -147,7 +147,7 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(more).toHaveCount(0)
 
   // The update: the consent says it will be trusted, and installing waits for the box to be ticked.
-  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.2.shade-plugin.json'))
+  await panel.getByTestId('module-packages-file').setInputFiles(fixture('dev-probe-0.0.2.shade-module.json'))
   const consent = page.getByTestId('plugin-install')
   await expect(page.getByRole('dialog')).toContainText('Update dev-probe?')
   await expect(consent).toContainText('(now 0.0.1)')
@@ -170,7 +170,7 @@ test('a package installed with full access runs on the instance, and an update w
 
   await expect(panel.getByTestId('plugin-package-dev-probe')).toContainText('0.0.2')
   await expect(panel.getByTestId('plugin-package-dev-probe')).toContainText('After a restart')
-  const restart = panel.getByTestId('plugin-packages-restart')
+  const restart = panel.getByTestId('module-packages-restart')
   await expect(restart).toContainText('waiting for a restart')
 
   // This test instance isn't production, so the API asks for a restart by hand instead of stopping itself.
@@ -199,8 +199,8 @@ test('a package installed with full access runs on the instance, and an update w
 
 test('an installed package the API left out at start says why, in English and in Dutch', async ({ page, browser }) => {
   // e2e/server.ts installs tampered-probe, changed after it was signed: the API started without it.
-  await page.goto('/plugins')
-  const panel = page.getByTestId('plugin-packages')
+  await page.goto('/modules')
+  const panel = page.getByTestId('module-packages')
   const item = panel.getByTestId('plugin-package-tampered-probe')
   await expect(item).toContainText('Not running')
   const why = item.getByTestId('plugin-package-left-out')
@@ -213,7 +213,7 @@ test('an installed package the API left out at start says why, in English and in
   const context = await browser.newContext({ storageState: e2eAuthFile(test.info().parallelIndex), locale: 'nl-NL' })
   try {
     const dutch = await context.newPage()
-    await dutch.goto('/plugins')
+    await dutch.goto('/modules')
     const dutchItem = dutch.getByTestId('plugin-package-tampered-probe')
     await expect(dutchItem).toContainText('Draait niet')
     await expect(dutchItem.getByTestId('plugin-package-left-out')).toContainText('SHADE heeft het bij het starten overgeslagen: het is niet ondertekend met een sleutel die deze installatie vertrouwt')
@@ -223,8 +223,8 @@ test('an installed package the API left out at start says why, in English and in
 })
 
 test('a plugin that builds on another: its consent names both plugins and the shared collections it uses, and it is left out at start while the other is missing (decision 0012)', async ({ page }) => {
-  await page.goto('/plugins')
-  const panel = page.getByTestId('plugin-packages')
+  await page.goto('/modules')
+  const panel = page.getByTestId('module-packages')
 
   // e2e/server.ts installs needs-probe, which requires a module that is not installed: the API started without it.
   const needs = panel.getByTestId('plugin-package-needs-probe')
@@ -233,12 +233,12 @@ test('a plugin that builds on another: its consent names both plugins and the sh
   await expect(needs.getByTestId('plugin-package-left-out')).toContainText('Module "needs-probe" requires "absent-probe" ^1.0.0, which is not installed')
 
   // Before the module it builds on is installed, it can't be: the refusal names both.
-  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('reader-0.1.0.shade-plugin.json'))
+  await panel.getByTestId('module-packages-file').setInputFiles(fixture('reader-0.1.0.shade-module.json'))
   await expect(toasts(page).getByText('reader requires shelf ^1.0.0: install shelf first')).toBeVisible()
   await expect(page.getByTestId('plugin-install')).toHaveCount(0)
 
   // The module it builds on says on its own consent which collections it shares.
-  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('shelf-1.2.0.shade-plugin.json'))
+  await panel.getByTestId('module-packages-file').setInputFiles(fixture('shelf-1.2.0.shade-module.json'))
   const shelf = page.getByTestId('plugin-install')
   await expect(shelf.getByTestId('plugin-install-capability-sharedCollections')).toContainText('Shares these collections with modules that build on it')
   await expect(shelf.getByTestId('plugin-install-capability-sharedCollections')).toContainText('shelf-items')
@@ -247,7 +247,7 @@ test('a plugin that builds on another: its consent names both plugins and the sh
   await expect(panel.getByTestId('plugin-package-shelf')).toContainText('1.2.0')
 
   // Now the consent names the module it builds on, its version, and the shared collections its own actor uses.
-  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('reader-0.1.0.shade-plugin.json'))
+  await panel.getByTestId('module-packages-file').setInputFiles(fixture('reader-0.1.0.shade-module.json'))
   const reader = page.getByTestId('plugin-install')
   const requires = reader.getByTestId('plugin-install-requires-shelf')
   await expect(requires).toContainText('shelf ^1.0.0 (installed: 1.2.0)')
@@ -261,7 +261,7 @@ test('a plugin that builds on another: its consent names both plugins and the sh
   // Back to before shelf, then both chosen at once (batch UP2): one consent screen each, installed together.
   await panel.getByRole('button', { name: 'Remove shelf' }).click()
   await expect(panel.getByTestId('plugin-package-shelf')).toHaveCount(0)
-  await panel.getByTestId('plugin-packages-file').setInputFiles([fixture('shelf-1.2.0.shade-plugin.json'), fixture('reader-0.1.0.shade-plugin.json')])
+  await panel.getByTestId('module-packages-file').setInputFiles([fixture('shelf-1.2.0.shade-module.json'), fixture('reader-0.1.0.shade-module.json')])
   const first = page.getByTestId('plugin-install')
   await expect(first).toContainText('Package 1 of 2')
   await page.getByTestId('plugin-install-name').fill('shelf')

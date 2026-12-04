@@ -86,7 +86,7 @@ export function deprecationWarning(plugin: string, use: DeprecatedUse): string {
 
 /**
  * The deprecation warnings for one module, each naming it: the parts its manifest sets and, given its bundled code
- * (`plugin.mjs`), the SDK's names it imports. The API logs them when it loads the module.
+ * (`module.mjs`), the SDK's names it imports. The API logs them when it loads the module.
  */
 export function deprecationWarningsOf(plugin: object & { name: string }, code?: string, contract: SdkContract = SDK_CONTRACT): string[] {
   const manifest = Object.keys(plugin).filter(key => (plugin as Record<string, unknown>)[key] !== undefined)
@@ -131,7 +131,7 @@ export function deprecatedHostNamesIn(source: string, contract: SdkContract = SD
 }
 
 /**
- * The names a bundled module (`plugin.mjs`, as `shade-module build` writes it) imports from the SDK, by entry:
+ * The names a bundled module (`module.mjs`, as `shade-module build` writes it) imports from the SDK, by entry:
  * `import { a, b as c } from "@shadestack/module-sdk/server"`. A namespace import (`* as sdk`) names nothing it can see.
  */
 export function sdkImportsOf(code: string): Record<string, string[]> {

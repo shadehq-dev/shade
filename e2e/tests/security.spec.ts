@@ -132,7 +132,7 @@ test('the admin screens run under a Content-Security-Policy without breaking it'
 
   const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'CSP check', slug: `csp-${Date.now()}` } } })
   const { id } = await created.json() as { id: string }
-  for (const path of [`/collections/entry-probe-pages/${id}`, '/media', '/settings', '/team', '/tokens', '/profile', '/plugins']) {
+  for (const path of [`/collections/entry-probe-pages/${id}`, '/media', '/settings', '/team', '/tokens', '/profile', '/modules']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }

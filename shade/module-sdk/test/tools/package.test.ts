@@ -19,7 +19,7 @@ describe('packaging a plugin (decision 0011)', () => {
     expect(pkg).toMatchObject({ format: 2, name: 'dev-probe', version: '0.0.1', shade: '*' })
     const paths = Object.keys(pkg.files)
     expect(paths).toEqual(expect.arrayContaining([
-      'plugin.mjs',
+      'module.mjs',
       'migrations/meta/_journal.json',
       'admin-dist/admin/ProbePage.mjs',
       'admin-dist/style.css',
@@ -228,14 +228,14 @@ describe('packaging a plugin (decision 0011)', () => {
 
   it('bundles the plugin’s own code and leaves SHADE’s SDK, zod and drizzle to the instance', async () => {
     const { files } = await buildModulePackage(probe)
-    const code = files['plugin.mjs']!
+    const code = files['module.mjs']!
     expect(code).toMatch(/from ["']@shadestack\/module-sdk\/server["']/)
     expect(code).toMatch(/from ["']drizzle-orm["']/)
     expect(code).not.toMatch(/from ["']\.\/server\//)
-    // Unpacked, the folder works like the module's own: plugin.mjs is its manifest.
+    // Unpacked, the folder works like the module's own: module.mjs is its manifest.
     mkdirSync(scratch, { recursive: true })
-    writeFileSync(join(scratch, 'plugin.mjs'), code)
-    const manifest = (await import(pathToFileURL(join(scratch, 'plugin.mjs')).href) as { default: { name: string, server?: { routes?: unknown[] } } }).default
+    writeFileSync(join(scratch, 'module.mjs'), code)
+    const manifest = (await import(pathToFileURL(join(scratch, 'module.mjs')).href) as { default: { name: string, server?: { routes?: unknown[] } } }).default
     expect(manifest.name).toBe('dev-probe')
     expect(manifest.server?.routes?.length).toBeGreaterThan(0)
   })
@@ -253,7 +253,7 @@ describe('packaging a plugin (decision 0011)', () => {
       '  server: { routes: [{ method: \'GET\', path: \'/x\', handler: async () => null }] } })',
       ''
     ].join('\n'))
-    const code = (await buildModulePackage(dir)).files['plugin.mjs']!
+    const code = (await buildModulePackage(dir)).files['module.mjs']!
     expect(code).toMatch(/from ["']node:module["']/)
     expect(code).toMatch(/from ["']node:path["']/)
     expect(code).not.toMatch(/from ["']module["']/)
@@ -273,12 +273,12 @@ describe('packaging a plugin (decision 0011)', () => {
     const css = files['admin-dist/style.css']!
     // In the admin's utilities layer, and only inside the module's own markup (decision 0012): never on the admin's
     // own screens, and inside its markup after the admin's classes, at their specificity.
-    const root = ':where([data-shade-plugin=dev-probe])'
-    expect(css).toMatch(/@layer utilities\{[^]*:where\(\[data-shade-plugin=dev-probe\]\) \.text-muted\{color:var\(--ui-text-muted\)\}/)
+    const root = ':where([data-shade-module=dev-probe])'
+    expect(css).toMatch(/@layer utilities\{[^]*:where\(\[data-shade-module=dev-probe\]\) \.text-muted\{color:var\(--ui-text-muted\)\}/)
     expect(css).not.toContain('utilities.plugins')
     expect(css).not.toMatch(/[{}]\.text-muted\{/)
     // Its pages' own scoped style, inside the module's markup too.
-    expect(css).toMatch(/:where\(\[data-shade-plugin=dev-probe\]\) \.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
+    expect(css).toMatch(/:where\(\[data-shade-module=dev-probe\]\) \.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
     expect(css).not.toMatch(/--color-red-500:|\*,:after,:before\{box-sizing/)
     expect(css.split(root).length).toBeGreaterThan(2)
   })
@@ -306,7 +306,7 @@ describe('packaging a plugin (decision 0011)', () => {
     // Its stylesheet applies inside its own markup only, its responsive classes as in any Tailwind project (decision
     // 0012): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
     const css = files['admin-dist/style.css']!
-    const root = ':where([data-shade-plugin=slot-probe])'
+    const root = ':where([data-shade-module=slot-probe])'
     const hidden = css.indexOf(`${root} .hidden{display:none}`)
     const wide = css.indexOf(`@media (min-width:48rem){${root} .md\\:block{display:block}`)
     expect(hidden).toBeGreaterThan(css.indexOf('@layer utilities{'))
@@ -332,8 +332,8 @@ describe('packaging a plugin (decision 0011)', () => {
     expect(css).toMatch(/@keyframes spin\{/)
     expect(css).toMatch(/@keyframes spin-probe-spin\{/)
     expect(css).toContain('@property --tw-shadow')
-    expect(css).toContain(':where([data-shade-plugin=spin-probe]) .animate-spin{animation:')
-    expect(css).toContain(':where([data-shade-plugin=spin-probe]) .slow{animation:3s spin-probe-spin}')
+    expect(css).toContain(':where([data-shade-module=spin-probe]) .animate-spin{animation:')
+    expect(css).toContain(':where([data-shade-module=spin-probe]) .slow{animation:3s spin-probe-spin}')
   })
 
   it('warns, naming the plugin, about each deprecated name it uses: of the SDK, the manifest and the admin host (decision 0012)', async () => {
@@ -414,7 +414,7 @@ describe('packaging a plugin (decision 0011)', () => {
     const signed = signModulePackage(await buildModulePackage(probe), keys.privateKeyPem, 'rg-digital')
     const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
     expect(signatureOf(signed as unknown as Record<string, unknown>, trusted)).toEqual({ status: 'trusted', key: 'rg-digital' })
-    const changed = { ...signed, files: { ...signed.files, 'plugin.mjs': `${signed.files['plugin.mjs']}\n// changed` } }
+    const changed = { ...signed, files: { ...signed.files, 'module.mjs': `${signed.files['module.mjs']}\n// changed` } }
     expect(() => signatureOf(changed as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
   })
 }, 60_000)

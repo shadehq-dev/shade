@@ -442,7 +442,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
     const tx = moduleDb(inTx)
     // Server packages are stored under `module-packages`, then `plugins`: the same order here, so one of this name
     // can't be stored at the same time.
-    await advisoryLock(tx, 'plugin-packages')
+    await advisoryLock(tx, 'module-packages')
     await advisoryLock(tx, 'packages')
     // Checked again under the lock: untrusted modules may have stopped being allowed since the check above.
     if (!signedBy && !await untrustedAllowed(tx)) throw forbidden({ key: 'packages.errors.untrustedNotAllowed' }, 'Untrusted plugins are not allowed on this instance')

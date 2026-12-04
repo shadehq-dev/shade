@@ -187,7 +187,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
       'team.ndjson',
       'accounts.ndjson',
       'settings.json',
-      'plugins/entry-probe/settings.json'
+      'modules/entry-probe/settings.json'
     ])
 
     // The entry: what is published, with the draft beside it.
@@ -283,9 +283,9 @@ describe('exporting an instance (decision 0007 point 11)', () => {
       }
       const untrusted: ExportedModule = { plugin: { name: 'notes', version: '0.1.0', settings: { fields: [], secrets: ['apiKey'] }, export: never } as unknown as ShadeModule, enabled: false, untrusted: true }
       const { plan, files } = await exportOf([own, untrusted])
-      expect(files.get('plugins/shop/orders.csv')!.toString()).toBe('id,total\r\n1,10\r\n')
-      expect(plan.files.find(file => file.path === 'plugins/shop/orders/2026.ndjson')).toMatchObject({ rows: 2 })
-      expect(JSON.parse(files.get('plugins/notes/settings.json')!.toString())).toEqual({})
+      expect(files.get('modules/shop/orders.csv')!.toString()).toBe('id,total\r\n1,10\r\n')
+      expect(plan.files.find(file => file.path === 'modules/shop/orders/2026.ndjson')).toMatchObject({ rows: 2 })
+      expect(JSON.parse(files.get('modules/notes/settings.json')!.toString())).toEqual({})
     })
 
     it('refuses a path outside the plugin\'s folder or written twice, and a file that differs the second time', async () => {

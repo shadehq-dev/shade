@@ -111,7 +111,7 @@ export interface Runtime {
   leftOutPackages(): Readonly<Record<string, ModulePackageLeftOut>>
   /**
    * The trusted modules this process loaded at start, in the loader's order, each with its folder and the file its
-   * manifest is the default export of (`plugin.mjs` of an unpacked package, `module.ts` of a development folder): a
+   * manifest is the default export of (`module.mjs` of an unpacked package, `module.ts` of a development folder): a
    * process's worker thread loads the same modules (decision 0013 point 12).
    */
   moduleEntries(): readonly ModuleEntry[]

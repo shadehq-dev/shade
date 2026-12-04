@@ -98,7 +98,7 @@ async function rows(db: DbOrTx): Promise<Map<string, ModuleRow>> {
 
 /**
  * Reads which modules are on and sets the module switch: at start, after each change, when another container announces
- * one (the `plugins` message) and at the 60-second safety re-read (decision 0007 point 3).
+ * one (the `packages` message) and at the 60-second safety re-read (decision 0007 point 3).
  */
 // The provider registry asks Postgres which modules are on (under its lock), not this container's switch: a module
 // switched on elsewhere a moment ago still needs its providers (decision 0013).
@@ -278,7 +278,7 @@ export async function switchInstalledModule(
   if (changed) {
     await refreshInstalledModuleSwitch(ctx)
     // Every other container re-reads the switch and brings its sandbox in line (decision 0007 point 3).
-    announce(ctx, 'plugins', enabled ? 'enabled' : 'disabled')
+    announce(ctx, 'packages', enabled ? 'enabled' : 'disabled')
     try {
       await (enabled ? plugin.onEnable : plugin.onDisable)?.(forModule(ctx, name))
     } catch (error) {
@@ -384,7 +384,7 @@ export async function updateModuleSettings(ctx: ServiceContext, name: string, in
   // A module's settings may hold an address the admin frames (the website module's Preview address, `adminFrames`):
   // every container reads the framed origins again (decision 0007 point 3).
   if (saved) {
-    announce(ctx, 'site', 'plugin-settings')
+    announce(ctx, 'site', 'module-settings')
   }
   return infoOf(plugin, await rows(db(ctx)), await holdsData(db(ctx), plugin), await readyProviders(db(ctx)), {})
 }

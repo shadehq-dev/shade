@@ -74,13 +74,13 @@ async function seed(databaseUrl: string, plugins: readonly E2eModule[]): Promise
   try {
     // A trusted module's server package (decision 0011), switched on: the API loads it at start, from the
     // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.
-    const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
+    const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-module.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.modulePackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
     // And one changed after it was signed (renamed): the API leaves it out at start, and the Modules screen says why.
     await db.insert(tables.modulePackages).values({ name: 'tampered-probe', version: '0.0.1', package: { ...probe, name: 'tampered-probe' }, signedBy: 'shade-tests-packages' })
     // And one that builds on a module that is not installed (decision 0012): the API leaves it out at start too.
-    const needs = JSON.parse(readFileSync(`${root}e2e/fixtures/needs-probe-0.1.0.shade-plugin.json`, 'utf8')) as Record<string, unknown>
+    const needs = JSON.parse(readFileSync(`${root}e2e/fixtures/needs-probe-0.1.0.shade-module.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.modulePackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
     // A module repository's browser tests: its own package (SHADE_E2E_MODULES, modules.ts). Core's own run instead
     // installs its entry-probe fixture, switched on: collections with a tree, a slug, a singleton and item pages for

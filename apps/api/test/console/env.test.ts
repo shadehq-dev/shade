@@ -71,13 +71,13 @@ describe('env', () => {
   })
 
   it('does not apply production-only checks to a file that leaves NODE_ENV out: dev plugins are for the editor to merge', () => {
-    const { code, out } = run(['--check', 'site.env', '--json'], { 'site.env': `${VALID}SHADE_DEV_MODULES=../plugins/sample
+    const { code, out } = run(['--check', 'site.env', '--json'], { 'site.env': `${VALID}SHADE_DEV_MODULES=../modules/sample
 ` })
     expect(JSON.parse(out[0]!)).toMatchObject({ ok: true })
     expect(code).toBe(0)
     // With NODE_ENV=production in the file itself, they are refused.
     expect(run(['--check', 'site.env'], { 'site.env': `${VALID}NODE_ENV=production
-SHADE_DEV_MODULES=../plugins/sample
+SHADE_DEV_MODULES=../modules/sample
 ` }).out.join()).toContain('SHADE_DEV_MODULES is for development only')
   })
 

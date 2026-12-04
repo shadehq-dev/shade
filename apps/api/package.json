@@ -23,15 +23,15 @@
     "status": "node --env-file-if-exists=../../.env src/console/status.ts",
     "schema": "node --env-file-if-exists=../../.env src/console/schema.ts",
     "env:vars": "node src/console/env.ts",
-    "plugin": "node --env-file-if-exists=../../.env src/console/module.ts",
+    "module": "node --env-file-if-exists=../../.env src/console/module.ts",
     "queue": "node --env-file-if-exists=../../.env src/console/queue.ts",
     "update-preview": "node --env-file-if-exists=../../.env src/console/update-preview.ts",
     "env:new": "node src/console/new-env-file.ts",
     "openapi:export": "node src/console/openapi.ts",
     "api:contract": "node src/console/api-contract.ts",
     "collections:generate": "node src/console/generate-collections.ts",
-    "plugin:keys": "node src/console/module-keys.ts",
-    "plugin:sign": "node src/console/sign-module.ts",
+    "module:keys": "node src/console/module-keys.ts",
+    "module:sign": "node src/console/sign-module.ts",
     "test": "node ../../scripts/test-package.mjs"
   },
   "dependencies": {

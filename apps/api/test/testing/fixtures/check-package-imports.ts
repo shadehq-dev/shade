@@ -1,7 +1,7 @@
 /*
  * Run by package-imports.test.ts in its own Node process (module hooks don't run inside vitest):
  *   node check-package-imports.ts <packages folder> [--no-hooks]
- * Imports <folder>/notes/plugin.mjs, a stand-in for a server package, and prints whether its imports of the
+ * Imports <folder>/notes/module.mjs, a stand-in for a server package, and prints whether its imports of the
  * shared modules are the API's own objects.
  */
 import { join } from 'node:path'
@@ -16,7 +16,7 @@ import { registerPackageImports } from '../../../src/installed/package-imports.t
 const [folder, flag] = process.argv.slice(2)
 if (flag !== '--no-hooks') registerPackageImports([folder!])
 try {
-  const plugin = (await import(pathToFileURL(join(folder!, 'notes', 'plugin.mjs')).href)).default
+  const plugin = (await import(pathToFileURL(join(folder!, 'notes', 'module.mjs')).href)).default
   console.log(JSON.stringify({
     sdkServer: plugin.assertCan === assertCan,
     sdkShared: plugin.defineCollection === defineCollection,
