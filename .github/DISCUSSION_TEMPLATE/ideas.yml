@@ -1,0 +1,22 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing an idea. Please check the roadmap in the docs first: it may already be planned.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you would like SHADE to do, and who it helps (an editor, a visitor, a developer, a host).
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Which part
+      description: SHADE itself, a module (which one), the frontend kit, the docs, or setup.
+  - type: textarea
+    id: today
+    attributes:
+      label: How you manage today
+      description: What you do now without it, if anything.

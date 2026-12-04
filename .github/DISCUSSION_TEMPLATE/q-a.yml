@@ -1,0 +1,27 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask anything about running, building on or extending SHADE. **A security vulnerability?** Don't post it here: report it privately, as SECURITY.md describes.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you are trying to do, and where you got stuck.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Which part
+      description: SHADE itself, a module (which one), the frontend kit, the docs, or setup.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: SHADE's version or commit, and the module's if it is about one.
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you have tried
+      description: Remove passwords, tokens, email addresses and other personal data from logs first.

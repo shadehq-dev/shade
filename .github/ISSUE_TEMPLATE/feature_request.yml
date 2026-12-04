@@ -1,6 +1,6 @@
 name: Feature request
 description: An idea for something SHADE could do, or do better.
-labels: [enhancement]
+labels: [enhancement, needs triage]
 body:
   - type: markdown
     attributes:
@@ -17,7 +17,7 @@ body:
     id: proposal
     attributes:
       label: What you would like
-      description: How it could work, from the point of view of whoever uses it (an editor, a visitor, a developer, a plugin).
+      description: How it could work, from the point of view of whoever uses it (an editor, a visitor, a developer, a module).
     validations:
       required: true
   - type: textarea
