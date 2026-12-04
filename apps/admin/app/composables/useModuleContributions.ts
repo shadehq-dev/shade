@@ -1,7 +1,7 @@
 import type { Component } from 'vue'
 import type { CollectionConfig } from '@shadestack/core/collections'
 import type { AdminPartKind, FieldDescriptor, ModulePackageAdmin, ModuleWidgetSize } from '@shadestack/core/schema'
-import { parts as devParts } from '#build/shade-dev-plugin-parts.mjs'
+import { parts as devParts } from '#build/shade-dev-module-parts.mjs'
 import type { ClientModuleCollections, ClientModuleParts, ClientModuleSidebarEntry } from '~~/modules/shade-installed-modules'
 
 /** One module's dashboard widget, entry panel, settings section or entry action or chip, ready to mount inside its error boundary (ModulePart). */

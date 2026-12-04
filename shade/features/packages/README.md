@@ -241,7 +241,7 @@ How to write a module (manifest, routes, settings, guards, migrations) is in
   `compact` on `ModulePart` for a slot that fails), `entryColumnsFor` (the entry list, `[slug]/index.vue`),
   the Settings tabs (`apps/admin/app/pages/settings.vue`, `?tab=<plugin>-<id>`), the modules' sidebar groups
   (`app/layouts/default.vue`). Development modules' parts: `modules/shade-installed-modules.ts` (`moduleParts` in the runtime
-  config, `#build/shade-dev-plugin-parts.mjs`). The host's components: `ADMIN_HOST_COMPONENTS`
+  config, `#build/shade-dev-module-parts.mjs`). The host's components: `ADMIN_HOST_COMPONENTS`
   (`shared/admin-host.ts`), `AdminTopBar` (`apps/admin/app/components/AdminTopBar.vue`, every screen's top bar: where
   the screen is from `topBarOf`, or the `parent` a page names, search, what waits from the nav's `waiting`, the site
   through `useSiteLink`, also in the phone menu's foot; `apps/admin/test/checks/top-bar.test.ts` refuses `UDashboardNavbar` anywhere else and a panel

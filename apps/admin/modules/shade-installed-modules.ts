@@ -219,7 +219,7 @@ function mountParts(plugins: DevModules): ClientModuleParts[] {
     }
   })
   addTemplate({
-    filename: 'shade-dev-plugin-parts.mjs',
+    filename: 'shade-dev-module-parts.mjs',
     getContents: () => {
       const entries = plugins.manifests.flatMap(plugin => (['widget', 'panel', 'contact-panel', 'organisation-panel', 'settings', 'entry-action', 'entry-chip'] as const).flatMap((kind) => {
         const list = { 'widget': plugin.admin?.widgets, 'panel': plugin.admin?.panels, 'contact-panel': plugin.admin?.contactPanels, 'organisation-panel': plugin.admin?.organisationPanels, 'settings': plugin.admin?.settings, 'entry-action': plugin.admin?.entryActions, 'entry-chip': plugin.admin?.entryChips }[kind]
@@ -231,7 +231,7 @@ function mountParts(plugins: DevModules): ClientModuleParts[] {
   // Its types beside it: `#build/*` maps to the build folder, so TypeScript reads the module's own declaration file
   // (a `declare module` for the name is never used).
   addTemplate({
-    filename: 'shade-dev-plugin-parts.d.mts',
+    filename: 'shade-dev-module-parts.d.mts',
     write: true,
     getContents: () => 'export const parts: Record<string, () => Promise<import(\'vue\').Component>>\n'
   })
