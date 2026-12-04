@@ -68,7 +68,7 @@ describe('validateModule', () => {
     // The forms module may take its own name: core keeps no form builder.
     expect(() => validateModule(testModule('forms'))).not.toThrow()
     // The areas for managing modules under /api/packages, next to the modules' own routes (cleanup step 7b).
-    for (const name of ['catalog', 'packages', 'untrusted']) expect(() => validateModule(testModule(name)), name).toThrow(/reserved/)
+    for (const name of ['catalog', 'packages', 'server', 'untrusted']) expect(() => validateModule(testModule(name)), name).toThrow(/reserved/)
     // The account API's prefix, and the visitor API's before it.
     for (const name of ['account', 'visitor']) expect(() => validateModule(testModule(name)), name).toThrow(/reserved/)
   })
