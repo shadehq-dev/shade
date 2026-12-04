@@ -1113,6 +1113,13 @@
     }
   },
   "releases": {
+    "0.1.0-next.1": {
+      "date": "2026-12-04",
+      "notes": [
+        "The second pre-release, published to npm under the `next` tag. Nothing in the contract changed since 0.1.0-next.0.",
+        "The deployment template's router gets its Caddyfile through a variable, so the file stays read-only on current Docker Compose. The module rename left no stragglers in core: its tables, the `modules` option of the site end-to-end config, the upgrade and status output and the default key file (`modules.private.pem`) say module."
+      ]
+    },
     "0.1.0-next.0": {
       "date": "2026-12-04",
       "notes": [

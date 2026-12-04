@@ -10,7 +10,7 @@
     "url": "git+https://github.com/shadehq-dev/shade.git",
     "directory": "shade"
   },
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "private": true,
   "type": "module",
   "description": "Everything the admin, the API and the site share, organised by feature (features/<name>/shared|server) on top of kernel/.",
