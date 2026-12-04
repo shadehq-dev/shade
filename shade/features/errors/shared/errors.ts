@@ -106,7 +106,7 @@ export type AdminPartKind = (typeof ADMIN_PART_KINDS)[number]
 
 /**
  * What the admin reports when a module's dashboard widget, entry panel or settings section fails in an editor's
- * browser (`POST /api/errors/plugin-parts`, decision 0018): which part of which module, the error, and the admin's
+ * browser (`POST /api/errors/module-parts`, decision 0018): which part of which module, the error, and the admin's
  * path. Small, and never the screen's data, a cookie or who was signed in.
  */
 export const ModulePartErrorInput = z.object({

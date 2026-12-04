@@ -73,7 +73,7 @@ export interface ServiceContext {
    * module reads its own with `providerUrl`, and its `fetch` may call that origin.
    */
   providerUrls?: Readonly<Record<string, string>>
-  /** Keys modules may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0011); none when not set. */
+  /** Keys modules may be signed with (`SHADE_TRUSTED_MODULE_KEYS`, decision 0011); none when not set. */
   trustedModuleKeys?: readonly { name: string, publicKey: string }[]
   /** Signs and reads preview tokens with the instance's secret (decision 0012); the API sets it. */
   previews?: PreviewTokens

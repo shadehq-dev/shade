@@ -84,11 +84,11 @@ in
 
     with subtest("an untrusted plugin runs in the sandbox"):
         machine.succeed(f"curl -fs -c /tmp/jar {origin} -d '{{\"email\":\"admin@example.org\",\"password\":\"${password}\"}}' {api}/api/auth/login")
-        machine.succeed(f"curl -fs -b /tmp/jar {origin} -X PUT -d '{{\"allowUntrusted\":true}}' {api}/api/plugins/untrusted/settings")
+        machine.succeed(f"curl -fs -b /tmp/jar {origin} -X PUT -d '{{\"allowUntrusted\":true}}' {api}/api/packages/untrusted/settings")
         machine.succeed("jq -n --slurpfile file ${greeter} '{file: $file[0], confirm: \"greeter\"}' > /tmp/greeter.json")
-        machine.succeed(f"curl -fs -b /tmp/jar {origin} -d @/tmp/greeter.json {api}/api/plugins/untrusted")
-        machine.succeed(f"curl -fs -b /tmp/jar {origin} -X PUT -d '{{\"values\":{{\"greeting\":\"Hoi\"}}}}' {api}/api/plugins/catalog/greeter/settings")
-        machine.succeed(f"curl -fs -b /tmp/jar {origin} -X PUT -d '{{\"enabled\":true}}' {api}/api/plugins/catalog/greeter/enabled")
+        machine.succeed(f"curl -fs -b /tmp/jar {origin} -d @/tmp/greeter.json {api}/api/packages/untrusted")
+        machine.succeed(f"curl -fs -b /tmp/jar {origin} -X PUT -d '{{\"values\":{{\"greeting\":\"Hoi\"}}}}' {api}/api/packages/catalog/greeter/settings")
+        machine.succeed(f"curl -fs -b /tmp/jar {origin} -X PUT -d '{{\"enabled\":true}}' {api}/api/packages/catalog/greeter/enabled")
         # The public role hears the switch and starts the plugin's workerd.
         machine.wait_until_succeeds(f"curl -fs '{public}/api/v1/account/greeter/greet?name=Ann' | grep -F 'Hoi, Ann'", timeout=120)
         machine.succeed("pgrep -u shade-example -f 'workerd serve'")

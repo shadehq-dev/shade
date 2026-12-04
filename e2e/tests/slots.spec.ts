@@ -35,7 +35,7 @@ async function newForm(page: Page, title: string): Promise<string> {
 // On for every test here (a failed test starts a new worker, whose afterAll switched it off), off at the end.
 test.beforeEach(async ({ page }, testInfo) => {
   if (testInfo.title.startsWith('shows nothing')) return
-  expect((await page.request.put('/api/plugins/catalog/slot-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/slot-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 test('shows an admin the module’s cards, and a widget that throws leaves the dashboard working, its error in the log', async ({ page }) => {
@@ -150,7 +150,7 @@ test('gives an admin its settings section on the plugin\'s settings page', async
   await section.getByLabel('Greeting').fill(`Hallo ${stamp}`)
   await section.getByRole('button', { name: 'Save probe settings' }).click()
   await expect(page.getByText('Probe settings saved').first()).toBeVisible()
-  const catalog = await (await page.request.get('/api/plugins/catalog')).json() as { name: string, settings: { values: Record<string, unknown> } | null }[]
+  const catalog = await (await page.request.get('/api/packages/catalog')).json() as { name: string, settings: { values: Record<string, unknown> } | null }[]
   expect(catalog.find(plugin => plugin.name === 'slot-probe')?.settings?.values).toEqual({ greeting: `Hallo ${stamp}` })
   // Its own route, which only admins may call (assertModuleAdmin).
   await section.getByRole('button', { name: 'Check the connection' }).click()
@@ -200,9 +200,9 @@ test('shows an editor only the parts their role may see, and module settings to 
   await expect(editor.getByLabel('Title', { exact: true })).toHaveValue(`Werkplaats ${stamp} editor`)
   await expect(editor.getByTestId('panel-slot-probe-facts')).toHaveCount(0)
   // The API sends editors no settings sections at all.
-  const parts = await (await editor.request.get('/api/plugins/packages/admin')).json() as { name: string, settings: unknown[], widgets: unknown[] }[]
+  const parts = await (await editor.request.get('/api/packages/packages/admin')).json() as { name: string, settings: unknown[], widgets: unknown[] }[]
   expect(parts.find(pkg => pkg.name === 'slot-probe')).toMatchObject({ settings: [], widgets: [expect.anything(), expect.anything(), expect.anything()] })
-  expect((await editor.request.post('/api/plugins/slot-probe/check')).status()).toBe(403)
+  expect((await editor.request.post('/api/packages/slot-probe/check')).status()).toBe(403)
   await editor.context().close()
 
   // A custom role that may read Settings and holds the module's own action: the panel shows, the module's settings
@@ -219,14 +219,14 @@ test('shows an editor only the parts their role may see, and module settings to 
   await expect(reader.getByTestId('settings-nav').getByRole('link', { name: 'Slot probe' })).toHaveCount(0)
   await reader.goto('/plugin-settings/slot-probe')
   await expect(reader.getByTestId('slot-probe-settings')).toHaveCount(0)
-  expect((await reader.request.put('/api/plugins/catalog/slot-probe/settings', { data: { values: { greeting: 'Not mine' } } })).status()).toBe(403)
+  expect((await reader.request.put('/api/packages/catalog/slot-probe/settings', { data: { values: { greeting: 'Not mine' } } })).status()).toBe(403)
   // Nor the section's own route: the server checks packages.manage, not the module's own action the role holds.
-  expect((await reader.request.post('/api/plugins/slot-probe/check')).status()).toBe(403)
+  expect((await reader.request.post('/api/packages/slot-probe/check')).status()).toBe(403)
   await reader.context().close()
 })
 
 test('shows nothing of the module once it is off', async ({ page }) => {
-  expect((await page.request.put('/api/plugins/catalog/slot-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/slot-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.getByTestId('dashboard-greeting')).toBeVisible()
@@ -239,6 +239,6 @@ test('shows nothing of the module once it is off', async ({ page }) => {
 test.afterAll(async ({ browser }, testInfo) => {
   // Off again for the specs after this one, also when a test above failed halfway.
   const context = await browser.newContext({ baseURL: e2eBaseUrl(testInfo.parallelIndex), storageState: e2eAuthFile(testInfo.parallelIndex) })
-  await context.request.put('/api/plugins/catalog/slot-probe/enabled', { data: { enabled: false } }).catch(() => null)
+  await context.request.put('/api/packages/catalog/slot-probe/enabled', { data: { enabled: false } }).catch(() => null)
   await context.close()
 })

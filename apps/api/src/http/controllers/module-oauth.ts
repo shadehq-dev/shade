@@ -4,7 +4,7 @@ import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
 
 /*
- * Modules' OAuth2 connections (routes/api.ts: /api/plugins/oauth; decision 0002 point 9.9, batch C2): an admin
+ * Modules' OAuth2 connections (routes/api.ts: /api/packages/oauth; decision 0002 point 9.9, batch C2): an admin
  * starts one (the provider's address to go to), the provider sends the browser back to the callback, and an admin
  * lists or disconnects accounts. Session only, never a token: the connection is bound to the session that started it.
  */

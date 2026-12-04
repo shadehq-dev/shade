@@ -27,7 +27,7 @@ test('an admin looks up, downloads and deletes the personal data of one person',
  * configuration it answered; an admin finds it by the reference the banner showed, deletes it, and reads the log.
  */
 test('an admin finds and deletes a visitor\'s consent receipts by their reference, and reads the banner\'s versions', async ({ page }) => {
-  expect((await page.request.put('/api/plugins/catalog/test-consent/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/test-consent/enabled', { data: { enabled: true } })).ok()).toBe(true)
   try {
     const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Consent ${Date.now()}`, kind: 'read' } })).json() as { raw: string }
     const site = await (await page.request.get('/api/v1/content/site', { headers: { authorization: `Bearer ${raw}` } })).json() as {
@@ -64,6 +64,6 @@ test('an admin finds and deletes a visitor\'s consent receipts by their referenc
     await expect(page.getByText('Deleted 2 receipts', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('No receipts with this reference.')).toBeVisible()
   } finally {
-    expect((await page.request.put('/api/plugins/catalog/test-consent/enabled', { data: { enabled: false } })).ok()).toBe(true)
+    expect((await page.request.put('/api/packages/catalog/test-consent/enabled', { data: { enabled: false } })).ok()).toBe(true)
   }
 })

@@ -294,7 +294,7 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
   - `GET /api/collections/:slug/:id?locale=`, `GET /api/collections/:slug/singleton?locale=`,
     `PUT /api/collections/:slug/:id` with `locale` in the body,
     `GET /api/collections/:slug/:id/versions/:versionId?locale=`
-  - The website module's `POST /api/plugins/website/pages/:id/preview` with `locale`
+  - The website module's `POST /api/packages/website/pages/:id/preview` with `locale`
   - Content API: `GET /api/v1/content/site`, `/media`, `/data/:name`, `/collections/:slug`,
     `/collections/:slug/:idOrSlug` and the website module's `/api/v1/content/website/pages/by-slug`, each with
     `?locale=`. `GET /api/v1/content/website/pages` returns one summary per page per visible language (`locale`,

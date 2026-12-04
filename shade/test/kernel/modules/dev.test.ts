@@ -6,14 +6,14 @@ import type { ShadeModule } from '../../../kernel/modules/define.ts'
 const fixture = (name: string) => fileURLToPath(new URL(`../../testing/fixtures/modules/${name}`, import.meta.url))
 
 describe('development mode: plugins from folders (decision 0011)', () => {
-  it('reads SHADE_DEV_PLUGINS as folders relative to the repository', () => {
+  it('reads SHADE_DEV_MODULES as folders relative to the repository', () => {
     expect(devModuleFolders('', '/repo')).toEqual([])
     expect(devModuleFolders(' ../shade-plugin-bookings , /abs/shop ', '/repo').map(path => path.replaceAll(String.fromCharCode(92), '/')))
       .toEqual([expect.stringMatching(/\/shade-plugin-bookings$/), expect.stringMatching(/\/abs\/shop$/)])
   })
 
   it('is refused in production', () => {
-    expect(devModulesRefusal('production', ['/x'])).toMatch(/SHADE_DEV_PLUGINS is for development only/)
+    expect(devModulesRefusal('production', ['/x'])).toMatch(/SHADE_DEV_MODULES is for development only/)
     expect(devModulesRefusal('production', [])).toBeNull()
     expect(devModulesRefusal('development', ['/x'])).toBeNull()
   })

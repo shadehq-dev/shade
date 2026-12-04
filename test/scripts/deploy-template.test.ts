@@ -100,7 +100,7 @@ describe('the deployment template (decision 0018)', () => {
     expect(worker.stop_grace_period).toBe('40s')
     // The media its schedules clean up are the admin's; its server packages are its own, in memory.
     expect(worker.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['data:/app/data', 'secrets:/app/secrets/app', 'secrets-backup:/app/secrets/backup', 'secrets-backup-role:/app/secrets/backup-role'])
-    expect(worker.environment?.PLUGIN_PACKAGES_DIR).toBe('/app/packages/plugin-packages')
+    expect(worker.environment?.MODULE_PACKAGES_DIR).toBe('/app/packages/module-packages')
   })
 
   it('has a router as the one address: the host\'s domain goes to it alone, and admin and public get none', () => {
@@ -149,7 +149,7 @@ ${written}`).toBe(written)
     // The one default written out: SHADE's own default for the rehearsal's database is empty.
     expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBe('postgres://rehearsal@postgres-rehearsal:5432/rehearsal')
     expect([worker.SHADE_BACKUP_KEEP_DAILY, worker.SHADE_BACKUP_KEEP_WEEKLY, worker.SHADE_BACKUP_KEEP_MONTHLY]).toEqual(['7', '4', '6'])
-    for (const role of API) expect([services[role]!.environment?.SHADE_PLUGIN_APPROVAL, services[role]!.environment?.SHADE_OIDC_REQUIRED], role).toEqual(['false', 'false'])
+    for (const role of API) expect([services[role]!.environment?.SHADE_PACKAGE_APPROVAL, services[role]!.environment?.SHADE_OIDC_REQUIRED], role).toEqual(['false', 'false'])
     // The image is a plain reference Coolify lists as a variable, the release to run.
     expect(compose).toContain('image: ${SHADE_IMAGE}')
     expect(compose).not.toMatch(/SHADE_IMAGE:-/)
@@ -363,7 +363,7 @@ describe('the small profile (deploy/compose.small.yml, decision 0004 point 3)', 
     expect(shade.image).toBe(admin.image)
     for (const key of ['DATABASE_URL', 'REDIS_URL', 'APP_SECRET', 'SHADE_API_URL', 'STORAGE_DRIVER'] as const) expect(shade.environment?.[key], key).toBe(admin.environment?.[key])
     // Every setting the template's roles take, but the role, the worker's own packages folder and the rehearsal's scratch database.
-    const own = new Set(['SHADE_API_ROLE', 'MIGRATE_ON_START', 'PLUGIN_PACKAGES_DIR', 'SHADE_BACKUP_REHEARSAL_DATABASE_URL', 'REHEARSAL_POSTGRES_PASSWORD'])
+    const own = new Set(['SHADE_API_ROLE', 'MIGRATE_ON_START', 'MODULE_PACKAGES_DIR', 'SHADE_BACKUP_REHEARSAL_DATABASE_URL', 'REHEARSAL_POSTGRES_PASSWORD'])
     const roles = new Set(['admin', 'public', 'worker'].flatMap(role => Object.keys(services[role]!.environment ?? {})).filter(key => !own.has(key)))
     expect([...roles].filter(key => !(key in (shade.environment ?? {})))).toEqual([])
     expect(shade.read_only).toBe(true)
@@ -420,7 +420,7 @@ function initSql(script: string): string {
   return lines.slice(start + 1, end).map(line => line.replace(/^ {6}/, '')).join('\n')
 }
 
-const NOT_SECRET = new Set(['SHADE_ENV_FILE', 'SHADE_API_ROLE', 'MIGRATE_ON_START', 'SHADE_HEALTH_PORT', 'PLUGIN_PACKAGES_DIR', 'POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD_FILE'])
+const NOT_SECRET = new Set(['SHADE_ENV_FILE', 'SHADE_API_ROLE', 'MIGRATE_ON_START', 'SHADE_HEALTH_PORT', 'MODULE_PACKAGES_DIR', 'POSTGRES_USER', 'POSTGRES_DB', 'POSTGRES_PASSWORD_FILE'])
 const initScript = (text: string) => text.slice(text.indexOf('\n  postgres-init:'), text.indexOf('\nvolumes:\n  postgres:'))
 
 describe.each([
@@ -440,7 +440,7 @@ describe.each([
       for (const key of ['read_only', 'cap_drop', 'mem_limit', 'cpus', 'pids_limit', 'restart', 'stop_grace_period', 'user', 'tmpfs', 'security_opt'] as const) expect(own[key], `${name} ${key}`).toEqual(service[key])
       expect(own.environment?.SHADE_API_ROLE, name).toBe(service.environment?.SHADE_API_ROLE)
       expect(own.environment?.MIGRATE_ON_START, name).toBe(service.environment?.MIGRATE_ON_START)
-      expect(own.environment?.PLUGIN_PACKAGES_DIR, name).toBe(service.environment?.PLUGIN_PACKAGES_DIR)
+      expect(own.environment?.MODULE_PACKAGES_DIR, name).toBe(service.environment?.MODULE_PACKAGES_DIR)
     }
   })
 

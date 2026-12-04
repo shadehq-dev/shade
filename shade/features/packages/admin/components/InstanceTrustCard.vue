@@ -7,7 +7,7 @@ import type { TrustInfo } from '../../shared/trust'
  * instance trusts (names and the first 8 characters of each key's SHA-256, never the key), approvals and development
  * folders are technical: they sit in a section that is closed until opened, for checking who signed a module or why
  * one isn't trusted, with each approved package's hash, who approved it and when (`TrustInfo.approved`, while approvals
- * are on). The page fetches it (`GET /api/plugins/trust`, `packages.read`).
+ * are on). The page fetches it (`GET /api/packages/trust`, `packages.read`).
  */
 defineProps<{ trust: TrustInfo }>()
 

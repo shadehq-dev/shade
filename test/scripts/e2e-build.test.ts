@@ -87,8 +87,8 @@ describe('building the admin and the API only when what they are built from chan
 
   it('hashes the environment a build reads, the admin\'s .env and the installed packages, and nothing else of the environment', () => {
     const root = checkout(SOURCES)
-    expect(buildEnv({ NUXT_PUBLIC_X: '1', NODE_ENV: 'production', VITE_Y: '2', NITRO_PRESET: 'static', SHADE_DEV_PLUGINS: 'a', PATH: '/bin', SHADE_TEST_SLOT: '6' }))
-      .toEqual(['NITRO_PRESET=static', 'NODE_ENV=production', 'NUXT_PUBLIC_X=1', 'SHADE_DEV_PLUGINS=a', 'VITE_Y=2'])
+    expect(buildEnv({ NUXT_PUBLIC_X: '1', NODE_ENV: 'production', VITE_Y: '2', NITRO_PRESET: 'static', SHADE_DEV_MODULES: 'a', PATH: '/bin', SHADE_TEST_SLOT: '6' }))
+      .toEqual(['NITRO_PRESET=static', 'NODE_ENV=production', 'NUXT_PUBLIC_X=1', 'SHADE_DEV_MODULES=a', 'VITE_Y=2'])
     const before = inputHash(root, 'admin', {})
     expect(inputHash(root, 'admin', { PATH: '/bin', SHADE_TEST_SLOT: '6' })).toBe(before)
     expect(inputHash(root, 'admin', { NUXT_PUBLIC_X: '1' })).not.toBe(before)

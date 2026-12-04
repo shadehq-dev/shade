@@ -72,8 +72,8 @@ describe('the manifest part oauth', () => {
   })
 
   it('has one redirect address: the admin\'s, else the API\'s, with the callback path', () => {
-    expect(oauthRedirectUri({ adminUrl: 'https://admin.example.test', apiUrl: 'https://api.example.test' })).toBe('https://admin.example.test/api/plugins/oauth/callback')
-    expect(oauthRedirectUri({ apiUrl: 'https://api.example.test/' })).toBe('https://api.example.test/api/plugins/oauth/callback')
+    expect(oauthRedirectUri({ adminUrl: 'https://admin.example.test', apiUrl: 'https://api.example.test' })).toBe('https://admin.example.test/api/packages/oauth/callback')
+    expect(oauthRedirectUri({ apiUrl: 'https://api.example.test/' })).toBe('https://api.example.test/api/packages/oauth/callback')
     expect(() => oauthRedirectUri({})).toThrow(/SHADE_API_URL/)
   })
 })

@@ -79,7 +79,7 @@ function checkPackage(file: unknown, trusted: readonly TrustedModuleKey[]): { pk
   if ('error' in checked) {
     // The way left for a package nobody signed (decision 0011 point 6), said where the admin meets the refusal.
     if (checked.reason === 'signature' && checked.error.code === 'FORBIDDEN') {
-      throw forbidden(`${checked.error.message}. An admin can approve a server package nobody signed under Approvals, where the operator switched approvals on (SHADE_PLUGIN_APPROVAL)`)
+      throw forbidden(`${checked.error.message}. An admin can approve a server package nobody signed under Approvals, where the operator switched approvals on (SHADE_PACKAGE_APPROVAL)`)
     }
     throw checked.error
   }
@@ -133,7 +133,7 @@ export function checkedPackage(file: unknown, trusted: readonly TrustedModuleKey
 
 /** Why an approved package no longer runs, in one sentence for the log and the Modules screen. */
 function approvalLapsed(file: Record<string, unknown>, approved: ApprovalsForTrust, approvalId: string): string {
-  if (!approved.approvalsOn) return 'Approvals are switched off on this instance (SHADE_PLUGIN_APPROVAL), so a package an admin approved does not run'
+  if (!approved.approvalsOn) return 'Approvals are switched off on this instance (SHADE_PACKAGE_APPROVAL), so a package an admin approved does not run'
   const approval = approved.approvals.find(candidate => candidate.id === approvalId)
   if (approval?.revokedAt) return `Its approval was revoked on ${approval.revokedAt.slice(0, 10)}`
   return `This version of ${typeof file.name === 'string' ? file.name : 'the package'} is not the one an admin approved`
@@ -649,7 +649,7 @@ export async function approvalsForTrust(db: DbOrTx): Promise<TrustApproval[]> {
 
 /**
  * The packages to load at start: every installed one that still checks out (its trust worked out again by `trustOf`
- * against this instance's trusted keys and, while `SHADE_PLUGIN_APPROVAL` is on, its approvals; its SHADE version, its
+ * against this instance's trusted keys and, while `SHADE_PACKAGE_APPROVAL` is on, its approvals; its SHADE version, its
  * imports), with that trust by name (`trust`: the Modules page's badges); the others are left out with the reason, so
  * the API can say why, in its log and on the Modules screen (listModulePackages). An approved package whose approval no
  * longer holds (approvals off, revoked, another hash) is left out with reason `approval`. No permission check: start-up.
@@ -740,7 +740,7 @@ export interface LoadedModulePackage {
 }
 
 /** Where the admin fetches a loaded package's files (`modulePackageFile`). */
-const fileUrl = (pkg: ModulePackageFile, path: string) => `/api/plugins/packages/${pkg.name}/${pkg.version}/${path}`
+const fileUrl = (pkg: ModulePackageFile, path: string) => `/api/packages/packages/${pkg.name}/${pkg.version}/${path}`
 
 /**
  * A package's texts per language, from its `admin.locales` folder: its admin texts (`<language>.json`), or with a
@@ -785,7 +785,7 @@ export function modulePackagesAdmin(ctx: ServiceContext, loaded: readonly Loaded
       icon: entry.icon,
       to: entry.to,
       requires: entry.requires,
-      ...(entry.badge ? { badge: `/api/plugins/${plugin.name}${entry.badge}` } : {}),
+      ...(entry.badge ? { badge: `/api/packages/${plugin.name}${entry.badge}` } : {}),
       ...(entry.area ? { area: entry.area } : {}),
       ...(entry.section ? { section: entry.section } : {}),
       ...(entry.keywords?.length ? { keywords: entry.keywords } : {})

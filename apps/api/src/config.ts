@@ -104,9 +104,9 @@ const Env = z.object({
   SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128).describe('Untrusted plugins (decision 0011): the V8 heap of each plugin\'s sandbox process, in MB.'),
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50).describe('Untrusted plugins (decision 0011): the CPU an untrusted plugin may use, in percent of one core, averaged over a minute (Linux only).'),
   SHADE_WORKERD_PATH: z.string().trim().default('').describe('The workerd binary the sandbox starts, at the version SHADE pins (decision 0005 point 5: the native install\'s, patched for the Nix store). Empty: the binary of the installed `workerd` package, as in the image.'),
-  SHADE_TRUSTED_PLUGIN_KEYS: z.string().default('').describe('Keys plugins may be signed with (decision 0011): `name=<Ed25519 public key, base64>`, comma-separated. A server package signed with one is trusted; a sandbox package signed with one installs even while untrusted plugins are not allowed. `pnpm --filter @shadestack/api plugin:keys`.'),
-  SHADE_DEV_PLUGINS: z.string().default('').describe('Development only (decision 0011): plugin folders to load as if installed, comma-separated, relative to the repository (`../plugins/<name>` in the workspace). A folder\'s plugin replaces an installed one of the same name.'),
-  PLUGIN_PACKAGES_DIR: z.string().default('.data/plugin-packages').describe('Where server packages are unpacked at start (decision 0011); emptied every start.'),
+  SHADE_TRUSTED_MODULE_KEYS: z.string().default('').describe('Keys plugins may be signed with (decision 0011): `name=<Ed25519 public key, base64>`, comma-separated. A server package signed with one is trusted; a sandbox package signed with one installs even while untrusted plugins are not allowed. `pnpm --filter @shadestack/api plugin:keys`.'),
+  SHADE_DEV_MODULES: z.string().default('').describe('Development only (decision 0011): plugin folders to load as if installed, comma-separated, relative to the repository (`../plugins/<name>` in the workspace). A folder\'s plugin replaces an installed one of the same name.'),
+  MODULE_PACKAGES_DIR: z.string().default('.data/module-packages').describe('Where server packages are unpacked at start (decision 0011); emptied every start.'),
   REBUILD_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000).describe('How long publishing waits for more changes before it asks the frontends to build, in milliseconds.'),
   REBUILD_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000).describe('A steady stream of changes still rebuilds this long after the first one (at least the debounce).'),
 
@@ -152,8 +152,8 @@ const Env = z.object({
   /*
    * The module platform (decisions 0011, 0013).
    */
-  SHADE_PLUGIN_APPROVAL: bool.default(false).describe('The admin approval flow for server packages no trusted key signed (decision 0011 point 6): off by default. On, an admin may approve such a package after signing in again with the password and two-factor or a passkey.'),
-  SHADE_PLUGIN_CATALOGUE: z.string().default('').describe('The plugin catalogue (decision 0011 point 10): a folder in the image with plugin packages and `purposes.json`, from which a new instance\'s first-run step asks what the site is for. Empty: no such step.'),
+  SHADE_PACKAGE_APPROVAL: bool.default(false).describe('The admin approval flow for server packages no trusted key signed (decision 0011 point 6): off by default. On, an admin may approve such a package after signing in again with the password and two-factor or a passkey.'),
+  SHADE_MODULE_CATALOGUE: z.string().default('').describe('The plugin catalogue (decision 0011 point 10): a folder in the image with plugin packages and `purposes.json`, from which a new instance\'s first-run step asks what the site is for. Empty: no such step.'),
   SHADE_UPDATE_FEED_URL: z.union([z.url({ protocol: /^https$/, error: 'SHADE_UPDATE_FEED_URL must be an https:// address' }), z.literal('')]).default('').describe('The update notice\'s feed (decision 0001 point 10): an https address the operator chooses, read on the admin\'s Settings, Updates. Empty, the default: no notice, and SHADE asks no one about newer versions.'),
   /**
    * Usage limits per instance (decision 0004 point 15): the operator's, read only from the environment so no admin raises their
@@ -403,12 +403,12 @@ export interface Config extends Env {
   /** Whether this process serves only `/health` (the `worker` container role). */
   healthOnly: boolean
   /**
-   * `SHADE_PLUGIN_APPROVAL`: the admin approval flow is on (decision 0011 point 6). Read only from the environment, never
-   * from the database, so an admin session can't switch it on. Off: no `/api/plugins/approvals` routes, and approved
+   * `SHADE_PACKAGE_APPROVAL`: the admin approval flow is on (decision 0011 point 6). Read only from the environment, never
+   * from the database, so an admin session can't switch it on. Off: no `/api/packages/approvals` routes, and approved
    * packages are left out at start (reason `approval`).
    */
   moduleApprovals: boolean
-  /** `SHADE_PLUGIN_CATALOGUE`: the module catalogue's folder (decision 0011 point 10), or null when it isn't set. */
+  /** `SHADE_MODULE_CATALOGUE`: the module catalogue's folder (decision 0011 point 10), or null when it isn't set. */
   moduleCatalogue: string | null
   /** `SHADE_UPDATE_FEED_URL`: the update notice's feed, or null when the operator chose none (the default). */
   updateFeedUrl: string | null
@@ -420,11 +420,11 @@ export interface Config extends Env {
   apiUrl: string
   /** `SHADE_ADMIN_URL`, else `SHADE_API_URL`, without trailing slash. */
   adminUrl: string
-  /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0011). */
+  /** `SHADE_TRUSTED_MODULE_KEYS`, parsed (decision 0011). */
   trustedModuleKeys: TrustedModuleKey[]
   /** `SHADE_PROVIDER_URLS`, parsed: a module's provider at another address, by `<module>.<provider>`. */
   providerUrls: Record<string, string>
-  /** `SHADE_DEV_PLUGINS`, as absolute folders; empty in production (refused there). */
+  /** `SHADE_DEV_MODULES`, as absolute folders; empty in production (refused there). */
   devModules: string[]
   /**
    * Whether a restart an admin asks for (server packages, decision 0011) stops this process, for the
@@ -759,11 +759,11 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
   const parsed = Env.safeParse(unsetEmpty(withoutDatabaseRolesOthersHold(env.SHADE_API_ROLE === 'public' ? withoutBackupSettings(env) : env)))
   if (!parsed.success) return { problems: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`) }
   const value = parsed.data
-  const devModules = devModuleFolders(value.SHADE_DEV_PLUGINS, fileURLToPath(new URL('../../../', import.meta.url)))
+  const devModules = devModuleFolders(value.SHADE_DEV_MODULES, fileURLToPath(new URL('../../../', import.meta.url)))
   const refusal = devModulesRefusal(env.NODE_ENV, devModules)
   if (refusal) return { problems: [refusal] }
   // The env file (env-file.ts) never where SHADE serves files from.
-  const served = [value.ADMIN_DIST, ...(value.STORAGE_DRIVER === 'local' ? [value.STORAGE_LOCAL_ROOT] : []), value.PLUGIN_PACKAGES_DIR]
+  const served = [value.ADMIN_DIST, ...(value.STORAGE_DRIVER === 'local' ? [value.STORAGE_LOCAL_ROOT] : []), value.MODULE_PACKAGES_DIR]
   const exposed = envFiles(env.SHADE_ENV_FILE).map(file => servedFolderProblem(file, served)).find(Boolean) ?? null
   if (exposed) return { problems: [exposed] }
   const apiUrl = value.SHADE_API_URL.replace(/\/+$/, '')
@@ -780,13 +780,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
     OPERATOR_STEPS_FILE: resolve(value.OPERATOR_STEPS_FILE),
     LOCALES_DIR: resolve(value.LOCALES_DIR),
-    PLUGIN_PACKAGES_DIR: resolve(value.PLUGIN_PACKAGES_DIR),
+    MODULE_PACKAGES_DIR: resolve(value.MODULE_PACKAGES_DIR),
     serveAdmin: value.SHADE_API_ROLE === 'admin' || value.SHADE_API_ROLE === 'all',
     servePublic: value.SHADE_API_ROLE === 'public' || value.SHADE_API_ROLE === 'all',
     runsBackground: value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all',
     healthOnly: value.SHADE_API_ROLE === 'worker',
-    moduleApprovals: value.SHADE_PLUGIN_APPROVAL,
-    moduleCatalogue: value.SHADE_PLUGIN_CATALOGUE || null,
+    moduleApprovals: value.SHADE_PACKAGE_APPROVAL,
+    moduleCatalogue: value.SHADE_MODULE_CATALOGUE || null,
     updateFeedUrl: value.SHADE_UPDATE_FEED_URL || null,
     limits: Object.fromEntries(Object.entries({
       'storage': value.SHADE_LIMIT_STORAGE_MB,
@@ -802,7 +802,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
     accountCookieDomain: value.SHADE_ACCOUNT_COOKIE_DOMAIN || undefined,
     apiUrl,
     adminUrl,
-    trustedModuleKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
+    trustedModuleKeys: parseTrustedKeys(value.SHADE_TRUSTED_MODULE_KEYS),
     providerUrls: providerUrls(value.SHADE_PROVIDER_URLS) ?? {},
     devModules,
     restartOnRequest: env.NODE_ENV === 'production',

@@ -23,7 +23,7 @@ import { memoryRedis } from '../../testing/redis.ts'
 
 const fixtures = fileURLToPath(new URL('../../../../../shade/test/testing/fixtures/modules', import.meta.url))
 const ADMIN = 'https://admin.example.test'
-const REDIRECT = `${ADMIN}/api/plugins/oauth/callback`
+const REDIRECT = `${ADMIN}/api/packages/oauth/callback`
 const OLD_SECRET = 'x'.repeat(32)
 
 describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
@@ -68,7 +68,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
   const as = (who: string) => ({ cookie: cookies[who]! })
   /** Starts a connection as `who`: the provider's address. */
   async function start(who: string, input: Record<string, unknown> = {}, headers: Record<string, string> = {}) {
-    const response = await send('/api/plugins/oauth/oauth-probe/mock/start', { method: 'POST', headers: { ...json, ...as(who), ...headers }, body: JSON.stringify(input) })
+    const response = await send('/api/packages/oauth/oauth-probe/mock/start', { method: 'POST', headers: { ...json, ...as(who), ...headers }, body: JSON.stringify(input) })
     expect(response.status).toBe(200)
     return (await response.json() as { url: string }).url
   }
@@ -79,7 +79,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     expect(response.status).toBe(302)
     return response
   }
-  const me = (who = 'anna') => send('/api/plugins/oauth-probe/me', { headers: as(who) })
+  const me = (who = 'anna') => send('/api/packages/oauth-probe/me', { headers: as(who) })
   const audits = async (action: string) => (await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === action)
   const grant = async () => (await test.owner.select().from(tables.moduleOauthGrants))[0]
   /** Waits until `done` holds (at most 5 s). */
@@ -112,7 +112,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     expect(await (await me()).json()).toEqual({ name: 'Probe Person', scope: 'profile.read' })
     expect(mock.calls.reads).toEqual([mock.issued[0]])
     // The module lists its accounts, never their tokens.
-    const accounts = await (await send('/api/plugins/oauth-probe/accounts', { headers: as('anna') })).text()
+    const accounts = await (await send('/api/packages/oauth-probe/accounts', { headers: as('anna') })).text()
     expect(accounts).toContain('"status":"connected"')
     for (const issued of mock.issued) expect(accounts).not.toContain(issued)
     expect(await audits('packages.oauth.connect')).toHaveLength(1)
@@ -124,11 +124,11 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
     expect(url.searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/)
     for (const returnTo of ['https://evil.example/', '//evil.example/x', '/\\evil.example']) {
-      const refused = await send('/api/plugins/oauth/oauth-probe/mock/start', { method: 'POST', headers: { ...json, ...as('anna') }, body: JSON.stringify({ returnTo }) })
+      const refused = await send('/api/packages/oauth/oauth-probe/mock/start', { method: 'POST', headers: { ...json, ...as('anna') }, body: JSON.stringify({ returnTo }) })
       expect(refused.status, returnTo).toBe(422)
     }
     // The provider holds the address to the one registered: another is refused there, before any code.
-    const elsewhere = mockAuthorizationServer('https://evil.example/api/plugins/oauth/callback')
+    const elsewhere = mockAuthorizationServer('https://evil.example/api/packages/oauth/callback')
     expect(() => elsewhere.approve(url.toString())).toThrow(/redirect_uri/)
   })
 
@@ -143,15 +143,15 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     const refused = await audits('protection.oauth-refused')
     expect(refused.map(entry => entry.meta)).toEqual([{ reason: 'other-session' }, { reason: 'unknown-state' }])
     // A state never given, or none.
-    expect((await back('anna', '/api/plugins/oauth/callback?code=x&state=forged')).status).toBe(403)
-    expect((await back('anna', '/api/plugins/oauth/callback?code=x')).status).toBe(403)
+    expect((await back('anna', '/api/packages/oauth/callback?code=x&state=forged')).status).toBe(403)
+    expect((await back('anna', '/api/packages/oauth/callback?code=x')).status).toBe(403)
     expect(await audits('protection.oauth-refused')).toHaveLength(2)
   })
 
   it('makes a stolen or replayed code worthless: it needs the session\'s state and the verifier, once', async () => {
     const { code } = mock.approve(await start('anna'))
     // A code captured on the way, brought with a state of the thief's own.
-    expect((await back('anna', `/api/plugins/oauth/callback?code=${code}&state=${encodeURIComponent((new URL(await start('bram'))).searchParams.get('state')!)}`)).status).toBe(403)
+    expect((await back('anna', `/api/packages/oauth/callback?code=${code}&state=${encodeURIComponent((new URL(await start('bram'))).searchParams.get('state')!)}`)).status).toBe(403)
     expect(mock.calls.exchanges).toBe(0)
     // The callback that worked, sent again: the state was taken once.
     const { callback } = mock.approve(await start('anna'))
@@ -273,7 +273,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
 
   it('revokes an account an admin disconnects', async () => {
     await connect()
-    expect((await send('/api/plugins/oauth/oauth-probe/mock/default', { method: 'DELETE', headers: as('anna') })).status).toBe(204)
+    expect((await send('/api/packages/oauth/oauth-probe/mock/default', { method: 'DELETE', headers: as('anna') })).status).toBe(204)
     expect(mock.calls.revoked).toEqual([mock.issued[1]])
     expect(await grant()).toBeUndefined()
     expect(await audits('packages.oauth.disconnect')).toHaveLength(1)

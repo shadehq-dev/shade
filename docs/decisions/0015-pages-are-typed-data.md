@@ -540,7 +540,7 @@ tree's `visitorRoutes` (user routes) keep the word.
     - **Storing**: a page's interactions by its id, a header's or footer's under `part-<id>`, a component's under
       `component-<name>` (`website_page_interactions`, `website_part_interactions`, `website_component_interactions`;
       `server/interactions.ts`), checked on save against the tree and the styles (`PUT
-      /api/plugins/website/interactions/<tree id>`, `{ interactions, tree?, baseVersionId? }`): the editor sends its draft
+      /api/packages/website/interactions/<tree id>`, `{ interactions, tree?, baseVersionId? }`): the editor sends its draft
       tree and saves them before the page, so an island may play one the same save adds; a save based on a replaced
       version is refused with CONFLICT and stores nothing. It takes `website.styles.update` and, for a page, header or
       footer, `website.pages.design` with its collection's update action, or for a component

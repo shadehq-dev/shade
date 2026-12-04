@@ -12,7 +12,7 @@ const { t } = useI18n()
 const toast = useToast()
 
 async function uninstall(typed: string) {
-  await $fetch(`/api/plugins/catalog/${props.name}/uninstall`, { method: 'POST', body: { confirm: typed } })
+  await $fetch(`/api/packages/catalog/${props.name}/uninstall`, { method: 'POST', body: { confirm: typed } })
   toast.add({ title: t('packages.uninstall.done', { name: props.title }), color: 'success' })
 }
 </script>

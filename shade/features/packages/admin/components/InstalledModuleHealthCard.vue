@@ -7,7 +7,7 @@ import type { HealthProblem, InstalledModuleHealth } from '../../shared/health'
  * Admins are often the client, not a developer: a badge with what SHADE checks behind its info icon, and only when
  * something is wrong, what happened in plain words, whether the rest still works and what to do (Restart, Errors, the
  * module's developer). The module's own note shows beside its check, with when it last answered. Its data comes from
- * the Modules page (`GET /api/plugins/health`, refreshed with the processes). The hosts SHADE stopped calling for the
+ * the Modules page (`GET /api/packages/health`, refreshed with the processes). The hosts SHADE stopped calling for the
  * module for a while (`outside`, decision 0018 point 13) are said under it, without making the module unhealthy.
  */
 const props = withDefaults(defineProps<{ health: InstalledModuleHealth, outside?: OutsideService[] }>(), { outside: () => [] })

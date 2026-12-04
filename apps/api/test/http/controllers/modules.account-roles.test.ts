@@ -219,7 +219,7 @@ describe('account roles on plugins’ account routes (decision 0009)', () => {
     })
     expect(preflight.headers.get('access-control-allow-origin')).toBe(SITE)
     expect(preflight.headers.get('access-control-allow-credentials')).toBe('true')
-    expect((await api.request('/api/plugins/account-probe/tasks', { headers: { 'x-forwarded-for': '203.0.113.22' } })).status).toBe(404)
+    expect((await api.request('/api/packages/account-probe/tasks', { headers: { 'x-forwarded-for': '203.0.113.22' } })).status).toBe(404)
     const doc = await (await api.request('/api/v1/openapi.json')).json() as { paths: Record<string, Record<string, { security: unknown[] }>> }
     expect(doc.paths['/api/v1/account/account-probe/tasks']?.get?.security).toEqual([{ accountSession: [] }])
     expect(doc.paths['/api/v1/account/account-probe/roles']?.post?.security).toEqual([{ accountSession: [] }])

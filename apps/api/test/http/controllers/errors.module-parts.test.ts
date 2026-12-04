@@ -17,7 +17,7 @@ import * as errors from '../../../src/http/controllers/errors.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
 /*
- * POST /api/errors/plugin-parts (decision 0012): what the admin's error boundaries send when a module's widget, panel
+ * POST /api/errors/module-parts (decision 0012): what the admin's error boundaries send when a module's widget, panel
  * or settings section fails. The platform plan's rule 5 for a new route: an input schema, a body limit, a rate limit,
  * the session routes' origin check. Not audited: the error log is its own record, and holds no personal data.
  */
@@ -51,10 +51,10 @@ describe('reports of plugins’ admin parts', () => {
         await next()
       })
       .onError(onError)
-      .post('/api/errors/plugin-parts', errors.reportLimit, errors.partLimit, errors.reportPart)
+      .post('/api/errors/module-parts', errors.reportLimit, errors.partLimit, errors.reportPart)
   }
   const post = (api: Hono<AppEnv>, data: unknown) =>
-    postJson(api, '/api/errors/plugin-parts', data)
+    postJson(api, '/api/errors/module-parts', data)
 
   it('records a part an installed plugin has, as that plugin’s error, and answers 204', async () => {
     expect((await post(app(), report)).status).toBe(204)
@@ -96,7 +96,7 @@ describe('the route among the admin’s routes', () => {
     // postgres.js connects lazily: the origin check answers before the database is touched.
     const runtime = testRuntime({ ADMIN_DIST: dist, SHADE_API_URL: 'https://admin.example.test' })
     const api = createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', previewOrigin: async () => 'https://www.example.test' }))
-    const response = await api.request('/api/errors/plugin-parts', { method: 'POST', body: JSON.stringify(report), headers: { 'content-type': 'application/json', 'origin': 'https://evil.example' } })
+    const response = await api.request('/api/errors/module-parts', { method: 'POST', body: JSON.stringify(report), headers: { 'content-type': 'application/json', 'origin': 'https://evil.example' } })
     expect(response.status).toBe(403)
   })
 })

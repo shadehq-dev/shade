@@ -21,9 +21,9 @@ import { db } from './data.ts'
 /** What the API's configuration says about trust (`config.ts` is the only reader of the environment). */
 export interface InstanceTrustConfig {
   trustedModuleKeys: readonly { name: string, publicKey: string }[]
-  /** `SHADE_PLUGIN_APPROVAL` (decision 0011 point 6). */
+  /** `SHADE_PACKAGE_APPROVAL` (decision 0011 point 6). */
   moduleApprovals: boolean
-  /** Development folders loaded (`SHADE_DEV_PLUGINS`). */
+  /** Development folders loaded (`SHADE_DEV_MODULES`). */
   devModules: readonly string[]
 }
 
@@ -49,9 +49,9 @@ async function approvedPackages(ctx: ServiceContext): Promise<ApprovedPackageVie
 }
 
 /**
- * The instance's trust card (`GET /api/plugins/trust`). Permission: `packages.read`.
+ * The instance's trust card (`GET /api/packages/trust`). Permission: `packages.read`.
  * - `keys`: each trusted key's name and fingerprint (the first 8 hex characters of SHA-256 of the key), never the key.
- * - `approvalsOn`: `SHADE_PLUGIN_APPROVAL`, as the API passes it; `approved`: the installed approved packages with their
+ * - `approvalsOn`: `SHADE_PACKAGE_APPROVAL`, as the API passes it; `approved`: the installed approved packages with their
  *   hashes while it is on.
  * - `untrustedAllowed`: the "Allow untrusted modules" switch (off by default).
  * - `counts`: the modules this process runs, trusted (server packages and development folders) and untrusted.

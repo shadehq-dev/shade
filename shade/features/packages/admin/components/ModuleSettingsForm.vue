@@ -54,7 +54,7 @@ async function save() {
   issues.value = []
   try {
     const typed = Object.fromEntries(Object.entries(secrets.value).filter(([, value]) => value !== undefined && value !== ''))
-    await $fetch(`/api/plugins/catalog/${props.plugin.name}/settings`, { method: 'PUT', body: { values: { ...values.value, ...typed }, baseUpdatedAt: settings.value.updatedAt } })
+    await $fetch(`/api/packages/catalog/${props.plugin.name}/settings`, { method: 'PUT', body: { values: { ...values.value, ...typed }, baseUpdatedAt: settings.value.updatedAt } })
     toast.add({ title: t('packages.settings.saved'), color: 'success' })
     emit('saved')
   } catch (error) {

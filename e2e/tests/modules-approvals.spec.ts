@@ -5,7 +5,7 @@ import { createTeamMember, signIn, toasts } from '../helpers.ts'
 
 /*
  * The approval flow (decision 0011 point 6; module platform design §2.3): the test instance has approvals switched on
- * (SHADE_PLUGIN_APPROVAL, e2e/server.ts). An admin uploads a server package no trusted key signed, made here from a
+ * (SHADE_PACKAGE_APPROVAL, e2e/server.ts). An admin uploads a server package no trusted key signed, made here from a
  * fixture with its signature taken off (no fixture is re-signed), reviews its checks, signs in again with the password
  * and a passkey (Chromium's virtual authenticator), types its name and approves it; then revokes the approval.
  */
@@ -51,7 +51,7 @@ test('approves a server package nobody signed after signing in again with a pass
     await panel.getByTestId('plugin-approvals-file').setInputFiles({ name: 'approve-probe.shade-plugin.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
     await expect(toasts(admin).getByText('approve-probe 0.0.2 is waiting for approval.', { exact: true })).toBeVisible()
     // SHA-256 of the package's canonical JSON: what an approval is for.
-    const [waiting] = await (await admin.request.get('/api/plugins/approvals')).json() as { name: string, hash: string }[]
+    const [waiting] = await (await admin.request.get('/api/packages/approvals')).json() as { name: string, hash: string }[]
     expect(waiting).toMatchObject({ name: 'approve-probe', hash: expect.stringMatching(/^[0-9a-f]{64}$/) })
     const hash = waiting!.hash
     const pending = panel.getByTestId('plugin-approval-pending-approve-probe')
@@ -111,8 +111,8 @@ test('approves a server package nobody signed after signing in again with a pass
     await expect(admin.getByTestId('plugin-package-approve-probe')).toContainText('Approval revoked')
   } finally {
     // Leave the instance as it was for the other tests on this server: no package waiting for a restart.
-    await page.request.delete('/api/plugins/packages/approve-probe')
-    await page.request.post('/api/plugins/approvals/approve-probe/discard')
+    await page.request.delete('/api/packages/packages/approve-probe')
+    await page.request.post('/api/packages/approvals/approve-probe/discard')
     await context.close()
   }
 })

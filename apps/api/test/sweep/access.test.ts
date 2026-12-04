@@ -24,25 +24,25 @@ function scheduledRuntime(role: TestRole, clock: ManualClock, schedules: LoadedM
 describe('the approval flow\'s setting (decision 0011 point 6)', () => {
   const approvalRoutes = (setting: Record<string, string>) => {
     const runtime = testRuntime({ ...setting })
-    return [...new Set(createApp(runtime).routes.filter(route => route.method !== 'ALL' && route.path.startsWith('/api/plugins/approvals')).map(route => `${route.method} ${route.path}`))].sort()
+    return [...new Set(createApp(runtime).routes.filter(route => route.method !== 'ALL' && route.path.startsWith('/api/packages/approvals')).map(route => `${route.method} ${route.path}`))].sort()
   }
 
-  it('ignores approvals and mounts no approval routes while SHADE_PLUGIN_APPROVAL is off', async () => {
-    // Off by default, and when set off: none of /api/plugins/approvals exists (no module may be named `approvals`, so
+  it('ignores approvals and mounts no approval routes while SHADE_PACKAGE_APPROVAL is off', async () => {
+    // Off by default, and when set off: none of /api/packages/approvals exists (no module may be named `approvals`, so
     // the modules' dispatcher finds nothing there either). Approved packages are left out at start then
-    // (`approvals.test.ts`: "ignores approvals while SHADE_PLUGIN_APPROVAL is off: …").
+    // (`approvals.test.ts`: "ignores approvals while SHADE_PACKAGE_APPROVAL is off: …").
     expect(approvalRoutes({})).toEqual([])
-    expect(approvalRoutes({ SHADE_PLUGIN_APPROVAL: 'false' })).toEqual([])
+    expect(approvalRoutes({ SHADE_PACKAGE_APPROVAL: 'false' })).toEqual([])
     // On, the flow's routes are there.
-    expect(approvalRoutes({ SHADE_PLUGIN_APPROVAL: 'true' })).toEqual([
-      'DELETE /api/plugins/approvals/:id',
-      'GET /api/plugins/approvals',
-      'GET /api/plugins/approvals/:name',
-      'POST /api/plugins/approvals',
-      'POST /api/plugins/approvals/:name/approve',
-      'POST /api/plugins/approvals/:name/discard',
-      'POST /api/plugins/approvals/reauthenticate',
-      'POST /api/plugins/approvals/reauthenticate/options'
+    expect(approvalRoutes({ SHADE_PACKAGE_APPROVAL: 'true' })).toEqual([
+      'DELETE /api/packages/approvals/:id',
+      'GET /api/packages/approvals',
+      'GET /api/packages/approvals/:name',
+      'POST /api/packages/approvals',
+      'POST /api/packages/approvals/:name/approve',
+      'POST /api/packages/approvals/:name/discard',
+      'POST /api/packages/approvals/reauthenticate',
+      'POST /api/packages/approvals/reauthenticate/options'
     ])
   })
 })

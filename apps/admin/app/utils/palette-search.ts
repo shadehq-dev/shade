@@ -61,7 +61,7 @@ export function searchSourcesOf(
         label: source.label,
         icon: source.icon,
         requires: source.requires,
-        url: `/api/plugins/${source.plugin}${source.route}`
+        url: `/api/packages/${source.plugin}${source.route}`
       }))
   ].filter(source => !source.requires || can(source.requires))
 }

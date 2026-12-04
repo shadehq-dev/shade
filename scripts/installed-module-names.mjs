@@ -32,7 +32,7 @@ export const EVERYDAY_WORDS = new Set(['website', 'forms', 'payments', 'editoria
 /**
  * Names so common in code that even their namespaces are core's own words (batch E5: `import`, a keyword of the
  * language, and core's `import-rows.ts`, `instance.import` and import scripts): flagged only in the module's paths, its
- * folder (`plugins/import`), its API (`/api/plugins/import`) and its admin pages (`/plugins/import/…`); and `nl`
+ * folder (`plugins/import`), its API (`/api/packages/import`) and its admin pages (`/plugins/import/…`); and `nl`
  * (batch NL1, the Dutch services module), which is also the Dutch language code core writes everywhere (`nl`, `nl-NL`,
  * `nl.json`, "only" and "online" contain it). Some modules in the workspace are words of core's too: `discord`, one of
  * core's own channel kinds by the service's name (decision 0013: `discordBody`, "a Slack or Discord address");
@@ -43,9 +43,9 @@ export const PATH_ONLY_WORDS = new Set(['import', 'nl', 'discord', 'project', 'e
 
 const escaped = name => name.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')
 const pattern = () => new RegExp(installedModuleNames().map(name => PATH_ONLY_WORDS.has(name)
-  ? `plugins/${escaped(name)}\\b`
+  ? `(?:plugins|packages)/${escaped(name)}\\b`
   : EVERYDAY_WORDS.has(name)
-    ? `${escaped(name)}(?=[-_.][a-z0-9])|plugins/${escaped(name)}\\b`
+    ? `${escaped(name)}(?=[-_.][a-z0-9])|(?:plugins|packages)/${escaped(name)}\\b`
     : escaped(name)).join('|'), 'i')
 
 /** The ESLint plugin: `shade/no-installed-module-names`. */

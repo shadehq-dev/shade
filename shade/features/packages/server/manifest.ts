@@ -45,7 +45,7 @@ declare module '../../../kernel/modules/define' {
     adminFrames?: (ctx: ServiceContext) => Promise<readonly string[]>
     /**
      * OAuth2 providers the module connects accounts at (experimental, decision 0002 point 9.9): the authorization code
-     * flow with PKCE, run by core. An admin connects an account from `/api/plugins/oauth/<module>/<provider>/start`;
+     * flow with PKCE, run by core. An admin connects an account from `/api/packages/oauth/<module>/<provider>/start`;
      * core keeps the tokens sealed, refreshes them before they end, seals them again on `rotate-secrets` and revokes
      * them when the module is uninstalled. The module calls the provider's API with `oauthFetch`. Trusted modules only.
      */

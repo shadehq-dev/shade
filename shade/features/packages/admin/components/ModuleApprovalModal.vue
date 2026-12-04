@@ -30,11 +30,11 @@ const loadError = ref<string | null>(null)
 const acknowledged = ref<string[]>([])
 const password = ref('')
 const busy = ref(false)
-const { method, code, secondFactor } = useSecondFactor('/api/plugins/approvals/reauthenticate/options', () => t('packages.approval.passkeyFailed'))
+const { method, code, secondFactor } = useSecondFactor('/api/packages/approvals/reauthenticate/options', () => t('packages.approval.passkeyFailed'))
 
 onMounted(async () => {
   try {
-    review.value = await $fetch<Review>(`/api/plugins/approvals/${encodeURIComponent(props.pending.name)}`)
+    review.value = await $fetch<Review>(`/api/packages/approvals/${encodeURIComponent(props.pending.name)}`)
     method.value = review.value.factors.twoFactor ? 'code' : 'passkey'
   } catch (error) {
     loadError.value = apiErrorMessage(error)
@@ -56,9 +56,9 @@ async function approve(capabilities: Record<string, { on: boolean }>) {
     const factor = await secondFactor()
     if (!factor) return
     const { hash, name } = review.value.pending
-    const { ticket } = await $fetch<{ ticket: string }>('/api/plugins/approvals/reauthenticate', { method: 'POST', body: { name, hash, password: password.value, ...factor } })
+    const { ticket } = await $fetch<{ ticket: string }>('/api/packages/approvals/reauthenticate', { method: 'POST', body: { name, hash, password: password.value, ...factor } })
     // The install screen let it through only once its name was typed.
-    await $fetch(`/api/plugins/approvals/${encodeURIComponent(name)}/approve`, {
+    await $fetch(`/api/packages/approvals/${encodeURIComponent(name)}/approve`, {
       method: 'POST',
       body: { hash, ticket, confirm: name, accepted: { capabilities, uses: review.value.summary.uses }, acknowledged: acknowledged.value }
     })

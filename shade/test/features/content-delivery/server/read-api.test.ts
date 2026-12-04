@@ -65,7 +65,7 @@ describe('the read slot (static)', () => {
 
   it('refuses core\'s read routes and site keys, and paths it can\'t serve', () => {
     // A module's name is its read models' prefix: one named like a core read route serves none.
-    for (const segment of ['site', 'media', 'data', 'collections', 'plugin-sites']) {
+    for (const segment of ['site', 'media', 'data', 'collections', 'module-sites']) {
       const named = defineModule({ name: segment, version: '0.1.0', shade: '*', description: 'Test only', read: { routes: [route('/x')] } })
       expect(() => validateModule(named), segment).toThrow(`/api/v1/content/${segment} is core's`)
     }

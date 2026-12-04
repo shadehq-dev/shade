@@ -394,7 +394,7 @@ test('on a phone the menu has the same views, nested', async ({ page }) => {
 
 /** Adds a made-up package to what the admin reads, with one work page that names no section: it goes in the More row. */
 async function withSectionlessPackage(page: Page) {
-  await page.route('**/api/plugins/packages/admin', async (route) => {
+  await page.route('**/api/packages/packages/admin', async (route) => {
     const response = await route.fetch()
     const list = await response.json() as unknown[]
     const stub = {

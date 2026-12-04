@@ -28,13 +28,13 @@ const { reload: reloadSwitch } = useInstalledModuleSwitch()
 
 useSeoMeta({ title: () => t('packages.title') })
 
-const { data: plugins, error, refresh: refreshModules } = await useFetch<InstalledModuleInfo[]>('/api/plugins/catalog', { default: () => [] })
-const { data: trust, refresh: refreshTrust } = await useFetch<TrustInfo>('/api/plugins/trust')
+const { data: plugins, error, refresh: refreshModules } = await useFetch<InstalledModuleInfo[]>('/api/packages/catalog', { default: () => [] })
+const { data: trust, refresh: refreshTrust } = await useFetch<TrustInfo>('/api/packages/trust')
 // Modules' processes on every worker (decision 0013 point 12), refreshed every 10 seconds while the page is open.
-const { data: processes, refresh: refreshProcesses } = await useFetch<ProcessStatusView[]>('/api/plugins/processes', { default: () => [] })
+const { data: processes, refresh: refreshProcesses } = await useFetch<ProcessStatusView[]>('/api/packages/processes', { default: () => [] })
 const processesOf = (plugin: InstalledModuleInfo) => processes.value.filter(row => row.plugin === plugin.name)
 // Each module's health (decision 0013 point 19): what SHADE measured beside the module's own check.
-const { data: health, refresh: refreshHealth } = await useFetch<InstalledModuleHealth[]>('/api/plugins/health', { default: () => [] })
+const { data: health, refresh: refreshHealth } = await useFetch<InstalledModuleHealth[]>('/api/packages/health', { default: () => [] })
 // The modules' health beside it (decision 0003 point 20.6): a paused or failing module shows on top of the list.
 const { data: moduleHealth, refresh: refreshModuleHealth } = await useFetch<ModuleHealth[]>('/api/modules/health', { default: () => [] })
 const healthOf = (plugin: InstalledModuleInfo) => health.value.find(row => row.plugin === plugin.name)
@@ -42,7 +42,7 @@ const healthOf = (plugin: InstalledModuleInfo) => health.value.find(row => row.p
 const { data: outsideServices, refresh: refreshOutsideServices } = await useFetch<OutsideService[]>('/api/outside-services', { default: () => [] })
 const outsideOf = (plugin: InstalledModuleInfo) => outsideServices.value.filter(service => service.owner === `package:${plugin.name}`)
 // The modules' calls out and the limits on them (decision 0011 point 13), beside the breakers.
-const { data: outbound, refresh: refreshOutbound } = await useFetch<OutboundCalls>('/api/plugins/outbound', { default: () => ({ defaultLimit: 120, calls: [], limits: [] }) })
+const { data: outbound, refresh: refreshOutbound } = await useFetch<OutboundCalls>('/api/packages/outbound', { default: () => ({ defaultLimit: 120, calls: [], limits: [] }) })
 let processTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
   processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth(), refreshModuleHealth(), refreshOutsideServices(), refreshOutbound()]), 10_000)
@@ -59,7 +59,7 @@ const turningOff = ref<InstalledModuleInfo | null>(null)
 const uninstalling = ref<InstalledModuleInfo | null>(null)
 const removing = ref<InstalledModuleInfo | null>(null)
 
-const { data: backups, refresh: refreshBackups } = await useFetch<ModuleBackupSummary[]>('/api/plugins/catalog/backups', {
+const { data: backups, refresh: refreshBackups } = await useFetch<ModuleBackupSummary[]>('/api/packages/catalog/backups', {
   default: () => [],
   immediate: can('packages.manage')
 })
@@ -78,7 +78,7 @@ async function toggle(plugin: InstalledModuleInfo, enabled: boolean) {
   }
   busy.value = plugin.name
   try {
-    await $fetch(`/api/plugins/catalog/${plugin.name}/enabled`, { method: 'PUT', body: { enabled } })
+    await $fetch(`/api/packages/catalog/${plugin.name}/enabled`, { method: 'PUT', body: { enabled } })
     await Promise.all([refresh(), reloadSwitch()])
     toast.add({ title: enabled ? t('packages.switchedOn', { name: titleOf(plugin) }) : t('packages.switchedOff', { name: titleOf(plugin) }), color: 'success' })
   } catch (error) {
@@ -124,7 +124,7 @@ const { run: deleteBackup } = useConfirmedAction<ModuleBackupSummary>({
     danger: true
   }),
   request: async (backup) => {
-    await $fetch(`/api/plugins/catalog/backups/${backup.id}`, { method: 'DELETE' })
+    await $fetch(`/api/packages/catalog/backups/${backup.id}`, { method: 'DELETE' })
   },
   failed: () => t('packages.backups.deleteFailed'),
   refresh: refreshBackups
@@ -251,7 +251,7 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
               />
               <template v-if="!plugin.untrusted && !plugin.enabled && plugin.holdsData && manage">
                 <UButton
-                  :to="`/api/plugins/catalog/${plugin.name}/export`"
+                  :to="`/api/packages/catalog/${plugin.name}/export`"
                   external
                   download
                   color="neutral"
@@ -302,7 +302,7 @@ const settingsPath = (capability: string) => (capability === 'accounts' ? '/acco
                 {{ t('packages.backups.item', { name: titleNamed(backup.plugin), rows: backup.rows, date: formatDate(backup.createdAt) }) }}
               </span>
               <UButton
-                :to="`/api/plugins/catalog/backups/${backup.id}`"
+                :to="`/api/packages/catalog/backups/${backup.id}`"
                 external
                 download
                 color="neutral"

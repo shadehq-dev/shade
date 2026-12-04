@@ -92,7 +92,7 @@ describe('trustOf (decision 0011)', () => {
     expect(trustOf(input({ file: { ...serverPackage, signature: { key: 'rg-digital', value: 'AAAA' } } }))).toBeNull()
     expect(trustOf(input({ file: { ...serverPackage, signature: 'rg-digital' } }))).toBeNull()
     expect(trustOf(input({ file: signModuleFile({ ...serverPackage, format: 1 }, keys.privateKeyPem, 'rg-digital') }))).toBeNull()
-    // The key is taken out of SHADE_TRUSTED_PLUGIN_KEYS: the package no longer runs.
+    // The key is taken out of SHADE_TRUSTED_MODULE_KEYS: the package no longer runs.
     expect(trustOf(input({ file: signed, trustedKeys: [] }))).toBeNull()
   })
 
@@ -113,7 +113,7 @@ describe('trustOf (decision 0011)', () => {
     expect(trustOf(input({ file: signed, approvalsOn: true, approvals: [approvalOf(signed)] }))).toMatchObject({ by: 'signature' })
   })
 
-  it('ignores approvals while SHADE_PLUGIN_APPROVAL is off', () => {
+  it('ignores approvals while SHADE_PACKAGE_APPROVAL is off', () => {
     expect(trustOf(input({ approvalsOn: false, approvals: [approvalOf(serverPackage)] }))).toBeNull()
     // Signatures are unaffected.
     expect(trustOf(input({ approvalsOn: false, file: signModuleFile(serverPackage, keys.privateKeyPem, 'rg-digital') }))).toMatchObject({ by: 'signature' })
@@ -121,7 +121,7 @@ describe('trustOf (decision 0011)', () => {
 
   it('trusts a development folder only outside production', () => {
     expect(trustOf(input({ devFolder: '/work/shade-plugin-readme-cards' }))).toEqual({ level: 'trusted', by: 'development', folder: '/work/shade-plugin-readme-cards' })
-    // Production refuses SHADE_DEV_PLUGINS (config.ts throws), so no folder is ever passed there; without one, the same
+    // Production refuses SHADE_DEV_MODULES (config.ts throws), so no folder is ever passed there; without one, the same
     // unsigned module doesn't run.
     const folders = devModuleFolders('../shade-plugin-readme-cards', '/work/shade')
     expect(devModulesRefusal('production', folders)).toMatch(/for development only/)

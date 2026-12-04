@@ -10,11 +10,11 @@ import { createModuleRepository } from './template.ts'
  * `shade-module`, the module SDK's command (decision 0011):
  *   shade-module build [folder] [--out <folder>] [--release] → <name>-<version>.shade-plugin.json (--release: a direct fetch is an error)
  *   shade-module sign <package> --name <key name> [--key <private key file>]
- *   shade-module keys --out <private key file>              → prints the public key for SHADE_TRUSTED_PLUGIN_KEYS
+ *   shade-module keys --out <private key file>              → prints the public key for SHADE_TRUSTED_MODULE_KEYS
  *   shade-module init <name> [--out <folder>]               → a new module repository, ./shade-plugin-<name>
  *   shade-module collections [folder]                       → server/collections.generated.sql.ts
  *   shade-module capabilities [folder]                      → prints the capabilities declaration its manifest needs
- * `sign` reads the private key from --key, else from SHADE_PLUGIN_SIGNING_KEY (CI keeps it as a secret).
+ * `sign` reads the private key from --key, else from SHADE_MODULE_SIGNING_KEY (CI keeps it as a secret).
  */
 
 const USAGE = `Usage:
@@ -42,9 +42,9 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
     }
     if (command === 'sign') {
       const file = positionals[0]
-      const pem = values.key ? readFileSync(values.key, 'utf8') : env.SHADE_PLUGIN_SIGNING_KEY
+      const pem = values.key ? readFileSync(values.key, 'utf8') : env.SHADE_MODULE_SIGNING_KEY
       if (!file || !values.name || !pem) {
-        fail(`${USAGE}\nsign needs a package, --name and a key (--key or SHADE_PLUGIN_SIGNING_KEY).`)
+        fail(`${USAGE}\nsign needs a package, --name and a key (--key or SHADE_MODULE_SIGNING_KEY).`)
         return 1
       }
       const pkg = JSON.parse(readFileSync(file, 'utf8')) as ModulePackage
@@ -65,7 +65,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
       }
       const { privateKeyPem, publicKey } = generateModuleKeys()
       writeFileSync(values.out, privateKeyPem, { mode: 0o600, flag: 'wx' })
-      log(`Private key written to ${values.out}: keep it secret, never in a repository.\nFor SHADE_TRUSTED_PLUGIN_KEYS: <name>=${publicKey}`)
+      log(`Private key written to ${values.out}: keep it secret, never in a repository.\nFor SHADE_TRUSTED_MODULE_KEYS: <name>=${publicKey}`)
       return 0
     }
     if (command === 'collections') {
@@ -87,7 +87,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
       }
       const dir = values.out ? resolve(values.out) : resolve(`shade-plugin-${name}`)
       const written = createModuleRepository(name, dir)
-      log(`Created ${dir} (${written.length} files). Next: put it in the workspace's plugins/ folder, list it in SHADE_DEV_PLUGINS, pnpm install, pnpm dev.`)
+      log(`Created ${dir} (${written.length} files). Next: put it in the workspace's plugins/ folder, list it in SHADE_DEV_MODULES, pnpm install, pnpm dev.`)
       return 0
     }
     fail(USAGE)

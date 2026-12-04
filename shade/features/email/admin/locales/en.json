@@ -129,7 +129,7 @@
         "team": "Team",
         "accounts": "Accounts",
         "alerts": "Alerts",
-        "plugins": "Modules"
+        "modules": "Modules"
       },
       "templates": {
         "team": {
@@ -224,7 +224,7 @@
         "from": "The first day",
         "to": "The last day",
         "sha256": "The file's SHA-256",
-        "plugin": "The module's name",
+        "module": "The module's name",
         "redirects": "Where its item pages redirect, if anywhere",
         "organisation": "The organisation's name",
         "membership": "The Membership it gives (owner, manager or member)"

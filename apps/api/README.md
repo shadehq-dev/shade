@@ -134,7 +134,7 @@ VALIDATION issue may carry the same (the kernel's side: `shade/kernel/README.md`
 - **`public`**: the user API (`/api/v1/user/*`: the forms intake, checkout, user accounts, payment webhooks, modules'
   user and public routes), the health checks, `/.well-known/security.txt`, `/api/v1/openapi.json`, and the content API
   with its search for read tokens only (`readTokenOnly`). It answers media as addresses and reads no session. A build
-  token, a program's token and the build's `/api/v1/content/plugin-sites` stay on `admin`, as the data API (writes) and
+  token, a program's token and the build's `/api/v1/content/module-sites` stay on `admin`, as the data API (writes) and
   MCP do. The site's Caddyfiles route `/api/v1/user/*` to it by path (decision 0016). The site's error endpoint
   (`/api/v1/user/errors`, decision 0018) is the one core route this role gained for its own sake.
   A proxy that strips the account prefix on its way here (Coolify's "strip prefixes", with or without an

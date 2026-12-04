@@ -12,7 +12,7 @@ useSeoMeta({ title: () => t('app.dashboard.title') })
 // catalogue that can't be read is said, and the dashboard still opens.
 if (can('packages.manage')) {
   try {
-    if (await $fetch<unknown>('/api/plugins/setup')) await navigateTo('/setup', { replace: true })
+    if (await $fetch<unknown>('/api/packages/setup')) await navigateTo('/setup', { replace: true })
   } catch (error) {
     toast.add({ title: t('packages.setup.catalogueFailed'), description: apiErrorMessage(error), color: 'error' })
   }

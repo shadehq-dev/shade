@@ -44,7 +44,7 @@ describe('the plugin names rule', () => {
     ],
     invalid: [
       { code: `const source = '${name}'`, errors: [{ messageId: 'named' }] },
-      { code: `const path = \`/api/plugins/${name}/x\``, errors: [{ messageId: 'named' }] },
+      { code: `const path = \`/api/packages/${name}/x\``, errors: [{ messageId: 'named' }] },
       { code: `const ${name}Table = 1`, errors: [{ messageId: 'named' }] },
       // As the module names itself: its collections, tables, actions and folder.
       { code: `const slug = '${word}-pages'`, errors: [{ messageId: 'named' }] },
@@ -54,7 +54,7 @@ describe('the plugin names rule', () => {
       // Its paths: its folder, its API and its admin pages.
       { code: `const dir = '../plugins/${keyword}'`, errors: [{ messageId: 'named' }] },
       { code: `const dir = '../plugins/${dutch}'`, errors: [{ messageId: 'named' }] },
-      { code: `const url = '/api/plugins/${keyword}/check'`, errors: [{ messageId: 'named' }] },
+      { code: `const url = '/api/packages/${keyword}/check'`, errors: [{ messageId: 'named' }] },
       // The workspace's own modules that are words too, when they are beside it.
       ...pathOnlyHere.map(each => ({ code: `const dir = '../plugins/${each}'`, errors: [{ messageId: 'named' }] }))
     ]

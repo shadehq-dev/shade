@@ -132,7 +132,7 @@ export interface ModuleRoute {
   method: HttpMethod
   /**
    * Path under the module's prefix, e.g. `/submissions/:id`. Prefix by auth mode:
-   * `session`/`token` → `/api/plugins/<name>` (admin role), `public`/`account` → `/api/v1/account/<name>` (public
+   * `session`/`token` → `/api/packages/<name>` (admin role), `public`/`account` → `/api/v1/account/<name>` (public
    * role).
    */
   path: string
@@ -334,7 +334,7 @@ export interface ShadeModule<N extends string = string> {
   }
 
   server?: {
-    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/account/<name>` (public/account). */
+    /** Mounted under `/api/packages/<name>` (session/token) or `/api/v1/account/<name>` (public/account). */
     routes: ModuleRoute[]
   }
 

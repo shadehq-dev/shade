@@ -14,7 +14,7 @@ const route = useRoute()
 const { t, locale } = useI18n()
 const toast = useToast()
 
-const path = computed(() => `/api/plugins/untrusted/${String(route.params.name)}/pages/${String(route.params.slug)}`)
+const path = computed(() => `/api/packages/untrusted/${String(route.params.name)}/pages/${String(route.params.slug)}`)
 const { data: page, error, refresh } = await useFetch<UntrustedModulePage>(path)
 const text = (value: { en: string, nl?: string } | null | undefined) => (value ? (locale.value === 'nl' ? value.nl : undefined) ?? value.en : '')
 useSeoMeta({ title: () => text(page.value?.title) })

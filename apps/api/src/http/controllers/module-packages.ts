@@ -6,7 +6,7 @@ import { body, FileBody, param } from '../input.ts'
 import { limitBody } from '../middleware/body-limit.ts'
 
 /*
- * Trusted modules' server packages (routes/api.ts: /api/plugins/packages; decision 0011). Installs, updates and
+ * Trusted modules' server packages (routes/api.ts: /api/packages/packages; decision 0011). Installs, updates and
  * removals take effect after a restart, which `restart` asks every API process for.
  */
 
@@ -51,11 +51,11 @@ export async function destroy(c: Ctx) {
 export const admin = (c: Ctx) => c.json(modulePackagesAdmin(c.var.ctx, c.var.runtime.installedPackages()))
 
 /**
- * A compiled admin file of a loaded package (`/api/plugins/packages/:name/:version/admin-dist/…`). The URL names the
+ * A compiled admin file of a loaded package (`/api/packages/packages/:name/:version/admin-dist/…`). The URL names the
  * version, so it may be cached until the version changes; revalidated anyway, a reinstall keeps its version.
  */
 export function file(c: Ctx) {
-  const prefix = `/api/plugins/packages/${param(c, 'name')}/${param(c, 'version')}/`
+  const prefix = `/api/packages/packages/${param(c, 'name')}/${param(c, 'version')}/`
   const path = c.req.path.slice(prefix.length)
   const { contents, type } = modulePackageFile(c.var.ctx, c.var.runtime.installedPackages(), param(c, 'name'), param(c, 'version'), path)
   return c.body(contents, 200, { 'content-type': type, 'cache-control': 'private, no-cache', 'x-content-type-options': 'nosniff' })

@@ -99,7 +99,7 @@ describe('the plugin switch as an event', () => {
       { email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' },
       { email: 'bob@example.org', name: 'Bob', role: 'admin', locale: 'en' }
     ])
-    await test.owner.insert(tables.emailTemplates).values({ template: 'alerts.package-switched-off', language: 'nl', subject: '{plugin} staat uit', body: '{who} zette {plugin} uit.\n{redirects}\nKlaar.' })
+    await test.owner.insert(tables.emailTemplates).values({ template: 'alerts.package-switched-off', language: 'nl', subject: '{module} staat uit', body: '{who} zette {module} uit.\n{redirects}\nKlaar.' })
     try {
       await setModuleEnabled(mailing, 'shop', { enabled: true })
       await turnOffModule(mailing, 'shop', {})

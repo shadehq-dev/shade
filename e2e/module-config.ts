@@ -33,7 +33,7 @@ export interface SiteE2eOptions {
 }
 
 const folderOf = (dir: URL | string) => (typeof dir === 'string' ? dir : fileURLToPath(dir))
-/** SHADE_E2E_PLUGINS for these folders, in order: their content is seeded in this order too (modules.ts). */
+/** SHADE_E2E_MODULES for these folders, in order: their content is seeded in this order too (modules.ts). */
 const moduleList = (folders: readonly (URL | string)[]) => folders.map(folderOf).join(',')
 
 /**
@@ -62,7 +62,7 @@ export function moduleE2eConfig(moduleDir: URL | string, options: SiteE2eOptions
         dependencies: ['setup']
       }
     ],
-    webServer: { ...server as object, command: `node "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, E2E_SERVER: '0', E2E_WORKERS: '1', SHADE_E2E_PLUGINS: moduleList([...(options.plugins ?? []), dir]) } }
+    webServer: { ...server as object, command: `node "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, E2E_SERVER: '0', E2E_WORKERS: '1', SHADE_E2E_MODULES: moduleList([...(options.plugins ?? []), dir]) } }
   }
 }
 
@@ -70,7 +70,7 @@ export function moduleE2eConfig(moduleDir: URL | string, options: SiteE2eOptions
  * SHADE's own site (`shade-site`, decision 0016): its browser tests in `e2e/`, against the test instance with the generic
  * content, the site built from that folder. Its pages are a module's (decision 0012): `plugins` names the folders to
  * install as packages, switched on, with their `e2e/site-seed.ts` content (the website module's, next to the site in
- * the SHADE workspace), as SHADE_E2E_PLUGINS does. The workspace's `pnpm test:site` runs them.
+ * the SHADE workspace), as SHADE_E2E_MODULES does. The workspace's `pnpm test:site` runs them.
  */
 export function siteE2eConfig(siteDir: URL | string, options: SiteE2eOptions = {}): PlaywrightTestConfig {
   const dir = folderOf(siteDir)
@@ -80,7 +80,7 @@ export function siteE2eConfig(siteDir: URL | string, options: SiteE2eOptions = {
     outputDir: join(dir, 'e2e', 'test-results'),
     reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: join(dir, 'e2e', 'report') }]] : 'list',
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir, SHADE_E2E_PLUGINS: moduleList(options.plugins ?? []), ...(options.host ? { SITE_HOST: options.host } : {}) } }
+    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir, SHADE_E2E_MODULES: moduleList(options.plugins ?? []), ...(options.host ? { SITE_HOST: options.host } : {}) } }
   }
 }
 
@@ -95,6 +95,6 @@ export function moduleSiteE2eConfig(moduleDir: URL | string, options: SiteE2eOpt
     testDir: join(dir, 'e2e', 'site'),
     outputDir: join(dir, 'e2e', 'test-results'),
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: moduleList([...(options.plugins ?? []), dir]), E2E_STAND_INS: JSON.stringify(options.standIns ?? {}) } }
+    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_MODULES: moduleList([...(options.plugins ?? []), dir]), E2E_STAND_INS: JSON.stringify(options.standIns ?? {}) } }
   }
 }

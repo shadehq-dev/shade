@@ -27,7 +27,7 @@ describe('shade-module', () => {
     expect(await run(['build', probe, '--out', join(scratch, 'dist')], {}, log, log)).toBe(0)
     const file = join(scratch, 'dist', 'dev-probe-0.0.1.shade-plugin.json')
     // The key from the environment, as CI keeps it.
-    expect(await run(['sign', file, '--name', 'rg-digital'], { SHADE_PLUGIN_SIGNING_KEY: readFileSync(keyFile, 'utf8') }, log, log)).toBe(0)
+    expect(await run(['sign', file, '--name', 'rg-digital'], { SHADE_MODULE_SIGNING_KEY: readFileSync(keyFile, 'utf8') }, log, log)).toBe(0)
 
     const signed = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
     expect(signatureOf(signed, [{ name: 'rg-digital', publicKey }])).toEqual({ status: 'trusted', key: 'rg-digital' })

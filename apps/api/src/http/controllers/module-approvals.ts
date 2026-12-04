@@ -15,9 +15,9 @@ import { body, FileBody, param } from '../input.ts'
 import { forwardAuthHeaders } from '../middleware/auth.ts'
 
 /*
- * The approval flow (routes/api.ts: /api/plugins/approvals; decision 0011 point 6). Mounted only while the operator
- * switched it on (`SHADE_PLUGIN_APPROVAL`, `config.moduleApprovals`): otherwise every path answers 404. The services
- * check the setting again. `approvals` is a reserved module name, so this never meets `/api/plugins/<name>/*`.
+ * The approval flow (routes/api.ts: /api/packages/approvals; decision 0011 point 6). Mounted only while the operator
+ * switched it on (`SHADE_PACKAGE_APPROVAL`, `config.moduleApprovals`): otherwise every path answers 404. The services
+ * check the setting again. `approvals` is a reserved module name, so this never meets `/api/packages/<name>/*`.
  */
 
 const setting = (c: Ctx) => ({ approvalsOn: c.var.runtime.config.moduleApprovals })

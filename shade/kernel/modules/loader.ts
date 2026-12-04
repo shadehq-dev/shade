@@ -360,7 +360,7 @@ const RESERVED_WORDS: readonly string[] = [
   'session', 'sign-in', 'sign-up', 'sign-out', 'password-reset', 'delete', 'confirm', 'consent-receipt',
   // Organisations (decision 0009): core's tables and the account API's `/organisations` routes.
   'organisation', 'organisations',
-  // The areas for managing modules under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0011; `trust` and
+  // The areas for managing modules under `/api/packages` (cleanup step 7b; `capabilities`, decision 0011; `trust` and
   // `approvals`, decision 0011; `processes`, decision 0013 point 12; `health`, decision 0013 point 19).
   // `untrusted`, the untrusted modules' own area (decisions 0003 point 18 and 0011); `oauth`, modules' OAuth2
   // connections (decision 0002 point 9.9); `setup`, the first-run module step (decision 0011 point 10).
@@ -715,7 +715,7 @@ export function webhookProblems(key: string, webhook: Readonly<Record<string, un
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every feature part registered (the
  *    collections' actions too), the module's own actor gets exactly its `uses` (`setModuleGrants`, decision 0011),
  *    and an action SHADE doesn't know refuses the whole load.
- * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/account/<name>/*`).
+ * 5. Routes: build the route table (the API dispatches `/api/packages/<name>/*` and `/api/v1/account/<name>/*`).
  * 6. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
  * 7. Every feature part registers itself (data sources, collection tables, publish checks, MCP tools,
  *    retention, personal data, consent, the events a module hears in `on`; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once

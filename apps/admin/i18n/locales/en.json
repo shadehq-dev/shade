@@ -150,7 +150,7 @@
       "aiChanges": "AI changes",
       "collections": "Collections",
       "content": "Content",
-      "plugins": "Modules",
+      "modules": "Modules",
       "programs": "Programs",
       "email": "Email",
       "webhooks": "Webhooks",
@@ -184,7 +184,7 @@
         "business": "Your business",
         "team": "Team and access",
         "connections": "Connections",
-        "plugins": "Modules",
+        "modules": "Modules",
         "records": "Records and safety"
       },
       "trash": "Trash",

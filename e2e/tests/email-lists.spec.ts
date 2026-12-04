@@ -10,7 +10,7 @@ import { expect, test } from '../test.ts'
 test('shows a plugin\'s list with its counts, and who is on it by status', async ({ page }) => {
   await setUpEmail(page.request)
   // Installed switched off (e2e/server.ts), so no other screen has it.
-  expect((await page.request.put('/api/plugins/catalog/newsletter-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/newsletter-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
   try {
     const address = `lists-${Date.now()}@voorbeeld.test`
     expect((await page.request.post('/api/v1/account/newsletter-probe/subscribe', { data: { address } })).ok()).toBe(true)
@@ -42,6 +42,6 @@ test('shows a plugin\'s list with its counts, and who is on it by status', async
     await expect(page.getByTestId('email-lists-table')).toContainText('waiting')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   } finally {
-    expect((await page.request.put('/api/plugins/catalog/newsletter-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
+    expect((await page.request.put('/api/packages/catalog/newsletter-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
   }
 })

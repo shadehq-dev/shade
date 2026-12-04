@@ -40,8 +40,8 @@ export function inboxSourcesOf(core: readonly AdminInboxSource[], plugins: reado
         label: source.label,
         icon: source.icon,
         requires: source.requires,
-        count: `/api/plugins/${source.plugin}${source.count}`,
-        items: `/api/plugins/${source.plugin}${source.items}`,
+        count: `/api/packages/${source.plugin}${source.count}`,
+        items: `/api/packages/${source.plugin}${source.items}`,
         to: source.to
       }))
   ]

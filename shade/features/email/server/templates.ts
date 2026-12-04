@@ -57,14 +57,14 @@ interface Resolved {
 
 const coreResolved = (id: EmailTemplateId): Resolved => ({ id, group: EMAIL_TEMPLATES[id].group, placeholders: EMAIL_TEMPLATES[id].placeholders, catalogue: coreCatalogue(), owner: CORE, prefix: `emails.${id}` })
 
-/** A module's declared email, as one definition in the Messages screen's `plugins` group, named in each language of its files. */
+/** A module's declared email, as one definition in the Messages screen's `modules` group, named in each language of its files. */
 function moduleResolved(plugin: string, key: string, template: ModuleEmailTemplate): Resolved {
   const catalogue = moduleCatalogue(plugin)
   const prefix = `emails.${key}`
   const named = (field: 'title' | 'description') => textsIn(catalogue, `${prefix}.${field}`, Object.keys(catalogue), 'en', plugin)
   return {
     id: `${plugin}.${key}`,
-    group: 'plugins',
+    group: 'modules',
     placeholders: template.placeholders,
     catalogue,
     owner: plugin,

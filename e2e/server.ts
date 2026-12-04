@@ -82,7 +82,7 @@ async function seed(databaseUrl: string, plugins: readonly E2eModule[]): Promise
     // And one that builds on a module that is not installed (decision 0012): the API leaves it out at start too.
     const needs = JSON.parse(readFileSync(`${root}e2e/fixtures/needs-probe-0.1.0.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.modulePackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
-    // A module repository's browser tests: its own package (SHADE_E2E_PLUGINS, modules.ts). Core's own run instead
+    // A module repository's browser tests: its own package (SHADE_E2E_MODULES, modules.ts). Core's own run instead
     // installs its entry-probe fixture, switched on: collections with a tree, a slug, a singleton and item pages for
     // the content screens; its account-probe fixture,
     // switched on: routes for accounts (decision 0009); slot-probe,
@@ -146,11 +146,11 @@ async function main(): Promise<void> {
       // Core's migrations are in the template the database was copied from; this applies the modules' own on start.
       MIGRATE_ON_START: 'true',
       // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
-      SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, trustedKey].filter(Boolean).join(','),
+      SHADE_TRUSTED_MODULE_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, trustedKey].filter(Boolean).join(','),
       // The approval flow is on (decision 0011 point 6): modules-approvals.spec.ts approves a package nobody signed.
-      SHADE_PLUGIN_APPROVAL: 'true',
+      SHADE_PACKAGE_APPROVAL: 'true',
       // Packages unpack here, outside the source tree.
-      PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`,
+      MODULE_PACKAGES_DIR: `${root}e2e/.data/module-packages${index ? `-${index}` : ''}`,
       SHADE_PROGRAMS_URL: host.url,
       SHADE_PROGRAMS_TOKEN: hostToken,
       // Two usage limits (decision 0004 point 15), far above what the run uses: usage.spec.ts shows them on the Usage card.

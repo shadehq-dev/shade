@@ -470,7 +470,7 @@ What [API tokens](https://docs.shadehq.dev/guide/people-and-security/api-tokens)
   - `/api/mcp` → `withToken('mcp')` and the rate limit (`routes/mcp.ts`); `controllers/ai.ts` (`mcp`) also refuses any
     actor that is not `ai`, then hands over to `handleMcpHttpRequest` in `shade/features/ai/server/mcp/http.ts`
     (stateless Streamable HTTP).
-  - `/api/plugins/<plugin>/*` routes with `auth: 'token'` → `contextFromToken(c, 'content')`
+  - `/api/packages/<plugin>/*` routes with `auth: 'token'` → `contextFromToken(c, 'content')`
     (`apps/api/src/http/controllers/modules.ts`). See [Writing a module](https://docs.shadehq.dev/developers/plugins).
 - **Token presets** (decision 0010 point 5): a member acting through an API token carries one field on the actor,
   `token: { kind, actions }` (`kind`: `read`, `build`, `data`, `automation`, `mcp`; `actions`: the actions chosen for it, a
@@ -703,7 +703,7 @@ Facts the guide used to give, kept here for developers.
   token is required". Read/build tokens do not work on `/api/mcp` or `/api/v1/data/*`; MCP tokens not on
   `/api/v1/content/*`. Service tokens work on `/api/v1/content/*` and `/api/v1/data/*`, never `/api/mcp`.
 - Automation tokens work only on the admin API (`/api` and the modules' session routes under
-  `/api/plugins/<plugin>/*`), never on `/api/v1/*` or `/api/mcp`. A request with an `Authorization` header is a
+  `/api/packages/<plugin>/*`), never on `/api/v1/*` or `/api/mcp`. A request with an `Authorization` header is a
   token's: its cookie is never read, a request with both a token and a session cookie is refused (401), and
   session-only routes refuse any `Authorization` header (401 "This route takes a signed-in session, never a token").
   The same-origin check runs first. What it does is recorded `via: 'api'` under its owner. The workspace's `pnpm
@@ -711,7 +711,7 @@ Facts the guide used to give, kept here for developers.
 - Read tokens: the content API's services still check `content.read`, `media.read` and `collections.<slug>.read`
   (public collections), so an owner without read access gets FORBIDDEN; a read token gets only the `….read` actions of
   its owner's role (its `token` preset, checked in `can`), so an admin's read token is not an admin on module
-  routes with `auth: 'token'`. The website module's `POST /api/plugins/website/builds/report` takes a build token only;
+  routes with `auth: 'token'`. The website module's `POST /api/packages/website/builds/report` takes a build token only;
   a read token or a signed-in team member gets 403. Requests with a read token are `via: 'api'`, with an MCP token `via:
   'mcp'`. The site reads `SHADE_API_URL` and `SHADE_API_TOKEN` (declared as a server secret in `site/astro.config.mjs`)
   and sends the token as `Authorization: Bearer …` to `/api/v1/content/*`; the server-rendered `/preview` uses the same

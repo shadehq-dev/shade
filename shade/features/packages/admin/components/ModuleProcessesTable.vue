@@ -6,7 +6,7 @@ import type { ProcessStatusView } from '../../shared/processes'
  * A module's processes on every worker (decision 0013 point 12; module platform design §5 item 5), inside its card:
  * process, mode, worker, state, restarts and the last error with its time, and a Restart button for admins
  * (`packages.manage`), which restarts the process on every worker that has it (a failed one starts again with its
- * restarts at 0). Its rows come from the Modules page (`GET /api/plugins/processes`, refreshed every 10 seconds while
+ * restarts at 0). Its rows come from the Modules page (`GET /api/packages/processes`, refreshed every 10 seconds while
  * the page is open); a worker that is gone shows only while no current worker has the process, marked as not seen.
  */
 const props = defineProps<{ plugin: string, rows: ProcessStatusView[] }>()
@@ -52,7 +52,7 @@ function noteOf(row: ProcessStatusView): string | null {
 async function restart(row: ProcessStatusView) {
   busy.value = row.process
   try {
-    await $fetch(`/api/plugins/processes/${encodeURIComponent(row.plugin)}/${encodeURIComponent(row.process)}/restart`, { method: 'POST' })
+    await $fetch(`/api/packages/processes/${encodeURIComponent(row.plugin)}/${encodeURIComponent(row.process)}/restart`, { method: 'POST' })
     toast.add({ title: t('packages.processes.restarted', { process: row.process }), color: 'success' })
     emit('restarted')
   } catch (error) {

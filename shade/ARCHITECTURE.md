@@ -341,3 +341,14 @@ On 4 December 2026 the stored names followed the code names from plugin to modul
 `packages.module.settings-changed`, the role, holder and refusal kind `package`, the class `never-package`, the
 prefix `package:<name>` (actors, owners, queues, locks, error sources), the alerts `packages`, `package-health` and `package-refusals`,
 the core module `packages` (was `plugins`), and the tables and columns `module_*`, `modules` and `module` (migration 0044).
+
+On 4 December 2026 the runtime names followed: the installed modules' API is `/api/packages/<name>/*` (was
+`/api/plugins/<name>/*`, with the managing areas `untrusted`, `packages`, `catalog`, `setup`, `approvals`, `trust`,
+`processes`, `health`, `outbound`, `oauth` and `capabilities` beside it), `/api/errors/plugin-parts` is
+`/api/errors/module-parts`, `/api/v1/content/plugin-sites` is `/api/v1/content/module-sites`, the site data's key
+`plugins` is `modules`, the settings group and the Messages group `plugins` are `modules`, the email placeholder
+`plugin` of `alerts.package-switched-off` is `module`, the metric `shade_plugin_healthy` is `shade_module_healthy`
+(label `module`), and the variables are `SHADE_TRUSTED_MODULE_KEYS`, `SHADE_PACKAGE_APPROVAL`,
+`SHADE_MODULE_CATALOGUE`, `SHADE_MODULE_SIGNING_KEY`, `SHADE_DEV_MODULES`, `SHADE_E2E_MODULES` and
+`MODULE_PACKAGES_DIR` (its default folder is `.data/module-packages`). The admin's own screens (`/plugins/<name>/…`)
+keep their paths.

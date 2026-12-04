@@ -14,7 +14,7 @@ import { notFound, serviceUnavailable } from './errors.ts'
  * background work stops the same way, so every gate that asks `isModuleOn` covers both.
  *
  * Browser-safe (no imports of other parts): the server sets it from the `module_switches` table
- * (`kernel/modules/module-switches.ts`), the admin from `/api/plugins/catalog/switches`. Until it is set, nothing is
+ * (`kernel/modules/module-switches.ts`), the admin from `/api/packages/catalog/switches`. Until it is set, nothing is
  * off (tests, scripts).
  */
 

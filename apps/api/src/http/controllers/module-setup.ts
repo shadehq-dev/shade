@@ -3,9 +3,9 @@ import type { Ctx } from '../env.ts'
 import { param, rawBody } from '../input.ts'
 
 /*
- * The first-run module step (routes/api.ts: /api/plugins/setup; decision 0011 point 10), from the module catalogue the
- * operator put in the image (`SHADE_PLUGIN_CATALOGUE`). The packages install through the routes a manual upload uses.
- * `setup` is a reserved module name, so this never meets `/api/plugins/<name>/*`.
+ * The first-run module step (routes/api.ts: /api/packages/setup; decision 0011 point 10), from the module catalogue the
+ * operator put in the image (`SHADE_MODULE_CATALOGUE`). The packages install through the routes a manual upload uses.
+ * `setup` is a reserved module name, so this never meets `/api/packages/<name>/*`.
  */
 
 const config = (c: Ctx) => ({ catalogue: c.var.runtime.config.moduleCatalogue, approvalsOn: c.var.runtime.config.moduleApprovals })

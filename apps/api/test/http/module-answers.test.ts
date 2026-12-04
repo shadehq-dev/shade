@@ -84,7 +84,7 @@ describe('plugin routes\' cache headers (plugin platform, decision 0013 point 18
     expect(plain.headers.get('cache-control')).toBe('no-store')
     for (const name of OTHER_CACHE_HEADERS) expect(plain.headers.get(name), name).toBeNull()
     // A session route answers 401 without a session, an account route without accounts: no-store both.
-    const editors = await api.request('/api/plugins/probe/editors')
+    const editors = await api.request('/api/packages/probe/editors')
     expect(editors.status).toBe(401)
     expect(editors.headers.get('cache-control')).toBe('no-store')
     const mine = await api.request('/api/v1/account/probe/mine')

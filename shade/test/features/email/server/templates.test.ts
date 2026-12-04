@@ -53,7 +53,7 @@ describe('the catalog', () => {
       'alerts.backup-downloaded': ['who'],
       'alerts.instance-exported': ['who'],
       'alerts.audit-exported': ['who'],
-      'alerts.package-switched-off': ['who', 'plugin']
+      'alerts.package-switched-off': ['who', 'module']
     })
   })
 

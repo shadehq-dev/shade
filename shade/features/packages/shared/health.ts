@@ -1,6 +1,6 @@
 /*
  * Each module's health as the Modules page shows it (decision 0013 point 19; module platform design §5 item 4): what
- * SHADE measured beside the module's own check, from `GET /api/plugins/health`. Browser-safe.
+ * SHADE measured beside the module's own check, from `GET /api/packages/health`. Browser-safe.
  */
 
 /** Why SHADE counts a module as unhealthy; the admin shows each in its own words. */

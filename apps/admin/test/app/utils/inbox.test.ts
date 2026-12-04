@@ -5,7 +5,7 @@ import type { InboxSource, InboxSourceView } from '../../../app/utils/build-admi
 
 const view = (source: InboxSource): InboxSourceView => ({ ...source, name: source.label, waiting: 1 })
 const ai: InboxSource = { key: 'core:ai-changes', plugin: null, label: 'AI changes', icon: 'i-lucide-sparkles', count: '/api/ai-changes/count', items: '/api/ai-changes/inbox', to: '/ai-changes' }
-const greeter: InboxSource = { key: 'greeter:submissions', plugin: 'greeter', label: 'Form submissions', icon: 'i-lucide-inbox', count: '/api/plugins/greeter/unread-count', items: '/api/plugins/greeter/inbox', to: '/plugins/greeter/submissions' }
+const greeter: InboxSource = { key: 'greeter:submissions', plugin: 'greeter', label: 'Form submissions', icon: 'i-lucide-inbox', count: '/api/packages/greeter/unread-count', items: '/api/packages/greeter/inbox', to: '/plugins/greeter/submissions' }
 const item = (id: string, at: string): ModuleInboxItem => ({ id, title: id, at, to: '/x' })
 
 describe('the Inbox’s sources', () => {
@@ -19,7 +19,7 @@ describe('the Inbox’s sources', () => {
     const sources = inboxSourcesOf(core, plugins, ['greeter'])
     expect(sources.map(source => source.key)).toEqual(['core:ai-changes', 'greeter:submissions'])
     expect(sources[0]).toMatchObject({ plugin: null, count: '/api/ai-changes/count', feature: 'ai' })
-    expect(sources[1]).toMatchObject({ plugin: 'greeter', count: '/api/plugins/greeter/unread-count', items: '/api/plugins/greeter/inbox', to: '/plugins/greeter/submissions' })
+    expect(sources[1]).toMatchObject({ plugin: 'greeter', count: '/api/packages/greeter/unread-count', items: '/api/packages/greeter/inbox', to: '/plugins/greeter/submissions' })
   })
 
   it('drop a plugin’s source once it is switched off, and every plugin’s until the switch is read', () => {

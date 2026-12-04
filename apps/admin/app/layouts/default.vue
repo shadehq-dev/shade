@@ -91,8 +91,8 @@ const configurable = ref<InstalledModuleInfo[]>([])
 async function loadModulePlaces() {
   if (!can('packages.manage')) return
   const [pages, catalog] = await Promise.all([
-    $fetch<UntrustedModulePageLink[]>('/api/plugins/untrusted/pages').catch(() => []),
-    $fetch<InstalledModuleInfo[]>('/api/plugins/catalog').catch(() => [])
+    $fetch<UntrustedModulePageLink[]>('/api/packages/untrusted/pages').catch(() => []),
+    $fetch<InstalledModuleInfo[]>('/api/packages/catalog').catch(() => [])
   ])
   modulePages.value = pages
   configurable.value = catalog

@@ -75,7 +75,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     words: siteWords(code, languages.default),
     // The site name in this language (known issue 3.7).
     settings: { ...rest, siteName: settingsIn(settings, code).siteName, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
-    plugins: modulesOn(),
+    modules: modulesOn(),
     consent: consent.categories,
     consentConfiguration: consent.configuration,
     contentSources: moduleContentSources('site'),

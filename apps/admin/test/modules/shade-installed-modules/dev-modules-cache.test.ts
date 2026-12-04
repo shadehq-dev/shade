@@ -59,7 +59,7 @@ describe('the development plugins cache', () => {
     expect(readDevModulesCache(cacheFile, 'plugins/probe')).toBeNull()
   })
 
-  it('is given up when SHADE_DEV_PLUGINS names other folders', () => {
+  it('is given up when SHADE_DEV_MODULES names other folders', () => {
     const { cacheFile } = cacheProbe()
     expect(readDevModulesCache(cacheFile, 'plugins/probe,plugins/other')).toBeNull()
   })

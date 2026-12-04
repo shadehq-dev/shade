@@ -150,7 +150,7 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
       // The line is the admin's text (English and Dutch, decision 0017); the email's language may be any.
       const redirected = REDIRECTED[fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en']
       const redirects = done.redirectItemsTo && done.redirected ? redirected(done.redirected, done.redirectItemsTo) : ''
-      const mail = await composeEmail(ctx, 'alerts.package-switched-off', language, { who: ctx.actor?.name ?? 'SHADE', plugin: name, redirects })
+      const mail = await composeEmail(ctx, 'alerts.package-switched-off', language, { who: ctx.actor?.name ?? 'SHADE', module: name, redirects })
       await sendEmail(systemContext(ctx, 'packages', ctx.via), { to, ...mail }, { source: 'packages' })
     }
   } catch (error) {

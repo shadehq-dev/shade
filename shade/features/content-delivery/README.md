@@ -54,7 +54,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `shade/test/features/content-delivery/server/public.test.ts` (German from a `de.json` fixture). The
     preview links and the page read models are the website module's (`server/preview.ts`, `server/read.ts`).
   - `server/read-api.ts`: modules' read models (the manifest part `read`, decision 0012 point 32). A module named like
-    one of core's read segments (`CORE_READ_SEGMENTS`: `site`, `media`, `data`, `collections`, `plugin-sites`,
+    one of core's read segments (`CORE_READ_SEGMENTS`: `site`, `media`, `data`, `collections`, `module-sites`,
     `openapi.json`) serves none, and core's site keys are never a module's. A read model runs as the module's reader
     (`moduleReader`) in a read-only transaction, its `ctx.db`: core runs `select 1` right after
     `SET TRANSACTION READ ONLY`, before the read model's first statement, so that one can't turn writes back on. Its own
@@ -70,10 +70,10 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `apps/api/src/http/context.ts` puts it on the request context.
 - **API routes:**
   - The builds, Rebuild now, page and theme previews are the website module's routes
-    (`/api/plugins/website/builds`, `/pages/:id/preview`, `/theme/preview`; Website module).
+    (`/api/packages/website/builds`, `/pages/:id/preview`, `/theme/preview`; Website module).
   - `GET /api/v1/content/website/preview?token=…` (read or build token): the website module's read model, served by
     `controllers/content.ts` under the module's prefix.
-  - The builder's report: the website module's `POST /api/plugins/website/builds/report` (build token).
+  - The builder's report: the website module's `POST /api/packages/website/builds/report` (build token).
 - **Site:** `site/src/pages/preview.astro` (a saved draft), `site/src/pages/preview/canvas.astro` and
   `site/src/scripts/canvas.ts` (starts `connectCanvas` from shade-frontend's `packages/client/src/canvas.ts`), `site/src/lib/shade.ts` (sdk client with `SHADE_API_TOKEN`).
 - **Runner:** `site/runner/runner.mjs` (`createBuildQueue`, `tokenMatches`, `astroCli`; env `SITE_DIR`,

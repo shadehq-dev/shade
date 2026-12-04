@@ -17,16 +17,16 @@ import { db } from './data.ts'
 
 /*
  * The module catalogue and the first-run step (decision 0011 point 10). The operator puts a folder in the image
- * (`SHADE_PLUGIN_CATALOGUE`): module packages, one `<name>.json` each, and `purposes.json`. A new instance asks what
+ * (`SHADE_MODULE_CATALOGUE`): module packages, one `<name>.json` each, and `purposes.json`. A new instance asks what
  * the site is for from it; the admin's choice installs each package through the path a manual upload takes, with its
  * own check, consent and trust. Core reads only files: no outside call, and no module named here.
  */
 
 /** What the API passes from its configuration. */
 export interface CatalogueConfig {
-  /** `SHADE_PLUGIN_CATALOGUE`: the folder, or null when it isn't set. */
+  /** `SHADE_MODULE_CATALOGUE`: the folder, or null when it isn't set. */
   catalogue: string | null
-  /** `SHADE_PLUGIN_APPROVAL`. */
+  /** `SHADE_PACKAGE_APPROVAL`. */
   approvalsOn: boolean
 }
 
@@ -94,7 +94,7 @@ async function setupOpen(ctx: ServiceContext): Promise<boolean> {
 }
 
 /**
- * What the first-run step shows (`GET /api/plugins/catalogue`): the catalogue while the step is to come, else null.
+ * What the first-run step shows (`GET /api/packages/catalogue`): the catalogue while the step is to come, else null.
  * Permission: `packages.manage`.
  */
 export async function moduleSetupCatalogue(ctx: ServiceContext, config: CatalogueConfig): Promise<ModuleCatalogue | null> {

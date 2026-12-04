@@ -36,7 +36,7 @@ let
       example = instance { };
       other = instance { ports = { admin = 4100; public = 4101; worker = 4102; }; redis.port = 6380; };
     } == [ ];
-    "a public key list is not a secret" = refusals { example = instance { settings.SHADE_TRUSTED_PLUGIN_KEYS = "ops=abc"; }; } == [ ];
+    "a public key list is not a secret" = refusals { example = instance { settings.SHADE_TRUSTED_MODULE_KEYS = "ops=abc"; }; } == [ ];
     "refuses APP_SECRET in settings" = refusedFor "a secret" { example = instance { settings.APP_SECRET = "x"; }; };
     "refuses a bucket's secret key in settings" = refusedFor "a secret" { example = instance { settings.SHADE_BACKUP_S3_SECRET_ACCESS_KEY = "x"; }; };
     "refuses the backup key in settings" = refusedFor "a secret" { example = instance { settings.SHADE_BACKUP_KEY = "x"; }; };

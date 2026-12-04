@@ -135,8 +135,8 @@ async function main(): Promise<void> {
     STORAGE_LOCAL_ROOT: uploads,
     MIGRATE_ON_START: 'true',
     // The packages' signatures (the dev-probe fixture's, and the ones packed for this run), and where they unpack.
-    SHADE_TRUSTED_PLUGIN_KEYS: [PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
-    PLUGIN_PACKAGES_DIR: `${root}e2e/.data/site-plugin-packages`,
+    SHADE_TRUSTED_MODULE_KEYS: [PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
+    MODULE_PACKAGES_DIR: `${root}e2e/.data/site-module-packages`,
     // The modules' providers the stand-ins answer (`standIns` of module-config.ts; operator-only, decision 0013 point 3).
     SHADE_PROVIDER_URLS: standInUrls(process.env.E2E_STAND_INS ?? '{}', { mollie: `http://localhost:${molliePort}/v2` })
   }
