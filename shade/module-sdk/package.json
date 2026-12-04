@@ -10,7 +10,7 @@
     "url": "git+https://github.com/shadehq-dev/shade.git",
     "directory": "shade/module-sdk"
   },
-  "version": "0.1.0-next.0",
+  "version": "0.1.0-next.1",
   "private": true,
   "type": "module",
   "description": "What a SHADE module may use of core (decision 0012). The only package a module imports from SHADE.",

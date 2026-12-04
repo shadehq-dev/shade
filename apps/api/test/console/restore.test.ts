@@ -80,7 +80,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     const bucket = await backedUp()
     const run = deps(bucket, other)
     expect(await runRestore(['list'], run.real)).toBe(0)
-    expect(run.out[0]).toMatch(/^backup-20261111T030000Z {2}2026-11-11T03:00:00.000Z {2}SHADE 0\.1\.0(?:-next\.0)? {2}schedule .*database\+media$/)
+    expect(run.out[0]).toMatch(/^backup-20261111T030000Z {2}2026-11-11T03:00:00.000Z {2}SHADE 0\.1\.0(?:-next\.\d+)? {2}schedule .*database\+media$/)
     expect(await runRestore(['check', bucket.manifest.id], run.real)).toBe(0)
     expect(run.out.at(-1)).toBe('backup-20261111T030000Z checks out: 2 parts, every hash, size and encrypted frame matched.')
 

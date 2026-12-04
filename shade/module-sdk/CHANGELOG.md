@@ -52,6 +52,11 @@ components. An experimental name may change in a minor version. Written from `co
 - manifest: `alerts`, `consent`, `contractAfter`, `dataMigrations`, `emits`, `export`, `keptVersions`, `links`, `oauth`, `on`, `previewSets`, `processes`, `provides`, `requires`, `sandbox`, `searchText`, `shares`, `taxSales`
 - admin host components: `BarChart`, `ConnectionCard`, `CopyField`, `ModuleEntrySlots`, `RankList`, `SettingRow`, `StatCard`, `StatRow`
 
+## 0.1.0-next.1 (2026-12-04)
+
+- The second pre-release, published to npm under the `next` tag. Nothing in the contract changed since 0.1.0-next.0.
+- The deployment template's router gets its Caddyfile through a variable, so the file stays read-only on current Docker Compose. The module rename left no stragglers in core: its tables, the `modules` option of the site end-to-end config, the upgrade and status output and the default key file (`modules.private.pem`) say module.
+
 ## 0.1.0-next.0 (2026-12-04)
 
 - The first pre-release, published to npm under the `next` tag. It offers the contract of 0.1.0 as it stands: the names above are listed under 0.1.0, which is not released yet, and may still change before it.
