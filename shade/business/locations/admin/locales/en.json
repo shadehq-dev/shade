@@ -1,7 +1,7 @@
 {
   "locations": {
     "title": "Locations",
-    "info": "The places of your business, each with its address. The main location is your business's own address: plugins use it, for example as the seller on a shop's invoices.",
+    "info": "The places of your business, each with its address. The main location is your business's own address: modules use it, for example as the seller on a shop's invoices.",
     "add": "Add location",
     "addTitle": "Add a location",
     "editTitle": "Change the location",
@@ -14,7 +14,7 @@
     "emptyHint": "Add your business's address: it becomes the main location.",
     "main": "Main location",
     "makeMain": "Make this the main location",
-    "makeMainHelp": "Plugins use the main location as your business's own address.",
+    "makeMainHelp": "Modules use the main location as your business's own address.",
     "remove": "Remove",
     "removeTitle": "Remove {name}?",
     "removeDescription": "What was issued with its address, such as an invoice, keeps the address as it was.",

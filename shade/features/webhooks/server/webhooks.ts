@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { afterCommit, asPlugin, inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
+import { afterCommit, asModule, inTransaction, type ServiceContext, withDb } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { claimDelivery, deliveryPage, giveUpDelivery, settleDelivery, settleTry, shownStatus } from '../../../kernel/deliveries.ts'
 import { assertUnchangedSince, conflict, notFound, parseInput, refusedAction, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
-import { installedPlugins } from '../../../kernel/plugins/loader.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { requireCapability } from '../../../kernel/modules/capabilities/index.ts'
+import { installedModules } from '../../../kernel/modules/loader.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { currentRequestId } from '../../../kernel/log-context.ts'
 import { postWebhook, type WebhookOptions } from '../../../kernel/post-webhook.ts'
@@ -26,19 +26,19 @@ import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * Outgoing signed webhooks (decision 0013 point 16): plugins send events, admins choose where
+ * Outgoing signed webhooks (decision 0013 point 16): modules send events, admins choose where
  * they go on the Webhooks screen, and SHADE signs, sends, retries and logs each one.
  *
- * - A plugin declares the events it sends in its manifest part `emits`, each with an external view (decision 0014), and
+ * - A module declares the events it sends in its manifest part `emits`, each with an external view (decision 0014), and
  *   sends one with `emit(ctx, 'order.paid', subject, data)`, in the transaction of the change it is about: one delivery
- *   per address that takes `<plugin>.order.paid`, and a job of the `webhooks.deliver` queue for each, so a delivery
+ *   per address that takes `<module>.order.paid`, and a job of the `webhooks.deliver` queue for each, so a delivery
  *   exists exactly when the change commits. It needs the `webhooks` capability.
- * - Admins (`plugins.manage`: where the plugins' data goes is the admins' to decide, as connecting a form is) add an
+ * - Admins (`plugins.manage`: where the modules' data goes is the admins' to decide, as connecting a form is) add an
  *   address (https, public), pick its events, and see its signing secret once. Audited.
  * - Each message is `{ type, timestamp, data }`, signed with the Standard Webhooks spec (`signing.ts`) and sent
  *   through `postWebhook` (https only, public addresses only, no redirects, 10 seconds). A try that fails waits
  *   (`queued`) and is tried again after 1, 2, 4, 8 and 16 minutes; after the sixth it is `failed`, its error in the
- *   error log and the plugin's health, and the log offers Send again.
+ *   error log and the module's health, and the log offers Send again.
  * - The delivery log keeps what was sent, for `WEBHOOK_LOG_DAYS` by default (retention `webhook-deliveries`), and
  *   privacy finds and erases what carries a person's address (`kept-data.ts`).
  */
@@ -55,18 +55,18 @@ export function setWebhookSeams(given: WebhookOptions): void {
   seams = given
 }
 
-/** The events each plugin that is on declares, as `<plugin>.<event>` with what it means. */
+/** The events each module that is on declares, as `<module>.<event>` with what it means. */
 /** The request that caused the delivery (the job runs under its id), for the receiver's own logs (decision 0018 point 11.1). */
 function requestIdHeader(): Record<string, string> {
   const id = currentRequestId()
   return id ? { 'X-Request-Id': id } : {}
 }
 
-/** Whether a plugin may send its events to webhooks: it is on and declares the `webhooks` capability. */
-const pluginSends = (plugin: string) => isPluginOn(plugin) && !!installedPlugins().find(candidate => candidate.name === plugin)?.capabilities?.webhooks
+/** Whether a module may send its events to webhooks: it is on and declares the `webhooks` capability. */
+const moduleSends = (plugin: string) => isInstalledModuleOn(plugin) && !!installedModules().find(candidate => candidate.name === plugin)?.capabilities?.webhooks
 
-/** Whether an event goes to webhooks (decision 0014): it has an external view, and a plugin's own may send it. */
-const sendable = (declaration: EventDeclaration) => !!declaration.external && !declaration.immediateOnly && (!declaration.plugin || pluginSends(declaration.source))
+/** Whether an event goes to webhooks (decision 0014): it has an external view, and a module's own may send it. */
+const sendable = (declaration: EventDeclaration) => !!declaration.external && !declaration.immediateOnly && (!declaration.plugin || moduleSends(declaration.source))
 
 function declaredEvents(): WebhookEvent[] {
   return eventCatalog()
@@ -90,12 +90,12 @@ export async function listWebhookEvents(ctx: ServiceContext): Promise<WebhookEve
 /**
  * The input checked: events that go to webhooks (VALIDATION names the others), and an entry's drafts only for an address
  * that takes drafts (`sendDrafts`). A change also accepts the events the address already has (`kept`), so one from a
- * plugin that is switched off now does not stop it being edited.
+ * module that is switched off now does not stop it being edited.
  */
 function checkedInput<T extends { events: string[], sendDrafts?: boolean | undefined }>(parsed: T, kept: readonly string[] = []): T {
   const known = new Map(declaredEvents().map(event => [event.key, event]))
   const unknown = parsed.events.filter(event => !known.has(event) && !kept.includes(event))
-  if (unknown.length) throw validation({ key: 'webhooks.errors.noPluginSends' }, 'No plugin that is on sends these events', unknown.map(event => ({ path: 'events', message: `No plugin that is on sends ${event}` })))
+  if (unknown.length) throw validation({ key: 'webhooks.errors.noModuleSends' }, 'No plugin that is on sends these events', unknown.map(event => ({ path: 'events', message: `No plugin that is on sends ${event}` })))
   const drafts = parsed.events.filter(event => known.get(event)?.drafts)
   if (drafts.length && !parsed.sendDrafts) throw validation({ key: 'webhooks.errors.draftsNotAsked' }, 'These events send drafts: tick "Also send drafts" first', drafts.map(event => ({ path: 'events', message: `${event} sends drafts` })))
   return { ...parsed, events: [...new Set(parsed.events)].sort() }
@@ -137,7 +137,7 @@ async function endpointRow(db: DbOrTx, id: string) {
 
 /**
  * Adds an address with its events and a new signing secret, given back this once (sealed with the vault after).
- * Permission `plugins.manage`. VALIDATION for an address that isn't https or an event no plugin that is on sends.
+ * Permission `plugins.manage`. VALIDATION for an address that isn't https or an event no module that is on sends.
  * Audited (`webhooks.create`).
  */
 export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<typeof WebhookEndpointInput>): Promise<WebhookEndpointCreated> {
@@ -243,7 +243,7 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
 }
 
 /**
- * Whether a plugin may send its events to the webhooks now. Only the webhooks capability's own refusal (an optional one
+ * Whether a module may send its events to the webhooks now. Only the webhooks capability's own refusal (an optional one
  * left off) means its events go nowhere; any other failure of the check is thrown, so the delivery is tried again and
  * recorded as failed instead of dropped.
  */
@@ -259,14 +259,14 @@ async function maySend(ctx: ServiceContext): Promise<boolean> {
 
 /**
  * The webhooks hear every event with an external view (decision 0014 point 6): durably, in that view, on the worker. Each
- * address that takes it gets one delivery, logged, signed and resent as before; a plugin's event only while it may send
+ * address that takes it gets one delivery, logged, signed and resent as before; a module's event only while it may send
  * (on, with `webhooks` active); an entry's drafts only to an address that takes drafts. Delivered twice, it writes no
  * second delivery (one per address and event).
  */
 subscribeAll('webhooks.send', declaration => !!declaration.external, async (ctx, event) => {
   const declaration = eventDeclaration(event.name)
   if (!declaration || !sendable(declaration)) return
-  if (declaration.plugin && !await maySend(asPlugin(ctx, declaration.source))) return
+  if (declaration.plugin && !await maySend(asModule(ctx, declaration.source))) return
   const endpoints = await db(ctx).select({ id: webhookEndpoints.id }).from(webhookEndpoints)
     .where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${event.name}`, declaration.externalOptIn ? eq(webhookEndpoints.sendDrafts, true) : undefined))
   if (!endpoints.length) return
@@ -288,10 +288,10 @@ subscribeAll('webhooks.send', declaration => !!declaration.external, async (ctx,
   wants: own(async (db, name) => (await db.select({ id: webhookEndpoints.id }).from(webhookEndpoints).where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${name}`)).limit(1)).length > 0)
 })
 
-/** Where a failed delivery is recorded: its plugin's, or the webhooks' own for a core feature's event. */
-const sourceOf = (source: string) => (installedPlugins().some(plugin => plugin.name === source) ? { source: `plugin:${source}` as const, plugin: source } : { source: 'api' as const })
+/** Where a failed delivery is recorded: its module's, or the webhooks' own for a core feature's event. */
+const sourceOf = (source: string) => (installedModules().some(plugin => plugin.name === source) ? { source: `plugin:${source}` as const, plugin: source } : { source: 'api' as const })
 
-/** The message a delivery sends: its event, when it happened and the plugin's data. */
+/** The message a delivery sends: its event, when it happened and the module's data. */
 const messageOf = (row: typeof webhookDeliveries.$inferSelect) => JSON.stringify({ type: row.event, timestamp: row.createdAt.toISOString(), data: row.payload })
 
 /** Records how a try went (`settleTry`), and a delivery that failed on its last try in the error log. */
@@ -340,7 +340,7 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
   }
 })
 
-/** How many of a plugin's events did not get through after all their tries, waiting to be sent again (its health). */
+/** How many of a module's events did not get through after all their tries, waiting to be sent again (its health). */
 export async function failedWebhooksOf(ctx: DataContext, plugin: string): Promise<number> {
   const [row] = await db(ctx).select({ value: count() }).from(webhookDeliveries).where(and(eq(webhookDeliveries.plugin, plugin), eq(webhookDeliveries.status, 'failed')))
   return row?.value ?? 0

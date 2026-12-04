@@ -2,7 +2,7 @@
 import type { RetentionKindView, RetentionOverview } from '../../shared/retention'
 
 /**
- * Settings card: how long each kind of personal data is kept, in days (decision 0017). Core and plugin kinds, each
+ * Settings card: how long each kind of personal data is kept, in days (decision 0017). Core and module kinds, each
  * with its default and minimum; fixed periods are shown but not editable. Saved on its own with PATCH /api/retention.
  * *Check what goes* shows per kind what the next clean-up deletes (GET /api/retention/preview, nothing deleted);
  * *Clean up now* runs it at once (POST /api/retention/run) instead of waiting for the hourly job.
@@ -21,12 +21,12 @@ watch(data, (value) => {
 
 const errors = ref<Record<string, string>>({})
 const saving = ref(false)
-/** Plugin labels come from the plugin's locales; an unknown key shows as-is rather than blank. */
+/** Module labels come from the module's locales; an unknown key shows as-is rather than blank. */
 const label = (key: string) => (te(key) ? t(key) : key)
 
-/** SHADE's own kinds first, then each plugin's under its title, A to Z; within a group, the fixed periods last. */
+/** SHADE's own kinds first, then each module's under its title, A to Z; within a group, the fixed periods last. */
 const groups = computed(() => {
-  // A plugin's own title, else its name (never the raw key of a title it has no text for).
+  // A module's own title, else its name (never the raw key of a title it has no text for).
   const titleOf = (plugin: string) => {
     const key = `${plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`
     return te(key) ? t(key) : plugin

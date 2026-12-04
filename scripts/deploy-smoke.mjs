@@ -306,7 +306,7 @@ try {
   check('public: refuses the content API without a token or with a build token', content.none === 401 && content.build === 401, JSON.stringify(content))
   check('public: serves neither the data API nor MCP', content.data === 404 && content.mcp === 404, JSON.stringify(content))
 
-  // No worker container yet: the admin's error on every screen (decision 0018; plugin platform design §4.1).
+  // No worker container yet: the admin's error on every screen (decision 0018; module platform design §4.1).
   const missing = backgroundWork(password)
   check('admin: says background work is not running while no worker heartbeat comes in', missing.status === 200 && missing.body.running === false, JSON.stringify(missing))
 
@@ -322,7 +322,7 @@ try {
     console.log(JSON.stringify(out))
   `)
   check('worker: serves nothing but /health', Object.values(workerRoutes).every(code => code === 404), JSON.stringify(workerRoutes))
-  // Plugins' processes (decision 0013 point 12): the image has the worker thread entry, and it loads in a thread of
+  // Modules' processes (decision 0013 point 12): the image has the worker thread entry, and it loads in a thread of
   // its own within a process's default heap, with the container's settings.
   const thread = inside('worker', `
     import { Worker } from 'node:worker_threads'

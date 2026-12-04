@@ -66,9 +66,9 @@ export async function recordRefusal(on: RefusalRecorder, refusal: RefusalRecord,
   }
 }
 
-/** A plugin's refusal (`recordPluginRefusal`): its own audit action and what the window counts. */
-export interface PluginRefusal {
-  /** The plugin's own audit action: `<plugin>.<what>` (`payments.webhook-refused`). */
+/** A module's refusal (`recordModuleRefusal`): its own audit action and what the window counts. */
+export interface ModuleRefusal {
+  /** The module's own audit action: `<module>.<what>` (`payments.webhook-refused`). */
   action: string
   /** Whose refusals within a window make one entry: a route, a provider (never an address or a secret). */
   subject: string
@@ -81,13 +81,13 @@ export interface PluginRefusal {
 }
 
 /**
- * A trusted plugin's refusal recorded like core's (plan F2; experimental): one audit entry for the first refusal of
- * its subject in the window, never thrown, never changing the answer. The entry is the plugin's: its own action, its
+ * A trusted module's refusal recorded like core's (plan F2; experimental): one audit entry for the first refusal of
+ * its subject in the window, never thrown, never changing the answer. The entry is the module's: its own action, its
  * name as the target. Its alert rule (the manifest part `alerts`) counts these entries.
  */
-export async function recordPluginRefusal(ctx: ServiceContext, refusal: PluginRefusal, now = Date.now()): Promise<boolean> {
+export async function recordModuleRefusal(ctx: ServiceContext, refusal: ModuleRefusal, now = Date.now()): Promise<boolean> {
   const plugin = ctx.plugin
-  if (!plugin) throw new Error('recordPluginRefusal records a plugin\'s refusal: call it with the context SHADE gave the plugin\'s code')
+  if (!plugin) throw new Error('recordModuleRefusal records a plugin\'s refusal: call it with the context SHADE gave the plugin\'s code')
   if (!refusal.action.startsWith(`${plugin}.`)) throw new Error(`A plugin's refusal is its own audit action: "${refusal.action}" does not start with "${plugin}."`)
   if (!Number.isSafeInteger(refusal.windowMs) || refusal.windowMs < 60_000) throw new Error('A plugin\'s refusal window is a whole number of milliseconds, at least a minute')
   return recordRefusal({ db: db(ctx), ...(ctx.counters ? { counters: ctx.counters } : {}) }, {

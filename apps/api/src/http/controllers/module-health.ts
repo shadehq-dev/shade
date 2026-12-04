@@ -4,7 +4,7 @@ import { backgroundSchedules } from '../../bootstrap/worker.ts'
 
 /*
  * The modules' health (routes/api.ts: /api/modules/health; decision 0003 point 20.6): what the kernel's fault boundary
- * measured for each module's schedules, queued jobs and errors, and which are paused, beside the plugins' health.
+ * measured for each module's schedules, queued jobs and errors, and which are paused, beside the modules' health.
  * `plugins.read`.
  */
 

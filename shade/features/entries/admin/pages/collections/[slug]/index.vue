@@ -13,9 +13,9 @@ import { fieldType, toCents } from '../../../../../../fields'
  * - Bulk publish / unpublish / delete, each respecting can(); each item is checked by the API, and those refused are
  *   counted in one message.
  * - An entry the member's role may view but not change (its entry limit, decision 0010 point 19) shows a lock.
- * - Plugins' buttons (`admin.listActions`, experimental), such as the import plugin's Import and export: each opens a
- *   page of its plugin with `?collection=<slug>`.
- * - Plugins' columns (`admin.entryColumns`, E4; experimental): once per page, each column's route is asked for the
+ * - Modules' buttons (`admin.listActions`, experimental), such as the import module's Import and export: each opens a
+ *   page of its module with `?collection=<slug>`.
+ * - Modules' columns (`admin.entryColumns`, E4; experimental): once per page, each column's route is asked for the
  *   page's ids (`?collection=<slug>&ids=<a,b>`) and shows each answer as a badge; a column's filter asks its route for
  *   the ids that match (`?collection=<slug>&filter=<value>`), and the list shows only those (`ids`).
  */
@@ -28,7 +28,7 @@ const undoToast = useUndoToast()
 const confirm = useConfirm()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
-const { listActions, entryColumnsFor } = usePluginParts()
+const { listActions, entryColumnsFor } = useModuleParts()
 if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection'), fatal: true })
 if (collection.value.singleton) await navigateTo(`/collections/${collection.value.slug}/singleton`, { replace: true })
 const slug = computed(() => collection.value!.slug)
@@ -42,10 +42,10 @@ const UCheckbox = resolveComponent('UCheckbox')
 const UIcon = resolveComponent('UIcon')
 const RelativeTime = resolveComponent('RelativeTime')
 
-// ─── plugins' columns ────────────────────────────────────────────────────────────────────────────
+// ─── modules' columns ────────────────────────────────────────────────────────────────────────────
 
-const pluginColumns = entryColumnsFor(() => collection.value ? { slug: collection.value.slug, drafts: collection.value.drafts !== false } : undefined)
-/** A column's badge for one entry, as its route answers it (`PluginEntryColumnValues`). */
+const moduleColumns = entryColumnsFor(() => collection.value ? { slug: collection.value.slug, drafts: collection.value.drafts !== false } : undefined)
+/** A column's badge for one entry, as its route answers it (`ModuleEntryColumnValues`). */
 type ColumnValue = { text: string, color?: 'neutral' | 'primary' | 'success' | 'warning' | 'error' | 'info' }
 const columnKey = (column: { plugin: string, id: string }) => `${column.plugin}:${column.id}`
 const columnRoute = (column: { plugin: string, route: string }) => `/api/plugins/${column.plugin}${column.route}`
@@ -58,7 +58,7 @@ const columnFilters = ref<Record<string, string | undefined>>({})
 const filterIds = ref<string[] | null>(null)
 watch(columnFilters, async (chosen) => {
   let ids: string[] | null = null
-  for (const column of pluginColumns.value) {
+  for (const column of moduleColumns.value) {
     const value = chosen[columnKey(column)]
     if (!value || value === 'any') continue
     try {
@@ -145,10 +145,10 @@ const { data, status: fetchStatus, error, refresh } = useFetch<Paginated<Entry>>
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
 
-/** The plugins' columns' badges for the page shown, asked once per page and column. */
-watch([() => data.value.items.map(item => item.id).join(','), pluginColumns], async ([ids]) => {
+/** The modules' columns' badges for the page shown, asked once per page and column. */
+watch([() => data.value.items.map(item => item.id).join(','), moduleColumns], async ([ids]) => {
   const values: Record<string, Record<string, ColumnValue>> = {}
-  await Promise.all(pluginColumns.value.map(async (column) => {
+  await Promise.all(moduleColumns.value.map(async (column) => {
     if (!ids) return
     try {
       values[columnKey(column)] = (await $fetch<{ values?: Record<string, ColumnValue> }>(columnRoute(column), { query: { collection: slug.value, ids } })).values ?? {}
@@ -243,7 +243,7 @@ const columns = computed<TableColumn<Entry>[]>(() => [
       }
     }
   }),
-  ...pluginColumns.value.map((column): TableColumn<Entry> => ({
+  ...moduleColumns.value.map((column): TableColumn<Entry> => ({
     id: `plugin-${columnKey(column)}`,
     header: labelOf(column.label),
     cell: ({ row }) => {
@@ -413,7 +413,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
             @update:model-value="filters = { ...filters, [field.name]: $event as string }"
           />
           <USelect
-            v-for="column in pluginColumns.filter(candidate => candidate.filter)"
+            v-for="column in moduleColumns.filter(candidate => candidate.filter)"
             :key="columnKey(column)"
             :model-value="columnFilters[columnKey(column)] ?? 'any'"
             :items="columnFilterItems(column)"

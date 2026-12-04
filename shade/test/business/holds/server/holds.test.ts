@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { confirmHold, extendGroup, groupHolds, heldCount, heldCounts, heldRanges, hold, holdsTopic, releaseGroup, releaseHold } from '../../../../business/holds/server/holds.ts'
 import { sweepHolds } from '../../../../business/holds/server/sweep.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
+import { forModule, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { isShadeError } from '../../../../kernel/errors.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
@@ -21,7 +21,7 @@ describe('holds (decision 0002 point 21.5)', () => {
   })
 
   const core = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
-  const ctx = (plugin = 'shop'): ServiceContext => forPlugin(core(), plugin)
+  const ctx = (plugin = 'shop'): ServiceContext => forModule(core(), plugin)
 
   const now = new Date('2026-11-18T10:00:00Z')
   const later = new Date('2026-11-18T10:30:00Z')

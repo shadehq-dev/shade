@@ -6,9 +6,9 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { claimDelivery, deliveryPage, giveUpDelivery, settleDelivery, settleTry, shownStatus } from '../../../kernel/deliveries.ts'
 import { assertUnchangedSince, conflict, forbidden, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
-import { installedPlugins } from '../../../kernel/plugins/loader.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { requireModuleCapability } from '../../../kernel/modules/capabilities/index.ts'
+import { installedModules } from '../../../kernel/modules/loader.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { postWebhook, type WebhookOptions } from '../../../kernel/post-webhook.ts'
 import { webhookRedirectMessage } from '../../../kernel/webhook-addresses.ts'
@@ -26,12 +26,12 @@ import { db } from './data.ts'
 
 /*
  * Channels (decision 0013): the team's chats (a Slack or Discord channel, a Matrix room, a generic webhook) that
- * plugins' messages go to. Core owns the transport; a plugin owns its message.
+ * modules' messages go to. Core owns the transport; a module owns its message.
  *
- * - A plugin declares the kinds of message it sends in its `channels` capability (`{ kinds: { submission: '…' } }`)
+ * - A module declares the kinds of message it sends in its `channels` capability (`{ kinds: { submission: '…' } }`)
  *   and sends one with `sendChannelMessage(ctx, 'submission', message)`, in the transaction of the change it is about:
- *   one delivery per channel that takes `<plugin>.<kind>`, and a job of the `channels.deliver` queue for each.
- * - Admins (`plugins.manage`, as for webhooks: where the plugins' data goes is theirs to decide) add a channel, pick its
+ *   one delivery per channel that takes `<module>.<kind>`, and a job of the `channels.deliver` queue for each.
+ * - Admins (`plugins.manage`, as for webhooks: where the modules' data goes is theirs to decide) add a channel, pick its
  *   kinds and may send it a test message. Its secret (a Slack or Discord address, a Matrix token, a webhook's signing
  *   secret) is sealed with the vault; a webhook's is shown once. Audited.
  * - Each try draws the message for its chat (`format.ts`) and sends it through `postWebhook` (https only, public
@@ -51,10 +51,10 @@ export function setChannelSeams(given: WebhookOptions): void {
   seams = given
 }
 
-/** The kinds a plugin that is on declares in its `channels` capability. */
+/** The kinds a module that is on declares in its `channels` capability. */
 function declaredKinds(): ChannelKind[] {
-  return installedPlugins()
-    .filter(plugin => isPluginOn(plugin.name) && plugin.capabilities?.channels)
+  return installedModules()
+    .filter(plugin => isInstalledModuleOn(plugin.name) && plugin.capabilities?.channels)
     .flatMap((plugin) => {
       const params = ChannelsParamsSchema.safeParse(plugin.capabilities!.channels)
       return params.success ? Object.entries(params.data.kinds).map(([kind, description]) => ({ key: `${plugin.name}.${kind}`, plugin: plugin.name, description })) : []
@@ -69,13 +69,13 @@ export async function listChannelKinds(ctx: ServiceContext): Promise<ChannelKind
 }
 
 /**
- * The kinds checked: only those a plugin that is on declares (VALIDATION names the others), each once, sorted. A change
- * also accepts the kinds the channel already has (`kept`), so one from a plugin that is switched off now does not stop it being edited.
+ * The kinds checked: only those a module that is on declares (VALIDATION names the others), each once, sorted. A change
+ * also accepts the kinds the channel already has (`kept`), so one from a module that is switched off now does not stop it being edited.
  */
 function checkedKinds(kinds: string[], kept: readonly string[] = []): string[] {
   const known = new Set([...declaredKinds().map(kind => kind.key), ...kept])
   const unknown = kinds.filter(kind => !known.has(kind))
-  if (unknown.length) throw validation({ key: 'channels.errors.noPluginSends' }, 'No plugin that is on sends these kinds', unknown.map(kind => ({ path: 'kinds', message: `No plugin that is on sends ${kind}` })))
+  if (unknown.length) throw validation({ key: 'channels.errors.noModuleSends' }, 'No plugin that is on sends these kinds', unknown.map(kind => ({ path: 'kinds', message: `No plugin that is on sends ${kind}` })))
   return [...new Set(kinds)].sort()
 }
 
@@ -137,7 +137,7 @@ const auditMeta = (transport: string, target: Record<string, string>, kinds: str
 
 /**
  * Adds a channel with its kinds. Its secret is sealed with the vault; a webhook's new signing secret is given back this
- * once. Permission `plugins.manage`. VALIDATION for an address that isn't https or a kind no plugin that is on sends.
+ * once. Permission `plugins.manage`. VALIDATION for an address that isn't https or a kind no module that is on sends.
  * Audited (`channels.create`).
  */
 export async function createChannel(ctx: ServiceContext, input: z.input<typeof ChannelInput>): Promise<ChannelCreated> {
@@ -241,12 +241,12 @@ export async function sendTestMessage(ctx: ServiceContext, id: string): Promise<
 }
 
 /**
- * A plugin's message to the team's chats (decision 0013): one delivery to each channel that is on and takes
- * `<plugin>.<kind>`, sent after the caller's change commits; none when no channel takes it. Needs the `channels`
+ * A module's message to the team's chats (decision 0013): one delivery to each channel that is on and takes
+ * `<module>.<kind>`, sent after the caller's change commits; none when no channel takes it. Needs the `channels`
  * capability with `kind` declared in it (VALIDATION otherwise). Gives how many channels it goes to.
  */
 export async function sendChannelMessage(ctx: ServiceContext, kind: string, message: z.input<typeof ChannelMessage>): Promise<{ channels: number }> {
-  const { plugin, params } = await requirePluginCapability(ctx, 'channels', () => forbidden({ key: 'channels.errors.pluginsOwn' }, 'Channel messages are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const { plugin, params } = await requireModuleCapability(ctx, 'channels', () => forbidden({ key: 'channels.errors.modulesOwn' }, 'Channel messages are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   const declared = ChannelsParamsSchema.parse(params).kinds
   if (!Object.hasOwn(declared, kind)) throw validation({ key: 'channels.errors.kindNotDeclared' }, `The plugin does not declare the channel message kind ${kind}`, [{ path: 'kind', message: `Not in its channels capability: ${kind}` }])
   const parsed = parseInput(ChannelMessage, message)
@@ -303,8 +303,8 @@ export async function resendChannelDelivery(ctx: ServiceContext, channelId: stri
   return toDelivery(row)
 }
 
-/** Where a failed delivery is recorded: its plugin's, or the API's for a test message. */
-const sourceOf = (plugin: string) => (installedPlugins().some(candidate => candidate.name === plugin) ? { source: `plugin:${plugin}` as const, plugin } : { source: 'api' as const })
+/** Where a failed delivery is recorded: its module's, or the API's for a test message. */
+const sourceOf = (plugin: string) => (installedModules().some(candidate => candidate.name === plugin) ? { source: `plugin:${plugin}` as const, plugin } : { source: 'api' as const })
 
 /** One try's request: the address, the method, the body in the chat's syntax and its headers. */
 export function requestFor(channel: typeof channels.$inferSelect, secret: string, delivery: typeof channelDeliveries.$inferSelect): { url: string, method: 'POST' | 'PUT', body: string, headers: Record<string, string> } {

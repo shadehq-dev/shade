@@ -59,7 +59,7 @@ describe('the update preview and history (decision 0004 point 6)', () => {
     await test.drop()
   })
 
-  /** A release one version on: core's migrations so far and one more, a step, and the given plugins installed. */
+  /** A release one version on: core's migrations so far and one more, a step, and the given modules installed. */
   const nextRelease = async (): Promise<ReleaseFile> => {
     const journal = await readJournal(MIGRATIONS)
     return {
@@ -69,7 +69,7 @@ describe('the update preview and history (decision 0004 point 6)', () => {
       steps: [{ version: '0.2.0', steps: [{ text: 'Set SHADE_NEXT.' }] }]
     }
   }
-  const install = (name: string, shade: string, extra: Record<string, unknown> = {}) => test.owner.insert(tables.pluginPackages).values({ name, version: '1.0.0', package: { name, version: '1.0.0', shade, ...extra }, signedBy: 'rg-digital' })
+  const install = (name: string, shade: string, extra: Record<string, unknown> = {}) => test.owner.insert(tables.modulePackages).values({ name, version: '1.0.0', package: { name, version: '1.0.0', shade, ...extra }, signedBy: 'rg-digital' })
 
   it('lists the steps, the migrations the database lacks, and the plugins that won\'t run after it', async () => {
     await install('shop', '^0.1.0')
@@ -89,12 +89,12 @@ describe('the update preview and history (decision 0004 point 6)', () => {
 
   it('counts a package staged for the target in place of the installed one, so it is not listed among those that won\'t run (batch UP2)', async () => {
     await install('shop', '^0.1.0')
-    await test.owner.insert(tables.pluginStagedPackages).values({ name: 'shop', version: '2.0.0', package: { name: 'shop', version: '2.0.0', shade: '^0.2.0' }, signedBy: 'rg-digital', accepted: {} })
+    await test.owner.insert(tables.moduleStagedPackages).values({ name: 'shop', version: '2.0.0', package: { name: 'shop', version: '2.0.0', shade: '^0.2.0' }, signedBy: 'rg-digital', accepted: {} })
     const preview = await planUpdate(test, await nextRelease(), '0.1.0')
     expect(preview.plugins).toEqual([])
     expect(preview.ready).toBe(true)
     // A package staged for another SHADE than the target's does not count.
-    await test.owner.update(tables.pluginStagedPackages).set({ package: { name: 'shop', version: '2.0.0', shade: '^0.3.0' } })
+    await test.owner.update(tables.moduleStagedPackages).set({ package: { name: 'shop', version: '2.0.0', shade: '^0.3.0' } })
     expect((await planUpdate(test, await nextRelease(), '0.1.0')).plugins.map(plugin => plugin.name)).toEqual(['shop'])
   })
 

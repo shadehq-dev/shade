@@ -30,7 +30,7 @@ describe('the sidebar’s groups (dashboard polish, 2026-11-14)', () => {
     expect(currentChain(items, '/media')).toEqual(['section:content'])
     expect(currentChain(items, '/contacts')).toEqual(['section:customers'])
     expect(currentChain(items, '/home')).toEqual([])
-    // A heading over links (a plugin's group in More) is no level of its own.
+    // A heading over links (a module's group in More) is no level of its own.
     const more = [{ label: 'More', value: 'section:more', children: [{ label: 'Visits', children: [link('Reports')] }] }]
     expect(currentChain(more, '/reports')).toEqual(['section:more'])
     // A longer address is not under it: /media-extra is not /media.

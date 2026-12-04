@@ -2,8 +2,8 @@ import type { Messages, ShadeChannel, ShadeMessage } from '../ports.ts'
 import { systemClock, type CoordinationClock } from './leases.ts'
 
 /*
- * Messages replacing polling (decision 0007 point 3; plugin platform design §4.7). A container that changes something
- * other containers keep in memory (the plugin switch, custom roles, the untrusted plugins, the Site URL, a restart
+ * Messages replacing polling (decision 0007 point 3; module platform design §4.7). A container that changes something
+ * other containers keep in memory (the module switch, custom roles, the untrusted modules, the Site URL, a restart
  * request) commits it to Postgres and then announces it on a channel; every container following that channel re-reads
  * from Postgres at once. A message only says "re-read": Postgres stays the truth, so a forged message can at most
  * cause a re-read.

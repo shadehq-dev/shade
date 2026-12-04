@@ -40,7 +40,7 @@ test('shows every screen the error, in English and Dutch, while no worker contai
 })
 
 // Rotating APP_SECRET (decision 0007 point 12): the test instance has no APP_SECRET_PREVIOUS, so Settings warns of nothing;
-// with one set, the admin's answer below makes Settings say what is left to seal again (plugin-manager's
+// with one set, the admin's answer below makes Settings say what is left to seal again (packages's
 // secrets-rotation.test.ts proves the count itself).
 test('warns on Settings while APP_SECRET_PREVIOUS is set, with what is left to seal again', async ({ page }) => {
   expect(await (await page.request.get('/api/health/secrets')).json()).toEqual({ previousKeys: 0, oldValues: 0, finished: false })
@@ -54,7 +54,7 @@ test('warns on Settings while APP_SECRET_PREVIOUS is set, with what is left to s
   await expect(alert).toContainText('APP_SECRET is being changed: the previous one is still set')
   await expect(alert).toContainText('3 stored secrets are still sealed with the previous APP_SECRET.')
 
-  // Core's count is zero, but rotate-secrets has not finished with the new key (plugins' own values): run it.
+  // Core's count is zero, but rotate-secrets has not finished with the new key (modules' own values): run it.
   await page.route('**/api/health/secrets', route => route.fulfill({ json: { previousKeys: 1, oldValues: 0, finished: false } }))
   await page.reload()
   await expect(page.getByTestId('secrets-rotation-left')).toContainText('rotate-secrets has not finished with it yet')

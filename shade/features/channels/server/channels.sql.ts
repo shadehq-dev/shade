@@ -2,7 +2,7 @@ import { index, integer, jsonb, boolean, pgTable, text, timestamp, uuid } from '
 import { markSecret } from '../../../kernel/db/columns.ts'
 
 /**
- * The team's chats an admin sends plugins' messages to (decision 0013; the Channels screen): each with its transport,
+ * The team's chats an admin sends modules' messages to (decision 0013; the Channels screen): each with its transport,
  * where it sends (`target`, nothing secret: a webhook's address, a Matrix server and room), the kinds it takes and its
  * secret, sealed with the vault (a Slack or Discord address, a Matrix token, a webhook's signing secret).
  */
@@ -32,11 +32,11 @@ markSecret(channels, ['secretSealed'])
 export const channelDeliveries = pgTable('channel_deliveries', {
   id: uuid('id').primaryKey().defaultRandom(),
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
-  /** The plugin that sent it, or `core` for a test message. */
+  /** The module that sent it, or `core` for a test message. */
   plugin: text('plugin').notNull(),
   /** Its full kind (`forms.submission`), or `test`. */
   kind: text('kind').notNull(),
-  /** The message as the plugin sent it (`ChannelMessage`). */
+  /** The message as the module sent it (`ChannelMessage`). */
   message: jsonb('message').notNull(),
   /** `queued`, `sending`, `delivered` or `failed`. */
   status: text('status').notNull(),

@@ -3,7 +3,7 @@ import type * as z from 'zod'
 
 /**
  * A message by key (decision 0003 point 19): `{ key: 'media.errors.tooLarge', params: { file: 'photo.jpg', mb: 20 } }`. The key
- * is one of the admin's texts (a feature's `admin/locales`, a plugin's under its own name: `<plugin>.errors.…`), which the admin
+ * is one of the admin's texts (a feature's `admin/locales`, a module's under its own name: `<module>.errors.…`), which the admin
  * shows in the editor's language with the values filled in; the English sentence beside it stays for the log and the
  * API's other clients.
  */
@@ -37,7 +37,7 @@ export class ShadeError extends Error {
 /**
  * An error helper (decision 0003 point 19): by key, `notFound({ key, params }, 'English sentence')`; with nothing, `notFound()`,
  * its own sentence by its key in the shell's texts (`common.errors.*`). A sentence alone (`notFound` with a string) is
- * left for plugins' `errors.nl.json`; core's messages all have a key (`apps/admin/test/checks/messages.test.ts`).
+ * left for modules' `errors.nl.json`; core's messages all have a key (`apps/admin/test/checks/messages.test.ts`).
  */
 export interface ErrorHelper {
   (message?: string): ShadeError
@@ -85,7 +85,7 @@ const REFUSED = Symbol('refused action')
 const REFUSED_PLUGIN = Symbol('refused plugin')
 const REFUSED_REASON = Symbol('refused reason')
 
-/** Who was refused besides the action, and why: the plugin acting as itself, the reason `decide()` or a check gave. */
+/** Who was refused besides the action, and why: the module acting as itself, the reason `decide()` or a check gave. */
 export interface RefusedBy {
   plugin?: string | undefined
   /** `switched-off`, `ceiling`, `not-granted`, `condition` (decision 0010 point 7), or a capability check's words. */
@@ -94,8 +94,8 @@ export interface RefusedBy {
 
 /**
  * FORBIDDEN for an actor whose role lacks `action` (thrown by `assertCan`). It carries the action, so the API can
- * record permission refusals per actor (decision 0018 point 6), the plugin when a plugin acting as itself was refused,
- * so they are recorded per plugin (decision 0011), and the reason when known (decision 0010 point 7); other FORBIDDEN
+ * record permission refusals per actor (decision 0018 point 6), the module when a module acting as itself was refused,
+ * so they are recorded per module (decision 0011), and the reason when known (decision 0010 point 7); other FORBIDDEN
  * errors carry none.
  */
 export function permissionRefused(action: string, message: string, by: RefusedBy = {}): ShadeError {
@@ -111,8 +111,8 @@ export function refusedAction(error: unknown): string | null {
   return isShadeError(error) ? (error as ShadeError & { [REFUSED]?: string })[REFUSED] ?? null : null
 }
 
-/** The plugin acting as itself that a permission refusal refused, or null (an account, or any other error). */
-export function refusedPlugin(error: unknown): string | null {
+/** The module acting as itself that a permission refusal refused, or null (an account, or any other error). */
+export function refusedModule(error: unknown): string | null {
   return isShadeError(error) ? (error as ShadeError & { [REFUSED_PLUGIN]?: string })[REFUSED_PLUGIN] ?? null : null
 }
 
@@ -125,7 +125,7 @@ export const INVALID_INPUT: MessageKey = { key: 'common.errors.invalidInput' }
 
 /**
  * VALIDATION by key, `validation({ key, params }, sentence, issues?)` (decision 0003 point 19), or with nothing but its issues,
- * `validation(undefined, issues)`: "Invalid input" by its key. A sentence alone is left for plugins (see ErrorHelper).
+ * `validation(undefined, issues)`: "Invalid input" by its key. A sentence alone is left for modules (see ErrorHelper).
  */
 export function validation(message?: string, issues?: ValidationIssue[]): ShadeError
 export function validation(keyed: MessageKey, message: string, issues?: ValidationIssue[]): ShadeError

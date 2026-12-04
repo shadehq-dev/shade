@@ -3,7 +3,7 @@ import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testi
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../../shade/test/testing/context.ts'
 import type { AppEnv } from '../../src/http/env.ts'
 import { readOnlyRequest } from '../../src/routes/content.ts'

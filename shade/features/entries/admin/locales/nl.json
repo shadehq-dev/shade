@@ -30,9 +30,9 @@
       "invalidFilter": "Ongeldig filter",
       "invalidSort": "Ongeldige sortering",
       "invalidContent": "Ongeldige inhoud",
-      "fieldCheckMissing": "Geen plug-in controleert dit veld ({check}): opslaan kan pas als die plug-in is geïnstalleerd",
-      "fieldCheckOff": "De plug-in {plugin} controleert dit veld en staat uit: zet die aan om op te slaan",
-      "fieldCheckAnswer": "De plug-in {plugin} gaf geen antwoord toen die dit veld controleerde",
+      "fieldCheckMissing": "Geen module controleert dit veld ({check}): opslaan kan pas als die module is geïnstalleerd",
+      "fieldCheckOff": "De module {plugin} controleert dit veld en staat uit: zet die aan om op te slaan",
+      "fieldCheckAnswer": "De module {plugin} gaf geen antwoord toen die dit veld controleerde",
       "referencesGone": "Sommige gekoppelde items bestaan niet meer",
       "savedWhileChecked": "Dit is opnieuw bewaard terwijl het werd gecontroleerd: publiceer het opnieuw",
       "cannotPublishYet": "Deze versie kan nog niet worden gepubliceerd",
@@ -55,7 +55,7 @@
       "onlyGroup": "Je rol mag alleen de {items} van je groepen wijzigen, en je eigen",
       "singletonGroups": "{item} is één enkel item: het hoort bij geen groep",
       "uniqueTaken": "Een andere {item} gebruikt dit {field} al",
-      "aiOwnTool": "Alleen de plugin die deze collectie bezit verwijdert er items uit voor de AI",
+      "aiOwnTool": "Alleen de module die deze collectie bezit verwijdert er items uit voor de AI",
       "aiRestore": "Alleen een persoon zet een item terug uit de prullenbak",
       "aiPurge": "Alleen een persoon verwijdert een item definitief"
     },
@@ -196,8 +196,8 @@
       "more": "En nog {count} wijzigingen."
     },
     "json": {
-      "summary": "{kb} kB, beheerd door de plug-in {plugin}",
-      "empty": "Nog leeg. De plug-in {plugin} vult dit in."
+      "summary": "{kb} kB, beheerd door de module {plugin}",
+      "empty": "Nog leeg. De module {plugin} vult dit in."
     },
     "tree": {
       "summary": "{count} onderdeel, gebouwd in de visuele editor | {count} onderdelen, gebouwd in de visuele editor",

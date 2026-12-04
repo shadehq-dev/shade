@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { notFound } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { pluginContentSources, pluginsOn } from '../../../kernel/plugins/loader.ts'
+import { moduleContentSources, modulesOn } from '../../../kernel/modules/loader.ts'
 import { providerStatus } from '../../../kernel/providers/index.ts'
 import { settingsIn } from '../../settings/shared/index.ts'
 import { publicLanguage, readSiteSettings } from '../../settings/server/index.ts'
@@ -10,12 +10,12 @@ import { languagesOf, type PublishedLanguages } from '../../paths/server/index.t
 import { siteConsent } from '../../consent/server/index.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
 import { PublishedSiteData, PublishedSiteWords } from '../shared/public.ts'
-import { matchPluginRead, pluginSiteParts, runAsReader } from './read-api.ts'
+import { matchModuleRead, moduleSiteParts, runAsReader } from './read-api.ts'
 import { db } from './data.ts'
 
 /*
- * Core's read models for the public API (the site build and /preview): the site data, media, and what plugins add
- * through the read API's manifest part (decision 0012: the website plugin's pages, layout, theme and redirects). Callers are API
+ * Core's read models for the public API (the site build and /preview): the site data, media, and what modules add
+ * through the read API's manifest part (decision 0012: the website module's pages, layout, theme and redirects). Callers are API
  * tokens with the `read` scope, whose user needs `content.read` and `media.read`. Never expose drafts here.
  *
  * Languages (decision 0008): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
@@ -53,8 +53,8 @@ export function siteWords(language: string, siteDefault: string): PublishedSiteW
 
 /**
  * The site data in a language: settings (without the SEO defaults and translations, hidden languages left out), the
- * plugins that are on, consent, outside sources, accounts; and the parts plugins
- * that are on give (`read.site`: the website plugin's navigation, footer, theme, page links and custom CSS). Permission
+ * modules that are on, consent, outside sources, accounts; and the parts modules
+ * that are on give (`read.site`: the website module's navigation, footer, theme, page links and custom CSS). Permission
  * `content.read`.
  */
 export async function getPublicSite(ctx: ServiceContext, locale?: string): Promise<PublishedSiteData> {
@@ -64,33 +64,33 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const code = publicLocale(languages, locale)
   const [visitorAccounts, parts, consent] = await Promise.all([
     providerStatus(db(ctx), 'accounts').then(status => status.enabled),
-    pluginSiteParts(ctx, code),
+    moduleSiteParts(ctx, code),
     siteConsent(ctx, code, languages.default)
   ])
   const { defaultSeo: _seo, translations: _translations, ...rest } = settings
-  // The shapes SHADE's renderers read are checked (with their defaults); a plugin's other keys pass as it gave them.
+  // The shapes SHADE's renderers read are checked (with their defaults); a module's other keys pass as it gave them.
   return { ...parts, ...PublishedSiteData.parse({
     ...parts,
     locale: code,
     words: siteWords(code, languages.default),
     // The site name in this language (known issue 3.7).
     settings: { ...rest, siteName: settingsIn(settings, code).siteName, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
-    plugins: pluginsOn(),
+    plugins: modulesOn(),
     consent: consent.categories,
     consentConfiguration: consent.configuration,
-    contentSources: pluginContentSources('site'),
+    contentSources: moduleContentSources('site'),
     visitorAccounts
   }) }
 }
 
 /**
- * What a plugin's read model at `path` (under `/api/v1/content`) gives for `query`, for code that reads it in the
- * API's process (an untrusted plugin's `content.pages`, tests): as the read API would answer it, JSON or a `Response` of
- * the plugin's own. NOT_FOUND when no plugin that is on serves it. Permission: `content.read`, as for the read API.
+ * What a module's read model at `path` (under `/api/v1/content`) gives for `query`, for code that reads it in the
+ * API's process (an untrusted module's `content.pages`, tests): as the read API would answer it, JSON or a `Response` of
+ * the module's own. NOT_FOUND when no module that is on serves it. Permission: `content.read`, as for the read API.
  */
-export async function readPluginModel(ctx: ServiceContext, path: string, query: Record<string, string | string[]> = {}, options: { publishedOnly?: boolean } = {}): Promise<unknown> {
+export async function readModuleModel(ctx: ServiceContext, path: string, query: Record<string, string | string[]> = {}, options: { publishedOnly?: boolean } = {}): Promise<unknown> {
   assertCan(ctx.actor, 'content.read')
-  const match = matchPluginRead(path)
+  const match = matchModuleRead(path)
   if (!match) throw notFound(`Nothing serves /api/v1/content${path}`)
   return runAsReader(ctx, match.plugin, reader => match.route.handler(reader, { params: match.params, query }), options)
 }

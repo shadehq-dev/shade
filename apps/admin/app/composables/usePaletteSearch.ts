@@ -7,15 +7,15 @@ const SEARCH_DEBOUNCE_MS = 250
 
 /**
  * What the search palette (Ctrl+K) finds for what is typed (decision 0012 point 12): core's entries and contacts and
- * the plugins' search sources (`admin.search`) this team member may ask, each its own group, shown as it answers; a
+ * the modules' search sources (`admin.search`) this team member may ask, each its own group, shown as it answers; a
  * source that answers late is left out, one that fails is one line.
  */
 export function usePaletteSearch(term: Ref<string>) {
-  const { search: pluginSources } = usePluginContributions()
-  const pluginSwitch = usePluginSwitch()
+  const { search: moduleSources } = useModuleContributions()
+  const installedModuleSwitch = useInstalledModuleSwitch()
   const can = useCan()
   const { t, te } = useI18n()
-  const sources = computed(() => searchSourcesOf(pluginSources.value, pluginSwitch.enabled.value, pluginSwitch.offModules.value, action => can(action as Action)))
+  const sources = computed(() => searchSourcesOf(moduleSources.value, installedModuleSwitch.enabled.value, installedModuleSwitch.offModules.value, action => can(action as Action)))
   const { results, pending, search, clear } = searchReader((source, q, stop) => readSearchSource(source, q, (url, query, signal) => $fetch<unknown>(url, { query, signal }), stop))
   watch(term, clear)
   watchDebounced(term, value => void search(sources.value, value), { debounce: SEARCH_DEBOUNCE_MS })

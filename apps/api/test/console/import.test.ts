@@ -5,7 +5,7 @@ import { runImport, type ImportDeps } from '../../src/console/import.ts'
 
 /* `node console/import.mjs --content <file>` (decision 0007 point 11.12): a content export into an empty instance. */
 describe('the import command', () => {
-  const loaded: ContentImportResult = { collections: 3, entries: 12, media: 2, settingsLeft: ['accounts: Set up email first'], pluginsOn: ['website'] }
+  const loaded: ContentImportResult = { collections: 3, entries: 12, media: 2, settingsLeft: ['accounts: Set up email first'], modulesOn: ['website'] }
 
   function deps(options: { leftOut?: string[], error?: Error, redisAnswers?: boolean } = {}) {
     const out: string[] = []

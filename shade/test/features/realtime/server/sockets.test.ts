@@ -1,13 +1,13 @@
 import * as z from 'zod'
 import { afterEach, describe, expect, it } from 'vitest'
-import { derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
-import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
+import { derivedCapabilities } from '../../../../kernel/modules/capabilities/index.ts'
+import type { ShadeModule } from '../../../../kernel/modules/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
-import { setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins-all.ts'
-import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
-import { matchSocket, socketEnvelope, SOCKET_LIMITS, type PluginSocket } from '../../../../features/realtime/server/sockets.ts'
+import { setUntrustedModules, validateModule } from '../../../../exports/installed-all.ts'
+import { SandboxPackageFile } from '../../../../features/packages/shared/untrusted.ts'
+import { matchSocket, socketEnvelope, SOCKET_LIMITS, type ModuleSocket } from '../../../../features/realtime/server/sockets.ts'
 
-const socket = (over: Partial<PluginSocket> = {}): PluginSocket => ({
+const socket = (over: Partial<ModuleSocket> = {}): ModuleSocket => ({
   path: '/rooms/:room',
   auth: 'account',
   messages: { say: z.object({ text: z.string().max(500) }) },
@@ -16,7 +16,7 @@ const socket = (over: Partial<PluginSocket> = {}): PluginSocket => ({
   ...over
 })
 
-const plugin = (sockets: unknown, extra: Partial<ShadePlugin> = {}): ShadePlugin => ({
+const plugin = (sockets: unknown, extra: Partial<ShadeModule> = {}): ShadeModule => ({
   name: 'chat-probe',
   version: '1.0.0',
   description: 'Test plugin',
@@ -25,7 +25,7 @@ const plugin = (sockets: unknown, extra: Partial<ShadePlugin> = {}): ShadePlugin
   ...extra
 })
 
-afterEach(() => setUntrustedPlugins([]))
+afterEach(() => setUntrustedModules([]))
 
 describe('a plugin\'s sockets (decision 0014 point 15)', () => {
   it('loads a valid socket of each kind of auth, and finds it by path with its params', () => {
@@ -34,7 +34,7 @@ describe('a plugin\'s sockets (decision 0014 point 15)', () => {
       socket({ path: '/gate', auth: { account: 'chat.read' }, maxMessagesPerSecond: 5, maxConnectionsPerAddress: 2 }),
       socket({ path: '/open', auth: 'public', rateLimit: { limit: 10, windowMs: 60_000, key: 'ip' } })
     ]
-    expect(() => validatePlugin(plugin(sockets))).not.toThrow()
+    expect(() => validateModule(plugin(sockets))).not.toThrow()
     expect(matchSocket(plugin(sockets), '/rooms/lobby')?.params).toEqual({ room: 'lobby' })
     expect(matchSocket(plugin(sockets), '/rooms')).toBeNull()
     expect(matchSocket(plugin(sockets), '/gate')?.socket.auth).toEqual({ account: 'chat.read' })
@@ -43,7 +43,7 @@ describe('a plugin\'s sockets (decision 0014 point 15)', () => {
   it('refuses what is wrong, all at once', () => {
     const problems = (sockets: unknown) => {
       try {
-        validatePlugin(plugin(sockets))
+        validateModule(plugin(sockets))
         return ''
       } catch (error) {
         return (error as Error).message
@@ -73,7 +73,7 @@ describe('a plugin\'s sockets (decision 0014 point 15)', () => {
   it('refuses too many sockets or message types, a socket without a path and messages that are no object', () => {
     const problems = (sockets: unknown) => {
       try {
-        validatePlugin(plugin(sockets))
+        validateModule(plugin(sockets))
         return ''
       } catch (error) {
         return (error as Error).message
@@ -91,9 +91,9 @@ describe('a plugin\'s sockets (decision 0014 point 15)', () => {
   })
 
   it('refuses a realtime part that is not { sockets }', () => {
-    expect(() => validatePlugin(plugin(undefined, { realtime: [] as never }))).toThrow(/realtime must be \{ sockets \}/)
-    expect(() => validatePlugin(plugin(undefined, { realtime: { sockets: [], updates: true } as never }))).toThrow(/realtime: "updates" is not sockets/)
-    expect(() => validatePlugin(plugin(undefined, { realtime: {} }))).not.toThrow()
+    expect(() => validateModule(plugin(undefined, { realtime: [] as never }))).toThrow(/realtime must be \{ sockets \}/)
+    expect(() => validateModule(plugin(undefined, { realtime: { sockets: [], updates: true } as never }))).toThrow(/realtime: "updates" is not sockets/)
+    expect(() => validateModule(plugin(undefined, { realtime: {} }))).not.toThrow()
   })
 
   it('shows each socket on the consent under realtime, apart from route updates, and the account ones under accounts too', () => {
@@ -103,7 +103,7 @@ describe('a plugin\'s sockets (decision 0014 point 15)', () => {
   })
 
   it('refuses an untrusted plugin that has sockets, at load and in a sandbox package', () => {
-    expect(() => setUntrustedPlugins([plugin([socket()], { accounts: undefined })])).toThrow('realtime: sockets need a trusted plugin: socket /rooms/:room (account)')
+    expect(() => setUntrustedModules([plugin([socket()], { accounts: undefined })])).toThrow('realtime: sockets need a trusted plugin: socket /rooms/:room (account)')
     const file = { format: 1, formatVersion: 2, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { realtime: {} }, routes: [], code: 'export default {}' }
     expect(SandboxPackageFile.safeParse(file).success).toBe(true)
     expect(SandboxPackageFile.safeParse({ ...file, realtime: { sockets: [] } }).success).toBe(false)

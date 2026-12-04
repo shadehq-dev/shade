@@ -6,7 +6,7 @@ import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/tes
 import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { createEntry, deleteEntry } from '../../../../features/entries/server/collections.ts'
 import { editedLately } from '../../../../features/dashboard/server/edited-lately.ts'
-import { createPage, loadEntryProbe, POSTS, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { createPage, loadEntryProbe, POSTS, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*

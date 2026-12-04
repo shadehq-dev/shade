@@ -1,4 +1,4 @@
-import { conflict, OutboundFailure, pluginActor, type ServiceContext } from '@shadestack/core/services'
+import { conflict, OutboundFailure, moduleActor, type ServiceContext } from '@shadestack/core/services'
 import { assertCan, breakerUnavailable } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
@@ -41,21 +41,21 @@ describe('the error log over HTTP (decision 0018)', () => {
       return c.text('never')
     })
     app.post('/test/refuse-plugin', (c) => {
-      const ctx: ServiceContext = { ...baseContext(runtime, 'api'), actor: pluginActor('shop') }
+      const ctx: ServiceContext = { ...baseContext(runtime, 'api'), actor: moduleActor('shop') }
       c.set('ctx', ctx)
       assertCan(ctx.actor, 'collections.posts.publish' as never)
       return c.text('never')
     })
-    // As the plugin route dispatcher does: the matched plugin is set before its handler runs.
+    // As the module route dispatcher does: the matched module is set before its handler runs.
     app.post('/test/plugin-boom', (c) => {
-      c.set('pluginAnswer', { auth: 'public', method: 'POST', plugin: 'shop' })
+      c.set('moduleAnswer', { auth: 'public', method: 'POST', plugin: 'shop' })
       throw new Error('The shipping provider answered 502')
     })
-    // As a plugin's public route does: its context is its own, not the request's.
+    // As a module's public route does: its context is its own, not the request's.
     app.post('/test/keyed', () => {
       throw conflict({ key: 'team.errors.roleTaken', params: { key: 'blog' } }, 'A role "blog" already exists')
     })
-    // An outside service's open breaker (decision 0018 point 13), as a plugin's code meets it and as a core service answers it.
+    // An outside service's open breaker (decision 0018 point 13), as a module's code meets it and as a core service answers it.
     const open = () => new OutboundFailure('open', 'api.mollie.com', 'SHADE stopped calling api.mollie.com after repeated failures; it tries again at 14:32 UTC', Date.now() + 90_000)
     app.post('/test/open', () => {
       throw new Error('The shop could not reach its provider', { cause: open() })
@@ -64,7 +64,7 @@ describe('the error log over HTTP (decision 0018)', () => {
       throw breakerUnavailable(open(), { key: 'email.errors.unavailable', message: 'Email is not available just now. Try again in a few minutes.' })
     })
     app.post('/test/refuse-plugin-bare', () => {
-      assertCan(pluginActor('shop'), 'collections.posts.publish' as never)
+      assertCan(moduleActor('shop'), 'collections.posts.publish' as never)
       return new Response('never')
     })
     return app
@@ -136,15 +136,15 @@ describe('the error log over HTTP (decision 0018)', () => {
     const res = await app().request('/test/refuse-plugin', { method: 'POST' })
     expect(res.status).toBe(403)
     await app().request('/test/refuse-plugin', { method: 'POST' })
-    await vi.waitFor(async () => expect(await test.owner.select({ plugin: tables.pluginRefusals.plugin, count: tables.pluginRefusals.count, lastAction: tables.pluginRefusals.lastAction }).from(tables.pluginRefusals))
+    await vi.waitFor(async () => expect(await test.owner.select({ plugin: tables.moduleRefusals.plugin, count: tables.moduleRefusals.count, lastAction: tables.moduleRefusals.lastAction }).from(tables.moduleRefusals))
       .toEqual([{ plugin: 'shop', count: 2, lastAction: 'collections.posts.publish' }]))
-    // An account's refusal after it is counted, so the plugin's would have been by then.
+    // An account's refusal after it is counted, so the module's would have been by then.
     await app().request('/test/refuse', { method: 'POST' })
     await vi.waitFor(async () => expect(await test.owner.select().from(tables.permissionRefusals)).toHaveLength(1))
     expect(await test.owner.select({ actorId: tables.permissionRefusals.actorId }).from(tables.permissionRefusals)).toEqual([{ actorId: '22222222-2222-4222-8222-222222222222' }])
-    // And the plugin is counted however its route set the context: here none at all.
+    // And the module is counted however its route set the context: here none at all.
     await app().request('/test/refuse-plugin-bare', { method: 'POST' })
-    await vi.waitFor(async () => expect((await test.owner.select({ count: tables.pluginRefusals.count }).from(tables.pluginRefusals))[0]?.count).toBe(3))
+    await vi.waitFor(async () => expect((await test.owner.select({ count: tables.moduleRefusals.count }).from(tables.moduleRefusals))[0]?.count).toBe(3))
   })
 
   it('answers a 500 and a refusal at once, without waiting for the error log', async () => {

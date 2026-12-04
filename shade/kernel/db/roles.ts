@@ -3,7 +3,7 @@ import type { DbOrTx } from './client.ts'
 
 /*
  * The instance's three database roles (decision 0007 point 9): the owner owns the database and every table and alone
- * changes the schema (migrations, plugins' migrations, the restore); the running role runs every request, job and
+ * changes the schema (migrations, modules' migrations, the restore); the running role runs every request, job and
  * console command and owns nothing, so row-level security applies to it; the backup role reads everything, bypassing
  * row-level security, and writes nothing (`pg_dump` and the backup's snapshot). Every setup makes them the same way:
  * the deployment templates' init scripts and the flake run `databaseRolesSql`, the tests' servers
@@ -25,7 +25,7 @@ const ident = (name: string): string => /^[a-z_][a-z0-9_]*$/.test(name) ? name :
 
 /**
  * What the owner grants by default (`ALTER DEFAULT PRIVILEGES`), so every table, sequence and schema it creates later,
- * a new migration's or a plugin's, is the running role's to read and write and the backup role's to read, without a
+ * a new migration's or a module's, is the running role's to read and write and the backup role's to read, without a
  * grant of its own. Not tied to a schema: the restore drops and makes `public` again, and drizzle's history schema is
  * made by the first migration. Run in the instance's database by its owner or a superuser.
  */

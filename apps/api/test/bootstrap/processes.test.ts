@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
-import { listProcessStatus, requestProcessRestart, setOptionalCapability, setPluginEnabled, SYSTEM_ACTOR_ID, type ProcessThread, type ProcessThreadSpec, type ServiceContext, type ThreadFactory } from '@shadestack/core/services'
-import { manualClock, type ManualClock, definePlugin } from '@shadestack/core/testing'
+import { listProcessStatus, requestProcessRestart, setOptionalCapability, setModuleEnabled, SYSTEM_ACTOR_ID, type ProcessThread, type ProcessThreadSpec, type ServiceContext, type ThreadFactory } from '@shadestack/core/services'
+import { manualClock, type ManualClock, defineModule } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadPlugins, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
+import { loadModules, type LoadedModules, type ShadeModule } from '@shadestack/core/installed'
 import * as tables from '@shadestack/core/testing'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { baseContext } from '../../src/http/context.ts'
@@ -16,15 +16,15 @@ import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime } from '../testing/runtime.ts'
 
 /*
- * Plugins' processes on the worker container role (decision 0004 point 3, decision 0013 point 12; plugin platform
- * design §4.4, §7.1 item 10): the supervisor runs what the plugin switch, the process capability and the signed
- * declaration say, follows the `plugins` message (a plugin switched on or off, an optional capability, an admin's
+ * Modules' processes on the worker container role (decision 0004 point 3, decision 0013 point 12; module platform
+ * design §4.4, §7.1 item 10): the supervisor runs what the module switch, the process capability and the signed
+ * declaration say, follows the `plugins` message (a module switched on or off, an optional capability, an admin's
  * Restart on every worker), writes each change to `plugin_process_status` and each crash to the error log, and never
  * runs on the admin or public container roles. Each container is a runtime on the test database and the same memory
  * ports; the threads are fakes the test drives.
  */
 
-const probeDir = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/plugins/process-probe', import.meta.url))
+const probeDir = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/modules/process-probe', import.meta.url))
 
 /** A thread the test drives. */
 class FakeThread implements ProcessThread {
@@ -58,14 +58,14 @@ class FakeThread implements ProcessThread {
 
 describe('the worker\'s processes', () => {
   let test: TestDatabase
-  let loaded: LoadedPlugins
+  let loaded: LoadedModules
   let clock: ManualClock
   let redis: RedisPorts
   const threads: FakeThread[] = []
   const stops: (() => Promise<void>)[] = []
 
   /** An optional process, for the capability's switch. */
-  const optional: ShadePlugin = definePlugin({
+  const optional: ShadeModule = defineModule({
     name: 'optional-probe',
     version: '0.1.0',
     description: 'Test only',
@@ -75,17 +75,17 @@ describe('the worker\'s processes', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    const probe = ((await import(`${probeDir}/plugin.ts`)) as { default: ShadePlugin }).default
-    loaded = await loadPlugins([probe, optional], { db: test.db, migrate: false, pluginDirs: { 'process-probe': probeDir, 'optional-probe': probeDir } })
+    const probe = ((await import(`${probeDir}/module.ts`)) as { default: ShadeModule }).default
+    loaded = await loadModules([probe, optional], { db: test.db, migrate: false, moduleDirs: { 'process-probe': probeDir, 'optional-probe': probeDir } })
   })
   afterAll(async () => {
-    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
     await test.drop()
   })
   beforeEach(async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    for (const table of [tables.plugins, tables.pluginProcessStatus, tables.pluginCapabilities, tables.errorLog, tables.auditLog]) await test.owner.delete(table)
+    for (const table of [tables.plugins, tables.moduleProcessStatus, tables.moduleCapabilities, tables.errorLog, tables.auditLog]) await test.owner.delete(table)
     threads.length = 0
     clock = manualClock(Date.now())
     redis = memoryRedis(clock)
@@ -95,7 +95,7 @@ describe('the worker\'s processes', () => {
     vi.restoreAllMocks()
   })
 
-  /** A container of `role` on the test database and the instance's Redis, with the test's plugins loaded. */
+  /** A container of `role` on the test database and the instance's Redis, with the test's modules loaded. */
   function container(role: 'admin' | 'public' | 'worker' | 'all'): Runtime {
     const runtime = roleRuntime(role, { redis, clock })
     return Object.assign(runtime, { db: test.db, plugins: async () => loaded })
@@ -115,7 +115,7 @@ describe('the worker\'s processes', () => {
   }
 
   const admin = (runtime: Runtime): ServiceContext => ({ ...baseContext(runtime, 'admin'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' } })
-  /** The live threads, as `<holder> <plugin>:<process>`. */
+  /** The live threads, as `<holder> <module>:<process>`. */
   const live = () => threads.filter(thread => !thread.stopped).map(thread => `${thread.holder} ${thread.spec.plugin}:${thread.spec.process}`).sort()
   const eventually = async (check: () => unknown | Promise<unknown>) => {
     for (let tries = 0; ; tries++) {
@@ -136,7 +136,7 @@ describe('the worker\'s processes', () => {
     // Off: nothing runs.
     expect(live()).toEqual([])
     // Switched on: its singleton runs on one worker, its per-instance process on both, with their signed parameters.
-    await setPluginEnabled(admin(one), 'process-probe', { enabled: true })
+    await setModuleEnabled(admin(one), 'process-probe', { enabled: true })
     // Whichever worker heard the message first holds the singleton's lease; the other waits in standby.
     await eventually(() => expect(live().filter(name => name.endsWith(':counter'))).toHaveLength(1))
     const counter = threads.find(thread => thread.spec.process === 'counter')!
@@ -152,7 +152,7 @@ describe('the worker\'s processes', () => {
       'w2 crash starting'
     ].sort()))
 
-    // An admin's Restart: on every worker that has it, through the plugins message.
+    // An admin's Restart: on every worker that has it, through the modules message.
     const before = threads.filter(thread => thread.spec.process === 'crash')
     await requestProcessRestart(admin(one), 'process-probe', 'crash')
     await eventually(() => expect(before.every(thread => thread.stopped)).toBe(true))
@@ -167,14 +167,14 @@ describe('the worker\'s processes', () => {
     await eventually(() => expect(live().filter(name => name.includes('tidy'))).toEqual([]))
 
     // Switched off: every process of it stops, and says so.
-    await setPluginEnabled(admin(one), 'process-probe', { enabled: false })
+    await setModuleEnabled(admin(one), 'process-probe', { enabled: false })
     await eventually(() => expect(live()).toEqual([]))
     await eventually(async () => expect((await listProcessStatus(admin(one), 'process-probe')).every(row => row.status === 'stopped')).toBe(true))
   })
 
   it('records a crash in the error log as the plugin\'s, with the process as its scope', async () => {
     const worker = await startWorker('w1')
-    await setPluginEnabled(admin(worker), 'process-probe', { enabled: true })
+    await setModuleEnabled(admin(worker), 'process-probe', { enabled: true })
     await eventually(() => expect(live()).toContain('w1 process-probe:crash'))
     threads.find(thread => thread.spec.process === 'crash')!.exit(1, 'The probe crashed on purpose')
     await eventually(async () => expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.plugin, 'process-probe'))).toMatchObject([
@@ -186,11 +186,11 @@ describe('the worker\'s processes', () => {
   it('never runs a process on the admin or public container role (decision 0004 point 3)', async () => {
     const adminRole = await startWorker('a1', 'admin')
     await startWorker('p1', 'public')
-    await setPluginEnabled(admin(adminRole), 'process-probe', { enabled: true })
+    await setModuleEnabled(admin(adminRole), 'process-probe', { enabled: true })
     await clock.advance(120_000)
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(threads).toEqual([])
-    expect(await test.owner.select().from(tables.pluginProcessStatus)).toEqual([])
+    expect(await test.owner.select().from(tables.moduleProcessStatus)).toEqual([])
   })
 })
 

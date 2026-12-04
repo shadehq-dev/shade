@@ -1,7 +1,7 @@
 /*
  * How long to wait before trying again (review kernel 4): one rule for the kernel's retries, doubling from a first
  * wait up to a cap, with jitter so what failed together doesn't all try again at once. A crashed process (decision
- * 0013 point 12; plugin platform design §4.4) waits 1 s doubling to 5 min; a queued job its queue's `backoffMs`
+ * 0013 point 12; module platform design §4.4) waits 1 s doubling to 5 min; a queued job its queue's `backoffMs`
  * doubling to an hour (`kernel/queue/consumer.ts`).
  */
 

@@ -1,5 +1,5 @@
 import { roleGrants, setModuleSwitch } from '@shadestack/core/testing'
-import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/modules/entry-probe/testing.ts'
 import { createCustomRole, createEntry, createTeamMember } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'

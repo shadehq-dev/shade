@@ -1,17 +1,17 @@
-import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names.ts'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { namespaceProblem, repeatProblems } from '../../../kernel/modules/names.ts'
+import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
 import { holdsJson } from '../../entries/shared/index.ts'
 import { hasDataSource, registerDataSource, unregisterDataSource, type DataSource } from './sources.ts'
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
-    /** Data sources a page's loops read (decision 0008); names are `<plugin>.<name>`. */
+  interface ShadeModule<N extends string = string> {
+    /** Data sources a page's loops read (decision 0008); names are `<module>.<name>`. */
     dataSources?: DataSource[]
   }
 }
 
-/** The sources registered through plugins, so a new load can forget them. */
+/** The sources registered through modules, so a new load can forget them. */
 let registered: string[] = []
 
 registerManifestPart({

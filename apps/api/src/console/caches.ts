@@ -1,16 +1,16 @@
 /**
- * After a restore or an import has replaced the content, every plugin's cached values are cleared
- * (`clearEveryPluginCache`): they were read from what was there before, and none of it may come back.
+ * After a restore or an import has replaced the content, every module's cached values are cleared
+ * (`clearEveryModuleCache`): they were read from what was there before, and none of it may come back.
  */
-import { clearEveryPluginCache } from '@shadestack/core/services'
+import { clearEveryModuleCache } from '@shadestack/core/services'
 import { createRedisPorts } from '../redis/driver.ts'
 
-/** Clears every plugin's cached values in the Redis at `redisUrl`, for `command`. False when Redis does not answer. */
-export async function clearPluginCaches(redisUrl: string, command: string): Promise<boolean> {
+/** Clears every module's cached values in the Redis at `redisUrl`, for `command`. False when Redis does not answer. */
+export async function clearModuleCaches(redisUrl: string, command: string): Promise<boolean> {
   const redis = createRedisPorts(redisUrl, { name: `shade-${command}` })
   try {
     await redis.ping(5000)
-    await clearEveryPluginCache(redis.ports.cache)
+    await clearEveryModuleCache(redis.ports.cache)
     return true
   } catch {
     return false

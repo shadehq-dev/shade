@@ -7,7 +7,7 @@ import { log } from '../log.ts'
 /*
  * The scoped database handle (decision 0019 point 8.1): every statement it sends runs in a transaction whose
  * `shade.owner` and `shade.tenant` settings (`set_config(…, true)`) name who runs it, so row-level security can tell
- * one module's or plugin's rows from another's. Made the way `tracedDb` is: the handle is the drizzle database or
+ * one module's or module's rows from another's. Made the way `tracedDb` is: the handle is the drizzle database or
  * transaction it was made over (`Object.create`), with another session on it, so every helper typed `DbOrTx` keeps
  * working and `instanceof PgTransaction` still holds. drizzle's session only asks its client for `unsafe(…)`, which
  * the scoped client answers:
@@ -18,7 +18,7 @@ import { log } from '../log.ts'
  * - A transaction opened on the handle reserves a connection and sends `BEGIN` (with its isolation level and access
  *   mode: never a later `SET TRANSACTION`, which fails once the settings' `select` ran) and the settings as one simple
  *   query, together with its first statement. The settings are sent again only when a statement's owner differs from
- *   the one the transaction holds: another module's or a plugin's handle on the same transaction. A savepoint that
+ *   the one the transaction holds: another module's or a module's handle on the same transaction. A savepoint that
  *   rolls back undoes what was set inside it, so the owner is then forgotten and sent with the next statement. A
  *   read-only transaction's `COMMIT` is not waited for: the connection goes back to the pool once it is answered. Once
  *   a statement in it failed (and no savepoint's rollback undid that) it is waited for, so a commit that answers
@@ -57,7 +57,7 @@ export interface Scope {
   readonly tenant: string
 }
 
-/** A module's name (`kernel` among them) or a plugin's, as `plugin:<name>`. */
+/** A module's name (`kernel` among them) or a module's, as `plugin:<name>`. */
 const OWNER = /^(plugin:)?[a-z][a-z0-9-]*$/
 const ISOLATION_LEVELS = new Set(['read uncommitted', 'read committed', 'repeatable read', 'serializable'])
 const ACCESS_MODES = new Set(['read only', 'read write'])

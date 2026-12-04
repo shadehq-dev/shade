@@ -85,7 +85,7 @@ export async function queueBuilds(db: DbOrTx, wanted: (model: Model) => Promise<
   return queued
 }
 
-// The worker looks every minute: a first start, a language added, a plugin with other fields or `searchText`.
+// The worker looks every minute: a first start, a language added, a module with other fields or `searchText`.
 registerCoreSchedule({
   name: 'search.reconcile',
   feature: 'search',

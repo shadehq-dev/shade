@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import type { BackgroundSchedule } from '@shadestack/core/plugins'
+import type { BackgroundSchedule } from '@shadestack/core/installed'
 import * as tables from '@shadestack/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { onUnhandledRejection, reportOnce, reportRecovered, sandboxCrashes } from '../../src/bootstrap/capture.ts'
@@ -24,7 +24,7 @@ describe('where the API catches what fails (decision 0018)', () => {
     // Redis's ports in memory (the scheduler's leases, the worker's heartbeat).
     runtime = testRuntime({}, { redis: memoryRedis() })
     Object.assign(runtime, { db: test.db })
-    // No plugins until a test loads its own: the real loader would fail on the unused pool.
+    // No modules until a test loads its own: the real loader would fail on the unused pool.
     withSchedules()
   })
   afterEach(async () => {
@@ -34,7 +34,7 @@ describe('where the API catches what fails (decision 0018)', () => {
     await test.drop()
   })
 
-  /** The runtime with no plugins but these schedules loaded. */
+  /** The runtime with no modules but these schedules loaded. */
   function withSchedules(schedules: BackgroundSchedule[] = []) {
     Object.assign(runtime, { plugins: vi.fn(async () => ({ plugins: [], routes: new Map(), schedules })) })
   }
@@ -58,7 +58,7 @@ describe('where the API catches what fails (decision 0018)', () => {
   })
 
   it('records an uploaded plugin\'s process that stopped by itself as source sandbox', async () => {
-    // The sandbox calls this when a plugin's process exits on its own (sandbox/host.test.ts stops one for real).
+    // The sandbox calls this when a module's process exits on its own (sandbox/host.test.ts stops one for real).
     sandboxCrashes(report => runtime.reportError(report))('counter', 3)
     await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'sandbox', plugin: 'counter', name: 'SandboxCrash', message: 'The untrusted counter plugin stopped (exit code 3)' }]))
   })

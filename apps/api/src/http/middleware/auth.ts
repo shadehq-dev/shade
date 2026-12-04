@@ -50,7 +50,7 @@ export interface SessionOptions {
   /**
    * Also take an automation token (`Authorization: Bearer`, decision 0010 point 14) instead of the session: the admin
    * API's routes. Never the routes of a person's own account, signing in, the team and tokens, accounts' accounts,
-   * services, or plugin packages and approvals (routes/api.ts), which refuse any `Authorization` header.
+   * services, or module packages and approvals (routes/api.ts), which refuse any `Authorization` header.
    */
   tokens?: boolean
   /**

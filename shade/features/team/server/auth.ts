@@ -23,7 +23,7 @@ import { acceptInvitationBySignIn } from './auth-store.ts'
 import { db } from './data.ts'
 
 /**
- * A passkey assertion checked to confirm who is already signed in (`confirmIdentity`, the plugin approval flow of
+ * A passkey assertion checked to confirm who is already signed in (`confirmIdentity`, the module approval flow of
  * decision 0011 point 6), not to sign in: Better Auth's own verification runs (challenge, origin, signature, counter),
  * then the passkey must be this team member's, and no session is made. Set only around that call.
  */
@@ -54,7 +54,7 @@ async function confirmWithPasskey(memberId: string, verify: () => Promise<unknow
  * - Inactive team members and AI team members never get a session: refused with the same error as a wrong password.
  * - Every sign-in (password, two-factor code, passkey) sets `last_login_at` and is audited once as `team.login`,
  *   with the IP hashed (`meta.ipHash`) and `via: admin` (editors only sign in through the admin).
- *   A password sign-in is recorded after the two-factor plugin had its say (the `shade-sign-in` plugin below): when
+ *   A password sign-in is recorded after the two-factor module had its say (the `shade-sign-in` module below): when
  *   a code is still needed there is no sign-in yet, and the code step records it. Sessions re-issued for someone
  *   already signed in (a password change, confirming two-factor) are not sign-ins.
  * - The code step after the password must come within 10 minutes; "Trust this browser" lasts 30 days. Wrong codes
@@ -65,11 +65,11 @@ async function confirmWithPasskey(memberId: string, verify: () => Promise<unknow
  * - Made through `createTeamAuth` (auth-loader.ts), which imports this file on first use: Better Auth takes a second to
  *   load, and most of what imports core never signs anyone in.
  * - Only reviewed parts of Better Auth (decision 0009): its core, two-factor and passkeys. `scripts/better-auth.test.ts`
- *   lists the plugins loaded here and fails when one is added without updating it and 0009.
+ *   lists the modules loaded here and fails when one is added without updating it and 0009.
  */
 /**
- * The options the team's Better Auth is typed by: its plugins, by Better Auth's own types. Named, so this file's own
- * declarations name them instead of spelling out what they reach (the passkey plugin's WebAuthn types, from a package
+ * The options the team's Better Auth is typed by: its modules, by Better Auth's own types. Named, so this file's own
+ * declarations name them instead of spelling out what they reach (the passkey module's WebAuthn types, from a package
  * core doesn't depend on). Nothing outside this file sees it: auth-loader.ts hands out an opaque handle.
  */
 type TeamAuthConfig = Omit<BetterAuthOptions, 'plugins'> & {
@@ -80,7 +80,7 @@ type TeamAuthConfig = Omit<BetterAuthOptions, 'plugins'> & {
 const signInRefused = () => new APIError('UNAUTHORIZED', { message: 'Invalid email or password', key: 'team.errors.invalidLogin', code: 'SHADE_SIGN_IN_REFUSED' })
 
 /**
- * One identity provider for Better Auth's `generic-oauth` plugin (decision 0009 point 10): its preset, with the ID token
+ * One identity provider for Better Auth's `generic-oauth` module (decision 0009 point 10): its preset, with the ID token
  * always verified against the provider's published keys (a provider whose keys can't be read is not offered), PKCE,
  * state and nonce (Better Auth's defaults), nobody created, and signing out of SHADE leaving the provider alone. Only
  * `openid email profile` is asked for: no refresh token. `emailVerified` is SHADE's rule (oidc.ts), which Better Auth's
@@ -229,7 +229,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
         }
       }),
       genericOAuth({ config: (oidc?.providers ?? []).map(provider => oidcProviderConfig(provider, oidc!)) }),
-      // After two-factor (plugins' hooks run in order): a password sign-in that still needs a code has no session
+      // After two-factor (modules' hooks run in order): a password sign-in that still needs a code has no session
       // left here, so only real sign-ins are recorded, a trusted browser's included.
       {
         id: 'shade-sign-in',
@@ -268,7 +268,7 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
             // new sign-in. (The code step of signing in has no session yet, so it does count.)
             if (context?.path === '/change-password') return
             if (context?.path?.startsWith('/two-factor/') && context.context.session) return
-            // Password sign-ins are recorded by the `shade-sign-in` plugin, once two-factor has decided.
+            // Password sign-ins are recorded by the `shade-sign-in` module, once two-factor has decided.
             if (context?.path?.startsWith('/sign-in/')) return
             // A first sign-in through a provider accepts the invitation: the provider proved the address.
             if (context?.path?.startsWith('/callback/')) await acceptInvitationBySignIn(handle, session.userId)
@@ -405,7 +405,7 @@ export async function teamPasskeyOptions(auth: TeamBetterAuth, headers: Headers)
   return { value: result.response, headers: result.headers }
 }
 
-/** WebAuthn's JSON of an assertion, as Better Auth's passkey plugin takes it. */
+/** WebAuthn's JSON of an assertion, as Better Auth's passkey module takes it. */
 type PasskeyAssertion = NonNullable<Parameters<TeamBetterAuth['api']['verifyPasskeyAuthentication']>[0]>['body']['response']
 
 /**

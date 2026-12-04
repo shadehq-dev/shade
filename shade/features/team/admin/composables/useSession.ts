@@ -77,7 +77,7 @@ export function useSession() {
    * Signs out: first goes to `/login`, so the unsaved-changes question comes before anything ends (a "Keep editing"
    * answer leaves the session as it was). Then `POST /api/auth/logout`; when that fails the person is told, taken
    * back, and stays signed in. Then the admin loads again, so nothing of this session stays in the tab (cached data,
-   * the packages' pages, the plugin switch).
+   * the packages' pages, the module switch).
    */
   async function logout(): Promise<void> {
     const back = useRoute().fullPath

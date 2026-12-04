@@ -15,7 +15,7 @@ import { db } from './data.ts'
 
 /*
  * Locations (decision 0002 point 21.3): the places of the business with their addresses, on the Locations screen in
- * Settings. Admins change them (`settings.update`), the team reads them (`settings.read`), and plugins read them
+ * Settings. Admins change them (`settings.update`), the team reads them (`settings.read`), and modules read them
  * through the SDK (`mainLocation`: the seller on a shop's invoices). There is one main location whenever there are
  * any: the first one added, or the one an admin chose; removing it makes the oldest of the rest the main one.
  */
@@ -62,7 +62,7 @@ export async function listLocations(ctx: ServiceContext): Promise<Location[]> {
 
 /**
  * The business's main location: its own address, the seller on an invoice. Null while no location is added. For
- * trusted plugins' code (the SDK's `mainLocation`), in the caller's transaction when there is one.
+ * trusted modules' code (the SDK's `mainLocation`), in the caller's transaction when there is one.
  */
 export async function mainLocation(ctx: { db: DbOrTx }): Promise<Location | null> {
   const [row] = await db(ctx).select().from(locations).where(eq(locations.main, true))
@@ -116,7 +116,7 @@ export async function updateLocation(ctx: ServiceContext, id: string, input: z.i
 
 /**
  * Removes a location. Permission `settings.update`. Removing the main one makes the oldest of the rest main. What a
- * plugin issued with its address (an invoice) keeps the address as it was. Audited (`locations.delete`).
+ * module issued with its address (an invoice) keeps the address as it was. Audited (`locations.delete`).
  */
 export async function deleteLocation(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'settings.update')

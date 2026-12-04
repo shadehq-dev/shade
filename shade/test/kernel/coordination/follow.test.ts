@@ -4,7 +4,7 @@ import { announce, follow, SAFETY_REREAD_MS, type RereadCause } from '../../../k
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 
 /*
- * Messages replacing polling (decision 0007 point 3; plugin platform design §4.7, §8), on the memory ports with a test
+ * Messages replacing polling (decision 0007 point 3; module platform design §4.7, §8), on the memory ports with a test
  * clock: a message makes a follower re-read at once, a lost one is caught by the 60-second safety re-read, and a
  * reconnect makes it re-read at once. `apps/api/src/redis/messages.test.ts` runs the containers' followers on a
  * real Redis and Postgres.

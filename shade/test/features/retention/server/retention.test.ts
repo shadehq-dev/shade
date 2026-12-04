@@ -4,7 +4,7 @@ import { pgTable, text } from 'drizzle-orm/pg-core'
 import '../../../../features/email/server/kept-data.ts'
 import '../../../../features/team/server/kept-data.ts'
 import '../../../../features/accounts/server/kept-data.ts'
-import '../../../../features/plugin-manager/server/kept-data.ts'
+import '../../../../features/packages/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
 import { captureLog } from '../../../testing/log.ts'
 import { holdLock } from '../../../testing/locks.ts'
@@ -14,9 +14,9 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { getRetention, previewPurge, purgeExpired, registerRetention, updateRetention } from '../../../../features/retention/server/retention.ts'
-import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import entryProbe from '../../../testing/fixtures/plugins/entry-probe/plugin.ts'
-import { entryProbePostsVersions } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
+import entryProbe from '../../../testing/fixtures/modules/entry-probe/module.ts'
+import { entryProbePostsVersions } from '../../../testing/fixtures/modules/entry-probe/server/collections.generated.sql.ts'
 import { createEntry, listEntryVersions, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { contextBeforeQuery } from '../../../testing/interleave.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
@@ -54,7 +54,7 @@ describe('retention', () => {
     expect(kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['email-log', 'audit-log', 'request-protection']))
     expect(kinds.find(kind => kind.key === 'email-log')).toMatchObject({ days: 90, defaultDays: 90, minDays: 7, fixed: false })
     expect(kinds.find(kind => kind.key === 'request-protection')).toMatchObject({ days: 1, fixed: true })
-    // SHADE's own kinds name no plugin; the admin groups the plugins' kinds under their plugin (UI review 5e).
+    // SHADE's own kinds name no module; the admin groups the modules' kinds under their module (UI review 5e).
     expect(kinds.find(kind => kind.key === 'email-log')).not.toHaveProperty('plugin')
   })
 
@@ -165,7 +165,7 @@ describe('retention', () => {
   })
 
   it('keeps an old version a plugin took while the purge ran (concurrency pass)', async () => {
-    // The plugin keeps its versions in a table of its own, named in its keptVersions: its query runs inside the purge's
+    // The module keeps its versions in a table of its own, named in its keptVersions: its query runs inside the purge's
     // DELETE, as content, which row-level security lets read that table.
     await test.owner.execute(sql`create table if not exists entry_probe_kept (version_id text not null)`)
     await loadEntryProbe(test, { extend: { db: { migrationsFolder: 'migrations', collectionTables: entryProbe.db!.collectionTables, tables: { kept: entryProbeKept } }, keptVersions: { tables: [entryProbeKept], versions: (_db, collection) => sql`select lower(${entryProbeKept.versionId}) from ${entryProbeKept} where ${collection}::text = ${POSTS}` } } })
@@ -173,7 +173,7 @@ describe('retention', () => {
       const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan-race', date: '2026-01-01' } })
       const kept = entry.meta.latestVersionId!
       await test.owner.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
-      // Before the purge deletes, the plugin keeps the version and the entry is saved again: it is no longer the latest.
+      // Before the purge deletes, the module keeps the version and the entry is saved again: it is no longer the latest.
       let latest = ''
       const meanwhile = async () => {
         await test.owner.insert(entryProbeKept).values({ versionId: kept })
@@ -235,7 +235,7 @@ describe('retention', () => {
   })
 
   it('cleans up uninstall backups and request protection', async () => {
-    await test.owner.insert(tables.pluginBackups).values([
+    await test.owner.insert(tables.moduleBackups).values([
       { plugin: 'bookings', version: '1', rows: 1, data: {}, createdAt: daysAgo(91) },
       { plugin: 'shop', version: '1', rows: 1, data: {}, createdAt: daysAgo(10) }
     ])
@@ -249,7 +249,7 @@ describe('retention', () => {
     const due = { 'plugin-backups': 1, 'request-protection': 2 }
     expect(await previewPurge(ctx(), NOW)).toEqual(due)
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual(due)
-    expect((await test.owner.select().from(tables.pluginBackups)).map(row => row.plugin)).toEqual(['shop'])
+    expect((await test.owner.select().from(tables.moduleBackups)).map(row => row.plugin)).toEqual(['shop'])
     expect((await test.owner.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['new'])
     expect(await previewPurge(ctx(), NOW)).toEqual({})
     await expect(previewPurge(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })

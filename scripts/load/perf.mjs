@@ -31,7 +31,7 @@ const scales = option('--scales', '1,0.1').split(',').map(Number)
 const withLoad = !args.includes('--no-load') && scales.includes(1)
 const keep = args.includes('--keep')
 
-if (!existsSync(join(workspace, 'pnpm-workspace.yaml')) || !existsSync(join(workspace, 'plugins', 'website', 'plugin.ts'))) {
+if (!existsSync(join(workspace, 'pnpm-workspace.yaml')) || !existsSync(join(workspace, 'plugins', 'website', 'module.ts'))) {
   console.error('pnpm perf runs inside the SHADE workspace: it installs the website, payments, commerce and appointments plugins, which are its neighbours of shade/ (plugins/).')
   process.exit(2)
 }
@@ -67,7 +67,7 @@ const sh = (script, env = {}, cwd = '/work/shade') => run('docker', ['exec', '-w
 }).flatMap(([key, value]) => ['-e', `${key}=${value}`]), container, 'sh', '-c', script])
 
 const exclude = ['./node_modules', '*/node_modules', '.git', 'e2e/.data', '*/.nuxt', '*/.output', './docs', './site', './plans', './plugins/analytics', './plugins/discord', './plugins/editorial', './plugins/error-forwarding', './plugins/forms', './plugins/import', './plugins/nl', './plugins/project', './shade/apps/admin'].map(path => `--exclude='${path}'`).join(' ')
-const filters = ['@shadestack/core', '@shadestack/api', '@shadestack/e2e', '@shadestack/plugin-website', '@shadestack/plugin-payments', 'shade-plugin-commerce', 'shade-plugin-appointments'].map(name => `--filter "${name}..."`).join(' ')
+const filters = ['@shadestack/core', '@shadestack/api', '@shadestack/e2e', '@shadestack/module-website', '@shadestack/module-payments', '@shadestack/module-commerce', '@shadestack/module-appointments'].map(name => `--filter "${name}..."`).join(' ')
 need(sh([
   'set -e',
   'mkdir -p /work /out',

@@ -12,7 +12,7 @@ export const errorLog = pgTable('error_log', {
   fingerprint: text('fingerprint').notNull().unique(),
   /** `api`, `hook`, `job`, `sandbox`, `site` or `plugin:<name>`. */
   source: text('source').notNull(),
-  /** `error` or `warning` (decision 0018 point 2): a warning never fires `new-error` or makes a plugin unhealthy. */
+  /** `error` or `warning` (decision 0018 point 2): a warning never fires `new-error` or makes a module unhealthy. */
   level: text('level', { enum: ['error', 'warning'] }).notNull().default('error'),
   plugin: text('plugin'),
   /** The core feature whose schedule or queue failed (decision 0003 point 20.6), for its health; null for the rest. */
@@ -21,7 +21,7 @@ export const errorLog = pgTable('error_log', {
   scope: text('scope'),
   /**
    * Who wrote the sample: `server` (SHADE's own capture points) or `browser` (a site's visitors, decision 0018; a
-   * plugin's admin part in an editor's browser, decision 0018). A browser's name, message and stack are its own text,
+   * module's admin part in an editor's browser, decision 0018). A browser's name, message and stack are its own text,
    * or an attacker's: shown to admins on the Errors screen, never quoted in an alert or an email.
    */
   reported: text('reported').notNull().default('server'),
@@ -72,10 +72,10 @@ export const permissionRefusals = pgTable('permission_refusals', {
 ])
 
 /**
- * Permission refusals of a plugin acting as itself (decision 0011), per plugin per hour, for the plugin refusal alert.
- * Every plugin actor shares the system's id, so they are counted by the plugin's name instead.
+ * Permission refusals of a module acting as itself (decision 0011), per module per hour, for the module refusal alert.
+ * Every module actor shares the system's id, so they are counted by the module's name instead.
  */
-export const pluginRefusals = pgTable('plugin_refusals', {
+export const moduleRefusals = pgTable('plugin_refusals', {
   plugin: text('plugin').notNull(),
   hour: timestamp('hour', { withTimezone: true }).notNull(),
   count: integer('count').notNull().default(0),

@@ -113,11 +113,11 @@ where Shade Desk belongs.
 ## Threat model
 | Threat | Test |
 | --- | --- |
-| An editor, custom role, AI account, plugin, program or the system holds the programs actions | `shade/test/features/programs/server/programs.test.ts`, `shade/test/kernel/plugins/loader.test.ts` |
+| An editor, custom role, AI account, plugin, program or the system holds the programs actions | `shade/test/features/programs/server/programs.test.ts`, `shade/test/kernel/modules/loader.test.ts` |
 | A program is approved without the typed name, the password and a second factor | `shade/test/features/programs/server/programs.test.ts`, `e2e/tests/programs.spec.ts` |
 | A program's token reaches MCP, acts beyond its declared uses, or outlives its owner or the program | `shade/test/features/programs/server/programs.test.ts`, `shade/test/features/programs/server/host.test.ts` |
 | A raw token is kept, logged or shown beside a host | `shade/test/features/programs/server/host.test.ts`, `apps/api/test/orchestrators/host.test.ts` |
-| A plugin calls a program its capability does not name | `shade/test/features/programs/server/host.test.ts`, `shade/plugin-sdk/test/testing.programs.test.ts` |
+| A plugin calls a program its capability does not name | `shade/test/features/programs/server/host.test.ts`, `shade/module-sdk/test/testing.programs.test.ts` |
 | An erase deletes SHADE's data while a program still keeps some | `shade/test/features/programs/server/host.test.ts` |
 | A programs route lacks its permission check | `apps/api/test/sweep/access-table.ts`, `shade/test/contract/service-access.ts` |
 | A program's outgoing call reaches an undeclared or private address | To be built (SHADE's side); the host's own tests are in shade-programs |

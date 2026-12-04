@@ -14,7 +14,7 @@
  * stdout (`--json`): `{ id, token, prefix, kind, name, member: { id, email }, expiresAt }`, the token only there. Without
  * one of them nothing is made. The log goes to stderr, so stdout holds the token only. The token is made by core's own service with its checks: an MCP token only for an `ai` member, an automation
  * token as the member it belongs to (with the member's own actions and the actions automation may never hold).
- * The installed plugins are loaded first, as `export` loads them, so a plugin's actions and collections can be given.
+ * The installed modules are loaded first, as `export` loads them, so a module's actions and collections can be given.
  * Audited `tokens.manage`, via the console.
  *
  * Exit code: 0 made, 1 refused or failed.
@@ -29,7 +29,7 @@ import { CreateApiTokenInput, type Actor } from '@shadestack/core/schema'
 import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { CONSOLE_ACTOR, consoleContext } from './context.ts'
-import { loadConsolePlugins } from './plugins.ts'
+import { loadConsoleModules } from './modules.ts'
 
 const USAGE = 'usage: create-token --email <member> --kind build|read|mcp|data|automation --name <label> (--out <file> | --stdout | --json) [--expires <date>] [--grant <collection>=read|write] [--action <action>]'
 
@@ -101,7 +101,7 @@ export interface Member {
 }
 
 export interface CreateTokenDeps {
-  /** Loads the plugins; resolves to the names of those that could not be loaded or are on but not installed. */
+  /** Loads the modules; resolves to the names of those that could not be loaded or are on but not installed. */
   plugins: () => Promise<{ leftOut: string[] }>
   member: (email: string) => Promise<Member | null>
   /** Core's `createApiToken`, as `actor`. */
@@ -126,7 +126,7 @@ export async function runCreateToken(argv: string[], deps: CreateTokenDeps): Pro
     deps.err(`No team member has the email ${args.email}`)
     return 1
   }
-  // A plugin's actions and collections exist only once it is loaded; one left out is named, and core's service then
+  // A module's actions and collections exist only once it is loaded; one left out is named, and core's service then
   // refuses what it would have given.
   const { leftOut } = await deps.plugins()
   if (leftOut.length) deps.err(`Not loaded: ${leftOut.join(', ')} (could not be loaded, or switched on but not installed here). The log says why.`)
@@ -187,12 +187,12 @@ export function databaseDeps(db: ServiceContext['db'], plugins: CreateTokenDeps[
 
 async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
-  // The plugins' loading logs; stdout holds the token only.
+  // The modules' loading logs; stdout holds the token only.
   configureLog({ write: line => process.stderr.write(`${line}\n`) })
   const config = loadConfig()
   const db = createDb(config.DATABASE_URL, { max: 1 })
   try {
-    return await runCreateToken(argv, databaseDeps(db, () => loadConsolePlugins(config, db)))
+    return await runCreateToken(argv, databaseDeps(db, () => loadConsoleModules(config, db)))
   } finally {
     await db.$client.end()
   }

@@ -19,7 +19,7 @@ export const MCP_SERVER_INFO = { name: 'shade', version: '0.1.0' } as const
  * The most array elements and object keys one tool call's arguments may hold together (the SDK's
  * `maxToolInputElements`, GHSA-46jr-4wx8-v453): without it, one request within the body limit could exhaust the
  * API's memory while the SDK validates it. Above the largest input a tool needs: an entry with a json field as large as
- * a plugin keeps one (the website plugin's page trees, at most 5000 nodes) at about 20 per node. A call over it gets an `isError` result.
+ * a module keeps one (the website module's page trees, at most 5000 nodes) at about 20 per node. A call over it gets an `isError` result.
  */
 export const MCP_MAX_TOOL_INPUT_ELEMENTS = 100_000
 
@@ -41,7 +41,7 @@ function isAllowedComputed(action: string): boolean {
 
 /**
  * Checks the tool list once, at creation: a forbidden static action or a duplicated name is a programming
- * error in core or a plugin, so the server refuses to start rather than expose it.
+ * error in core or a module, so the server refuses to start rather than expose it.
  */
 function checkTools(tools: readonly McpToolSpec[]): void {
   const names = new Set<string>()

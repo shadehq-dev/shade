@@ -6,7 +6,7 @@ import { conflict } from '../../../kernel/errors.ts'
 import type { Counters } from '../../../kernel/ports.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
-import { setRoomCheck } from '../../../kernel/queue/plugin-jobs.ts'
+import { setRoomCheck } from '../../../kernel/queue/module-jobs.ts'
 import { LIMIT_NAMES, LIMITS_IN_MB, type LimitName, type LimitUsage, type UsageOverview } from '../shared/limits.ts'
 import { limitUsage } from './limit-usage.sql.ts'
 import { db } from './data.ts'
@@ -135,7 +135,7 @@ export async function assertRoom(ctx: DataContext, limit: Exclude<LimitName, 'ap
   if (used + adding > max) throw full(limit)
 }
 
-// The kernel asks it before a plugin's new job (the room check port, `kernel/ports.ts`).
+// The kernel asks it before a module's new job (the room check port, `kernel/ports.ts`).
 setRoomCheck((db, limit) => assertRoom({ db }, limit))
 
 /** Whether there is room, without refusing: for an email over the day's limit, logged as `limited` and not sent. */
@@ -234,9 +234,9 @@ export async function limitsToAlert(ctx: DataContext, now = new Date()): Promise
 
 /**
  * The database limit for what the team creates (decision 0004 point 15.4): refused for a team member (or their token), never
- * for a visitor's write, a plugin acting for one, or the system, so a full database never loses a customer's order.
+ * for a visitor's write, a module acting for one, or the system, so a full database never loses a customer's order.
  */
 export async function assertTeamRoom(ctx: DataContext, actor: { role: string } | null | undefined, now = new Date()): Promise<void> {
-  // The team's roles (`TeamRole`): what they create is refused at the database limit; visitors', plugins' and the system's goes on.
+  // The team's roles (`TeamRole`): what they create is refused at the database limit; visitors', modules' and the system's goes on.
   if (actor && TeamRole.safeParse(actor.role).success) await assertRoom(ctx, 'database', 1, now)
 }

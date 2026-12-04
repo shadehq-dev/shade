@@ -4,7 +4,7 @@ import { openSection } from '../helpers.ts'
 import { expectAccessible } from '../a11y.ts'
 
 // The admin's main screens (decision 0015). Runs last, so the earlier tests left content on every screen. The website's
-// screens (pages, theme, redirects) are the website plugin's: its own browser tests check them (decision 0012).
+// screens (pages, theme, redirects) are the website module's: its own browser tests check them (decision 0012).
 const screens = ['/', '/media', '/trash', '/collections/entry-probe-posts', '/team', '/tokens', '/plugins', '/email', '/accounts', '/settings-home', '/settings', '/privacy', '/audit', '/errors', '/profile', '/appearance', '/plugins/dev-probe/probe', '/plugin-settings/slot-probe']
 
 for (const path of screens) {

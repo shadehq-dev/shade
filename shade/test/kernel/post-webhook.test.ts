@@ -14,7 +14,7 @@ import { useBreakers } from '../../kernel/breaker.ts'
 const postWebhook = (url: string, options: Omit<Parameters<typeof post>[1], 'redirectMessage'>) => post(url, { ...options, redirectMessage: buildHookRedirectMessage })
 
 /*
- * Core's own webhooks (the frontends' build hooks) go out through `guardedFetch`, like plugins' calls: strictly https,
+ * Core's own webhooks (the frontends' build hooks) go out through `guardedFetch`, like modules' calls: strictly https,
  * public addresses only. As in `outbound.test.ts`, a local https server with its own certificate for *.example.test
  * stands in for the internet: names resolve through a stub, and `dial` sends the connection for a checked address to
  * the local server. Nothing here leaves the machine.

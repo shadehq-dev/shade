@@ -10,7 +10,7 @@ import { setCustomRoles, isAssignable } from '../../../../features/team/shared/r
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
 import { purgeExpired, retentionTargets } from '../../../../features/retention/server/retention.ts'
-import { listErrors, PLUGIN_PART_GROUPS_PER_HOUR, recordError, recordPermissionRefusal, reportPluginPartError, reportSiteError, setErrorResolved, SITE_GROUPS_PER_HOUR } from '../../../../features/errors/server/errors.ts'
+import { listErrors, PLUGIN_PART_GROUPS_PER_HOUR, recordError, recordPermissionRefusal, reportModulePartError, reportSiteError, setErrorResolved, SITE_GROUPS_PER_HOUR } from '../../../../features/errors/server/errors.ts'
 import { log } from '../../../../kernel/log.ts'
 import { permissionRefused } from '../../../../kernel/errors.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -172,8 +172,8 @@ describe('the error log (decision 0018)', () => {
     const report = { plugin: 'slot-probe', part: 'widget' as const, id: 'broken', name: 'Error', message: 'The widget is broken on purpose', stack: 'Error: x\n    at setup (http://localhost/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/BrokenWidget.mjs:1:20)', path: '/collections/posts/1?token=secret#top' }
 
     it('records a failing widget as the plugin’s error, with the part as its scope and the admin’s path only', async () => {
-      await reportPluginPartError(context(editor), report, known)
-      await reportPluginPartError(context(admin), report, known)
+      await reportModulePartError(context(editor), report, known)
+      await reportModulePartError(context(admin), report, known)
       const [group] = await test.owner.select().from(tables.errorLog)
       expect(group).toMatchObject({ source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'widget broken', reported: 'browser', message: 'The widget is broken on purpose', path: '/collections/posts/1', count: 2 })
       // Who reported it is not kept: the log holds no personal data.
@@ -183,38 +183,38 @@ describe('the error log (decision 0018)', () => {
     })
 
     it('takes reports from signed-in editors only, of parts an installed plugin has, checked like any input', async () => {
-      await expect(reportPluginPartError(context(null), report, known)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-      await expect(reportPluginPartError(context({ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:slot-probe', plugin: 'slot-probe' }), report, known)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      await expect(reportPluginPartError(context(editor), { ...report, plugin: 'made-up' }, known)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-      await expect(reportPluginPartError(context(editor), { ...report, part: 'panel' }, known)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-      await expect(reportPluginPartError(context(editor), { ...report, part: 'page' as never }, known)).rejects.toMatchObject({ code: 'VALIDATION' })
-      await expect(reportPluginPartError(context(editor), { ...report, message: 'x'.repeat(1001) }, known)).rejects.toMatchObject({ code: 'VALIDATION' })
-      await expect(reportPluginPartError(context(editor), { ...report, path: 'no-slash' }, known)).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(reportModulePartError(context(null), report, known)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      await expect(reportModulePartError(context({ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:slot-probe', plugin: 'slot-probe' }), report, known)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(reportModulePartError(context(editor), { ...report, plugin: 'made-up' }, known)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(reportModulePartError(context(editor), { ...report, part: 'panel' }, known)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(reportModulePartError(context(editor), { ...report, part: 'page' as never }, known)).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(reportModulePartError(context(editor), { ...report, message: 'x'.repeat(1001) }, known)).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(reportModulePartError(context(editor), { ...report, path: 'no-slash' }, known)).rejects.toMatchObject({ code: 'VALIDATION' })
       expect(await test.owner.select().from(tables.errorLog)).toEqual([])
     })
 
     it('counts made-up errors past the hourly limit in one overflow group, and keeps counting the groups it has', async () => {
       const now = new Date()
-      await reportPluginPartError(context(editor), report, known, new Date(now.getTime() - 2 * HOUR))
+      await reportModulePartError(context(editor), report, known, new Date(now.getTime() - 2 * HOUR))
       await test.owner.insert(tables.errorLog).values(Array.from({ length: PLUGIN_PART_GROUPS_PER_HOUR }, (_, index) => ({
         fingerprint: `part-${index}`, source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'widget broken', reported: 'browser', name: 'Error', message: `seed ${index}`, version: '0.1.0', firstSeenAt: now, lastSeenAt: now
       })))
-      await reportPluginPartError(context(editor), { ...report, message: 'made up one', stack: undefined }, known, now)
-      await reportPluginPartError(context(editor), { ...report, message: 'made up two', stack: undefined }, known, now)
-      expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.name, 'PluginPartErrorOverflow'))).toMatchObject([{ count: 2 }])
-      await reportPluginPartError(context(editor), report, known, now)
+      await reportModulePartError(context(editor), { ...report, message: 'made up one', stack: undefined }, known, now)
+      await reportModulePartError(context(editor), { ...report, message: 'made up two', stack: undefined }, known, now)
+      expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.name, 'ModulePartErrorOverflow'))).toMatchObject([{ count: 2 }])
+      await reportModulePartError(context(editor), report, known, now)
       const [first] = await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.message, report.message))
       expect(first).toMatchObject({ count: 2 })
       // The overflow group's text is SHADE's own, so an alert may quote it.
-      expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.reported, 'server'))).toMatchObject([{ name: 'PluginPartErrorOverflow' }])
+      expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.reported, 'server'))).toMatchObject([{ name: 'ModulePartErrorOverflow' }])
     })
 
     it('keeps a report apart from the plugin’s server-side groups: it never merges into one, overwrites its sample or reopens it', async () => {
-      // A real error of the plugin's server code, with the same name and message an editor's report will have.
+      // A real error of the module's server code, with the same name and message an editor's report will have.
       const server = (await recordError(context(), { source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'shop.onOrder', error: { name: 'Error', message: 'widget broken' }, request: { path: '/api/orders/x' } }))!
       await setErrorResolved(context(admin), server.id, { resolved: true })
       // The same name and message, and the same part's report again: one group of its own, counted there.
-      for (let i = 0; i < 2; i++) await reportPluginPartError(context(editor), { plugin: 'slot-probe', part: 'widget', id: 'broken', name: 'Error', message: 'widget broken', path: '/x' }, known)
+      for (let i = 0; i < 2; i++) await reportModulePartError(context(editor), { plugin: 'slot-probe', part: 'widget', id: 'broken', name: 'Error', message: 'widget broken', path: '/x' }, known)
       const [kept] = await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.id, server.id))
       expect(kept).toMatchObject({ count: 1, scope: 'shop.onOrder', path: '/api/orders/x', reported: 'server', resolvedAt: expect.any(Date), reopenedAt: null })
       const reports = await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.reported, 'browser'))
@@ -227,9 +227,9 @@ describe('the error log (decision 0018)', () => {
 
     it('keeps every part’s reports in groups of their own', async () => {
       const knowsAll = () => true
-      await reportPluginPartError(context(editor), { ...report, stack: undefined }, knowsAll)
-      await reportPluginPartError(context(editor), { ...report, stack: undefined, part: 'panel' }, knowsAll)
-      await reportPluginPartError(context(editor), { ...report, stack: undefined, part: 'settings', id: 'general' }, knowsAll)
+      await reportModulePartError(context(editor), { ...report, stack: undefined }, knowsAll)
+      await reportModulePartError(context(editor), { ...report, stack: undefined, part: 'panel' }, knowsAll)
+      await reportModulePartError(context(editor), { ...report, stack: undefined, part: 'settings', id: 'general' }, knowsAll)
       expect((await test.owner.select().from(tables.errorLog)).map(group => group.scope).sort()).toEqual(['panel broken', 'settings general', 'widget broken'])
     })
   })
@@ -296,18 +296,18 @@ describe('the error log (decision 0018)', () => {
     await recordPermissionRefusal(test, { kind: 'plugin', plugin: 'feed', action: 'plugin.off', reason: 'switched-off' }, now)
     const entries = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.plugin')).orderBy(tables.auditLog.targetId)
     expect(entries).toMatchObject([
-      { actorId: null, actorPlugin: 'feed', targetType: 'plugin', targetId: 'feed', meta: { action: 'plugin.off', reason: 'switched-off' }, via: 'api' },
-      { actorId: null, actorPlugin: 'shop', targetType: 'plugin', targetId: 'shop', summary: 'Refused the shop plugin "capability.network": not declared' }
+      { actorId: null, actorModule: 'feed', targetType: 'plugin', targetId: 'feed', meta: { action: 'plugin.off', reason: 'switched-off' }, via: 'api' },
+      { actorId: null, actorModule: 'shop', targetType: 'plugin', targetId: 'shop', summary: 'Refused the shop plugin "capability.network": not declared' }
     ])
     expect(await test.owner.select().from(tables.permissionRefusals)).toEqual([])
   })
 
   it('records a plugin\'s refusal that failed its job, with the reason assertCan gave', async () => {
-    const refused = permissionRefused('collections.posts.publish', 'Plugin "shop" may not', { plugin: 'shop', reason: 'not-granted' })
+    const refused = permissionRefused('collections.posts.publish', 'Module "shop" may not', { plugin: 'shop', reason: 'not-granted' })
     await recordError(context(), { source: 'api', error: refused })
     const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'refusal.plugin'))
     expect(entry).toMatchObject({ targetId: 'shop', meta: { action: 'collections.posts.publish', reason: 'not-granted' }, via: 'admin' })
-    expect(await test.owner.select().from(tables.pluginRefusals)).toMatchObject([{ plugin: 'shop', count: 1 }])
+    expect(await test.owner.select().from(tables.moduleRefusals)).toMatchObject([{ plugin: 'shop', count: 1 }])
   })
 
   it('never throws and never audits when a refusal cannot be counted', async () => {

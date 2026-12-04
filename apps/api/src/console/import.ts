@@ -6,16 +6,16 @@
  *   import --content <file>   loads the .tar `export --content` wrote
  *
  * Nothing is written until the whole file was checked: every file's size and SHA-256 against its manifest, the export's
- * plugins installed here, each collection's fields as the export declares them, and no media without their original.
+ * modules installed here, each collection's fields as the export declares them, and no media without their original.
  * The instance must be empty: no entries in any collection and no media (a new instance, or one emptied first). Then, in
  * one transaction: the media (checked, stripped and resized again as an upload is), the site's settings, the email
- * and accounts settings, the entries with their ids, drafts and published versions, and the plugins'
+ * and accounts settings, the entries with their ids, drafts and published versions, and the modules'
  * settings. A setting its own service refuses is left as it is and named. Secrets are never in an export: set the SMTP
- * password and plugins' secret settings (a payment key among them) again. Plugins are not switched on: the command names those that
+ * password and modules' secret settings (a payment key among them) again. Modules are not switched on: the command names those that
  * were on. Afterwards, build the site.
  *
- * It reads the same settings as the API (DATABASE_URL, the storage settings, the plugin packages' folder), so run it
- * where the API runs, after its migrations. It loads the installed plugins without starting them, and refuses when one
+ * It reads the same settings as the API (DATABASE_URL, the storage settings, the module packages' folder), so run it
+ * where the API runs, after its migrations. It loads the installed modules without starting them, and refuses when one
  * cannot be loaded or is switched on but not installed. Audited `instance.import` as the console.
  *
  * Exit code: 0 loaded, 1 refused or failed.
@@ -28,19 +28,19 @@ import { createDb } from '@shadestack/core/db'
 import { createFilesFor } from '../bootstrap/files.ts'
 import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
-import { CACHES_CLEARED, cachesNotCleared, clearPluginCaches } from './caches.ts'
+import { CACHES_CLEARED, cachesNotCleared, clearModuleCaches } from './caches.ts'
 import { consoleContext } from './context.ts'
-import { loadConsolePlugins } from './plugins.ts'
+import { loadConsoleModules } from './modules.ts'
 import { tarFileSource } from './tar-source.ts'
 
 const USAGE = 'usage: import --content <file>'
 
 export interface ImportDeps {
-  /** Loads the plugins; resolves to the names of those that could not be loaded or are on but not installed. */
+  /** Loads the modules; resolves to the names of those that could not be loaded or are on but not installed. */
   plugins: () => Promise<{ leftOut: string[] }>
   /** Reads the file and loads it. */
   load: (file: string) => Promise<ContentImportResult>
-  /** Clears every plugin's cached values (`clearPluginCaches`); false when Redis cannot be reached. */
+  /** Clears every module's cached values (`clearModuleCaches`); false when Redis cannot be reached. */
   clearCaches: () => Promise<boolean>
   out: (line: string) => void
 }
@@ -67,10 +67,10 @@ export async function runImport(argv: string[], deps: ImportDeps): Promise<numbe
   try {
     const loaded = await deps.load(file)
     deps.out(`Loaded ${loaded.entries} entries in ${loaded.collections} collections and ${loaded.media} media items, with the settings.`)
-    // What plugins kept in their cache was read from what was there before: none of it may come back.
+    // What modules kept in their cache was read from what was there before: none of it may come back.
     deps.out(await deps.clearCaches() ? CACHES_CLEARED : cachesNotCleared('import'))
     for (const left of loaded.settingsLeft) deps.out(`Left as it was: ${left}`)
-    if (loaded.pluginsOn.length) deps.out(`On in the export, off here until you switch them on: ${loaded.pluginsOn.join(', ')}.`)
+    if (loaded.modulesOn.length) deps.out(`On in the export, off here until you switch them on: ${loaded.modulesOn.join(', ')}.`)
     deps.out('Secrets are not in an export: set the SMTP password and plugins\' secret settings (a payment key among them) again. Then build the site.')
     return 0
   } catch (error) {
@@ -95,9 +95,9 @@ async function main(argv: string[]): Promise<number> {
   })
   try {
     return await runImport(argv, {
-      plugins: () => loadConsolePlugins(config, db),
+      plugins: () => loadConsoleModules(config, db),
       load: async file => importContent(ctx, await tarFileSource(resolve(file))),
-      clearCaches: () => clearPluginCaches(config.REDIS_URL, 'import'),
+      clearCaches: () => clearModuleCaches(config.REDIS_URL, 'import'),
       out: line => console.log(line)
     })
   } finally {

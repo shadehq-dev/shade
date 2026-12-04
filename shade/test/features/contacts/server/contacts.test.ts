@@ -15,7 +15,7 @@ describe('contacts (decision 0002 point 24)', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    // A plugin's table of records the law keeps, referring to a contact as `contactReference` does.
+    // A module's table of records the law keeps, referring to a contact as `contactReference` does.
     await test.owner.execute(sql`create table kept_orders (id serial primary key, contact_id uuid not null references contacts(id) on delete restrict, paid boolean not null)`)
   })
   afterAll(async () => {
@@ -45,7 +45,7 @@ describe('contacts (decision 0002 point 24)', () => {
     const id = await findOrAddContact(ctx(), { email: 'ann@example.org' })
     expect((await getContact(ctx(), id)).accountId).toBeNull()
 
-    // A confirmation link a plugin sent proves the address, and links nothing.
+    // A confirmation link a module sent proves the address, and links nothing.
     await confirmContact(ctx(), id)
     const confirmed = await getContact(ctx(), id)
     expect(confirmed.confirmedAt).not.toBeNull()
@@ -74,7 +74,7 @@ describe('contacts (decision 0002 point 24)', () => {
     const ann = await findOrAddContact(ctx(), { email: 'ann@example.org' })
     const bob = await findOrAddContact(ctx(), { email: 'bob@example.org' })
     await test.owner.execute(sql`insert into kept_orders (contact_id, paid) values (${ann}, true), (${ann}, false), (${bob}, false)`)
-    // As a plugin's source: unpaid orders may go, paid ones the law keeps.
+    // As a module's source: unpaid orders may go, paid ones the law keeps.
     registerPersonalData({
       key: 'test-orders',
       label: 'x',

@@ -3,13 +3,13 @@ import type { DataMigrationState } from './data-migrations.ts'
 import { check, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 /**
- * Background data migrations (decision 0004 point 6.1): one row per task core or a trusted plugin registered, at the version
+ * Background data migrations (decision 0004 point 6.1): one row per task core or a trusted module registered, at the version
  * it last ran. The worker runs a task a batch at a time, each batch in one transaction with its row: the cursor it
  * reached, how many rows it did and how many there are. A task's row stays after it is done, so the same version never
  * runs twice; a higher version starts it again from the beginning.
  */
 export const dataMigrationsTable = pgTable('data_migrations', {
-  /** `core:<name>` or `<plugin>:<name>`. */
+  /** `core:<name>` or `<module>:<name>`. */
   id: text('id').primaryKey(),
   /** The version this row is for: a registered version above it starts the task again. */
   version: integer('version').notNull(),

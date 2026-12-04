@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { setPluginCapabilityNeeds, setPluginSwitch } from '../../../kernel/plugins/switch.ts'
-import { listProviders, missingDependencies, neededBy, readPluginsOnWith, readyProviders, registerProviderSetup, providerStatus } from '../../../kernel/providers/registry.ts'
+import { setModuleCapabilityNeeds, setInstalledModuleSwitch } from '../../../kernel/modules/switch.ts'
+import { listProviders, missingDependencies, neededBy, readModulesOnWith, readyProviders, registerProviderSetup, providerStatus } from '../../../kernel/providers/registry.ts'
 
 const db = {} as DbOrTx
 const state = { mailConfigured: true, accountsOn: false, statsOn: true }
@@ -13,9 +13,9 @@ registerProviderSetup({ name: 'test-stats', enabled: async () => state.statsOn }
 describe('the provider registry (decision 0002 point 13)', () => {
   afterEach(() => {
     Object.assign(state, { mailConfigured: true, accountsOn: false, statsOn: true })
-    setPluginCapabilityNeeds([])
-    setPluginSwitch([], [])
-    readPluginsOnWith(null)
+    setModuleCapabilityNeeds([])
+    setInstalledModuleSwitch([], [])
+    readModulesOnWith(null)
   })
 
   it('replaces a provider registered again under its name (a module evaluated again in development)', async () => {
@@ -26,14 +26,14 @@ describe('the provider registry (decision 0002 point 13)', () => {
   })
 
   it('asks Postgres which plugins are on once the plugin manager says how: one switched on elsewhere still needs its provider', async () => {
-    setPluginCapabilityNeeds([['shop', ['test-mail']], ['addon', ['test-mail']]])
+    setModuleCapabilityNeeds([['shop', ['test-mail']], ['addon', ['test-mail']]])
     // This container has not heard of the switch yet; Postgres (as the provider lock's transaction sees it) has.
-    setPluginSwitch(['shop', 'addon'], [])
-    readPluginsOnWith(async () => ['shop'])
+    setInstalledModuleSwitch(['shop', 'addon'], [])
+    readModulesOnWith(async () => ['shop'])
     expect((await neededBy(db, 'test-mail')).plugins).toBe(true)
     // And the other way round: switched off in Postgres, still on in this container's memory.
-    setPluginSwitch(['shop', 'addon'], ['shop', 'addon'])
-    readPluginsOnWith(async () => [])
+    setInstalledModuleSwitch(['shop', 'addon'], ['shop', 'addon'])
+    readModulesOnWith(async () => [])
     expect((await neededBy(db, 'test-mail')).plugins).toBe(false)
   })
 
@@ -55,10 +55,10 @@ describe('the provider registry (decision 0002 point 13)', () => {
   it('says what still needs a provider: dependent providers that are on, and plugins that are on', async () => {
     expect(await neededBy(db, 'test-mail')).toEqual({ providers: [], plugins: false })
     state.accountsOn = true
-    setPluginCapabilityNeeds([['shop', ['test-mail']]])
-    setPluginSwitch(['shop'], ['shop'])
+    setModuleCapabilityNeeds([['shop', ['test-mail']]])
+    setInstalledModuleSwitch(['shop'], ['shop'])
     expect(await neededBy(db, 'test-mail')).toEqual({ providers: ['test-accounts'], plugins: true })
-    setPluginSwitch(['shop'], [])
+    setInstalledModuleSwitch(['shop'], [])
     expect((await neededBy(db, 'test-mail')).plugins).toBe(false)
   })
 })

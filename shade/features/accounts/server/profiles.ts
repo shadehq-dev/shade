@@ -1,18 +1,18 @@
 import { getTableColumns, inArray } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { accountProfileOf } from '../../../kernel/plugins/account-roles.ts'
+import { accountProfileOf } from '../../../kernel/modules/account-roles.ts'
 import { registerAccountData, registerCoveredAccountTables } from '../../privacy/server/index.ts'
 import { own } from './data.ts'
 
 /*
- * Plugins' profile tables (decision 0009 point 16): what a plugin keeps about an account, one row per account, such as a
+ * Modules' profile tables (decision 0009 point 16): what a module keeps about an account, one row per account, such as a
  * delivery address. The accounts feature part checks and registers them; core finds and exports the rows with the
- * account's data and erases them with the account, so the plugin lists the table in no `personalData` source of its own.
- * A profile is keyed to an account only: what an organisation keeps (decision 0009) or what a plugin keeps about a
+ * account's data and erases them with the account, so the module lists the table in no `personalData` source of its own.
+ * A profile is keyed to an account only: what an organisation keeps (decision 0009) or what a module keeps about a
  * person without an account (a contact, decision 0002 point 24) is not a profile.
  */
 
-/** A loaded plugin's profile table, as the feature part registered it. */
+/** A loaded module's profile table, as the feature part registered it. */
 interface RegisteredProfile {
   plugin: string
   table: PgTable
@@ -20,10 +20,10 @@ interface RegisteredProfile {
   column: PgColumn
 }
 
-/** Every loaded plugin's profile table, by plugin. */
+/** Every loaded module's profile table, by module. */
 const profiles = new Map<string, RegisteredProfile>()
 
-/** Forgets every plugin's profile table (the feature part, before the plugins load again). */
+/** Forgets every module's profile table (the feature part, before the modules load again). */
 export function resetAccountProfiles(): void {
   profiles.clear()
 }
@@ -32,7 +32,7 @@ export function resetAccountProfiles(): void {
 export const columnNamed = (table: PgTable, name: string): PgColumn | undefined =>
   (Object.values(getTableColumns(table)) as PgColumn[]).find(column => column.name === name)
 
-/** Registers a checked plugin's profile table, if it declares one (the feature part). `tables` are its tables by SQL name. */
+/** Registers a checked module's profile table, if it declares one (the feature part). `tables` are its tables by SQL name. */
 export function registerAccountProfile(plugin: { name: string, accounts?: unknown }, tables: ReadonlyMap<string, PgTable>): void {
   const profile = accountProfileOf(plugin)
   const table = profile ? tables.get(profile.table) : undefined
@@ -40,14 +40,14 @@ export function registerAccountProfile(plugin: { name: string, accounts?: unknow
   if (table && column) profiles.set(plugin.name, { plugin: plugin.name, table, column })
 }
 
-// A profile table refers to accounts, and core covers it: the plugin's personal data need not list it (decision 0009).
+// A profile table refers to accounts, and core covers it: the module's personal data need not list it (decision 0009).
 registerCoveredAccountTables((plugin) => {
   const profile = accountProfileOf(plugin)
   return profile ? [profile.table] : []
 })
 
 // Found, exported and erased with the person (by the accounts with their address), and deleted with the account (its
-// column is on delete cascade). Also while the plugin is switched off: switching off keeps the data.
+// column is on delete cascade). Also while the module is switched off: switching off keeps the data.
 registerAccountData({
   key: 'account-profiles',
   label: 'privacy.kinds.accountProfiles',

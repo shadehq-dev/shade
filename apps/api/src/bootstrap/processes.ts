@@ -6,7 +6,7 @@ import {
   ProcessSupervisor,
   PROCESS_STATUS_TOUCH_MS,
   recordProcessStatus,
-  refreshPluginSwitch,
+  refreshInstalledModuleSwitch,
   systemClock,
   touchProcessStatus,
   withProcessDefaults,
@@ -16,19 +16,19 @@ import {
   type ThreadFactory,
   type WantedProcess
 } from '@shadestack/core/services'
-import { isMaintenanceOn, isPluginOn, onMaintenanceChange } from '@shadestack/core/plugins'
+import { isMaintenanceOn, isInstalledModuleOn, onMaintenanceChange } from '@shadestack/core/installed'
 import { nodeThreadFactory, THREAD_DATABASE_POOL_MAX } from '../threads/thread-factory.ts'
 import type { Config } from '../config.ts'
 import type { Runtime } from './runtime.ts'
 import { log } from '@shadestack/core/services'
 
 /*
- * Plugins' processes on the worker container role (decision 0004 point 3, decision 0013 point 12; plugin platform
+ * Modules' processes on the worker container role (decision 0004 point 3, decision 0013 point 12; module platform
  * design §4.4): the kernel's `ProcessSupervisor`, with worker threads from `nodeThreadFactory`, its status written to
  * `plugin_process_status`, and crashes in the error log (`plugin:<name>`, scope `process:<process>`). Processes never run
  * outside the worker: only `startBackground` starts this.
  *
- * What runs follows the `plugins` channel (decision 0007 point 3): a plugin switched on starts its processes, one
+ * What runs follows the `plugins` channel (decision 0007 point 3): a module switched on starts its processes, one
  * switched off (or removed, or its optional process capability switched off) stops them, and an admin's Restart
  * (`requestProcessRestart`, asked for in Postgres) restarts them on every worker; the 60-second safety re-read catches a
  * lost message. An update takes effect after the restart an admin asks for: the worker stops every process gracefully
@@ -36,9 +36,9 @@ import { log } from '@shadestack/core/services'
  */
 
 /**
- * The processes that should run on this worker: those of the trusted plugins loaded at start that are switched on,
+ * The processes that should run on this worker: those of the trusted modules loaded at start that are switched on,
  * whose process capability is active, each with the parameters of its signed (or loaded) declaration, defaults filled
- * in. Untrusted plugins have none (decision 0011 point 7): they are not among the plugins loaded at start.
+ * in. Untrusted modules have none (decision 0011 point 7): they are not among the modules loaded at start.
  */
 export async function wantedProcesses(runtime: Runtime): Promise<WantedProcess[]> {
   // In maintenance none runs: they stop as at shutdown, leases given back, and start again when it ends (decision 0004 point 14.8).
@@ -46,7 +46,7 @@ export async function wantedProcesses(runtime: Runtime): Promise<WantedProcess[]
   const { plugins } = await runtime.plugins()
   const wanted: WantedProcess[] = []
   for (const plugin of plugins) {
-    if (!plugin.processes?.length || plugin.sandbox || !isPluginOn(plugin.name)) continue
+    if (!plugin.processes?.length || plugin.sandbox || !isInstalledModuleOn(plugin.name)) continue
     if (!await capabilityActive(runtime, plugin.name, 'process')) continue
     // What the admin agreed to: the declaration of the signed package (or of the development folder).
     const declared = await declaredCapabilities(runtime, plugin.name)
@@ -80,8 +80,8 @@ const OTHER_ROLES_ADDRESSES = ['DATABASE_OWNER_URL', 'DATABASE_BACKUP_URL'] as c
 
 /**
  * The config a process's thread gets: the worker's, with the thread's own small pool and without the owner's and the
- * backup role's addresses. A plugin's process runs as DATABASE_URL's role, under row-level security, like every
- * other plugin code (decision 0007 point 9).
+ * backup role's addresses. A module's process runs as DATABASE_URL's role, under row-level security, like every
+ * other module code (decision 0007 point 9).
  */
 export function threadConfig(config: Config): Config {
   return { ...config, ...Object.fromEntries(OTHER_ROLES_ADDRESSES.map(name => [name, ''])), DATABASE_POOL_MAX: THREAD_DATABASE_POOL_MAX }
@@ -96,7 +96,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
         entry: options.entry,
         workerData: {
           config: threadConfig(config),
-          plugins: runtime.pluginEntries(),
+          plugins: runtime.moduleEntries(),
           packageRoots: [config.PLUGIN_PACKAGES_DIR]
         }
       })
@@ -127,7 +127,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
     channels: ['plugins'],
     ...(options.clock ? { clock: options.clock } : {}),
     reread: async () => {
-      await refreshPluginSwitch(runtime)
+      await refreshInstalledModuleSwitch(runtime)
       await supervisor.sync(await wantedProcesses(runtime))
       const requests = await processRestartRequests(runtime)
       if (seen) {
@@ -146,7 +146,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
   // This container's own view of maintenance mode (bootstrap/follow.ts reads it every 5 seconds) stops or starts them at once.
   const unwatch = onMaintenanceChange(() => void follower.reread({ by: 'safety' }))
 
-  // The rows of this worker stay current while it runs (the Plugins page, the purge of gone workers' rows).
+  // The rows of this worker stay current while it runs (the Modules page, the purge of gone workers' rows).
   let touching = true
   let timer: unknown
   const touch = async () => {

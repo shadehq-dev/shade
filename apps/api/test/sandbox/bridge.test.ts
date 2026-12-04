@@ -9,10 +9,10 @@ import { testRedis } from '../testing/redis.ts'
 import { createBridge, egressVerdict } from '../../src/sandbox/bridge.ts'
 
 /*
- * The sandbox's `/egress` (decision 0011 point 7; decision 0011 point 13): an untrusted plugin's `fetch` under the same
- * rules as a trusted plugin's `pluginFetch`. Its declared hosts over https on the default port; every address a host
+ * The sandbox's `/egress` (decision 0011 point 7; decision 0011 point 13): an untrusted module's `fetch` under the same
+ * rules as a trusted module's `moduleFetch`. Its declared hosts over https on the default port; every address a host
  * resolves to public, and the connection to the address checked; redirects followed here, each hop checked, at most
- * five; 10 seconds and 5 MB. Refusals are counted for the plugin. The outgoing connection is a stand-in: nothing here
+ * five; 10 seconds and 5 MB. Refusals are counted for the module. The outgoing connection is a stand-in: nothing here
  * leaves the machine.
  */
 
@@ -42,7 +42,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    await test.owner.insert(tables.untrustedPlugins).values({
+    await test.owner.insert(tables.untrustedModules).values({
       name: 'counter',
       version: '1.0.0',
       code: 'export default {}',
@@ -59,8 +59,8 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     sent.length = 0
     resolveTo = () => ['8.8.8.8']
     counters = memoryCoordination().counters
-    await test.owner.delete(tables.pluginRefusals)
-    await test.owner.delete(tables.pluginOutboundLimits)
+    await test.owner.delete(tables.moduleRefusals)
+    await test.owner.delete(tables.moduleOutboundLimits)
   })
 
   const bridge = () => createBridge({
@@ -83,7 +83,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     resolve: async host => resolveTo(host)
   })
   const egress = (target: string) => bridge().request('/egress', { headers: { 'x-shade-token': 'token', 'x-shade-target': target } })
-  const refusals = async () => (await test.owner.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'counter')))[0]?.count ?? 0
+  const refusals = async () => (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, 'counter')))[0]?.count ?? 0
   const message = async (response: Response) => ((await response.json()) as { error: { message: string } }).error.message
 
   it('answers 503 with when to try again once the host\'s breaker opens, and calls it no more (decision 0018 point 13)', async () => {
@@ -94,12 +94,12 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     expect(Number(answer.headers.get('retry-after'))).toBeGreaterThan(0)
     expect(await answer.json()).toMatchObject({ error: { code: 'UNAVAILABLE', reason: 'open', retryAt: expect.any(String), message: expect.stringMatching(/^SHADE stopped calling api\.example\.test after repeated failures/) } })
     expect(sent.length).toBe(calls)
-    // Not a refusal: nothing counted against the plugin.
+    // Not a refusal: nothing counted against the module.
     expect(await refusals()).toBe(0)
   })
 
   it('answers 429 with when to try again once the plugin is over its limit for a host, and sends nothing more (decision 0011 point 13)', async () => {
-    await test.owner.insert(tables.pluginOutboundLimits).values({ plugin: 'counter', callsPerMinute: 2 })
+    await test.owner.insert(tables.moduleOutboundLimits).values({ plugin: 'counter', callsPerMinute: 2 })
     expect((await egress('https://api.example.test/ok')).status).toBe(200)
     expect((await egress('https://api.example.test/ok')).status).toBe(200)
     const answer = await egress('https://api.example.test/ok')
@@ -107,7 +107,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     expect(Number(answer.headers.get('retry-after'))).toBeGreaterThan(0)
     expect(await answer.json()).toMatchObject({ error: { code: 'UNAVAILABLE', reason: 'throttled', retryAt: expect.any(String) } })
     expect(sent).toHaveLength(2)
-    // Another host has its own count; and nothing is counted as a refusal against the plugin.
+    // Another host has its own count; and nothing is counted as a refusal against the module.
     expect((await egress('https://other.example.test/ok')).status).toBe(200)
     expect(await refusals()).toBe(0)
   })
@@ -187,7 +187,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     } finally {
       vi.useRealTimers()
     }
-    // The outside host's failure, not the plugin's: a 5xx, as for a plugin that does not answer.
+    // The outside host's failure, not the module's: a 5xx, as for a module that does not answer.
     expect(silent.status).toBe(504)
     expect(await silent.json()).toEqual({ error: { code: 'BAD_GATEWAY', message: 'The request took longer than 10 seconds' } })
     const refused = await egress('https://api.example.test/refused')
@@ -197,8 +197,8 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
   })
 
   /*
-   * The call limit (decision 0011; decision 0007 point 3): 600 calls and requests per plugin a minute, counted in Redis
-   * since the rate-limits pull request (plugin platform design §7.1 item 13), so it holds across every container
+   * The call limit (decision 0011; decision 0007 point 3): 600 calls and requests per module a minute, counted in Redis
+   * since the rate-limits pull request (module platform design §7.1 item 13), so it holds across every container
    * rather than in each process. Two bridges on one Valkey stand for two containers.
    */
   it('limits an untrusted plugin to 600 calls a minute across containers, on one Valkey', async () => {

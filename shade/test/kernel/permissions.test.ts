@@ -3,14 +3,14 @@ import { ACTION_CLASSES, KERNEL_ACTIONS, type Action } from '../../kernel/action
 import { MODULE_PERMISSIONS, type CoreStep } from '../../exports/permissions.ts'
 import type { ModulePermissions } from '../../kernel/module.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, TOKEN_PRESETS, classesOf, conditionOf, customRoleOf, declaredNamespaces, decide, entriesConditionOf, givableRolesOf, isRegistered, listActions, listSteps, mayHold, ownerOf, registerActions, registerModuleActions, registerModulePermissions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, systemActions, unregisterActions } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, builtInGrantsOf, can, canOnEntry, ceilingOf, CEILINGS, TOKEN_PRESETS, classesOf, conditionOf, customRoleOf, declaredNamespaces, decide, entriesConditionOf, givableRolesOf, isRegistered, listActions, listSteps, mayHold, ownerOf, registerActions, registerModuleActions, registerModulePermissions, resetPermissions, ROLE_PERMISSIONS, setModuleGrants, systemActions, unregisterActions } from '../../kernel/permissions.ts'
 import { collectionVerbClasses, dataTokenActions, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, registerCollectionActions } from '../../features/entries/shared/permissions.ts'
 import { roleGrants, roleView, setCustomRoles, isAssignable } from '../../features/team/shared/roles.ts'
-import { pluginActor, programActor, systemActor } from '../../kernel/actor.ts'
-import { refusedAction, refusedPlugin, refusedReason, ShadeError } from '../../kernel/errors.ts'
-import { setPluginSwitch } from '../../kernel/plugins/switch.ts'
+import { moduleActor, programActor, systemActor } from '../../kernel/actor.ts'
+import { refusedAction, refusedModule, refusedReason, ShadeError } from '../../kernel/errors.ts'
+import { setInstalledModuleSwitch } from '../../kernel/modules/switch.ts'
 // Collections with a site's pages (decision 0012: no longer built in): the entry-probe fixture's.
-import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
+import { probeCollections } from '../testing/fixtures/modules/entry-probe/shared/collections.ts'
 
 /** The kernel's and the modules' actions, as declared (`KERNEL_ACTIONS`, `shade/exports/permissions.ts`). */
 const CORE_ACTIONS = [...Object.keys(KERNEL_ACTIONS), ...MODULE_PERMISSIONS.flatMap(module => Object.keys(module.actions))] as Action[]
@@ -58,7 +58,7 @@ describe('ai role', () => {
       const overMcp = { ...ai, token: { kind: 'mcp' as const, actions: [] } }
       const dataToken = { ...ai, token: { kind: 'data' as const, actions: dataTokenActions({ parts: 'write' as const }) } }
       // The delete keeps `never-ai`; the opt-in lifts it for the AI member's MCP token alone, and entries' `can()` then
-      // asks for a context core made for the owning plugin (decision 0010 point 4).
+      // asks for a context core made for the owning module (decision 0010 point 4).
       expect(classesOf('collections.parts.delete')).toEqual(['never-ai'])
       expect(can(overMcp, 'collections.parts.delete' as Action)).toBe(true)
       expect(can(ai, 'collections.parts.delete' as Action)).toBe(false)
@@ -175,9 +175,9 @@ describe('assertCan', () => {
       throw new Error('not refused')
     }
     const editor = refusalOf(() => assertCan(actor('ai'), 'media.delete'))
-    expect([refusedAction(editor), refusedPlugin(editor), refusedReason(editor)]).toEqual(['media.delete', null, 'ceiling'])
-    const plugin = refusalOf(() => assertCan(pluginActor('quiet'), 'media.read'))
-    expect([refusedAction(plugin), refusedPlugin(plugin), refusedReason(plugin)]).toEqual(['media.read', 'quiet', 'not-granted'])
+    expect([refusedAction(editor), refusedModule(editor), refusedReason(editor)]).toEqual(['media.delete', null, 'ceiling'])
+    const plugin = refusalOf(() => assertCan(moduleActor('quiet'), 'media.read'))
+    expect([refusedAction(plugin), refusedModule(plugin), refusedReason(plugin)]).toEqual(['media.read', 'quiet', 'not-granted'])
   })
 })
 
@@ -247,26 +247,26 @@ describe('plugin actors (decision 0011)', () => {
 
   it('hold nothing by default, and are refused with what to declare', () => {
     expect(ROLE_PERMISSIONS.plugin).toEqual([])
-    for (const action of CORE_ACTIONS) expect(can(pluginActor('quiet'), action)).toBe(false)
-    expect(() => assertCan(pluginActor('quiet'), 'media.read')).toThrow('Plugin "quiet" may not perform "media.read": it is not in the manifest\'s uses')
+    for (const action of CORE_ACTIONS) expect(can(moduleActor('quiet'), action)).toBe(false)
+    expect(() => assertCan(moduleActor('quiet'), 'media.read')).toThrow('Module "quiet" may not perform "media.read": it is not in the manifest\'s uses')
   })
 
   it('hold exactly what their plugin was granted, and never what stays with admins', () => {
     registerCollectionActions([{ slug: 'posts' }] as never)
-    setPluginGrants('reader', ['collections.posts.read', 'media.read'])
-    expect(can(pluginActor('reader'), 'collections.posts.read' as Action)).toBe(true)
-    expect(can(pluginActor('reader'), 'media.read')).toBe(true)
-    expect(can(pluginActor('reader'), 'collections.posts.update' as Action)).toBe(false)
-    expect(() => setPluginGrants('reader', ['team.manage'])).toThrow('"team.manage" can never be granted to a plugin')
-    expect(() => setPluginGrants('reader', ['collections.nope.read'])).toThrow('is not an action SHADE knows')
+    setModuleGrants('reader', ['collections.posts.read', 'media.read'])
+    expect(can(moduleActor('reader'), 'collections.posts.read' as Action)).toBe(true)
+    expect(can(moduleActor('reader'), 'media.read')).toBe(true)
+    expect(can(moduleActor('reader'), 'collections.posts.update' as Action)).toBe(false)
+    expect(() => setModuleGrants('reader', ['team.manage'])).toThrow('"team.manage" can never be granted to a plugin')
+    expect(() => setModuleGrants('reader', ['collections.nope.read'])).toThrow('is not an action SHADE knows')
     // A refused grant changes nothing.
-    expect(can(pluginActor('reader'), 'media.read')).toBe(true)
+    expect(can(moduleActor('reader'), 'media.read')).toBe(true)
   })
 
   it('are never given actions through a plugin\'s or a collection\'s default grants', () => {
     expect(() => registerActions('lavish', { 'lavish.things.read': [] } as never, { plugin: ['lavish.things.read'] } as never)).toThrow('Cannot grant actions to the plugin role')
     registerCollectionActions([{ slug: 'notes', access: { plugin: ['read'], editor: ['read'] } }] as never)
-    expect(can(pluginActor('lavish'), 'collections.notes.read' as Action)).toBe(false)
+    expect(can(moduleActor('lavish'), 'collections.notes.read' as Action)).toBe(false)
   })
 })
 
@@ -303,7 +303,7 @@ describe('the plugin role is no user’s (decision 0011)', () => {
   it('cannot be given to an account, so it never gets a custom role either (0010)', () => {
     expect(CreateTeamMemberInput.safeParse({ email: 'bot@example.test', name: 'Bot', role: 'plugin' }).success).toBe(false)
     expect(UpdateTeamMemberInput.safeParse({ role: 'plugin' }).success).toBe(false)
-    // A plugin actor that says it has a custom role still holds only its plugin's grants.
+    // A module actor that says it has a custom role still holds only its module's grants.
     expect(can({ role: 'plugin', plugin: 'quiet', customRole: 'blog-editor' }, 'media.read')).toBe(false)
   })
 })
@@ -406,7 +406,7 @@ describe('entry limits of custom roles (decision 0010 point 19)', () => {
     expect(entryLimitOf({ ...actor('admin'), customRole: 'own' }, 'entry-probe-posts')).toBeNull()
     expect(entryLimitOf({ ...actor('ai'), customRole: 'own' }, 'entry-probe-posts')).toBeNull()
     expect(entryLimitOf(actor('editor'), 'entry-probe-posts')).toBeNull()
-    expect(entryLimitOf(pluginActor('entry-probe'), 'entry-probe-posts')).toBeNull()
+    expect(entryLimitOf(moduleActor('entry-probe'), 'entry-probe-posts')).toBeNull()
     expect(entryLimitOf(systemActor('x'), 'entry-probe-posts')).toBeNull()
     expect(roleView(customRoleOf('own')!.grants).entryLimits).toEqual({ 'entry-probe-posts': 'own' })
   })
@@ -422,14 +422,14 @@ describe('entry limits of custom roles (decision 0010 point 19)', () => {
 
 /*
  * The lists `CEILINGS` and the classes replaced (decision 0010 point 4), as they were at shade 2bb5da1f. Each must come
- * out of the classes exactly: the same actions refused to custom roles, plugins and programs, automation tokens and MCP.
+ * out of the classes exactly: the same actions refused to custom roles, modules and programs, automation tokens and MCP.
  * Two changes were decided with 0010 (16 November 2026): a read or build token is a token too, so never holds the
  * `in-person` reads (`read tokens` above), and a collection never grants the ai role publishing or deleting. Added
  * since: `upgrades.*` (batch UP1, 24 November 2026), the admin's in person only, on every list.
  */
 const OLD = {
   adminOnly: { actions: ['settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'backups.download', 'instance.export', 'instance.import', 'email.send'], prefixes: ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'modules.', 'maintenance.', 'programs.', 'roles.', 'upgrades.'] },
-  pluginForbidden: { actions: ['email.send', 'backups.download', 'instance.export', 'instance.import', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'media.delete', 'rebuild.read', 'rebuild.trigger', 'build.report'], prefixes: ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'modules.', 'maintenance.', 'programs.', 'collections.forms.', 'upgrades.'] },
+  moduleForbidden: { actions: ['email.send', 'backups.download', 'instance.export', 'instance.import', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'media.delete', 'rebuild.read', 'rebuild.trigger', 'build.report'], prefixes: ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'modules.', 'maintenance.', 'programs.', 'collections.forms.', 'upgrades.'] },
   automationForbidden: { actions: ['accounts.roles', 'accounts.organisations.manage', 'errors.manage', 'backups.download', 'audit.export', 'instance.export', 'instance.import'], prefixes: ['team.', 'tokens.', 'programs.', 'maintenance.', 'upgrades.'] },
   mcpForbidden: { actions: ['email.send', 'plugins.read', 'plugins.manage', 'modules.manage', 'maintenance.manage', 'backups.download', 'instance.export', 'instance.import', 'programs.read', 'programs.manage', 'media.upload', 'media.delete', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'audit.read', 'audit.export', 'errors.read', 'errors.manage', 'rebuild.read', 'rebuild.trigger', 'build.report', 'rebuild.request'], prefixes: ['upgrades.'] }
 }
@@ -463,7 +463,7 @@ describe('the classes of every action (decision 0010 point 4)', () => {
 
   it('refuses to custom roles exactly what stayed with admins', () => {
     registerCollectionActions(catalog)
-    // Since part 2 (decision 0010 point 3): `team.roles.give` is a plugin role's, for its own plugin's roles only
+    // Since part 2 (decision 0010 point 3): `team.roles.give` is a module role's, for its own module's roles only
     // (`isAssignable` keeps it from admins' custom roles), as `manages` was.
     for (const action of listActions()) expect(mayHold('member', action), action).toBe(!onList(OLD.adminOnly, action) || action === 'team.roles.give')
   })
@@ -471,8 +471,8 @@ describe('the classes of every action (decision 0010 point 4)', () => {
   it('refuses to plugins and programs exactly what was forbidden to plugins', () => {
     registerCollectionActions(catalog)
     for (const action of listActions()) {
-      expect(mayHold('plugin', action), action).toBe(!onList(OLD.pluginForbidden, action))
-      expect(mayHold('program', action), action).toBe(!onList(OLD.pluginForbidden, action))
+      expect(mayHold('plugin', action), action).toBe(!onList(OLD.moduleForbidden, action))
+      expect(mayHold('program', action), action).toBe(!onList(OLD.moduleForbidden, action))
     }
   })
 
@@ -508,13 +508,13 @@ describe('decide (decision 0010 point 7)', () => {
   it('says why it refuses: the ceiling with its class, before the grants', () => {
     expect(decide(actor('editor'), 'settings.update')).toEqual({ allowed: false, reason: 'ceiling', class: 'admin' })
     expect(decide({ ...actor('admin'), token: { kind: 'automation', actions: ['team.manage'] } }, 'team.manage')).toEqual({ allowed: false, reason: 'ceiling', class: 'in-person' })
-    expect(decide(pluginActor('quiet'), 'settings.read')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-plugin' })
+    expect(decide(moduleActor('quiet'), 'settings.read')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-plugin' })
     expect(decide(actor('ai'), 'media.upload')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-ai' })
   })
 
   it('refuses what no grant holds, and what SHADE doesn\'t know, as not granted', () => {
     expect(decide(actor('editor'), 'media.read')).toEqual({ allowed: true })
-    expect(decide(pluginActor('quiet'), 'media.read')).toEqual({ allowed: false, reason: 'not-granted' })
+    expect(decide(moduleActor('quiet'), 'media.read')).toEqual({ allowed: false, reason: 'not-granted' })
     expect(decide(actor('admin'), 'nobody.knows')).toEqual({ allowed: false, reason: 'not-granted' })
   })
 
@@ -533,7 +533,7 @@ describe('decide (decision 0010 point 7)', () => {
 
 describe('one owner per action (decision 0010 point 7)', () => {
   afterEach(() => {
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     resetPermissions()
   })
 
@@ -551,9 +551,9 @@ describe('one owner per action (decision 0010 point 7)', () => {
 
   it('refuses a plugin\'s actions and its collections\' while it is off, by owner and never by name', () => {
     registerActions('shop', { 'shop.orders.read': [] } as never)
-    // A collection named like another plugin is still its declarer's.
+    // A collection named like another module is still its declarer's.
     registerCollectionActions([{ slug: 'shop-items', plugin: 'shop' }, { slug: 'shop-extra-notes', plugin: 'shop-extra' }, { slug: 'shop-news' }])
-    setPluginSwitch(['shop', 'shop-extra'], ['shop-extra'])
+    setInstalledModuleSwitch(['shop', 'shop-extra'], ['shop-extra'])
     const admin = actor('admin')
     expect(decide(admin, 'shop.orders.read')).toEqual({ allowed: false, reason: 'switched-off' })
     expect(decide(admin, 'collections.shop-items.read')).toEqual({ allowed: false, reason: 'switched-off' })
@@ -567,7 +567,7 @@ describe('one owner per action (decision 0010 point 7)', () => {
     // Before the switch is set nothing is off, as `isAvailable` answers.
     expect(decide(actor('admin'), 'ghost.things.read')).toEqual({ allowed: true })
     expect(decide(actor('admin'), 'collections.ghost-notes.read')).toEqual({ allowed: true })
-    setPluginSwitch(['shop'], ['shop'])
+    setInstalledModuleSwitch(['shop'], ['shop'])
     expect(decide(actor('admin'), 'ghost.things.read')).toEqual({ allowed: false, reason: 'switched-off' })
     expect(decide(actor('admin'), 'collections.ghost-notes.read')).toEqual({ allowed: false, reason: 'switched-off' })
   })
@@ -579,7 +579,7 @@ describe('one owner per action (decision 0010 point 7)', () => {
     expect(ownerOf('shop.orders.read')).toBeUndefined()
     expect(ownerOf('collections.shop-items.read')).toBeUndefined()
     expect(ownerOf('collections.shop-items.update')).toEqual({ kind: 'plugin', name: 'shop' })
-    // Registered again by content alone: content's, not the plugin's it was before.
+    // Registered again by content alone: content's, not the module's it was before.
     unregisterActions(listActions().filter(action => action.startsWith('collections.')))
     registerCollectionActions([{ slug: 'shop-items' }])
     expect(ownerOf('collections.shop-items.update')).toEqual({ kind: 'module', name: 'content' })
@@ -684,7 +684,7 @@ describe('steps: what only a ceiling limits (decision 0010 point 4)', () => {
     ['ai', actor('ai')],
     ...(['read', 'build', 'data', 'automation'] as const).flatMap(kind => (['admin', 'editor'] as const).map((role): [string, Actor] => [`${role}'s ${kind} token`, { ...actor(role), token: { kind, actions: [] } }])),
     ['ai\'s mcp token', { ...actor('ai'), token: { kind: 'mcp', actions: [] } }],
-    ['plugin', pluginActor('shop')],
+    ['plugin', moduleActor('shop')],
     ['program', programActor('sync', [])],
     ['core\'s own work', systemActor('retention')]
   ]
@@ -718,7 +718,7 @@ describe('steps: what only a ceiling limits (decision 0010 point 4)', () => {
       expect(listActions(), step).not.toContain(step)
       expect(builtInGrantsOf('admin'), step).not.toContain(step)
       expect(classesOf(step), step).toEqual(STEPS[step])
-      expect(() => setPluginGrants('shop', [step]), step).toThrow()
+      expect(() => setModuleGrants('shop', [step]), step).toThrow()
     }
   })
 })
@@ -776,7 +776,7 @@ describe('the modules declare their own permissions (decision 0019 point 1.3)', 
   it('refuses to decide, register a plugin\'s actions or name the reserved names before any module declared its permissions, so a start that skipped them fails loudly', async () => {
     vi.resetModules()
     const fresh = await import('../../kernel/permissions.ts')
-    const loader = await import('../../kernel/plugins/loader.ts')
+    const loader = await import('../../kernel/modules/loader.ts')
     expect(fresh.listActions()).toEqual(['modules.manage'])
     expect(() => fresh.decide(actor('admin'), 'content.read')).toThrow('No module has declared its permissions')
     expect(() => fresh.registerActions('shop', { 'shop.read': [] } as never)).toThrow('No module has declared its permissions')

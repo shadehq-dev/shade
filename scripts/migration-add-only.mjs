@@ -17,8 +17,8 @@
 //
 // "Since the last release tag" is read from git, per repository: the newest `v<major>.<minor>.<patch>` tag in the
 // history, and the migration files added since it (committed, staged or not yet added). Core's migrations are checked
-// in this checkout; the plugins' only where the workspace holds them next to it (`plugins/*/migrations`, each its own
-// repository with its own tags): a plugin's own repository does not run this check yet. A shallow clone with no tag found
+// in this checkout; the modules' only where the workspace holds them next to it (`plugins/*/migrations`, each its own
+// repository with its own tags): a module's own repository does not run this check yet. A shallow clone with no tag found
 // warns that the tags may be missing. With no tag yet nothing is live and the history is squashed before the first release,
 // so the check passes and says why: it bites from the first migration after the 0.1.0 tag.
 import { spawnSync } from 'node:child_process'
@@ -279,8 +279,8 @@ export function changedSince(repo, tag, dir, run = git) {
 }
 
 /**
- * Core's migrations and, beside this checkout in the workspace, each plugin's: `{ name, dir }` for every folder of
- * migrations there is. A plugin that is not its own repository is left out (nothing to read its tags from).
+ * Core's migrations and, beside this checkout in the workspace, each module's: `{ name, dir }` for every folder of
+ * migrations there is. A module that is not its own repository is left out (nothing to read its tags from).
  */
 export function migrationFolders(checkout = root) {
   const folders = [{ name: 'core', dir: join(checkout, CORE_MIGRATIONS) }]

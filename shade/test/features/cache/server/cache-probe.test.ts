@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { testInstance, type TestInstance } from '../../../../plugin-sdk/testing.ts'
-import probe, { freeTimes, openingHoursChanged } from '../../../testing/fixtures/plugins/cache-probe/plugin.ts'
+import { testInstance, type TestInstance } from '../../../../module-sdk/testing.ts'
+import probe, { freeTimes, openingHoursChanged } from '../../../testing/fixtures/modules/cache-probe/module.ts'
 
-/* The `cache-probe` fixture (decision 0002 point 2): a plugin's cache through the public SDK. */
+/* The `cache-probe` fixture (decision 0002 point 2): a module's cache through the public SDK. */
 
 describe('cache-probe: values a plugin keeps in its cache', () => {
   let instance: TestInstance

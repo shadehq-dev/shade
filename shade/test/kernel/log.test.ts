@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { asPlugin, forPlugin, type ServiceContext } from '../../kernel/context.ts'
+import { asModule, forModule, type ServiceContext } from '../../kernel/context.ts'
 import { configureLog, log, loggerFor, type LogWriter } from '../../kernel/log.ts'
 import { runWithRequestId } from '../../kernel/log-context.ts'
 import { SHADE_VERSION } from '../../kernel/version.ts'
 
 /*
- * The logger (decision 0018 points 11.2 and 11.6): one JSON line with the request id of what is running, the plugin when it
+ * The logger (decision 0018 points 11.2 and 11.6): one JSON line with the request id of what is running, the module when it
  * runs for one, and nothing personal or secret.
  */
 
@@ -59,11 +59,11 @@ describe('the logger', () => {
     expect(last()).toMatchObject({ plugin: 'shop', msg: 'order paid', count: 1 })
 
     const base = { db: {}, actor: null, via: 'cli', log } as unknown as ServiceContext
-    runWithRequestId('req-3', () => forPlugin(base, 'booking').log!.warn('slot taken'))
+    runWithRequestId('req-3', () => forModule(base, 'booking').log!.warn('slot taken'))
     expect(last()).toMatchObject({ plugin: 'booking', level: 'warn', requestId: 'req-3' })
-    asPlugin(base, 'invoices').log!.info('sent')
+    asModule(base, 'invoices').log!.info('sent')
     expect(last()).toMatchObject({ plugin: 'invoices' })
-    // Core's own context has no plugin.
+    // Core's own context has no module.
     base.log!.info('core')
     expect(last()).not.toHaveProperty('plugin')
   })

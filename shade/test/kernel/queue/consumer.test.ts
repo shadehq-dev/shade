@@ -179,7 +179,7 @@ describe('the queue consumer (decision 0013 point 15)', () => {
       retries: 1,
       handle: async (job) => {
         tries.push(job.attempt)
-        // Wrapped by the work that called out, as a plugin's code may.
+        // Wrapped by the work that called out, as a module's code may.
         if (open) throw new Error('the delivery could not go out', { cause: new OutboundFailure('open', 'hooks.example.com', 'open', clock.now() + 30_000) })
       },
       giveUp: async (_job, error) => void gaveUp.push(error)

@@ -119,8 +119,8 @@
       }
     },
     "alerts.plugin-switched-off": {
-      "subject": "De plug-in {plugin} is uitgezet",
-      "body": "{who} heeft de plug-in {plugin} uitgezet.\n\n{redirects}\n\nDe gegevens van de plug-in zijn bewaard. Je kunt hem weer aanzetten, exporteren of verwijderen op de pagina Plug-ins in je SHADE-beheer.",
+      "subject": "De module {plugin} is uitgezet",
+      "body": "{who} heeft de module {plugin} uitgezet.\n\n{redirects}\n\nDe gegevens van de module zijn bewaard. Je kunt hem weer aanzetten, exporteren of verwijderen op de pagina Modules in je SHADE-beheer.",
       "samples": {
         "who": "Ann de Vries",
         "plugin": "newsletter",

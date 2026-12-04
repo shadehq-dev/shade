@@ -33,7 +33,7 @@ describe('isServerGone', () => {
 describe('reasons of VALIDATION issues', () => {
   const texts: Record<string, string> = { 'common.validation.email': 'Enter a valid email address', 'common.validation.required': 'Required' }
   const stub = () => {
-    vi.stubGlobal('pluginText', () => undefined)
+    vi.stubGlobal('moduleText', () => undefined)
     vi.stubGlobal('useNuxtApp', () => ({ $i18n: { t: (key: string) => texts[key] ?? key, te: (key: string) => key in texts, locale: { value: 'en' } } }))
   }
   afterEach(() => vi.unstubAllGlobals())

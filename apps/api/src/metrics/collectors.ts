@@ -1,6 +1,6 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks'
-import { countErrorGroupsOpenedSince, listPluginHealth, metrics, usageForMetrics, queueBacklog, queueNames, systemContext, type MetricsRegistry } from '@shadestack/core/services'
-import { moduleState, installedPlugins, knownModules } from '@shadestack/core/plugins'
+import { countErrorGroupsOpenedSince, listInstalledModuleHealth, metrics, usageForMetrics, queueBacklog, queueNames, systemContext, type MetricsRegistry } from '@shadestack/core/services'
+import { moduleState, installedModules, knownModules } from '@shadestack/core/installed'
 import { baseContext } from '../http/context.ts'
 import type { Runtime } from '../bootstrap/runtime.ts'
 
@@ -10,7 +10,7 @@ import type { Runtime } from '../bootstrap/runtime.ts'
  * The database pool is not here: postgres.js keeps no counts of its connections to read, so `shade_database_up` (a
  * `select 1`) is what is cheap to know.
  *
- * The instance-wide numbers (the queues, error groups, plugin health) come from the `worker` and `all` roles only: every
+ * The instance-wide numbers (the queues, error groups, module health) come from the `worker` and `all` roles only: every
  * container would report the same, and summing them would count each twice. Every role reports itself (memory, event
  * loop, Redis, database).
  */
@@ -49,10 +49,10 @@ const queueOldest = metrics.gauge({
   labels: { queue: queueNames }
 })
 const errorGroups = metrics.gauge({ name: 'shade_error_groups_opened_last_hour', help: 'Error groups first seen in the last hour.' })
-const pluginHealthy = metrics.gauge({
+const moduleHealthy = metrics.gauge({
   name: 'shade_plugin_healthy',
-  help: 'Whether SHADE measures an installed plugin healthy (1) or not (0), as the Plugins page shows it.',
-  labels: { plugin: () => installedPlugins().map(plugin => plugin.name) }
+  help: 'Whether SHADE measures an installed plugin healthy (1) or not (0), as the Modules page shows it.',
+  labels: { plugin: () => installedModules().map(plugin => plugin.name) }
 })
 const moduleStates = metrics.gauge({
   name: 'shade_module_state',
@@ -154,10 +154,10 @@ export function registerCollectors(runtime: Runtime, registry: MetricsRegistry =
       }),
       registry.collector({
         name: 'plugins',
-        gauges: [pluginHealthy],
+        gauges: [moduleHealthy],
         timeoutMs: 5000,
         collect: async (set) => {
-          for (const health of await listPluginHealth(system())) set(pluginHealthy, { plugin: health.plugin }, health.healthy ? 1 : 0)
+          for (const health of await listInstalledModuleHealth(system())) set(moduleHealthy, { plugin: health.plugin }, health.healthy ? 1 : 0)
         }
       })
     )

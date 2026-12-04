@@ -1,7 +1,7 @@
 {
   "webhooks": {
     "title": "Webhooks",
-    "info": "Plugins can tell other systems when something happens, such as an order that was paid. Add the address of the system that should hear it and pick the events. Each message is signed with the address's own secret (Standard Webhooks), so the other system can check it came from here. A message that does not get through is tried again for about half an hour.",
+    "info": "Modules can tell other systems when something happens, such as an order that was paid. Add the address of the system that should hear it and pick the events. Each message is signed with the address's own secret (Standard Webhooks), so the other system can check it came from here. A message that does not get through is tried again for about half an hour.",
     "add": "Add address",
     "addTitle": "Add a webhook address",
     "editTitle": "Change the webhook address",
@@ -11,8 +11,8 @@
     "saved": "Webhook address saved",
     "saveFailed": "The webhook address could not be saved",
     "empty": "No webhook addresses yet.",
-    "staleEvent": "Sent by a plugin that is off now. Clear it to stop sending this event.",
-    "noEvents": "None of the plugins that are on send events.",
+    "staleEvent": "Sent by a module that is off now. Clear it to stop sending this event.",
+    "noEvents": "None of the modules that are on send events.",
     "noneYet": "Nothing sent yet",
     "off": "Off",
     "remove": "Remove",
@@ -65,10 +65,10 @@
     },
     "errors": {
       "deliveryNotFound": "Delivery not found",
-      "noPluginSends": "No plugin that is on sends these events",
-      "notInCapability": "Not in the plugin's webhooks capability",
+      "noModuleSends": "No module that is on sends these events",
+      "notInCapability": "Not in the module's webhooks capability",
       "addressNotFound": "Webhook address not found",
-      "pluginsOwn": "Webhook events are a plugin's own: use the context SHADE gave the plugin's code",
+      "modulesOwn": "Webhook events are a module's own: use the context SHADE gave the module's code",
       "draftsNotAsked": "These events send drafts: tick Also send drafts first"
     },
     "draftsWarning": "Drafts are not public yet: send them only to an address you trust with work in progress.",

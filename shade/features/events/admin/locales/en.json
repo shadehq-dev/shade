@@ -1,7 +1,7 @@
 {
   "events": {
     "errors": {
-      "pluginsOwn": "emit is for a plugin's own events: use the context SHADE gave the plugin's code",
+      "modulesOwn": "emit is for a module's own events: use the context SHADE gave the module's code",
       "notFailed": "This delivery did not give up, or was sent again already",
       "eventGone": "Its event is no longer kept: it can't be sent again"
     }

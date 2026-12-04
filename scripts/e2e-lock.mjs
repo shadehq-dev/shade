@@ -1,5 +1,5 @@
 // One check at a time on this machine: browser tests (`pnpm test:e2e`, `pnpm test:e2e:run`, `pnpm test:e2e:affected`,
-// the plugins' `pnpm test:e2e` and the site's all run Playwright through e2e/run.ts, which takes this lock first) and
+// the modules' `pnpm test:e2e` and the site's all run Playwright through e2e/run.ts, which takes this lock first) and
 // `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm test:affected` (through scripts/locked.mjs). Test
 // slots keep the runs' ports, databases and containers apart (scripts/test-slot.mjs), but not the machine: two runs at
 // once share its cores, and the browser tests' time limits then fail tests that are fine. A run waits while another

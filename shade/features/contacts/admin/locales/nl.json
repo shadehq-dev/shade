@@ -1,7 +1,7 @@
 {
   "contacts": {
     "title": "Mensen",
-    "intro": "Iedereen die je plugins via een e-mailadres tegenkwamen, zoals klanten en mensen die een afspraak maakten, met of zonder account. Open iemand om te zien wat elke plugin over diegene bewaart.",
+    "intro": "Iedereen die je modules via een e-mailadres tegenkwamen, zoals klanten en mensen die een afspraak maakten, met of zonder account. Open iemand om te zien wat elke module over diegene bewaart.",
     "search": "Zoek op e-mail…",
     "empty": "Nog niemand",
     "person": "Contact",
@@ -10,7 +10,7 @@
     "hasAccount": "Heeft een account",
     "noAccount": "Geen account",
     "noLanguage": "Onbekend",
-    "noPanels": "Geen plugin toont hier iets dat jij mag zien.",
+    "noPanels": "Geen module toont hier iets dat jij mag zien.",
     "columns": {
       "email": "E-mail",
       "status": "Adres",

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { emptyDatabase, isDatabaseEmpty, runBackup, SYSTEM_ACTOR_ID, log, trace, type ServiceContext } from '@shadestack/core/services'
 import { teamMembers } from '@shadestack/core/tables'
-import { auditLog, maintenance, media, pluginFileData, writeTar } from '@shadestack/core/testing'
+import { auditLog, maintenance, media, moduleFileData, writeTar } from '@shadestack/core/testing'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
@@ -27,7 +27,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     live = await createTestDatabase()
     other = await createTestDatabase()
     await live.owner.insert(teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
-    await live.owner.insert(pluginFileData).values({ plugin: 'shop', key: 'a.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
+    await live.owner.insert(moduleFileData).values({ plugin: 'shop', key: 'a.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
   })
   afterEach(async () => {
     await live.drop()
@@ -109,7 +109,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     // The instance starts closed (decision 0004 point 14.5): on in the restored database, audited as the restore.
     expect(await other.owner.select().from(maintenance)).toMatchObject([{ on: true, byName: 'system: restore' }])
     expect(run.out).toContain('Maintenance mode is on in the restored database: only admins can work until one switches it off (Settings, or node console/maintenance.mjs off).')
-    // Nothing the plugins cached from the database that was there before comes back.
+    // Nothing the modules cached from the database that was there before comes back.
     expect(run.cleared).toEqual([true])
     expect(run.out).toContain(CACHES_CLEARED)
   })

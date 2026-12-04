@@ -1,12 +1,12 @@
 import type { CommandPaletteGroup } from '@nuxt/ui'
 import { shallowRef } from 'vue'
-import { SEARCH_SOURCE_LIMIT, SEARCH_SOURCE_TIMEOUT_MS, searchItemsOf, type PluginSearchItem } from '@shadestack/core/schema'
+import { SEARCH_SOURCE_LIMIT, SEARCH_SOURCE_TIMEOUT_MS, searchItemsOf, type ModuleSearchItem } from '@shadestack/core/schema'
 
 /** The fewest characters a search source is asked for. */
 export const SEARCH_MIN_LENGTH = 2
 
-/** A plugin's search source, as usePluginContributions gives it (its route relative to the plugin's routes). */
-export interface PluginSearchSourceItem {
+/** A module's search source, as useModuleContributions gives it (its route relative to the module's routes). */
+export interface ModuleSearchSourceItem {
   plugin: string
   id: string
   label: string
@@ -16,15 +16,15 @@ export interface PluginSearchSourceItem {
 }
 
 /**
- * A source of the admin's search (decision 0012 point 12): core's entries and contacts, or a plugin's (`admin.search`),
+ * A source of the admin's search (decision 0012 point 12): core's entries and contacts, or a module's (`admin.search`),
  * with the API address it is asked at (`?q=`).
  */
 export interface SearchSource {
-  /** Unique among all sources: `core:<id>` or `<plugin>:<id>`. */
+  /** Unique among all sources: `core:<id>` or `<module>:<id>`. */
   key: string
-  /** The plugin it is of, or null for core's: its items may only open that plugin's pages. */
+  /** The module it is of, or null for core's: its items may only open that module's pages. */
   plugin: string | null
-  /** A translation key, or a plugin's plain text. */
+  /** A translation key, or a module's plain text. */
   label: string
   icon: string
   requires?: string
@@ -42,11 +42,11 @@ const CORE_SOURCES: SearchSource[] = [
 ]
 
 /**
- * Every source this team member's search asks: core's and those of the plugins that are on, each only for whoever may
+ * Every source this team member's search asks: core's and those of the modules that are on, each only for whoever may
  * perform its `requires`, a core one left out while its feature is switched off.
  */
 export function searchSourcesOf(
-  plugins: readonly PluginSearchSourceItem[],
+  plugins: readonly ModuleSearchSourceItem[],
   enabled: readonly string[] | null,
   offModules: readonly string[],
   can: (action: string) => boolean
@@ -75,7 +75,7 @@ interface ContactList {
 }
 
 /** What asking one source came to: its items, or why there are none to show. */
-export type SearchSourceAnswer = PluginSearchItem[] | 'late' | 'failed' | 'stopped'
+export type SearchSourceAnswer = ModuleSearchItem[] | 'late' | 'failed' | 'stopped'
 
 /**
  * What one source finds for `q`, at most `SEARCH_SOURCE_LIMIT`: `late` when it answers after `timeout` (left out),
@@ -97,7 +97,7 @@ export async function readSearchSource(source: SearchSource, q: string, fetch: S
 }
 
 /** Each source's items by its key, or `failed`; a late source has none. */
-export type SearchRead = Record<string, PluginSearchItem[] | 'failed'>
+export type SearchRead = Record<string, ModuleSearchItem[] | 'failed'>
 
 /**
  * Reads every source for what is typed: each source's result is shown as soon as it answers, never waiting for a slow

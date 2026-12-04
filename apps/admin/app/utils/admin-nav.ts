@@ -1,7 +1,7 @@
 import type { NavSection } from '@shadestack/core/collections'
 
 /**
- * A core feature's place in the admin's sidebar (review API 6), declared in its `admin/nav.ts` the way a plugin declares
+ * A core feature's place in the admin's sidebar (review API 6), declared in its `admin/nav.ts` the way a module declares
  * its sidebar entries (`admin.sidebar`): the layout gathers every feature's (modules/shade-modules.ts) and shows those
  * the signed-in editor may use.
  */
@@ -15,7 +15,7 @@ interface AdminNavPlace {
   /** Hidden unless the signed-in editor may perform this action. */
   requires?: string
   /**
-   * Shown too to an editor whose role manages others (plugin roles: a plugin role with `manages`), without `requires`:
+   * Shown too to an editor whose role manages others (module roles: a module role with `manages`), without `requires`:
    * the Team screen, which shows them only the members they manage.
    */
   orManagesTeam?: true
@@ -52,7 +52,7 @@ export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]
 export const defineAdminNav = (entries: AdminNavEntry[]): AdminNavEntry[] => entries
 
 /**
- * A core feature's source of the Inbox (decision 0012 point 12), declared in its `admin/inbox.ts` the way a plugin
+ * A core feature's source of the Inbox (decision 0012 point 12), declared in its `admin/inbox.ts` the way a module
  * declares one (`admin.inbox`): what waits for the team member there, counted in the sidebar's Inbox row and listed on
  * the Inbox screen. The layout gathers every feature's (modules/shade-modules.ts).
  */

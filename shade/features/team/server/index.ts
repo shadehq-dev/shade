@@ -15,8 +15,8 @@ export { readingActorOf } from './actor.ts'
 export { activeAdmins, apiTokenPrefixes, teamMemberByEmail, teamMemberNames, teamMembersOf } from './directory.ts'
 // The team in an instance's export (decision 0007 point 11).
 export { exportedTeamMembers } from './export.ts'
-// Plugin roles: a removed plugin's roles go, their members deactivated.
-export { customRolesChanged, removePluginRoles } from './roles.ts'
+// Module roles: a removed module's roles go, their members deactivated.
+export { customRolesChanged, removeModuleRoles } from './roles.ts'
 // Rotating APP_SECRET (decision 0007 point 12): two-factor secrets counted and encrypted again.
 export { countOldTwoFactorSecrets, resealTwoFactorSecrets } from './secrets-rotation.ts'
 export type { TeamAuthKeys } from './auth-common.ts'

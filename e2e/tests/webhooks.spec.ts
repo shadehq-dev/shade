@@ -2,7 +2,7 @@ import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
 
 /*
- * Outgoing webhooks (decision 0013 point 16): an admin adds an address for an event of core's fixture plugin
+ * Outgoing webhooks (decision 0013 point 16): an admin adds an address for an event of core's fixture module
  * event-probe (its route `POST /lead` sends `lead.received`), sees the signing secret once, and reads
  * the address's delivery log: a host that doesn't exist is tried (200 ms apart here, e2e/server.ts) until its circuit
  * breaker opens after five failures (decision 0018 point 13); the delivery then waits, with why, its tries not used up. That a
@@ -30,7 +30,7 @@ test('adds a webhook address for a plugin\'s event, shows its secret once, and l
   await expect(row).toContainText('event-probe.lead.received')
   await expect(row).toContainText('Nothing sent yet')
 
-  // The plugin's route writes the event: each lead is an event for the address.
+  // The module's route writes the event: each lead is an event for the address.
   expect((await page.request.post('/api/v1/account/event-probe/lead', {
     data: { id: crypto.randomUUID() },
     headers: { 'x-forwarded-for': '203.0.113.71' }

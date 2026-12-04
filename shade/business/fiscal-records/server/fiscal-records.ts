@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { and, eq, inArray, lte } from 'drizzle-orm'
-import { requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { requireModuleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound, validation } from '../../../kernel/errors.ts'
 import { isModuleOn } from '../../../kernel/module-switch.ts'
@@ -14,8 +14,8 @@ import { fiscalRecords } from './fiscal-records.sql.ts'
 import { db, own } from './data.ts'
 
 /*
- * Fiscal records (decision 0002 point 21.9, decision 0017 point 3): a plugin issues a document the law keeps (an
- * invoice, a credit invoice, a receipt) in the change's transaction: its number from the plugin's series, its document
+ * Fiscal records (decision 0002 point 21.9, decision 0017 point 3): a module issues a document the law keeps (an
+ * invoice, a credit invoice, a receipt) in the change's transaction: its number from the module's series, its document
  * made with that number, and the date it is kept until. The record is written once and never changed. Core's privacy
  * counts it as kept, with that date, when its person is erased; retention deletes it once the date has passed. It
  * follows the `files` switch (point 5): while private files are off, nothing new is issued.
@@ -29,7 +29,7 @@ const KIND = /^[a-z][a-z0-9-]{0,39}$/
 const CONTENT_TYPE = /^[a-z]+\/[a-z0-9.+-]+$/
 
 export interface IssueFiscalRecordInput {
-  /** The plugin's numbering series (`invoices`); the number is the next of this year's. */
+  /** The module's numbering series (`invoices`); the number is the next of this year's. */
   series: string
   /** What it is (`invoice`, `credit`): small letters, digits and hyphens. */
   kind: string
@@ -54,7 +54,7 @@ export interface IssuedFiscalRecord {
   body: Uint8Array
 }
 
-/** A plugin's own fiscal record with its document. */
+/** A module's own fiscal record with its document. */
 export interface FiscalRecordFile {
   id: string
   kind: string
@@ -70,13 +70,13 @@ const keptUntilOf = (year: number, timeZone: string): Date => zonedInstant(`${ye
 
 /**
  * Issues a fiscal record in the caller's transaction (`inTransaction`, or `withDb` on one): takes the next number of
- * the plugin's series, makes the document with it, and keeps both, with the date the law keeps them until. A rollback
- * leaves no record and gives the number back. Only for the context SHADE made for a plugin: the record and the series
- * are that plugin's. NOT_FOUND while private files are switched off. VALIDATION for a malformed kind, content type or
+ * the module's series, makes the document with it, and keeps both, with the date the law keeps them until. A rollback
+ * leaves no record and gives the number back. Only for the context SHADE made for a module: the record and the series
+ * are that module's. NOT_FOUND while private files are switched off. VALIDATION for a malformed kind, content type or
  * document.
  */
 export async function issueFiscalRecord(ctx: ServiceContext, input: IssueFiscalRecordInput): Promise<IssuedFiscalRecord> {
-  const owner = requirePluginOfContext(ctx, 'issueFiscalRecord')
+  const owner = requireModuleOfContext(ctx, 'issueFiscalRecord')
   if (!isModuleOn('files')) throw notFound({ key: 'fiscalRecords.errors.filesOff' }, 'Private files are switched off, and fiscal records with them')
   if (typeof input.kind !== 'string' || !KIND.test(input.kind)) throw validation({ key: 'fiscalRecords.errors.kind' }, 'A fiscal record’s kind is small letters, digits and hyphens')
   if (typeof input.contentType !== 'string' || !CONTENT_TYPE.test(input.contentType)) throw validation({ key: 'files.errors.contentType' }, 'A file needs its content type, such as application/pdf')
@@ -105,9 +105,9 @@ export async function issueFiscalRecord(ctx: ServiceContext, input: IssueFiscalR
   return { id: row!.id, number: taken.number, issuedAt: toIso(at), keptUntil: toIso(keptUntil), body }
 }
 
-/** One of the plugin's own fiscal records with its document, or null when there is none (or it is another's). */
+/** One of the module's own fiscal records with its document, or null when there is none (or it is another's). */
 export async function fiscalRecordFile(ctx: ServiceContext, id: string): Promise<FiscalRecordFile | null> {
-  const owner = requirePluginOfContext(ctx, 'fiscalRecordFile')
+  const owner = requireModuleOfContext(ctx, 'fiscalRecordFile')
   const key = normalizeUuid(id)
   if (!key) return null
   const [row] = await db(ctx).select().from(fiscalRecords).where(and(eq(fiscalRecords.id, key), eq(fiscalRecords.owner, owner)))

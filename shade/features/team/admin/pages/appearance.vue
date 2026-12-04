@@ -125,7 +125,7 @@ const { run: reset } = useApiAction(async () => {
               @update:model-value="pick(String($event))"
             />
             <p class="reading-measure text-sm text-muted">
-              {{ t('team.appearance.pluginsLater') }}
+              {{ t('team.appearance.modulesLater') }}
             </p>
           </section>
 

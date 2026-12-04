@@ -3,21 +3,21 @@ import { postWebhook } from '../../../../kernel/post-webhook.ts'
 import { webhookRedirectMessage } from '../../../../kernel/webhook-addresses.ts'
 import { useBreakers } from '../../../../kernel/breaker.ts'
 import '../../../../features/team/server/kept-data.ts'
-// The capability check the API runs (a plugin without `webhooks` is refused), as the plugin manager registers it; put
+// The capability check the API runs (a module without `webhooks` is refused), as the module manager registers it; put
 // back after a test swaps it.
-import { activeCapabilityParams } from '../../../../features/plugin-manager/server/capabilities.ts'
+import { activeCapabilityParams } from '../../../../features/packages/server/capabilities.ts'
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
-import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
+import { asModule, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { runWithRequestId } from '../../../../kernel/log-context.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
-import { setCapabilityCheck } from '../../../../kernel/plugins/capabilities/index.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { setCapabilityCheck } from '../../../../kernel/modules/capabilities/index.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import type { OutboundRequest } from '../../../../kernel/outbound.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { findPersonalData, erasePersonalData } from '../../../../features/privacy/server/privacy.ts'
@@ -40,11 +40,11 @@ import {
 
 /*
  * Outgoing signed webhooks (decision 0013 point 16): admins add addresses and pick events
- * the plugins declare; a plugin sends an event with its change; SHADE signs each message (Standard Webhooks), tries
+ * the modules declare; a module sends an event with its change; SHADE signs each message (Standard Webhooks), tries
  * six times, logs every delivery, and an admin sends one that did not get through again.
  */
 
-const shop = definePlugin({
+const shop = defineModule({
   name: 'shop',
   version: '1.0.0',
   description: 'Test only',
@@ -52,11 +52,11 @@ const shop = definePlugin({
   capabilities: { webhooks: {} }
 })
 /** Without the capability: it sends nothing. */
-const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+const quiet = defineModule({ name: 'quiet', version: '1.0.0', description: 'Test only' })
 /** What the events it sends are about. */
 const order = { type: 'order', id: 'A-1' }
 /** With webhooks optional, which nobody switched on: its events go nowhere, and its code is not told off for it. */
-const maybe = definePlugin({ name: 'maybe', version: '1.0.0', description: 'Test only', emits: { 'order.paid': { description: 'An order was paid', external: true } }, capabilities: { webhooks: { need: 'optional' } } })
+const maybe = defineModule({ name: 'maybe', version: '1.0.0', description: 'Test only', emits: { 'order.paid': { description: 'An order was paid', external: true } }, capabilities: { webhooks: { need: 'optional' } } })
 
 /** What the stand-in receiver got, and how it answers (200 unless told otherwise). */
 const received: { url: string, headers: Record<string, string>, body: string, address: string }[] = []
@@ -68,7 +68,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
   let test: TestDatabase
   const vault = createVault('webhooks-test-secret-0123456789abcdef-0123456789')
   beforeAll(async () => {
-    await loadPlugins([shop, quiet], { db: undefined as never, migrate: false })
+    await loadModules([shop, quiet], { db: undefined as never, migrate: false })
     test = await createTestDatabase()
     setWebhookSeams({
       resolve: async host => (host === 'inside.example' ? ['10.0.0.5'] : ['8.8.8.8']),
@@ -82,8 +82,8 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
   })
   afterAll(async () => {
     setWebhookSeams({})
-    await loadPlugins([], { db: undefined as never, migrate: false })
-    setPluginSwitch([], [])
+    await loadModules([], { db: undefined as never, migrate: false })
+    setInstalledModuleSwitch([], [])
     resetPermissions()
     await test.drop()
   })
@@ -92,16 +92,16 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     answer = 200
     gate = null
     useBreakers(null)
-    setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
+    setInstalledModuleSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
     for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.owner.delete(table)
   })
 
   const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
   const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
   const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault } as ServiceContext)
-  const shopCtx = () => asPlugin(ctx(null), 'shop')
+  const shopCtx = () => asModule(ctx(null), 'shop')
   /**
-   * Sends `event` as the shop would, in a change's transaction (a context on the plugin's, with the transaction), and
+   * Sends `event` as the shop would, in a change's transaction (a context on the module's, with the transaction), and
    * runs the event's delivery to the webhooks, as the worker would (decision 0014): it writes the deliveries.
    */
   const send = async (event: string, data: unknown) => {
@@ -116,16 +116,16 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
       { key: 'shop.order.paid', plugin: 'shop', description: 'An order was paid' },
       { key: 'shop.order.refunded', plugin: 'shop', description: 'An order was refunded' }
     ])
-    // A plugin that is off sends nothing, so offers nothing.
-    setPluginSwitch(['shop', 'quiet'], ['quiet'])
+    // A module that is off sends nothing, so offers nothing.
+    setInstalledModuleSwitch(['shop', 'quiet'], ['quiet'])
     expect(await shops()).toEqual([])
-    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
+    setInstalledModuleSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     // Editors may neither see nor change where events go.
     for (const run of [() => listWebhookEndpoints(ctx(editor)), () => listWebhookEvents(ctx(editor)), () => createWebhookEndpoint(ctx(editor), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })]) {
       await expect(run()).rejects.toMatchObject({ code: 'FORBIDDEN' })
     }
     await expect(listWebhookEndpoints(ctx(null))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-    // Only https, and only events a plugin that is on sends.
+    // Only https, and only events a module that is on sends.
     await expect(createWebhookEndpoint(ctx(), { url: 'http://hooks.example/in', events: ['shop.order.paid'] })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.lost'] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'events', message: 'No plugin that is on sends shop.order.lost' }] })
   })
@@ -147,7 +147,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
 
   it('edits an address whose event comes from a plugin that is switched off, and lets that event be dropped', async () => {
     const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid', 'shop.order.refunded'] })
-    setPluginSwitch(['shop', 'quiet', 'maybe'], ['quiet', 'maybe'])
+    setInstalledModuleSwitch(['shop', 'quiet', 'maybe'], ['quiet', 'maybe'])
     const edit = (events: string[]) => updateWebhookEndpoint(ctx(), endpoint.id, { url: 'https://hooks.example/elsewhere', events })
     expect(await edit(['shop.order.paid', 'shop.order.refunded'])).toMatchObject({ url: 'https://hooks.example/elsewhere' })
     expect(await edit(['shop.order.paid'])).toMatchObject({ events: ['shop.order.paid'] })
@@ -170,19 +170,19 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
   it('sends a plugin\'s event with its change to the addresses that take it, signed, once delivered', async () => {
     const { endpoint, secret } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     await createWebhookEndpoint(ctx(), { url: 'https://other.example/in', events: ['shop.order.refunded'] })
-    // Only from a plugin's own context, with the capability, for an event it declares.
+    // Only from a module's own context, with the capability, for an event it declares.
     await expect(emit(ctx(), 'order.paid', order, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // An event the plugin doesn't declare is refused (decision 0014: `emit`).
-    await expect(emit(asPlugin(ctx(null), 'quiet'), 'order.paid', order, {})).rejects.toThrow('does not declare the event order.paid')
+    // An event the module doesn't declare is refused (decision 0014: `emit`).
+    await expect(emit(asModule(ctx(null), 'quiet'), 'order.paid', order, {})).rejects.toThrow('does not declare the event order.paid')
     await expect(send('order.lost', {})).rejects.toThrow('does not declare the event order.lost')
-    // Optional and skipped: nothing is sent, and the plugin's code goes on.
-    await loadPlugins([shop, quiet, maybe], { db: undefined as never, migrate: false })
-    setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
-    await inTransaction(asPlugin(ctx(null), 'maybe'), txCtx => emit(txCtx, 'order.paid', order, {}))
+    // Optional and skipped: nothing is sent, and the module's code goes on.
+    await loadModules([shop, quiet, maybe], { db: undefined as never, migrate: false })
+    setInstalledModuleSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
+    await inTransaction(asModule(ctx(null), 'maybe'), txCtx => emit(txCtx, 'order.paid', order, {}))
     await runQueuedJobs(ctx())
     expect(await test.owner.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.plugin, 'maybe'))).toEqual([])
-    await loadPlugins([shop, quiet], { db: undefined as never, migrate: false })
-    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
+    await loadModules([shop, quiet], { db: undefined as never, migrate: false })
+    setInstalledModuleSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     // A change that rolls back sends nothing.
     await expect(inTransaction(shopCtx(), async (txCtx) => {
       await emit(txCtx, 'order.paid', order, { id: 'gone' })

@@ -4,15 +4,15 @@ import { EVENT_NAME, type EventView, type ShadeEvent } from '../shared/events.ts
 
 /*
  * The catalog of events (decision 0014 point 2): every event is declared once, where its source lives: a core
- * feature's `server/events.ts` (`defineEvent`), a plugin's manifest part `emits` (`manifest.ts`). A declaration says
+ * feature's `server/events.ts` (`defineEvent`), a module's manifest part `emits` (`manifest.ts`). A declaration says
  * what the event means, the shape of its data (checked when it is emitted) and the views it offers:
- * - `full`, for core and trusted plugins: the stored data, or what `full` builds from it when it is delivered (an entry
+ * - `full`, for core and trusted modules: the stored data, or what `full` builds from it when it is delivered (an entry
  *   event stores the version's id, and its full view reads that version);
- * - `ids`, for untrusted plugins: the event with its subject and no data;
+ * - `ids`, for untrusted modules: the event with its subject and no data;
  * - `external`, for webhooks: a declared public shape, offered only when the declaration has one.
  */
 
-/** A schema the data is checked against: a zod schema, from SHADE's zod or a plugin's own copy. */
+/** A schema the data is checked against: a zod schema, from SHADE's zod or a module's own copy. */
 export interface EventDataSchema {
   safeParse: (value: unknown) => { success: true, data: unknown } | { success: false, error: { message: string } }
 }
@@ -24,7 +24,7 @@ export type EventViewBuilder = (ctx: ServiceContext, event: ShadeEvent) => Promi
 export interface EventDeclaration {
   /** `<source>.<thing>.<verb>`. */
   name: string
-  /** The core feature or plugin that declares it, and alone emits it. */
+  /** The core feature or module that declares it, and alone emits it. */
   source: string
   /** What it means, in English (the consent screen and the Webhooks screen show it). */
   description: string
@@ -41,7 +41,7 @@ export interface EventDeclaration {
   externalOptIn?: true
   /** The external view holds personal data: an address that takes it shows so on its consent. */
   personal?: true
-  /** A plugin's event (the manifest part `emits`), never a core feature's. */
+  /** A module's event (the manifest part `emits`), never a core feature's. */
   plugin?: true
   /**
    * Only immediate subscribers hear it, never durable ones (decision 0014 point 6: `errors.error.reported`, so a failing
@@ -49,21 +49,21 @@ export interface EventDeclaration {
    */
   immediateOnly?: true
   /**
-   * The plugin that never hears this one, whatever its `on` says (`plugins.plugin.switched`: a plugin's own switch-off,
+   * The module that never hears this one, whatever its `on` says (`plugins.plugin.switched`: a module's own switch-off,
    * which waited while it was off and is over once it hears it); null for none.
    */
   notHeardBy?: (event: ShadeEvent) => string | null
   /**
-   * The one plugin that hears this one, whatever other plugins' `on` says (`holds.hold.freed`: only the plugin whose hold
-   * it was); core's own subscribers hear it as always. Null for every plugin.
+   * The one module that hears this one, whatever other modules' `on` says (`holds.hold.freed`: only the module whose hold
+   * it was); core's own subscribers hear it as always. Null for every module.
    */
   heardOnlyBy?: (event: ShadeEvent) => string | null
 }
 
 /** A core feature's event: declared once, at import, by the feature it belongs to (`source`). */
 const coreEvents = createRegistry<EventDeclaration>('event', 'refuse')
-/** The plugins' events, from the manifest part `emits`; forgotten when the catalog loads again. */
-const pluginEvents = createRegistry<EventDeclaration>('event of a plugin')
+/** The modules' events, from the manifest part `emits`; forgotten when the catalog loads again. */
+const moduleEvents = createRegistry<EventDeclaration>('event of a plugin')
 
 /** What a part above an event's source adds to its external view (paths: an entry's address), by event name prefix. */
 const externalExtensions: { prefix: string, extend: (ctx: ServiceContext, event: ShadeEvent, data: Record<string, unknown>) => Promise<Record<string, unknown>> }[] = []
@@ -94,18 +94,18 @@ export function defineEvent(declaration: EventDeclaration): EventDeclaration {
   return declaration
 }
 
-/** Adds a plugin's declared event (the manifest part `emits`). */
-export function registerPluginEvent(declaration: EventDeclaration): void {
-  pluginEvents.register(declaration.name, { ...declaration, plugin: true })
+/** Adds a module's declared event (the manifest part `emits`). */
+export function registerModuleEvent(declaration: EventDeclaration): void {
+  moduleEvents.register(declaration.name, { ...declaration, plugin: true })
 }
 
-/** Forgets the plugins' events (the catalog loading again). */
-export function forgetPluginEvents(): void {
-  pluginEvents.clear()
+/** Forgets the modules' events (the catalog loading again). */
+export function forgetModuleEvents(): void {
+  moduleEvents.clear()
 }
 
-/** Whether the plugin `plugin` hears `event`, by its declaration's `notHeardBy` and `heardOnlyBy`. */
-export function pluginHears(event: ShadeEvent, plugin: string): boolean {
+/** Whether the module `plugin` hears `event`, by its declaration's `notHeardBy` and `heardOnlyBy`. */
+export function moduleHears(event: ShadeEvent, plugin: string): boolean {
   const declaration = eventDeclaration(event.name)
   if (declaration?.notHeardBy?.(event) === plugin) return false
   const only = declaration?.heardOnlyBy?.(event)
@@ -114,12 +114,12 @@ export function pluginHears(event: ShadeEvent, plugin: string): boolean {
 
 /** The declaration of `name`, or undefined for an event nobody declares. */
 export function eventDeclaration(name: string): EventDeclaration | undefined {
-  return coreEvents.get(name) ?? pluginEvents.get(name)
+  return coreEvents.get(name) ?? moduleEvents.get(name)
 }
 
 /** Every declared event, core's first. */
 export function eventCatalog(): EventDeclaration[] {
-  return [...coreEvents.values(), ...pluginEvents.values()]
+  return [...coreEvents.values(), ...moduleEvents.values()]
 }
 
 const isSchema = (value: unknown): value is EventDataSchema => typeof (value as { safeParse?: unknown } | null)?.safeParse === 'function'

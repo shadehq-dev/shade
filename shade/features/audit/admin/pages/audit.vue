@@ -69,10 +69,10 @@ const open = computed({
 })
 
 /**
- * Who did it: "Plugin <name>" for a plugin acting as itself (decision 0011; recorded as such, never read from a name,
+ * Who did it: "Module <name>" for a module acting as itself (decision 0011; recorded as such, never read from a name,
  * which anyone could choose), else the person's or token's name, else the system.
  */
-const who = (entry: AuditEntry) => entry.actorPlugin ? t('audit.plugin', { name: entry.actorPlugin }) : entry.actorName ?? t('audit.nobody')
+const who = (entry: AuditEntry) => entry.actorModule ? t('audit.plugin', { name: entry.actorModule }) : entry.actorName ?? t('audit.nobody')
 
 const UButton = resolveComponent('UButton')
 const RelativeTime = resolveComponent('RelativeTime')

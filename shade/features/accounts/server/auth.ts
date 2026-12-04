@@ -50,7 +50,7 @@ import { db } from './data.ts'
  *   like an admin's delete, without the address.
  * - Made through `createAccountAuth` (auth-loader.ts), which imports this file on first use: Better Auth takes most of a
  *   second to load, and most of what imports core never signs a user in.
- * - Only Better Auth's core, no plugins (decision 0010; `scripts/architecture/better-auth.test.ts` checks the list and
+ * - Only Better Auth's core, no modules (decision 0010; `scripts/architecture/better-auth.test.ts` checks the list and
  *   the options above).
  */
 export function accountBetterAuth(options: AccountAuthOptions) {
@@ -88,7 +88,7 @@ export function accountBetterAuth(options: AccountAuthOptions) {
       deleteUser: {
         enabled: true,
         // What is kept by the account's id goes first, before Better Auth deletes anything (its sessions, password and
-        // account follow, with no transaction): plugins' kv for the user (decision 0017). An erase that fails stops the
+        // account follow, with no transaction): modules' kv for the user (decision 0017). An erase that fails stops the
         // delete with the account whole, so nothing is left behind that its address no longer finds (review F2).
         beforeDelete: async (user) => {
           await eraseAccountData(options, [user.id])
@@ -279,7 +279,7 @@ export async function confirmAccountAddress(auth: AccountBetterAuth, database: D
 /** The accounts' Better Auth instance: only this file and auth-loader.ts (which keeps it out of sight) know its type. */
 export type AccountBetterAuth = ReturnType<typeof accountBetterAuth>
 
-/** A confirmed account, as SHADE's user routes and plugins see it. */
+/** A confirmed account, as SHADE's user routes and modules see it. */
 export interface SessionAccount {
   id: string
   name: string

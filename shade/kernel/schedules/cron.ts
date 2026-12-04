@@ -1,7 +1,7 @@
 import { Cron } from 'croner'
 
 /*
- * Cron schedules (decision 0013 point 13; plugin platform design §4.8): five fields (minute, hour, day of month, month,
+ * Cron schedules (decision 0013 point 13; module platform design §4.8): five fields (minute, hour, day of month, month,
  * day of week) with `*`, lists, ranges and steps, and the three-letter names of months and days. No seconds, no
  * `@daily` aliases and none of the extensions some cron dialects add (`L`, `W`, `#`, `?`).
  *

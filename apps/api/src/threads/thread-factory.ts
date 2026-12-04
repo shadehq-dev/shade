@@ -3,7 +3,7 @@ import { freeConnectionSlot, type ConnectionStatus, type ProcessThread, type Pro
 import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } from './process-thread.ts'
 
 /*
- * The process supervisor's worker threads (decision 0013 point 12; plugin platform design §4.4): one
+ * The process supervisor's worker threads (decision 0013 point 12; module platform design §4.4): one
  * `node:worker_threads` Worker per process, with a V8 heap limit, heartbeats over its `MessagePort`, a graceful stop
  * (`stop` posted: the thread aborts the process's signal) and a hard `terminate`, which stops even a busy loop. The
  * thread gets its config values in `workerData` and no environment: `config.ts` stays the only reader of it.
@@ -15,7 +15,7 @@ import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } fr
 export interface NodeThreadFactoryOptions {
   /** The worker thread entry: `process-thread.mjs` beside the built server, or its source in development (Node strips the types). */
   entry: URL
-  /** What every thread gets besides its plugin, process and lease token: config values, never the environment. */
+  /** What every thread gets besides its module, process and lease token: config values, never the environment. */
   workerData: Omit<ProcessThreadData, 'plugin' | 'process' | 'leaseToken' | 'connectionSlots'>
   /** The threads' Node flags; by default the process's own, so a development server runs the source too. */
   execArgv?: string[]
@@ -41,12 +41,12 @@ function describeError(error: unknown, memoryMb: number): string {
   return String(error).slice(0, ERROR_MAX)
 }
 
-/** The threads of one plugin's processes at once that share its count of open connections (a slot each, and the total after them; decision 0014 point 13.3). */
+/** The threads of one module's processes at once that share its count of open connections (a slot each, and the total after them; decision 0014 point 13.3). */
 const CONNECTION_SLOTS = 32
 
 /** A `ThreadFactory` on `node:worker_threads`. */
 export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFactory {
-  /** Per plugin, the count its threads share, and which slots are taken. */
+  /** Per module, the count its threads share, and which slots are taken. */
   const counts = new Map<string, { buffer: SharedArrayBuffer, taken: Set<number> }>()
   return (spec: ProcessThreadSpec): ProcessThread => {
     const count = counts.get(spec.plugin) ?? { buffer: new SharedArrayBuffer((CONNECTION_SLOTS + 1) * Int32Array.BYTES_PER_ELEMENT), taken: new Set<number>() }
@@ -92,7 +92,7 @@ export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFact
     const exited = new Promise<{ code: number, error?: string }>((resolve) => {
       worker.once('exit', (code) => {
         ended = true
-        // Its connections died with it: its slot of the plugin's count is free again.
+        // Its connections died with it: its slot of the module's count is free again.
         freeConnectionSlot(new Int32Array(count.buffer), slot)
         count.taken.delete(slot)
         resolve(error === undefined ? { code } : { code, error })

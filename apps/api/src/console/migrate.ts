@@ -1,15 +1,15 @@
 /**
  * Applies core's migrations the database lacks, then exits: for a deploy script, CI or Shade Desk that migrates before
- * it starts SHADE, instead of `MIGRATE_ON_START` on the admin container. The plugins' migrations still run when SHADE
- * starts, after the plugins are read (decision 0004 point 6). The row-level policies are written after core's migrations
- * for core and the installed plugins, as the admin's start writes them (`applyPluginRowSecurity`).
+ * it starts SHADE, instead of `MIGRATE_ON_START` on the admin container. The modules' migrations still run when SHADE
+ * starts, after the modules are read (decision 0004 point 6). The row-level policies are written after core's migrations
+ * for core and the installed modules, as the admin's start writes them (`applyModuleRowSecurity`).
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/migrate.mjs`):
  *   migrate
  *
  * It follows the upgrade's order as start-up does (kernel/upgrades/order.ts): the backup before migrations where
  * backups are set up (`SHADE_BACKUP_BEFORE_MIGRATE`; when it fails nothing is applied), core's migrations, then a row
- * of the upgrade history naming them. That row keeps the SHADE and plugin versions of the row before it: the start that
+ * of the upgrade history naming them. That row keeps the SHADE and module versions of the row before it: the start that
  * follows records a change of version, and asks for the rebuild an update needs.
  *
  * Exit code: 0 applied or nothing to apply, 1 failed (the backup, a migration, or a database from an earlier history).
@@ -20,9 +20,9 @@ import { parseArgs } from 'node:util'
 import { createDb, runMigrations, type Database } from '@shadestack/core/db'
 import { listUpgrades, pendingMigrations, recordUpgrade, type PendingMigrations } from '@shadestack/core/upgrades'
 import { log, SHADE_VERSION } from '@shadestack/core/services'
-import { applyPluginRowSecurity, loadPlugins, type AnyPlugin } from '@shadestack/core/plugins'
+import { applyModuleRowSecurity, loadModules, type AnyModule } from '@shadestack/core/installed'
 import { upgradeBackupFor } from '../bootstrap/backups.ts'
-import { loadInstalledAndDevPlugins } from '../bootstrap/plugin-loading.ts'
+import { loadInstalledAndDevModules } from '../bootstrap/module-loading.ts'
 import { checkDatabase } from '../bootstrap/start.ts'
 import { loadConfig, type Config } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
@@ -74,13 +74,13 @@ export async function runMigrate(argv: string[], deps: MigrateDeps): Promise<num
 
 /**
  * The upgrade history's row for core's migrations applied by the console: the versions stay those of the row before
- * (SHADE's own on a new database, with no plugins), so only the start that runs the new versions records their change.
+ * (SHADE's own on a new database, with no modules), so only the start that runs the new versions records their change.
  */
 export async function recordCoreMigrations(db: Database, applied: string[], backupId: string | null, ranBy: string): Promise<void> {
   const [last] = await listUpgrades(db, { limit: 1 })
   await recordUpgrade(db, {
     shadeVersion: last?.shadeTo ?? SHADE_VERSION,
-    plugins: last?.pluginsTo ?? {},
+    plugins: last?.modulesTo ?? {},
     migrations: { core: applied, plugins: {} },
     ranBy,
     backupId
@@ -88,21 +88,21 @@ export async function recordCoreMigrations(db: Database, applied: string[], back
 }
 
 /**
- * Core's migrations as the database's owner, then the row-security step for core and the plugins `installed` gives, the
- * one the admin's start runs (`applyPluginRowSecurity`): the plugins' openings on core's tables and the narrow views
+ * Core's migrations as the database's owner, then the row-security step for core and the modules `installed` gives, the
+ * one the admin's start runs (`applyModuleRowSecurity`): the modules' openings on core's tables and the narrow views
  * they read are written as the start writes them, never dropped until it runs.
  */
-export async function migrateAsOwner(owner: Database, migrationsDir: string, installed: () => Promise<readonly AnyPlugin[]>): Promise<void> {
+export async function migrateAsOwner(owner: Database, migrationsDir: string, installed: () => Promise<readonly AnyModule[]>): Promise<void> {
   await runMigrations(owner, migrationsDir)
-  await applyPluginRowSecurity(owner, await installed())
+  await applyModuleRowSecurity(owner, await installed())
 }
 
-/** The trusted plugins the admin's start would load, read as it reads them, without migrating them or starting anything. */
-async function installedPlugins(config: Config, db: Database): Promise<readonly AnyPlugin[]> {
-  const { list, dirs } = await loadInstalledAndDevPlugins(config, db, async (report) => {
+/** The trusted modules the admin's start would load, read as it reads them, without migrating them or starting anything. */
+async function installedModules(config: Config, db: Database): Promise<readonly AnyModule[]> {
+  const { list, dirs } = await loadInstalledAndDevModules(config, db, async (report) => {
     log.warn(`left out: ${report.source}`)
   })
-  return (await loadPlugins(list, { db, migrate: false, pluginDirs: dirs })).plugins
+  return (await loadModules(list, { db, migrate: false, moduleDirs: dirs })).plugins
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -125,7 +125,7 @@ async function main(argv: string[]): Promise<number> {
         await backup.before(pending)
         return backup.taken()
       },
-      migrate: () => migrateAsOwner(owner, config.MIGRATIONS_DIR, () => installedPlugins(config, db)),
+      migrate: () => migrateAsOwner(owner, config.MIGRATIONS_DIR, () => installedModules(config, db)),
       record: (applied, backupId) => recordCoreMigrations(db, applied, backupId, `console@${hostname()}`),
       out: line => console.log(line),
       err: line => console.error(line)

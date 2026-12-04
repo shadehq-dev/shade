@@ -1,14 +1,14 @@
 /*
  * The code SHADE adds to the sandbox (decision 0011), as text for workerd.
  *
- * - The gate: one per plugin. It is the plugin's `SHADE` binding and its `globalOutbound`, so everything the plugin
- *   sends out passes it. It adds the plugin's identity, a token the plugin never sees, and hands the request to the
- *   API's bridge: calls to `shade.bridge` go to `/rpc`, everything else (the plugin's `fetch`) to `/egress`, with the
+ * - The gate: one per module. It is the module's `SHADE` binding and its `globalOutbound`, so everything the module
+ *   sends out passes it. It adds the module's identity, a token the module never sees, and hands the request to the
+ *   API's bridge: calls to `shade.bridge` go to `/rpc`, everything else (the module's `fetch`) to `/egress`, with the
  *   address it wanted.
- * - The inbound worker: one per plugin, in front of its socket. Only SHADE knows the secret it asks for, so no other
- *   process on the server can call the plugin's routes or events as some editor (second architecture review). The
- *   secret is taken off before the plugin sees the request.
- * - The `shade` module: what a plugin imports to call SHADE (`connect(env)`).
+ * - The inbound worker: one per module, in front of its socket. Only SHADE knows the secret it asks for, so no other
+ *   process on the server can call the module's routes or events as some editor (second architecture review). The
+ *   secret is taken off before the module sees the request.
+ * - The `shade` module: what a module imports to call SHADE (`connect(env)`).
  */
 
 export const INBOUND_SOURCE = `
@@ -38,7 +38,7 @@ export default {
 `
 
 export const SHADE_MODULE_SOURCE = `
-/** Calls SHADE from an untrusted plugin: \`const shade = connect(env)\`. */
+/** Calls SHADE from an untrusted module: \`const shade = connect(env)\`. */
 export function connect(env) {
   async function call(method, params = {}) {
     const response = await env.SHADE.fetch('http://shade.bridge/rpc', {

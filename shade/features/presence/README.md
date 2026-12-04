@@ -37,7 +37,7 @@ other team members who have the same entry open, and tells it at once when one o
 
 - `shade/test/features/presence/server/presence.test.ts` (Postgres, the ports in memory): who sees whom, the time to
   live and leaving, what is announced on which topic, nothing while the realtime feature is off, the read action on every
-  call, and no tokens, plugins or core's own work.
+  call, and no tokens, modules or core's own work.
 - `apps/api/test/http/controllers/presence.test.ts` (Postgres, the test Redis, two containers): the stream across
   containers with a save, the stream ending with the session, the refusals, the heartbeat's rate limit, the feature
   switch.

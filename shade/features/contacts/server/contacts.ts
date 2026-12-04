@@ -17,10 +17,10 @@ import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * Contacts (decision 0002 point 24): one row per email address a plugin met, with or without an account. A plugin
+ * Contacts (decision 0002 point 24): one row per email address a module met, with or without an account. A module
  * finds or adds the contact of an address (`findOrAddContact`) and refers to it from its own tables
- * (`contactReference`); the contact holds nothing a plugin knows about the person. A contact is confirmed only when
- * the person proves the address (`confirmContact` after a plugin's confirmation link, or signing in), and linked to an
+ * (`contactReference`); the contact holds nothing a module knows about the person. A contact is confirmed only when
+ * the person proves the address (`confirmContact` after a module's confirmation link, or signing in), and linked to an
  * account only by signing in with that confirmed address (`confirmAccountContact`).
  */
 
@@ -44,8 +44,8 @@ const toContact = (row: ContactRow): Contact => ({
 /**
  * The id of the contact of this address, added when there is none; the language given becomes its language last
  * used. Answers the same whether the contact was new or not (0002's threat model: nobody learns whether an address is
- * known), and never links an account or confirms anything: anyone can type an address. For trusted plugins' code
- * (the SDK's `findOrAddContact`), in the caller's transaction when there is one. Not audited: the plugin's own change
+ * known), and never links an account or confirms anything: anyone can type an address. For trusted modules' code
+ * (the SDK's `findOrAddContact`), in the caller's transaction when there is one. Not audited: the module's own change
  * (an order, a booking) is the event. VALIDATION for a malformed address or language.
  */
 export async function findOrAddContact(ctx: Pick<ServiceContext, 'db'>, input: z.input<typeof FindOrAddContactInput>): Promise<string> {
@@ -93,7 +93,7 @@ export async function contactIdsByEmail(ctx: DataContext, emails: readonly strin
 
 /**
  * The address of the contact a column refers to, as an SQL expression to select or filter on
- * (`email: contactEmail(orders.contactId)`): for the parts and plugins whose tables refer to a contact.
+ * (`email: contactEmail(orders.contactId)`): for the parts and modules whose tables refer to a contact.
  */
 export function contactEmail(column: PgColumn): SQL<string> {
   return sql<string>`(select ${contacts.email} from ${contacts} where ${contacts.id} = ${column})`
@@ -110,17 +110,17 @@ export function contactAddresses(ctx: DataContext) {
 
 /**
  * Whether the contact a column refers to proved its address (0002 point 24.3), as an SQL expression to select
- * (`confirmed: contactConfirmed(submissions.contactId)`): a plugin leaves out a confirm-your-address link for a person
- * who already did (the forms plugin's confirmation). False for no contact.
+ * (`confirmed: contactConfirmed(submissions.contactId)`): a module leaves out a confirm-your-address link for a person
+ * who already did (the forms module's confirmation). False for no contact.
  */
 export function contactConfirmed(column: PgColumn): SQL<boolean> {
   return sql<boolean>`coalesce((select ${contacts.confirmedAt} is not null from ${contacts} where ${contacts.id} = ${column}), false)`
 }
 
 /**
- * Marks a contact confirmed: the person proved the address by following a link a plugin sent to it (an appointment's
+ * Marks a contact confirmed: the person proved the address by following a link a module sent to it (an appointment's
  * confirm link). Once confirmed it stays confirmed; an unknown id changes nothing. It links no account: that happens
- * when the person signs in with the address (`confirmAccountContact`). For trusted plugins' code (the SDK's
+ * when the person signs in with the address (`confirmAccountContact`). For trusted modules' code (the SDK's
  * `confirmContact`).
  */
 export async function confirmContact(ctx: Pick<ServiceContext, 'db'>, contactId: string): Promise<void> {
@@ -159,7 +159,7 @@ export async function listContacts(ctx: ServiceContext, query: z.input<typeof Co
   return { items: rows.map(toContact), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
-/** One contact, for the People screen with each plugin's panel. Permission `private.read`. NOT_FOUND. */
+/** One contact, for the People screen with each module's panel. Permission `private.read`. NOT_FOUND. */
 export async function getContact(ctx: ServiceContext, contactId: string): Promise<Contact> {
   assertCan(ctx.actor, 'private.read')
   const id = normalizeUuid(contactId)

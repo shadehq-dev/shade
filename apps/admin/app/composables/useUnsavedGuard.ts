@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 
 /**
  * Protects unsaved edits: asks before leaving the route, or moving to another page of the same route (entry 1 to entry 2,
- * one plugin page to another: vue-router runs no leave guard for those), and lets the browser warn before closing the
+ * one module page to another: vue-router runs no leave guard for those), and lets the browser warn before closing the
  * tab or reloading while `dirty` is true. A change of query or hash only (the language switch, a tab, an anchor) stays
  * on the same page and is no question.
  */

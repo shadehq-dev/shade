@@ -1,14 +1,14 @@
-import { inNamespace, repeatProblems } from '../../../kernel/plugins/names.ts'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
-import { clearPluginAddresses, registerAddressSource, registerItemPaths, type AddressSource, type ItemPaths } from './addresses.ts'
+import { inNamespace, repeatProblems } from '../../../kernel/modules/names.ts'
+import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
+import { clearModuleAddresses, registerAddressSource, registerItemPaths, type AddressSource, type ItemPaths } from './addresses.ts'
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
      * Where entries live on the site (decision 0012): address sources (`<name>.<source>`, each saying which collections
      * it gives addresses), read by the read models, redirects and the sitemap; and the item paths of collections with
-     * item pages, for data sources and links. Counted while the plugin is on, in load order: an earlier source wins an
+     * item pages, for data sources and links. Counted while the module is on, in load order: an earlier source wins an
      * address two claim.
      */
     paths?: {
@@ -37,7 +37,7 @@ registerManifestPart({
     problems.push(...repeatProblems('address source', (Array.isArray(addresses) ? addresses : []).map(source => String(source?.name))))
     if (itemPaths !== undefined && typeof itemPaths !== 'function') problems.push('paths.itemPaths must be a function (db, collection, locale)')
   },
-  reset: () => clearPluginAddresses(),
+  reset: () => clearModuleAddresses(),
   register: (plugin) => {
     for (const source of plugin.paths?.addresses ?? []) registerAddressSource(source, plugin.name)
     if (plugin.paths?.itemPaths) registerItemPaths(plugin.name, plugin.paths.itemPaths)

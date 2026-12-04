@@ -30,7 +30,7 @@ registerRetention({
       const latest = column(main, 'latest_version_id')
       const published = column(main, 'published_version_id')
       const kept = sql`select ${latest} from ${main} where ${latest} is not null union select ${published} from ${main} where ${published} is not null`
-      // What a core part or a plugin waits to publish (`waiting.ts`), in the same statement.
+      // What a core part or a module waits to publish (`waiting.ts`), in the same statement.
       const waiting = keptVersionsQuery(db, collection.slug)
       const notWaiting = waiting ? notInArray(sql`lower(${id}::text)`, waiting) : undefined
       deleted += (await db.delete(versions).where(and(lt(column(versions, 'version_created_at'), before), sql`${id} not in (${kept})`, notWaiting)).returning({ id })).length

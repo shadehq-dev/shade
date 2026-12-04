@@ -26,7 +26,7 @@ describe('the version gate', () => {
   it('fails another tag, a release without a date, a version the contract does not have, and no version', () => {
     expect(versionProblems({ version: '0.1.0', tag: 'v0.1.1', contract: contract('2026-12-01') })).toEqual(['the tag v0.1.1 does not match SHADE_VERSION 0.1.0: tag v0.1.0'])
     expect(versionProblems({ version: '0.1.0', contract: contract(null) })[0]).toMatch(/release 0\.1\.0 has no date/)
-    expect(versionProblems({ version: '0.2.0', contract: contract('2026-12-01') })).toEqual(['shade/plugin-sdk/contract.json has no release 0.2.0 in "releases"'])
+    expect(versionProblems({ version: '0.2.0', contract: contract('2026-12-01') })).toEqual(['shade/module-sdk/contract.json has no release 0.2.0 in "releases"'])
     expect(versionProblems({ version: 'next', contract: contract('2026-12-01') })[0]).toMatch(/is not a version/)
   })
 })
@@ -59,7 +59,7 @@ describe('the experimental gate', () => {
   const page = (rows: string) => `# Experimental parts\n\n## Manifest parts\n\n| Part | What |\n|---|---|\n${rows}\n## Core's services\n\n| \`collections\` | named elsewhere |\n`
 
   it('passes a page that names every experimental manifest part and admin component', () => {
-    expect(experimentalProblems(contract, page('| `provides`, `callPlugin` | calls |\n| `oauth` | OAuth |\n| Statistics: `StatCard` | cards |\n'))).toEqual([])
+    expect(experimentalProblems(contract, page('| `provides`, `callModule` | calls |\n| `oauth` | OAuth |\n| Statistics: `StatCard` | cards |\n'))).toEqual([])
   })
 
   it('fails a part missing from the page, and a manifest row for a stable or removed part', () => {
@@ -74,7 +74,7 @@ describe('the experimental gate', () => {
 
 describe('the advisory list gate', () => {
   it('reads the shipped list\'s date', () => {
-    expect(advisoryListDate(read('shade/features/plugin-manager/server/advisories.ts'))).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(advisoryListDate(read('shade/features/packages/server/advisories.ts'))).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(advisoryListDate('export const SHIPPED_ADVISORIES = { advisories: [] }')).toBeNull()
   })
 

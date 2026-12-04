@@ -10,7 +10,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - **Permissions** (decision 0019 point 1.3): `shared/permissions.ts` declares the media module’s actions `media.*` with
   their default grants, the system’s `media.read` and the step `media.edit` (`defineModulePermissions`), gathered in
   `shade/exports/permissions.ts`.
-- **The plugins' cache** (`../cache/README.md`): an upload, update, replace, crop, trash or restore clears its `media` tag
+- **The modules' cache** (`../cache/README.md`): an upload, update, replace, crop, trash or restore clears its `media` tag
   after it committed.
 - **Feature folder** `shade/features/media/`:
   - `shared/media.ts`: accepted types (images, PDF, WOFF2, video, audio, captions; `uploadAccept` for a file input),
@@ -23,7 +23,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/media.ts`: `listMedia`, `getMedia`, `uploadMedia` (images and, via `uploadDocument`, PDFs, fonts, video,
     audio, captions and checked SVGs, refused by key `media.errors.svg.<reason>` with the name and line),
     `updateMedia`, `getMediaUsage`; `findMediaTypes(db, ids)` (each file's type, without permission:
-    for a plugin's json field check, which holds for whoever saves; the website plugin's images).
+    for a module's json field check, which holds for whoever saves; the website module's images).
   - `server/trash.ts`: the library's part of the trash (decision 0008 point 14): `deleteMedia` (to the trash: the row
     locked `FOR UPDATE`, refused while something outside the trash uses it, files kept), `restoreMedia`, `purgeMedia`
     (refused while anything uses it, entries in the trash included; then its files), `trashedMedia` (for the Trash
@@ -33,7 +33,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     `mediaBriefsOf` (so a reference to one is missing), the public reads and the export; `mediaStorageKeys` and the
     storage count keep them.
   - `server/images.ts`: sharp (`readImageInfo`, `stripMetadata`, `createVariants`); never given an uploaded SVG.
-    `svgToPng` (the SDK's, experimental) draws a plugin's own SVG as a PNG, only after it passes `checkSvg`.
+    `svgToPng` (the SDK's, experimental) draws a module's own SVG as a PNG, only after it passes `checkSvg`.
   - `server/sniff.ts`: video (MP4, WebM), audio (MP3) and captions (WebVTT) by their signature (`sniffPlayable`),
     checked before anything else: kept as uploaded, metadata and all (decision 0008, 7 November 2026).
   - `server/files/`: the `files` port's drivers (`FilesDriver`: `put`, `get`, `delete`, `exists`, `url`; was
@@ -94,8 +94,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `GET /uploads/*` (local driver only; `apps/api/src/http/middleware/uploads.ts`; SVGs with `SVG_CSP`)
 - **Audit** actions `media.upload`, `media.update` (with alt before/after), `media.trash`, `media.untrash`,
   `media.purge`. **Event**
-  `media.file.uploaded`, written with the upload, which a plugin hears in `on` (decision 0014: a durable subscription,
-  as the plugin; its full view reads the item, `media: null` once it is gone). Updates may call `ctx.rebuild.request`.
+  `media.file.uploaded`, written with the upload, which a module hears in `on` (decision 0014: a durable subscription,
+  as the module; its full view reads the item, `media: null` once it is gone). Updates may call `ctx.rebuild.request`.
 - **Deleted files** (`server/deleted-files.ts`): `mediaFilesDeleted(ctx, keys)` writes `media.file.deleted` (data and
   external view `{ url }`) for each stored file deleted, never throwing; the purge hears it (decision 0014).
 - **MCP tools**: `search_media`, `list_media_without_alt_text`, `set_alt_text`.

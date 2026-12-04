@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, principalOf, requirePluginOfContext, rootContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
+import { afterCommit, asModule, forModule, inTransaction, moduleOfContext, principalOf, requireModuleOfContext, rootContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
 import { scopeOf } from '../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import type { Action } from '../../kernel/actions.ts'
@@ -20,7 +20,7 @@ describe('a context on a transaction', () => {
     await test.drop()
   })
 
-  /** A plugin's context with a lazy part, as core makes them: reading `files` counts. */
+  /** A module's context with a lazy part, as core makes them: reading `files` counts. */
   const plugin = () => {
     let opened = 0
     const base = { db: test.db, actor: null, via: 'test' } as unknown as ServiceContext
@@ -31,18 +31,18 @@ describe('a context on a transaction', () => {
       },
       enumerable: true
     })
-    return { ctx: asPlugin(base, 'shop'), opened: () => opened }
+    return { ctx: asModule(base, 'shop'), opened: () => opened }
   }
   const notes = async () => (await test.owner.execute<{ text: string }>(sql`select text from notes`)).map(row => row.text)
 
   it('keeps the plugin, and leaves the lazy parts lazy', async () => {
     const { ctx, opened } = plugin()
     await inTransaction(ctx, async (txCtx) => {
-      expect(pluginOfContext(txCtx)).toBe('shop')
+      expect(moduleOfContext(txCtx)).toBe('shop')
       expect(txCtx.db).not.toBe(test.db)
       expect(opened()).toBe(0)
     })
-    expect(pluginOfContext(withDb(ctx, test.db))).toBe('shop')
+    expect(moduleOfContext(withDb(ctx, test.db))).toBe('shop')
   })
 
   it('keeps what was written exactly when the transaction is', async () => {
@@ -111,9 +111,9 @@ describe('the handle each context gets from the kernel', () => {
     const root = rootContext(test.db, 'rebuild')
     expect(scopeOf(root.db)).toEqual({ owner: 'kernel', tenant: 'main' })
     expect(principalOf(root)?.tenant).toBe('main')
-    const shop = forPlugin(root, 'shop')
+    const shop = forModule(root, 'shop')
     expect(scopeOf(shop.db)).toEqual({ owner: 'plugin:shop', tenant: 'main' })
-    expect(scopeOf(asPlugin(root, 'shop').db)).toEqual({ owner: 'plugin:shop', tenant: 'main' })
+    expect(scopeOf(asModule(root, 'shop').db)).toEqual({ owner: 'plugin:shop', tenant: 'main' })
     expect(scopeOf(systemContext(shop, 'tidy').db)).toEqual({ owner: 'kernel', tenant: 'main' })
   })
 })
@@ -121,32 +121,32 @@ describe('the handle each context gets from the kernel', () => {
 describe('systemContext over a plugin’s context', () => {
   it('is no plugin’s: core’s own work never carries the plugin it was called in', () => {
     const base = { db: {}, actor: null, via: 'test' } as unknown as ServiceContext
-    for (const pluginCtx of [asPlugin(base, 'shop'), forPlugin(base, 'shop')]) {
-      const system = systemContext(pluginCtx, 'mail', pluginCtx.via)
+    for (const moduleCtx of [asModule(base, 'shop'), forModule(base, 'shop')]) {
+      const system = systemContext(moduleCtx, 'mail', moduleCtx.via)
       expect(system.actor?.role).toBe('system')
-      expect(pluginOfContext(system)).toBeNull()
+      expect(moduleOfContext(system)).toBeNull()
       expect(system.plugin).toBeUndefined()
-      // What derives from it stays the system's, and the plugin's own context stays the plugin's.
-      expect(pluginOfContext(withDb(system, base.db))).toBeNull()
-      expect(pluginOfContext(pluginCtx)).toBe('shop')
+      // What derives from it stays the system's, and the module's own context stays the module's.
+      expect(moduleOfContext(withDb(system, base.db))).toBeNull()
+      expect(moduleOfContext(moduleCtx)).toBe('shop')
     }
   })
 })
 
-describe('requirePluginOfContext', () => {
+describe('requireModuleOfContext', () => {
   const base = { actor: null, via: 'test' } as unknown as ServiceContext
 
   it('gives the plugin a context was made for, also on one derived from it', () => {
-    const ctx = asPlugin(base, 'shop')
-    expect(requirePluginOfContext(ctx, 'nextNumber')).toBe('shop')
-    expect(requirePluginOfContext(Object.create(ctx) as ServiceContext, 'nextNumber')).toBe('shop')
+    const ctx = asModule(base, 'shop')
+    expect(requireModuleOfContext(ctx, 'nextNumber')).toBe('shop')
+    expect(requireModuleOfContext(Object.create(ctx) as ServiceContext, 'nextNumber')).toBe('shop')
   })
 
   it('refuses the contexts core made for itself and one a plugin made up, naming what asked', () => {
     const message = (what: string) => `${what} needs the context SHADE gave the plugin’s code: not one made up`
-    expect(() => requirePluginOfContext(base, 'nextNumber')).toThrow(message('nextNumber'))
-    expect(() => requirePluginOfContext({ ...base, plugin: 'shop' }, 'lockKey')).toThrow(message('lockKey'))
-    expect(() => requirePluginOfContext(systemContext(asPlugin(base, 'shop'), 'sweep'), 'hold')).toThrow(message('hold'))
+    expect(() => requireModuleOfContext(base, 'nextNumber')).toThrow(message('nextNumber'))
+    expect(() => requireModuleOfContext({ ...base, plugin: 'shop' }, 'lockKey')).toThrow(message('lockKey'))
+    expect(() => requireModuleOfContext(systemContext(asModule(base, 'shop'), 'sweep'), 'hold')).toThrow(message('hold'))
   })
 })
 
@@ -161,7 +161,7 @@ describe('rootContext', () => {
     expect(ctx.via).toBe('cli')
     expect(ctx.log).toBe(log)
     expect(ctx.trace).toBe(trace)
-    expect(pluginOfContext(ctx)).toBeNull()
+    expect(moduleOfContext(ctx)).toBeNull()
     expect(ctx.plugin).toBeUndefined()
   })
 
@@ -190,20 +190,20 @@ describe('rootContext', () => {
     expect(opened).toBe(0)
     void ctx.files
     expect(opened).toBe(1)
-    // What derives from it keeps the lazy part lazy and is still no plugin's.
+    // What derives from it keeps the lazy part lazy and is still no module's.
     const derived = withDb(ctx, db)
     expect(opened).toBe(1)
-    expect(pluginOfContext(derived)).toBeNull()
+    expect(moduleOfContext(derived)).toBeNull()
   })
 
   it('never takes the actor, the database or a plugin from the ports', () => {
     const ctx = rootContext(db, 'x', { actor: { id: 'a', role: 'admin', name: 'Admin' }, db: {}, plugin: 'shop' } as never)
     expect(ctx.actor?.role).toBe('system')
     expect(ctx.db).toBe(db)
-    expect(pluginOfContext(ctx)).toBeNull()
+    expect(moduleOfContext(ctx)).toBeNull()
   })
 
   it('is built by the kernel as a context core made: it asks nothing of a plugin', () => {
-    expect(() => requirePluginOfContext(rootContext(db, 'x'), 'hold')).toThrow('hold needs the context SHADE gave')
+    expect(() => requireModuleOfContext(rootContext(db, 'x'), 'hold')).toThrow('hold needs the context SHADE gave')
   })
 })

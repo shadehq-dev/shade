@@ -5,9 +5,9 @@ definePageMeta({ can: 'private.read' })
 
 /**
  * One contact of the People screen (decision 0002 point 24): its address, whether the person confirmed it, the language
- * last used and whether it belongs to an account; then what each plugin keeps about them, in a panel per plugin
+ * last used and whether it belongs to an account; then what each module keeps about them, in a panel per module
  * (`admin.contactPanels`), each shown only to whom may perform its `requires` and in its own error boundary. A panel
- * reads its plugin's data through the plugin's own routes, with the team member's rights.
+ * reads its module's data through the module's own routes, with the team member's rights.
  */
 const { t, te } = useI18n()
 const route = useRoute()
@@ -15,7 +15,7 @@ const id = computed(() => String(route.params.id))
 const { data: contact, error } = await useFetch<Contact>(() => `/api/contacts/${id.value}`)
 useSeoMeta({ title: () => contact.value?.email ?? t('contacts.title') })
 
-const { contactPanels } = usePluginParts()
+const { contactPanels } = useModuleParts()
 // Read-only all the way down: a panel that writes to it changes nothing.
 const shown = computed(() => contact.value
   ? readonly({ id: contact.value.id, email: contact.value.email, confirmedAt: contact.value.confirmedAt, language: contact.value.language, accountId: contact.value.accountId })
@@ -68,7 +68,7 @@ const shown = computed(() => contact.value
             variant="subtle"
             :data-testid="`contact-panel-${panel.plugin}-${panel.id}`"
           >
-            <PluginPart :part="panel" :attrs="{ contact: shown }" />
+            <ModulePart :part="panel" :attrs="{ contact: shown }" />
           </UPageCard>
           <p v-if="!contactPanels.length" class="text-sm text-muted">
             {{ t('contacts.noPanels') }}

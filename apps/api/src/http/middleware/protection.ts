@@ -26,7 +26,7 @@ import type { Via } from '@shadestack/core/schema'
  * Request protection around routes: rate limits, idempotency keys and incoming webhooks. The decisions are services
  * (shade/kernel/protection), the counts on the counters port (Redis) and the keys in Postgres; these helpers turn
  * them into HTTP. Each `apply…` returns the response to send instead of running the handler, or null to go on; the
- * middleware wrappers use them for whole routes, the plugin dispatcher calls them per matched route.
+ * middleware wrappers use them for whole routes, the module dispatcher calls them per matched route.
  */
 
 export interface RateLimitOptions {
@@ -36,7 +36,7 @@ export interface RateLimitOptions {
   /**
    * What a "client" is: the IP (anonymous visitors, sign-in; IPv6 by its /64), the API token, `{ account }`: one
    * account however many addresses ask for it (sign-in, on top of the per-IP limit), or `{ user }`: one user
-   * by their account's id (plugins' user routes, decision 0009).
+   * by their account's id (modules' user routes, decision 0009).
    */
   key: 'ip' | 'token' | { account: string }
   /** Namespace so different routes have separate budgets, e.g. `appointments.book`. */

@@ -6,8 +6,8 @@ import type { Paginated } from '../../../../kernel/common'
 definePageMeta({ can: 'team.read', orManagesTeam: true })
 const { t } = useI18n()
 /**
- * Adding, changing and removing team members needs `team.manage`; `team.read` only lists them. An editor whose plugin role
- * manages others (plugin roles) sees and manages only those members: editors, invited, never given a password here.
+ * Adding, changing and removing team members needs `team.manage`; `team.read` only lists them. An editor whose module role
+ * manages others (module roles) sees and manages only those members: editors, invited, never given a password here.
  */
 const admin = useCan()('team.manage')
 const managed = !useCan()('team.read') && useManagesTeam().value
@@ -35,7 +35,7 @@ const tabs = computed<{ label: string, value: Tab, icon: string, description: st
 const route = useRoute()
 const router = useRouter()
 const tab = computed<Tab>({
-  // The members a plugin role manages are editors: no tabs for them.
+  // The members a module role manages are editors: no tabs for them.
   get: () => (managed ? 'editor' : tabs.value.find(item => item.value === route.query.role)?.value ?? 'admin'),
   set: value => void router.replace({ query: { ...route.query, role: value } })
 })
@@ -59,7 +59,7 @@ const { teamMember: me } = useSession()
 const toast = useToast()
 
 const formOpen = ref(false)
-/** The form gives a role and reactivates: for a member whose plugin role went (`needsRole`, plugin roles). */
+/** The form gives a role and reactivates: for a member whose module role went (`needsRole`, module roles). */
 const reactivating = ref(false)
 const passwordOpen = ref(false)
 const selected = ref<TeamMember | null>(null)
@@ -183,7 +183,7 @@ function rowActions(teamMember: TeamMember): DropdownMenuItem[] {
     teamMember.active
       ? { label: t('team.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(teamMember, false) }
       : teamMember.needsRole
-        // Their plugin role went: they come back only with a role chosen now.
+        // Their module role went: they come back only with a role chosen now.
         ? { label: t('team.list.actions.giveRole'), icon: 'i-lucide-user-check', onSelect: () => {
             selected.value = teamMember
             reactivating.value = true

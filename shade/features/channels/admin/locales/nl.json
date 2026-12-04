@@ -1,7 +1,7 @@
 {
   "channels": {
     "title": "Kanalen",
-    "info": "Plugins kunnen je team laten weten wanneer er iets gebeurt, zoals een verstuurd formulier. Voeg een chat toe (een Slack- of Discord-kanaal, een Matrix-ruimte of een webhook) en kies welke berichten die krijgt. De plugin bepaalt wat een bericht zegt; een bericht dat niet aankomt, wordt ongeveer een half uur lang opnieuw geprobeerd.",
+    "info": "Modules kunnen je team laten weten wanneer er iets gebeurt, zoals een verstuurd formulier. Voeg een chat toe (een Slack- of Discord-kanaal, een Matrix-ruimte of een webhook) en kies welke berichten die krijgt. De module bepaalt wat een bericht zegt; een bericht dat niet aankomt, wordt ongeveer een half uur lang opnieuw geprobeerd.",
     "add": "Kanaal toevoegen",
     "addTitle": "Een kanaal toevoegen",
     "editTitle": "Het kanaal wijzigen",
@@ -11,8 +11,8 @@
     "saved": "Kanaal opgeslagen",
     "saveFailed": "Het kanaal kon niet worden opgeslagen",
     "empty": "Nog geen kanalen.",
-    "staleKind": "Komt van een plugin die nu uit staat. Haal het weg om dit niet meer te sturen.",
-    "noKinds": "Geen van de plugins die aan staan stuurt berichten naar kanalen.",
+    "staleKind": "Komt van een module die nu uit staat. Haal het weg om dit niet meer te sturen.",
+    "noKinds": "Geen van de modules die aan staan stuurt berichten naar kanalen.",
     "noneYet": "Nog niets verstuurd",
     "off": "Uit",
     "test": "Test versturen",
@@ -84,10 +84,10 @@
     "errors": {
       "channelNotFound": "Kanaal niet gevonden",
       "deliveryNotFound": "Verzending niet gevonden",
-      "noPluginSends": "Geen plugin die aan staat stuurt deze berichten",
+      "noModuleSends": "Geen module die aan staat stuurt deze berichten",
       "transportStays": "Een kanaal houdt zijn soort chat: voeg in plaats daarvan een nieuw kanaal toe",
-      "kindNotDeclared": "De plugin geeft dit soort bericht niet op",
-      "pluginsOwn": "Kanaalberichten zijn van een plugin zelf: gebruik de context die SHADE de code van de plugin gaf"
+      "kindNotDeclared": "De module geeft dit soort bericht niet op",
+      "modulesOwn": "Kanaalberichten zijn van een module zelf: gebruik de context die SHADE de code van de module gaf"
     }
   }
 }

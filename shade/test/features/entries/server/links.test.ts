@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { CARDS, loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { CARDS, loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 // Links resolve to paths through the address sources (decision 0012), as in the API.
@@ -12,7 +12,7 @@ import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * Links point at an entry of any collection with an address, by collection and id, without a foreign key (cleanup
- * step 4): a page, or a post's item page, wherever an address source (a plugin's, decision 0012) gives them an
+ * step 4): a page, or a post's item page, wherever an address source (a module's, decision 0012) gives them an
  * address. The reference checks refuse what cannot be linked and protect what is.
  */
 describe('links to entries', () => {

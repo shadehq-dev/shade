@@ -10,13 +10,13 @@ import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * Personal data per person (decision 0017, known issue 2.7). Core and plugins register sources: each finds what it
- * keeps about an email address, and erases it, or says why the law makes it keep it. Plugin sources apply also
- * while the plugin is switched off: switching off keeps the data.
+ * Personal data per person (decision 0017, known issue 2.7). Core and modules register sources: each finds what it
+ * keeps about an email address, and erases it, or says why the law makes it keep it. Module sources apply also
+ * while the module is switched off: switching off keeps the data.
  */
 
 export interface PersonalDataSource {
-  /** Unique key; plugin sources are prefixed with the plugin name (`appointments.appointments`). */
+  /** Unique key; module sources are prefixed with the module name (`appointments.appointments`). */
   key: string
   /** Admin translation key of the kind's name. */
   label: string
@@ -42,7 +42,7 @@ export interface PersonalDataSource {
    */
   outsideDatabase?: boolean
   /**
-   * The source deletes the accounts themselves (core's accounts): erased after every other source, so a plugin's
+   * The source deletes the accounts themselves (core's accounts): erased after every other source, so a module's
    * rows that refer to an account, which go with it on delete cascade, are still found and counted by its own erase.
    */
   accounts?: boolean
@@ -52,9 +52,9 @@ export interface PersonalDataSource {
    */
   contacts?: boolean
   /**
-   * The plugin's tables this source finds and erases. A plugin table with a column referring to an account
+   * The module's tables this source finds and erases. A module table with a column referring to an account
    * (`accountReference`, decision 0009) or to a contact (`contactReference`, decision 0002 point 24) must be listed in a
-   * source that erases, or the plugin does not load.
+   * source that erases, or the module does not load.
    */
   tables?: readonly PgTable[]
 }
@@ -63,7 +63,7 @@ const sources = new Map<string, PersonalDataSource>()
 
 /**
  * Tables whose rows are people's own accounts (accounts, decision 0009), by name, registered by the part that owns
- * them. A plugin table referring to one holds that person's data, so the plugin must say how it is found and erased.
+ * them. A module table referring to one holds that person's data, so the module must say how it is found and erased.
  * By name, not by object: a server package's copy of a table still counts.
  */
 const accountTables = new Set<string>()
@@ -79,18 +79,18 @@ export function isAccountTable(table: PgTable): boolean {
 }
 
 /**
- * Plugin tables referring to accounts that core itself finds, exports and erases by account (a plugin's profile table,
- * decision 0009 point 16), so they need no `personalData` source of the plugin's: each reader, registered by the part
- * that keeps them, names a plugin's such tables by SQL name.
+ * Module tables referring to accounts that core itself finds, exports and erases by account (a module's profile table,
+ * decision 0009 point 16), so they need no `personalData` source of the module's: each reader, registered by the part
+ * that keeps them, names a module's such tables by SQL name.
  */
 const coveredTableReaders: ((plugin: object) => readonly string[])[] = []
 
-/** Adds a reader of the account tables a part covers for a plugin (accounts: its profile table). */
+/** Adds a reader of the account tables a part covers for a module (accounts: its profile table). */
 export function registerCoveredAccountTables(reader: (plugin: object) => readonly string[]): void {
   coveredTableReaders.push(reader)
 }
 
-/** The plugin's tables, by SQL name, whose rows core finds, exports and erases with the account. */
+/** The module's tables, by SQL name, whose rows core finds, exports and erases with the account. */
 export function coveredAccountTables(plugin: object): Set<string> {
   return new Set(coveredTableReaders.flatMap(reader => reader(plugin)))
 }
@@ -114,7 +114,7 @@ export function registerAccountDirectory(directory: AccountDirectory): void {
 }
 
 /**
- * Tables of contacts (decision 0002 point 24), by name, registered by the part that owns them: a plugin table referring
+ * Tables of contacts (decision 0002 point 24), by name, registered by the part that owns them: a module table referring
  * to one holds that person's data, as one referring to an account does.
  */
 const contactTables = new Set<string>()
@@ -130,7 +130,7 @@ export function isContactTable(table: PgTable): boolean {
 }
 
 /**
- * Tables of organisations (decision 0009 point 27), by name, registered by the part that owns them (accounts): a plugin
+ * Tables of organisations (decision 0009 point 27), by name, registered by the part that owns them (accounts): a module
  * table whose rows go with an organisation (`organisationReference`) holds people's data too, so a personal data source
  * must list it.
  */
@@ -218,7 +218,7 @@ export function registerPersonalData(source: PersonalDataSource): void {
   sources.set(source.key, source)
 }
 
-/** Forgets a source (the plugin loader's reset before it loads again). */
+/** Forgets a source (the module loader's reset before it loads again). */
 export function unregisterPersonalData(key: string): void {
   sources.delete(key)
 }
@@ -286,7 +286,7 @@ export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: 
  *    that fails stops the erase here, with its reason;
  * 2. what is kept by account id, while the accounts with the address can still be found;
  * 3. the other sources, then the contacts (`contacts`, decision 0002 point 24) and last the accounts themselves
- *    (`accounts`), so plugins' rows that refer to one are erased by their own source, not taken by the cascade unseen.
+ *    (`accounts`), so modules' rows that refer to one are erased by their own source, not taken by the cascade unseen.
  *    A contact that rows the law keeps still refer to stays, counted as kept.
  * Each kind in the database is erased in its own transaction; what the law makes SHADE keep is counted, not deleted. One
  * audit entry with the counts, without the address; one that fails partway records what went and the source that

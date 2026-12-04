@@ -15,8 +15,8 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
  * Moved addresses (decision 0012). SHADE remembers where every entry with an address was last public, per
- * language (`public_paths`). After a publish it compares that with where they are now and tells the plugins
- * (`paths.addresses.moved`): the website plugin's redirects send an old path to the new one, and drop the redirect of a
+ * language (`public_paths`). After a publish it compares that with where they are now and tells the modules
+ * (`paths.addresses.moved`): the website module's redirects send an old path to the new one, and drop the redirect of a
  * path that is an address again. Entries that went offline keep their last path, so republishing them under a new
  * slug is a move too. After a publish only what it may have moved is read, where the sources can say (`moved`, read and
  * publish speed RP3); otherwise, and for a follow that names no entry, every address.
@@ -158,7 +158,7 @@ export async function followPublicPaths(ctx: ServiceContext, published?: { colle
 }
 
 /**
- * Follows every address (`followPublicPaths` without an entry): when the worker starts, on the schedule, after a plugin
+ * Follows every address (`followPublicPaths` without an entry): when the worker starts, on the schedule, after a module
  * switch. A move found here is on no publish's rebuild, so it asks for one; the rebuild trigger's own follow before a
  * burst calls `followPublicPaths` itself and never asks.
  */
@@ -217,7 +217,7 @@ subscribe('entries.entry.deleted', 'paths.moves', async (ctx, event) => {
 }, { claimsHere: rebuildsHere })
 
 // An entry with an address that was published may have moved (decision 0012), whichever route published it. Durable,
-// so a publish whose request stopped after its commit still tells the plugins (decision 0014).
+// so a publish whose request stopped after its commit still tells the modules (decision 0014).
 //
 // The publish's rebuild is asked for here, once the addresses are followed (decision 0014): the moves' deliveries are
 // written by then, and the rebuild trigger waits for them, so a site never builds without its redirects. With more than
@@ -245,7 +245,7 @@ subscribe('entries.entry.saved', 'paths.moves', async (ctx, event) => {
 /** How often every address is followed again, whatever happened: no change the events miss stays in the index longer. */
 export const FOLLOW_EVERY_MS = 15 * 60 * 1000
 
-// The index can't drift for good (a language made public, a plugin switched, a deploy that changed a collection, a
+// The index can't drift for good (a language made public, a module switched, a deploy that changed a collection, a
 // path a publish freed for another entry): every quarter of an hour the worker follows every address, which costs one
 // read of the sources when nothing changed (`allStored`).
 registerCoreSchedule({

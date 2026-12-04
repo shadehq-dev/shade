@@ -2,7 +2,7 @@
   "realtime": {
     "errors": {
       "topic": "A realtime topic is 1 to 200 letters, digits and :._-",
-      "pluginsOwn": "Realtime updates are a plugin's own: use the context SHADE gave the plugin's code",
+      "modulesOwn": "Realtime updates are a module's own: use the context SHADE gave the module's code",
       "notATopic": "Not a realtime topic",
       "socketType": "A socket message type is 1 to 40 letters, digits and _.:-, starting with a letter",
       "socketData": "A socket message is JSON",

@@ -1,7 +1,7 @@
 /*
  * The API's own rate-limit budgets (review API 12), in one place so they can be read and compared together. Each says
- * how many requests per window, and who counts (`key`); a route names its own counter (`name`). Plugin routes declare
- * theirs in their manifest (`PluginRoute.rateLimit`, with SHADE's defaults in `kernel/plugins/define.ts`).
+ * how many requests per window, and who counts (`key`); a route names its own counter (`name`). Module routes declare
+ * theirs in their manifest (`ModuleRoute.rateLimit`, with SHADE's defaults in `kernel/modules/define.ts`).
  */
 
 const MINUTE = 60_000
@@ -55,8 +55,8 @@ export const LIMITS = {
   emailEvents: { limit: 300, windowMs: MINUTE, key: 'ip', name: 'email.events' },
 
   // ── The team's tools ──
-  /** A plugin's admin part reporting its errors, per account (controllers/errors.ts). */
-  pluginPartErrors: { limit: 30, windowMs: 10 * MINUTE, name: 'errors.plugin-part' },
+  /** A module's admin part reporting its errors, per account (controllers/errors.ts). */
+  modulePartErrors: { limit: 30, windowMs: 10 * MINUTE, name: 'errors.plugin-part' },
   /**
    * An open entry editor's heartbeat (who else has it open, controllers/presence.ts), per account: one every 10 seconds
    * per tab, so a few tabs fit and a script can't churn the cache.

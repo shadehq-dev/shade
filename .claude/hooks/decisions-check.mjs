@@ -12,7 +12,7 @@ if (!/\/docs\/decisions\/[^/]+\.md$/.test(file)) process.exit(0)
 // <root>/docs/decisions/<record>.md → <root>, the checkout holding scripts/decisions.mjs.
 const root = dirname(dirname(dirname(file)))
 if (!existsSync(join(root, 'scripts/decisions.mjs'))) process.exit(0)
-// Inside the workspace (shade/ beside .gitmodules) the workspace's check also reads the docs, site and plugins.
+// Inside the workspace (shade/ beside .gitmodules) the workspace's check also reads the docs, site and modules.
 const workspace = dirname(root)
 const args = existsSync(join(workspace, '.gitmodules'))
   ? { cwd: workspace, argv: ['shade/scripts/decisions.mjs', '--submodules', '.'] }

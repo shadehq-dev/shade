@@ -99,8 +99,8 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
 export const invitationThroughProvider = (required: boolean | undefined, role: string) => !!required && role !== 'admin'
 
 /**
- * Emails an invitation: a link to choose a password, valid for seven days. Permission `team.manage`, or a plugin
- * role that manages the member's role (plugin roles; FORBIDDEN for anyone else). Not for AI team members or inactive team members
+ * Emails an invitation: a link to choose a password, valid for seven days. Permission `team.manage`, or a module
+ * role that manages the member's role (module roles; FORBIDDEN for anyone else). Not for AI team members or inactive team members
  * (VALIDATION); CONFLICT when email is not set up, when the member's address or state changed while the link was
  * made, and when the mail did not go (a link mail is never kept to try again). Audited once it went.
  */

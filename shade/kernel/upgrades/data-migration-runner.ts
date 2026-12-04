@@ -1,17 +1,17 @@
 import { and, asc, eq, gt, gte, inArray, like, lt, or } from 'drizzle-orm'
-import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import { afterCommit, asModule, inTransaction, type ServiceContext } from '../context.ts'
 import { kernelData } from '../data/module-data.ts'
 import type { DbOrTx } from '../db/index.ts'
 import { QueueHandBack } from '../queue/consumer.ts'
-import { isPluginOn } from '../plugins/switch.ts'
-import { registerPluginOwnedData } from '../plugins/owned-data.ts'
+import { isInstalledModuleOn } from '../modules/switch.ts'
+import { registerModuleOwnedData } from '../modules/owned-data.ts'
 import { announceJobs, defineQueue, enqueue } from '../queue/queue.ts'
 import { batchVersion, dataMigrationId, type DataMigrationState, registeredDataMigration, registeredDataMigrations, type DataMigrationBatch, type DataMigrationRecord } from './data-migrations.ts'
 import { dataMigrationsTable } from './data-migrations.sql.ts'
 
 /*
  * The runner of data migrations (decision 0004 point 6.1; called background data migrations until 15 November 2026): work on
- * stored data that a release or a trusted plugin needs done once, such as filling a column an expanding migration
+ * stored data that a release or a trusted module needs done once, such as filling a column an expanding migration
  * added, done on the worker a batch at a time so it never needs maintenance mode. Their types, registry and version
  * rule are in `data-migrations.ts` beside it (decision 0002 point 9.2); the runner is on the kernel's queue. The
  * operations module's `features/data-migrations` keeps Settings' list with Pause, Resume and Retry (`manage.ts`), which
@@ -51,7 +51,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 /** The states in which a task's batches run. */
 const RUNNING: readonly DataMigrationState[] = ['pending', 'running']
 
-/** A batch's answer, checked: a task is the plugin's code, so a wrong answer fails the batch with what is wrong. */
+/** A batch's answer, checked: a task is the module's code, so a wrong answer fails the batch with what is wrong. */
 function checkBatch(id: string, batch: unknown): DataMigrationBatch {
   const value = batch as Partial<DataMigrationBatch> | null
   const count = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0
@@ -78,13 +78,13 @@ const handBack = (message: string) => new QueueHandBack(DATA_MIGRATION_HAND_BACK
  */
 export async function runDataMigrationBatch(ctx: ServiceContext, job: DataMigrationJob, signal: AbortSignal, attempt = 1): Promise<void> {
   const entry = registeredDataMigration(job.id)
-  // Gone (its plugin was uninstalled), or a newer version is registered here, which the next start queues.
+  // Gone (its module was uninstalled), or a newer version is registered here, which the next start queues.
   const version = entry ? batchVersion(entry.task.version, job.version) : 'skip'
   if (!entry || version === 'skip') return
   if (version === 'later') throw handBack(`This container has version ${entry.task.version} of the task ${job.id}, not ${job.version}; tried again later`)
-  // A plugin's task waits while the plugin is off, without using up its tries, and goes on once it is switched on.
-  if (entry.plugin && !isPluginOn(entry.plugin)) throw handBack(`The plugin ${entry.plugin} is off; its task ${job.id} waits`)
-  const runCtx = entry.plugin ? asPlugin(ctx, entry.plugin) : ctx
+  // A module's task waits while the module is off, without using up its tries, and goes on once it is switched on.
+  if (entry.plugin && !isInstalledModuleOn(entry.plugin)) throw handBack(`The plugin ${entry.plugin} is off; its task ${job.id} waits`)
+  const runCtx = entry.plugin ? asModule(ctx, entry.plugin) : ctx
   try {
     await inTransaction(runCtx, async (tx) => {
       const [row] = await kernelData.db(tx).select().from(dataMigrationsTable).where(eq(dataMigrationsTable.id, job.id)).for('update', { skipLocked: true })
@@ -135,7 +135,7 @@ async function failDataMigration(db: DbOrTx, job: DataMigrationJob, error: unkno
 
 /**
  * The batches' queue. One at a time per worker, so tasks share the worker with real work; its jobs count toward the
- * feature's health (decision 0003 point 20.6), so a failed task shows on the Plugins page.
+ * feature's health (decision 0003 point 20.6), so a failed task shows on the Modules page.
  */
 export const dataMigrationQueue = defineQueue<DataMigrationJob>({
   name: 'data-migrations.run',
@@ -208,7 +208,7 @@ export async function updateDataMigration(tx: DbOrTx, id: string, change: DataMi
 }
 
 /**
- * Every task's id, version and state, for the upgrade's checks (a plugin's `contractAfter` when it is installed or
+ * Every task's id, version and state, for the upgrade's checks (a module's `contractAfter` when it is installed or
  * starts; `upgradePlan`): infrastructure, with no actor, permission check or audit entry, like the migrations' own reads.
  */
 export async function dataMigrationRecords(db: DbOrTx): Promise<DataMigrationRecord[]> {
@@ -217,11 +217,11 @@ export async function dataMigrationRecords(db: DbOrTx): Promise<DataMigrationRec
 }
 
 /**
- * The ids of a plugin's data migrations that ran (a batch done, or finished) since `since`: the work a version installed
+ * The ids of a module's data migrations that ran (a batch done, or finished) since `since`: the work a version installed
  * then did on stored data, which an earlier version may not read (switching to a kept version). Infrastructure, as
  * `dataMigrationRecords`.
  */
-export async function pluginDataMigrationsRunSince(db: DbOrTx, plugin: string, since: Date): Promise<string[]> {
+export async function moduleDataMigrationsRunSince(db: DbOrTx, plugin: string, since: Date): Promise<string[]> {
   db = kernelData.db({ db })
   const rows = await db.select({ id: dataMigrationsTable.id }).from(dataMigrationsTable)
     .where(and(like(dataMigrationsTable.id, `${plugin}:%`), gte(dataMigrationsTable.updatedAt, since), or(gt(dataMigrationsTable.batches, 0), inArray(dataMigrationsTable.state, ['done', 'failed']))))
@@ -229,9 +229,9 @@ export async function pluginDataMigrationsRunSince(db: DbOrTx, plugin: string, s
   return rows.map(row => row.id)
 }
 
-// Uninstalling a plugin forgets its tasks' rows: installed again, its tasks run again. Its batches still queued are
+// Uninstalling a module forgets its tasks' rows: installed again, its tasks run again. Its batches still queued are
 // skipped, as their tasks are no longer registered.
-registerPluginOwnedData({
+registerModuleOwnedData({
   key: 'data-migrations',
   forget: kernelData.own(async (tx, plugin) => ({
     dataMigrations: (await tx.delete(dataMigrationsTable).where(like(dataMigrationsTable.id, `${dataMigrationId(plugin, '')}%`)).returning({ id: dataMigrationsTable.id })).length

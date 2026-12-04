@@ -22,7 +22,7 @@ export async function mediaBriefsOf(ctx: DataContext, ids: readonly string[]): P
   const wanted = [...new Set(ids)]
   if (!wanted.length) return new Map()
   // In a save's transaction the items found are held (`FOR KEY SHARE`) until it commits: a delete waits for it, then
-  // sees the new use. Field columns have their foreign key; trees, JSON and plugins' references have only this.
+  // sees the new use. Field columns have their foreign key; trees, JSON and modules' references have only this.
   const rows = await db(ctx).select({ id: media.id, filename: media.filename, mime: media.mime, alt: media.alt }).from(media).where(and(inArray(media.id, wanted), isNull(media.deletedAt))).for('key share')
   return new Map(rows.map(row => [row.id, row]))
 }

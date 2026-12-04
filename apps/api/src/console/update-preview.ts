@@ -1,8 +1,8 @@
 /**
  * The update preview from the command line (decision 0004 point 6, batch UP1): what updating this instance to a release
  * means, before anything changes. The same plan as Settings, Updates: the operator steps of the releases in between,
- * core's migrations the database lacks, the installed plugins that won't run after it, the background data migrations
- * not done and the plugins whose marks block. It reads only: nothing is written or run.
+ * core's migrations the database lacks, the installed modules that won't run after it, the background data migrations
+ * not done and the modules whose marks block. It reads only: nothing is written or run.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/update-preview.mjs`):
  *   node console/update-preview.mjs [<release file>] [--json]   previews the update to that release; without a file,
@@ -13,7 +13,7 @@
  * It needs DATABASE_URL to preview, and MIGRATIONS_DIR and OPERATOR_STEPS_FILE for this image's own file (the image
  * sets both). The version it compares with is the database's last recorded upgrade, else this image's.
  *
- * Exit code: 0 ready, 2 a plugin would be left out or something blocks, 1 refused or failed.
+ * Exit code: 0 ready, 2 a module would be left out or something blocks, 1 refused or failed.
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
@@ -49,7 +49,7 @@ export function previewLines(preview: UpdatePreview): string[] {
   }
   section('Steps for the operator', preview.steps, step => `${step.version}: ${step.text}${step.plugins.length ? ` (with ${step.plugins.join(', ')})` : ''}`, 'No steps for the operator.')
   section('Migrations it will run', preview.migrations, migration => `${migration.tag}${migration.note ? `: ${migration.note}` : ''}`, 'No migrations to run.')
-  section('Plugins that won\'t run after it', preview.plugins, plugin => `${plugin.name} ${plugin.version}: ${plugin.problem}`, 'Every installed plugin will run.')
+  section('Modules that won\'t run after it', preview.plugins, plugin => `${plugin.name} ${plugin.version}: ${plugin.problem}`, 'Every installed plugin will run.')
   section('Background data migrations not done', preview.openDataMigrations, task => `${task.id} (version ${task.version}, ${task.state ?? 'not started'})`, 'No background data migrations open.')
   section('Blocking', preview.blocking, block => `${block.plugin} ${block.version}: ${block.problem}`, 'Nothing blocks.')
   lines.push('', preview.ready ? 'Ready: nothing would be left out.' : 'Not ready: update the plugins above first, or they stop running after the update.')

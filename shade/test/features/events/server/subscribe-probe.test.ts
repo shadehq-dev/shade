@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createEntry, deleteEntry, publishEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
-import { pluginKv } from '../../../../features/kv/server/index.ts'
+import { moduleKv } from '../../../../features/kv/server/index.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
-import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
-import probe from '../../../testing/fixtures/plugins/subscribe-probe/plugin.ts'
+import probe from '../../../testing/fixtures/modules/subscribe-probe/module.ts'
 
-/* The `subscribe-probe` fixture (decision 0002 point 2): a plugin hearing core's events through the public SDK. */
+/* The `subscribe-probe` fixture (decision 0002 point 2): a module hearing core's events through the public SDK. */
 
 describe('subscribe-probe: a plugin that hears the entries', () => {
   let test: TestDatabase
@@ -21,7 +21,7 @@ describe('subscribe-probe: a plugin that hears the entries', () => {
     await test.drop()
   })
   const context = (): ServiceContext => testContext(test.db)
-  const indexed = (id: string) => pluginKv(asPlugin(context(), 'subscribe-probe')).get(`indexed:${id}`)
+  const indexed = (id: string) => moduleKv(asModule(context(), 'subscribe-probe')).get(`indexed:${id}`)
 
   it('indexes a published entry on the worker, as itself, and takes a deleted one out', async () => {
     const post = await createEntry(context(), POSTS, { data: { title: 'Open dag', slug: 'open-dag' } })

@@ -1,39 +1,39 @@
-import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../kernel/context.ts'
 import { log } from '../../../kernel/log.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import type { ReportedError } from '../../../kernel/ports.ts'
 import type { ErrorGroup } from '../shared/errors.ts'
 
 /*
  * Where a stored error goes besides the error log (decision 0018 point 11.5, and its answer of 11 November 2026): the
- * forwarding plugin first, when one is on and loaded, else the `ErrorReporter` port (`SHADE_ERROR_REPORTING_DSN`). An
+ * forwarding module first, when one is on and loaded, else the `ErrorReporter` port (`SHADE_ERROR_REPORTING_DSN`). An
  * error goes once, and never nowhere while a DSN is set. Nothing here waits for the caller or throws into it.
  */
 
-/** How long a forwarding plugin or the port has to send one error. */
+/** How long a forwarding module or the port has to send one error. */
 export const ERROR_SEND_TIMEOUT_MS = 5000
 /** A failing send is logged at most this often (a down endpoint would otherwise log every error). */
 const WARN_EVERY_MS = 60_000
 
 /**
- * What a forwarding plugin answers: it sent the error on; it keeps it in the instance by its admin's settings (a
+ * What a forwarding module answers: it sent the error on; it keeps it in the instance by its admin's settings (a
  * browser's error kept in, a sample left out: the port sends nothing either, decision 0018 point 11.5); or it leaves it
  * to the port.
  */
 export type ErrorForwardAnswer = 'sent' | 'kept' | 'declined'
 
-/** The function a trusted plugin offers as `errorForwarding.forward` (manifest.ts). */
+/** The function a trusted module offers as `errorForwarding.forward` (manifest.ts). */
 type ErrorForwarder = (ctx: ServiceContext, error: ReportedError) => Promise<ErrorForwardAnswer>
 
 const forwarders = new Map<string, ErrorForwarder>()
 
-/** Registers the plugin's forwarder; one plugin only. */
+/** Registers the module's forwarder; one module only. */
 export function registerErrorForwarder(plugin: string, forward: ErrorForwarder): void {
   if (forwarders.size && !forwarders.has(plugin)) throw new Error(`Errors are already forwarded by "${[...forwarders.keys()][0]}"`)
   forwarders.set(plugin, forward)
 }
 
-/** Forgets a plugin's forwarder (the plugin loader's reset before it loads again). */
+/** Forgets a module's forwarder (the module loader's reset before it loads again). */
 export function unregisterErrorForwarder(plugin: string): void {
   forwarders.delete(plugin)
 }
@@ -81,9 +81,9 @@ export function resetErrorForwardingWarnings(): void {
 }
 
 /**
- * Sends a stored error on, unawaited: the forwarding plugin (on and loaded) first with a time limit; its `'sent'` or
+ * Sends a stored error on, unawaited: the forwarding module (on and loaded) first with a time limit; its `'sent'` or
  * `'kept'` ends it. `'declined'`, a throw or a timeout leaves it to the port's `send` (if a DSN is set). Browser errors go nowhere
- * unless the operator allowed them (`browserErrors`), plugin and port alike. A failure is logged (not recorded again)
+ * unless the operator allowed them (`browserErrors`), module and port alike. A failure is logged (not recorded again)
  * and dropped. Never throws.
  */
 export function reportOutside(ctx: ServiceContext, group: ErrorGroup, occurrence: ReportedError['occurrence']): void {
@@ -91,14 +91,14 @@ export function reportOutside(ctx: ServiceContext, group: ErrorGroup, occurrence
     const port = ctx.errorReporter
     if (group.reported === 'browser' && !port?.browserErrors) return
     const [plugin, forward] = [...forwarders.entries()][0] ?? []
-    const forwarding = plugin && forward && isPluginOn(plugin) ? { plugin, forward } : null
+    const forwarding = plugin && forward && isInstalledModuleOn(plugin) ? { plugin, forward } : null
     const send = port?.send
     if (!forwarding && !send) return
     const error = reportedError(group, occurrence)
     void (async () => {
       if (forwarding) {
         try {
-          const answer = await within(Promise.resolve().then(() => forwarding.forward(asPlugin(ctx, forwarding.plugin), error)), 'The forwarding plugin')
+          const answer = await within(Promise.resolve().then(() => forwarding.forward(asModule(ctx, forwarding.plugin), error)), 'The forwarding plugin')
           if (answer === 'sent' || answer === 'kept') return
         } catch (failure) {
           warnOnce(`plugin:${forwarding.plugin}`, `the forwarding plugin ${forwarding.plugin} failed; the error goes through the port`, failure)

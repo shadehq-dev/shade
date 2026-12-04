@@ -3,11 +3,11 @@ import { pgTable, text } from 'drizzle-orm/pg-core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { defineLifecycle } from '../../../../business/lifecycle/server/lifecycle.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
+import { forModule, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
-/** A plugin's table with a status, as a shop's orders. */
+/** A module's table with a status, as a shop's orders. */
 const parcels = pgTable('lifecycle_parcels', { id: text('id').primaryKey(), status: text('status').notNull(), note: text('note') })
 type Status = 'packed' | 'sent' | 'delivered' | 'lost'
 const lifecycle = defineLifecycle<Status, typeof parcels>(parcels, { packed: ['sent', 'lost'], sent: ['delivered', 'lost'], delivered: [], lost: [] })
@@ -27,7 +27,7 @@ describe('the lifecycle guard (decision 0002 point 21.10)', () => {
     await test.owner.insert(parcels).values({ id: 'p1', status: 'packed' })
   })
 
-  const ctx = (): ServiceContext => forPlugin(testContext(test.db, { actor: testActor('admin', 'Admin') }), 'shop')
+  const ctx = (): ServiceContext => forModule(testContext(test.db, { actor: testActor('admin', 'Admin') }), 'shop')
   const status = async () => (await test.owner.select().from(parcels).where(eq(parcels.id, 'p1')))[0]!
 
   it('knows where each status may go, and refuses a jump', () => {

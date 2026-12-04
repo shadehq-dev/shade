@@ -7,12 +7,12 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
-import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
 import { log } from '../../../../kernel/log.ts'
 import { setCustomRoles } from '../../../../features/team/shared/roles.ts'
 import { trace } from '../../../../kernel/trace.ts'
-import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
+import { moduleOwnedData } from '../../../../kernel/modules/owned-data.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
   createEntry,
@@ -28,7 +28,7 @@ import {
 import { purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { listTrash } from '../../../../features/trash/server/trash.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
-import { loadEntryProbe, MENU, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, MENU, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).
 
@@ -38,7 +38,7 @@ describe('the trash (decision 0008 point 14)', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
-  /** The events the changes wrote (decision 0014): what the plugins hear in `on`. */
+  /** The events the changes wrote (decision 0014): what the modules hear in `on`. */
   const eventNames = async () => (await test.owner.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
@@ -159,18 +159,18 @@ describe('the trash (decision 0008 point 14)', () => {
   })
 
   it('lets the AI move an entry of a collection that says aiDeletes to the trash, never restore or purge it (decision 0010 point 4)', async () => {
-    // Over its MCP token, in the context core made for the collection's own plugin (its own MCP tool), only (decision
+    // Over its MCP token, in the context core made for the collection's own module (its own MCP tool), only (decision
     // 0010 point 4).
     const overMcp = context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot', token: { kind: 'mcp', actions: [] } })
-    const ai = forPlugin(overMcp, 'entry-probe')
+    const ai = forModule(overMcp, 'entry-probe')
     const note = await createEntry(admin(), NOTES, { data: { title: 'Weg' } })
     // An AI member's data token reaches the data API's delete: refused, as is the AI without its MCP token.
     await expectCode(deleteEntry(context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot', token: { kind: 'data', actions: ['collections.entry-probe-notes.read', 'collections.entry-probe-notes.delete'] } }), NOTES, note.id), 'FORBIDDEN')
     await expectCode(deleteEntry(context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot' }), NOTES, note.id), 'FORBIDDEN')
-    // Another plugin's tool, or a context no plugin's (core's tools), is refused: only the owner's tool decides.
-    await expectCode(deleteEntry(forPlugin(overMcp, 'other-plugin'), NOTES, note.id), 'FORBIDDEN')
+    // Another module's tool, or a context no module's (core's tools), is refused: only the owner's tool decides.
+    await expectCode(deleteEntry(forModule(overMcp, 'other-plugin'), NOTES, note.id), 'FORBIDDEN')
     await expectCode(deleteEntry(overMcp, NOTES, note.id), 'FORBIDDEN')
-    // A plugin's code can't claim the owner by setting the field: only the mark core made counts.
+    // A module's code can't claim the owner by setting the field: only the mark core made counts.
     await expectCode(deleteEntry({ ...overMcp, plugin: 'entry-probe' } as ServiceContext, NOTES, note.id), 'FORBIDDEN')
     await deleteEntry(ai, NOTES, note.id)
     expect(await auditActions(note.id)).toEqual(['collections.entry-probe-notes.trash'])
@@ -196,7 +196,7 @@ describe('the trash (decision 0008 point 14)', () => {
   it('backs up and forgets the entries of a plugin in the trash when it is uninstalled', async () => {
     const page = await createPage('Weg', 'weg')
     await deleteEntry(admin(), PAGES, page.id)
-    const trash = pluginOwnedData().find(owned => owned.key === 'trash')!
+    const trash = moduleOwnedData().find(owned => owned.key === 'trash')!
     expect(await trash.backup!(test.db, 'entry-probe')).toMatchObject({ entry_trash: [{ collection: PAGES, entryId: page.id, title: 'Weg' }] })
     expect(await trash.forget(test.db, 'entry-probe')).toEqual({ trash: 1 })
     expect(await test.owner.select().from(tables.entryTrash)).toEqual([])

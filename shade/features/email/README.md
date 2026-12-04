@@ -14,9 +14,9 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   `SendTestEmailInput`, `EmailLogEntry`, `EmailLogQuery`; `attachmentContent(bytes)`; type `EmailSettingsView`.
 - A retry settles its log entry through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false) while it is still `retrying`, so a try that finishes late changes nothing.
 - `shade/features/email/server/email.ts`: `getEmailSettings`, `updateEmailSettings`, `sendEmail`, `sendTestEmail`,
-  `listEmailLog` (`private.read`), and `isEmailConfigured(db)` (used by visitors and the plugin catalog).
-  `sendEmail(ctx, message, { source, retry, link })`: core names its label in `source`; with a plugin's context the
-  label is the plugin's name, and a `source` or `link` is refused (FORBIDDEN). `{ link: true }` for core's own
+  `listEmailLog` (`private.read`), and `isEmailConfigured(db)` (used by visitors and the module catalog).
+  `sendEmail(ctx, message, { source, retry, link })`: core names its label in `source`; with a module's context the
+  label is the module's name, and a `source` or `link` is refused (FORBIDDEN). `{ link: true }` for core's own
   message with a sign-in or reset link: never stored for a retry
   (`email.test.ts`: "never keeps an email with a sign-in or reset link"). A subject is kept to one line of at most
   200 characters by the message's schema (`EmailSubject`), so callers pass it as they build it.
@@ -50,7 +50,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
     `placeholdersIn`, `fillEmailText` / `fillEmail` (plain text, once; a line holding only an empty placeholder goes),
     `oneLineSubject`, `sampleValues`, `emailTextIssues` (a required placeholder missing from the body, or an unknown
     one), `UpdateEmailTemplateInput`, `ResetEmailTemplateInput`, `SendEmailTemplateTestInput`, `EmailTemplateView`
-    (`order`: the languages it is kept in; `languages`, `placeholders[].sample` and a plugin's `title` and
+    (`order`: the languages it is kept in; `languages`, `placeholders[].sample` and a module's `title` and
     `description` by language tag).
   - The defaults are texts in core's locale files (batch ES2), `shade/locales/<language>.json` (`en.json`, `nl.json`;
     read by `coreCatalogue()` in `kernel/messages.ts`): `emails.<id>.subject`, `emails.<id>.body` (lines joined with
@@ -64,7 +64,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
     default; one that no longer fits its placeholders is passed over and logged), which every core sender calls:
     `team/server/password-links.ts`, `accounts/server/accounts.ts` (`sendAccountMail`),
     `errors/server/alerts.ts`, `backups/server/download.ts`, `instance-export/server/export.ts`,
-    `team/server/audit-export.ts` and `plugin-manager/server/turn-off.ts`; `listEmailTemplates`, `updateEmailTemplate`,
+    `team/server/audit-export.ts` and `packages/server/turn-off.ts`; `listEmailTemplates`, `updateEmailTemplate`,
     `resetEmailTemplate` (`settings.update`, `assertUnchangedSince`, audit `email.templates.update`, target
     `email-template`) and `sendEmailTemplateTest` (the text being edited with sample values, to the actor's own address
     only: `EditorLanguages.addressOf`, registered by the team in `team/server/kept-data.ts`); `exportedEmailTemplates(db)`
@@ -86,16 +86,16 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
     the admin's language (`useLanguages().nameOf`), editing one at a time, the placeholders inserted at the cursor, the
     preview, Save, Reset to default, Send test to me).
 
-**Sending from a plugin.** Declare the capability in `plugin.ts` (`capabilities: { email: {} }`, decision 0011), so
-the plugin cannot be switched on before email is set up (`sendEmail` refuses a plugin's context without it), then
-call it with the context SHADE gave the plugin's code; the Email screen shows the plugin's name as the source:
+**Sending from a module.** Declare the capability in `module.ts` (`capabilities: { email: {} }`, decision 0011), so
+the module cannot be switched on before email is set up (`sendEmail` refuses a module's context without it), then
+call it with the context SHADE gave the module's code; the Email screen shows the module's name as the source:
 
 ```ts
 await sendEmail(ctx, { to: ['info@example.org'], subject: 'New message', text: 'Plain text', replyTo: visitorEmail })
 ```
 
 Wrap it in `try/catch` when the visitor's action must succeed regardless (as every current caller does). See
-[Writing a plugin](https://docs.shadehq.dev/developers/plugins/background-and-services#services).
+[Writing a module](https://docs.shadehq.dev/developers/plugins/background-and-services#services).
 - Usage limits (decision 0004 point 15, `../limits/README.md`): `server/limit-counts.ts` counts today's mail (site time zone; sent, retrying, bounced, complained; `SENT_STATUSES` and `startOfSiteDay` in `server/today.ts`, whose `emailsToday` gives the System status page its sent and bounced counts, list mail too). Over the day's limit a mail is logged `limited` and not sent, `SendEmailResult.limited` is true and a planned notify ends `skipped`; mail with a link and core's sources in `LIMIT_EXEMPT` always go. The Email log filters on `limited`.
 
 ## Tests
@@ -119,7 +119,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 - `e2e/tests/email.spec.ts` (Playwright): fills the SMTP settings and saves, the badge turns to **Ready**, the
   password field is empty again; a test to a non-existent server shows the failure toast and a **Failed** row in
   the log.
-- Callers have their own tests (visitors, the plugins).
+- Callers have their own tests (visitors, the modules).
 - `email.test.ts` also: refusals logged and the log filtered by status, with the next try; switching email off
   refused while accounts need it; a secret that cannot be opened; the test email in Dutch (core's locale files).
 - `e2e/tests/email.spec.ts` also: the error as text, the named source, and the status filter.
@@ -133,7 +133,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 - Each sender's own test sends the edited wording in the recipient's language and the default otherwise:
   `team/server/password-links.test.ts`, `accounts/server/accounts.test.ts` ("user emails"),
   `errors/server/alerts.test.ts`, `backups/server/download.test.ts`, `instance-export/server/export.test.ts`,
-  `team/server/audit-export.test.ts`, `plugin-manager/server/turn-off.test.ts`.
+  `team/server/audit-export.test.ts`, `packages/server/turn-off.test.ts`.
 - `shade/test/features/instance-export/server/export.test.ts`: the edited wording in `settings.json`.
 - `e2e/tests/email-messages.spec.ts` (Playwright): the Messages tab, editing, a missing link refused, inserting a
   placeholder, the preview, saving, a test to oneself (logged), reset to default, audited.
@@ -144,7 +144,7 @@ Facts the guide used to give, kept here for developers.
 
 - Email sources (`source`, shown in the log's From column): `test` (Email screen, `sendTestEmail`), `password-reset`
   and `invitation` (`shade/features/team/server/password-links.ts`), `accounts` (`sendAccountMail` in
-  features/accounts), `appointments` (appointments plugin), `commerce` (commerce plugin). The
+  features/accounts), `appointments` (appointments module), `commerce` (commerce module). The
   source is only a label: no source changes how an email is sent.
 - Language per recipient, a tag: `languageGroups` in `shade/features/email/server/email.ts` takes a team member's
   admin language from `team.locale` (saved when they switch, or when they first open the admin; `EditorLanguages`,
@@ -152,7 +152,7 @@ Facts the guide used to give, kept here for developers.
   by `features/contacts`), else the site's default language. User-account mails use the language of the page the user
   came from (`linkLanguage`). Either way the email's language that fits it, else the site's default, in the wording an
   admin edited for it (decision 0013 point 23), else the default from the locale files. The admin's own texts in an
-  alert (its title and lines, `errors/server/alerts.ts`, `plugin-manager/server/turn-off.ts`) stay English or Dutch
+  alert (its title and lines, `errors/server/alerts.ts`, `packages/server/turn-off.ts`) stay English or Dutch
   (decision 0017), Dutch when the tag fits `nl`.
 - Timeouts: SMTP 10 s to connect, 10 s for the greeting, 20 s socket timeout; Brevo 15 s. Brevo is called at
   `https://api.brevo.com/v3/smtp/email`.
@@ -167,7 +167,7 @@ Facts the guide used to give, kept here for developers.
 - `sendEmail` refuses with CONFLICT ("Email is not set up") when email is not configured, after logging the mail as
   Failed with that reason; a mail refused as invalid is logged Failed before the error is thrown.
 - The Email screen's Ready badge opens the stored secret the driver needs to check it (after a change of `APP_SECRET`
-  it shows "Enter the secret again"); `isEmailConfigured`, used by plugins and services without the vault, only checks
+  it shows "Enter the secret again"); `isEmailConfigured`, used by modules and services without the vault, only checks
   that a secret is stored. Secrets are trimmed before storing (max 500).
 - Settings validation lives in `shade/features/email/shared/email.ts` (sender name 1-100, sender address max 254, SMTP
   host name max 253 or empty, port 1-65535); `EmailMessage`: 1-50 recipients, subject 1-200, body max 100,000, optional
@@ -236,13 +236,13 @@ Facts the guide used to give, kept here for developers.
 The lists themselves are the business layer's mailing lists (`shade/business/mailing-lists`, decision 0002 point 21.1),
 keyed to contacts; email sends their mail, blocks addresses and keeps erased people's objections.
 
-- `server/email.ts`: `deliverEmail` is `sendEmail`'s body with a `BulkDelivery` (headers, plugin, list) that only the
+- `server/email.ts`: `deliverEmail` is `sendEmail`'s body with a `BulkDelivery` (headers, module, list) that only the
   lists' `sendBulkEmail` passes; the log's `kind` is `bulk` for it, and `limit-counts.ts` leaves `bulk` out of
   emails-per-day. The queue's retry asks the lists again who is still confirmed.
 - `server/bulk-lists.ts`: the registry the lists plug into (`registerBulkLists`: `confirmedAmong` for the queue's retry,
   `endSubscriptions` for a hard bounce or a complaint, called by `recordSuppression`), `addressBlockedNow` (a block that
   stands now, as SQL, for one list's subscriber page), `blockedAddressesNow` (the addresses blocked now, a subquery the
-  Lists screen's counts join once) and `bulkSentPerPlugin` (the last 24 hours' bulk mail, for the cap).
+  Lists screen's counts join once) and `bulkSentPerModule` (the last 24 hours' bulk mail, for the cap).
 - `server/objections.ts`: an erased person's objection to list mail (GDPR Art. 21(3), decision 0013 point 24.6). Erasing
   someone who unsubscribed or complained keeps an HMAC-SHA256 of the normalised address in `email_objections`, nothing else.
   The key is derived once from APP_SECRET (the vault's HKDF hash key, purpose `shade:email-objections`) and kept sealed in
@@ -256,10 +256,10 @@ keyed to contacts; email sends their mail, blocks addresses and keeps erased peo
 - Tests: `shade/test/features/email/server/objections.test.ts` (erasure, import, rotation); the lists' own tests are in
   `shade/test/business/mailing-lists`.
 
-## Plugins' editable emails and address watchers (decision 0013 point 25; experimental)
+## Modules' editable emails and address watchers (decision 0013 point 25; experimental)
 
-- `server/manifest.ts`: the manifest part `emailTemplates` (`PluginEmailTemplate`: `{ placeholders: [{ name, required? }] }`, `pluginEmailTemplates()`): checked at load (key, placeholders, nothing else, the `email` capability, no clash with core's ids). Its texts are in the plugin's `locales/<language>.json` (batch ES2): `emails.<key>.title`, `.description`, `.subject`, `.body` and `.samples.<name>`; `validateFolder` (`folderProblems`, so `shade-plugin build` and `loadPlugins`) asks for each in `en.json`, and refuses a file whose subject or body does not fit the placeholders.
-- `server/templates.ts`: an email is resolved by id, core's (`EMAIL_TEMPLATES`) or a plugin's (`<plugin>.<key>`, only while the plugin is on); listing, editing, resetting and testing work for both; `composePluginEmail(ctx, key, language, values)` is the plugin's door (its own declaration only, every placeholder needs a value).
-- The Messages screen has a group `plugins`; a plugin's email is named by the plugin (`EmailTemplateView.plugin`, by the languages of its files; the admin shows its own language, else English).
+- `server/manifest.ts`: the manifest part `emailTemplates` (`ModuleEmailTemplate`: `{ placeholders: [{ name, required? }] }`, `moduleEmailTemplates()`): checked at load (key, placeholders, nothing else, the `email` capability, no clash with core's ids). Its texts are in the module's `locales/<language>.json` (batch ES2): `emails.<key>.title`, `.description`, `.subject`, `.body` and `.samples.<name>`; `validateFolder` (`folderProblems`, so `shade-module build` and `loadModules`) asks for each in `en.json`, and refuses a file whose subject or body does not fit the placeholders.
+- `server/templates.ts`: an email is resolved by id, core's (`EMAIL_TEMPLATES`) or a module's (`<plugin>.<key>`, only while the module is on); listing, editing, resetting and testing work for both; `composeModuleEmail(ctx, key, language, values)` is the module's door (its own declaration only, every placeholder needs a value).
+- The Messages screen has a group `plugins`; a module's email is named by the module (`EmailTemplateView.plugin`, by the languages of its files; the admin shows its own language, else English).
 - Address watchers are the event `team.member.email-changed` (`features/team/server/events.ts`, emitted in `updateTeamMember` and `confirmEmailChange`).
-- Tests: `shade/test/features/email/server/plugin-templates.test.ts`, `shade/test/features/team/server/password-links.test.ts`; the plugins' own tests for commerce's and appointments' confirmations.
+- Tests: `shade/test/features/email/server/module-templates.test.ts`, `shade/test/features/team/server/password-links.test.ts`; the modules' own tests for commerce's and appointments' confirmations.

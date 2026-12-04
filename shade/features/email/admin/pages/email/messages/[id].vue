@@ -19,7 +19,7 @@ const { nameOf } = useLanguages()
 
 const { data, error, refresh } = await useFetch<{ items: EmailTemplateView[] }>('/api/email/templates', { default: () => ({ items: [] }) })
 const template = computed(() => data.value.items.find(item => item.id === id.value) ?? null)
-// A plugin's email is named by the plugin (decision 0013 point 25), in the admin's language or else English; core's by this screen's texts.
+// A module's email is named by the module (decision 0013 point 25), in the admin's language or else English; core's by this screen's texts.
 const words = (item: EmailTemplateView, field: 'title' | 'description') => (item.plugin ? item.plugin[field][locale.value] ?? item.plugin[field].en ?? item.id : t(`email.messages.templates.${item.id}.${field}`))
 const title = computed(() => (template.value ? words(template.value, 'title') : t('email.messages.title')))
 useSeoMeta({ title: () => title.value })

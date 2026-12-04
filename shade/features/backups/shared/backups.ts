@@ -32,7 +32,7 @@ export const BackupManifest = z.object({
   createdAt: z.iso.datetime(),
   shadeVersion: z.string(),
   postgresVersion: z.string(),
-  /** The migrations applied when the backup was taken: core's tags, and each plugin's `created_at` stamps by its history table. */
+  /** The migrations applied when the backup was taken: core's tags, and each module's `created_at` stamps by its history table. */
   migrations: z.object({
     core: z.array(z.string()),
     plugins: z.record(z.string(), z.array(z.number()))

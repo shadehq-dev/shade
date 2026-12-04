@@ -22,11 +22,11 @@ async function confirmLikeTheOwner(email: string): Promise<void> {
 }
 
 /*
- * A plugin's routes for accounts (decision 0009), on the built API with core's account-probe fixture
+ * A module's routes for accounts (decision 0009), on the built API with core's account-probe fixture
  * installed as a package (e2e/server.ts): an account signs up and in on the accounts' endpoints, as the site's
- * account page does, then keeps notes of their own through the plugin.
+ * account page does, then keeps notes of their own through the module.
  */
-test('an account keeps their own notes through a plugin, signed in, from the site only', async ({ page, playwright, baseURL }) => {
+test('an account keeps their own notes through a module, signed in, from the site only', async ({ page, playwright, baseURL }) => {
   // Accounts confirm their address by email: email first.
   await setUpEmail(page.request)
   expect((await page.request.put('/api/accounts/settings', { data: { enabled: true } })).ok()).toBe(true)

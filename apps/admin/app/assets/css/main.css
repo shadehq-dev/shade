@@ -3,7 +3,7 @@
 
 /* Admin parts of features live outside this app; server packages bring their own CSS. */
 @source "../../../../../shade/features";
-/* Plugin folders in development mode (modules/shade-plugins.ts writes it; empty otherwise). */
+/* InstalledModule folders in development mode (modules/shade-installed-modules.ts writes it; empty otherwise). */
 @import "./dev-plugins.css";
 
 /*
@@ -46,7 +46,7 @@
 
 /*
  * An empty table (UTable's empty row): its empty state alone, without column headers over nothing. One rule for every
- * list in the admin and the plugins' screens.
+ * list in the admin and the modules' screens.
  */
 table:has(> tbody > tr > td[data-slot="empty"]) > thead {
   display: none;
@@ -72,7 +72,7 @@ html[data-density='compact'] {
   --shade-space: 0.75;
 }
 
-/* The admin's tables (UTable cells), not prose or a plugin's own markup. */
+/* The admin's tables (UTable cells), not prose or a module's own markup. */
 html:is([data-density='roomy'], [data-density='compact']) #main [data-slot='td'],
 html:is([data-density='roomy'], [data-density='compact']) #main [data-slot='th'] {
   padding-block: calc(0.875rem * var(--shade-space));

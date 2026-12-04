@@ -2,12 +2,12 @@
 import '../../../../features/email/server/kept-data.ts'
 import '../../../../features/team/server/kept-data.ts'
 import '../../../../features/accounts/server/kept-data.ts'
-import '../../../../features/plugin-manager/server/kept-data.ts'
+import '../../../../features/packages/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { accountsForPlugins } from '../../../../kernel/upgrades/narrow-views.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
+import { accountsForModules } from '../../../../kernel/upgrades/narrow-views.ts'
 import { applyRowSecurity, registeredCoreTables } from '../../../../kernel/upgrades/row-security.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -62,10 +62,10 @@ describe('personal data per person', () => {
   })
 
   it('erases a plugin’s data of a user before the user account, so its erase still finds the account (review F2)', async () => {
-    // As a plugin's erase does with `ownedBy`: its rows are found through the account, which must still be there, read
-    // as the plugin through the narrow view of accounts that a plugin whose tables refer to accounts reads.
+    // As a module's erase does with `ownedBy`: its rows are found through the account, which must still be there, read
+    // as the module through the narrow view of accounts that a module whose tables refer to accounts reads.
     registerPersonalData({ key: 'probe.notes', label: 'x', find: async () => [], erase: async (ctx, email) => {
-      const accounts = await asPlugin(ctx, 'probe').db.select({ id: accountsForPlugins.id }).from(accountsForPlugins).where(eq(accountsForPlugins.email, email))
+      const accounts = await asModule(ctx, 'probe').db.select({ id: accountsForModules.id }).from(accountsForModules).where(eq(accountsForModules.email, email))
       return accounts.length
     } })
     try {
@@ -130,14 +130,14 @@ describe('personal data per person', () => {
   })
 
   it('finds a person in uninstalled plugins\' backups, and keeps the backup whole', async () => {
-    await test.owner.insert(tables.pluginBackups).values([
+    await test.owner.insert(tables.moduleBackups).values([
       { plugin: 'bookings', version: '1', rows: 2, data: { bookings: [{ name: 'Cas', email: 'Cas@Example.org' }, { name: 'Dirk', email: 'dirk@example.org' }] } },
       { plugin: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'dirk@example.org' }] } }
     ])
     const found = await findPersonalData(ctx(), { email: 'cas@example.org' })
-    expect(found.kinds).toEqual([{ key: 'plugin-backups', label: 'privacy.kinds.pluginBackups', records: [expect.objectContaining({ plugin: 'bookings' })], erasable: false, keepReason: 'privacy.kinds.pluginBackupsKept' }])
+    expect(found.kinds).toEqual([{ key: 'plugin-backups', label: 'privacy.kinds.moduleBackups', records: [expect.objectContaining({ plugin: 'bookings' })], erasable: false, keepReason: 'privacy.kinds.moduleBackupsKept' }])
     expect(await erasePersonalData(ctx(), { email: 'cas@example.org' })).toEqual({ deleted: {}, kept: { 'plugin-backups': 1 } })
-    expect(await test.owner.$count(tables.pluginBackups)).toBe(2)
+    expect(await test.owner.$count(tables.moduleBackups)).toBe(2)
   })
 
   it('finds an editor’s account and what they did, and keeps both (architecture review, bug 8)', async () => {

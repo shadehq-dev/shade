@@ -2,9 +2,9 @@
 import type { ChangeText, ValueChange } from '../../shared/diff'
 
 /**
- * A json field's changes as a list, as the plugin checking the field describes them (its check's `changes`): a badge
+ * A json field's changes as a list, as the module checking the field describes them (its check's `changes`): a badge
  * (added, removed, moved, changed), what changed (`label`) with a few of its words, and what changed in it. Used by the
- * version history and the AI changes, with `more` saying how many were left out and the plugin's `note`
+ * version history and the AI changes, with `more` saying how many were left out and the module's `note`
  * under them.
  */
 defineProps<{
@@ -16,7 +16,7 @@ defineProps<{
 const { t } = useI18n()
 
 const kindColor = (change: ValueChange) => ({ added: 'success', removed: 'error', moved: 'neutral', changed: 'warning' } as const)[change.kind]
-/** A plugin's text, by its key when the admin has it (decision 0003 point 19). */
+/** A module's text, by its key when the admin has it (decision 0003 point 19). */
 const say = (text: ChangeText) => keyedServerMessage(text.message, text)
 const detailsOf = (change: ValueChange) => [...new Set((change.details ?? []).map(say))].join(', ')
 </script>

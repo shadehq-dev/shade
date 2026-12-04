@@ -3,12 +3,12 @@ import { groupActions, type PickerGroup } from '../utils/action-groups'
 
 /**
  * Checkboxes for choosing actions, grouped as an admin thinks of them: an area (Pages, Media), each collection, each
- * plugin. Used for a custom role's actions (decision 0010) and an automation token's (decision 0010 point 14).
+ * module. Used for a custom role's actions (decision 0010) and an automation token's (decision 0010 point 14).
  */
 const props = defineProps<{
   /** The actions that may be chosen. */
   actions: readonly string[]
-  /** Actions that stay chosen and can't be taken off: a plugin role's required ones (plugin roles). */
+  /** Actions that stay chosen and can't be taken off: a module role's required ones (module roles). */
   locked?: readonly string[]
   /** Shows only the actions whose name, or whose group's name, contains this text. */
   search?: string
@@ -19,7 +19,7 @@ const nameOf = useActionLabel()
 const { t, te } = useI18n()
 const collections = computed(() => useCollections().bySlug)
 
-/** One group per name (Media, each collection, each plugin); a plugin and its collection with the same name are one, under their section. */
+/** One group per name (Media, each collection, each module); a module and its collection with the same name are one, under their section. */
 const groups = computed<PickerGroup[]>(() => groupActions(
   props.actions,
   nameOf,

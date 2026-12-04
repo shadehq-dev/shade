@@ -3,7 +3,7 @@ import { expect, test } from '../test.ts'
 
 /*
  * The dashboard's cards (decision 0012 point 22): the built-in layout until someone arranges one, a member's own layout on
- * top of the instance default, and a card of a plugin that is off left out, and kept.
+ * top of the instance default, and a card of a module that is off left out, and kept.
  */
 test('shows the built-in layout, then the default, then a member\'s own, each in its order and sizes', async ({ page }) => {
   await page.request.delete('/api/dashboard/layout?scope=own')
@@ -18,7 +18,7 @@ test('shows the built-in layout, then the default, then a member\'s own, each in
   await page.reload()
   await expect(cards.locator('> div')).toHaveCount(1)
   await expect(cards.getByTestId('card-core-greeting')).toHaveClass(/lg:col-span-6/)
-  // The card of a plugin that isn't there is kept in the layout, and left out of the page.
+  // The card of a module that isn't there is kept in the layout, and left out of the page.
   expect((await (await page.request.get('/api/dashboard/layout')).json()).cards).toHaveLength(2)
 
   // Their own, on top of it; resetting it brings the default back.

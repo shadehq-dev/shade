@@ -9,7 +9,7 @@ export const deliveryPermissions = defineModulePermissions('delivery', {
     /** The site builder reports how a build went. Only a build API token holds it (`tokenOnly`), within its owner's role. */
     'build.report': ['never-plugin', 'never-ai'],
     /**
-     * A plugin's own actor asks for a rebuild of the frontends after a change of its own (`requestRebuild`, decision
+     * A module's own actor asks for a rebuild of the frontends after a change of its own (`requestRebuild`, decision
      * 0012), only when its manifest's `uses` lists it. An editor's changes ask without it.
      */
     'rebuild.request': ['never-ai']

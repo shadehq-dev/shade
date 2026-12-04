@@ -11,7 +11,7 @@ import { OUTBOUND_MAX_BYTES, OUTBOUND_MAX_REDIRECTS, OUTBOUND_TIMEOUT_MS, Outbou
 import { span } from './trace.ts'
 
 /*
- * One way out for plugins (decision 0011 point 13): a trusted plugin's `pluginFetch` and an untrusted plugin's `fetch`
+ * One way out for modules (decision 0011 point 13): a trusted module's `moduleFetch` and an untrusted module's `fetch`
  * through the sandbox's `/egress` both call out here, under the same rules.
  *
  * - The caller's policy says, for the address asked for and for every redirect, whether it may be called (the
@@ -67,7 +67,7 @@ export interface OutboundOptions extends OutboundSeams {
    * `plugin:<name>`.
    */
   owner: string
-  /** A plugin's calls a minute to one host, at most the default (`kernel/outbound-limit.ts`); the default when not given. */
+  /** A module's calls a minute to one host, at most the default (`kernel/outbound-limit.ts`); the default when not given. */
   callsPerMinute?: number
   timeoutMs?: number
   maxBytes?: number
@@ -266,7 +266,7 @@ function parseTarget(input: string | URL): URL {
  * `fetch` under the rules above and the caller's `policy`. Throws `OutboundRefusal` for what the rules refuse,
  * `OutboundFailure` for a timeout, an answer over the cap, a host not found or no connection, and the caller's own
  * signal's reason when it aborts. The answer's body is read in full (at most `maxBytes`) before it is returned.
- * A plugin's call is counted against its limit for the host first (decision 0011 point 13): over it, nothing is sent and
+ * A module's call is counted against its limit for the host first (decision 0011 point 13): over it, nothing is sent and
  * it throws `OutboundFailure` with reason `throttled`. The call then goes through the breaker of `options.owner` and the host
  * (decision 0018 point 13): while it is open nothing is sent and it throws `OutboundFailure` with reason `open`.
  */

@@ -2,7 +2,7 @@
   "instanceExport": {
     "title": "Export your setup",
     "description": "All content in files any program can read, to take it to another system.",
-    "holds": "One .tar file: every collection's entries with their fields, the media library with its originals, the team, accounts, the settings and each plugin's data, as JSON and NDJSON. Never a password, secret or token.",
+    "holds": "One .tar file: every collection's entries with their fields, the media library with its originals, the team, accounts, the settings and each module's data, as JSON and NDJSON. Never a password, secret or token.",
     "notBackup": "It is not a backup: a setup comes back from its encrypted backup, not from this file.",
     "start": "Export",
     "modalTitle": "Export your setup",

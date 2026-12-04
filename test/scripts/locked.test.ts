@@ -3,7 +3,7 @@ import { commandLine, quote } from '../../scripts/locked.mjs'
 
 describe('the command a locked check runs', () => {
   it('runs one argument as the command line it is', () => {
-    expect(commandLine(['eslint . && node scripts/plugin-names.mjs'])).toBe('eslint . && node scripts/plugin-names.mjs')
+    expect(commandLine(['eslint . && node scripts/installed-module-names.mjs'])).toBe('eslint . && node scripts/installed-module-names.mjs')
   })
 
   it('quotes again what pnpm passed as separate arguments', () => {

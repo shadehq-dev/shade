@@ -205,7 +205,7 @@ describe('which migrations are read, and since which tag', () => {
 })
 
 /*
- * Core's own history, and the official plugins' where the workspace holds them, read as if each migration were new (the tag
+ * Core's own history, and the official modules' where the workspace holds them, read as if each migration were new (the tag
  * logic left out). What it flags must be a drop, a rename or one of the reviewed risks below: a foreign key or a check on
  * columns the same migration adds, which every "add a relation" migration has, must never show here.
  */

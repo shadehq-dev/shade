@@ -15,14 +15,14 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   and `EntrySchemaMode`, which entries plans whole collections from and re-exports for its own callers). A kind's
   checks see other collections only as `{ singleton? }`, all the relation field asks; the relation picker describes
   the little it shows of an entry (title, status) itself. The json field (`shade/fields/json`, decision 0008
-  point 6a) holds a JSON value that the plugin registering its `check` decides
-  (`features/entries/server/field-checks.ts`): the website plugin's pages hold their node trees in one, checked by
+  point 6a) holds a JSON value that the module registering its `check` decides
+  (`features/entries/server/field-checks.ts`): the website module's pages hold their node trees in one, checked by
   `website:tree`. The field is `{ kind: 'json', name, check: '<plugin>:<name>' }`; the check is an entry of the
   manifest's `fieldChecks`, `{ check(value, context, stored), empty(), changes? }`: `empty()` stands in for a missing
-  value, and the context holds the plugin's context, the database, the collection, the entry and its other values as
+  value, and the context holds the module's context, the database, the collection, the entry and its other values as
   written, the field's path, the mode and whether it is a save or a publish. `changes(before, after, { locale })`
   gives `ValueChanges` (at most 200, each added, removed, moved or changed, with what it is, a few of its words, what
-  changed in it and a note; every text by the plugin's admin text key, decision 0003 point 19, or as it is).
+  changed in it and a note; every text by the module's admin text key, decision 0003 point 19, or as it is).
   `shade/fields/references.ts` finds the links and media inside it (`findEntryLinks`, `findMediaReferences`; media of
   any type: its check decides what each place takes); `findMediaReferences` is exported from `exports/core.ts` and the
   SDK, not re-exported by the media service. `holdsJson` keeps it out of settings and data source parameters; its column
@@ -56,7 +56,7 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   gives it back, unique conflicts, filters, nested repeaters and links, references and alt text, media of the wrong
   kind (fields; a json field takes any), select options.
 - `shade/test/features/entries/server/field-checks.test.ts` (Postgres): the json field's checks at every save and
-  publish; item templates and the visual editor need one the plugin checks itself.
+  publish; item templates and the visual editor need one the module checks itself.
 - `shade/test/features/entries/shared/infer.test.ts`: entry data typed from the fields, a json field's by its `valueType`.
 - `shade/test/features/entries/shared/translation.test.ts`, `shade/test/features/entries/server/translations.test.ts`:
   translatable fields and repeater items per language.
@@ -70,7 +70,7 @@ Facts the guide used to give, kept here for developers.
 - Options per kind: text `maxLength`, `placeholder`; textarea `maxLength`, `placeholder`, `rows` (default 3), `lines`
   (one value per line); emails `max` (default 20, at most 100); url `allowRelative`; slug `from` (e.g. `from: 'title'`:
   the admin's `FieldText` follows that field, its sibling in the same group or list item, until the slug is edited by
-  hand; once the entry is published, a slug that has a value keeps it, as what others know it by; the forms plugin's
+  hand; once the entry is published, a slug that has a value keeps it, as what others know it by; the forms module's
   field keys) and `allowEmpty` (the pages' slug); number `min`, `max`, `step`, `decimals`; money `min`, `max` (in cents, shown in euros: `formatMoney`, `toCents`, `toEuros`); date `time`; select `options`; richtext
   `features`; link `allow`; image `aspectRatio`; file `accept`; relation `to`, `many`; group `fields`; repeater
   `fields`, `min`, `max`, `itemLabel`, `addLabel`. Common options (`shade/fields/base.ts`): `name` (camelCase; column
@@ -80,7 +80,7 @@ Facts the guide used to give, kept here for developers.
   group or toggle is refused by the content model check.
 - Admin components per kind: `FieldText` (text, email, url, slug), `FieldTextarea`, `FieldEmails`, `FieldNumber`,
   `FieldToggle`, `FieldDate`, `FieldSelect`, `FieldRichText`, `FieldImage`, `FieldFile`, `FieldGroup`; every form goes
-  through `FieldRenderer` (entry form `EntryForm`, page settings, plugin settings).
+  through `FieldRenderer` (entry form `EntryForm`, page settings, module settings).
 - Value formats: date `YYYY-MM-DD`, or with `time` an ISO date-time with offset (the admin sends UTC); number stored as
   `integer` or `numeric(15, decimals)`, and a value or a `where` filter beyond the column's range is VALIDATION
   (`columnRange`; money's cents too); richtext value `{ type: 'doc', content: [...] }` (TipTap JSON; inner node

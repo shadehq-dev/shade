@@ -35,7 +35,7 @@ import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { createRedisPorts } from '../redis/driver.ts'
 import { consoleContext } from './context.ts'
-import { loadConsolePlugins } from './plugins.ts'
+import { loadConsoleModules } from './modules.ts'
 import { hideSecrets, secretsOf } from './secrets.ts'
 
 const USAGE = 'usage: queue [--days <1-30>] [--limit <1-500>] [--json] | queue --run-again <job id> [--json] | queue --cancel <job id> [--json]'
@@ -114,7 +114,7 @@ export async function runQueue(argv: string[], deps: QueueDeps): Promise<number>
 
 async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
-  // Loading the plugins logs; stdout holds the report only.
+  // Loading the modules logs; stdout holds the report only.
   configureLog({ write: line => process.stderr.write(`${line}\n`) })
   const config = loadConfig()
   const db = createDb(config.DATABASE_URL, { max: 1 })
@@ -125,8 +125,8 @@ async function main(argv: string[]): Promise<number> {
     return await runQueue(argv, {
       report: options => readQueueReport(ctx, options),
       runAgain: async (id) => {
-        // A plugin's subscriber's queue is known once its plugin is loaded.
-        await loadConsolePlugins(config, db)
+        // A module's subscriber's queue is known once its module is loaded.
+        await loadConsoleModules(config, db)
         await resendFailedEventDelivery(ctx, id)
       },
       cancel: id => cancelQueuedJob(ctx, id),

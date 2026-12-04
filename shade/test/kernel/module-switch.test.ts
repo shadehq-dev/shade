@@ -3,9 +3,9 @@ import * as z from 'zod'
 import type { ServiceContext } from '../../kernel/context.ts'
 import { defineModule } from '../../kernel/module.ts'
 import { assertModuleOn, assertPartOn, isPartOn, moduleOfPart, moduleState, isModuleOn, isSwitchableModule, knownModules, knownParts, offModules, switchableModules, pausedModules, registerModules, setModuleSwitch } from '../../kernel/module-switch.ts'
-import { registerCapability, requireCapability } from '../../kernel/plugins/capabilities/index.ts'
+import { registerCapability, requireCapability } from '../../kernel/modules/capabilities/index.ts'
 
-/* The kernel's module switch (decision 0003, point 20.5): what can be switched, what is off, and what a plugin's call meets. */
+/* The kernel's module switch (decision 0003, point 20.5): what can be switched, what is off, and what a module's call meets. */
 describe('the module switch', () => {
   afterEach(() => setModuleSwitch([]))
 

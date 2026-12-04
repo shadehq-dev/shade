@@ -2,7 +2,7 @@ import { getTableColumns, getTableName, is } from 'drizzle-orm'
 import { PgTable, pgTable, text } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import { markSecret, secretColumnsIn } from '../../../kernel/db/columns.ts'
-import { coreSecretColumns } from '../../../exports/plugins-all.ts'
+import { coreSecretColumns } from '../../../exports/installed-all.ts'
 import * as tables from '../../../exports/tables-all.ts'
 
 describe('markSecret', () => {

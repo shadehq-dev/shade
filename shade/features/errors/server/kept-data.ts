@@ -4,7 +4,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { teamPeople } from './team-people.ts'
-import { errorLog, errorLogHours, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql.ts'
+import { errorLog, errorLogHours, permissionRefusals, moduleRefusals, securityAlerts } from './errors.sql.ts'
 import { db, own } from './data.ts'
 
 /*
@@ -60,7 +60,7 @@ registerRetention({
     const groups = await db.delete(errorLog).where(lt(errorLog.lastSeenAt, before)).returning({ id: errorLog.id })
     await db.delete(errorLogHours).where(lt(errorLogHours.hour, before))
     const refusals = await db.delete(permissionRefusals).where(lt(permissionRefusals.hour, before)).returning({ hour: permissionRefusals.hour })
-    const plugins = await db.delete(pluginRefusals).where(lt(pluginRefusals.hour, before)).returning({ hour: pluginRefusals.hour })
+    const plugins = await db.delete(moduleRefusals).where(lt(moduleRefusals.hour, before)).returning({ hour: moduleRefusals.hour })
     const alerts = await db.delete(securityAlerts).where(lt(securityAlerts.lastAt, before)).returning({ id: securityAlerts.id })
     return groups.length + refusals.length + plugins.length + alerts.length
   })

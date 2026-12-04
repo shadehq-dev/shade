@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { guardedFetch, type OutboundSeams } from '../../../kernel/outbound.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { compareVersions } from '../../../kernel/plugins/compat.ts'
+import { compareVersions } from '../../../kernel/modules/compat.ts'
 import { MAX_UPDATE_FEED_BYTES, UpdateFeed, type UpdateFeedRelease, type UpdateNotice } from '../shared/notice.ts'
 
 /*

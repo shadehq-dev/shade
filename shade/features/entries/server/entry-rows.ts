@@ -2,9 +2,9 @@ import { and, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import type { Action } from '../../../kernel/actions.ts'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { moduleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden, notFound } from '../../../kernel/errors.ts'
-import { installedPlugins } from '../../../kernel/plugins/loader.ts'
+import { installedModules } from '../../../kernel/modules/loader.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { checkedLocale } from '../../settings/server/index.ts'
@@ -25,12 +25,12 @@ export type Key = string | number
 export const can = (ctx: ServiceContext, model: Model, verb: Verb) => {
   assertCan(ctx.actor, `collections.${model.slug}.${verb}` as Action)
   // The AI deletes only an `aiDeletes` collection's entries, over its MCP token (`decide`), and only in a context core
-  // made for the plugin that owns the collection (`pluginOfContext`, never `ctx.plugin`): its MCP tool, or its own
-  // offered calls, checks and data sources in that request. Another plugin's code, or core's tools, can't go around the
+  // made for the module that owns the collection (`moduleOfContext`, never `ctx.plugin`): its MCP tool, or its own
+  // offered calls, checks and data sources in that request. Another module's code, or core's tools, can't go around the
   // owner's checks (decision 0010 point 4).
   if (verb === 'delete' && ctx.actor?.role === 'ai') {
-    const owner = installedPlugins().find(plugin => plugin.collections?.some(collection => collection.slug === model.slug))?.name ?? null
-    if (!owner || pluginOfContext(ctx) !== owner) throw forbidden({ key: 'entries.errors.aiOwnTool' }, 'Only the plugin that owns this collection deletes its entries for the AI')
+    const owner = installedModules().find(plugin => plugin.collections?.some(collection => collection.slug === model.slug))?.name ?? null
+    if (!owner || moduleOfContext(ctx) !== owner) throw forbidden({ key: 'entries.errors.aiOwnTool' }, 'Only the plugin that owns this collection deletes its entries for the AI')
   }
 }
 export const SINGLETON_ID = 1
@@ -50,7 +50,7 @@ export const idColumn = (model: Model) => column(model.main.table, 'id')
 
 /**
  * Leaves out the entries of `collection` in the trash (decision 0008 point 14), `id` being the column of their ids: for a
- * query on a collection's tables of its own (a plugin's read of its own collection's rows).
+ * query on a collection's tables of its own (a module's read of its own collection's rows).
  */
 export function notInTrash(collection: string, id: SQLWrapper): SQL {
   return sql`not exists (select 1 from ${entryTrash} where ${entryTrash.collection} = ${collection} and ${entryTrash.entryId} = ${id}::text)`

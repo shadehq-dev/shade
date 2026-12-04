@@ -1,10 +1,10 @@
 import { eq, getTableColumns } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-// The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities.ts'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+// The capability check the API runs (a module without `email` is refused), as the module manager registers it.
+import '../../../../features/packages/server/capabilities.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { contactEmail, contactIdOf } from '../../../../features/contacts/server/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -22,7 +22,7 @@ const subs = tables.mailingListSubscriptions
 const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.contactId) }
 
 /*
- * The Lists screen's reads (decision 0013 point 24.8): every plugin's lists with who stands how, the sends of the last
+ * The Lists screen's reads (decision 0013 point 24.8): every module's lists with who stands how, the sends of the last
  * 24 hours against the cap, and one list's subscribers; admins only (`private.read`).
  */
 
@@ -39,16 +39,16 @@ describe('the Lists screen', () => {
     test = await createTestDatabase()
     sent = []
     vault = createVault(OLD_SECRET, 'shade:plugin-settings')
-    await loadPlugins([
+    await loadModules([
       { name: 'news', version: '1.0.0', description: 'Has a list', capabilities: { email: {} } },
       { name: 'other', version: '1.0.0', description: 'Has a list too', capabilities: { email: {} } }
-    ], { db: test.db, migrate: false, pluginsDir: '.' })
-    setPluginSwitch(['news', 'other'], ['news', 'other'])
+    ], { db: test.db, migrate: false, modulesDir: '.' })
+    setInstalledModuleSwitch(['news', 'other'], ['news', 'other'])
     await updateEmailSettings(base(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' }, smtpPassword: 'geheim123' })
   })
   afterEach(async () => {
-    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
-    setPluginSwitch([], [])
+    await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
+    setInstalledModuleSwitch([], [])
     await test.drop()
   })
 
@@ -59,7 +59,7 @@ describe('the Lists screen', () => {
       sent.push(message)
     } }
   })
-  const news = () => asPlugin(base(), 'news')
+  const news = () => asModule(base(), 'news')
   const signUp = (address: string, ctx = news()) => requestBulkSubscription(ctx, {
     list: 'launch', address, consentText: CONSENT, confirmUrl: URLS.confirmUrl, subject: 'Please confirm', text: 'Confirm here: {confirmUrl}\n'
   })
@@ -81,7 +81,7 @@ describe('the Lists screen', () => {
     await signUp('eva@example.org')
     await recordSuppression(test.owner, { kind: 'manual', address: 'bob@example.org', source: 'admin' })
     await recordSuppression(test.owner, { kind: 'hard', address: 'cleo@example.org', source: 'smtp' })
-    await signUp('ann@example.org', asPlugin(base(), 'other'))
+    await signUp('ann@example.org', asModule(base(), 'other'))
     expect(await bulk('ann@example.org')).toEqual({ sent: true })
     await erasePersonalData(base(), { email: 'dirk@example.org' })
     await leave('fien@example.org')
@@ -110,8 +110,8 @@ describe('the Lists screen', () => {
     for (const address of addresses) {
       await signUp(address)
       await confirmLast()
-      await signUp(address, asPlugin(base(), 'other'))
-      await confirmLast(asPlugin(base(), 'other'))
+      await signUp(address, asModule(base(), 'other'))
+      await confirmLast(asModule(base(), 'other'))
     }
     const now = new Date('2026-12-02T12:00:00Z')
     await test.owner.insert(tables.emailSuppressions).values([

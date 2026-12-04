@@ -3,11 +3,11 @@ import { OutboundFailure } from '../../../../kernel/outbound-errors.ts'
 import '../../../../features/team/server/kept-data.ts'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-// The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities.ts'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
-import { afterCommit, asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+// The capability check the API runs (a module without `email` is refused), as the module manager registers it.
+import '../../../../features/packages/server/capabilities.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
+import { afterCommit, asModule, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -188,24 +188,24 @@ describe('email service', () => {
 
   it('labels a plugin\'s email with the plugin itself, and refuses a source it names', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    await loadPlugins([{ name: 'shop', version: '1.0.0', description: 'Sends email', capabilities: { email: {} } }, { name: 'quiet', version: '1.0.0', description: 'Sends none' }], { db: test.db, migrate: false, pluginsDir: '.' })
-    setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
+    await loadModules([{ name: 'shop', version: '1.0.0', description: 'Sends email', capabilities: { email: {} } }, { name: 'quiet', version: '1.0.0', description: 'Sends none' }], { db: test.db, migrate: false, modulesDir: '.' })
+    setInstalledModuleSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     try {
-      await sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Je bestelling', text: 'x' })
-      await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Vermomd', text: 'x' }, { source: 'password-reset' }))
+      await sendEmail(asModule(context(), 'shop'), { to: ['ann@example.org'], subject: 'Je bestelling', text: 'x' })
+      await expect(sendEmail(asModule(context(), 'shop'), { to: ['ann@example.org'], subject: 'Vermomd', text: 'x' }, { source: 'password-reset' }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })
       // A link mail skips the blocked addresses and the day's limit: SHADE's own sign-in and reset links only, never a
-      // plugin's mail (decisions 0013 point 22.3, 22.0002 point 17.4).
+      // module's mail (decisions 0013 point 22.3, 22.0002 point 17.4).
       await test.owner.insert(tables.emailSuppressions).values({ address: 'gone@example.org', reason: 'complaint', source: 'manual' })
-      await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['gone@example.org'], subject: 'Toch', text: 'x' }, { link: true }))
+      await expect(sendEmail(asModule(context(), 'shop'), { to: ['gone@example.org'], subject: 'Toch', text: 'x' }, { link: true }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })
       expect(await test.owner.select({ address: tables.emailSuppressions.address }).from(tables.emailSuppressions)).toEqual([{ address: 'gone@example.org' }])
-      await expect(sendEmail(asPlugin(context(), 'quiet'), { to: ['ann@example.org'], subject: 'Stil', text: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(sendEmail(asModule(context(), 'quiet'), { to: ['ann@example.org'], subject: 'Stil', text: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
       expect(await test.owner.select({ subject: tables.emailLog.subject, source: tables.emailLog.source }).from(tables.emailLog))
         .toEqual([{ subject: 'Je bestelling', source: 'shop' }])
     } finally {
-      await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
-      setPluginSwitch([], [])
+      await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
+      setInstalledModuleSwitch([], [])
     }
   })
 

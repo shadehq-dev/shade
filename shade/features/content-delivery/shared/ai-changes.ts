@@ -9,7 +9,7 @@ import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 /** A version of an entry written through MCP, for the "AI changes" page. */
 export const AiChange = z.object({
   versionId: Id,
-  /** The collection of the changed entry: `pages`, `posts`, a plugin's (decision editorial:0001 point 10). */
+  /** The collection of the changed entry: `pages`, `posts`, a module's (decision editorial:0001 point 10). */
   collection: z.string(),
   entryId: Id,
   /** The entry's title (its title field). */

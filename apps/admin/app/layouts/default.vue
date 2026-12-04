@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
-import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
+import type { Action, InstalledModuleInfo, UntrustedModulePageLink } from '@shadestack/core/schema'
 import { nav as coreEntries } from '#build/shade-feature-nav.mjs'
 import { inbox as coreInbox } from '#build/shade-feature-inbox.mjs'
 
 const open = ref(false)
 const can = useCan()
 const { t, te, locale } = useI18n()
-// Which plugins are on decides which plugin entries and collections appear.
-await usePluginSwitch().load().catch(() => null)
+// Which modules are on decides which module entries and collections appear.
+await useInstalledModuleSwitch().load().catch(() => null)
 
 // The theme (own, else the team's, else the preset) as variables and data attributes on the page: no rebuild.
 const appearance = useAppearance()
@@ -80,34 +80,34 @@ useHead({
 })
 
 const route = useRoute()
-/** The plugin whose page this is (`meta.plugin`, set for every plugin page), or null on the admin's own screens. */
-const pagePlugin = computed(() => typeof route.meta.plugin === 'string' ? route.meta.plugin : null)
+/** The module whose page this is (`meta.plugin`, set for every module page), or null on the admin's own screens. */
+const pageModule = computed(() => typeof route.meta.plugin === 'string' ? route.meta.plugin : null)
 const managesTeam = useManagesTeam()
 
-/** Admin pages of untrusted plugins that are on (decision 0011), in the settings area's Plugins group; admins only. */
-const pluginPages = ref<UntrustedPluginPageLink[]>([])
-/** The plugins with settings of their own, each a page in the settings area's Plugins group; admins only. */
-const configurable = ref<PluginInfo[]>([])
-async function loadPluginPlaces() {
+/** Admin pages of untrusted modules that are on (decision 0011), in the settings area's Modules group; admins only. */
+const modulePages = ref<UntrustedModulePageLink[]>([])
+/** The modules with settings of their own, each a page in the settings area's Modules group; admins only. */
+const configurable = ref<InstalledModuleInfo[]>([])
+async function loadModulePlaces() {
   if (!can('plugins.manage')) return
   const [pages, catalog] = await Promise.all([
-    $fetch<UntrustedPluginPageLink[]>('/api/plugins/untrusted/pages').catch(() => []),
-    $fetch<PluginInfo[]>('/api/plugins/catalog').catch(() => [])
+    $fetch<UntrustedModulePageLink[]>('/api/plugins/untrusted/pages').catch(() => []),
+    $fetch<InstalledModuleInfo[]>('/api/plugins/catalog').catch(() => [])
   ])
-  pluginPages.value = pages
+  modulePages.value = pages
   configurable.value = catalog
 }
-onMounted(() => void loadPluginPlaces())
-// Read again when they can have changed (review API 7): a plugin switched on or off, installed or removed here (the
+onMounted(() => void loadModulePlaces())
+// Read again when they can have changed (review API 7): a module switched on or off, installed or removed here (the
 // switch is read again then), or elsewhere while this window was in the background.
-watch(() => usePluginSwitch().enabled.value?.join(','), () => void loadPluginPlaces())
-useEventListener(window, 'focus', () => void loadPluginPlaces())
+watch(() => useInstalledModuleSwitch().enabled.value?.join(','), () => void loadModulePlaces())
+useEventListener(window, 'focus', () => void loadModulePlaces())
 
-// Plugin entries, declared in each plugin's manifest (server packages' and development plugins', usePluginContributions).
-const { sidebar: pluginSidebar } = usePluginContributions()
-const { settings: settingsSections } = usePluginParts()
-const pluginTitle = usePluginTitle()
-/** Counts of new items next to core's entries and the plugins' own. */
+// Module entries, declared in each module's manifest (server packages' and development modules', useModuleContributions).
+const { sidebar: moduleSidebar } = useModuleContributions()
+const { settings: settingsSections } = useModuleParts()
+const moduleTitle = useModuleTitle()
+/** Counts of new items next to core's entries and the modules' own. */
 const badges = ref<Record<string, number>>({})
 /** What waits in each source of the Inbox (decision 0012 point 12), by its key: the Inbox row's total and the bell. */
 const inboxSources = useInboxSources(coreInbox)
@@ -120,12 +120,12 @@ const inboxCounts = ref<Record<string, number>>({})
  */
 const nav = computed(() => buildAdminNav({
   core: coreEntries,
-  offModules: usePluginSwitch().offModules.value,
+  offModules: useInstalledModuleSwitch().offModules.value,
   collectionGroups: useCollections().groups,
-  pluginSidebar: pluginSidebar.value,
+  moduleSidebar: moduleSidebar.value,
   catalog: configurable.value,
-  settingsSectionPlugins: settingsSections.value.map(section => section.plugin),
-  pluginPages: pluginPages.value,
+  settingsSectionModules: settingsSections.value.map(section => section.plugin),
+  modulePages: modulePages.value,
   badges: badges.value,
   inboxSources: inboxSources.value,
   inboxCounts: inboxCounts.value,
@@ -134,7 +134,7 @@ const nav = computed(() => buildAdminNav({
   managesTeam: managesTeam.value,
   texts: { t, has: te },
   locale: locale.value,
-  pluginTitle,
+  moduleTitle,
   onSelect: () => {
     open.value = false
   }
@@ -191,7 +191,7 @@ defineShortcuts(Object.fromEntries([
 ]))
 
 /** The entries with a count this team member may see. */
-const counted = () => [...nav.value.core, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
+const counted = () => [...nav.value.core, ...moduleSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
 const countOf = (url: string) => $fetch<{ count: number }>(url, { headers: BACKGROUND_REQUEST }).then(body => body.count, () => 0)
 async function loadBadges() {
   const entries = counted()
@@ -201,13 +201,13 @@ async function loadBadges() {
   inboxCounts.value = Object.fromEntries(sources.map((source, index) => [source.key, waiting[index]!]))
 }
 onMounted(() => void loadBadges())
-// A source that shows only once the plugins are read, or a plugin switched on.
+// A source that shows only once the modules are read, or a module switched on.
 watch(() => nav.value.inbox.map(source => source.key).join(','), () => void loadBadges())
 // Read again when they can have changed (review API 7): on entering or leaving a counted screen (reading there lowers
 // its count; the Inbox and each source's own screen), when the window gets focus, and every minute for what arrives
 // meanwhile; not on every navigation.
 const isCounted = (path: string | undefined) => !!path && (path.startsWith(INBOX_SCREEN)
-  || [...nav.value.core, ...pluginSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
+  || [...nav.value.core, ...moduleSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
   || nav.value.inbox.some(source => path.startsWith(source.to)))
 watch(() => route.path, (to, from) => {
   if (isCounted(to) || isCounted(from)) void loadBadges()
@@ -287,7 +287,7 @@ const viewGroup = computed(() => viewNodes.value.at(-1))
 function rowsOf(items: readonly NavigationMenuItem[], inView: boolean): NavigationMenuItem[] {
   return items.flatMap((item) => {
     const value = groupValue(item)
-    // A group with no value of its own (a plugin's in More) is a heading over its links, not a view.
+    // A group with no value of its own (a module's in More) is a heading over its links, not a view.
     if (!value && item.children?.length) return [{ label: item.label, type: 'label' as const }, ...rowsOf(item.children, inView)]
     return [rowOf(item, value, inView)]
   })
@@ -572,10 +572,10 @@ const railLinks = computed(() => workLinks.value.map((item) => {
       tabindex="-1"
       class="flex min-w-0 flex-1 overflow-hidden bg-default focus:outline-none max-sm:pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))] lg:my-2.5 lg:me-2.5 lg:rounded-[18px] lg:border lg:border-default lg:shadow-[0_1px_3px_rgb(0_0_0/0.06)]"
     >
-      <!-- A plugin's page is the plugin's own markup (decision 0012): its package's stylesheet applies there only. -->
-      <PluginScope :plugin="pagePlugin">
+      <!-- A module's page is the module's own markup (decision 0012): its package's stylesheet applies there only. -->
+      <ModuleScope :plugin="pageModule">
         <slot />
-      </PluginScope>
+      </ModuleScope>
     </main>
     <!-- On a phone: Home, the Inbox, Content, Search and the menu, under the thumb. -->
     <AdminBottomBar @search="searchOpen = true" @menu="open = true" />

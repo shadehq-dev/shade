@@ -26,7 +26,7 @@ describe('the versioned API and its OpenAPI document (decision 0003)', () => {
   })
 
   function app() {
-    // No plugins: the document adds the public and user routes of those that are on (plugin-account-routes.test.ts).
+    // No modules: the document adds the public and user routes of those that are on (module-account-routes.test.ts).
     return testApp(test.db, { plugins: 'none' })
   }
 
@@ -53,7 +53,7 @@ describe('the versioned API and its OpenAPI document (decision 0003)', () => {
     expect(submit.security).toEqual([])
     expect(submit.requestBody?.content['application/json']?.schema).toMatchObject({ type: 'object' })
 
-    // Only v1 is described, not the unversioned aliases nor the plugins' catch-all (their routes are, one by one).
+    // Only v1 is described, not the unversioned aliases nor the modules' catch-all (their routes are, one by one).
     expect(Object.keys(doc.paths).every(path => path.startsWith('/api/v1/'))).toBe(true)
     expect(Object.keys(doc.paths).some(path => path.startsWith('/api/v1/account/{name}'))).toBe(false)
   })

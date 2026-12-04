@@ -1,5 +1,5 @@
 import { manualClock, type ManualClock } from '@shadestack/core/testing'
-import type { LoadedPlugins } from '@shadestack/core/plugins'
+import type { LoadedModules } from '@shadestack/core/installed'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
 import { startRoleWork } from '../../src/bootstrap/worker.ts'
@@ -16,7 +16,7 @@ import { roleRuntime, testRuntime, type TestRole } from '../testing/runtime.ts'
 accessSweep(import.meta.url)
 
 /** A runtime of `role` on the memory ports and a test clock; its database is never reached (port 1). */
-function scheduledRuntime(role: TestRole, clock: ManualClock, schedules: LoadedPlugins['schedules'] = []): Runtime {
+function scheduledRuntime(role: TestRole, clock: ManualClock, schedules: LoadedModules['schedules'] = []): Runtime {
   const runtime = roleRuntime(role, { redis: memoryRedis(clock), clock })
   return Object.assign(runtime, { plugins: async () => ({ plugins: [], routes: new Map(), schedules }) })
 }
@@ -28,8 +28,8 @@ describe('the approval flow\'s setting (decision 0011 point 6)', () => {
   }
 
   it('ignores approvals and mounts no approval routes while SHADE_PLUGIN_APPROVAL is off', async () => {
-    // Off by default, and when set off: none of /api/plugins/approvals exists (no plugin may be named `approvals`, so
-    // the plugins' dispatcher finds nothing there either). Approved packages are left out at start then
+    // Off by default, and when set off: none of /api/plugins/approvals exists (no module may be named `approvals`, so
+    // the modules' dispatcher finds nothing there either). Approved packages are left out at start then
     // (`approvals.test.ts`: "ignores approvals while SHADE_PLUGIN_APPROVAL is off: …").
     expect(approvalRoutes({})).toEqual([])
     expect(approvalRoutes({ SHADE_PLUGIN_APPROVAL: 'false' })).toEqual([])

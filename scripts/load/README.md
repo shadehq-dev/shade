@@ -1,13 +1,13 @@
 # Load scripts
 
 Small load tests for k6, run from k6's official Docker image (no install). They measure requests per second and the
-p50, p95 and p99 durations of three hot paths against a running API: the content API, a site page through a plugin's
+p50, p95 and p99 durations of three hot paths against a running API: the content API, a site page through a module's
 read model, and the team's sign-in. They change nothing but sessions, and they never run in CI.
 
 | Script | What it asks | Needs |
 | --- | --- | --- |
 | `content.js` | A page of a collection's published entries, one entry by its slug, and `/site` (`/api/v1/content`) | `TOKEN` (a read or build token), `COLLECTION` (a collection with a public API), `SLUGS` (published entries' slugs, comma-separated) |
-| `site-page.js` | One page by its slug from a read model, such as the website plugin's `/api/v1/content/website/pages/by-slug`; with `SITE_URL`, the built page too | `TOKEN`, `READ_MODEL` (the path), `PAGES` (slugs, comma-separated; an empty one is the home page) |
+| `site-page.js` | One page by its slug from a read model, such as the website module's `/api/v1/content/website/pages/by-slug`; with `SITE_URL`, the built page too | `TOKEN`, `READ_MODEL` (the path), `PAGES` (slugs, comma-separated; an empty one is the home page) |
 | `sign-in.js` | `POST /api/auth/login` | `PASSWORD`, `ACCOUNTS` (accounts `perf-0@shade.test` and on, all with that password; `EMAIL_PREFIX` and `EMAIL_DOMAIN` change the names), `PROXY_SECRET` and `ORIGIN` (below) |
 
 Every script takes `BASE_URL` (the API, `http://host.docker.internal:4341` by default: from inside Docker the host is
@@ -16,7 +16,7 @@ Every script takes `BASE_URL` (the API, `http://host.docker.internal:4341` by de
 ## Running one
 
 From `shade/`, with the API running (a test instance is best: `e2e/site-server.ts` starts one with content, the
-plugins of `SHADE_E2E_PLUGINS` and a read token in `e2e/.data/site-token`):
+modules of `SHADE_E2E_PLUGINS` and a read token in `e2e/.data/site-token`):
 
 ```sh
 docker run --rm -i -v "$PWD/scripts/load:/scripts" \
@@ -76,7 +76,7 @@ plans/performance-review-2026-11-14.md).
 
 `pnpm perf` measures an instance of a bigger client's size, and the same at a tenth of it, so a later change can be
 checked against a table. It runs in the SHADE workspace only (it installs the website, payments, commerce and
-appointments plugins next to `shade/`), on the test containers, from a Linux container as `linux.mjs` does:
+appointments modules next to `shade/`), on the test containers, from a Linux container as `linux.mjs` does:
 
 ```sh
 SHADE_TEST_SLOT=8 pnpm perf --out <file>      # --scales 1,0.1 (default), --no-load, --keep; RUNS=3 for fewer runs
@@ -85,7 +85,7 @@ SHADE_TEST_SLOT=8 pnpm perf --out <file>      # --scales 1,0.1 (default), --no-l
 | File | What it does |
 | --- | --- |
 | `perf.mjs` | The entry: builds the API when needed, starts the container, runs the two scripts below for each scale, counts each call's statements from the test Postgres's log and prints the tables (Markdown with `--out`). |
-| `seed.ts` | Makes the instance on a throwaway database of the test Postgres: the plugins packaged and installed as the browser tests' site run does, then content in bulk by SQL (10,000 posts with two languages and an image, 1,000 products, 500 images, about 20,000 addresses, 50 accounts with consent and orders, five lists of 2,000 contacts, 100,000 events, 20,000 audit rows, 20,000 webhook and 20,000 channel deliveries, the search index) at `scale` 1 or 0.1. Also usable alone from the container. |
+| `seed.ts` | Makes the instance on a throwaway database of the test Postgres: the modules packaged and installed as the browser tests' site run does, then content in bulk by SQL (10,000 posts with two languages and an image, 1,000 products, 500 images, about 20,000 addresses, 50 accounts with consent and orders, five lists of 2,000 contacts, 100,000 events, 20,000 audit rows, 20,000 webhook and 20,000 channel deliveries, the search index) at `scale` 1 or 0.1. Also usable alone from the container. |
 | `perf-run.ts` | The timed calls of one instance: the hot paths of the 14 November review (full size) and the items of the 1 December evaluation, each a warm-up and five runs between two marker statements (`RUNS` changes the five). The heavy ones are made three times after the warm-up: `/pages`, the full address read, sign-in, the cart and the retention preview. The ones that change what the next sees are made three times without a warm-up: the privacy erase, the publish, the follows; and one purge is a single run. |
 | `perf-load.ts` | Start-up and memory per container role, and k6's content API, site page and sign-in runs on the full instance. |
 

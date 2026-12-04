@@ -11,7 +11,7 @@ export const TeamRole = z.enum(['admin', 'editor', 'ai'])
 export type TeamRole = z.infer<typeof TeamRole>
 
 /**
- * Who an actor is: a team member's role; `plugin` for a plugin doing its own work, which no editor started (decision
+ * Who an actor is: a team member's role; `plugin` for a module doing its own work, which no editor started (decision
  * 0011): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
  * core's own work that no person started (decision 0010 point 16): its schedules, the queue's deliveries, reading the site's
  * addresses, holding exactly the modules' `system` grants; or `program` for one of the client's programs calling the API
@@ -21,19 +21,19 @@ export type TeamRole = z.infer<typeof TeamRole>
 export const Role = z.enum([...TeamRole.options, 'plugin', 'system', 'program'])
 export type Role = z.infer<typeof Role>
 
-/** The roles whose defaults a collection or a plugin may extend: neither admins (who have everything) nor plugins. */
+/** The roles whose defaults a collection or a module may extend: neither admins (who have everything) nor modules. */
 export type GrantableRole = Exclude<TeamRole, 'admin'>
 
 /**
  * Id of the synthetic actors for work no team member did: CLI scripts before any team member exists, core's own work
- * (`systemActor`), plugins acting as themselves. Not a real row, so the audit log stores it as a null actorId with the
+ * (`systemActor`), modules acting as themselves. Not a real row, so the audit log stores it as a null actorId with the
  * actor's name.
  */
 export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'
 
 /**
  * The team member behind a change, for the `createdBy` and `updatedBy` columns: the actor's id, or null for the
- * system and for a plugin acting as itself (both `SYSTEM_ACTOR_ID`, never a row).
+ * system and for a module acting as itself (both `SYSTEM_ACTOR_ID`, never a row).
  */
 export function teamMemberIdOf(ctx: { actor?: { id: string } | null }): string | null {
   return ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null
@@ -47,8 +47,8 @@ export type Via = z.infer<typeof Via>
 export const RoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
 
 /**
- * The key a team member's custom role is given under: an admin's role (`RoleKey`), or a plugin's role as
- * `<plugin>.<role>` (`commerce.shop-manager`), which only the plugin declares.
+ * The key a team member's custom role is given under: an admin's role (`RoleKey`), or a module's role as
+ * `<module>.<role>` (`commerce.shop-manager`), which only the module declares.
  */
 export const CustomRoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?$/, 'Use lowercase letters, digits and dashes').min(2).max(81)
 
@@ -89,9 +89,9 @@ export const Actor = z.object({
    * member's lost right is the token's at once (`decide`).
    */
   token: z.object({ kind: ApiTokenKind, actions: z.array(z.string()) }).optional(),
-  /** Set for a plugin's read models (`pluginReader`, decision 0012): the plugin's own actor, reading only. */
+  /** Set for a module's read models (`moduleReader`, decision 0012): the module's own actor, reading only. */
   readOnly: z.literal(true).optional(),
-  /** Set for a plugin actor (`role: 'plugin'`, decision 0011): the plugin whose declared `uses` it holds. */
+  /** Set for a module actor (`role: 'plugin'`, decision 0011): the module whose declared `uses` it holds. */
   plugin: z.string().optional(),
   /** Set for a program's actor (`role: 'program'`, decision 0006 point 2): the program whose token it is. */
   program: z.string().optional(),
@@ -101,21 +101,21 @@ export const Actor = z.object({
 export type Actor = z.infer<typeof Actor>
 
 /**
- * The actor a plugin acts as when no editor started its work (decision 0011): its schedules, its public and user routes.
- * It holds exactly the actions the plugin's manifest lists in `uses`, nothing by default. Its name, `plugin:<name>`,
+ * The actor a module acts as when no editor started its work (decision 0011): its schedules, its public and user routes.
+ * It holds exactly the actions the module's manifest lists in `uses`, nothing by default. Its name, `plugin:<name>`,
  * is what the audit log records.
  */
-export function pluginActor(plugin: string): Actor {
+export function moduleActor(plugin: string): Actor {
   return { id: SYSTEM_ACTOR_ID, role: 'plugin', name: `plugin:${plugin}`, plugin }
 }
 
 /**
- * The actor a plugin's read models act as (decision 0012): the plugin's own actor, reading only. Behind a read or
- * build token, a read model may read what the plugin's `uses` lists and nothing more: never another plugin's
+ * The actor a module's read models act as (decision 0012): the module's own actor, reading only. Behind a read or
+ * build token, a read model may read what the module's `uses` lists and nothing more: never another module's
  * collections (unless shared), and never a write.
  */
-export function pluginReader(plugin: string): Actor {
-  return { ...pluginActor(plugin), readOnly: true }
+export function moduleReader(plugin: string): Actor {
+  return { ...moduleActor(plugin), readOnly: true }
 }
 
 /**

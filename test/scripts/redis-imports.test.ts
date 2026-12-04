@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 /*
  * Redis is reached only through the ports on the service context (decision 0007 point 3): `pnpm lint` refuses an
- * import of its client, `ioredis`, anywhere but the API's driver (`apps/api/src/redis/`), plugins and core included.
+ * import of its client, `ioredis`, anywhere but the API's driver (`apps/api/src/redis/`), modules and core included.
  */
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -25,7 +25,7 @@ async function refusals(path: string, code: string): Promise<string[]> {
 const IMPORT = 'import { Redis } from \'ioredis\'\n\nexport const client = new Redis()\n'
 
 describe('the Redis client\'s place (decision 0007)', () => {
-  // ESLint loads the config, Nuxt's and every plugin in it, on its first lint: about two seconds, and on a busy
+  // ESLint loads the config, Nuxt's and every module in it, on its first lint: about two seconds, and on a busy
   // machine more than a test's five, so it is loaded once here with its own time and each test only lints.
   beforeAll(async () => {
     await eslint.lintText('', { filePath: `${root}shade/index.ts` })
@@ -34,8 +34,8 @@ describe('the Redis client\'s place (decision 0007)', () => {
   it.each([
     'shade/kernel/coordination/redis.ts',
     'shade/features/kv/server/kv.ts',
-    'shade/plugin-sdk/server.ts',
-    'shade/test/testing/fixtures/plugins/package-probe/server/redis.ts',
+    'shade/module-sdk/server.ts',
+    'shade/test/testing/fixtures/modules/package-probe/server/redis.ts',
     'apps/api/src/bootstrap/runtime.ts',
     'apps/api/src/sandbox/redis.ts',
     'packages/svg/src/redis.ts',

@@ -1,14 +1,14 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as z from 'zod'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { systemActor, pluginActor } from '../../../../kernel/actor.ts'
-import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { systemActor, moduleActor } from '../../../../kernel/actor.ts'
+import { asModule, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { validateModule } from '../../../../kernel/modules/loader.ts'
 import { defineEvent, emit, emitEvent, emitEvents, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
 import { setLimits } from '../../../../features/limits/server/index.ts'
 // The queued-jobs count: the queue part registers it about the kernel's outbox, as core's entry loads it.
@@ -30,7 +30,7 @@ defineEvent({
 defineEvent({ name: 'probe.thing.trimmed', source: 'probe', description: 'A thing with a schema that strips unknown keys', data: z.object({ size: z.number() }) })
 defineEvent({ name: 'probe.thing.kept', source: 'probe', description: 'A thing was kept' })
 
-const shop = definePlugin({
+const shop = defineModule({
   name: 'shop',
   version: '1.0.0',
   description: 'Sends order events',
@@ -45,10 +45,10 @@ describe('emitting an event (decision 0014)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadPlugins([shop], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadModules([shop], { db: test.db, migrate: false, modulesDir: '.' })
   })
   afterAll(async () => {
-    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
     await test.drop()
   })
   beforeEach(async () => {
@@ -118,7 +118,7 @@ describe('emitting an event (decision 0014)', () => {
   it('names who caused it as 0010\'s principals', () => {
     expect(principalOf(null)).toBeNull()
     expect(principalOf(systemActor('retention'))).toEqual({ kind: 'system', id: 'system: retention' })
-    expect(principalOf(pluginActor('shop'))).toEqual({ kind: 'plugin', id: 'shop' })
+    expect(principalOf(moduleActor('shop'))).toEqual({ kind: 'plugin', id: 'shop' })
     const member = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Voorbeeld' } as const
     expect(principalOf(member)).toEqual({ kind: 'member', id: member.id })
     expect(principalOf({ ...member, token: { kind: 'read', actions: [] } })).toEqual({ kind: 'token', id: member.id })
@@ -223,10 +223,10 @@ describe('emitting an event (decision 0014)', () => {
         // One job waits already, and one is the most.
         await test.owner.insert(tables.queueOutbox).values({ queue: 'probe.waiting', payload: {} })
         setLimits({ 'queued-jobs': 1 })
-        await expect(inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))).rejects.toMatchObject({ code: 'CONFLICT', key: 'limits.errors.queued-jobs' })
+        await expect(inTransaction(asModule(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))).rejects.toMatchObject({ code: 'CONFLICT', key: 'limits.errors.queued-jobs' })
         expect(await stored()).toEqual([])
         // An event with no durable subscriber queues nothing, and goes.
-        await inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.refunded', { type: 'order', id: 'A-1' }, {}))
+        await inTransaction(asModule(ctx(), 'shop'), tx => emit(tx, 'order.refunded', { type: 'order', id: 'A-1' }, {}))
       } finally {
         setLimits()
         unsubscribe('shop.order.paid', 'probe.bookkeeping')
@@ -235,19 +235,19 @@ describe('emitting an event (decision 0014)', () => {
     })
 
     it('emits its own declared events under its name', async () => {
-      const paid = await inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))
+      const paid = await inTransaction(asModule(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))
       expect(paid).toMatchObject({ name: 'shop.order.paid', source: 'shop', causedBy: { kind: 'plugin', id: 'shop' } })
       expect((await eventInView(ctx(), paid, 'external'))!.data).toEqual({ order: 'A-1' })
       expect(eventDeclaration('shop.order.paid')).toMatchObject({ personal: true })
-      const refunded = await inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.refunded', { type: 'order', id: 'A-1' }, { order: 'A-1', email: 'klant@example.org' }))
+      const refunded = await inTransaction(asModule(ctx(), 'shop'), tx => emit(tx, 'order.refunded', { type: 'order', id: 'A-1' }, { order: 'A-1', email: 'klant@example.org' }))
       expect(eventDeclaration('shop.order.refunded')).toMatchObject({ source: 'shop', description: 'An order was refunded' })
       expect((await eventInView(ctx(), refunded, 'external'))!.data).toEqual({ order: 'A-1', email: 'klant@example.org' })
     })
 
     it('is FORBIDDEN outside a plugin\'s context, and refused for an event it doesn\'t declare or another\'s', async () => {
       await expect(inTransaction(ctx(), tx => emit(tx, 'order.paid', thing, { order: 'A-1' }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      await expect(inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.lost', thing, {}))).rejects.toThrow('does not declare the event order.lost')
-      await expect(inTransaction(asPlugin(ctx(), 'stock'), tx => emit(tx, 'order.paid', thing, {}))).rejects.toThrow('does not declare')
+      await expect(inTransaction(asModule(ctx(), 'shop'), tx => emit(tx, 'order.lost', thing, {}))).rejects.toThrow('does not declare the event order.lost')
+      await expect(inTransaction(asModule(ctx(), 'stock'), tx => emit(tx, 'order.paid', thing, {}))).rejects.toThrow('does not declare')
     })
 
     it('refuses odd declarations, and events listed in the webhooks capability', () => {
@@ -261,12 +261,12 @@ describe('emitting an event (decision 0014)', () => {
         [{ 'order.paid': { description: 'Paid', views: ['full'] } }, {}, 'keys SHADE does not know: views'],
         [{ 'order.paid': { description: 'Paid' } }, { webhooks: { events: { 'order.paid': 'Paid' } } }, 'Unrecognized key']
       ] as const) {
-        expect(() => validatePlugin(plugin(emits, capabilities)), problem).toThrow(problem)
+        expect(() => validateModule(plugin(emits, capabilities)), problem).toThrow(problem)
       }
     })
 
     it('is refused for an untrusted plugin', () => {
-      expect(() => validatePlugin({ name: 'odd', version: '1.0.0', description: 'Odd sender', emits: { 'order.paid': { description: 'Paid' } } } as never, 'untrusted')).toThrow('may not have emits')
+      expect(() => validateModule({ name: 'odd', version: '1.0.0', description: 'Odd sender', emits: { 'order.paid': { description: 'Paid' } } } as never, 'untrusted')).toThrow('may not have emits')
     })
   })
 })

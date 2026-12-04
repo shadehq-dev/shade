@@ -3,7 +3,7 @@ import type { SearchPart } from './search.sql.ts'
 
 /*
  * The text of an entry by field (decision 0008 point 12.3): which fields count, with what weight, as plain text. Pure: the
- * database and the plugins' `searchText` are the callers'.
+ * database and the modules' `searchText` are the callers'.
  */
 
 /** The most text one field and one document put in the index (a tsvector holds a megabyte). */
@@ -50,7 +50,7 @@ export function richTextToPlain(node: unknown): string {
   return plain(out.join(''))
 }
 
-/** What a json field's plugin makes of its value, or null when nothing does. */
+/** What a json field's module makes of its value, or null when nothing does. */
 export type JsonText = (field: JsonField, value: unknown) => Promise<string | null>
 
 interface PartsOptions {

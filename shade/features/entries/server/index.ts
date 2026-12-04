@@ -19,7 +19,7 @@ export { entryIdsPage, readSearchSource, type SearchVersion } from './searching.
 export { registerEntrySearch, type EntrySearchRequest } from './search-registry.ts'
 // What an instance's export reads of each collection (decision 0007 point 11).
 export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './export-rows.ts'
-// The versions something waits to publish (E4 point 2): core's parts register theirs, plugins through `keptVersions`.
+// The versions something waits to publish (E4 point 2): core's parts register theirs, modules through `keptVersions`.
 export { versionsAwaitingPublish, type KeptVersions } from './waiting.ts'
 // Publishing several entries at once, all or nothing (E4 point 1), and what a caller's own transaction needs for it.
 export { publishMany, type PublishManyItem, type PublishManyOptions } from './publish-many.ts'
@@ -29,9 +29,9 @@ export { assertMayChangeEntry } from './entry-groups.ts'
 export { limitedTrashedEntries, purgeEntry, purgeExpiredEntries, trashedEntries } from './trash.ts'
 // Who else has an entry open (`features/presence`): whether the reader may have it open, and who saved it last.
 export { entryLastSave } from './last-save.ts'
-// For a plugin's own reads of its collections' tables: what is in the trash is left out, or named.
+// For a module's own reads of its collections' tables: what is in the trash is left out, or named.
 export { notInTrash, trashedEntryIds } from './entry-rows.ts'
 // Loading a content export's entries (decision 0007 point 11.12).
 export { importEntryContent, importEntryShell } from './import-rows.ts'
-// What a plugin that imports entries from a file needs beyond saving them (decision 0008 point 15; the import plugin).
+// What a module that imports entries from a file needs beyond saving them (decision 0008 point 15; the import module).
 export { entryTitle, fieldFromText, fieldToText, findEntriesBySlug, getEntryText, roomForEntries } from './import-support.ts'

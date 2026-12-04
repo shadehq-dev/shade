@@ -5,8 +5,8 @@ export const accountsPermissions = defineModulePermissions('accounts', {
   namespaces: ['accounts'],
   actions: {
     /**
-     * Give and take accounts' roles, which plugins declare (decision 0009), on the user's screen. Admins only, never
-     * part of a custom role, never a plugin's: a role may let its members give roles themselves.
+     * Give and take accounts' roles, which modules declare (decision 0009), on the user's screen. Admins only, never
+     * part of a custom role, never a module's: a role may let its members give roles themselves.
      */
     'accounts.roles': ['admin', 'in-person'],
     /**

@@ -9,7 +9,7 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
 
 /*
  * Circuit breakers for outside services (decision 0018 point 13): wrapped around a call out, not its caller, at these points
- * only: `guardedFetch` (plugins' calls, webhooks, build hooks), the email drivers, the S3 client
+ * only: `guardedFetch` (modules' calls, webhooks, build hooks), the email drivers, the S3 client
  * and the error reporter. Not the OTLP exporters, process connections, Postgres or Redis (point 2).
  *
  * - One breaker per `<owner>:<host>[:port]` (point 3): the owner is the core feature that calls (`email`,
@@ -22,12 +22,12 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
  * - While a breaker is open, the call is not made: `OutboundFailure` with reason `open` and `retryAt` (point 7).
  */
 
-/** A plugin's most breakers at once (point 3). */
+/** A module's most breakers at once (point 3). */
 export const PLUGIN_BREAKER_KEYS = 50
 
 /*
  * The metrics (point 12, decision 0018 point 11.4), per container: the owner from the code only (core's features and the
- * installed plugins' names, at most 64), the host capped at 50 values, past that `other`.
+ * installed modules' names, at most 64), the host capped at 50 values, past that `other`.
  */
 const LABELS = { owner: { max: 64 }, host: { max: 50 } } as const
 const stateGauge = metrics.gauge({ name: 'shade_breaker_state', help: 'Each outside service\'s breaker as this container last saw it: 0 closed, 1 half-open, 2 open (decision 0018 point 13).', labels: LABELS })
@@ -78,7 +78,7 @@ function breakerHostOf(target: string | URL): string {
 /** A breaker's key. */
 export const breakerKey = (owner: string, target: string | URL) => `${owner}:${breakerHostOf(target)}`
 
-/** A key's owner and host: `plugin:shop:api.example.com` is the plugin's, `email:smtp.example.org:587` core's. */
+/** A key's owner and host: `plugin:shop:api.example.com` is the module's, `email:smtp.example.org:587` core's. */
 export function breakerPartsOf(key: string): { owner: string, host: string } {
   const owner = key.startsWith('plugin:') ? key.slice(0, key.indexOf(':', 'plugin:'.length)) : key.slice(0, key.indexOf(':'))
   return { owner, host: key.slice(owner.length + 1) }
@@ -116,7 +116,7 @@ export function openFailure(target: string | URL, retryAt: number): OutboundFail
   return new OutboundFailure('open', host, `SHADE stopped calling ${host} after repeated failures; it tries again at ${clockTime(retryAt)}`, retryAt)
 }
 
-/** The open breaker's failure in `error` or its causes (a plugin may wrap it), or null. */
+/** The open breaker's failure in `error` or its causes (a module may wrap it), or null. */
 export function openBreakerIn(error: unknown): OutboundFailure | null {
   for (let found = error, depth = 0; found && depth < 5; found = (found as { cause?: unknown }).cause, depth++) {
     if (found instanceof OutboundFailure && found.reason === 'open' && found.retryAt !== null) return found

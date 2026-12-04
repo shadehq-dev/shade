@@ -1,0 +1,74 @@
+import { asc, eq } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import { buildEntrySchema } from '../../entries/shared/index.ts'
+import { adminPageKey, SaveUntrustedModulePageInput, type SandboxAdminPage, type UntrustedModulePage, type UntrustedModulePageLink } from '../shared/untrusted.ts'
+import { readAdminKvValue, writeAdminKvValue } from '../../kv/server/index.ts'
+import { untrustedModules } from './untrusted.sql.ts'
+import { withDb, inTransaction } from '../../../kernel/context.ts'
+import { db } from './data.ts'
+
+/*
+ * Admin pages of untrusted modules (decision 0011): forms described with fields in the sandbox package, rendered
+ * by SHADE in the admin, for admins. What is saved goes to the module's own kv under `admin:<slug>`, where its
+ * code reads it with `shade.kv.get('admin:<slug>')`. No module code runs in the admin.
+ */
+
+const linkOf = (plugin: string, page: SandboxAdminPage): UntrustedModulePageLink => ({
+  plugin,
+  slug: page.slug,
+  title: page.title,
+  icon: page.icon ?? 'i-lucide-puzzle'
+})
+
+const schemaOf = (page: SandboxAdminPage) =>
+  buildEntrySchema({ fields: page.fields }, 'publish')
+
+async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<SandboxAdminPage> {
+  const [row] = await db(ctx).select({ manifest: untrustedModules.manifest }).from(untrustedModules).where(eq(untrustedModules.name, plugin))
+  const page = row?.manifest.adminPages?.find(candidate => candidate.slug === slug)
+  if (!page) throw notFound({ key: 'packages.errors.pageNotFound' }, 'Page not found')
+  return page
+}
+
+/** The admin pages of untrusted modules that are on, for the sidebar. Permission: `plugins.manage`. */
+export async function listUntrustedModulePages(ctx: ServiceContext): Promise<UntrustedModulePageLink[]> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const rows = await db(ctx).select({ name: untrustedModules.name, manifest: untrustedModules.manifest }).from(untrustedModules).orderBy(asc(untrustedModules.name))
+  return rows.filter(row => isInstalledModuleOn(row.name)).flatMap(row => (row.manifest.adminPages ?? []).map(page => linkOf(row.name, page)))
+}
+
+/** One admin page with its fields and what was saved. Permission: `plugins.manage`. NOT_FOUND. */
+export async function getUntrustedModulePage(ctx: ServiceContext, plugin: string, slug: string): Promise<UntrustedModulePage> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const page = await pageOf(ctx, plugin, slug)
+  const stored = await readAdminKvValue(ctx, plugin, adminPageKey(slug))
+  return { ...linkOf(plugin, page), description: page.description ?? null, fields: page.fields, values: (stored?.value as Record<string, unknown> | undefined) ?? {}, updatedAt: stored?.updatedAt.toISOString() ?? null }
+}
+
+/**
+ * Saves an admin page: its values, checked against its fields, into the module's kv.
+ * - Permission: `plugins.manage`. NOT_FOUND; VALIDATION with an issue per field; CONFLICT
+ *   (`common.errors.changedMeanwhile`) when `baseUpdatedAt` is sent and the values were written since.
+ * - Audit `plugins.page`.
+ */
+export async function saveUntrustedModulePage(ctx: ServiceContext, plugin: string, slug: string, input: z.input<typeof SaveUntrustedModulePageInput>): Promise<UntrustedModulePage> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { values, baseUpdatedAt } = parseInput(SaveUntrustedModulePageInput, input)
+  const page = await pageOf(ctx, plugin, slug)
+  const known = Object.fromEntries(page.fields.map(field => [field.name, values[field.name]]))
+  const parsed = schemaOf(page).safeParse(known)
+  if (!parsed.success) throw fromZodError(parsed.error, 'Check the fields', { key: 'packages.errors.checkFields' })
+  const value = parsed.data as Record<string, unknown>
+  await inTransaction(ctx, async (inTx) => {
+    const tx = db(inTx)
+    // An admin's save, not the module's: kept as a plain value of its own, whatever the key held, never expiring.
+    await writeAdminKvValue(withDb(ctx, tx), plugin, adminPageKey(slug), value, baseUpdatedAt)
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.page', targetType: 'plugin', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })
+  })
+  return getUntrustedModulePage(ctx, plugin, slug)
+}

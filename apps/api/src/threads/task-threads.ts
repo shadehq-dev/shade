@@ -1,18 +1,18 @@
 import { Worker } from 'node:worker_threads'
 import { metrics, type ThreadTaskResult, type ThreadTasks } from '@shadestack/core/services'
-import { installedPlugins } from '@shadestack/core/plugins'
+import { installedModules } from '@shadestack/core/installed'
 import { processResourceLimits } from './thread-factory.ts'
 import type { TaskThreadAnswer, TaskThreadData } from './task-thread.ts'
 
 /*
- * Trusted plugins' thread tasks (decision 0013 point 21): one `node:worker_threads` Worker per run, from the API's
+ * Trusted modules' thread tasks (decision 0013 point 21): one `node:worker_threads` Worker per run, from the API's
  * thread entry (`task-thread.mjs`, or its source in development), with the run's heap limit and no environment, stopped
  * (`terminate`, which stops even a busy loop) once it answers or past its time budget. `resourceLimits` caps the V8
  * heap only, as for processes (thread-factory.ts).
  */
 
-const pluginNames = () => installedPlugins().map(plugin => plugin.name)
-const taskLabels = { plugin: pluginNames, task: { max: 100 } }
+const installedModuleNames = () => installedModules().map(plugin => plugin.name)
+const taskLabels = { plugin: installedModuleNames, task: { max: 100 } }
 const tasksTotal = metrics.counter({
   name: 'shade_thread_tasks_total',
   help: 'Thread tasks of plugins by plugin, task and how they ended: done, failed or timeout.',
@@ -31,7 +31,7 @@ export const THREAD_TASKS_AT_ONCE = 2
 export interface ThreadTasksOptions {
   /** The thread entry: `task-thread.mjs` beside the built server, or its source in development (Node strips the types). */
   threadUrl: URL
-  /** Where the trusted plugins' entries are, read at each run: the API learns them once its plugins have loaded. */
+  /** Where the trusted modules' entries are, read at each run: the API learns them once its modules have loaded. */
   workerData: () => Omit<TaskThreadData, 'plugin' | 'task' | 'input'>
   /** The threads' Node flags; by default the process's own, so a development server runs the source too. */
   execArgv?: string[]

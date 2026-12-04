@@ -1,65 +1,65 @@
 import { getTableName, isTable, type Table } from 'drizzle-orm'
-import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names.ts'
-import { sharedUseProblems } from '../../../kernel/plugins/requires.ts'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
-import { isList, isPlainObject } from '../../../kernel/plugins/account-roles.ts'
+import { namespaceProblem, repeatProblems } from '../../../kernel/modules/names.ts'
+import { sharedUseProblems } from '../../../kernel/modules/requires.ts'
+import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
+import { isList, isPlainObject } from '../../../kernel/modules/account-roles.ts'
 import type { CollectionConfig, FieldDescriptor } from '../shared/index.ts'
 import { contentModelProblems, registerContentModel } from './content-model.ts'
 import { registerCollectionTables, unregisterCollectionTables } from './model.ts'
 import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks.ts'
 import { hasFieldCheck, registerFieldCheck, unregisterFieldChecks, type FieldChecks } from './field-checks.ts'
 import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks.ts'
-import { registerPluginKeptVersions, unregisterPluginKeptVersions, type KeptVersionsPart } from './waiting.ts'
+import { registerModuleKeptVersions, unregisterModuleKeptVersions, type KeptVersionsPart } from './waiting.ts'
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
-     * Content types the plugin adds (e.g. products for commerce). Slugs must start with `<name>-`. They get
+     * Content types the module adds (e.g. products for commerce). Slugs must start with `<name>-`. They get
      * generated tables, versions, permissions and admin screens like any collection; transactional records
      * (orders, submissions) belong in `db.tables` instead. Their tables are `db.collectionTables`.
      */
     collections?: CollectionConfig[]
     /**
-     * Checks before an entry of one of the plugin's collections is published, by collection slug: rules across
+     * Checks before an entry of one of the module's collections is published, by collection slug: rules across
      * entries (the shop: a SKU belongs to one product). Issues refuse the publish with VALIDATION.
      */
     publishChecks?: Record<string, PublishCheck>
     /**
      * Slow work a publish check of the same collection needs, by collection slug (decision 0012: the website's
      * accessibility check in a worker thread), run before the publish's transaction on the version being published, so
-     * it holds no connection or row lock while it runs. What it gives reaches the plugin's publish checks as
+     * it holds no connection or row lock while it runs. What it gives reaches the module's publish checks as
      * `entry.prechecked`; they decide in the transaction, and core refuses with CONFLICT when the entry was saved
      * meanwhile and the publish named no version.
      */
     publishPrechecks?: Record<string, PublishPrecheck>
     /**
-     * Checks before an entry of one of the plugin's collections is saved (created, saved, restored), by collection slug,
+     * Checks before an entry of one of the module's collections is saved (created, saved, restored), by collection slug,
      * in the save's transaction (decision 0012): rules the fields can't say (the website's reserved addresses, one item
      * template per collection), and tidying what belongs to the entry (its local styles of nodes that are gone). Issues
      * refuse the save with VALIDATION.
      */
     saveChecks?: Record<string, SaveCheck>
     /**
-     * The checks of json fields (decision 0008), by name: a json field names one as `<plugin>:<name>` (`check`), in any
+     * The checks of json fields (decision 0008), by name: a json field names one as `<module>:<name>` (`check`), in any
      * collection. Each `{ check(value, context, stored), empty() }` decides the field's value at every save and publish
-     * and gives back the value to store; its issues refuse it. A field whose check is gone, or whose plugin is off,
+     * and gives back the value to store; its issues refuse it. A field whose check is gone, or whose module is off,
      * can't be saved. An optional `changes(before, after, { locale })` describes what changed between two values, for
      * the version history and AI changes.
      */
     fieldChecks?: FieldChecks
     /**
-     * The versions the plugin waits to publish (E4 point 2; experimental): `versions(db, collection, entryId?)` gives a
-     * select of one column, the version ids as lowercase text, and `tables` names the plugin's own tables it reads (row-
+     * The versions the module waits to publish (E4 point 2; experimental): `versions(db, collection, entryId?)` gives a
+     * select of one column, the version ids as lowercase text, and `tables` names the module's own tables it reads (row-
      * level security opens these to content for select, since the purge runs the query inside its DELETE). The versions' retention leaves them, however old, and
      * `versionsAwaitingPublish` names them. Keep a version only while it is the latest: read it with
-     * `lockLatestVersion` in the transaction that keeps it (decision 0008 point 18). Trusted plugins only.
+     * `lockLatestVersion` in the transaction that keeps it (decision 0008 point 18). Trusted modules only.
      */
     keptVersions?: KeptVersionsPart
   }
 }
 
-/** The collections whose tables and checks were registered through plugins, so a new load can forget them. */
+/** The collections whose tables and checks were registered through modules, so a new load can forget them. */
 let tables: string[] = []
 let checked: string[] = []
 let saveChecked: string[] = []
@@ -73,11 +73,11 @@ registerManifestPart({
     for (const collection of plugin.collections ?? []) {
       const problem = namespaceProblem(plugin.name, 'collection', collection.slug, 'dash')
       if (problem) problems.push(problem)
-      if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-plugin collections and its db:generate, and declare db.collectionTables`)
+      if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-module collections and its db:generate, and declare db.collectionTables`)
     }
     problems.push(...repeatProblems('collection', (plugin.collections ?? []).map(collection => collection.slug)))
-    // An item template (decision 0012) and the visual editor build the entry from a value the plugin itself decides: a
-    // top-level json field whose check is one of the plugin's own.
+    // An item template (decision 0012) and the visual editor build the entry from a value the module itself decides: a
+    // top-level json field whose check is one of the module's own.
     for (const collection of plugin.collections ?? []) {
       if (!collection.templates && collection.admin?.editor !== 'visual') continue
       const owned = (isList(collection.fields) ? collection.fields : []).some(field => field.kind === 'json' && field.check.startsWith(`${plugin.name}:`) && Object.hasOwn(plugin.fieldChecks ?? {}, field.check.slice(plugin.name.length + 1)))
@@ -85,21 +85,21 @@ registerManifestPart({
       if (collection.templates) problems.push(`collection "${collection.slug}": templates need a json field checked by one of the plugin's own fieldChecks`)
       if (collection.admin?.editor === 'visual') problems.push(`collection "${collection.slug}": the visual editor needs a json field checked by one of the plugin's own fieldChecks`)
     }
-    // What it shares with the plugins that require it (decision 0012): its own collections only.
+    // What it shares with the modules that require it (decision 0012): its own collections only.
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     const shared = plugin.shares?.collections
     for (const slug of Array.isArray(shared) ? shared : []) {
       if (typeof slug === 'string' && !own.has(slug)) problems.push(`shares.collections: "${slug}" is not one of the plugin's own collections`)
     }
-    // Tables only for the plugin's own collections: registering another's would throw halfway through a load.
+    // Tables only for the module's own collections: registering another's would throw halfway through a load.
     for (const slug of Object.keys(plugin.db?.collectionTables ?? {})) {
       const problem = namespaceProblem(plugin.name, 'collection table', slug, 'dash')
       if (problem) problems.push(problem)
     }
   },
-  // The content model as a whole: built-in and plugins' collections that refer to each other. And a
-  // plugin's own actor (decision 0011) may be granted core's collections, its own and those shared by a plugin it
-  // requires (decision 0012), never any other plugin's.
+  // The content model as a whole: built-in and modules' collections that refer to each other. And a
+  // module's own actor (decision 0011) may be granted core's collections, its own and those shared by a module it
+  // requires (decision 0012), never any other module's.
   validateAll: (plugins, problems) => {
     problems.push(...contentModelProblems(plugins))
     problems.push(...sharedUseProblems(plugins).map(entry => entry.problem))
@@ -113,7 +113,7 @@ registerManifestPart({
     registerCollectionTables(plugin.db.collectionTables)
     tables.push(...Object.keys(plugin.db.collectionTables))
   },
-  // Registered once every plugin's tables are: the collections and their permissions.
+  // Registered once every module's tables are: the collections and their permissions.
   finish: plugins => registerContentModel(plugins)
 })
 
@@ -188,8 +188,8 @@ registerManifestPart({
       else if (check.changes !== undefined && typeof check.changes !== 'function') problems.push(`field check "${name}": changes must be a function (before, after, { locale })`)
     }
   },
-  // A json field of the plugin's own collections that names one of its own checks names one it has: a typo fails the
-  // load, not every save. Another plugin's check is looked up at each save (deny by default when it is missing).
+  // A json field of the module's own collections that names one of its own checks names one it has: a typo fails the
+  // load, not every save. Another module's check is looked up at each save (deny by default when it is missing).
   validateAll: (plugins, problems) => {
     for (const plugin of plugins) {
       const visit = (fields: readonly FieldDescriptor[], where: string) => {
@@ -229,13 +229,13 @@ registerManifestPart({
     }
   },
   reset: () => {
-    unregisterPluginKeptVersions(kept)
+    unregisterModuleKeptVersions(kept)
     kept = []
   },
   register: (plugin) => {
     if (!plugin.keptVersions) return
-    registerPluginKeptVersions(plugin.name, plugin.keptVersions.versions)
+    registerModuleKeptVersions(plugin.name, plugin.keptVersions.versions)
     kept.push(plugin.name)
   }
-  // An untrusted plugin with this part is refused: it needs no capability an untrusted plugin may have.
+  // An untrusted module with this part is refused: it needs no capability an untrusted module may have.
 })

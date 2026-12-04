@@ -21,7 +21,7 @@ import { db } from './data.ts'
  * The one way a copy of an instance's data leaves it (decision 0007 point 10). A producer (a `kind`: the backup in
  * `features/backups`, the instance export in `features/instance-export`, the audit log export in `audit-export.ts`
  * beside this file) says what the copy is; this shell does the rest, once for every kind. An admin, holding the
- * producer's action (admin-only, never a custom role's, a token's, a plugin's or MCP's), signs in again with the password
+ * producer's action (admin-only, never a custom role's, a token's, a module's or MCP's), signs in again with the password
  * and a second factor, which gives a ticket for five minutes, bound to that admin, that session, the kind and what to
  * take, used once. The copy is refused until email is set up. Before the first byte it is audited (`data.taken`: the
  * kind, its size, the IP as a keyed hash and what the producer adds) and emailed to every admin in the producer's

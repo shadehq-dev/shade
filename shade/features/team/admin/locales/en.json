@@ -41,7 +41,7 @@
       "title": "Appearance",
       "intro": "How the admin looks for you. An admin can set the team's default; anyone can pick their own.",
       "theme": "Theme",
-      "pluginsLater": "Plugins can bring themes too; they will show up here.",
+      "modulesLater": "Modules can bring themes too; they will show up here.",
       "presets": {
         "sheet": { "name": "Sheet", "description": "A floating page on a ground" },
         "quiet": { "name": "Quiet", "description": "Stock look, roomy" },
@@ -171,7 +171,7 @@
       "inviteNotSent": "{email} was added, but the invitation could not be sent. Send it again from the team list.",
       "managedInvite": "They get an invitation by email to choose their password.",
       "reactivateTitle": "Give a role and reactivate",
-      "reactivateHelp": "Their plugin role went with its plugin. Choose a role, or the editor defaults, to let them sign in again."
+      "reactivateHelp": "Their module role went with its module. Choose a role, or the editor defaults, to let them sign in again."
     },
     "passwordModal": {
       "title": "Set password for {name}",
@@ -360,7 +360,7 @@
       "keyHelp": "Used in the audit log; cannot be changed later.",
       "description": "Description",
       "actions": "What this role may do",
-      "adminOnly": "The team, roles, API tokens, the audit log, site settings and plugins stay with admins.",
+      "adminOnly": "The team, roles, API tokens, the audit log, site settings and modules stay with admins.",
       "summary": "{actions} actions · {teamMembers} team members",
       "saved": "{name} is saved",
       "saveFailed": "Could not save the role",
@@ -368,16 +368,16 @@
       "deleteDescription": "Only a role nobody has can be deleted.",
       "deleteFailed": "Could not delete the role",
       "deleted": "{name} deleted",
-      "requiredAction": "Always held: the plugin needs it",
+      "requiredAction": "Always held: the module needs it",
       "noActionsFound": "No action matches.",
       "kinds": {
         "collection": "collection",
         "area": "built in",
-        "plugin": "plugin"
+        "plugin": "module"
       },
       "gives": "Its team members manage: {roles}",
-      "givesFixed": "Team members with this role invite, remove and move the team members of these roles on the Team screen: {roles}. The plugin sets this.",
-      "pluginOnly": "A plugin’s role holds only that plugin’s own actions.",
+      "givesFixed": "Team members with this role invite, remove and move the team members of these roles on the Team screen: {roles}. The module sets this.",
+      "moduleOnly": "A module’s role holds only that module’s own actions.",
       "fields": "Fields",
       "fieldsIntro": "Per collection this role may read, each field can be read only or hidden. A field left on Edit follows the collection’s own actions.",
       "fieldsOf": "{collection}: fields",
@@ -409,22 +409,22 @@
         "check": "Check",
         "failed": "Could not check this",
         "allowed": "{member} may do this: {action}.",
-        "switched-off": "{member} can’t do this now: {action}. Its plugin or feature is switched off.",
+        "switched-off": "{member} can’t do this now: {action}. Its module or feature is switched off.",
         "not-granted": "{member} can’t do this: {action}. Their role, {role}, doesn’t include it. Add it to the role, or give them another role.",
         "condition": "{member} can do this only for some entries: {action}.",
         "ceiling": {
           "admin": "{member} can’t do this: {action}. It stays with admins, whatever a role holds.",
           "in-person": "{member} can’t do this: {action}. Only a person signed in can, never a token.",
           "reauth": "{member} can’t do this: {action}. It needs signing in again, never a token.",
-          "never-plugin": "{member} can’t do this: {action}. No plugin or program may.",
+          "never-plugin": "{member} can’t do this: {action}. No module or program may.",
           "never-ai": "{member} can’t do this: {action}. The AI never may: a person does it."
         }
       }
     },
     "errors": {
-      "memberRunUntrusted": "Only trusted plugins act for a team member",
+      "memberRunUntrusted": "Only trusted modules act for a team member",
       "memberRunSessionOnly": "Only a team member signed in on this request starts work for later",
-      "memberRunNotFound": "No team member started this work in this plugin",
+      "memberRunNotFound": "No team member started this work in this module",
       "memberRunInactive": "The team member who started this work is no longer active",
       "roleTaken": "A role \"{key}\" already exists",
       "roleInUse": "Team members still have this role ({count}): give them another role first",
@@ -463,9 +463,9 @@
       "actionsOnlyAutomation": "Only automation tokens have actions",
       "passkeyNeedsPassword": "Confirm your password before adding a passkey",
       "invitationNotSent": "The invitation could not be sent: try again in a moment",
-      "requiredActions": "The plugin’s role always holds these: {actions}",
-      "pluginRoleInstalled": "This role belongs to the {plugin} plugin: it goes when the plugin is removed",
-      "needsRole": "Give this team member a role to reactivate them: their plugin role is gone",
+      "requiredActions": "The module’s role always holds these: {actions}",
+      "moduleRoleInstalled": "This role belongs to the {plugin} module: it goes when the module is removed",
+      "needsRole": "Give this team member a role to reactivate them: their module role is gone",
       "groupNotFound": "Group not found",
       "groupTaken": "A group \"{name}\" already exists",
       "grantConditions": "Field rules and entry limits belong to a collection: the same on each of its actions, and entry limits only on editing, deleting and publishing.",
@@ -572,7 +572,7 @@
       "password": "Password",
       "submit": "Create the owner account",
       "secureTitle": "Your account is ready. Now add a second factor.",
-      "secureText": "Turn on two-factor or add a passkey below. Approving plugins, downloading backups and exporting data ask for one, and it keeps your account safe if the password leaks."
+      "secureText": "Turn on two-factor or add a passkey below. Approving modules, downloading backups and exporting data ask for one, and it keeps your account safe if the password leaks."
     }
   }
 }

@@ -10,7 +10,7 @@ const { nameOf, reload: reloadLanguages } = useLanguages()
 useSeoMeta({ title: () => t('settings.settings.title') })
 
 const can = useCan()
-const { offModules } = usePluginSwitch()
+const { offModules } = useInstalledModuleSwitch()
 const readonly = computed(() => !can('settings.update'))
 const toast = useToast()
 const form = useTemplateRef('form')
@@ -78,7 +78,7 @@ function changes(card: Card): Partial<SiteSettings> {
 }
 const cardDirty = (card: Card) => Object.keys(changes(card)).length > 0
 
-// The plugins' settings sections (decision 0012) are on each plugin's settings page (navigation rework N1).
+// The modules' settings sections (decision 0012) are on each module's settings page (navigation rework N1).
 const [DefineSite, ReuseSite] = createReusableTemplate()
 
 /** A card named in the address (`#languages`, from search, navigation rework N2): scrolled to once the cards are there. */

@@ -5,9 +5,9 @@ import { inboxReader, inboxView } from '~/utils/inbox'
 
 /**
  * The Inbox (decision 0012 point 12): what waits for the team member in every source they may see, core's and the
- * plugins' (unread submissions, reviews, orders to ship), in one list, newest first. Each source is a filter with its
+ * modules' (unread submissions, reviews, orders to ship), in one list, newest first. Each source is a filter with its
  * count (`?source=<key>`, which the top bar's bell opens), and its own screen has all of it ("See all"). A row opens
- * the item; an item that would open another plugin's page or another site is left out (`inboxItemsOf`).
+ * the item; an item that would open another module's page or another site is left out (`inboxItemsOf`).
  */
 const { t } = useI18n()
 const route = useRoute()

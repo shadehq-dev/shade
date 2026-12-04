@@ -1,5 +1,5 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
-import { pluginActor, pluginReader, systemActor, teamMemberIdOf, type Actor, type Via } from './actor.ts'
+import { moduleActor, moduleReader, systemActor, teamMemberIdOf, type Actor, type Via } from './actor.ts'
 import type { Database, DbOrTx } from './db/index.ts'
 import { holdersOf, TOKEN_PRESETS, type Holder, type TokenSurface } from './permissions.ts'
 import { tracedDb } from './db/traced.ts'
@@ -18,7 +18,7 @@ export interface ServiceContext {
   db: Database
   /**
    * `null` for anonymous calls (only login, session/token resolution accept that). On a context the kernel made with a
-   * principal (`bindPrincipal`, `forPlugin`, `asPlugin`, `systemContext`…) it is that principal's actor, frozen and not
+   * principal (`bindPrincipal`, `forModule`, `asModule`, `systemContext`…) it is that principal's actor, frozen and not
    * writable; what must not be fooled by a context made over it asks `principalOf`.
    */
   actor: Actor | null
@@ -31,22 +31,22 @@ export interface ServiceContext {
    */
   requestId?: string
   /**
-   * The logger (decision 0018 point 11.2): one JSON line with the request id, scrubbed. On a plugin's context (`forPlugin`,
-   * `asPlugin`) every line carries the plugin's name. Never log a body, a cookie, a token or a person's details.
+   * The logger (decision 0018 point 11.2): one JSON line with the request id, scrubbed. On a module's context (`forModule`,
+   * `asModule`) every line carries the module's name. Never log a body, a cookie, a token or a person's details.
    */
   log: Logger
   /**
-   * Runs work in a span (decision 0018 point 11.3): `ctx.trace('name', work, attributes?)`. On a plugin's context the span
+   * Runs work in a span (decision 0018 point 11.3): `ctx.trace('name', work, attributes?)`. On a module's context the span
    * has `plugin` set. The name and attributes are scrubbed, and a field named like a body, a header, a token or a person
    * is left out; never put personal data in them. Without an exporter it runs `work` and nothing more.
    */
   trace: TraceFn
-  /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
+  /** Encrypts stored secrets (module settings). Only services that store secrets need it. */
   vault?: Vault
   /**
-   * The plugin whose code runs with this context (its routes, events, schedules, calls, data sources; decision
-   * 0012), set by core when it calls the plugin (`forPlugin`). Its own settings are all `getPluginSettings` gives it.
-   * Code can set it on a context of its own making, so what decides what a plugin may do asks `pluginOfContext`.
+   * The module whose code runs with this context (its routes, events, schedules, calls, data sources; decision
+   * 0012), set by core when it calls the module (`forModule`). Its own settings are all `getModuleSettings` gives it.
+   * Code can set it on a context of its own making, so what decides what a module may do asks `moduleOfContext`.
    */
   plugin?: string
   /** Delivers email instead of the configured driver (tests, local development). */
@@ -61,20 +61,20 @@ export interface ServiceContext {
    * provider, so they get no password reset links or invitations. The API sets it; without it, false.
    */
   teamOidcRequired?: boolean
-  /** Where the API answers (`SHADE_API_URL`), for links providers call back (a plugin's webhooks) and scripts frontends load. */
+  /** Where the API answers (`SHADE_API_URL`), for links providers call back (a module's webhooks) and scripts frontends load. */
   apiUrl?: string
   /** Where the team opens the admin (`SHADE_ADMIN_URL`, else `SHADE_API_URL`), for links in the team's emails. */
   adminUrl?: string
   /** Where visitors reach `/api/v1/account` (SHADE_ACCOUNT_URL, else SHADE_API_URL), for links in visitor emails. */
   accountUrl?: string
   /**
-   * Where a plugin's outside provider answers instead of its own address, by `<plugin>.<provider>`
+   * Where a module's outside provider answers instead of its own address, by `<module>.<provider>`
    * (`SHADE_PROVIDER_URLS`, the operator's only, decision 0013 point 3): a local stand-in in tests, or a proxy. The
-   * plugin reads its own with `providerUrl`, and its `fetch` may call that origin.
+   * module reads its own with `providerUrl`, and its `fetch` may call that origin.
    */
   providerUrls?: Readonly<Record<string, string>>
-  /** Keys plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0011); none when not set. */
-  trustedPluginKeys?: readonly { name: string, publicKey: string }[]
+  /** Keys modules may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0011); none when not set. */
+  trustedModuleKeys?: readonly { name: string, publicKey: string }[]
   /** Signs and reads preview tokens with the instance's secret (decision 0012); the API sets it. */
   previews?: PreviewTokens
   /**
@@ -83,12 +83,12 @@ export interface ServiceContext {
    */
   programHost?: ProgramHost
   /**
-   * Trusted plugins' thread tasks, each in a worker thread with a time and a memory budget (decision 0013 point 21).
+   * Trusted modules' thread tasks, each in a worker thread with a time and a memory budget (decision 0013 point 21).
    * The API sets it; without it (scripts, tests, a process's thread) a task runs in this thread (`runThreadTask`).
    */
   threadTasks?: ThreadTasks
   /**
-   * Long-lived connections (`wss://` WebSockets, `https://` streams) of the trusted plugin whose process this is
+   * Long-lived connections (`wss://` WebSockets, `https://` streams) of the trusted module whose process this is
    * (decision 0014 point 13). Set only on the context of a process; routes, schedules, thread tasks and the sandbox have none.
    */
   connections?: Connections
@@ -101,9 +101,9 @@ export interface ServiceContext {
    * The ports for work in flight (decision 0007 point 3), made by the API's Redis driver (`apps/api/src/redis/`) or,
    * in tests, `memoryCoordination`. The API sets them. The worker container role's `Scheduler` takes schedules' leases
    * and the background work's status reads the cache (the worker's heartbeat); the queue carries jobs and the counters
-   * every rate limit. A trusted plugin's context (`forPlugin`, `asPlugin`) keeps them as they are: a trusted plugin may
-   * do anything SHADE can (decision 0011). The SDK's wrappers (`enqueueJob`, `pluginKv`…) are the supported way in;
-   * untrusted plugins reach none of them.
+   * every rate limit. A trusted module's context (`forModule`, `asModule`) keeps them as they are: a trusted module may
+   * do anything SHADE can (decision 0011). The SDK's wrappers (`enqueueJob`, `moduleKv`…) are the supported way in;
+   * untrusted modules reach none of them.
    */
   /** Leases: the single-runner lock of schedules and singleton processes. */
   leases?: Leases
@@ -116,7 +116,7 @@ export interface ServiceContext {
   /** A cache of values that can be rebuilt (approval tickets, read models). */
   cache?: Cache
   /**
-   * A singleton process's lease token (decision 0013 point 12; plugin platform design §4.5): it grows with every new
+   * A singleton process's lease token (decision 0013 point 12; module platform design §4.5): it grows with every new
    * holder, so a process whose writes must not race a takeover can store it beside them and refuse a lower one.
    * Set only in a singleton process's context.
    */
@@ -192,7 +192,7 @@ export function principalActorOf(ctx: Pick<ServiceContext, 'actor'>): Readonly<A
 
 /**
  * Records `actor` as the principal of the request `ctx` was made for (decision 0010 point 1): the API, once it has read
- * the session or the token, or for a plugin's route nobody signed in for. In place, since the request's context is the
+ * the session or the token, or for a module's route nobody signed in for. In place, since the request's context is the
  * object the middleware, the rate limits and the account binding share; `ctx.actor` is the frozen actor from then on,
  * and assigning it throws. A context that already has a principal, or was made from one, is refused: one per request.
  */
@@ -205,8 +205,8 @@ export function bindPrincipal<C extends ServiceContext>(ctx: C, actor: Actor | n
 
 /**
  * `ctx` acting as `actor`, a principal the kernel records, in the same request or step: a team member read again for a
- * plugin's work they started (decision 0010 point 11), the maker of a preview link. `via` replaces the way in when
- * given. Outside the kernel never for a plugin's own actor or the system's: `asPlugin` and `systemContext` are.
+ * module's work they started (decision 0010 point 11), the maker of a preview link. `via` replaces the way in when
+ * given. Outside the kernel never for a module's own actor or the system's: `asModule` and `systemContext` are.
  */
 export function actingAs<C extends ServiceContext>(ctx: C, actor: Actor, via?: Via): C {
   const frozen = frozenActor(actor)
@@ -217,7 +217,7 @@ export function actingAs<C extends ServiceContext>(ctx: C, actor: Actor, via?: V
 }
 
 /*
- * What the kernel reads once in a request or a job step and keeps until it ends (decision 0019 point 8.3): a plugin's
+ * What the kernel reads once in a request or a job step and keeps until it ends (decision 0019 point 8.3): a module's
  * capability state, a team member's groups. Each request (the API) and each queued job's try (the worker) opens a step
  * and closes it once answered or done (`closeStep`); a context kept past that (a timer, a body still streaming, work
  * left running) reads every time, as a process, a long-lived connection and a context made by hand do.
@@ -296,40 +296,40 @@ export function stepCache<V>(): StepCache<V> {
 }
 
 /**
- * The contexts core made for a plugin's code, with the plugin each was made for (decision 0011). `ctx.plugin` is
- * only a property: a plugin's code can set it on a context of its own making (`Object.create(ctx, { plugin: … })`,
- * `{ ...ctx, plugin: … }`). What reads the plugin to decide what code may do (`actAsPlugin`, `getPluginSettings`)
- * asks `pluginOfContext` instead, which only knows the contexts `forPlugin` and `asPlugin` made. A context
- * `systemContext` made is recorded as no plugin's (null), so core's own work started in a plugin's context is never
- * that plugin's.
+ * The contexts core made for a module's code, with the module each was made for (decision 0011). `ctx.plugin` is
+ * only a property: a module's code can set it on a context of its own making (`Object.create(ctx, { plugin: … })`,
+ * `{ ...ctx, plugin: … }`). What reads the module to decide what code may do (`actAsModule`, `getModuleSettings`)
+ * asks `moduleOfContext` instead, which only knows the contexts `forModule` and `asModule` made. A context
+ * `systemContext` made is recorded as no module's (null), so core's own work started in a module's context is never
+ * that module's.
  */
-const pluginContexts = new WeakMap<object, string | null>()
+const moduleContexts = new WeakMap<object, string | null>()
 
 function recorded<C extends ServiceContext>(ctx: C, plugin: string): C {
-  pluginContexts.set(ctx, plugin)
+  moduleContexts.set(ctx, plugin)
   return ctx
 }
 
 /**
- * The plugin core made this context for (`forPlugin`, `asPlugin`), or null when it made none: core's own
- * contexts (`systemContext` too, whatever it was made over), and contexts copied or made up by a plugin's code. A context derived from one core made (`withDb`, as a
- * transaction does) is still that plugin's: the nearest context core made along the prototypes decides, never
+ * The module core made this context for (`forModule`, `asModule`), or null when it made none: core's own
+ * contexts (`systemContext` too, whatever it was made over), and contexts copied or made up by a module's code. A context derived from one core made (`withDb`, as a
+ * transaction does) is still that module's: the nearest context core made along the prototypes decides, never
  * `ctx.plugin`.
  */
-export function pluginOfContext(ctx: object): string | null {
+export function moduleOfContext(ctx: object): string | null {
   for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
-    const plugin = pluginContexts.get(current)
+    const plugin = moduleContexts.get(current)
     if (plugin !== undefined) return plugin
   }
   return null
 }
 
 /**
- * The plugin core made `ctx` for (`pluginOfContext`), or an error naming `what`: the services that are always a plugin's
- * own (holds, numbering, terms, locks) refuse core's own contexts and any a plugin's code made up.
+ * The module core made `ctx` for (`moduleOfContext`), or an error naming `what`: the services that are always a module's
+ * own (holds, numbering, terms, locks) refuse core's own contexts and any a module's code made up.
  */
-export function requirePluginOfContext(ctx: object, what: string): string {
-  const plugin = pluginOfContext(ctx)
+export function requireModuleOfContext(ctx: object, what: string): string {
+  const plugin = moduleOfContext(ctx)
   if (!plugin) throw new Error(`${what} needs the context SHADE gave the plugin’s code: not one made up`)
   return plugin
 }
@@ -337,12 +337,12 @@ export function requirePluginOfContext(ctx: object, what: string): string {
 /**
  * `ctx` with another database handle, mostly a transaction: what a service does with it is kept exactly when the
  * transaction is (an invoice's file with its order, a reminder with its booking). Without spreading, so the lazy parts
- * (files, rebuild) stay lazy, and still the plugin's context it was (`pluginOfContext`). The handle runs as `ctx.db`
+ * (files, rebuild) stay lazy, and still the module's context it was (`moduleOfContext`). The handle runs as `ctx.db`
  * did (`scopedDb`, its owner and tenant), whoever's it was.
  */
 export function withDb<C extends ServiceContext>(ctx: C, db: DbOrTx): C {
   // A transaction is not a `Database` in drizzle's types, but answers everything a service asks of one.
-  const plugin = pluginOfContext(ctx)
+  const plugin = moduleOfContext(ctx)
   const scope = scopeOf(ctx.db)
   const scoped = scope ? scopedDb(db, scope) : db
   return Object.create(ctx, { db: { value: plugin ? tracedDb(scoped, plugin) : scoped, enumerable: true } }) as C
@@ -355,7 +355,7 @@ interface AfterCommit {
 }
 
 /**
- * By transaction handle, not by context: any context on the transaction (`withDb`, a copy) finds its steps. A plugin's
+ * By transaction handle, not by context: any context on the transaction (`withDb`, a copy) finds its steps. A module's
  * handle with its queries traced (`tracedDb`) derives from the transaction, so the lookup follows the prototypes.
  */
 const pendingSteps = new WeakMap<object, AfterCommit>()
@@ -382,7 +382,7 @@ export function inTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C
 /**
  * `inTransaction` for a request that only reads (the content API's): one read-only transaction (`BEGIN … READ ONLY`,
  * sent with the scope's settings and the first statement), so the settings are sent once a request rather than with
- * every statement (decision 0019 point 8.1). On a handle no one scoped yet it runs as the kernel; a plugin's or a
+ * every statement (decision 0019 point 8.1). On a handle no one scoped yet it runs as the kernel; a module's or a
  * module's handle on it switches the owner. Nothing in it writes, through the services or with SQL of its own.
  */
 export function inReadOnlyTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
@@ -395,7 +395,7 @@ async function runTransaction<C extends ServiceContext, T>(ctx: C, db: DbOrTx, w
   const mine: AfterCommit = { steps: [], open: true }
   let result: T
   try {
-    result = await span('db.transaction', { plugin: pluginOfContext(ctx) ?? undefined }, () => unscopedTransaction(db, (tx) => {
+    result = await span('db.transaction', { plugin: moduleOfContext(ctx) ?? undefined }, () => unscopedTransaction(db, (tx) => {
       pendingSteps.set(tx, mine)
       return work(withDb(ctx, tx))
     }, config))
@@ -434,69 +434,69 @@ export async function afterCommit(ctx: ServiceContext, step: () => void | Promis
   await step()
 }
 
-/** `db` (the same database or transaction) with its statements run as plugin `plugin`, its queries traced. */
-export function pluginDb<D extends DbOrTx>(db: D, plugin: string): D {
+/** `db` (the same database or transaction) with its statements run as module `plugin`, its queries traced. */
+export function installedModuleDb<D extends DbOrTx>(db: D, plugin: string): D {
   return tracedDb(scopedDb(db, { owner: `plugin:${plugin}`, tenant: MAIN_TENANT }), plugin)
 }
 
 /**
- * A callback plugin `plugin` registers for core to call with core's handle: the handle it is given runs as the plugin
- * (`pluginDb`), never as the part that calls it.
+ * A callback module `plugin` registers for core to call with core's handle: the handle it is given runs as the module
+ * (`installedModuleDb`), never as the part that calls it.
  */
-export function pluginCallback<A extends unknown[], R>(plugin: string, callback: (db: DbOrTx, ...rest: A) => R): (db: DbOrTx, ...rest: A) => R {
-  return (db, ...rest) => callback(pluginDb(db, plugin), ...rest)
+export function moduleCallback<A extends unknown[], R>(plugin: string, callback: (db: DbOrTx, ...rest: A) => R): (db: DbOrTx, ...rest: A) => R {
+  return (db, ...rest) => callback(installedModuleDb(db, plugin), ...rest)
 }
 
 /**
- * The context a plugin's code gets: `ctx` with `plugin` set (decision 0012). Without spreading, so lazy parts (files,
- * rebuild) stay lazy. Recorded as made for the plugin (`pluginOfContext`). Its handle runs as `plugin:<name>`
+ * The context a module's code gets: `ctx` with `plugin` set (decision 0012). Without spreading, so lazy parts (files,
+ * rebuild) stay lazy. Recorded as made for the module (`moduleOfContext`). Its handle runs as `plugin:<name>`
  * (`scopedDb`), its queries traced (`tracedDb`).
  *
- * Another plugin's own actor never carries over (decision 0011): when plugin A's schedule or public route writes an entry,
- * plugin B's save check for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
+ * Another module's own actor never carries over (decision 0011): when module A's schedule or public route writes an entry,
+ * module B's save check for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
  * system's actor stays: the check runs for whoever caused the change, with their own rights.
  */
-export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
+export function forModule<C extends ServiceContext>(ctx: C, plugin: string): C {
   const actor = principalActorOf(ctx)
-  const own = actor?.role === 'plugin' && actor.plugin !== plugin ? frozenActor(pluginActor(plugin)) : undefined
+  const own = actor?.role === 'plugin' && actor.plugin !== plugin ? frozenActor(moduleActor(plugin)) : undefined
   const made = recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
-    db: { value: pluginDb(ctx.db, plugin), enumerable: true },
+    db: { value: installedModuleDb(ctx.db, plugin), enumerable: true },
     ...(own ? { actor: actorDescriptor(own) } : {})
   }) as C, plugin)
   return own ? recordPrincipal(made, own) : made
 }
 
 /**
- * The context for a plugin's own work that nobody signed in started (decision 0011): `forPlugin`, acting as the
- * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its schedules, its public and
- * account routes (a provider's webhook among them) and its form submissions. Recorded like `forPlugin`'s.
+ * The context for a module's own work that nobody signed in started (decision 0011): `forModule`, acting as the
+ * module's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its schedules, its public and
+ * account routes (a provider's webhook among them) and its form submissions. Recorded like `forModule`'s.
  */
-export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
-  const actor = frozenActor(pluginActor(plugin))
+export function asModule<C extends ServiceContext>(ctx: C, plugin: string): C {
+  const actor = frozenActor(moduleActor(plugin))
   return recordPrincipal(recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
     trace: { value: traceFor(plugin), enumerable: true },
-    db: { value: pluginDb(ctx.db, plugin), enumerable: true },
+    db: { value: installedModuleDb(ctx.db, plugin), enumerable: true },
     actor: actorDescriptor(actor)
   }) as C, plugin), actor)
 }
 
 /**
- * The account of the request each context was made for, with the plugin whose account route it is: the plugin
+ * The account of the request each context was made for, with the module whose account route it is: the module
  * dispatcher records both on the context of an account route before the handler runs (decision 0009). What acts for a
  * account (`assignAccountRole`) asks `requestAccountOf`, so a schedule, a public route, a session route or a context a
- * plugin made up never acts as an account whose id it merely knows, and another plugin's code in that request (its
- * checks, called through `forPlugin`) never acts as the account of a route that isn't its own.
+ * module made up never acts as an account whose id it merely knows, and another module's code in that request (its
+ * checks, called through `forModule`) never acts as the account of a route that isn't its own.
  */
 const accountContexts = new WeakMap<object, { account: string, plugin: string }>()
 
 /**
  * Records `accountId` as the account of the request `ctx` was made for, on an account route of `plugin` (the
- * plugin dispatcher only).
+ * module dispatcher only).
  */
 export function bindRequestAccount<C extends object>(ctx: C, accountId: string, plugin: string): C {
   accountContexts.set(ctx, { account: accountId, plugin })
@@ -505,37 +505,37 @@ export function bindRequestAccount<C extends object>(ctx: C, accountId: string, 
 
 /**
  * The account of the request `ctx` was made for, or null: the nearest recorded context along the
- * prototypes decides (`forPlugin` and transactions derive from it), never a property a plugin can set. Only for the
- * plugin whose account route it is (`pluginOfContext`): another plugin's check running in that request gets null.
+ * prototypes decides (`forModule` and transactions derive from it), never a property a module can set. Only for the
+ * module whose account route it is (`moduleOfContext`): another module's check running in that request gets null.
  */
 export function requestAccountOf(ctx: object): string | null {
   for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
     const bound = accountContexts.get(current)
-    if (bound !== undefined) return bound.plugin === pluginOfContext(ctx) ? bound.account : null
+    if (bound !== undefined) return bound.plugin === moduleOfContext(ctx) ? bound.account : null
   }
   return null
 }
 
 /**
- * A context derived from `ctx` for the request of `account` (decision 0009): what the plugin dispatcher hands an account
- * route, for tests (`@shadestack/plugin-sdk/testing`). `ctx` is a context made for the plugin
- * (`pluginContext(ctx, 'shop')`), whose account route it stands for; it stays unbound itself.
+ * A context derived from `ctx` for the request of `account` (decision 0009): what the module dispatcher hands an account
+ * route, for tests (`@shadestack/module-sdk/testing`). `ctx` is a context made for the module
+ * (`moduleContext(ctx, 'shop')`), whose account route it stands for; it stays unbound itself.
  */
 export function accountRouteContext<C extends ServiceContext>(ctx: C, account: { id: string }): C {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error('accountRouteContext needs a context made for a plugin: accountRouteContext(pluginContext(ctx, name), account)')
+  const plugin = moduleOfContext(ctx)
+  if (!plugin) throw new Error('accountRouteContext needs a context made for a plugin: accountRouteContext(moduleContext(ctx, name), account)')
   return bindRequestAccount(Object.create(ctx) as C, account.id, plugin)
 }
 
 /**
- * The team member signed in with a session cookie on the request each context was made for, with the plugin whose
- * session route it is: the plugin dispatcher records both before the handler runs (decision 0010 point 11). What a
- * trusted plugin starts for that member to finish later on its own jobs (`startMemberRun`) asks `requestMemberOf`, so a
- * job, a schedule, a token's call or a context a plugin made up never starts one for a member whose id it merely knows.
+ * The team member signed in with a session cookie on the request each context was made for, with the module whose
+ * session route it is: the module dispatcher records both before the handler runs (decision 0010 point 11). What a
+ * trusted module starts for that member to finish later on its own jobs (`startMemberRun`) asks `requestMemberOf`, so a
+ * job, a schedule, a token's call or a context a module made up never starts one for a member whose id it merely knows.
  */
 const memberContexts = new WeakMap<object, { member: string, plugin: string }>()
 
-/** Records `memberId` as the team member of the session request `ctx` was made for, on a route of `plugin` (the plugin dispatcher only). */
+/** Records `memberId` as the team member of the session request `ctx` was made for, on a route of `plugin` (the module dispatcher only). */
 export function bindRequestMember<C extends object>(ctx: C, memberId: string, plugin: string): C {
   memberContexts.set(ctx, { member: memberId, plugin })
   return ctx
@@ -543,24 +543,24 @@ export function bindRequestMember<C extends object>(ctx: C, memberId: string, pl
 
 /**
  * The team member of the session request `ctx` was made for, or null: the nearest recorded context along the
- * prototypes decides, never a property a plugin can set, and only for the plugin whose route it is.
+ * prototypes decides, never a property a module can set, and only for the module whose route it is.
  */
 export function requestMemberOf(ctx: object): string | null {
   for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
     const bound = memberContexts.get(current)
-    if (bound !== undefined) return bound.plugin === pluginOfContext(ctx) ? bound.member : null
+    if (bound !== undefined) return bound.plugin === moduleOfContext(ctx) ? bound.member : null
   }
   return null
 }
 
 /**
  * A context derived from `ctx` for a session request of the team member `ctx.actor` is (decision 0010 point 11): what
- * the plugin dispatcher hands a session route, for tests (`@shadestack/plugin-sdk/testing`). `ctx` is a context made for
- * the plugin, acting as that member.
+ * the module dispatcher hands a session route, for tests (`@shadestack/module-sdk/testing`). `ctx` is a context made for
+ * the module, acting as that member.
  */
 export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw new Error('sessionRouteContext needs a context made for a plugin: sessionRouteContext(pluginContext(ctx, name))')
+  const plugin = moduleOfContext(ctx)
+  if (!plugin) throw new Error('sessionRouteContext needs a context made for a plugin: sessionRouteContext(moduleContext(ctx, name))')
   const member = teamMemberIdOf(ctx)
   if (!member) throw new Error('sessionRouteContext needs a context acting as a team member')
   return bindRequestMember(Object.create(ctx) as C, member, plugin)
@@ -570,7 +570,7 @@ export function sessionRouteContext<C extends ServiceContext>(ctx: C): C {
  * The context for core's own work that no person started (decision 0010 point 16): `ctx` acting as the system actor
  * (`systemActor`), audited as `system: <name>`, holding exactly the modules' `system` grants. Without spreading, so lazy
  * parts (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
- * reading the site's public addresses. Made over a plugin's context, it is no plugin's (`pluginOfContext` is null).
+ * reading the site's public addresses. Made over a module's context, it is no module's (`moduleOfContext` is null).
  * Its handle runs as the kernel (`scopedDb`), on the same transaction when `ctx` is on one.
  */
 export function systemContext<C extends ServiceContext>(ctx: C, name: string, via: Via = 'cli'): C {
@@ -581,9 +581,9 @@ export function systemContext<C extends ServiceContext>(ctx: C, name: string, vi
     via: { value: via, enumerable: true },
     plugin: { value: undefined, enumerable: true }
   }) as C
-  // Over a plugin's context it is no plugin's (`pluginOfContext`): the system's actions with the plugin's checks
+  // Over a module's context it is no module's (`moduleOfContext`): the system's actions with the module's checks
   // (its email, its capabilities) would mix two identities.
-  pluginContexts.set(system, null)
+  moduleContexts.set(system, null)
   return recordPrincipal(system, actor)
 }
 
@@ -608,15 +608,15 @@ export function rootContext(db: Database, name: string, ports: Partial<Omit<Serv
     db: { value: scopedDb(db, { owner: KERNEL_OWNER, tenant: MAIN_TENANT }), enumerable: true },
     actor: actorDescriptor(actor)
   }) as ServiceContext
-  pluginContexts.set(context, null)
+  moduleContexts.set(context, null)
   return recordPrincipal(context, actor)
 }
 
 /**
- * The context a plugin's read models and sandbox bridge run with (decision 0012): `ctx` acting as the plugin's reader
- * (`pluginReader`: the plugin's own actor, reading only), recorded as made for the plugin (`forPlugin`). Without
+ * The context a module's read models and sandbox bridge run with (decision 0012): `ctx` acting as the module's reader
+ * (`moduleReader`: the module's own actor, reading only), recorded as made for the module (`forModule`). Without
  * spreading, so lazy parts stay lazy. `via` replaces the way in when given.
  */
-export function pluginReaderContext<C extends ServiceContext>(ctx: C, plugin: string, via?: Via): C {
-  return forPlugin(actingAs(ctx, pluginReader(plugin), via), plugin)
+export function moduleReaderContext<C extends ServiceContext>(ctx: C, plugin: string, via?: Via): C {
+  return forModule(actingAs(ctx, moduleReader(plugin), via), plugin)
 }

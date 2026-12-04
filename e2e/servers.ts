@@ -5,8 +5,8 @@ import { nameSuffix, portOffset } from '../scripts/test-slot.mjs'
 /*
  * The browser tests run on several workers at once (E2E_WORKERS, default 3), each against a server of its own: its
  * own API process, database, uploads and port, so no test sees what another worker's tests change. Worker `n`
- * (Playwright's parallelIndex) uses server `n` (e2e/test.ts). Plugins' tests run one worker and one server
- * (plugin-config.ts).
+ * (Playwright's parallelIndex) uses server `n` (e2e/test.ts). Modules' tests run one worker and one server
+ * (module-config.ts).
  */
 export const E2E_WORKERS = Math.max(1, Number(process.env.E2E_WORKERS ?? 3))
 const BASE_PORT = Number(process.env.E2E_PORT ?? 4310 + portOffset())

@@ -179,7 +179,7 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
     }
     const anna = await createTeamMember(system, { email: EMAIL, name: 'Anna Admin', role: 'admin', password: TEST_PASSWORD })
     const image = await uploadMedia(system, { filename: 'sky.png', data: new Uint8Array(await readFile(new URL('../../../../e2e/fixtures/sky.png', import.meta.url))) })
-    await sourceApp.insert(tables.pluginFileData).values({ plugin: 'shop', key: 'invoice-1.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
+    await sourceApp.insert(tables.moduleFileData).values({ plugin: 'shop', key: 'invoice-1.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
     // A stored secret, sealed with APP_SECRET, and a read token: both must work again with the same APP_SECRET.
     await updateEmailSettings(system, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: 'site' }, smtpPassword: 'smtp-wachtwoord' })
     const { raw: token } = await createApiToken({ ...system, actor: { id: anna.id, role: 'admin', name: anna.name } }, { name: 'Site build', kind: 'build' })

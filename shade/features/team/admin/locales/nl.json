@@ -41,7 +41,7 @@
       "title": "Weergave",
       "intro": "Hoe het beheer er voor jou uitziet. Een beheerder kan de standaard van het team instellen; iedereen kan zelf kiezen.",
       "theme": "Thema",
-      "pluginsLater": "Plugins kunnen ook thema's meebrengen; die verschijnen hier.",
+      "modulesLater": "Modules kunnen ook thema's meebrengen; die verschijnen hier.",
       "presets": {
         "sheet": { "name": "Sheet", "description": "Een zwevende pagina op een ondergrond" },
         "quiet": { "name": "Quiet", "description": "Standaardlook, ruim" },
@@ -171,7 +171,7 @@
       "inviteNotSent": "{email} is toegevoegd, maar de uitnodiging kon niet worden verstuurd. Stuur hem opnieuw vanuit de teamlijst.",
       "managedInvite": "Ze krijgen een uitnodiging per e-mail om hun wachtwoord te kiezen.",
       "reactivateTitle": "Rol geven en heractiveren",
-      "reactivateHelp": "Hun pluginrol is met de plugin verdwenen. Kies een rol, of de standaardrechten van redacteuren, zodat ze weer kunnen inloggen."
+      "reactivateHelp": "Hun modulerol is met de module verdwenen. Kies een rol, of de standaardrechten van redacteuren, zodat ze weer kunnen inloggen."
     },
     "passwordModal": {
       "title": "Wachtwoord instellen voor {name}",
@@ -360,7 +360,7 @@
       "keyHelp": "Gebruikt in het auditlog; kan later niet meer wijzigen.",
       "description": "Omschrijving",
       "actions": "Wat deze rol mag",
-      "adminOnly": "Het team, rollen, API-tokens, het auditlog, site-instellingen en plugins blijven bij beheerders.",
+      "adminOnly": "Het team, rollen, API-tokens, het auditlog, site-instellingen en modules blijven bij beheerders.",
       "summary": "{actions} acties · {teamMembers} teamleden",
       "saved": "{name} is opgeslagen",
       "saveFailed": "Kon de rol niet opslaan",
@@ -372,12 +372,12 @@
       "kinds": {
         "collection": "collectie",
         "area": "ingebouwd",
-        "plugin": "plugin"
+        "plugin": "module"
       },
-      "requiredAction": "Altijd: de plugin heeft dit nodig",
+      "requiredAction": "Altijd: de module heeft dit nodig",
       "gives": "Teamleden met deze rol beheren: {roles}",
-      "givesFixed": "Teamleden met deze rol nodigen de teamleden van deze rollen uit, verwijderen ze en geven ze een andere van deze rollen op het scherm Team: {roles}. De plugin bepaalt dit.",
-      "pluginOnly": "Een rol van een plugin heeft alleen de eigen acties van die plugin.",
+      "givesFixed": "Teamleden met deze rol nodigen de teamleden van deze rollen uit, verwijderen ze en geven ze een andere van deze rollen op het scherm Team: {roles}. De module bepaalt dit.",
+      "moduleOnly": "Een rol van een module heeft alleen de eigen acties van die module.",
       "fields": "Velden",
       "fieldsIntro": "Per collectie die deze rol mag bekijken kan elk veld alleen-lezen of verborgen zijn. Een veld op Bewerken volgt de eigen acties van de collectie.",
       "fieldsOf": "{collection}: velden",
@@ -409,22 +409,22 @@
         "check": "Bekijken",
         "failed": "Dit kon niet worden bekeken",
         "allowed": "{member} mag dit: {action}.",
-        "switched-off": "{member} mag dit nu niet: {action}. De plug-in of functie staat uit.",
+        "switched-off": "{member} mag dit nu niet: {action}. De module of functie staat uit.",
         "not-granted": "{member} mag dit niet: {action}. Hun rol, {role}, bevat het niet. Voeg het toe aan de rol, of geef ze een andere rol.",
         "condition": "{member} mag dit alleen bij sommige items: {action}.",
         "ceiling": {
           "admin": "{member} mag dit niet: {action}. Het blijft bij beheerders, wat een rol ook bevat.",
           "in-person": "{member} mag dit niet: {action}. Alleen een ingelogd persoon mag het, nooit een token.",
           "reauth": "{member} mag dit niet: {action}. Het vraagt opnieuw inloggen, nooit een token.",
-          "never-plugin": "{member} mag dit niet: {action}. Geen plug-in of programma mag het.",
+          "never-plugin": "{member} mag dit niet: {action}. Geen module of programma mag het.",
           "never-ai": "{member} mag dit niet: {action}. De AI mag het nooit: een persoon doet het."
         }
       }
     },
     "errors": {
-      "memberRunUntrusted": "Alleen vertrouwde plugins handelen namens een teamlid",
+      "memberRunUntrusted": "Alleen vertrouwde modules handelen namens een teamlid",
       "memberRunSessionOnly": "Alleen een teamlid dat bij dit verzoek is ingelogd, start werk voor later",
-      "memberRunNotFound": "Geen teamlid heeft dit werk in deze plugin gestart",
+      "memberRunNotFound": "Geen teamlid heeft dit werk in deze module gestart",
       "memberRunInactive": "Het teamlid dat dit werk startte, is niet meer actief",
       "roleTaken": "Er bestaat al een rol \"{key}\"",
       "roleInUse": "Teamleden hebben deze rol nog ({count}): geef ze eerst een andere rol",
@@ -463,9 +463,9 @@
       "actionsOnlyAutomation": "Alleen automatiseringstokens hebben acties",
       "passkeyNeedsPassword": "Bevestig je wachtwoord voordat je een passkey toevoegt",
       "invitationNotSent": "De uitnodiging kon niet worden verstuurd: probeer het zo nog eens",
-      "requiredActions": "De rol van de plugin heeft deze altijd: {actions}",
-      "pluginRoleInstalled": "Deze rol hoort bij de plugin {plugin}: hij verdwijnt als de plugin wordt verwijderd",
-      "needsRole": "Geef dit teamlid een rol om het te heractiveren: de pluginrol is verdwenen",
+      "requiredActions": "De rol van de module heeft deze altijd: {actions}",
+      "moduleRoleInstalled": "Deze rol hoort bij de module {plugin}: hij verdwijnt als de module wordt verwijderd",
+      "needsRole": "Geef dit teamlid een rol om het te heractiveren: de modulerol is verdwenen",
       "groupNotFound": "Groep niet gevonden",
       "groupTaken": "Er bestaat al een groep \"{name}\"",
       "grantConditions": "Veldregels en itemgrenzen horen bij een collectie: dezelfde bij elk van haar acties, en itemgrenzen alleen bij bewerken, verwijderen en publiceren.",
@@ -572,7 +572,7 @@
       "password": "Wachtwoord",
       "submit": "Account van de eigenaar aanmaken",
       "secureTitle": "Je account is klaar. Voeg nu een tweede factor toe.",
-      "secureText": "Zet hieronder tweestapsverificatie aan of voeg een passkey toe. Plugins goedkeuren, back-ups downloaden en gegevens exporteren vragen erom, en hij beschermt je account als het wachtwoord uitlekt."
+      "secureText": "Zet hieronder tweestapsverificatie aan of voeg een passkey toe. Modules goedkeuren, back-ups downloaden en gegevens exporteren vragen erom, en hij beschermt je account als het wachtwoord uitlekt."
     }
   }
 }

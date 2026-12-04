@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { pluginHears } from '../../../../features/events/server/index.ts'
+import { moduleHears } from '../../../../features/events/server/index.ts'
 import { heldCount, hold, releaseHold } from '../../../../business/holds/server/holds.ts'
 import { sweepHolds } from '../../../../business/holds/server/sweep.ts'
 import { acceptOffer, claim, groupClaims, offerNext, withdrawClaim } from '../../../../business/holds/server/waitlists.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
@@ -25,7 +25,7 @@ describe('waitlists, a feature of holds (decision 0002 point 21.5)', () => {
   })
 
   const core = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
-  const ctx = (plugin = 'salon'): ServiceContext => forPlugin(core(), plugin)
+  const ctx = (plugin = 'salon'): ServiceContext => forModule(core(), plugin)
 
   const now = new Date('2026-11-18T10:00:00Z')
   const later = new Date('2026-11-18T10:30:00Z')
@@ -72,7 +72,7 @@ describe('waitlists, a feature of holds (decision 0002 point 21.5)', () => {
     expect(await sweepHolds(core(), after)).toMatchObject({ expired: 1, lapsed: 1 })
     expect(await acceptOffer(ctx(), first.id, after)).toBeNull()
     expect((await groupClaims(ctx(), 'appointment:1'))[0]).toMatchObject({ status: 'lapsed', holder: null })
-    // The expired offer told the plugin its room came free: the next claim gets it.
+    // The expired offer told the module its room came free: the next claim gets it.
     const freed = await test.owner.select().from(tables.events).where(eq(tables.events.name, 'holds.hold.freed'))
     expect(freed.map(event => event.data)).toEqual([{ owner: 'salon', resource, quantity: 1, start: slot.start.toISOString(), end: slot.end.toISOString() }])
     expect((await offerNext(ctx(), resource, { capacity: 1, during: slot, offerMinutes: 30 }, after)).map(offer => offer.claim.id)).toEqual([second.id])
@@ -92,8 +92,8 @@ describe('waitlists, a feature of holds (decision 0002 point 21.5)', () => {
     const own = await hold(ctx(), { resource, expiresAt: later }, now)
     await releaseHold(ctx(), own.id, now)
     const [event] = await test.owner.select().from(tables.events).where(eq(tables.events.name, 'holds.hold.freed'))
-    const heard = { id: event!.id, name: event!.name, subject: { type: 'hold', id: own.id }, data: event!.data } as Parameters<typeof pluginHears>[0]
-    expect([pluginHears(heard, 'salon'), pluginHears(heard, 'shop')]).toEqual([true, false])
+    const heard = { id: event!.id, name: event!.name, subject: { type: 'hold', id: own.id }, data: event!.data } as Parameters<typeof moduleHears>[0]
+    expect([moduleHears(heard, 'salon'), moduleHears(heard, 'shop')]).toEqual([true, false])
   })
 
   it('keeps each plugin to its own claims', async () => {

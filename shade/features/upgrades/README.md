@@ -21,14 +21,14 @@ backups](https://docs.shadehq.dev/run/updating-and-backups).
   README's rows. A release's operator-steps entry may carry `needsMaintenance: true` (a breaking release): `shade update`
   reads it from the new image's copy of the steps file and refuses without `--maintenance` (`deploy/README.md`).
 - **The preview** (`server/preview.ts`): `upgradeState(db)` reads the instance (core's applied stamps, the installed
-  server packages through the plugin manager's `installedPackagesForPlan`, the data migrations' rows);
+  server packages through the module manager's `installedPackagesForPlan`, the data migrations' rows);
   `planUpdate(db, file, current)` hands both to the kernel's `upgradePlan` and adds the operator steps of the releases
-  after `current` up to the file's (`stepsBetween`, a step naming plugins only where one of them is installed) and
+  after `current` up to the file's (`stepsBetween`, a step naming modules only where one of them is installed) and
   each migration's note. No actor, check or audit: the console runs it. `previewUpdate(ctx, text, current)` is the
   admin's: the check (`upgrades.preview`), then the upload read, the plan, and the audit entry `upgrades.preview` with
-  the versions and what would be left out. Nothing is stored and nothing runs. Staged server packages (`stagedPackagesForPlan`) count as the target's plugins. Sandbox packages have no SHADE range and no migrations, so they are not in the plan.
+  the versions and what would be left out. Nothing is stored and nothing runs. Staged server packages (`stagedPackagesForPlan`) count as the target's modules. Sandbox packages have no SHADE range and no migrations, so they are not in the plan.
 - **The history** (`server/history.ts`): `listUpgradeHistory` (`upgrades.read`), the kernel's `upgrade_history`
-  newest first, with the plugins that changed between a row's versions (`changedPlugins`) and the backup taken before
+  newest first, with the modules that changed between a row's versions (`changedModules`) and the backup taken before
   its migrations (`backup_id`, from the `UpgradeBackup` port's `taken()`).
 - **The update notice** (`shared/notice.ts`, `server/notice.ts`, batch UP3): `UpdateFeed` (format 1: `releases`, each
   a `version`, an optional `date` and an https `notes` address; strict, at most `MAX_UPDATE_FEED_BYTES`).
@@ -53,8 +53,8 @@ backups](https://docs.shadehq.dev/run/updating-and-backups).
 - `shade/test/features/upgrades/server/release-file.test.ts`: the file made from core's real migrations and steps,
   the README's rows, refused steps, and every refusal of an upload (size, JSON, format, extra keys, empty steps, tags).
 - `shade/test/features/upgrades/server/preview.test.ts` (Postgres): the steps between two versions, the preview's
-  migrations, plugins left out by range and those that build on them, open data migrations, ready, `same` and
-  `older`, the permission and the audit entry, and the history with the plugins that changed and the backup.
+  migrations, modules left out by range and those that build on them, open data migrations, ready, `same` and
+  `older`, the permission and the audit entry, and the history with the modules that changed and the backup.
 - `shade/test/features/upgrades/server/notice.test.ts`: no call without a feed, the permission, the newest newer
   release without pre-releases, a plain GET, the six hours kept, refused feeds, unreachable ones (an error status, no
   connection, over the cap) and an address inside the network.

@@ -119,8 +119,8 @@
       }
     },
     "alerts.plugin-switched-off": {
-      "subject": "The {plugin} plugin was switched off",
-      "body": "{who} switched off the {plugin} plugin.\n\n{redirects}\n\nThe plugin's data is kept. You can switch it on again, export or uninstall it on the Plugins page of your SHADE admin.",
+      "subject": "The {plugin} module was switched off",
+      "body": "{who} switched off the {plugin} module.\n\n{redirects}\n\nThe module's data is kept. You can switch it on again, export or uninstall it on the Modules page of your SHADE admin.",
       "samples": {
         "who": "Ann de Vries",
         "plugin": "newsletter",

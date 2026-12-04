@@ -1,20 +1,20 @@
 import type * as z from 'zod'
-import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/plugins/capabilities/index.ts'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
-import { repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names.ts'
+import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/modules/capabilities/index.ts'
+import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
+import { repeatProblems, shortKeyProblem } from '../../../kernel/modules/names.ts'
 import { QueueParamsSchema } from '../shared/capability.ts'
-import { forgetPluginJobs, registerPluginJobs, type PluginJob } from '../../../kernel/queue/plugin-jobs.ts'
+import { forgetModuleJobs, registerModuleJobs, type ModuleJob } from '../../../kernel/queue/module-jobs.ts'
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
-     * The plugin's kinds of job (decision 0007 point 8): work done later, once, on the worker, as the plugin's own actor, asked
-     * for with `enqueueJob`. Trusted plugins only. Each `{ name, run(ctx, data, job), giveUp? }` needs its parameters
+     * The module's kinds of job (decision 0007 point 8): work done later, once, on the worker, as the module's own actor, asked
+     * for with `enqueueJob`. Trusted modules only. Each `{ name, run(ctx, data, job), giveUp? }` needs its parameters
      * under its name in the `queue` capability: `capabilities: { queue: { queues: { invoice: { retries: 3, backoffMs:
      * 60000, concurrency: 2 } }, data: { … } } }` (`timeoutMs` 1000–55000, default 30000).
      */
-    jobs?: readonly PluginJob<never>[]
+    jobs?: readonly ModuleJob<never>[]
   }
 }
 
@@ -41,7 +41,7 @@ registerCapability<QueueParams>({
 registerManifestPart({
   key: 'jobs',
   // Each `{ name, run, giveUp? }` once, with its parameters in the queue capability, which names no other job. An
-  // untrusted plugin with jobs is refused: the part gives no lines, and the queue capability is trusted plugins' only.
+  // untrusted module with jobs is refused: the part gives no lines, and the queue capability is trusted modules' only.
   validate: (plugin, problems) => {
     const jobs = (plugin as { jobs?: unknown }).jobs
     if (jobs === undefined) return
@@ -75,6 +75,6 @@ registerManifestPart({
       if (!names.includes(name)) problems.push(`capabilities.queue.queues names "${name}", which is not one of the manifest's jobs`)
     }
   },
-  reset: forgetPluginJobs,
-  register: registerPluginJobs
+  reset: forgetModuleJobs,
+  register: registerModuleJobs
 })

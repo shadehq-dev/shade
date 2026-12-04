@@ -24,7 +24,7 @@ test('compares an older version of an entry with the newest one, field by field'
   await expect(changes).toContainText('SEO › SEO title')
 })
 
-// A json field's changes, as the plugin checking it describes them (decision 0008): the fixture's cards.
+// A json field's changes, as the module checking it describes them (decision 0008): the fixture's cards.
 test('compares an older version with the newest one as the check of a json field describes it', async ({ page }) => {
   const stamp = Date.now()
   const created = await page.request.post(CARDS, { data: { data: { title: `History card ${stamp}`, card: { label: 'Welkom', size: 1 } } } })

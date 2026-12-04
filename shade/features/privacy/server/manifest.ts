@@ -1,25 +1,25 @@
 import { getTableName } from 'drizzle-orm'
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
-import { forPlugin } from '../../../kernel/context.ts'
-import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names.ts'
+import { forModule } from '../../../kernel/context.ts'
+import { moduleKey, repeatProblems, shortKeyProblem } from '../../../kernel/modules/names.ts'
 import * as z from 'zod'
-import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { derivedLinesOf, registerCapability } from '../../../kernel/modules/capabilities/index.ts'
+import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
 import { coveredAccountTables, isAccountTable, isContactTable, isOrganisationTable, registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy.ts'
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
-     * Personal data the plugin keeps about people, by email address (decision 0017): what to show and export when
-     * someone asks, and how to erase it, or why the law keeps it (`keepReason`). Used also while the plugin is off.
-     * Keys are short; SHADE registers them as `<plugin>.<key>`. Labels are admin translation keys.
+     * Personal data the module keeps about people, by email address (decision 0017): what to show and export when
+     * someone asks, and how to erase it, or why the law keeps it (`keepReason`). Used also while the module is off.
+     * Keys are short; SHADE registers them as `<module>.<key>`. Labels are admin translation keys.
      */
     personalData?: PersonalDataSource[]
   }
 }
 
-/** The sources registered through plugins, so a new load can forget them. */
+/** The sources registered through modules, so a new load can forget them. */
 let registered: string[] = []
 
 registerManifestPart({
@@ -57,14 +57,14 @@ registerManifestPart({
   },
   register: (plugin) => {
     for (const source of plugin.personalData ?? []) {
-      const key = pluginKey(plugin.name, source.key)
-      // The plugin's code runs with the plugin's context, for the admin who asked: its own services work there.
+      const key = moduleKey(plugin.name, source.key)
+      // The module's code runs with the module's context, for the admin who asked: its own services work there.
       const { find, erase } = source
       registerPersonalData({
         ...source,
         key,
-        find: (ctx, email, accountIds, contactIds) => find(forPlugin(ctx, plugin.name), email, accountIds, contactIds),
-        ...(erase ? { erase: (ctx, email, accountIds, contactIds) => erase(forPlugin(ctx, plugin.name), email, accountIds, contactIds) } : {})
+        find: (ctx, email, accountIds, contactIds) => find(forModule(ctx, plugin.name), email, accountIds, contactIds),
+        ...(erase ? { erase: (ctx, email, accountIds, contactIds) => erase(forModule(ctx, plugin.name), email, accountIds, contactIds) } : {})
       })
       registered.push(key)
     }
@@ -77,8 +77,8 @@ registerManifestPart({
   }
 })
 
-// The personalData entry (decision 0011 point 11): its sources, by key. Trusted plugins only; never optional, since core
-// finds, exports and erases what the sources keep whether or not the plugin is on.
+// The personalData entry (decision 0011 point 11): its sources, by key. Trusted modules only; never optional, since core
+// finds, exports and erases what the sources keep whether or not the module is on.
 registerCapability<Record<string, never>>({
   name: 'personalData',
   untrusted: false,

@@ -57,8 +57,8 @@ export class ShadeApiError extends Error {
  */
 export interface ShadeClient<Collections extends object = Record<never, never>> {
   /**
-   * Settings, navigation and footer, in a language (the default when `locale` is missing), with what the plugins that
-   * are on add (the website plugin's theme: `@shadestack/render`'s `PublishedTheme`).
+   * Settings, navigation and footer, in a language (the default when `locale` is missing), with what the modules that
+   * are on add (the website module's theme: `@shadestack/render`'s `PublishedTheme`).
    */
   site(locale?: string): Promise<PublishedSiteData>
   /** Media items by id (unknown ids are omitted), alt text in a language. */
@@ -88,9 +88,9 @@ export interface ShadeClient<Collections extends object = Record<never, never>> 
    */
   contentPreview(token: string): Promise<ContentPreview>
   /**
-   * A plugin's read model at `path` under `/api/v1/content` (`/<plugin>/…`, decision 0012), as the plugin gives it:
-   * core knows no plugin's shapes, so the caller names the answer's type (`@shadestack/client/render`'s site client
-   * reads the website plugin's pages this way). Throws ShadeApiError for an error answer.
+   * A module's read model at `path` under `/api/v1/content` (`/<module>/…`, decision 0012), as the module gives it:
+   * core knows no module's shapes, so the caller names the answer's type (`@shadestack/client/render`'s site client
+   * reads the website module's pages this way). Throws ShadeApiError for an error answer.
    */
   read<T>(path: `/${string}`, query?: Record<string, string>): Promise<T>
 }

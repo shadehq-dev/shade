@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { createThreadTasks } from '../../src/threads/task-threads.ts'
 
 /*
- * Trusted plugins' thread tasks on `node:worker_threads` (decision 0013 point 21): one thread per run with its heap
+ * Trusted modules' thread tasks on `node:worker_threads` (decision 0013 point 21): one thread per run with its heap
  * limit and no environment, stopped past its budget, and how it ended said plainly; never more than `maxThreads` at
  * once. The threads here are small scripts of their own (data URLs) that speak the task thread's messages; the API's
- * own entry (`task-thread.ts`) has its own test, and the website plugin's browser tests run it in a thread.
+ * own entry (`task-thread.ts`) has its own test, and the website module's browser tests run it in a thread.
  */
 
 const script = (code: string) => new URL(`data:text/javascript,${encodeURIComponent(code)}`)

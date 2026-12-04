@@ -17,7 +17,7 @@ import { db } from './data.ts'
 /*
  * The business's VAT rates (decision 0002 point 21.6; moved from commerce, V1a): the defaults (`EU_VAT_RATES`, dated
  * `EU_VAT_RATES_AS_OF`) unless the business set a rate of its own for a country and kind, now or from a date. A pending
- * rate is in force from 00:00 on its date in the site's time zone; plugins read the rates in force when they charge
+ * rate is in force from 00:00 on its date in the site's time zone; modules read the rates in force when they charge
  * (`vatRatesAt`), so a sale just after midnight gets the new rate. What was charged keeps its rates.
  */
 
@@ -44,8 +44,8 @@ function ratesInForce(rows: readonly Pick<Row, 'country' | 'kind' | 'rate' | 'pe
 }
 
 /**
- * The rates in force at `at` (default now): what a plugin charges. No permission: the rates a cart shows are public.
- * For trusted plugins' code (the SDK's `vatRatesAt`), in the caller's transaction when there is one.
+ * The rates in force at `at` (default now): what a module charges. No permission: the rates a cart shows are public.
+ * For trusted modules' code (the SDK's `vatRatesAt`), in the caller's transaction when there is one.
  */
 export async function vatRatesAt(ctx: { db: DbOrTx }, at = new Date()): Promise<VatRateTable> {
   const rows = await db(ctx).select().from(vatRates)

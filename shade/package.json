@@ -28,7 +28,7 @@
     "./module-permissions": "./exports/permissions.ts",
     "./sdk": "./sdk/index.ts",
     "./mcp": "./exports/mcp.ts",
-    "./plugins": "./exports/plugins.ts",
+    "./installed": "./exports/installed.ts",
     "./fields": "./exports/fields.ts"
   },
   "scripts": {
@@ -44,7 +44,7 @@
   "dependencies": {
     "@better-auth/passkey": "1.7.26",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@shadestack/plugin-sdk": "workspace:*",
+    "@shadestack/module-sdk": "workspace:*",
     "@shadestack/svg": "workspace:*",
     "@simplewebauthn/browser": "13.3.0",
     "better-auth": "1.7.26",

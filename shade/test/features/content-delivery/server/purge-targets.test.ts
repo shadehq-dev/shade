@@ -244,7 +244,7 @@ describe('purging frontends\' caches (decision 0016 point 11)', () => {
     expect((await test.owner.select().from(tables.auditLog)).filter(entry => entry.action === 'build.report').map(entry => entry.summary))
       .toEqual(expect.arrayContaining(['Build of Built failed: astro build exited with 1', 'Build of Built succeeded']))
 
-    // SHADE's own site: after its builder's `succeeded` report (the website plugin's report route calls this).
+    // SHADE's own site: after its builder's `succeeded` report (the website module's report route calls this).
     received.length = 0
     // Only a build token reports builds: not an editor, not an admin's session.
     await expect(purgeSiteCaches(editor())).rejects.toMatchObject({ code: 'FORBIDDEN' })

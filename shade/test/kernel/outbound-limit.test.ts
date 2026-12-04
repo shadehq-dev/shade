@@ -5,8 +5,8 @@ import { guardedFetch, OutboundFailure, type OutboundPolicy } from '../../kernel
 import { countOutboundCall, effectiveOutboundLimit, listOutboundUse, OUTBOUND_LIMIT_DEFAULT, useOutboundCounters } from '../../kernel/outbound-limit.ts'
 
 /*
- * The limit on a plugin's calls out per host (decision 0011 point 13; `kernel/outbound-limit.ts`): counted before the
- * breaker, refused at once, the lowest of the default, the plugin's declaration and an admin's.
+ * The limit on a module's calls out per host (decision 0011 point 13; `kernel/outbound-limit.ts`): counted before the
+ * breaker, refused at once, the lowest of the default, the module's declaration and an admin's.
  */
 
 const anyHttps: OutboundPolicy = { check: () => ({ allow: true }) }
@@ -79,7 +79,7 @@ describe('a plugin\'s calls out', () => {
   })
 })
 
-describe('the use listed for the Plugins page', () => {
+describe('the use listed for the Modules page', () => {
   it('has the calls and the throttled calls of each plugin and host, the most throttled first', async () => {
     for (let i = 0; i < 4; i++) await call('plugin:shop', 'https://api.example.test/', 2).catch(() => {})
     await call('plugin:blog', 'https://feed.example.test:8443/')

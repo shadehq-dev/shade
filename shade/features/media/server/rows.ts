@@ -6,7 +6,7 @@ import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { findMediaUsers } from '../../references/server/index.ts'
 import type { MediaUsage } from '../shared/media.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
-import { pluginMediaUsers } from './manifest.ts'
+import { moduleMediaUsers } from './manifest.ts'
 import { media as mediaTable, mediaOrphans } from './media.sql.ts'
 import { db } from './data.ts'
 
@@ -43,7 +43,7 @@ export async function deleteOrRemember(ctx: ServiceContext, keys: readonly strin
 }
 
 /**
- * Every place a media item is used: entries (working copy or published), the default social image, and plugins' own uses
+ * Every place a media item is used: entries (working copy or published), the default social image, and modules' own uses
  * (a theme's fonts). Entries in the trash only with `trashed` (deleting forever: their rows still hold it), each marked.
  */
 export async function usageOf(db: DbOrTx, id: string, options: { trashed?: boolean } = {}): Promise<MediaUsage[]> {
@@ -56,8 +56,8 @@ export async function usageOf(db: DbOrTx, id: string, options: { trashed?: boole
     locations: user.locations,
     ...(user.trashed ? { trashed: true as const } : {})
   })).sort((a, b) => Number(a.kind !== 'entry') - Number(b.kind !== 'entry'))
-  // Where plugins use it beyond their collections' fields (decision 0012): the website plugin's theme fonts.
-  for (const [plugin, find] of pluginMediaUsers()) {
+  // Where modules use it beyond their collections' fields (decision 0012): the website module's theme fonts.
+  for (const [plugin, find] of moduleMediaUsers()) {
     for (const use of await find(db, id)) {
       usage.push({ kind: 'plugin', collection: null, id: plugin, title: use.title, in: use.live === false ? ['latest'] : ['latest', 'published'], locations: use.locations })
     }

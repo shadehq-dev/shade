@@ -1,17 +1,17 @@
 import type { ServiceContext } from '../context.ts'
 import { advisoryLock, type DbOrTx } from '../db/index.ts'
-import { isCapabilityNeeded } from '../plugins/switch.ts'
+import { isCapabilityNeeded } from '../modules/switch.ts'
 import { createRegistry } from '../registry.ts'
 
 /*
  * The provider registry (decision 0002 point 13; was the services registry, then the capability registry): the providers whose settings must be
- * set up before a plugin that needs them is switched on (email, payments, accounts) in one shape. Each registers
+ * set up before a module that needs them is switched on (email, payments, accounts) in one shape. Each registers
  * here what the rest of SHADE asks of every one alike: whether it is set up, whether it is switched on, and which
- * others it needs. The plugin manager reads it to tell whether a plugin's capabilities are ready; a provider asks it
+ * others it needs. The module manager reads it to tell whether a module's capabilities are ready; a provider asks it
  * what still needs it before it may stop working.
  *
  * Checks and switches are serialised (decision 0002: a provider cannot stop working while something that is on needs
- * it): every switch of a provider, every save that can leave one unusable and every plugin switch takes
+ * it): every switch of a provider, every save that can leave one unusable and every module switch takes
  * `withProviderLock` in its transaction, then checks (`missingDependencies`, `neededBy`) and writes in that same
  * transaction. Two admins switching accounts on and unconfiguring email at once then cannot both pass.
  */
@@ -51,20 +51,20 @@ export function listProviders(): ProviderSetup[] {
   return providers.values()
 }
 
-/** The lock every provider switch and every plugin switch takes in its transaction before it checks and writes. */
+/** The lock every provider switch and every module switch takes in its transaction before it checks and writes. */
 export async function withProviderLock(tx: DbOrTx): Promise<void> {
   await advisoryLock(tx, 'providers')
 }
 
-/** The plugins that are on, read from Postgres (the plugin manager's `plugins` table); unset, the switch in memory. */
-let pluginsOn: ((db: DbOrTx) => Promise<Iterable<string>>) | null = null
+/** The modules that are on, read from Postgres (the module manager's `plugins` table); unset, the switch in memory. */
+let modulesOn: ((db: DbOrTx) => Promise<Iterable<string>>) | null = null
 
 /**
- * The plugin manager says how to read which plugins are on, so `neededBy` sees a plugin switched on in a transaction
+ * The module manager says how to read which modules are on, so `neededBy` sees a module switched on in a transaction
  * that committed, under the provider lock, before this container's switch heard of it.
  */
-export function readPluginsOnWith(read: ((db: DbOrTx) => Promise<Iterable<string>>) | null): void {
-  pluginsOn = read
+export function readModulesOnWith(read: ((db: DbOrTx) => Promise<Iterable<string>>) | null): void {
+  modulesOn = read
 }
 
 /** A provider's status; an unknown name is neither configured nor on. */
@@ -76,7 +76,7 @@ export async function providerStatus(db: DbOrTx, name: string): Promise<Provider
   return { configured, enabled, ready: configured && enabled }
 }
 
-/** The names of the providers that are ready (for plugins that need some). */
+/** The names of the providers that are ready (for modules that need some). */
 export async function readyProviders(db: DbOrTx): Promise<Set<string>> {
   const statuses = await Promise.all(listProviders().map(async provider => [provider.name, await providerStatus(db, provider.name)] as const))
   return new Set(statuses.filter(([, status]) => status.ready).map(([name]) => name))
@@ -91,7 +91,7 @@ export async function missingDependencies(db: DbOrTx, name: string): Promise<str
 
 /**
  * What needs `name` to keep working right now: providers that depend on it and are switched on, and whether a
- * plugin that is on (in Postgres, as `db` sees it) needs it. A provider that is about to stop working checks this
+ * module that is on (in Postgres, as `db` sees it) needs it. A provider that is about to stop working checks this
  * first (decision 0002), under `withProviderLock`.
  */
 export async function neededBy(db: DbOrTx, name: string): Promise<{ providers: string[], plugins: boolean }> {
@@ -99,5 +99,5 @@ export async function neededBy(db: DbOrTx, name: string): Promise<{ providers: s
   for (const provider of listProviders()) {
     if (provider.dependsOn?.includes(name) && (await providerStatus(db, provider.name)).enabled) dependants.push(provider.name)
   }
-  return { providers: dependants, plugins: isCapabilityNeeded(name, pluginsOn ? new Set(await pluginsOn(db)) : undefined) }
+  return { providers: dependants, plugins: isCapabilityNeeded(name, modulesOn ? new Set(await modulesOn(db)) : undefined) }
 }

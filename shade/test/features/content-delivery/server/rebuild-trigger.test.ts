@@ -2,11 +2,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { setMaintenance } from '../../../../kernel/maintenance.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
 import { clearRebuildTargets, registerRebuildTarget, type RebuildBurst } from '../../../../features/content-delivery/server/rebuild.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { createEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
 import { followPublicPaths } from '../../../../features/paths/server/moves.ts'
 import { languagesOf, publicAddresses } from '../../../../features/paths/server/addresses.ts'
@@ -25,12 +25,12 @@ describe('the rebuild trigger in maintenance mode', () => {
   afterEach(() => {
     setMaintenance()
     clearRebuildTargets()
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
   })
 
   it('calls no build hook while it is on, and asks once for everything held when it is switched off', async () => {
     const bursts: RebuildBurst[] = []
-    setPluginSwitch(['site-builder'], ['site-builder'])
+    setInstalledModuleSwitch(['site-builder'], ['site-builder'])
     registerRebuildTarget('site-builder', async (_ctx, burst) => void bursts.push(burst))
     const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, onError: () => {} })
 
@@ -56,7 +56,7 @@ describe('the rebuild trigger in maintenance mode', () => {
 
   it('rebuilds a burst once, with its reasons once each, the first person who asked and never the system as requester', async () => {
     const bursts: RebuildBurst[] = []
-    setPluginSwitch(['site-builder'], ['site-builder'])
+    setInstalledModuleSwitch(['site-builder'], ['site-builder'])
     registerRebuildTarget('site-builder', async (_ctx, burst) => void bursts.push(burst))
     const trigger = createRebuildTrigger({ db: test.db, debounceMs: 30, onError: () => {} })
     trigger.request('Published a page', SYSTEM_ACTOR_ID)
@@ -69,7 +69,7 @@ describe('the rebuild trigger in maintenance mode', () => {
 
   it('does not wait past maxWaitMs while requests keep coming', async () => {
     const bursts: RebuildBurst[] = []
-    setPluginSwitch(['site-builder'], ['site-builder'])
+    setInstalledModuleSwitch(['site-builder'], ['site-builder'])
     registerRebuildTarget('site-builder', async (_ctx, burst) => void bursts.push(burst))
     const trigger = createRebuildTrigger({ db: test.db, debounceMs: 60, maxWaitMs: 100, onError: () => {} })
     // 180 ms of requests, each inside the debounce: only the cap can fire it before they stop.
@@ -85,7 +85,7 @@ describe('the rebuild trigger in maintenance mode', () => {
     const events: string[] = []
     let release!: () => void
     const held = new Promise<void>(resolve => (release = resolve))
-    setPluginSwitch(['site-builder'], ['site-builder'])
+    setInstalledModuleSwitch(['site-builder'], ['site-builder'])
     registerRebuildTarget('site-builder', async (_ctx, burst) => {
       events.push(`start ${burst.reasons[0]}`)
       if (burst.reasons[0] === 'first') await held
@@ -105,7 +105,7 @@ describe('the rebuild trigger in maintenance mode', () => {
   it('drops a target\'s own requests, and a target that throws does not stop the others', async () => {
     const seen: string[] = []
     const errors: unknown[] = []
-    setPluginSwitch(['broken', 'asker', 'last'], ['broken', 'asker', 'last'])
+    setInstalledModuleSwitch(['broken', 'asker', 'last'], ['broken', 'asker', 'last'])
     registerRebuildTarget('broken', async () => {
       throw new Error('hook down')
     })
@@ -145,7 +145,7 @@ describe('the rebuild trigger and the address index', () => {
     // As if something the events miss changed what the sources say: the index no longer holds the page.
     await test.owner.delete(tables.publicPaths)
     const seen: string[][] = []
-    setPluginSwitch(['entry-probe', 'site-builder'], ['entry-probe', 'site-builder'])
+    setInstalledModuleSwitch(['entry-probe', 'site-builder'], ['entry-probe', 'site-builder'])
     registerRebuildTarget('site-builder', async () => void seen.push((await publicAddresses(ctx, languagesOf(await readSiteSettings(test)))).map(address => address.path)))
     const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, context: () => ctx, onError: (error) => {
       throw error

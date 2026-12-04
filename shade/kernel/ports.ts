@@ -30,7 +30,7 @@ export interface OutgoingEmail {
   replyTo?: string
   /** Files sent with it (an invoice), each body as base64. */
   attachments?: { filename: string, contentType: string, content: string }[]
-  /** Extra headers, only ever set by core itself (bulk mail's `List-Unsubscribe`, decision 0013 point 24); never from a plugin. */
+  /** Extra headers, only ever set by core itself (bulk mail's `List-Unsubscribe`, decision 0013 point 24); never from a module. */
   headers?: Record<string, string>
   from: { name: string, address: string }
 }
@@ -102,8 +102,8 @@ export interface RebuildTrigger {
 }
 
 /**
- * What a signed preview token says (decision 0012): which plugin issued it, the record it previews (`subject`, such as
- * a page's id), the version, and the language. Tokens are only ever read back by the plugin that issued them.
+ * What a signed preview token says (decision 0012): which module issued it, the record it previews (`subject`, such as
+ * a page's id), the version, and the language. Tokens are only ever read back by the module that issued them.
  */
 export interface PreviewTokenClaims {
   plugin: string
@@ -114,8 +114,8 @@ export interface PreviewTokenClaims {
 
 /**
  * Signs and reads preview tokens with the instance's secret, which never leaves this port (decision 0012). The API
- * makes one from APP_SECRET; plugins reach it through the SDK (`createPreviewToken`, `readPreviewToken`), which name
- * the plugin themselves.
+ * makes one from APP_SECRET; modules reach it through the SDK (`createPreviewToken`, `readPreviewToken`), which name
+ * the module themselves.
  */
 export interface PreviewTokens {
   sign(claims: PreviewTokenClaims, now?: Date): { token: string, expiresAt: Date }
@@ -126,7 +126,7 @@ export interface PreviewTokens {
    * of their own. Only content delivery's preview service calls these.
    */
   signCore(claims: CorePreviewClaims, expiresAt: Date, now?: Date): { token: string, expiresAt: Date }
-  /** The claims of a valid, unexpired core token; null for anything else (a plugin's token too). Never throws. */
+  /** The claims of a valid, unexpired core token; null for anything else (a module's token too). Never throws. */
   verifyCore(token: string, now?: Date): (CorePreviewClaims & { exp: number }) | null
 }
 
@@ -146,7 +146,7 @@ export type ThreadTaskResult
     | { status: 'timeout', timeoutMs: number }
     | { status: 'failed', error: string }
 
-/** One run of a trusted plugin's thread task: the plugin's task by name, its input as plain data, and its budget. */
+/** One run of a trusted module's thread task: the module's task by name, its input as plain data, and its budget. */
 export interface ThreadTaskRun {
   plugin: string
   task: string
@@ -158,7 +158,7 @@ export interface ThreadTaskRun {
 }
 
 /**
- * Trusted plugins' thread tasks (decision 0013 point 21): each run in a worker thread of its own with a time and a
+ * Trusted modules' thread tasks (decision 0013 point 21): each run in a worker thread of its own with a time and a
  * memory budget, so slow work (the website's accessibility check) never holds up the API: past the budget the thread
  * is stopped. The API makes one with the thread entry of its build; without it (scripts, tests) a task runs in the
  * calling thread (`runThreadTask`).
@@ -176,7 +176,7 @@ export type ConnectionKind = 'websocket' | 'stream'
 /** Why a connection that was open ended (`closed` event, decision 0014 points 13.3 and 13.4). */
 export type ConnectionCloseReason = 'server' | 'closed' | 'idle' | 'too-large' | 'too-slow' | 'protocol'
 
-/** What a plugin's process hears of a connection (decision 0014 point 13.4). */
+/** What a module's process hears of a connection (decision 0014 point 13.4). */
 export interface ConnectionHandlers {
   /** The connection opened (the first time, and after each reconnect). */
   open?: (info: { reconnects: number }) => void | Promise<void>
@@ -197,7 +197,7 @@ export interface ConnectionOptions extends ConnectionHandlers {
   headers?: Record<string, string>
   /** A WebSocket's subprotocols. */
   protocols?: string[]
-  /** `false`: one connection and no more; it ends when it drops or an attempt fails, as a standard socket does (`pluginSocket`). Default: opened again with backoff. */
+  /** `false`: one connection and no more; it ends when it drops or an attempt fails, as a standard socket does (`moduleSocket`). Default: opened again with backoff. */
   reconnect?: boolean
 }
 
@@ -212,21 +212,21 @@ export interface Connection {
 }
 
 /**
- * `ctx.connections` (decision 0014 point 13): long-lived connections out of a trusted plugin's process, under the `connections`
- * capability and the same address rules as `pluginFetch`. Only a process's context has it.
+ * `ctx.connections` (decision 0014 point 13): long-lived connections out of a trusted module's process, under the `connections`
+ * capability and the same address rules as `moduleFetch`. Only a process's context has it.
  */
 export interface Connections {
   /**
    * Opens a `wss://` WebSocket or reads an `https://` stream, to a host the `network` capability's
    * `streams` name. Refused
-   * (FORBIDDEN) at once when the capability doesn't cover the address, or when the plugin already holds 8 connections.
+   * (FORBIDDEN) at once when the capability doesn't cover the address, or when the module already holds 8 connections.
    * Resolves as the first attempt starts: it opens, fails or is refused later, through the handlers; a dropped one is
    * opened again with backoff (1 second doubling to 5 minutes), the rules applied again at each attempt.
    */
   open(url: string | URL, options: ConnectionOptions): Promise<Connection>
 }
 
-/** One connection as the Plugins page shows it, next to its process (decision 0014 point 13.4). */
+/** One connection as the Modules page shows it, next to its process (decision 0014 point 13.4). */
 export interface ConnectionStatus {
   kind: ConnectionKind
   /** The scheme and host, never the path or query (they can hold a token). */
@@ -239,9 +239,9 @@ export interface ConnectionStatus {
 }
 
 /**
- * The usage limits' check before a write the kernel makes for a plugin (decision 0004 point 15): a plugin's new job
+ * The usage limits' check before a write the kernel makes for a module (decision 0004 point 15): a module's new job
  * (`enqueueJob`) under the `queued-jobs` limit. CONFLICT past the maximum. The limits part sets it
- * (`setRoomCheck` in `kernel/queue/plugin-jobs.ts`), so the kernel names no module (decision 0019 point 1.3).
+ * (`setRoomCheck` in `kernel/queue/module-jobs.ts`), so the kernel names no module (decision 0019 point 1.3).
  */
 export type RoomCheck = (db: DbOrTx, limit: 'queued-jobs') => Promise<void>
 
@@ -349,7 +349,7 @@ export interface WorkQueue {
 /**
  * The named channels of messages between containers, as keys. A feature that needs one of its own adds it where it
  * lives (`declare module '<path>/kernel/ports' { interface ShadeChannels { mine: true } }`), as manifest parts extend
- * `ShadePlugin`, instead of the kernel listing every feature's.
+ * `ShadeModule`, instead of the kernel listing every feature's.
  */
 interface ShadeChannels {
   plugins: true
@@ -367,14 +367,14 @@ interface ShadeChannels {
 }
 
 /**
- * The channels of messages between containers: a named one, a plugin's realtime topic, a plugin's socket topic, or a topic
+ * The channels of messages between containers: a named one, a module's realtime topic, a module's socket topic, or a topic
  * of team members' screens (`team:<topic>`, decision 0014 point 11: who has an entry open, `entries:<slug>:<id>`).
  */
 export type ShadeChannel = keyof ShadeChannels | `realtime:${string}` | `socket:${string}` | `team:${string}`
 
 /**
  * A message between containers: it says "re-read", never the truth. Only a socket topic's message (decision 0014 point 15
- * point 4) carries `data`, the JSON text of what a plugin sent to visitors; Postgres still holds every record.
+ * point 4) carries `data`, the JSON text of what a module sent to visitors; Postgres still holds every record.
  */
 export interface ShadeMessage {
   kind: string
@@ -397,12 +397,12 @@ export interface Counters {
   /** The count in the counter's window now, without counting a hit: 0 once its window ended (or before its first hit). */
   peek(key: string): Promise<number>
   reset(key: string): Promise<void>
-  /** The names of the counters whose name starts with `prefix` and whose window has not ended (the Plugins page's outbound use). */
+  /** The names of the counters whose name starts with `prefix` and whose window has not ended (the Modules page's outbound use). */
   keys(prefix: string): Promise<string[]>
 }
 
 /**
- * The values of one owner kept together (a plugin's cache, decision 0007 point 3): at most `limit` of them; past it, the
+ * The values of one owner kept together (a module's cache, decision 0007 point 3): at most `limit` of them; past it, the
  * oldest written is dropped, as a breaker group's least used key is.
  */
 export interface CacheGroup {
@@ -445,7 +445,7 @@ export interface BreakerOutcome {
   note?: string
   /** A 429's `Retry-After`, in milliseconds. */
   retryAfterMs?: number
-  /** The keys of one owner, at most `limit` (a plugin's, 50): past it, the least used key is dropped. */
+  /** The keys of one owner, at most `limit` (a module's, 50): past it, the least used key is dropped. */
   group?: { name: string, limit: number }
 }
 
@@ -591,7 +591,7 @@ export interface ProgramHost {
 /**
  * One error as it leaves the instance (decision 0018 point 11.5): the error group's scrubbed fields and nothing else.
  * Never a request or answer body, a header, a cookie, an address, a query string, a person's id or a path with ids.
- * Sent to the operator's error endpoint by the `ErrorReporter` port, or to the forwarding plugin first.
+ * Sent to the operator's error endpoint by the `ErrorReporter` port, or to the forwarding module first.
  */
 export interface ReportedError {
   /** The error group's id in the error log. */
@@ -615,7 +615,7 @@ export interface ReportedError {
    */
   release: string | null
   /**
-   * `browser` when a visitor's or an editor's browser wrote the sample (a site's error, a plugin's admin part): its text
+   * `browser` when a visitor's or an editor's browser wrote the sample (a site's error, a module's admin part): its text
    * is the browser's, or an attacker's, and goes on as such. Only sent when the operator allowed site errors.
    */
   reported: 'server' | 'browser'
@@ -625,12 +625,12 @@ export interface ReportedError {
 /**
  * Copies stored errors to a Sentry-compatible endpoint (decision 0018 point 11.5), off until `SHADE_ERROR_REPORTING_DSN`
  * is set. The API makes one (`apps/api/src/error-reporting/`); the error log stays the record. Core calls it after an
- * error group is stored, never waits for it, and logs a failing send once and drops it. A forwarding plugin
- * (`errorForwarding`) is tried before it; this sends only when the plugin is off, failed to load, declined, failed or
+ * error group is stored, never waits for it, and logs a failing send once and drops it. A forwarding module
+ * (`errorForwarding`) is tried before it; this sends only when the module is off, failed to load, declined, failed or
  * timed out.
  */
 export interface ErrorReporter {
-  /** `SHADE_ERROR_REPORTING_SITE`: errors browsers wrote go out too, through the plugin as well as `send`. */
+  /** `SHADE_ERROR_REPORTING_SITE`: errors browsers wrote go out too, through the module as well as `send`. */
   readonly browserErrors: boolean
   /** Sends one error to the operator's endpoint, or throws. Absent while no DSN is set. */
   readonly send?: (error: ReportedError) => Promise<void>

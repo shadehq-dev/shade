@@ -12,14 +12,14 @@ definePageMeta({ can: 'team.manage' })
  * Roles (decision 0010, decision 0010 point 3): every role in one place and one editor. The built-in roles (Admin,
  * Editor, AI) show what they hold, read only; custom roles, named sets of grants for editors ("Blog editor: only
  * posts"), are made and changed here. Admins only (`team.manage`). What stays with admins (team members, tokens, the audit
- * log, settings, plugins) is never offered.
+ * log, settings, modules) is never offered.
  *
- * Plugin roles: a plugin's own roles show as "<Plugin>: <Role>". Their required actions are locked, only the plugin's
- * own actions are offered, and the roles their holders give (`team.roles.give`) are shown, fixed by the plugin.
+ * Module roles: a module's own roles show as "<Module>: <Role>". Their required actions are locked, only the module's
+ * own actions are offered, and the roles their holders give (`team.roles.give`) are shown, fixed by the module.
  *
  * Conditions on a collection's grants (decision 0010 point 2): field rules (decision 0010 point 18), each field of a
  * collection the role may read Edit, Read only or Hidden; and entry limits (point 17), editing, deleting and
- * publishing a collection's entries limited to the member's groups (and their own), or to their own. A plugin's role
+ * publishing a collection's entries limited to the member's groups (and their own), or to their own. A module's role
  * holds no collection's actions, so it has neither.
  *
  * "Why can't they?" (decision 0010 point 7): a team member and an action, answered with `decide`'s reason.
@@ -41,7 +41,7 @@ const editing = ref<CustomRole | null>(null)
 const viewing = ref<BuiltInRole | null>(null)
 const open = ref(false)
 const state = reactive({ key: '', name: '', description: '', actions: [] as string[], fieldRules: {} as FieldRules, entryLimits: {} as EntryLimits })
-/** A plugin role's name and description as the dialog first showed them: unchanged, they are saved as the plugin's keys. */
+/** A module role's name and description as the dialog first showed them: unchanged, they are saved as the module's keys. */
 const shown = reactive({ name: '', description: '' })
 const keyTouched = ref(false)
 /** Someone else saved the role while the dialog was open: nothing more is sent until it is read again. */
@@ -74,14 +74,14 @@ function startView(role: BuiltInRole) {
   open.value = true
 }
 
-/** What the dialog offers: a built-in role what it holds (locked), a plugin role only its plugin's actions, an admin's role every action admins may give. */
+/** What the dialog offers: a built-in role what it holds (locked), a module role only its module's actions, an admin's role every action admins may give. */
 const offered = computed(() => {
   if (viewing.value) return state.actions
   const plugin = editing.value?.plugin
   return plugin ? assignable.value.filter(action => action.startsWith(`${plugin}.`)) : assignable.value
 })
 const locked = computed(() => (viewing.value ? state.actions : editing.value?.required))
-/** The collections whose fields may get rules: those the role may read (none for a plugin's or a built-in role). */
+/** The collections whose fields may get rules: those the role may read (none for a module's or a built-in role). */
 const { all: collections } = useCollections()
 const readable = computed(() => editing.value?.plugin || viewing.value ? [] : collections.filter(collection => state.actions.includes(`collections.${collection.slug}.read`)))
 /** The rules of the collections the role may read: those of a collection it no longer reads go with the save. */
@@ -94,7 +94,7 @@ const changeable = computed(() => editing.value?.plugin || viewing.value
 /** The limits of the collections the role may still change: those of a collection it no longer changes go with the save. */
 const keptLimits = (): EntryLimits => Object.fromEntries(Object.entries(state.entryLimits).filter(([slug]) => changeable.value.some(collection => collection.slug === slug)))
 
-/** The roles a plugin role's holders give and take (its `team.roles.give`), by name. */
+/** The roles a module role's holders give and take (its `team.roles.give`), by name. */
 const givenNames = (role: CustomRole) => roleView(role.grants).gives.map(key => roles.value.find(other => other.key === key)).filter(other => !!other).map(other => roleName(other!)).join(', ')
 const actionCount = (role: { grants: CustomRole['grants'] }) => roleView(role.grants).actions.length
 
@@ -105,7 +105,7 @@ watch(() => state.name, (name) => {
 })
 
 const { busy: saving, run: save } = useApiAction(async () => {
-  // A plugin role's label and description stay the plugin's (translated) until the admin changes them.
+  // A module role's label and description stay the module's (translated) until the admin changes them.
   const plugin = editing.value?.plugin
   const body = {
     name: plugin && state.name === shown.name ? editing.value!.name : state.name,
@@ -343,7 +343,7 @@ const answerText = computed(() => {
                 {{ t('team.customRoles.givesFixed', { roles: givenNames(editing) }) }}
               </p>
               <p v-if="!viewing" class="text-xs text-dimmed">
-                {{ editing?.plugin ? t('team.customRoles.pluginOnly') : t('team.customRoles.adminOnly') }}
+                {{ editing?.plugin ? t('team.customRoles.moduleOnly') : t('team.customRoles.adminOnly') }}
               </p>
             </div>
             <div v-if="readable.length" class="flex flex-col gap-3" data-testid="role-fields">

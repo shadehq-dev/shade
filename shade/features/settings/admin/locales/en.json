@@ -11,7 +11,7 @@
         "siteUrl": "Site URL",
         "siteUrlHelp": "The website's address, without trailing slash. Links, the sitemap and the next build use it, and only the website at this address may send forms and sign visitors in.",
         "timeZone": "Time zone",
-        "timeZoneHelp": "The admin shows every date and time in this time zone. Opening hours and bookings are in it too, statistics count days in it, and plugins' schedules run in it unless they name their own."
+        "timeZoneHelp": "The admin shows every date and time in this time zone. Opening hours and bookings are in it too, statistics count days in it, and modules' schedules run in it unless they name their own."
       },
       "seo": {
         "title": "Default SEO",
@@ -82,27 +82,27 @@
         "forms": {
           "title": "Forms",
           "description": "Form submissions from the site and where they are sent.",
-          "stops": "The inbox of submissions and the form routes stop, so visitors cannot send a form. Deliveries to plugins wait."
+          "stops": "The inbox of submissions and the form routes stop, so visitors cannot send a form. Deliveries to modules wait."
         },
         "webhooks": {
           "title": "Webhooks",
           "description": "Signed messages sent to other systems when something happens.",
-          "stops": "The Webhooks screen stops, plugins cannot send events, and deliveries wait."
+          "stops": "The Webhooks screen stops, modules cannot send events, and deliveries wait."
         },
         "realtime": {
           "title": "Realtime",
-          "description": "Pages that refresh at once when a plugin changes something, and who else has an entry open.",
-          "stops": "Pages stop listening for updates and ask again on their own; plugins cannot send updates; the entry editor no longer shows who else has it open."
+          "description": "Pages that refresh at once when a module changes something, and who else has an entry open.",
+          "stops": "Pages stop listening for updates and ask again on their own; modules cannot send updates; the entry editor no longer shows who else has it open."
         },
         "notify": {
           "title": "Notifications",
-          "description": "Messages plugins send at a set time, such as reminders.",
-          "stops": "Plugins cannot plan notifications, and the ones already planned wait."
+          "description": "Messages modules send at a set time, such as reminders.",
+          "stops": "Modules cannot plan notifications, and the ones already planned wait."
         },
         "files": {
           "title": "Private files",
-          "description": "Files plugins keep in the database, such as invoices.",
-          "stops": "Plugins cannot read or write their private files."
+          "description": "Files modules keep in the database, such as invoices.",
+          "stops": "Modules cannot read or write their private files."
         },
         "search": {
           "title": "Search",

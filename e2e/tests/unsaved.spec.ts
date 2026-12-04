@@ -28,7 +28,7 @@ test('settings ask before leaving unsaved changes', async ({ page, request }) =>
   await expect(page).toHaveURL(/\/team$/)
 })
 
-// Another page of the same route (entry 1 to entry 2: a link from a relation, a plugin panel) is a move too.
+// Another page of the same route (entry 1 to entry 2: a link from a relation, a module panel) is a move too.
 test('an entry asks before another entry of the same route replaces it', async ({ page }) => {
   const stamp = Date.now()
   const make = async (title: string, slug: string) => ((await (await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title, slug } } })).json()) as { id: string }).id

@@ -85,25 +85,25 @@ export const accountVerifications = pgTable('account_verifications', {
 markSecret(accountVerifications, ['identifier', 'value'])
 
 /**
- * Accounts' roles (decision 0009): which account has which plugin's role, for which scope. Core's own table, so a plugin
+ * Accounts' roles (decision 0009): which account has which module's role, for which scope. Core's own table, so a module
  * gives and takes roles only through `assignAccountRole` and admins on the account's screen. Read on every request of an account
  * route that needs an ability, never kept in the session: a role taken away counts at once.
  */
 export const accountRoles = pgTable('account_roles', {
   id: id(),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
-  /** `<plugin>:<role>`, so two plugins never share a name. */
+  /** `<module>:<role>`, so two modules never share a name. */
   role: text('role').notNull(),
   /** The id of a row of the role's scope table (a location, a team); null for a role without a scope. */
   scope: text('scope'),
   /**
-   * The scope table it was given for, without the plugin's prefix (`locations`); null for a role without a scope. A
+   * The scope table it was given for, without the module's prefix (`locations`); null for a role without a scope. A
    * membership whose role has another scope (or none, or one now) since gives nothing and can only be taken.
    */
   scopeTable: text('scope_table'),
   /** The admin who gave it (null when an account did, or the admin was deleted). */
   givenByTeamMember: uuid('given_by_team_member').references(() => teamMembers.id, { onDelete: 'set null' }),
-  /** The account who gave it, through a plugin's `accounts.roles.give` (null when an admin did, or that account is gone). */
+  /** The account who gave it, through a module's `accounts.roles.give` (null when an admin did, or that account is gone). */
   givenByAccount: uuid('given_by_account').references(() => accounts.id, { onDelete: 'set null' }),
   createdAt: createdAt()
 }, t => [

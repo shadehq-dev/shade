@@ -7,7 +7,7 @@
       "valueJson": "A value is something JSON can hold",
       "noAccount": "No account has this id",
       "accountAlready": "This kv is an account's already",
-      "pluginsOwn": "kv is a plugin's own: use the context SHADE gave the plugin's code",
+      "modulesOwn": "kv is a module's own: use the context SHADE gave the module's code",
       "ttl": "ttlMs is a whole number of milliseconds, from 1000 (a second) to 366 days",
       "changed": "The value of \"{key}\" changed since it was read: read it again and redo the change"
     }

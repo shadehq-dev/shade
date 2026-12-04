@@ -97,7 +97,7 @@ function toStore(next: SiteSettings, stored: unknown, unfit: readonly string[], 
  * Site settings, for the Settings screen, with when they were last saved (`updatedAt`, which its saves send back).
  * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`, `updatedAt` null.
  * - The site gets `PublishedSettings` through the read API, and editors through `getPublicSettings`. The site's build
- *   webhook and its Preview address are the website plugin's settings since decision 0012.
+ *   webhook and its Preview address are the website module's settings since decision 0012.
  */
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettingsView> {
   assertCan(ctx.actor, 'settings.read')
@@ -175,7 +175,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     ctx.rebuild.request('update site settings', ctx.actor?.id)
     await clearContentTags(ctx, ['site'])
     // Every container reads the Site URL again (CORS, user sign-in, the admin's frames; decision 0007 point 3), and
-    // the time zone (the plugins' cron schedules without one of their own run in it; decision 0013 point 13).
+    // the time zone (the modules' cron schedules without one of their own run in it; decision 0013 point 13).
     if (changed.some(path => ['siteUrl', 'timeZone'].some(key => path === key || path.startsWith(`${key}.`)))) announce(ctx, 'site', 'settings')
   }
   return next
@@ -198,7 +198,7 @@ const requestReads = new AsyncLocalStorage<{ settings?: Promise<SiteSettings> }>
 /**
  * Runs `work`, one API request (read and publish speed RP4), reading the settings row at most once outside transactions:
  * the content API asked for it several times a request (the language, the list, the site data, the read models). A read
- * in a transaction still reads (but for a read-only one, `isReadOnlyTransaction`: the content API's request, a plugin's
+ * in a transaction still reads (but for a read-only one, `isReadOnlyTransaction`: the content API's request, a module's
  * read model), and a change of the settings in the request forgets what was read; the next request reads
  * again. Only for a request: a process or a schedule runs much longer than a settings change takes to matter.
  */

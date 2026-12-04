@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { capabilityDefinition } from '../../../../kernel/plugins/capabilities/index.ts'
-import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
-import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
+import { capabilityDefinition } from '../../../../kernel/modules/capabilities/index.ts'
+import { validateModule } from '../../../../kernel/modules/loader.ts'
+import type { ShadeModule } from '../../../../kernel/modules/define.ts'
 // The queue registers its capability and the manifest part `jobs`, as loading the feature does in the API.
 import '../../../../features/queue/server/manifest.ts'
 
 /*
  * The queue capability and the manifest part `jobs` (decision 0007 point 8.4): what the consent says, what asks again
- * on an update, and what the loader refuses. Running jobs: plugin-jobs.test.ts.
+ * on an update, and what the loader refuses. Running jobs: module-jobs.test.ts.
  */
 
 const data = { purpose: 'Invoices to send later', personal: 'none' as const }
 const queue = { retries: 3, backoffMs: 60_000, concurrency: 2 }
-const plugin = (jobs: unknown, queues: Record<string, unknown>): ShadePlugin => ({ name: 'odd', version: '1.0.0', description: 'Odd jobs', capabilities: { queue: { queues, data } }, jobs } as never)
+const plugin = (jobs: unknown, queues: Record<string, unknown>): ShadeModule => ({ name: 'odd', version: '1.0.0', description: 'Odd jobs', capabilities: { queue: { queues, data } }, jobs } as never)
 
 describe('the queue capability', () => {
   const definition = capabilityDefinition('queue')!
@@ -39,14 +39,14 @@ describe('the manifest part jobs', () => {
   const run = async () => {}
 
   it('refuses jobs that are not a list', () => {
-    expect(() => validatePlugin(plugin({ invoice: run }, { invoice: queue }))).toThrow('jobs must be a list of { name, run }')
+    expect(() => validateModule(plugin({ invoice: run }, { invoice: queue }))).toThrow('jobs must be a list of { name, run }')
   })
 
   it('refuses parameters in the capability for a job the manifest does not have', () => {
-    expect(() => validatePlugin(plugin([{ name: 'invoice', run }], { invoice: queue, refund: queue }))).toThrow('capabilities.queue.queues names "refund", which is not one of the manifest\'s jobs')
+    expect(() => validateModule(plugin([{ name: 'invoice', run }], { invoice: queue, refund: queue }))).toThrow('capabilities.queue.queues names "refund", which is not one of the manifest\'s jobs')
   })
 
   it('takes jobs that each have their parameters', () => {
-    expect(() => validatePlugin(plugin([{ name: 'invoice', run, giveUp: run }], { invoice: queue }))).not.toThrow()
+    expect(() => validateModule(plugin([{ name: 'invoice', run, giveUp: run }], { invoice: queue }))).not.toThrow()
   })
 })

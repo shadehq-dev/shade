@@ -1,18 +1,18 @@
-import { satisfiesVersion } from '../plugins/compat.ts'
-import { requirementProblems } from '../plugins/requires.ts'
+import { satisfiesVersion } from '../modules/compat.ts'
+import { requirementProblems } from '../modules/requires.ts'
 import { contractProblems, queuesAgain, type DataMigrationRecord } from './data-migrations.ts'
 import { missingTags, type JournalEntry, type PendingMigrations } from './migrations.ts'
 
 /*
  * The upgrade plan (decision 0004 point 6; decision 0002 point 9.2): what moving this instance to a target SHADE
- * version, with the plugins it will run then, means, before anything changes. Pure: the caller reads the instance
- * (applied stamps, data migration rows, installed plugins) and the target (its version, its journals, staged plugins),
+ * version, with the modules it will run then, means, before anything changes. Pure: the caller reads the instance
+ * (applied stamps, data migration rows, installed modules) and the target (its version, its journals, staged modules),
  * and the plan only compares. The heart of the update preview (U1) and of the native module's check before it switches
  * (decision 0005 point 7).
  */
 
-/** A plugin as the plan needs it: its version, the SHADE versions it works with, what it requires and must find done. */
-export interface PlanPlugin {
+/** A module as the plan needs it: its version, the SHADE versions it works with, what it requires and must find done. */
+export interface PlanModule {
   name: string
   version: string
   /** Its `shade` range; absent: any. */
@@ -25,9 +25,9 @@ export interface PlanPlugin {
 
 /** Where the instance is now. */
 export interface UpgradeState {
-  /** The plugins installed now. */
-  plugins: readonly PlanPlugin[]
-  /** The stamps in the history tables: core's, and each plugin's by name. */
+  /** The modules installed now. */
+  plugins: readonly PlanModule[]
+  /** The stamps in the history tables: core's, and each module's by name. */
   applied: { core: readonly number[], plugins: Readonly<Record<string, readonly number[]>> }
   /** The data migrations' rows (`data_migrations`). */
   dataMigrations: readonly DataMigrationRecord[]
@@ -41,19 +41,19 @@ export interface UpgradeTarget {
   shade: string
   /** Its core migrations, from its journal; absent: the plan lists none. */
   journal?: readonly JournalEntry[]
-  /** Plugins installed or updated with it (staged packages): they replace an installed one of the same name. */
-  plugins?: readonly PlanPlugin[]
+  /** Modules installed or updated with it (staged packages): they replace an installed one of the same name. */
+  plugins?: readonly PlanModule[]
 }
 
 /** What the upgrade means. */
 export interface UpgradePlan {
-  /** The migrations it will run: core's from the target's journal, and each plugin's that will run. */
+  /** The migrations it will run: core's from the target's journal, and each module's that will run. */
   migrations: PendingMigrations
-  /** Plugins that will not fit and be left out at start: another SHADE range, or what they require missing or of another version. */
+  /** Modules that will not fit and be left out at start: another SHADE range, or what they require missing or of another version. */
   plugins: { name: string, version: string, problem: string }[]
   /** Data migrations not done: rows not `done`, and registered ones the database has not seen. */
   openDataMigrations: { id: string, version: number, state: string | null }[]
-  /** `contractAfter` marks of the plugins after the upgrade that are not met: installing them is refused until they are. */
+  /** `contractAfter` marks of the modules after the upgrade that are not met: installing them is refused until they are. */
   blocking: { plugin: string, version: string, problem: string }[]
   /** True when nothing would be left out and nothing blocks. */
   ready: boolean
@@ -77,7 +77,7 @@ export function upgradePlan(target: UpgradeTarget, state: UpgradeState): Upgrade
     if (plugin.shade !== undefined && !satisfiesVersion(target.shade, plugin.shade)) plugins.push({ name: plugin.name, version: plugin.version, problem: `works with SHADE ${plugin.shade}, not ${target.shade}` })
   }
   const outOfRange = new Set(plugins.map(plugin => plugin.name))
-  // A plugin left out for its range is not there for those that build on it, as at start.
+  // A module left out for its range is not there for those that build on it, as at start.
   for (const { plugin, problem } of requirementProblems(after.filter(plugin => !outOfRange.has(plugin.name)), outOfRange)) {
     plugins.push({ name: plugin, version: byName.get(plugin)?.version ?? '', problem })
   }

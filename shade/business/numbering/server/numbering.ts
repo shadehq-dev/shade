@@ -1,13 +1,13 @@
 import { sql } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
-import { requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { requireModuleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { localParts } from '../../../kernel/time.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { numberSeries } from './numbering.sql.ts'
 import { db } from './data.ts'
 
 /*
- * Numbering (decision 0002 point 21.7): gap-free series per plugin per year, such as an invoice series
+ * Numbering (decision 0002 point 21.7): gap-free series per module per year, such as an invoice series
  * (`2026-0001`, `2026-0002`…). A number is taken in the caller's transaction: it is only used once that commits, and a
  * rollback returns it, so a series never has a gap or a number twice.
  */
@@ -31,13 +31,13 @@ export interface TakenNumber {
 }
 
 /**
- * The next number of the plugin's series `series` for the year of `at` in the site's time zone. Only in a
+ * The next number of the module's series `series` for the year of `at` in the site's time zone. Only in a
  * transaction (`inTransaction`, or `withDb(ctx, tx)`): the series' row stays locked until it commits, so a second
- * caller waits, and a rollback gives the number back. Only for the context SHADE made for a plugin: the series is that
- * plugin's own. A plugin's series stay when it is removed, so a plugin installed again never repeats a number.
+ * caller waits, and a rollback gives the number back. Only for the context SHADE made for a module: the series is that
+ * module's own. A module's series stay when it is removed, so a module installed again never repeats a number.
  */
 export async function nextNumber(ctx: ServiceContext, series: string, options: NextNumberOptions = {}): Promise<TakenNumber> {
-  const owner = requirePluginOfContext(ctx, 'nextNumber')
+  const owner = requireModuleOfContext(ctx, 'nextNumber')
   if (typeof series !== 'string' || !SERIES.test(series)) throw new Error(`A series is named with small letters, digits and hyphens: "${String(series)}" is not`)
   const digits = options.digits ?? 4
   if (!Number.isInteger(digits) || digits < 1 || digits > 12) throw new Error('A number has 1 to 12 digits')

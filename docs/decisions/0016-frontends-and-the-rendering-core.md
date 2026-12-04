@@ -42,7 +42,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
    there starts beside SHADE. Core names no frontend and holds no `.astro` file (only test fixtures do); SHADE's own
    `pnpm dev` and tests start no site. `@shadestack/e2e` exports a test instance (a seeded database and the built API on
    a port) for the site's and the plugins' site tests. The plugin SDK's site helpers re-export the Astro components from
-   `@shadestack/astro` (`shade/plugin-sdk/site.ts`; old 0047 point 3). The site renders the header and footer trees the
+   `@shadestack/astro` (`shade/module-sdk/site.ts`; old 0047 point 3). The site renders the header and footer trees the
    website plugin gives it around the page (`PublishedPage.header`, `.footer`), or the defaults on its own pages.
 3. **Packages per framework, released with SHADE** (old 0042 section 2, old 0047 point 3), in the frontend kit (point 12):
    - **`@shadestack/client`**, framework-free and knowing no plugin. Its root entry needs none of the editor's packages:
@@ -415,7 +415,7 @@ own addresses but not the pages that show it, and a plugin route could be cached
        `interactions`, `render` and `a11y` into the API's process, a path the website plugin guards (see *Threat model*).
     3. **One version line for the kit**, starting at 0.1.0; the three adapters keep their own lines inside it.
        `SHADE_VERSION` covers core, the plugin SDK and `svg` only, as does the equal-versions test
-       (`shade/test/kernel/plugins/compat.test.ts`); the line is in `shade-frontend`'s root `package.json`.
+       (`shade/test/kernel/modules/compat.test.ts`); the line is in `shade-frontend`'s root `package.json`.
     4. **The kit names the SHADE versions it works with**: `client` and `astro` depend on `@shadestack/core` within one
        range (`^0.1.0` to start; `workspace:^0.1.0` in the workspace, packed as `^0.1.0`), reading only `/api/v1/*`
        ([0003](0003-the-code-and-the-api.md)), so a kit release works with every SHADE release in its range; its
@@ -528,7 +528,7 @@ tampering with what reaches their browser, another site's page, and anyone holdi
 | The CDN token or the CDN's answer in a log or the admin (point 11) | Errors in SHADE's words only; the token never in a message | `shade/test/features/content-delivery/server/purge-targets.test.ts`: "keeps a failure on the target in SHADE’s words and retries; after the last try it goes to the error log, never thrown at what asked" |
 | A purge before the build is live re-caches the old site (point 11) | Site targets purge only on a `succeeded` report | `shade/test/features/content-delivery/server/purge-targets.test.ts`: "purges with the rebuild burst only the API and frontends without a build hook; one with a builder after its report succeeded, not failed"; `plugins/website/test/server/builds.test.ts`: "purges the caches in front of the site after a build that succeeded, never after one that failed" |
 | A public route purging the CDN without end (point 11) | Purges ride the bursts; `requestRebuild` needs `rebuild.request`; one purge a minute per target | `shade/test/features/content-delivery/server/rebuild.test.ts` (the bursts and `rebuild.request`); `shade/test/features/content-delivery/server/purge-targets.test.ts`: "merges a burst of publishes into one purge, and sends at most one a minute per target" |
-| A plugin tagging its answers to dodge or force purges (point 11) | The plugin's `Cache-Tag` and `Surrogate-Key` dropped; SHADE sets the tag | `apps/api/test/http/plugin-answers.test.ts`: "tags a cacheable answer shade-routes for the CDN to purge, and drops the plugin’s own tags (point 11)" |
+| A plugin tagging its answers to dodge or force purges (point 11) | The plugin's `Cache-Tag` and `Surrogate-Key` dropped; SHADE sets the tag | `apps/api/test/http/module-answers.test.ts`: "tags a cacheable answer shade-routes for the CDN to purge, and drops the plugin’s own tags (point 11)" |
 | A content API answer cached and served to anyone (point 11) | `private, no-store` on every content API answer; the token is required | `apps/api/test/routes/content.test.ts`: "never lets a shared cache keep an answer: private, no-store, on a refusal too (point 11.4)" |
 | A purge webhook sent to an internal address (point 11) | The outbound rules: https, public addresses, the address pinned, no redirects | `shade/test/kernel/post-webhook.test.ts` |
 | An erased page or deleted image kept on a CDN (point 11) | Everything purged after the next build; a deleted file's address by URL; Clear cache now | `shade/test/features/content-delivery/server/purge-targets.test.ts`: "purges a deleted media file’s address on the media’s targets only (erasure)", "clears every cache now for those who may rebuild, at once, audited"; `shade/test/features/media/server/media.test.ts`: "tells who listens the addresses of the files it deleted, when it deletes them, for a CDN purge (point 11.3)" |

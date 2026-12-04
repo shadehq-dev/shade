@@ -13,8 +13,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createDb } from '../../shade/exports/db.ts'
 import { createApiToken, createLocalFiles, createPreviewTokens, log, trace, createVault, type ServiceContext } from '../../shade/exports/core.ts'
 import { resetPermissions } from '../../shade/exports/testing.ts'
-import { loadDevPlugins } from '../../shade/exports/plugins.ts'
-import { registerE2ePlugins, type E2ePlugin } from '../../e2e/plugins.ts'
+import { loadDevModules } from '../../shade/exports/installed.ts'
+import { registerE2eModules, type E2eModule } from '../../e2e/modules.ts'
 import { FIXTURE_PLUGINS, PLUGIN_FOLDERS, seedInstance, sqlOn, startApi, type InstanceInfo } from './seed.ts'
 import { benchDatabase, jobPayload, open, outboxQueue, postgresCache, postgresCounter, postgresQueue, SCHEMA, valkeyCache, valkeyCounter, valkeyPorts, Waker, type Cache, type Counter, type Queue } from './pg-valkey-variants.ts'
 
@@ -44,7 +44,7 @@ if (mode === 'prepare') {
   const db = createDb(info.databaseUrl, { max: 1 })
   const [owner] = await sqlOn(db)(`select id from team_members where email = '${info.admin.email}'`)
   resetPermissions()
-  await registerE2ePlugins((await loadDevPlugins([...PLUGIN_FOLDERS, ...FIXTURE_PLUGINS])).map(({ plugin, dir }) => ({ plugin, dir }) as unknown as E2ePlugin))
+  await registerE2eModules((await loadDevModules([...PLUGIN_FOLDERS, ...FIXTURE_PLUGINS])).map(({ plugin, dir }) => ({ plugin, dir }) as unknown as E2eModule))
   const ctx: ServiceContext = { db, actor: { id: owner!.id!, role: 'admin', name: 'Perf' }, via: 'cli', files: createLocalFiles({ root: '/work/uploads', publicBaseUrl: `${info.apiUrl}/uploads` }), rebuild: { request: () => {}, flush: async () => {} }, log, trace, vault: createVault(info.appSecret, 'shade:plugin-settings'), previews: createPreviewTokens(info.appSecret) }
   const token = (await createApiToken(ctx, { name: 'Perf read', kind: 'read' })).raw
   const published = (await sqlOn(db)('select slug from website_posts where status = \'published\' and slug ~ \'^bericht-[0-9]+$\' order by slug')).map(row => row.slug!)

@@ -5,9 +5,9 @@ import { advisoryLock } from '../../../kernel/db/locks.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
 import { fromZodError, INVALID_INPUT, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { installedPlugins } from '../../../kernel/plugins/loader.ts'
+import { installedModules } from '../../../kernel/modules/loader.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { settingsSchema } from '../../plugin-manager/server/index.ts'
+import { settingsSchema } from '../../packages/server/index.ts'
 import { DashboardScope, SaveDashboardLayoutInput, type DashboardLayoutView, type DashboardCard } from '../shared/dashboard.ts'
 import { dashboardLayouts } from './dashboard.sql.ts'
 import { db } from './data.ts'
@@ -16,7 +16,7 @@ import { memberOf } from './member.ts'
 /*
  * Dashboard layouts (decision 0012 point 22). Every team member has a layout of their own on top of the instance default that
  * admins set; without either, the admin builds the built-in default from the cards it knows. Cards are named by
- * id only: one whose plugin is off, removed, or that the viewer may not see is left out when it renders, and kept.
+ * id only: one whose module is off, removed, or that the viewer may not see is left out when it renders, and kept.
  */
 
 const ownedBy = (ownerId: string | null) => ownerId === null ? isNull(dashboardLayouts.ownerId) : eq(dashboardLayouts.ownerId, ownerId)
@@ -30,7 +30,7 @@ async function stored(db: Database, ownerId: string | null): Promise<DashboardCa
 /**
  * The layout the signed-in team member sees: their own, else the instance default, else the built-in (no cards;
  * the admin builds it). `hasDefault` says whether an instance default is stored. FORBIDDEN for anyone but a team
- * member in person (tokens, plugins, services, the system).
+ * member in person (tokens, modules, services, the system).
  */
 export async function getDashboardLayout(ctx: ServiceContext): Promise<DashboardLayoutView> {
   const memberId = memberOf(ctx)
@@ -44,13 +44,13 @@ export async function getDashboardLayout(ctx: ServiceContext): Promise<Dashboard
 const noSettings = (index: number): ValidationIssue => ({ path: `cards.${index}.settings`, message: 'This card has no settings', key: 'dashboard.errors.noSettings' })
 
 /**
- * Checks each card's settings: none on a core card; those of an installed plugin's widget against the widget's
- * fields (the values come back as checked). A card of a plugin that is not installed, or of a widget it no longer
- * has, is kept as it is, so it works again when the plugin does (decision 0012 point 22.4).
+ * Checks each card's settings: none on a core card; those of an installed module's widget against the widget's
+ * fields (the values come back as checked). A card of a module that is not installed, or of a widget it no longer
+ * has, is kept as it is, so it works again when the module does (decision 0012 point 22.4).
  */
 function checkSettings(cards: DashboardCard[]): { cards: DashboardCard[], issues: ValidationIssue[] } {
   const issues: ValidationIssue[] = []
-  const installed = installedPlugins()
+  const installed = installedModules()
   const checked = cards.map((entry, index): DashboardCard => {
     const [owner = '', id = ''] = entry.card.split(':')
     if (owner === 'core') {
@@ -78,8 +78,8 @@ function checkSettings(cards: DashboardCard[]): { cards: DashboardCard[], issues
 
 /**
  * Saves the member's own layout, or (`scope: 'default'`, permission `settings.update`) the instance default. VALIDATION
- * for more than 24 cards, an id that is not `<plugin>:<card>`, settings on a core card, and settings an installed
- * plugin's widget does not accept. Audited as `dashboard.update` on the `dashboard` target.
+ * for more than 24 cards, an id that is not `<module>:<card>`, settings on a core card, and settings an installed
+ * module's widget does not accept. Audited as `dashboard.update` on the `dashboard` target.
  */
 export async function saveDashboardLayout(ctx: ServiceContext, input: SaveDashboardLayoutInput): Promise<DashboardLayoutView> {
   const memberId = memberOf(ctx)

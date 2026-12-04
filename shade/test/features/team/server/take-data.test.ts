@@ -4,7 +4,7 @@ import * as z from 'zod'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { pluginActor } from '../../../../kernel/actor.ts'
+import { moduleActor } from '../../../../kernel/actor.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -138,7 +138,7 @@ describe('taking a copy of the instance\'s data (decision 0007 point 10)', () =>
   it('refuses every core kind to editors, to tokens and to plugins: each kind\'s action decides', async () => {
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
     const token = context({ id: ann.id, role: 'admin', name: 'Ann', token: { kind: 'automation', actions: ['backups.download', 'instance.export'] } })
-    const plugin = context(pluginActor('probe'))
+    const plugin = context(moduleActor('probe'))
     for (const producer of [backupDataProducer(null), instanceDataProducer, auditDataProducer, alpha, beta]) {
       for (const who of [as(editor), token, plugin]) {
         await expect(takeDataFactors(who, producer), producer.kind).rejects.toMatchObject({ code: 'FORBIDDEN' })

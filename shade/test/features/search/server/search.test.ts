@@ -13,7 +13,7 @@ import { REBUILD_PAGE, rebuildPage } from '../../../../features/search/server/in
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { resolveModel } from '../../../../features/entries/server/index.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
-import { loadEntryProbe, MENU, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, MENU, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
 // Integration tests against Postgres (kernel/db/testing.ts).

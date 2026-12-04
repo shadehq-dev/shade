@@ -1,13 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, count, eq, gte, inArray } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { pluginOfContext, withDb, inTransaction } from '../../../kernel/context.ts'
+import { moduleOfContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import { forbidden, notFound, parseInput } from '../../../kernel/errors.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
-import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { requireCapability } from '../../../kernel/modules/capabilities/index.ts'
 import { confirmContact, contactEmail, contactIdOf, findOrAddContacts } from '../../../features/contacts/server/index.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
-import { bulkSentPerPlugin, deliverEmail, liftObjection, objectedAmong, suppressedAmong } from '../../../features/email/server/index.ts'
+import { bulkSentPerModule, deliverEmail, liftObjection, objectedAmong, suppressedAmong } from '../../../features/email/server/index.ts'
 import {
   BulkTokenInput, CONFIRM_URL_PLACEHOLDER, ImportBulkSubscribersInput, RequestBulkSubscriptionInput, SendBulkEmailInput, UnsubscribeBulkInput,
   type BulkSubscriptionRef, type ImportBulkSubscribersResult, type RequestBulkSubscriptionResult, type SendBulkEmailResult
@@ -20,26 +20,26 @@ import { db } from './data.ts'
  * Bulk mail rules (decision 0013 point 24, batch C4 of 0002), keyed to contacts (decision 0002 point 21.12). Transactional
  * mail (`sendEmail`) is part of serving someone and never waits for any of this; mail to a list goes only through
  * `sendBulkEmail`, to confirmed subscribers, one message each, with its own cap, kept out of the day's limit so it can
- * never use up an order confirmation's room. A plugin names people by address; the list keeps their contact.
+ * never use up an order confirmation's room. A module names people by address; the list keeps their contact.
  */
 
 /** A confirmation link works this long. */
 export const CONFIRM_TTL_MS = 7 * 24 * 60 * 60_000
 /** One confirmation mail per subscription an hour: asking again changes nothing, so nobody's inbox can be filled by sign-ups. */
 export const CONFIRM_COOLDOWN_MS = 60 * 60_000
-/** At most this many confirmation mails an hour for one plugin, whoever signs up. */
+/** At most this many confirmation mails an hour for one module, whoever signs up. */
 export const CONFIRMS_PER_HOUR = 200
-/** At most this many bulk mails in 24 hours for one plugin. */
+/** At most this many bulk mails in 24 hours for one module. */
 export const BULK_PER_DAY = 5000
 
 const HOUR_MS = 60 * 60_000
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex')
 const newToken = () => randomBytes(32).toString('base64url')
 
-/** The plugin a bulk call is made by; core's own code has no lists, and a plugin needs the `email` capability. */
-async function bulkPlugin(ctx: ServiceContext): Promise<string> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'mailingLists.errors.bulkPluginsOnly' }, 'Lists belong to a plugin')
+/** The module a bulk call is made by; core's own code has no lists, and a module needs the `email` capability. */
+async function bulkModule(ctx: ServiceContext): Promise<string> {
+  const plugin = moduleOfContext(ctx)
+  if (!plugin) throw forbidden({ key: 'mailingLists.errors.bulkModulesOnly' }, 'Lists belong to a plugin')
   await requireCapability(ctx, 'email')
   return plugin
 }
@@ -51,7 +51,7 @@ function linkWith(base: string, token: string): string {
   return url.toString()
 }
 
-/** The subscription a token opened, as the plugin is told. */
+/** The subscription a token opened, as the module is told. */
 const refOf = (row: { list: string, address: string, contactId: string }): BulkSubscriptionRef => ({ list: row.list, address: row.address, contactId: row.contactId })
 
 /**
@@ -60,13 +60,13 @@ const refOf = (row: { list: string, address: string, contactId: string }): BulkS
  * is sent before they follow it. The address's contact is found or added; it is confirmed only by the link.
  * - Blocked addresses (a hard bounce, a complaint, an admin's block) get no mail: `blocked`. A person who left the
  *   list can join again the same way, through a new confirmation.
- * - One confirmation a subscription an hour (`cooldown`) and `CONFIRMS_PER_HOUR` a plugin (`limited`), so sign-ups cannot be
+ * - One confirmation a subscription an hour (`cooldown`) and `CONFIRMS_PER_HOUR` a module (`limited`), so sign-ups cannot be
  *   used to fill someone's inbox, or to send mail in the instance's name at will.
- * The confirmation mail is transactional: it carries no list content. A plugin's public route answers the visitor the same
+ * The confirmation mail is transactional: it carries no list content. A module's public route answers the visitor the same
  * whatever the status was, so it never says whether an address is known.
  */
 export async function requestBulkSubscription(ctx: ServiceContext, input: RequestBulkSubscriptionInput, now = new Date()): Promise<RequestBulkSubscriptionResult> {
-  const plugin = await bulkPlugin(ctx)
+  const plugin = await bulkModule(ctx)
   const { list, consentText, source, confirmUrl, subject, text, ...rest } = parseInput(RequestBulkSubscriptionInput, input)
   const address = rest.address.toLowerCase()
   if ((await suppressedAmong(ctx, [address], now)).size) return { status: 'blocked' }
@@ -101,11 +101,11 @@ const refColumns = { id: subs.id, status: subs.status, list: subs.list, contactI
 /**
  * The person followed the confirmation link: the subscription is `confirmed`, with the time as the proof, and so is
  * their contact (they proved the address, decision 0002 point 24). NOT_FOUND for a token that is wrong, expired or
- * another plugin's, all alike. Following it again changes nothing; a link from before the person unsubscribed never
+ * another module's, all alike. Following it again changes nothing; a link from before the person unsubscribed never
  * joins them again.
  */
 export async function confirmBulkSubscription(ctx: ServiceContext, input: { token: string }, now = new Date()): Promise<BulkSubscriptionRef> {
-  const plugin = await bulkPlugin(ctx)
+  const plugin = await bulkModule(ctx)
   const { token } = parseInput(BulkTokenInput, input)
   const [row] = await db(ctx).select(refColumns).from(subs)
     .where(and(eq(subs.plugin, plugin), eq(subs.confirmTokenHash, hashOf(token))))
@@ -128,7 +128,7 @@ export async function confirmBulkSubscription(ctx: ServiceContext, input: { toke
  * other token; leaving twice is fine.
  */
 export async function unsubscribeBulk(ctx: ServiceContext, input: { token: string, via?: 'one-click' | 'link' }, now = new Date()): Promise<BulkSubscriptionRef> {
-  const plugin = await bulkPlugin(ctx)
+  const plugin = await bulkModule(ctx)
   const { token, via } = parseInput(UnsubscribeBulkInput, input)
   const [row] = await db(ctx).select(refColumns).from(subs)
     .where(and(eq(subs.plugin, plugin), eq(subs.unsubscribeToken, token)))
@@ -145,10 +145,10 @@ export async function unsubscribeBulk(ctx: ServiceContext, input: { token: strin
  * Nothing is sent to an address that is not `confirmed` on this list, or is blocked or kept as an erased person's
  * objection (`suppressed`); the same checks run
  * again when a failed send is tried again. Bulk mail is logged as `bulk`, is not counted toward the emails-per-day
- * limit, and has a cap of its own per plugin (`BULK_PER_DAY`): it can never take the room an order confirmation needs.
+ * limit, and has a cap of its own per module (`BULK_PER_DAY`): it can never take the room an order confirmation needs.
  */
 export async function sendBulkEmail(ctx: ServiceContext, input: SendBulkEmailInput, now = new Date()): Promise<SendBulkEmailResult> {
-  const plugin = await bulkPlugin(ctx)
+  const plugin = await bulkModule(ctx)
   const { list, subject, text, unsubscribeUrl, language, ...rest } = parseInput(SendBulkEmailInput, input)
   const to = rest.to.toLowerCase()
   const contactId = await contactIdOf(ctx, to)
@@ -159,7 +159,7 @@ export async function sendBulkEmail(ctx: ServiceContext, input: SendBulkEmailInp
   if (!row) return { sent: false, reason: 'not-subscribed' }
   // An erased person's objection (email's objections) holds even if a row came back without their own confirmation.
   if ((await objectedAmong(ctx, [to])).size) return { sent: false, reason: 'suppressed' }
-  if (((await bulkSentPerPlugin(ctx, now, plugin)).get(plugin) ?? 0) >= BULK_PER_DAY) return { sent: false, reason: 'limited' }
+  if (((await bulkSentPerModule(ctx, now, plugin)).get(plugin) ?? 0) >= BULK_PER_DAY) return { sent: false, reason: 'limited' }
   const link = linkWith(unsubscribeUrl, row.unsubscribeToken)
   const siteDefault = (await readSiteSettings(ctx)).languages.default
   const footer = `
@@ -176,7 +176,7 @@ ${messagesFrom(coreCatalogue(), language ?? siteDefault, siteDefault, 'SHADE').t
 }
 
 /**
- * Subscribers who agreed elsewhere (a list moved from another tool), added as `confirmed` with the proof the plugin
+ * Subscribers who agreed elsewhere (a list moved from another tool), added as `confirmed` with the proof the module
  * gives: the consent text they agreed to, where (`source`, such as the tool's name) and when. No confirmation mail, and
  * their contacts stay unconfirmed (SHADE saw no proof of the address). Never added: a blocked address (`blocked`), an
  * erased person's objection (`objected`, email's objections), anyone who left this list (`left`: unsubscribed, bounced
@@ -184,7 +184,7 @@ ${messagesFrom(coreCatalogue(), language ?? siteDefault, siteDefault, 'SHADE').t
  * which addresses. Up to 1000 addresses a call.
  */
 export async function importBulkSubscribers(ctx: ServiceContext, input: ImportBulkSubscribersInput, now = new Date()): Promise<ImportBulkSubscribersResult> {
-  const plugin = await bulkPlugin(ctx)
+  const plugin = await bulkModule(ctx)
   const { list, consentText, source, confirmedAt, ...rest } = parseInput(ImportBulkSubscribersInput, input)
   const addresses = [...new Set(rest.addresses.map(address => address.toLowerCase()))]
   const result: ImportBulkSubscribersResult = { imported: 0, already: 0, left: 0, blocked: 0, objected: 0 }

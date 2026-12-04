@@ -17,7 +17,7 @@ describe('upgradeInOrder (decision 0004 point 6)', () => {
       }, taken: () => 'backup-x-from-0063' },
       migrateCore: step('core migrations', undefined),
       switchStaged: step('staged packages', undefined),
-      loadPlugins: step('plugins', { loaded: { name: 'loaded' }, migrated: { shop: ['0001_x'] } }),
+      loadModules: step('plugins', { loaded: { name: 'loaded' }, migrated: { shop: ['0001_x'] } }),
       record: async (migrations, loaded, backupId) => {
         calls.push(`record ${JSON.stringify(migrations)} ${loaded.name} ${backupId}`)
       }

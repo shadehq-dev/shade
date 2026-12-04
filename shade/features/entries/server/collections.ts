@@ -57,7 +57,7 @@ export { deleteEntry } from './trash.ts'
  *   into nested `data` (`entries/mapping.ts`, shared by every function).
  * - Writes run in one transaction: row, child tables (delete + insert in position order), join tables,
  *   snapshot, audit (`collections.<slug>.<verb>`, entry id, version id), and the event `entries.entry.<verb>`
- *   (decision 0014: subscribers and plugins' `on` hear it; content delivery asks for the rebuild when published content
+ *   (decision 0014: subscribers and modules' `on` hear it; content delivery asks for the rebuild when published content
  *   changed, on the worker).
  * - Relation targets, media and linked pages must exist (VALIDATION listing the bad `data.<path>`s); the
  *   database's `restrict` foreign keys are the backstop, never the account-facing error.
@@ -72,7 +72,7 @@ export type EntryListOptions = z.input<typeof ParsedEntryListQuery>
 
 /**
  * The latest version of an entry, its row locked `FOR SHARE` in `tx` until that commits: for what keeps a version to
- * publish later (a plugin's release item, schedule or review request, `versionsAwaitingPublish`). A save locks the row
+ * publish later (a module's release item, schedule or review request, `versionsAwaitingPublish`). A save locks the row
  * `FOR UPDATE`, so it either commits first (and this reads the version it made) or waits until what keeps the version
  * is committed (and its save checks see it): a save never misses a version about to be kept. Null when the entry has
  * no row or its collection no drafts. No permission check: the caller has made it.
@@ -208,7 +208,7 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
     ? { condition: parsed.search ? searchSql(visible, table, parsed.search) ?? sql`false` : undefined, order: undefined }
     : await searchCondition(db(ctx), model, model, table, parsed.search, { scope: 'working', language: (await readLanguages(ctx)).default })
   const conditions: (SQL | undefined)[] = [whereSql(visible, table, parsed.where), found.condition, notTrashed(model)]
-  // Only the entries named (a plugin's column filter, E4 point 3): ids that are no entry's match nothing.
+  // Only the entries named (a module's column filter, E4 point 3): ids that are no entry's match nothing.
   if (parsed.ids) {
     const keys = parsed.ids.map(id => normalizeUuid(id)).filter((key): key is string => !!key)
     conditions.push(keys.length ? inArray(idColumn(model), keys) : sql`false`)
@@ -559,7 +559,7 @@ async function saveData(
  * - Permission: publish. Re-validates the snapshot with `buildEntrySchema(collection, 'publish')` — drafts may be
  *   incomplete, published content may not — including every json field's check (stage `publish`), the existence of
  *   every reference, and the alt-text rule for images.
- * - The collection's plugin prechecks (`publishPrechecks`) run first, outside the transaction, on the version being
+ * - The collection's module prechecks (`publishPrechecks`) run first, outside the transaction, on the version being
  *   published; its publish checks run in the transaction with what they gave. CONFLICT when the entry was saved in
  *   between and no version was named (the latest is then another one than was checked).
  * - Sets `published_version_id`, `published_at`, `status = 'published'`. Requests a rebuild when the collection
@@ -579,7 +579,7 @@ async function versionToPublish(ctx: ServiceContext, db: DbOrTx, model: Model, k
   const versions = model.versions!
   const row = lock ? await lockRow(db, model, key) : (await db.select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[])[0]
   if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-  // Publishing (its prechecks too, and a plugin's publish through `publishMany`) is within the actor's entry limit.
+  // Publishing (its prechecks too, and a module's publish through `publishMany`) is within the actor's entry limit.
   await assertWithinLimit(ctx, db, model, key, row.createdBy as string | null, 'publish')
   const versionId = requested?.toLowerCase() ?? (row.latestVersionId as string | null)
   if (!versionId) throw validation({ key: 'common.errors.nothingToPublish' }, 'Nothing to publish yet: save first')
@@ -592,7 +592,7 @@ async function versionToPublish(ctx: ServiceContext, db: DbOrTx, model: Model, k
 }
 
 /**
- * Runs the plugins' prechecks of a publish (`PublishPrecheck`, decision 0012) on the version it would put live, before
+ * Runs the modules' prechecks of a publish (`PublishPrecheck`, decision 0012) on the version it would put live, before
  * and outside its transaction: null when the collection has none. Permission: publish.
  */
 export async function precheckPublish(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>): Promise<Prechecked | null> {
@@ -620,7 +620,7 @@ export async function publishEntryPrechecked(ctx: ServiceContext, slug: string, 
 }
 
 /**
- * Publishes as `publishEntry` says. The plugins' prechecks run first, outside the transaction (`given`, else here), so
+ * Publishes as `publishEntry` says. The modules' prechecks run first, outside the transaction (`given`, else here), so
  * slow work (the website's accessibility check in a worker thread) holds no connection and no row lock; inside it,
  * the version must still be the one they checked: an entry saved meanwhile and published without naming a version
  * refuses with CONFLICT.
@@ -641,7 +641,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     if (prechecked && prechecked.versionId !== versionId) {
       throw conflict({ key: 'entries.errors.savedWhileChecked' }, 'This was saved again while it was being checked: publish it again')
     }
-    // Already live as it is: its own data has not changed, so only the collection's checks run (a plugin's check may do
+    // Already live as it is: its own data has not changed, so only the collection's checks run (a module's check may do
     // its work on a publish, such as compiling the site's styles, or refuse), and nothing else changes: its time,
     // audit and event stay as they were.
     const dataIssues = async () => {

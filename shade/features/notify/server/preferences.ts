@@ -3,7 +3,7 @@ import * as z from 'zod'
 import { requestAccountOf, type ServiceContext, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, parseInput } from '../../../kernel/errors.ts'
-import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { requireModuleCapability } from '../../../kernel/modules/capabilities/index.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { registerAccountData } from '../../privacy/server/index.ts'
 import { METHOD_NAME, isMethodReady, notificationMethod } from './methods.ts'
@@ -12,12 +12,12 @@ import { db, own } from './data.ts'
 
 /*
  * A person's own choice of notification methods (decision 0002 point 9.6), kept with their account account. Choosing a notification method
- * is their opt-in to it; a person who chose nothing gets email. Only the signed-in account of the request a plugin's account
- * route serves reads or changes their own choice (as `assignAccountRole`, decision 0009): never an id a plugin took from a
- * body, a schedule or a public route, so a plugin cannot opt someone into a notification method, nor spoof their choice.
+ * is their opt-in to it; a person who chose nothing gets email. Only the signed-in account of the request a module's account
+ * route serves reads or changes their own choice (as `assignAccountRole`, decision 0009): never an id a module took from a
+ * body, a schedule or a public route, so a module cannot opt someone into a notification method, nor spoof their choice.
  */
 
-/** A notification method a plugin offers a person, and whether they chose it. */
+/** A notification method a module offers a person, and whether they chose it. */
 export interface NotificationMethodChoice {
   /** `email`. */
   name: string
@@ -29,16 +29,16 @@ export interface NotificationMethodChoice {
 
 const ChosenMethods = z.array(z.string().regex(METHOD_NAME)).max(5)
 
-/** The plugin, its declared notification methods, and the request's signed-in account (`by`, its `request.account`). */
+/** The module, its declared notification methods, and the request's signed-in account (`by`, its `request.account`). */
 async function ownChoice(ctx: ServiceContext, by: { id: string } | null | undefined): Promise<{ declared: string[], account: string }> {
-  const { params } = await requirePluginCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.pluginsOwn' }, 'Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  const { params } = await requireModuleCapability(ctx, 'notify', () => forbidden({ key: 'notify.errors.modulesOwn' }, 'Notifications are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   const account = normalizeUuid(by?.id ?? '')
   if (!account) throw forbidden({ key: 'notify.errors.signedInOnly' }, 'Only a signed-in account chooses their notification methods')
   if (normalizeUuid(requestAccountOf(ctx) ?? '') !== account) throw forbidden({ key: 'notify.errors.requestAccountOnly' }, 'Only the signed-in account of this request chooses their notification methods')
   return { declared: declaredMethods(params), account }
 }
 
-/** The notification methods a plugin's `notify` capability declares (none for core's own contexts). */
+/** The notification methods a module's `notify` capability declares (none for core's own contexts). */
 export function declaredMethods(params: Record<string, unknown> | null): string[] {
   const methods = params?.['methods']
   return Array.isArray(methods) ? methods.filter((name): name is string => typeof name === 'string') : []
@@ -53,8 +53,8 @@ export async function chosenMethodsOf(db: DbOrTx, accountIds: readonly string[])
 }
 
 /**
- * The notification methods this plugin offers the signed-in account of the request, each with whether they chose it and whether it
- * works now. Only in the plugin's account route, for `request.account`.
+ * The notification methods this module offers the signed-in account of the request, each with whether they chose it and whether it
+ * works now. Only in the module's account route, for `request.account`.
  */
 export async function notifyChoices(ctx: ServiceContext, by: { id: string } | null | undefined): Promise<NotificationMethodChoice[]> {
   const { declared, account } = await ownChoice(ctx, by)
@@ -68,9 +68,9 @@ export async function notifyChoices(ctx: ServiceContext, by: { id: string } | nu
 }
 
 /**
- * Saves the signed-in account's choice among the notification methods this plugin offers: those in `methods` are chosen (their opt-in,
- * with its time; one chosen before keeps its time), the plugin's other notification methods are not. Notification methods other plugins offer
- * stay as the person chose them. A notification method the plugin does not declare, or that no provider gives, is refused.
+ * Saves the signed-in account's choice among the notification methods this module offers: those in `methods` are chosen (their opt-in,
+ * with its time; one chosen before keeps its time), the module's other notification methods are not. Notification methods other modules offer
+ * stay as the person chose them. A notification method the module does not declare, or that no provider gives, is refused.
  */
 export async function chooseNotificationMethods(ctx: ServiceContext, by: { id: string } | null | undefined, methods: readonly string[]): Promise<NotificationMethodChoice[]> {
   const { declared, account } = await ownChoice(ctx, by)

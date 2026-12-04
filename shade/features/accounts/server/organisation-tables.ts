@@ -5,8 +5,8 @@ import type { OrganisationId } from '../../../kernel/identity/ids.ts'
 import { organisations } from './organisations.sql.ts'
 
 /*
- * What plugins keep for an organisation (decision 0009 point 27): their tables whose rows go with it
- * (`organisationReference`, on delete cascade), found as the plugins load, so deleting an organisation can say first
+ * What modules keep for an organisation (decision 0009 point 27): their tables whose rows go with it
+ * (`organisationReference`, on delete cascade), found as the modules load, so deleting an organisation can say first
  * what goes with it. The rows themselves go with the organisation in the database.
  */
 
@@ -14,20 +14,20 @@ interface OrganisationTable {
   plugin: string
   table: PgTable
   column: PgColumn
-  /** The label of the plugin's personal data source that lists the table (an admin translation key), or the table's name. */
+  /** The label of the module's personal data source that lists the table (an admin translation key), or the table's name. */
   label: string
 }
 
 const tables: OrganisationTable[] = []
 
-/** Forgets every plugin's tables (the accounts manifest part, before the plugins load again). */
+/** Forgets every module's tables (the accounts manifest part, before the modules load again). */
 export function resetOrganisationTables(): void {
   tables.length = 0
 }
 
-/** Finds the tables of a checked plugin whose rows go with an organisation. */
-export function registerOrganisationTables(plugin: { name: string, db?: { tables?: Record<string, unknown> }, personalData?: readonly { label: string, tables?: readonly PgTable[] }[] }, pluginTables: ReadonlyMap<string, PgTable>): void {
-  for (const table of pluginTables.values()) {
+/** Finds the tables of a checked module whose rows go with an organisation. */
+export function registerOrganisationTables(plugin: { name: string, db?: { tables?: Record<string, unknown> }, personalData?: readonly { label: string, tables?: readonly PgTable[] }[] }, moduleTables: ReadonlyMap<string, PgTable>): void {
+  for (const table of moduleTables.values()) {
     for (const key of getTableConfig(table).foreignKeys) {
       const reference = key.reference()
       if (reference.foreignTable !== organisations || key.onDelete !== 'cascade' || reference.columns.length !== 1) continue
@@ -37,8 +37,8 @@ export function registerOrganisationTables(plugin: { name: string, db?: { tables
   }
 }
 
-/** How many rows each plugin keeps for the organisation, by table: what deleting it takes with it. */
-export async function keptByPlugins(db: DbOrTx, organisationId: OrganisationId): Promise<{ key: string, label: string, count: number }[]> {
+/** How many rows each module keeps for the organisation, by table: what deleting it takes with it. */
+export async function keptByModules(db: DbOrTx, organisationId: OrganisationId): Promise<{ key: string, label: string, count: number }[]> {
   const kinds = []
   for (const entry of tables) {
     const [row] = await db.select({ value: count() }).from(entry.table).where(sql`${entry.column} = ${organisationId}`)

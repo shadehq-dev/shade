@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { OutgoingEmail } from '../../../../kernel/ports.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
-import { sendDueNotifications, testInstance, type TestInstance } from '../../../../plugin-sdk/testing.ts'
-import probe, { appointmentBooked } from '../../../testing/fixtures/plugins/notify-probe/plugin.ts'
+import { sendDueNotifications, testInstance, type TestInstance } from '../../../../module-sdk/testing.ts'
+import probe, { appointmentBooked } from '../../../testing/fixtures/modules/notify-probe/module.ts'
 
-/* The `notify-probe` fixture (decision 0002 point 2): a plugin's planned notification through the public SDK. */
+/* The `notify-probe` fixture (decision 0002 point 2): a module's planned notification through the public SDK. */
 
 describe('notify-probe: a reminder a plugin plans', () => {
   let instance: TestInstance

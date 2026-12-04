@@ -7,7 +7,7 @@
 export const OUTBOUND_TIMEOUT_MS = 10_000
 export const OUTBOUND_MAX_BYTES = 5 * 1024 * 1024
 export const OUTBOUND_MAX_REDIRECTS = 5
-/** The most calls a plugin makes to one host in a minute, unless it or an admin says fewer (`kernel/outbound-limit.ts`). */
+/** The most calls a module makes to one host in a minute, unless it or an admin says fewer (`kernel/outbound-limit.ts`). */
 export const OUTBOUND_LIMIT_DEFAULT = 120
 
 /**
@@ -31,7 +31,7 @@ export class OutboundRefusal extends Error {
 /**
  * Why a call that was allowed did not give an answer: too slow, too large, a host not found, no connection, or not
  * made at all because the host's breaker is open after repeated failures (`open`, decision 0018 point 13; `retryAt` says when
- * SHADE calls it again), or refused at once because the plugin is over its limit for the host (`throttled`, decision 0011
+ * SHADE calls it again), or refused at once because the module is over its limit for the host (`throttled`, decision 0011
  * point 13; `retryAt` says when the window ends).
  */
 export type OutboundFailureReason = 'timeout' | 'size' | 'unresolved' | 'connection' | 'open' | 'throttled'
@@ -45,7 +45,7 @@ const FAILURE_WORDS: Record<OutboundFailureReason, (target: string) => string> =
   throttled: target => `The plugin made too many calls to ${target}`
 }
 
-/** A call that was allowed but failed (not a refusal: nothing is counted against the plugin). */
+/** A call that was allowed but failed (not a refusal: nothing is counted against the module). */
 export class OutboundFailure extends Error {
   override name = 'OutboundFailure'
   readonly reason: OutboundFailureReason

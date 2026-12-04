@@ -5,11 +5,11 @@ test('an admin sets how long data is kept, never below the minimum', async ({ pa
   await expect(page.getByText('Data retention', { exact: true })).toBeVisible()
 
   const emailLog = page.getByRole('spinbutton', { name: 'Email log' })
-  // SHADE's own kinds in their group, the plugins' each under their title (UI review 5e).
+  // SHADE's own kinds in their group, the modules' each under their title (UI review 5e).
   await expect(page.getByTestId('retention-group-shade').getByRole('spinbutton', { name: 'Email log' })).toBeVisible()
   await expect(emailLog).toHaveValue('90')
   await expect(page.getByText('Default 90 days, at least 7.').first()).toBeVisible()
-  // Fixed periods are shown, not editable. (A plugin's kinds are listed too: its own browser tests check them.)
+  // Fixed periods are shown, not editable. (A module's kinds are listed too: its own browser tests check them.)
   await expect(page.getByRole('spinbutton', { name: 'Request protection: stored answers' })).toBeDisabled()
 
   await emailLog.fill('30')

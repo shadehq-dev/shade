@@ -1,17 +1,17 @@
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { moduleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { parseInput, permissionRefused, serviceUnavailable, validation } from '../../../kernel/errors.ts'
-import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { requireCapability } from '../../../kernel/modules/capabilities/index.ts'
 import { PROGRAM_CALL_MAX_BODY_BYTES, ProgramRequest, type ProgramsParams } from '../shared/programs.ts'
 import { approvedProgram, hostOf, hostRefusal } from './host.ts'
 import { db } from './data.ts'
 
 /*
  * SHADE calling one of the client's programs (decision 0006 point 2.5; programs host plan step H5): through the host,
- * never by a plain address (`pluginFetch` refuses private ones). For trusted plugins (`callProgram` in the plugin SDK)
+ * never by a plain address (`moduleFetch` refuses private ones). For trusted modules (`callProgram` in the module SDK)
  * and core alike:
- * - a plugin calls only the programs its `programs` capability names (`capabilities: { programs: { names: ['…'] } }`,
- *   decision 0011); any other is refused (FORBIDDEN, counted for the plugin like every capability refusal);
- * - core's own code (no plugin's context) calls any approved program: it is SHADE itself, after its own checks;
+ * - a module calls only the programs its `programs` capability names (`capabilities: { programs: { names: ['…'] } }`,
+ *   decision 0011); any other is refused (FORBIDDEN, counted for the module like every capability refusal);
+ * - core's own code (no module's context) calls any approved program: it is SHADE itself, after its own checks;
  * - only an approved program, only on this instance's host (CONFLICT without one), only a path on it, with a short list
  *   of headers, at most 1 MB of body, 10 seconds by default and 60 at most; the host forwards it to the program's
  *   declared port on its own network and logs it in the program's log (method, path without query, status, time).
@@ -22,13 +22,13 @@ import { db } from './data.ts'
 const NO_BODY = new Set([204, 205, 304])
 
 /**
- * Calls an approved program through the host and answers what it said. Refuses (FORBIDDEN) a plugin whose `programs`
+ * Calls an approved program through the host and answers what it said. Refuses (FORBIDDEN) a module whose `programs`
  * capability doesn't name it; NOT_FOUND for no such program; CONFLICT when it is not approved, there is no host or it
  * isn't running there; VALIDATION for a request the rules refuse; UNAVAILABLE when the host or the program cannot be
  * reached, fails or is too slow.
  */
 export async function callProgram(ctx: ServiceContext, name: string, request: ProgramRequest): Promise<Response> {
-  const plugin = pluginOfContext(ctx)
+  const plugin = moduleOfContext(ctx)
   if (plugin) {
     const params = await requireCapability(ctx, 'programs') as ProgramsParams | null
     if (!params?.names.includes(name)) {

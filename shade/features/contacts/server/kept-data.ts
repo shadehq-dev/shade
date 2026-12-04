@@ -8,11 +8,11 @@ import { inTransaction } from '../../../kernel/context.ts'
 
 /*
  * What contacts keep about people (decision 0002 point 24), registered by contacts itself (cleanup step 5), so privacy
- * never reads its table: the table plugins refer to, where a person's contacts are found, and the contacts as a kind
+ * never reads its table: the table modules refer to, where a person's contacts are found, and the contacts as a kind
  * of personal data.
  */
 
-// A plugin table referring to a contact (`contactReference`) holds that person's data: its plugin must find and
+// A module table referring to a contact (`contactReference`) holds that person's data: its module must find and
 // erase it, or it does not load.
 registerContactTable(contacts)
 
@@ -24,7 +24,7 @@ async function contactIdsOf(db: DbOrTx, email: string, accountIds: readonly stri
 
 registerContactDirectory({ idsOf: own(contactIdsOf) })
 
-// The contacts themselves: erased after every plugin's rows (`contacts: true`), so what refers to one is gone first.
+// The contacts themselves: erased after every module's rows (`contacts: true`), so what refers to one is gone first.
 // A contact that rows the law keeps still refer to (an order's, `on delete restrict`) stays, counted as kept.
 registerPersonalData({
   key: 'contacts',

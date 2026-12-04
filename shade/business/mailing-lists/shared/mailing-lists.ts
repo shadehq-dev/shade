@@ -5,14 +5,14 @@ import { LanguageCode } from '../../../features/settings/shared/index.ts'
 
 /*
  * The mailing lists (decision 0013 point 24, batch C4 of 0002; a business part since decision 0002 point 21.12, keyed to
- * contacts): a plugin's lists, double opt-in with proof of consent,
- * one-click unsubscribe and suppression per list. Experimental in the SDK until a second, different plugin uses them.
+ * contacts): a module's lists, double opt-in with proof of consent,
+ * one-click unsubscribe and suppression per list. Experimental in the SDK until a second, different module uses them.
  */
 
-/** A list's key inside its plugin: lower case letters, digits and hyphens. */
+/** A list's key inside its module: lower case letters, digits and hyphens. */
 export const BulkListKey = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'A list key: lower case letters, digits and hyphens')
 
-/** A link into the plugin's own public route: https, or http on this machine while developing. SHADE adds `token` to it. */
+/** A link into the module's own public route: https, or http on this machine while developing. SHADE adds `token` to it. */
 export const BulkLinkBase = z.url().max(500).refine((value) => {
   const url = new URL(value)
   return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
@@ -28,7 +28,7 @@ export const RequestBulkSubscriptionInput = z.strictObject({
   consentText: z.string().trim().min(1).max(2000),
   /** Where they signed up (a form's path); kept with the proof. */
   source: z.string().trim().max(200).optional(),
-  /** The plugin's public confirm route; SHADE adds `?token=…`. */
+  /** The module's public confirm route; SHADE adds `?token=…`. */
   confirmUrl: BulkLinkBase,
   /** The confirmation mail: plain text that holds `{confirmUrl}`. */
   subject: EmailSubject,
@@ -38,7 +38,7 @@ export type RequestBulkSubscriptionInput = z.input<typeof RequestBulkSubscriptio
 
 /**
  * What a sign-up did. `sent`: a confirmation mail went out; `already`: confirmed before; `cooldown`: one went out less
- * than an hour ago; `blocked`: the address is blocked (bounce, complaint, an admin's block); `limited`: the plugin asked
+ * than an hour ago; `blocked`: the address is blocked (bounce, complaint, an admin's block); `limited`: the module asked
  * for too many confirmations this hour. A public route answers the visitor the same whatever this says.
  */
 export type RequestBulkSubscriptionResult = { status: 'sent' | 'already' | 'cooldown' | 'blocked' | 'limited' }
@@ -51,7 +51,7 @@ export const UnsubscribeBulkInput = BulkTokenInput.extend({
 })
 export type UnsubscribeBulkInput = z.input<typeof UnsubscribeBulkInput>
 
-/** A subscription a token opened, with the person's contact (for the plugin's own rows, `contactReference`). */
+/** A subscription a token opened, with the person's contact (for the module's own rows, `contactReference`). */
 export interface BulkSubscriptionRef { list: string, address: string, contactId: string }
 
 export const SendBulkEmailInput = z.strictObject({
@@ -60,14 +60,14 @@ export const SendBulkEmailInput = z.strictObject({
   to: z.email().max(254),
   subject: EmailSubject,
   text: z.string().max(100_000),
-  /** The plugin's public unsubscribe route; SHADE adds `?token=…`, puts it in the headers and in the footer. */
+  /** The module's public unsubscribe route; SHADE adds `?token=…`, puts it in the headers and in the footer. */
   unsubscribeUrl: BulkLinkBase,
   /** The language of the footer SHADE adds: any content language; one without a footer text shows the site's default language's, else English. The site's default language when left out. */
   language: LanguageCode.optional()
 })
 export type SendBulkEmailInput = z.input<typeof SendBulkEmailInput>
 
-/** `not-subscribed`: no confirmed subscription; `suppressed`: the address is blocked; `limited`: the plugin's day's bulk cap is reached. */
+/** `not-subscribed`: no confirmed subscription; `suppressed`: the address is blocked; `limited`: the module's day's bulk cap is reached. */
 export type SendBulkEmailResult = { sent: true } | { sent: false, reason: 'not-subscribed' | 'suppressed' | 'limited' }
 
 export const ImportBulkSubscribersInput = z.strictObject({
@@ -87,7 +87,7 @@ export type ImportBulkSubscribersInput = z.input<typeof ImportBulkSubscribersInp
 export interface ImportBulkSubscribersResult { imported: number, already: number, left: number, blocked: number, objected: number }
 
 /*
- * The Lists screen (a follow-up to C4, 18 November 2026): every plugin's lists with who is on them, and each plugin's
+ * The Lists screen (a follow-up to C4, 18 November 2026): every module's lists with who is on them, and each module's
  * bulk mail against its cap. Admins only (`private.read`): it shows addresses.
  */
 
@@ -98,12 +98,12 @@ export type BulkSubscriberStatus = z.infer<typeof BulkSubscriberStatus>
 /** One list and how many stand each way. */
 export interface BulkListView { plugin: string, list: string, subscribed: number, pending: number, unsubscribed: number, suppressed: number }
 
-/** One plugin's bulk mail in the last 24 hours, against its cap. */
-export interface BulkPluginSendsView { plugin: string, sent: number, cap: number }
+/** One module's bulk mail in the last 24 hours, against its cap. */
+export interface BulkModuleSendsView { plugin: string, sent: number, cap: number }
 
 export interface BulkListsView {
   lists: BulkListView[]
-  plugins: BulkPluginSendsView[]
+  plugins: BulkModuleSendsView[]
   /** Erased people's objections kept as keyed hashes: they belong to no list any more. */
   objections: number
 }
@@ -118,7 +118,7 @@ export interface BulkSubscriberView {
   contactId: string
   address: string
   status: BulkSubscriberStatus
-  /** Where they signed up, as the plugin names it. */
+  /** Where they signed up, as the module names it. */
   source: string | null
   requestedAt: string
   confirmedAt: string | null

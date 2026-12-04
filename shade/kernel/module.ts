@@ -31,7 +31,7 @@ export interface ModuleManifest {
 export const defineModule = (module: ModuleManifest): ModuleManifest => module
 
 /**
- * What a module declares of the permission model (decision 0010, decision 0019 point 1.3), in the shape a plugin's
+ * What a module declares of the permission model (decision 0010, decision 0019 point 1.3), in the shape a module's
  * manifest part `permissions` uses, plus what only a module may declare. The kernel keeps the mechanism (`decide`,
  * the ceilings, the registry) and knows no module's action; each module declares its own in a browser-safe
  * `shared/permissions.ts` of one of its parts, gathered in `shade/exports/permissions.ts` and registered at start
@@ -42,12 +42,12 @@ export interface ModulePermissions<A extends string = string, S extends string =
   module: string
   /**
    * The first words its actions and steps start with: its own, and no other declarer's (`tokens` is the team's,
-   * `rebuild` and `build` the delivery's). A plugin may not take one as its name (`reservedNames`).
+   * `rebuild` and `build` the delivery's). A module may not take one as its name (`reservedNames`).
    */
   namespaces: readonly string[]
-  /** Its actions with their classes (decision 0010 point 4), as a plugin's `permissions.actions`; `[]` for none. */
+  /** Its actions with their classes (decision 0010 point 4), as a module's `permissions.actions`; `[]` for none. */
   actions: Readonly<Record<A, readonly ActionClass[]>>
-  /** Default grants for editors and AI team members, as a plugin's `permissions.grants`; admins hold every action. */
+  /** Default grants for editors and AI team members, as a module's `permissions.grants`; admins hold every action. */
   grants?: Readonly<Partial<Record<GrantableRole, readonly NoInfer<A>[]>>>
   /**
    * What core's own work holds of them (decision 0010 point 16): the `system` actor's actions, each with the work
@@ -70,7 +70,7 @@ export interface ModulePermissions<A extends string = string, S extends string =
   tokenOnly?: Readonly<Partial<Record<NoInfer<A>, ApiTokenKind>>>
   /**
    * The names of the actions it registers as they come (`registerModuleActions`, `kernel/permissions.ts`), each in one
-   * of its namespaces: content's collections. A plugin's `uses` may name one before it is registered.
+   * of its namespaces: content's collections. A module's `uses` may name one before it is registered.
    */
   registers?: RegExp
 }

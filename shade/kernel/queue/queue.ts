@@ -6,7 +6,7 @@ import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from 
 import { currentTraceParent, span } from '../trace.ts'
 import { announce } from '../coordination/follow.ts'
 import { isPartOn } from '../module-switch.ts'
-import { isPluginOn } from '../plugins/switch.ts'
+import { isInstalledModuleOn } from '../modules/switch.ts'
 import type { DbOrTx } from '../db/index.ts'
 import { QueueHandBack, type ConsumedQueue, type QueueSettings } from './consumer.ts'
 import type { QueuedJob, WorkQueue } from '../ports.ts'
@@ -14,7 +14,7 @@ import { queueOutbox } from './queue.sql.ts'
 import { kernelData } from '../data/module-data.ts'
 
 /*
- * Core's queues (decision 0013 point 15; plugin platform design §4.6): work done after a change commits, on the worker
+ * Core's queues (decision 0013 point 15; module platform design §4.6): work done after a change commits, on the worker
  * container role, retried with backoff, and recorded where it belongs when it runs out of tries.
  *
  * - A part defines its queue once (`defineQueue`): its name, how many jobs at once, its tries and its handler, which
@@ -29,14 +29,14 @@ import { kernelData } from '../data/module-data.ts'
  *   flight, it restarted, and that queue's jobs sent and not done are added again at once (`lostQueues`). Any job sent
  *   but not done after `OUTBOX_RESEND_MS` is added again too, in case Redis lost it otherwise; one still in flight
  *   holds its dedupe key, so either adds nothing. It sends only the jobs of
- *   queues defined in this process; a plugin's jobs go when it is uninstalled (`plugin-jobs.ts`).
+ *   queues defined in this process; a module's jobs go when it is uninstalled (`module-jobs.ts`).
  * - The kernel's `QueueConsumer` runs them; each try first checks that the job's row still waits (`stillWaiting`). A job
  *   done or given up is marked finished with its data cleared (`settleJob`), and kept for its retention period, 7 days
  *   by default (the retention kind `queue-jobs`, registered by the operations module: `features/queue/server/kept-data.ts`).
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
  * - A queue can belong to a core feature (`feature`, decision 0003 point 20.5). While an admin has it switched off, its jobs
  *   are neither sent nor claimed: they wait (never dropped) and run when the feature is on again.
- * - Plugins' jobs are queues too, `plugin:<plugin>:<job>` (`plugin-jobs.ts`, decision 0007 point 8.4). While its plugin is
+ * - Modules' jobs are queues too, `plugin:<module>:<job>` (`module-jobs.ts`, decision 0007 point 8.4). While its module is
  *   off (`plugin`), a queue's jobs wait as a switched-off feature's do, never given up (decision 0014 point 5).
  */
 
@@ -57,25 +57,25 @@ export interface QueueDefinition<T> extends QueueSettings {
   handle: (ctx: ServiceContext, data: T, job: { attempt: number, last: boolean, signal: AbortSignal }) => Promise<void>
   /** Past its tries, with the last error: recorded where it belongs. */
   giveUp: (ctx: ServiceContext, data: T, error: unknown) => Promise<void>
-  /** The plugin whose queue it is: while that plugin is off its jobs wait, neither sent nor run (decision 0014 point 5). */
+  /** The module whose queue it is: while that module is off its jobs wait, neither sent nor run (decision 0014 point 5). */
   plugin?: string
   /** Whether this process claims its jobs now (the consumer's `claimsHere`), asked with the system's context. */
   claimsHere?: (ctx: ServiceContext) => Promise<boolean>
 }
 
-/** Whether a queue's jobs may go now: its feature and its plugin, if it has one, are on. */
+/** Whether a queue's jobs may go now: its feature and its module, if it has one, are on. */
 const mayRun = (definition: { feature?: string | undefined, plugin?: string | undefined }) =>
-  (!definition.feature || isPartOn(definition.feature)) && (!definition.plugin || isPluginOn(definition.plugin))
+  (!definition.feature || isPartOn(definition.feature)) && (!definition.plugin || isInstalledModuleOn(definition.plugin))
 
 const queues = createRegistry<QueueDefinition<never>>('queue', 'refuse')
 
-/** Defines one of core's queues (at import, by the part that owns it), or a plugin's job (`plugin-jobs.ts`). */
+/** Defines one of core's queues (at import, by the part that owns it), or a module's job (`module-jobs.ts`). */
 export function defineQueue<T>(definition: QueueDefinition<T>): QueueDefinition<T> {
   queues.register(definition.name, definition as QueueDefinition<never>)
   return definition
 }
 
-/** Forgets a queue: a plugin's job, when the catalog loads again. */
+/** Forgets a queue: a module's job, when the catalog loads again. */
 export function unregisterQueue(name: string): void {
   queues.unregister(name)
 }
@@ -247,7 +247,7 @@ export async function cancelJob(tx: DbOrTx, queue: { name: string }, key: string
 
 /**
  * Marks the jobs of `queue` under `key` that gave up as `retried`: an admin tried their work again (a failed
- * background data migration's Retry), so they no longer count against their feature's or plugin's health. How many.
+ * background data migration's Retry), so they no longer count against their feature's or module's health. How many.
  */
 export async function markJobsRetried(tx: DbOrTx, queue: { name: string }, key: string): Promise<number> {
   tx = kernelData.db({ db: tx })
@@ -315,9 +315,9 @@ export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()
 
 /** One round of `relayOutbox`: at most `RELAY_BATCH` jobs. */
 async function relayBatch(db: DbOrTx, queue: WorkQueue, now: Date): Promise<number> {
-  // Only the queues defined here: a removed plugin's jobs would never be claimed. The jobs of a feature an admin
+  // Only the queues defined here: a removed module's jobs would never be claimed. The jobs of a feature an admin
   // switched off stay in the outbox, unsent and kept, until it is on again (decision 0003 point 20.5), as do a switched-off
-  // plugin's (decision 0014 point 5).
+  // module's (decision 0014 point 5).
   const sendable = queues.entries().filter(([, definition]) => mayRun(definition)).map(([name]) => name)
   if (!sendable.length) return 0
   const resendBefore = new Date(now.getTime() - OUTBOX_RESEND_MS)
@@ -403,7 +403,7 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new 
   return ran
 }
 
-/** The names of the queues defined in this process (core's and the loaded plugins'), for the metrics' fixed set of queues. */
+/** The names of the queues defined in this process (core's and the loaded modules'), for the metrics' fixed set of queues. */
 export function queueNames(): string[] {
   return queues.names()
 }
@@ -429,7 +429,7 @@ export function featureOfQueue(queue: string): string | null {
 
 /**
  * How many jobs of each part's queues gave up, each part counted from its own `since` (the fault boundary's window, or
- * its module's last resume): its health (decision 0003 point 20.6, as `failedJobsOf` is a plugin's). One query for every
+ * its module's last resume): its health (decision 0003 point 20.6, as `failedJobsOf` is a module's). One query for every
  * part, bounded by the outbox's retention. A part with no queue, or no job that gave up, is left out.
  */
 export async function failedJobsOfParts(db: DbOrTx, since: ReadonlyMap<string, Date>): Promise<Map<string, number>> {

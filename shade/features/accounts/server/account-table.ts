@@ -5,12 +5,12 @@ import { accounts } from './accounts.sql.ts'
 import { own } from './data.ts'
 
 /*
- * Accounts are people's own accounts (decision 0009): a plugin table referring to one (`accountReference`)
- * holds that account's data, and the plugin loads only when its personal data covers the table. Loaded with every
- * manifest part (exports/manifest-parts.ts), so the check runs wherever plugins load.
+ * Accounts are people's own accounts (decision 0009): a module table referring to one (`accountReference`)
+ * holds that account's data, and the module loads only when its personal data covers the table. Loaded with every
+ * manifest part (exports/manifest-parts.ts), so the check runs wherever modules load.
  */
 registerAccountTable(accounts)
-// Organisations (decision 0009 point 27): a plugin table whose rows go with one is listed by a personal data source.
+// Organisations (decision 0009 point 27): a module table whose rows go with one is listed by a personal data source.
 registerOrganisationTable(organisations)
 
 // Where data kept by account id (kv's `forAccount`, decision 0017) finds its accounts: by address for a person's export

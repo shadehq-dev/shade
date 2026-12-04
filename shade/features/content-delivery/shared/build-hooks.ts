@@ -1,8 +1,8 @@
 /*
  * The one rule for a frontend's build hook (decision 0016), browser-safe: the admin's form, the input schema that saves
  * it and `postWebhook` (`kernel/post-webhook.ts`) that calls it all go by it, so they never disagree. A build hook is an
- * https address, strictly: no plain http, not even the site runner's `/rebuild` (the runner is the website plugin's
- * build hook, a setting of the plugin called through `pluginFetch`, never a frontend). Whether an address is inside
+ * https address, strictly: no plain http, not even the site runner's `/rebuild` (the runner is the website module's
+ * build hook, a setting of the module called through `moduleFetch`, never a frontend). Whether an address is inside
  * the server's own network is only known when it is called: `postWebhook` refuses every such address.
  */
 

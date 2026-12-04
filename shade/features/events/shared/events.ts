@@ -7,10 +7,10 @@ import * as z from 'zod'
 /** An event's full name: a source, then at least a thing and a verb, lowercase words. */
 export const EVENT_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*){2,}$/
 
-/** Who caused an event (decision 0010 point 1): a team member, a token (of its member), a plugin, a program or the system. */
+/** Who caused an event (decision 0010 point 1): a team member, a token (of its member), a module, a program or the system. */
 export interface EventPrincipal {
   kind: 'member' | 'token' | 'plugin' | 'program' | 'system'
-  /** The member's id (a token's member), the plugin's or program's name, or the system's work (`retention`). */
+  /** The member's id (a token's member), the module's or program's name, or the system's work (`retention`). */
   id: string
 }
 
@@ -25,7 +25,7 @@ export interface ShadeEvent<D = unknown> {
   id: string
   /** `<source>.<thing>.<verb>`: `entries.entry.published`, `commerce.order.paid`. */
   name: string
-  /** The core feature or plugin that declares it. */
+  /** The core feature or module that declares it. */
   source: string
   subject: EventSubject
   /** When it happened, ISO 8601. */
@@ -36,9 +36,9 @@ export interface ShadeEvent<D = unknown> {
 }
 
 /**
- * Each catalog event's data as a plugin's `on` handler gets it, its full view (decision 0014 point 2), by full name. The
- * feature that declares an event adds it here beside its `defineEvent`, and a plugin may add its own `emits` the same
- * way (`declare module '@shadestack/plugin-sdk/server' { interface EventPayloads { … } }`); an event not named here
+ * Each catalog event's data as a module's `on` handler gets it, its full view (decision 0014 point 2), by full name. The
+ * feature that declares an event adds it here beside its `defineEvent`, and a module may add its own `emits` the same
+ * way (`declare module '@shadestack/module-sdk/server' { interface EventPayloads { … } }`); an event not named here
  * reads as `unknown`. Types only: nothing checks them when the event is delivered.
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging, one feature at a time

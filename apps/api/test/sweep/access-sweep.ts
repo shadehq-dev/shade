@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/testing'
-import { roleGrants, setPluginSwitch } from '@shadestack/core/testing'
+import { roleGrants, setInstalledModuleSwitch } from '@shadestack/core/testing'
 import {
   createApiToken,
   createCustomRole,
@@ -15,13 +15,13 @@ import {
   type ServiceContext
 } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadDevPlugins, setUntrustedPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
+import { loadDevModules, setUntrustedModules, type LoadedModules } from '@shadestack/core/installed'
 import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // The collections with tables beside core's (core has no built-in collections since decision 0002 point 3): the entry-probe fixture's.
-import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
-import { accountProbeNotes } from '../../../../shade/test/testing/fixtures/plugins/account-probe/server/notes.sql.ts'
+import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/modules/entry-probe/testing.ts'
+import { accountProbeNotes } from '../../../../shade/test/testing/fixtures/modules/account-probe/server/notes.sql.ts'
 import { createApp } from '../../src/bootstrap/app.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { memoryRedis } from '../testing/redis.ts'
@@ -39,11 +39,11 @@ import { testRuntime } from '../testing/runtime.ts'
  * checks that are not per route.
  *
  * Every route against every kind of actor (decision 0018). The real app (both roles, on a test database,
- * with core's fixture plugins) lists every route it serves; each is called as each actor of `ACTORS` and must answer
+ * with core's fixture modules) lists every route it serves; each is called as each actor of `ACTORS` and must answer
  * what `access-table.ts` says. A route missing from the table fails, so each new route is decided on purpose; a route
- * in the table that the app no longer serves fails too. Plugin routes are the fixture plugins' (their editor, token,
- * public and user routes, with the grants their manifests list), this test's own plugin's (a token route and a
- * webhook) and an untrusted plugin's, through the same wrapper the sandbox's plugins get (`untrustedPluginOf`).
+ * in the table that the app no longer serves fails too. Module routes are the fixture modules' (their editor, token,
+ * public and user routes, with the grants their manifests list), this test's own module's (a token route and a
+ * webhook) and an untrusted module's, through the same wrapper the sandbox's modules get (`untrustedModuleOf`).
  *
  * Each call carries what the actor's own client would send (the admin's origin for /api, the site's for the visitor
  * routes) and input that passes the route's schema (`INPUT`; an empty JSON body when the schema takes it), from an
@@ -60,7 +60,7 @@ export function accessSweep(file: string): void {
   const parts = accessParts(readdirSync(dirname(path)))
   describe(`every route against every kind of actor (decision 0018), part ${part + 1} of ${parts}`, () => {
     let test: TestDatabase
-    let loaded: LoadedPlugins
+    let loaded: LoadedModules
     let runtime: Runtime
     let api: ReturnType<typeof createApp>
     /** The app on a real Node server, as in production (the MCP route needs Node's request and response). */
@@ -80,12 +80,12 @@ export function accessSweep(file: string): void {
       scratch = mkdtempSync(join(tmpdir(), 'shade-access-'))
       writeFileSync(join(scratch, 'index.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
       writeFileSync(join(scratch, '200.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
-      const plugins = await loadDevPlugins(['content-probe', 'account-probe', 'slot-probe'].map(name => `${fixtures}/${name}`))
+      const plugins = await loadDevModules(['content-probe', 'account-probe', 'slot-probe'].map(name => `${fixtures}/${name}`))
       loaded = await loadEntryProbe(test, { plugins: [...plugins.map(({ plugin }) => plugin), accessProbe] })
-      // The untrusted plugin joins as the runtime adds untrusted plugins, and is switched on with the others.
-      setUntrustedPlugins([sandboxProbe])
+      // The untrusted module joins as the runtime adds untrusted modules, and is switched on with the others.
+      setUntrustedModules([sandboxProbe])
       const names = [...loaded.plugins.map(plugin => plugin.name), sandboxProbe.name]
-      setPluginSwitch(names, names)
+      setInstalledModuleSwitch(names, names)
 
       runtime = testRuntime({
         SHADE_API_URL: ADMIN,
@@ -127,7 +127,7 @@ export function accessSweep(file: string): void {
       await test.owner.update(tables.teamMembers).set({ role: 'admin' }).where(eq(tables.teamMembers.id, formerAi.id))
       for (const actor of ['admin', 'editor', 'custom'] as const) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
       // An admin's automation token (decision 0010 point 14), made as an admin makes one, on the admin API: it may read
-      // and upload media, read and edit the posts, and read the settings and the plugins, nothing else.
+      // and upload media, read and edit the posts, and read the settings and the modules, nothing else.
       const automation = await request('/api/tokens', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': nextAddress(), ...credentials.get('admin') },
@@ -147,7 +147,7 @@ export function accessSweep(file: string): void {
       expect(settings.status, await settings.clone().text()).toBe(200)
     })
     afterAll(async () => {
-      setUntrustedPlugins([])
+      setUntrustedModules([])
       resetEntryProbe()
       await new Promise(resolve => server ? server.close(resolve) : resolve(undefined))
       await runtime?.close().catch(() => {})
@@ -182,7 +182,7 @@ export function accessSweep(file: string): void {
       return variants
     }
 
-    /** Every route the app serves, as `METHOD /path`: the plugins' dispatchers stand for each route of each plugin. */
+    /** Every route the app serves, as `METHOD /path`: the modules' dispatchers stand for each route of each module. */
     function servedRoutes(app: ReturnType<typeof createApp>, withVariants = false): string[] {
       const served = new Set<string>()
       for (const { method, path } of app.routes) {

@@ -24,7 +24,7 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  *   disabled; a save sends neither, and the server keeps them as stored.
  * - Entry limits of the member's custom role (decision 0010 point 19): an entry outside them (`meta.limited`) is shown
  *   to view, with a note, and nothing that changes it is offered. Admins see and change the entry's groups.
- * - Plugins (decision 0012; E4): their panels beside the form, their actions next to Publish and their chips in the
+ * - Modules (decision 0012; E4): their panels beside the form, their actions next to Publish and their chips in the
  *   status row (`admin.panels`, `entryActions`, `entryChips`).
  */
 const { t } = useI18n()
@@ -54,7 +54,7 @@ const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
 /** A publish or unpublish under way: its button shows it, and the bar's buttons wait. */
 const busy = ref<'publishing' | 'unpublishing' | null>(null)
-/** Bumped when the status row's parts (plugins' chips and actions) should read again: after a publish or unpublish. */
+/** Bumped when the status row's parts (modules' chips and actions) should read again: after a publish or unpublish. */
 const refreshes = ref(0)
 const historyOpen = ref(false)
 /** The entry as loaded (in the current language), and the text in it that is not translated yet. */
@@ -164,11 +164,11 @@ await load()
 watch([id, language], () => load())
 
 /**
- * The plugins' panels beside this editor (decision 0012), and their actions and chips (`PluginEntrySlots`, E4). One
+ * The modules' panels beside this editor (decision 0012), and their actions and chips (`ModuleEntrySlots`, E4). One
  * that changed the entry through the API asks for it to be loaded again; with unsaved changes the editor keeps them,
  * and saving meets the usual conflict instead.
  */
-const panels = usePluginParts().panelsFor(() => slug)
+const panels = useModuleParts().panelsFor(() => slug)
 async function onPanelChanged() {
   if (!dirty.value) await load()
 }
@@ -395,7 +395,7 @@ function showFirstIssue() {
 const [DefineStatus, ReuseStatus] = createReusableTemplate()
 /**
  * The language and the status go in the navbar when the editor itself is wide enough (896 px), otherwise in a row of
- * their own: measured on the editor, not the window, since a plugin's panel may share the screen with it. From 576 px
+ * their own: measured on the editor, not the window, since a module's panel may share the screen with it. From 576 px
  * of editor the title keeps at least `TITLE_MIN` (or its whole text, if shorter), and the buttons show their labels
  * only while that fits: the title is the last to give way. Narrower, the buttons show icons only and the title takes what is left. Until the editor is measured, its
  * width is guessed from the window, so the status does not jump on load.
@@ -505,8 +505,8 @@ watch([headerWidth, buttonsWidth, title], async () => {
       data-testid="entry-issues"
       @click="showFirstIssue"
     />
-    <!-- Plugins' chips (E4; experimental): read again after a publish or unpublish. -->
-    <PluginEntrySlots
+    <!-- Modules' chips (E4; experimental): read again after a publish or unpublish. -->
+    <ModuleEntrySlots
       v-if="!isNew && entry"
       :key="`chips-${refreshes}`"
       kind="entry-chip"
@@ -544,8 +544,8 @@ watch([headerWidth, buttonsWidth, title], async () => {
               :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
               @click="save"
             />
-            <!-- Plugins' actions next to Publish (E4; experimental), such as scheduling or adding to a release. -->
-            <PluginEntrySlots
+            <!-- Modules' actions next to Publish (E4; experimental), such as scheduling or adding to a release. -->
+            <ModuleEntrySlots
               v-if="!isNew && entry"
               :key="`actions-${refreshes}`"
               kind="entry-action"
@@ -594,7 +594,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
     </template>
 
     <template #body>
-      <!-- With plugins' panels for this collection (decision 0012), they go beside the form on a wide editor. -->
+      <!-- With modules' panels for this collection (decision 0012), they go beside the form on a wide editor. -->
       <div :class="panels.length && entry && !isNew ? 'flex w-full flex-col gap-6 xl:flex-row xl:items-start' : 'contents'">
         <div class="flex w-full min-w-0 flex-col gap-4 xl:flex-1">
           <!-- Core features' parts above the form (presence's notice that another member saved). -->
@@ -635,7 +635,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
           />
           <EntryGroups v-if="entry && !isNew && !isSingleton && can('team.manage')" :collection="slug" :entry-id="entry.id" />
         </div>
-        <PluginPanels
+        <ModulePanels
           v-if="entry && !isNew && panels.length"
           :collection="slug"
           :entry="entry"

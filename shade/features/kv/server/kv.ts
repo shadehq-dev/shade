@@ -1,29 +1,29 @@
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { and, asc, eq, getTableName, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isTracing, span } from '../../../kernel/trace.ts'
 import { conflict, forbidden, notFound, validation } from '../../../kernel/errors.ts'
-import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { installedModuleOf, requireCapability } from '../../../kernel/modules/capabilities/index.ts'
 import { keyPage, normalizeUuid, startsWithPattern } from '../../../kernel/service-helpers.ts'
 import { isAccount } from '../../privacy/server/index.ts'
-import { pluginKvData } from './kv.sql.ts'
+import { moduleKvData } from './kv.sql.ts'
 import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 import { inTransaction } from '../../../kernel/context.ts'
 
 /*
- * kv (decision 0013 point 14; decision 0007 point 4): every plugin's own key-value storage with atomic counters,
+ * kv (decision 0013 point 14; decision 0007 point 4): every module's own key-value storage with atomic counters,
  * stored in Postgres (`plugin_kv`), behind the `kv` capability. A provider, the same for both kinds of
- * plugin: a trusted plugin calls `pluginKv(ctx)`, an untrusted one `shade.kv` in the sandbox, which the bridge answers
+ * module: a trusted module calls `moduleKv(ctx)`, an untrusted one `shade.kv` in the sandbox, which the bridge answers
  * with this service (`sandboxCall`).
  *
- * - The plugin is the one core made the context for (`pluginOfContext`), never `ctx.plugin`: a plugin can't name
+ * - The module is the one core made the context for (`moduleOfContext`), never `ctx.plugin`: a module can't name
  *   another's keys. Every key it reads, writes, lists or counts is its own.
  * - Every call checks the capability first (`requireCapability`): declared, allowed for its trust and, when optional,
  *   switched on. The parameters the admin agreed to give the quotas (`maxKeys`, `maxValueBytes`).
- * - Quotas are checked in the write's transaction, under a lock per plugin, so concurrent writes can't pass them.
+ * - Quotas are checked in the write's transaction, under a lock per module, so concurrent writes can't pass them.
  * - `increment` is one atomic statement: concurrent increments all count.
  * - `forAccount(id)` scopes keys to an account (`account_id`): they are found, exported and erased with the account
  *   (privacy's account data, decision 0017), and deleted when the account is.
@@ -42,8 +42,8 @@ export interface KvListedKey {
   updatedAt: string
 }
 
-/** One plugin's kv, as `pluginKv(ctx)` gives it (the SDK's `PluginKv`). */
-export interface PluginKv {
+/** One module's kv, as `moduleKv(ctx)` gives it (the SDK's `ModuleKv`). */
+export interface ModuleKv {
   /** The value, or a counter's count; null for a key that is not there or has expired. */
   get<T extends KvValue = KvValue>(key: string): Promise<T | null>
   /**
@@ -58,7 +58,7 @@ export interface PluginKv {
   /** Adds `by` (default 1; negative counts down) to a counter atomically and returns the new count. */
   increment(key: string, by?: number): Promise<number>
   /** The same kv scoped to one account: found, exported and erased with it (`personal: 'account'`). */
-  forAccount(accountId: string): PluginKv
+  forAccount(accountId: string): ModuleKv
 }
 
 /** Today's sandbox limits, the `kv` capability's defaults (decision 0013). */
@@ -66,7 +66,7 @@ export const KV_DEFAULT_MAX_KEYS = 10_000
 export const KV_MAX_MAX_KEYS = 100_000
 export const KV_DEFAULT_MAX_VALUE_BYTES = 256 * 1024
 export const KV_MAX_MAX_VALUE_BYTES = 1024 * 1024
-/** The longest key a plugin may give. */
+/** The longest key a module may give. */
 export const KV_MAX_KEY_LENGTH = 200
 /** A `ttlMs` lies between one second and 366 days. */
 const MIN_TTL_MS = 1000
@@ -75,12 +75,12 @@ const MAX_TTL_MS = 366 * 24 * 60 * 60 * 1000
 const MAX_COUNT = Number.MAX_SAFE_INTEGER
 
 /**
- * What separates an account's keys from the plugin's own in `plugin_kv.key`: `\u001f<account id>\u001f<key>`. A plugin's own
+ * What separates an account's keys from the module's own in `plugin_kv.key`: `\u001f<account id>\u001f<key>`. A module's own
  * keys can't contain control characters, so they never meet an account's; reads also compare `account_id`.
  */
 const ACCOUNT_MARK = '\u001F'
 
-/** The quotas of one plugin's kv, from its declaration. */
+/** The quotas of one module's kv, from its declaration. */
 interface KvLimits {
   maxKeys: number
   maxValueBytes: number
@@ -94,7 +94,7 @@ const limitsOf = (params: Record<string, unknown> | null): KvLimits => ({
 // eslint-disable-next-line no-control-regex -- control characters are what it refuses
 const CONTROL = /[\u0000-\u001F\u007F]/
 
-/** A plugin's key: a text of 1 to 200 characters without control characters (VALIDATION otherwise). */
+/** A module's key: a text of 1 to 200 characters without control characters (VALIDATION otherwise). */
 function checkedKey(key: unknown): string {
   if (typeof key !== 'string' || !key || key.length > KV_MAX_KEY_LENGTH || CONTROL.test(key)) {
     throw validation(`A key is a text of 1 to ${KV_MAX_KEY_LENGTH} characters, without control characters`)
@@ -129,7 +129,7 @@ function checkedBy(by: unknown): number {
   return by
 }
 
-/** Where one kv's keys live: the plugin, and the account they belong to (or null for the plugin's own). */
+/** Where one kv's keys live: the module, and the account they belong to (or null for the module's own). */
 interface Scope {
   plugin: string
   accountId: string | null
@@ -138,9 +138,9 @@ interface Scope {
 const storedKey = (scope: Scope, key: string) => (scope.accountId ? `${ACCOUNT_MARK}${scope.accountId}${ACCOUNT_MARK}${key}` : key)
 const ownKey = (scope: Scope, stored: string) => (scope.accountId ? stored.slice(scope.accountId.length + 2) : stored)
 
-const t = pluginKvData
+const t = moduleKvData
 
-/** The rows of this scope: the plugin's, with this account id or none. */
+/** The rows of this scope: the module's, with this account id or none. */
 const inScope = (scope: Scope): SQL => and(eq(t.plugin, scope.plugin), scope.accountId ? eq(t.accountId, scope.accountId) : isNull(t.accountId))!
 /** Not expired. */
 const live = (): SQL => or(isNull(t.expiresAt), gt(t.expiresAt, sql`now()`))!
@@ -149,12 +149,12 @@ const sameAccount = (scope: Scope): SQL => (scope.accountId ? sql`${t.accountId}
 
 /** Escapes `%`, `_` and `\` for a LIKE that matches the start of a key. */
 /**
- * Makes room for one new key of `scope.plugin` in `tx`, under the plugin's lock: CONFLICT when its kv holds `maxKeys`
+ * Makes room for one new key of `scope.plugin` in `tx`, under the module's lock: CONFLICT when its kv holds `maxKeys`
  * keys already (keys of all its accounts count). Expired keys are deleted first when it is full, so they never hold a
  * place.
  */
 async function roomForOneMore(tx: DbOrTx, scope: Scope, limits: KvLimits): Promise<void> {
-  // One writer of new keys per plugin at a time: two can't both take the last place.
+  // One writer of new keys per module at a time: two can't both take the last place.
   await advisoryLock(tx, `kv:${scope.plugin}`)
   const count = async () => (await tx.select({ count: sql<number>`count(*)::int` }).from(t).where(eq(t.plugin, scope.plugin)))[0]?.count ?? 0
   if (await count() < limits.maxKeys) return
@@ -169,7 +169,7 @@ async function takenElsewhere(db: DbOrTx, scope: Scope, key: string): Promise<bo
 }
 
 /** The kv of one scope, after the capability check that gave `limits`. */
-function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimits>): PluginKv {
+function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimits>): ModuleKv {
   return {
     async get<T extends KvValue = KvValue>(key: string): Promise<T | null> {
       const name = storedKey(scope, checkedKey(key))
@@ -272,18 +272,18 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
 }
 
 /**
- * The kv of the plugin core made `ctx` for (`pluginOfContext`; FORBIDDEN for core's own contexts and contexts a
- * plugin made up). Every call checks the `kv` capability first (FORBIDDEN without it, counted for the plugin) and keeps
+ * The kv of the module core made `ctx` for (`moduleOfContext`; FORBIDDEN for core's own contexts and contexts a
+ * module made up). Every call checks the `kv` capability first (FORBIDDEN without it, counted for the module) and keeps
  * to its quotas: `maxKeys` keys (CONFLICT when full) of at most `maxValueBytes` each (VALIDATION).
  */
-export function pluginKv(ctx: ServiceContext): PluginKv {
-  const plugin = pluginOf(ctx, () => forbidden({ key: 'kv.errors.pluginsOwn' }, 'kv is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+export function moduleKv(ctx: ServiceContext): ModuleKv {
+  const plugin = installedModuleOf(ctx, () => forbidden({ key: 'kv.errors.modulesOwn' }, 'kv is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   const kv = scopedKv(ctx, { plugin, accountId: null }, async () => limitsOf(await requireCapability(ctx, 'kv')))
   return isTracing() ? tracedKv(kv, plugin) : kv
 }
 
-/** The plugin's kv with each call a span (decision 0018 point 11.3): `ctx.kv <call>` with `plugin`, never the key or the value. */
-function tracedKv(kv: PluginKv, plugin: string): PluginKv {
+/** The module's kv with each call a span (decision 0018 point 11.3): `ctx.kv <call>` with `plugin`, never the key or the value. */
+function tracedKv(kv: ModuleKv, plugin: string): ModuleKv {
   const call = <T>(name: string, work: () => Promise<T>) => span(`ctx.kv ${name}`, { plugin }, work)
   return {
     get: <T extends KvValue = KvValue>(key: string) => call('get', () => kv.get<T>(key)),
@@ -297,32 +297,32 @@ function tracedKv(kv: PluginKv, plugin: string): PluginKv {
 
 // ── For core: privacy, uninstalling, the purge ──────────────────────────────────────────────────────────────
 
-/** An account's keys of every plugin, for a person's export (privacy's account data, decision 0017). */
+/** An account's keys of every module, for a person's export (privacy's account data, decision 0017). */
 export async function kvOfAccounts(ctx: DataContext, accountIds: readonly string[]): Promise<{ plugin: string, key: string, value: unknown, updatedAt: string }[]> {
   if (!accountIds.length) return []
   const rows = await db(ctx).select().from(t).where(inArray(t.accountId, [...accountIds])).orderBy(asc(t.plugin), asc(t.key))
   return rows.map(row => ({ plugin: row.plugin, key: ownKey({ plugin: row.plugin, accountId: row.accountId }, row.key), value: row.counter ?? row.value, updatedAt: row.updatedAt.toISOString() }))
 }
 
-/** Deletes accounts' keys of every plugin (their erasure, or their account deleted); returns how many. */
+/** Deletes accounts' keys of every module (their erasure, or their account deleted); returns how many. */
 export async function forgetKvOfAccounts(ctx: DataContext, accountIds: readonly string[]): Promise<number> {
   if (!accountIds.length) return 0
   return (await db(ctx).delete(t).where(inArray(t.accountId, [...accountIds])).returning({ key: t.key })).length
 }
 
-/** A plugin's keys as stored, for its backup before uninstalling and its export. */
-export async function kvRowsOf(ctx: DataContext, plugin: string): Promise<(typeof pluginKvData.$inferSelect)[]> {
+/** A module's keys as stored, for its backup before uninstalling and its export. */
+export async function kvRowsOf(ctx: DataContext, plugin: string): Promise<(typeof moduleKvData.$inferSelect)[]> {
   return db(ctx).select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
 }
 
-/** Deletes every key of a plugin (uninstalling it, after its backup); returns how many. */
+/** Deletes every key of a module (uninstalling it, after its backup); returns how many. */
 export async function forgetKv(ctx: DataContext, plugin: string): Promise<number> {
   return (await db(ctx).delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
 }
 
-// A plugin's kv, its own keys and its accounts', backed up and forgotten when it is uninstalled (review foundation 1).
-registerPluginOwnedData({
+// A module's kv, its own keys and its accounts', backed up and forgotten when it is uninstalled (review foundation 1).
+registerModuleOwnedData({
   key: 'kv',
-  backup: own(async (db, plugin) => ({ [getTableName(pluginKvData)]: await kvRowsOf({ db }, plugin) })),
+  backup: own(async (db, plugin) => ({ [getTableName(moduleKvData)]: await kvRowsOf({ db }, plugin) })),
   forget: own(async (tx, plugin) => ({ kvKeys: await forgetKv({ db: tx }, plugin) }))
 })

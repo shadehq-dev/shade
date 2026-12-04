@@ -5,7 +5,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { whenStreamEnds } from '../../../kernel/tickets.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAuditAlone } from '../../audit/server/index.ts'
-import { exportedPlugins } from '../../plugin-manager/server/index.ts'
+import { exportedModules } from '../../packages/server/index.ts'
 import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
 import { hostOf, manifestFor, type InstanceExport } from './export.ts'
 import { writeExport, type ExportSink } from './layout.ts'
@@ -16,7 +16,7 @@ import { db } from './data.ts'
  * A content export (decision 0007 point 11.12): an instance's content and settings without any person, for a developer's
  * machine (Shade Desk's pull) or another instance. The same format as the instance's export (`shade-export/1`, its
  * manifest's `scope` is `content`), from the same allow-lists, in one snapshot, measured then streamed. It holds no team
- * members or accounts, no secret, and of each plugin only its settings without secrets. The console only
+ * members or accounts, no secret, and of each module only its settings without secrets. The console only
  * (`export --content`): an operator with the server's environment, so no signing in again and no email; audited.
  */
 
@@ -43,7 +43,7 @@ export async function startContentExport(ctx: ServiceContext): Promise<InstanceE
   try {
     snapshot = await openSnapshot(db(ctx), 'a content export')
     const inSnapshot = withDb(ctx, snapshot.tx)
-    const plugins = await exportedPlugins(inSnapshot)
+    const plugins = await exportedModules(inSnapshot)
     const write = (sink: ExportSink) => writeExport(inSnapshot, sink, plugins, 'content')
     const plan = await measure(write)
     const { createdAt, address, site, manifestOf, manifestBytes } = await manifestFor(inSnapshot, 'content', plugins, plan)

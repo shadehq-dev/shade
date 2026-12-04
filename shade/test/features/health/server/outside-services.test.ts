@@ -8,7 +8,7 @@ import { listOutsideServices, retryOutsideService } from '../../../../features/h
 
 /*
  * The outside services SHADE stopped calling (decision 0018 point 13.10): the breakers that are not closed, for whoever may
- * read the plugins' health, and "Try now" for admins, audited.
+ * read the modules' health, and "Try now" for admins, audited.
  */
 
 const failing = () => Promise.resolve(new Response('', { status: 503 }))

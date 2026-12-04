@@ -166,9 +166,9 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
     throw notFound()
   }
   if (!model.config.publicApi) throw notFound()
-  // A plugin's own actor that may read the published site (`content.read` in its `uses`) reads any public collection's
-  // published entries, as the read API serves them to a read token (decision 0012: the website plugin's item pages of
-  // another plugin's collection); never their drafts, which need the collection's own read action.
+  // A module's own actor that may read the published site (`content.read` in its `uses`) reads any public collection's
+  // published entries, as the read API serves them to a read token (decision 0012: the website module's item pages of
+  // another module's collection); never their drafts, which need the collection's own read action.
   if (ctx.actor?.role === 'plugin' && checkCan(ctx.actor, 'content.read')) return model
   can(ctx, model, 'read')
   return model
@@ -289,7 +289,7 @@ function plainField(model: Model, path: string): { field: FieldDescriptor, colum
  * asked for, in `locale` with the default language's text where a translation is missing, in the public API's order.
  * One query: the published versions (or the main table without drafts) and the language's translations beside them;
  * no populate, media or links. Same rules as `listPublicEntries`: NOT_FOUND without `publicApi`, the read action, only
- * `publicApi.fields` (a hidden or unknown field is VALIDATION, never left out). Experimental in the plugin SDK.
+ * `publicApi.fields` (a hidden or unknown field is VALIDATION, never left out). Experimental in the module SDK.
  */
 export async function listPublishedSummaries(ctx: ServiceContext, slug: string, query: z.input<typeof PublishedSummaryQuery>): Promise<PublishedSummary[]> {
   const model = publicModel(ctx, slug)

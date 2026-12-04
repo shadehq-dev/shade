@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Outside hosts a plugin's screens or site parts load from (an embedded map, a video player): added to the
+ * Outside hosts a module's screens or site parts load from (an embedded map, a video player): added to the
  * Content-Security-Policy of the admin or the site, which otherwise only allow SHADE's own origins (known issue 2.5).
  * Browser-safe: the site reads them from its pages (integrations/content-security.ts).
  */
@@ -32,7 +32,7 @@ export const ContentSources = z.partialRecord(z.enum(CONTENT_SOURCE_KINDS), z.ar
 })
 export type ContentSources = z.infer<typeof ContentSources>
 
-/** Several plugins' sources as one, without duplicates. */
+/** Several modules' sources as one, without duplicates. */
 export function mergeContentSources(all: readonly (ContentSources | undefined)[]): ContentSources {
   const merged: ContentSources = {}
   for (const sources of all) {

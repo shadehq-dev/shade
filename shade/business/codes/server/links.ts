@@ -1,9 +1,9 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { asPlugin, pluginOfContext } from '../../../kernel/context.ts'
+import { asModule, moduleOfContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput } from '../../../kernel/errors.ts'
 import { coreCatalogue, messagesFrom } from '../../../kernel/messages.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { IssueCodeInput, LinkInput, LinkView, RedeemLinkInput } from '../shared/codes.ts'
@@ -11,7 +11,7 @@ import { issueToken, peekToken, redeemToken } from './codes.ts'
 import { db } from './data.ts'
 
 /*
- * Signed links (decision 0002 point 21.8), served by SHADE for every owner. The owner of a purpose (a plugin's manifest
+ * Signed links (decision 0002 point 21.8), served by SHADE for every owner. The owner of a purpose (a module's manifest
  * part `links`, or a core part) says what a link shows and does, as data (`LinkView`); SHADE checks the token and
  * serves the answer on the account API, both as its own page (`landing.ts`) and as JSON for a frontend that shows the link
  * on a page of its own (`/api/v1/account/links/peek` and `/redeem`; `@shadestack/client`'s `peekLink` and `redeemLink`).
@@ -33,12 +33,12 @@ export interface LinkPurpose {
 const purposes = new Map<string, LinkPurpose>()
 const keyOf = (owner: string, purpose: string) => `${owner}/${purpose}`
 
-/** Adds the purposes of an owner (a plugin, through its manifest; or `core`). */
+/** Adds the purposes of an owner (a module, through its manifest; or `core`). */
 export function registerLinkPurpose(owner: string, purpose: string, handler: LinkPurpose): void {
   purposes.set(keyOf(owner, purpose), handler)
 }
 
-/** Forgets every purpose of `owner` (the plugin loader's reset). */
+/** Forgets every purpose of `owner` (the module loader's reset). */
 export function unregisterLinkPurposes(owner: string): void {
   for (const key of [...purposes.keys()]) if (key.startsWith(`${owner}/`)) purposes.delete(key)
 }
@@ -85,7 +85,7 @@ export async function linkUrl(ctx: ServiceContext, link: { owner: string, purpos
  */
 export async function issueLink(ctx: ServiceContext, input: IssueCodeInput, now = new Date()): Promise<{ token: string, url: string | null }> {
   const { purpose } = parseInput(IssueCodeInput, input)
-  const owner = pluginOfContext(ctx) ?? 'core'
+  const owner = moduleOfContext(ctx) ?? 'core'
   if (!hasLinkPurpose(owner, purpose)) throw new Error(`No link purpose "${purpose}" of ${owner}: declare it in the manifest part \`links\``)
   const token = await issueToken(ctx, input, now)
   return { token, url: await linkUrl(ctx, { owner, purpose, token }) }
@@ -101,8 +101,8 @@ export async function invalidView(ctx: ServiceContext): Promise<LinkView> {
 /** The owner's purpose, its context and what the token opens; null when any of it does not work. */
 async function opened(ctx: ServiceContext, link: { owner: string, purpose: string, token: string }, now: Date) {
   const handler = purposes.get(keyOf(link.owner, link.purpose))
-  if (!handler || (link.owner !== 'core' && !isPluginOn(link.owner))) return null
-  const owned = link.owner === 'core' ? ctx : asPlugin(ctx, link.owner)
+  if (!handler || (link.owner !== 'core' && !isInstalledModuleOn(link.owner))) return null
+  const owned = link.owner === 'core' ? ctx : asModule(ctx, link.owner)
   const found = await peekToken(owned, { purpose: link.purpose, secret: link.token }, now)
   return found ? { handler, owned, found } : null
 }

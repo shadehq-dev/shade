@@ -2,11 +2,11 @@
 import '../../../../features/team/server/kept-data.ts'
 import { and, eq, getTableColumns } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-// The capability check the API runs (a plugin without `email` is refused), as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities.ts'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+// The capability check the API runs (a module without `email` is refused), as the module manager registers it.
+import '../../../../features/packages/server/capabilities.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { contactEmail, contactIdOf, findOrAddContacts } from '../../../../features/contacts/server/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -26,7 +26,7 @@ const withAddress = { ...getTableColumns(subs), address: contactEmail(subs.conta
 
 /*
  * Bulk mail rules (decision 0013 point 24, batch C4): double opt-in with proof, List-Unsubscribe with one click,
- * suppression per list, and the wall between bulk and transactional mail. The probe plugin's HTTP flow is in
+ * suppression per list, and the wall between bulk and transactional mail. The probe module's HTTP flow is in
  * apps/api/test/http/controllers/plugins.newsletter.test.ts.
  */
 
@@ -43,17 +43,17 @@ describe('bulk mail rules', () => {
     test = await createTestDatabase()
     sent = []
     failWith = null
-    await loadPlugins([
+    await loadModules([
       { name: 'news', version: '1.0.0', description: 'Has a list', capabilities: { email: {} } },
       { name: 'other', version: '1.0.0', description: 'Has a list too', capabilities: { email: {} } },
       { name: 'quiet', version: '1.0.0', description: 'Sends none' }
-    ], { db: test.db, migrate: false, pluginsDir: '.' })
-    setPluginSwitch(['news', 'other', 'quiet'], ['news', 'other', 'quiet'])
+    ], { db: test.db, migrate: false, modulesDir: '.' })
+    setInstalledModuleSwitch(['news', 'other', 'quiet'], ['news', 'other', 'quiet'])
     await updateEmailSettings(base(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' }, smtpPassword: 'geheim123' })
   })
   afterEach(async () => {
-    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
-    setPluginSwitch([], [])
+    await loadModules([], { db: test.db, migrate: false, modulesDir: '.' })
+    setInstalledModuleSwitch([], [])
     setLimits()
     await test.drop()
   })
@@ -67,7 +67,7 @@ describe('bulk mail rules', () => {
       }
     }
   })
-  const as = (plugin: string) => asPlugin(base(), plugin)
+  const as = (plugin: string) => asModule(base(), plugin)
   const news = () => as('news')
 
   const signUp = (address: string, list = 'launch', ctx = news(), now = new Date()) => requestBulkSubscription(ctx, {
@@ -171,7 +171,7 @@ describe('bulk mail rules', () => {
     expect((await rowOf('ann@example.org', 'offers')).status).toBe('confirmed')
     expect((await rowOf('bob@example.org')).status).toBe('confirmed')
     expect(await bulk('bob@example.org')).toEqual({ sent: true })
-    // A forged or another plugin's token opens nothing.
+    // A forged or another module's token opens nothing.
     await expect(unsubscribeBulk(news(), { token: 'y'.repeat(43) })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(unsubscribeBulk(as('other'), { token: (await rowOf('bob@example.org')).unsubscribeToken })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect((await rowOf('bob@example.org')).status).toBe('confirmed')
@@ -231,7 +231,7 @@ describe('bulk mail rules', () => {
     sent = []
     expect(await signUp('new@example.org', 'launch', news(), new Date(start.getTime() + CONFIRM_COOLDOWN_MS + 2000))).toEqual({ status: 'limited' })
     expect(sent).toEqual([])
-    // Another plugin has its own allowance.
+    // Another module has its own allowance.
     expect(await signUp('new@example.org', 'launch', as('other'), new Date(start.getTime() + CONFIRM_COOLDOWN_MS + 2000))).toEqual({ status: 'sent' })
   })
 

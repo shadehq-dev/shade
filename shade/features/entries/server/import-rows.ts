@@ -66,7 +66,7 @@ function prepared(ctx: ServiceContext, slug: string, entry: ExportedEntry): { mo
  * transaction (`tx`). Permission: the collection's `create`; VALIDATION for data its schema refuses.
  */
 export async function importEntryShell(ctx: ServiceContext, tx: DbOrTx, slug: string, entry: ExportedEntry): Promise<void> {
-  // As content, on the import's transaction: the collection's tables are content's, a plugin's opened to it.
+  // As content, on the import's transaction: the collection's tables are content's, a module's opened to it.
   tx = db({ db: tx })
   const { model, key } = prepared(ctx, slug, entry)
   const data = await validateData(ctx, tx, model, withoutRelations(model.fields, working(entry).data), 'draft', { entryId: String(key), storedData: async () => undefined })

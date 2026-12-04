@@ -4,10 +4,10 @@ import type { WebhookDelivery, WebhookEndpoint, WebhookEndpointCreated, WebhookE
 
 /**
  * Outgoing webhooks (decision 0013 point 16): the addresses events go to. An admin adds an address, picks its events
- * from SHADE's own and those the plugins that are on send (decision 0014: every event with an external view), an
+ * from SHADE's own and those the modules that are on send (decision 0014: every event with an external view), an
  * entry's drafts only after ticking Also send drafts, and copies its signing secret,
  * shown once. Each address has its delivery log, where an event that did not get through after all its tries is sent
- * again. Admins only (`plugins.manage`): where the plugins' data goes is theirs to decide.
+ * again. Admins only (`plugins.manage`): where the modules' data goes is theirs to decide.
  */
 
 definePageMeta({ can: 'plugins.manage' })
@@ -44,7 +44,7 @@ const formOpen = ref(false)
 /** The address being changed, or null for a new one. */
 const editing = ref<WebhookEndpoint | null>(null)
 const state = reactive({ url: '', events: [] as string[], description: '', enabled: true, sendDrafts: false })
-/** The events this address has that no plugin that is on sends now: shown, so they can be taken off. */
+/** The events this address has that no module that is on sends now: shown, so they can be taken off. */
 const staleEvents = computed(() => state.events.filter(key => !events.value.some(event => event.key === key)))
 /** The events the form offers: drafts only while the address takes them. */
 const offered = computed(() => events.value.filter(event => !event.drafts || state.sendDrafts))

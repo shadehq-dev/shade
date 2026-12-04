@@ -1,5 +1,5 @@
-// The capability check the API runs, as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities.ts'
+// The capability check the API runs, as the module manager registers it.
+import '../../../../features/packages/server/capabilities.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
@@ -10,7 +10,7 @@ import { createEntry, publishEntry, saveEntry } from '../../../../features/entri
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
 import { createWebhookEndpoint, listWebhookEvents, setWebhookSeams, updateWebhookEndpoint } from '../../../../features/webhooks/server/webhooks.ts'
 import type { OutboundRequest } from '../../../../kernel/outbound.ts'
-import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*

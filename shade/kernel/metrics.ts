@@ -4,9 +4,9 @@
  * the kernel through `context.ts`): the API serves it on a port of its own (`apps/api/src/metrics/`).
  *
  * Privacy and memory (decision 0018 point 11.6): every label is declared with the values it may take. A value outside them
- * is counted as `other`, so neither a visitor nor a plugin can add a series or put text in one. A label is one of:
- * - a list or a set of values (a set may grow as the code registers queues, plugins and schedules);
- * - a function that gives the values when a series is recorded (the installed plugins' names);
+ * is counted as `other`, so neither a visitor nor a module can add a series or put text in one. A label is one of:
+ * - a list or a set of values (a set may grow as the code registers queues, modules and schedules);
+ * - a function that gives the values when a series is recorded (the installed modules' names);
  * - `{ max }` for names that only the code makes, such as route patterns: the first `max` distinct ones, then `other`.
  * A value longer than 100 characters is `other` as well. Nothing here ever sees an id, a path, an address or visitor input.
  */

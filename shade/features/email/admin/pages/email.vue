@@ -99,10 +99,10 @@ const statusFilter = computed(() => [
   { label: t('email.log.limited'), value: 'limited' }
 ])
 const statusColor = (status: EmailLogEntry['status']) => (status === 'sent' ? 'success' : status === 'retrying' || status === 'suppressed' ? 'warning' : 'error')
-/** What sent it, translated where the admin knows the name (plugins may add their own). */
-/** Core's sources by name; a plugin's (its name) by its own text `<camelName>.email.source`, else the name itself. */
-const pluginSource = (source: string) => `${source.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.email.source`
-const sourceLabel = (source: string) => (te(`email.log.sources.${source}`) ? t(`email.log.sources.${source}`) : te(pluginSource(source)) ? t(pluginSource(source)) : source)
+/** What sent it, translated where the admin knows the name (modules may add their own). */
+/** Core's sources by name; a module's (its name) by its own text `<camelName>.email.source`, else the name itself. */
+const moduleSource = (source: string) => `${source.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.email.source`
+const sourceLabel = (source: string) => (te(`email.log.sources.${source}`) ? t(`email.log.sources.${source}`) : te(moduleSource(source)) ? t(moduleSource(source)) : source)
 const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
   // On a phone the subject and status stay: to whom, when and what sent it go under the subject.
   { accessorKey: 'createdAt', header: t('email.log.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }), meta: wideOnly },

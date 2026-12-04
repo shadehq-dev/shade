@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BACKOFF_MAX_MS, backoffDelay } from '../../kernel/backoff.ts'
 
-/* The process supervisor's backoff (decision 0013 point 12; plugin platform design §4.4, §8). */
+/* The process supervisor's backoff (decision 0013 point 12; module platform design §4.4, §8). */
 
 describe('backoffDelay', () => {
   it('waits 1, 2, 4 … seconds, capped at five minutes, with at most 20 % jitter', () => {

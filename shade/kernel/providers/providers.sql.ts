@@ -4,8 +4,8 @@ import { teamMembers } from '../identity/identity.sql.ts'
 
 /**
  * Provider settings (decision 0013 point 1; was `service_settings`, then `capability_settings`): email, payments, accounts, and the
- * plugin manager's mark of the last secrets rotation. One row each;
- * no row means not set up. Secrets are sealed with the vault, like plugin secrets (0011).
+ * module manager's mark of the last secrets rotation. One row each;
+ * no row means not set up. Secrets are sealed with the vault, like module secrets (0011).
  */
 export const providerSettings = pgTable('provider_settings', {
   /** `email`, `payments`, `accounts`, `secrets-rotation`. */

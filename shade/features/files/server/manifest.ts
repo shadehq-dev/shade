@@ -1,5 +1,5 @@
 import type * as z from 'zod'
-import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/plugins/capabilities/index.ts'
+import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/modules/capabilities/index.ts'
 import { FilesParamsSchema } from '../shared/capability.ts'
 
 // The files capability (decision 0013 point 17): files registers the capability it gives (review foundation 3).

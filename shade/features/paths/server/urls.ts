@@ -3,12 +3,12 @@ import { readSiteSettings } from '../../settings/server/index.ts'
 import { languagesOf, pathOf } from './addresses.ts'
 
 /*
- * Absolute addresses a plugin puts in what leaves the instance (emails, payment redirects, scripts): one place that
- * knows where the account API and the site are, so no plugin builds them by hand.
+ * Absolute addresses a module puts in what leaves the instance (emails, payment redirects, scripts): one place that
+ * knows where the account API and the site are, so no module builds them by hand.
  */
 
 /**
- * An address on the account API for a plugin's route (`/api/v1/account/<plugin>/<path>`), on the address visitors reach it at
+ * An address on the account API for a module's route (`/api/v1/account/<module>/<path>`), on the address visitors reach it at
  * (`ctx.accountUrl`, else `ctx.apiUrl`), with `query` as the query string. Null when neither address is set.
  */
 export function accountApiUrl(ctx: ServiceContext, plugin: string, path: string, query?: Record<string, string>): string | null {

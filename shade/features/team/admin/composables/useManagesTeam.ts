@@ -1,7 +1,7 @@
 import { roleView } from '../../shared/roles.ts'
 
 /**
- * Whether the signed-in editor's role manages others (plugin roles: a plugin role whose `team.roles.give` names roles,
+ * Whether the signed-in editor's role manages others (module roles: a module role whose `team.roles.give` names roles,
  * decision 0010 point 3): they then reach the Team screen, which the API fills with only the members they manage. A
  * convenience for the screens: the API decides.
  */

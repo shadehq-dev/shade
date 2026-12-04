@@ -4,7 +4,7 @@ export { DATA_MIGRATION_STATES, type DataMigrationState }
 
 /** A task as Settings shows it: where it is, how far it got and how its last try failed. */
 export interface DataMigrationView {
-  /** `core:<name>` or `<plugin>:<name>`. */
+  /** `core:<name>` or `<module>:<name>`. */
   id: string
   version: number
   state: DataMigrationState

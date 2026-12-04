@@ -70,7 +70,7 @@ export async function readImageInfo(data: Uint8Array): Promise<ImageInfo | null>
 const MAX_DRAWN_SIDE = 4096
 
 /**
- * Draws an SVG a plugin made as a PNG of the given size (the SDK's `svgToPng`; the website's generated social image).
+ * Draws an SVG a module made as a PNG of the given size (the SDK's `svgToPng`; the website's generated social image).
  * The SVG passes the media library's upload check first (`checkSvg`: no links but to a `#fragment`, no script, no
  * DOCTYPE), so librsvg only ever reads a drawing that loads nothing. It is drawn at a density that makes its own size
  * the size asked, then fitted exactly. Text is drawn with the fonts the server has: draw text as paths for an image

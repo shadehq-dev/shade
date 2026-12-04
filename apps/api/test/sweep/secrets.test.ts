@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { LoadedPlugins } from '@shadestack/core/plugins'
+import type { LoadedModules } from '@shadestack/core/installed'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
 import { testRuntime } from '../testing/runtime.ts'
@@ -65,7 +65,7 @@ describe('an unexpected error', () => {
   it('answers a bare 500: no message, no stack, nothing of the configuration', async () => {
     const runtime = app()
     // Something deep inside fails with details that must stay in the log.
-    const failing = async (): Promise<LoadedPlugins> => {
+    const failing = async (): Promise<LoadedModules> => {
       throw new Error(`database password is ${SECRET}`)
     }
     Object.assign(runtime, { plugins: failing })

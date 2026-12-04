@@ -2,8 +2,8 @@ import { and, count, desc, eq, getTableName, inArray, lt } from 'drizzle-orm'
 import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, validation } from '../../../kernel/errors.ts'
-import { installedPlugins } from '../../../kernel/plugins/loader.ts'
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { installedModules } from '../../../kernel/modules/loader.ts'
+import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { entryLimitOf, getCollection } from '../shared/index.ts'
 import type { Entry } from '../shared/entries.ts'
@@ -37,7 +37,7 @@ const notFoundIn = (model: Model) => notFound({ key: 'entries.errors.notFound', 
  *   copies or published versions), listing them.
  * - Unpublishes it. Its title is kept for the Trash screen. Audit `collections.<slug>.trash`.
  * - With it, `entries.entry.deleted` (decision 0014): its addresses, reviews and search rows go, the site rebuilds when
- *   it was live, and the plugins that hear it in `on` do.
+ *   it was live, and the modules that hear it in `on` do.
  */
 export async function deleteEntry(ctx: ServiceContext, slug: string, id: string): Promise<void> {
   const model = resolveModel(slug)
@@ -94,7 +94,7 @@ async function lockTrashRow(tx: DbOrTx, model: Model, key: Key): Promise<typeof 
  * is live again, with a rebuild).
  * - Permission: delete. NOT_FOUND when it isn't in the trash.
  * - CONFLICT while it uses something that is in the trash (or gone): that is restored first.
- * - Audit `collections.<slug>.untrash`. With it `entries.entry.saved` (search indexes it again, plugins hear it).
+ * - Audit `collections.<slug>.untrash`. With it `entries.entry.saved` (search indexes it again, modules hear it).
  */
 export async function restoreEntry(ctx: ServiceContext, slug: string, id: string): Promise<Entry> {
   const model = resolveModel(slug)
@@ -218,7 +218,7 @@ export async function limitedTrashedEntries(ctx: ServiceContext, items: readonly
 /**
  * Deletes forever the entries that went to the trash before `before`, for retention's `trash` kind (`features/trash`).
  * Each in a savepoint of its own: one still used stays for a later run, and the others still go. A collection not loaded
- * now (its plugin switched off) keeps its trash until it is back. Answers how many went.
+ * now (its module switched off) keeps its trash until it is back. Answers how many went.
  */
 export async function purgeExpiredEntries(ctx: DataContext, before: Date): Promise<number> {
   let deleted = 0
@@ -242,11 +242,11 @@ export async function purgeExpiredEntries(ctx: DataContext, before: Date): Promi
   return deleted
 }
 
-/** The slugs of a plugin's collections. */
-const collectionsOf = (plugin: string) => installedPlugins().find(candidate => candidate.name === plugin)?.collections?.map(collection => collection.slug) ?? []
+/** The slugs of a module's collections. */
+const collectionsOf = (plugin: string) => installedModules().find(candidate => candidate.name === plugin)?.collections?.map(collection => collection.slug) ?? []
 
-// A plugin's entries in the trash are backed up and forgotten with its collections when it is uninstalled.
-registerPluginOwnedData({
+// A module's entries in the trash are backed up and forgotten with its collections when it is uninstalled.
+registerModuleOwnedData({
   key: 'trash',
   backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const slugs = collectionsOf(plugin)

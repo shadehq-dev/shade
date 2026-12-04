@@ -2,9 +2,9 @@ import { and, desc, eq, gt, isNotNull, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { actingAs, forPlugin, pluginOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
+import { actingAs, forModule, moduleOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import { conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, INVALID_INPUT } from '../../../kernel/errors.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { assertCan, can } from '../../../kernel/permissions.ts'
 import type { CorePreviewClaims, PreviewTokens } from '../../../kernel/ports.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
@@ -23,9 +23,9 @@ import { db } from './data.ts'
 /*
  * Core previews of collection entries and version sets (C14, built in T1, 16 November 2026; decisions 0012 point 31 and
  * 0016 point 3; sets E4 point 4). A team member makes a link to a frontend's preview route (`<origin><previewPath>?token=…`)
- * that shows an entry's version, a draft too, or a whole set (a plugin's, such as the editorial plugin's releases), in
+ * that shows an entry's version, a draft too, or a whole set (a module's, such as the editorial module's releases), in
  * the content API's published shapes (`GET /api/v1/content/preview`). A set is read
- * from its owner (`preview-sets.ts`: a plugin's `previewSets`) at every read, as the link's maker.
+ * from its owner (`preview-sets.ts`: a module's `previewSets`) at every read, as the link's maker.
  * - The token is core's own (`PreviewTokens.signCore`): what it shows, the frontend, the language, its maker, its expiry.
  * - A plain link lives 10 minutes and keeps no row. A share link lives 1 hour to 7 days, is kept in `preview_shares`
  *   (never its token), listed per entry and set, and can be revoked.
@@ -49,7 +49,7 @@ const previewsOf = (ctx: ServiceContext): PreviewTokens => {
 
 /**
  * The team member making a link: one who reads content, as a person signed in (the step `content.preview.make`: no
- * AI team member, token, plugin or program; core's own work is nobody's).
+ * AI team member, token, module or program; core's own work is nobody's).
  */
 function makerOf(ctx: ServiceContext): string {
   assertCan(ctx.actor, 'content.read')
@@ -150,11 +150,11 @@ export async function createEntryPreview(ctx: ServiceContext, slug: string, id: 
   }, parsed, frontend, { targetType: slug, targetId: entry.id, what: `${model.config.labels.singular} ${entry.id}` }, now)
 }
 
-/** The set a plugin gives for `subject`, read in its context. */
+/** The set a module gives for `subject`, read in its context. */
 async function readSet(ctx: ServiceContext, owner: string, subject: string): Promise<PreviewSet | null> {
   const sets = previewSetsOf(owner)
-  if (!sets || !isPluginOn(owner)) return null
-  return sets(forPlugin(ctx, owner), subject)
+  if (!sets || !isInstalledModuleOn(owner)) return null
+  return sets(forModule(ctx, owner), subject)
 }
 
 /** A version set's link, its owner's set read first as the maker (every item's collection readable). */
@@ -177,19 +177,19 @@ async function issueSet(ctx: ServiceContext, owner: string, input: z.input<typeo
 }
 
 /**
- * A preview link of one of the plugin's version sets (`@shadestack/plugin-sdk/server`, E4 point 4; experimental): the
- * set its `previewSets` gives for `subject`, as it would be published, on a frontend with a preview route. The plugin
+ * A preview link of one of the module's version sets (`@shadestack/module-sdk/server`, E4 point 4; experimental): the
+ * set its `previewSets` gives for `subject`, as it would be published, on a frontend with a preview route. The module
  * is the context's; it checks its own read action first.
  * - Permission: `content.read` and every item's collection's read action; a signed-in admin or editor only. VALIDATION
- *   for a plugin without `previewSets`; NOT_FOUND when it gives no set for `subject`.
- * - Every read asks the plugin again, as the maker: a set that is gone (null), or a maker who may no longer read it,
+ *   for a module without `previewSets`; NOT_FOUND when it gives no set for `subject`.
+ * - Every read asks the module again, as the maker: a set that is gone (null), or a maker who may no longer read it,
  *   shows nothing.
  * - `shareHours`: a share link (1 to 168 hours), kept and revocable (`listSetPreviewShares`, `revokePreviewShare`);
  *   else 10 minutes. Audit `content.preview`.
  */
 export async function createSetPreview(ctx: ServiceContext, input: z.input<typeof CreateSetPreviewInput>, now = new Date()): Promise<PreviewLinkResult> {
   assertCan(ctx.actor, 'content.read')
-  const plugin = pluginOfContext(ctx)
+  const plugin = moduleOfContext(ctx)
   if (!plugin) throw forbidden()
   return issueSet(ctx, plugin, input, set => ({ targetType: plugin, targetId: input.subject, what: `${set.name} (${plugin})` }), now)
 }
@@ -204,13 +204,13 @@ export async function listPreviewShares(ctx: ServiceContext, target: { collectio
 }
 
 /**
- * The share links of one of the plugin's version sets that have not expired, newest first (revoked ones too, marked):
- * the latest `limit` (100). `@shadestack/plugin-sdk/server`, E4 point 4; experimental. The plugin is the context's; it
+ * The share links of one of the module's version sets that have not expired, newest first (revoked ones too, marked):
+ * the latest `limit` (100). `@shadestack/module-sdk/server`, E4 point 4; experimental. The module is the context's; it
  * checks its own read action first. Permission: `content.read`.
  */
 export async function listSetPreviewShares(ctx: ServiceContext, subject: string, now = new Date(), limit = 100): Promise<PreviewShare[]> {
   assertCan(ctx.actor, 'content.read')
-  const plugin = pluginOfContext(ctx)
+  const plugin = moduleOfContext(ctx)
   if (!plugin) throw forbidden()
   return sharesWhere(ctx, and(eq(previewShares.plugin, plugin), eq(previewShares.subject, subject)), now, limit)
 }
@@ -236,8 +236,8 @@ async function sharesWhere(ctx: ServiceContext, where: SQL | undefined, now: Dat
 
 /**
  * Revokes a share link: it opens nothing from now on. Its maker may, and whoever may change what it shows: the
- * collection's update action for an entry's, and for a plugin's set the plugin, in its own context, which checks its own
- * manage action first (`@shadestack/plugin-sdk/server`, experimental). NOT_FOUND;
+ * collection's update action for an entry's, and for a module's set the module, in its own context, which checks its own
+ * manage action first (`@shadestack/module-sdk/server`, experimental). NOT_FOUND;
  * a revoked share stays revoked. Audit `content.preview.revoke`.
  */
 export async function revokePreviewShare(ctx: ServiceContext, id: string, now = new Date()): Promise<void> {
@@ -248,7 +248,7 @@ export async function revokePreviewShare(ctx: ServiceContext, id: string, now = 
   const own = teamMemberIdOf(ctx) === share.createdBy
   if (!own) {
     if (share.plugin) {
-      if (pluginOfContext(ctx) !== share.plugin) throw forbidden()
+      if (moduleOfContext(ctx) !== share.plugin) throw forbidden()
     } else assertCan(ctx.actor, updateAction(share.collection!))
   }
   if (share.revokedAt) return
@@ -281,7 +281,7 @@ async function asMaker<T>(read: () => Promise<T>): Promise<T> {
 /**
  * What a preview token shows (`GET /api/v1/content/preview?token=…`, behind a read token like the rest of the content
  * API): an entry's version, or a version set's items as it would publish them (`removed`: what it unpublishes), in
- * the published shapes. UNAUTHORIZED (the expiry message) for a token that is forged, expired or a plugin's, a revoked
+ * the published shapes. UNAUTHORIZED (the expiry message) for a token that is forged, expired or a module's, a revoked
  * share, a frontend no longer listed, a maker who may no longer read it (switched off, or their role changed), and a
  * set that is gone (its owner answers null, or is off); NOT_FOUND when an entry it shows is gone. A set's items in
  * collections without a public API are left out.
@@ -329,11 +329,11 @@ export async function readContentPreview(ctx: ServiceContext, query: z.input<typ
 }
 
 /**
- * A preview link of a plugin's own record (C14; `@shadestack/plugin-sdk/server`, experimental until a second plugin
- * uses it): the plugin's own token (`createPreviewToken`: `subject` and `versionId` in the plugin's terms, 10 minutes,
- * read back only by that plugin with `readPreviewToken`) at a frontend's preview route, `<origin><previewPath>?token=…`,
- * so a plugin needs no address setting of its own. The frontend's preview route then asks the plugin's read model.
- * Permission: `content.read`; the plugin checks its record's own read action first. CONFLICT with no frontend that
+ * A preview link of a module's own record (C14; `@shadestack/module-sdk/server`, experimental until a second module
+ * uses it): the module's own token (`createPreviewToken`: `subject` and `versionId` in the module's terms, 10 minutes,
+ * read back only by that module with `readPreviewToken`) at a frontend's preview route, `<origin><previewPath>?token=…`,
+ * so a module needs no address setting of its own. The frontend's preview route then asks the module's read model.
+ * Permission: `content.read`; the module checks its record's own read action first. CONFLICT with no frontend that
  * previews.
  */
 export async function previewLinkFor(ctx: ServiceContext, input: { subject: string, versionId: string, locale?: string, frontendId?: string }): Promise<{ url: string, token: string, expiresAt: string }> {

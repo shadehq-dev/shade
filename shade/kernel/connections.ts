@@ -16,19 +16,19 @@ import type { Connection, ConnectionCloseReason, ConnectionKind, ConnectionOptio
 import { scrub } from './scrub.ts'
 
 /*
- * Long-lived connections out of a trusted plugin's process (decision 0014 point 13): WebSockets (`wss://`) and streams (`https://`
- * answers read as they come). They leave SHADE through the same gate as `pluginFetch` (`kernel/outbound.ts`): the caller's
+ * Long-lived connections out of a trusted module's process (decision 0014 point 13): WebSockets (`wss://`) and streams (`https://`
+ * answers read as they come). They leave SHADE through the same gate as `moduleFetch` (`kernel/outbound.ts`): the caller's
  * `authorize` says whether an address may be called, every address the host resolves to must be public, and the
  * connection goes to the address that was checked, never to a second lookup's. The rules are applied again at every
  * reconnect, so an admin's change counts at the next attempt. There are no redirects: a WebSocket upgrade or a stream that
  * is answered with one is refused, so a header with a credential never travels past its own origin.
  *
- * Limits, set here and not by the plugin: a message or chunk of at most 1 MB; messages handed over one at a time, in
+ * Limits, set here and not by the module: a message or chunk of at most 1 MB; messages handed over one at a time, in
  * order, and a process that falls a megabyte behind for 10 seconds has the connection closed (`too-slow`); 2 minutes
  * without data, a ping answer included, closes it (`idle`; the client pings every 30 seconds, so a quiet but healthy
- * WebSocket stays open); at most 8 open per plugin (`ConnectionLimiter`). A dropped connection is opened again with the
+ * WebSocket stays open); at most 8 open per module (`ConnectionLimiter`). A dropped connection is opened again with the
  * process crash's backoff (1 second doubling to 5 minutes, jitter), and its attempts count from zero once it held for a
- * minute. Closing (the plugin's `close()`, or `closeAll` when the process stops) sends a close frame and, a second later,
+ * minute. Closing (the module's `close()`, or `closeAll` when the process stops) sends a close frame and, a second later,
  * destroys the socket.
  *
  * Node's own `WebSocket` is not used: it connects by host name, which would leave a second lookup between the checks and
@@ -68,7 +68,7 @@ const DEFAULT_TIMINGS: ConnectionTimings = {
   backoff: PROCESS_BACKOFF
 }
 
-/** The plugin already holds as many connections as it may. */
+/** The module already holds as many connections as it may. */
 export class ConnectionLimitError extends Error {
   override name = 'ConnectionLimitError'
   readonly limit: number
@@ -78,7 +78,7 @@ export class ConnectionLimitError extends Error {
   }
 }
 
-/** Counts a plugin's open connections: `acquire` gives the release, or null at the limit. */
+/** Counts a module's open connections: `acquire` gives the release, or null at the limit. */
 export interface ConnectionLimiter {
   acquire(): (() => void) | null
 }
@@ -101,7 +101,7 @@ export function localConnectionLimiter(max = CONNECTION_MAX_PER_PLUGIN): Connect
 }
 
 /**
- * A count shared between the threads of one plugin's processes, on a `SharedArrayBuffer`: the plugin's total in the
+ * A count shared between the threads of one module's processes, on a `SharedArrayBuffer`: the module's total in the
  * last element of `view`, raised only while below the limit (compare and swap, so two threads opening the last
  * connection together get it once, never both nor neither), and each thread's own share in its slot, so a thread that
  * ends gives its connections back at once (`freeConnectionSlot`).
@@ -136,14 +136,14 @@ export interface ConnectionManagerOptions extends OutboundSeams {
   /** Whether an address may be connected to: asked at `open` and at every reconnect (the `streams` of the `network` capability). */
   authorize: (url: URL) => Promise<OutboundVerdict>
   limiter?: ConnectionLimiter
-  /** Every change of what the connections' states are, all of them, for the Plugins page. */
+  /** Every change of what the connections' states are, all of them, for the Modules page. */
   onChange?: (statuses: ConnectionStatus[]) => void
   /**
    * Counts one attempt to connect, the first and every reconnect (`outbound-limit.ts`, decision 0011 point 13): throws
-   * `OutboundFailure` with reason `throttled` when the plugin is over its limit for the host. Asked after the rules allowed it.
+   * `OutboundFailure` with reason `throttled` when the module is over its limit for the host. Asked after the rules allowed it.
    */
   onAttempt?: (url: URL) => Promise<void>
-  /** A handler of the plugin threw: the plugin's own log. The connection goes on. */
+  /** A handler of the module threw: the module's own log. The connection goes on. */
   onHandlerError?: (error: unknown) => void
   /** Opens WebSockets (the API's client); without it only streams open. */
   webSocket?: WebSocketConnector
@@ -165,7 +165,7 @@ export function parseConnectionTarget(input: string | URL): URL {
   return url
 }
 
-/** Headers the connection sets itself, and the WebSocket handshake's: never the plugin's. */
+/** Headers the connection sets itself, and the WebSocket handshake's: never the module's. */
 const OWN_HEADERS = /^(host|connection|upgrade|content-length|transfer-encoding|keep-alive|te|trailer|expect|proxy-.*|sec-websocket-.*)$/i
 
 function plainHeaders(given: Record<string, string> | undefined): Record<string, string> {
@@ -193,7 +193,7 @@ interface End {
 interface Transport {
   readonly ended: Promise<End>
   send(data: string | Uint8Array): boolean
-  /** Ends it as the plugin's (or shutdown's) own close: a close frame (with `code`, 1000 by default), then the socket once the grace is over. */
+  /** Ends it as the module's (or shutdown's) own close: a close frame (with `code`, 1000 by default), then the socket once the grace is over. */
   close(code?: number): void
 }
 
@@ -447,7 +447,7 @@ function streamTransport(raw: RawAnswer, context: TransportContext, stopped: { v
   }
 }
 
-/** One connection a plugin opened: its attempts, backoff and state. */
+/** One connection a module opened: its attempts, backoff and state. */
 class LiveConnection implements Connection {
   readonly kind: ConnectionKind
   readonly #url: URL
@@ -656,7 +656,7 @@ class LiveConnection implements Connection {
 }
 
 /**
- * The connections of one plugin's process(es) in this thread (`ctx.connections`): opens them under the rules above and
+ * The connections of one module's process(es) in this thread (`ctx.connections`): opens them under the rules above and
  * closes them all when the process stops.
  */
 export class ConnectionManager implements Connections {
@@ -696,7 +696,7 @@ export class ConnectionManager implements Connections {
     try {
       // Refused here, before anything connects. A host that is not found now is an attempt that failed: it is tried again.
       address = await this.verify(url, AbortSignal.timeout(this.timings.connectMs)).catch((error: unknown) => {
-        // A call over the plugin's limit is refused at once; any other failure is an attempt that failed and is tried again.
+        // A call over the module's limit is refused at once; any other failure is an attempt that failed and is tried again.
         if (error instanceof OutboundFailure && error.reason !== 'throttled') return undefined
         throw error
       })
@@ -715,7 +715,7 @@ export class ConnectionManager implements Connections {
     return connection
   }
 
-  /** The states of the open connections, for the Plugins page. */
+  /** The states of the open connections, for the Modules page. */
   statuses(): ConnectionStatus[] {
     return [...this.#live].map(connection => connection.status())
   }

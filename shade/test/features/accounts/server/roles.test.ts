@@ -6,17 +6,17 @@ import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { loadPlugins, loadDevPlugins, type ShadePlugin } from '../../../../exports/plugins-all.ts'
-import { forPlugin, bindRequestAccount } from '../../../../kernel/context.ts'
-import { pluginActor } from '../../../../kernel/actor.ts'
+import { loadModules, loadDevModules, type ShadeModule } from '../../../../exports/installed-all.ts'
+import { forModule, bindRequestAccount } from '../../../../kernel/context.ts'
+import { moduleActor } from '../../../../kernel/actor.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { can, mayHold } from '../../../../kernel/permissions.ts'
-import { assignAccountRole, inScope } from '../../../../plugin-sdk/server.ts'
+import { assignAccountRole, inScope } from '../../../../module-sdk/server.ts'
 import { checkAlerts } from '../../../../features/errors/server/alerts.ts'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { forgetAccountRolesOf } from '../../../../features/accounts/server/index.ts'
-import { accountProbeTasks } from '../../../testing/fixtures/plugins/account-probe/server/places.sql.ts'
+import { accountProbeTasks } from '../../../testing/fixtures/modules/account-probe/server/places.sql.ts'
 import { assignAccountRoleAs, giveAccountRole, listAccountRoleOptions, listAccountRoleGrants, takeAccountRole, accountRolesFor } from '../../../../features/accounts/server/roles.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
 import { testContext } from '../../../testing/context.ts'
@@ -27,10 +27,10 @@ import { testContext } from '../../../testing/context.ts'
  * screen; an account only through the SDK's `assignAccountRole`.
  */
 
-const fixtures = fileURLToPath(new URL('../../../testing/fixtures/plugins', import.meta.url))
+const fixtures = fileURLToPath(new URL('../../../testing/fixtures/modules', import.meta.url))
 
 /** Builds on the probe: reads what its helpers may do, through the role it shares. */
-const reader: ShadePlugin = {
+const reader: ShadeModule = {
   name: 'probe-reader',
   version: '1.0.0',
   description: 'Test only',
@@ -38,21 +38,21 @@ const reader: ShadePlugin = {
   server: { routes: [{ method: 'GET', path: '/tasks', auth: { account: 'account-probe:tasks.read' }, handler: async () => [] }] }
 }
 /** Roles, but none that can give: its members can give nothing. */
-const flat: ShadePlugin = {
+const flat: ShadeModule = {
   name: 'flat-roles',
   version: '1.0.0',
   description: 'Test only',
   accounts: { roles: { fan: { can: ['cheer'] } } }
 }
 /** A default role every confirmed account has, and one above it that is given (decision 0010 point 20). */
-const everyone: ShadePlugin = {
+const everyone: ShadeModule = {
   name: 'everyone-roles',
   version: '1.0.0',
   description: 'Test only',
   accounts: { roles: { regular: { default: true, can: ['visit'] }, vip: { includes: ['regular'], can: ['skip'] } } }
 }
 /** No roles of its own and no requirements: sees nobody's roles. */
-const stranger: ShadePlugin = { name: 'stranger', version: '1.0.0', description: 'Test only' }
+const stranger: ShadeModule = { name: 'stranger', version: '1.0.0', description: 'Test only' }
 
 describe('account roles (decision 0009)', () => {
   let test: TestDatabase
@@ -61,8 +61,8 @@ describe('account roles (decision 0009)', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
-    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
+    const [probe] = await loadDevModules([`${fixtures}/account-probe`])
+    await loadModules([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, owner: test.owner, migrate: true, modulesDir: fixtures })
     const rows = await test.owner.execute<{ id: string, name: string }>(sql`insert into account_probe_places (name) values ('Zuid'), ('Noord') returning id, name`)
     places = { a: rows.find(row => row.name === 'Zuid')!.id, b: rows.find(row => row.name === 'Noord')!.id }
     ;[admin] = await test.owner.insert(tables.teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' }).returning() as unknown as [{ id: string }]
@@ -81,10 +81,10 @@ describe('account roles (decision 0009)', () => {
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => testContext(test.db, {
     actor: { id: admin.id, role, name: 'Anna' }
   })
-  /** What a plugin's account route gets: its own actor, in a context core made for it. */
-  const pluginCtx = (plugin: string) => forPlugin(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, plugin)
+  /** What a module's account route gets: its own actor, in a context core made for it. */
+  const moduleCtx = (plugin: string) => forModule(Object.create(ctx(), { actor: { value: moduleActor(plugin), enumerable: true } }) as ServiceContext, plugin)
   /** What the dispatcher hands an account route of `plugin` called by `accountId`: that context, bound to them. */
-  const accountCtx = (plugin: string, accountId: string) => forPlugin(bindRequestAccount(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, accountId, plugin), plugin)
+  const accountCtx = (plugin: string, accountId: string) => forModule(bindRequestAccount(Object.create(ctx(), { actor: { value: moduleActor(plugin), enumerable: true } }) as ServiceContext, accountId, plugin), plugin)
 
   const account = async (email: string, confirmed = true) => (await insertAccounts(test.db, [{ email, name: email.split('@')[0]!, confirmed }]))[0]!
   const rolesOf = async (id: string) => (await test.owner.select().from(tables.accountRoles).where(eq(tables.accountRoles.accountId, id))).map(row => `${row.role}${row.scope ? `@${row.scope === places.a ? 'a' : 'b'}` : ''}`).sort()
@@ -163,7 +163,7 @@ describe('account roles (decision 0009)', () => {
     await expect(as({ account: { id: bob.id }, role: 'helper', scope: places.b })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Never her own level or above.
     await expect(as({ account: { id: bob.id }, role: 'keeper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // Never another plugin's role, written in full or not.
+    // Never another module's role, written in full or not.
     await expect(as({ account: { id: bob.id }, role: 'flat-roles:fan' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(as({ account: { id: bob.id }, role: 'fan' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     // Never herself; never an account whose address nobody confirmed.
@@ -174,7 +174,7 @@ describe('account roles (decision 0009)', () => {
     expect(await as({ account: { id: bob.id }, role: 'helper', scope: places.a, take: true })).toEqual({ changed: true })
     expect(await rolesOf(bob.id)).toEqual([])
 
-    // Audited by the plugin acting as itself, naming the account who did it.
+    // Audited by the module acting as itself, naming the account who did it.
     const entries = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, bob.id))
     expect(entries.map(entry => [entry.actorName, entry.summary, (entry.meta as { by: unknown }).by])).toEqual([
       ['plugin:account-probe', `Gave the account role account-probe:helper in places ${places.a}, as an account whose role can give it`, { account: kim.id }],
@@ -191,7 +191,7 @@ describe('account roles (decision 0009)', () => {
     await giveAccountRole(ctx(), toAccountId(fan.id)!, { role: 'flat-roles:fan' })
     await expect(assignAccountRole(accountCtx('flat-roles', fan.id), { id: fan.id }, { account: { id: bob.id }, role: 'fan' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(assignAccountRole(accountCtx('account-probe', fan.id), undefined, { account: { id: bob.id }, role: 'helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // A plugin's job, acting with no account, cannot give a role either; nor a context it made itself.
+    // A module's job, acting with no account, cannot give a role either; nor a context it made itself.
     await expect(assignAccountRole({ ...accountCtx('account-probe', fan.id) }, { id: fan.id }, { account: { id: bob.id }, role: 'helper', scope: places.a })).rejects.toThrow('assignAccountRole needs the context SHADE gave')
     await expect(assignAccountRole(accountCtx('stranger', fan.id), { id: fan.id }, { account: { id: bob.id }, role: 'account-probe:helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await rolesOf(bob.id)).toEqual([])
@@ -203,8 +203,8 @@ describe('account roles (decision 0009)', () => {
     const cy = await account('cy@example.test')
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     const change = { account: { id: cy.id }, role: 'helper', scope: places.a }
-    // A job's context (or a public or session route's): SHADE made it for the plugin, but for no account.
-    await expect(assignAccountRole(pluginCtx('account-probe'), { id: kim.id }, change)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // A job's context (or a public or session route's): SHADE made it for the module, but for no account.
+    await expect(assignAccountRole(moduleCtx('account-probe'), { id: kim.id }, change)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Bob's request, naming Kim as the giver (an id taken from a request body).
     await expect(assignAccountRole(accountCtx('account-probe', bob.id), { id: kim.id }, change)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Inside a transaction of Kim's own request it is still hers.
@@ -219,9 +219,9 @@ describe('account roles (decision 0009)', () => {
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:keeper', scope: places.a })
     const change = { account: { id: cy.id }, role: 'helper', scope: places.a }
     const outcomes: unknown[] = []
-    // The probe's code, run for it inside a request (`forPlugin`), tries to give as whichever account that request is bound to.
+    // The probe's code, run for it inside a request (`forModule`), tries to give as whichever account that request is bound to.
     const probe = async (requestCtx: ServiceContext) => {
-      outcomes.push(await assignAccountRole(forPlugin(requestCtx, 'account-probe'), { id: kim.id }, change).catch((error: { code?: string }) => error.code))
+      outcomes.push(await assignAccountRole(forModule(requestCtx, 'account-probe'), { id: kim.id }, change).catch((error: { code?: string }) => error.code))
     }
     // Kim calls an account route of flat-roles, which runs the probe's code.
     await probe(accountCtx('flat-roles', kim.id))
@@ -385,24 +385,24 @@ describe('account roles (decision 0009)', () => {
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'account-probe:member' })
     const abilities = (await accountRolesFor(test, kim.id, 'account-probe')).flatMap(role => role.abilities)
     expect(abilities).toEqual(['tasks.manage', 'tasks.read', 'ping'])
-    // An ability, in any spelling, never passes can(): not for an admin, an editor or the plugin acting as itself.
+    // An ability, in any spelling, never passes can(): not for an admin, an editor or the module acting as itself.
     for (const ability of abilities.flatMap(ability => [ability, `account-probe.${ability}`, `account-probe:${ability}`])) {
-      for (const actor of [{ role: 'admin' as const }, { role: 'editor' as const }, pluginActor('account-probe')]) expect(can(actor, ability as never), `${actor.role} ${ability}`).toBe(false)
+      for (const actor of [{ role: 'admin' as const }, { role: 'editor' as const }, moduleActor('account-probe')]) expect(can(actor, ability as never), `${actor.role} ${ability}`).toBe(false)
     }
     // The team's actions are no abilities: an account route that needs one is refused at load, since no role gives it…
     for (const action of ['team.manage', 'accounts.roles', 'settings.update']) {
-      const needy: ShadePlugin = { name: 'needy', version: '1.0.0', description: 'Test only', capabilities: { http: {}, accounts: {} }, server: { routes: [{ method: 'GET', path: '/x', auth: { account: action }, handler: async () => null }] } }
-      await expect(loadPlugins([needy], { db: test.db, migrate: false })).rejects.toThrow(`needs the ability "${action}", which none of the plugin's account roles gives`)
+      const needy: ShadeModule = { name: 'needy', version: '1.0.0', description: 'Test only', capabilities: { http: {}, accounts: {} }, server: { routes: [{ method: 'GET', path: '/x', auth: { account: action }, handler: async () => null }] } }
+      await expect(loadModules([needy], { db: test.db, migrate: false })).rejects.toThrow(`needs the ability "${action}", which none of the plugin's account roles gives`)
     }
-    // …and a role that names one as its own ability only gives that plugin's ability, which reaches no action.
-    const lookalike: ShadePlugin = { name: 'lookalike', version: '1.0.0', description: 'Test only', accounts: { roles: { boss: { can: ['team.manage'] } } } }
-    const [probe] = await loadDevPlugins([`${fixtures}/account-probe`])
-    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger, lookalike], { db: test.db, migrate: false, pluginsDir: fixtures })
+    // …and a role that names one as its own ability only gives that module's ability, which reaches no action.
+    const lookalike: ShadeModule = { name: 'lookalike', version: '1.0.0', description: 'Test only', accounts: { roles: { boss: { can: ['team.manage'] } } } }
+    const [probe] = await loadDevModules([`${fixtures}/account-probe`])
+    await loadModules([probe!.plugin, reader, flat, everyone, stranger, lookalike], { db: test.db, migrate: false, modulesDir: fixtures })
     await giveAccountRole(ctx(), toAccountId(kim.id)!, { role: 'lookalike:boss' })
     expect(await accountRolesFor(test, kim.id, 'lookalike')).toEqual([{ role: 'boss', scope: null, abilities: ['team.manage'] }])
-    expect(can(pluginActor('lookalike'), 'team.manage')).toBe(false)
-    expect(can(pluginActor('lookalike'), 'lookalike.team.manage' as never)).toBe(false)
-    await loadPlugins([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, migrate: false, pluginsDir: fixtures })
+    expect(can(moduleActor('lookalike'), 'team.manage')).toBe(false)
+    expect(can(moduleActor('lookalike'), 'lookalike.team.manage' as never)).toBe(false)
+    await loadModules([probe!.plugin, reader, flat, everyone, stranger], { db: test.db, migrate: false, modulesDir: fixtures })
   })
 
   it('forgets a plugin\'s memberships when it is uninstalled, and only that plugin\'s', async () => {

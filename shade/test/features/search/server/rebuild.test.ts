@@ -9,7 +9,7 @@ import { createEntry } from '../../../../features/entries/server/collections.ts'
 import { indexEntry, REBUILD_PAGE } from '../../../../features/search/server/index.ts'
 import { rebuildSearchIndex, searchRebuildStatus } from '../../../../features/search/server/rebuild.ts'
 import { runQueuedJobs } from '../../../../kernel/queue/queue.ts'
-import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*

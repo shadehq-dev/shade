@@ -15,7 +15,7 @@ export const viaEnum = pgEnum('via', enumValues(Via))
 
 /**
  * Custom roles (decision 0010): a named set of grants (decision 0010 point 3), made by an admin on the Roles screen or
- * declared by a plugin. An editor with one holds exactly these grants instead of the editor defaults.
+ * declared by a module. An editor with one holds exactly these grants instead of the editor defaults.
  */
 export const teamRoles = pgTable('team_roles', {
   /** `blog-editor`. */
@@ -25,18 +25,18 @@ export const teamRoles = pgTable('team_roles', {
   /**
    * Its grants (decision 0010 point 2): each an action, with the conditions that narrow it: `fields` on a collection's
    * grants (field rules, decision 0010 point 18), `entries` on its update, delete and publish (entry limits, point 17),
-   * `roles` on a plugin role's `team.roles.give` (the roles a holder gives and takes on the Team screen).
+   * `roles` on a module role's `team.roles.give` (the roles a holder gives and takes on the Team screen).
    */
   grants: jsonb('grants').$type<Grant[]>().notNull().default([]),
   /**
-   * Plugin roles: the plugin that declares the role in its manifest (`permissions.roles`), whose key is then
-   * `<plugin>.<role>`; null for a role an admin made. Its actions are only the plugin's own.
+   * Module roles: the module that declares the role in its manifest (`permissions.roles`), whose key is then
+   * `<module>.<role>`; null for a role an admin made. Its actions are only the module's own.
    */
   plugin: text('plugin'),
-  /** A plugin role's actions it always holds (its manifest's `required`): an admin can't remove them. */
+  /** A module role's actions it always holds (its manifest's `required`): an admin can't remove them. */
   required: jsonb('required').$type<string[]>().notNull().default([]),
   /**
-   * A plugin role's default actions as last declared (its manifest's `actions`): an update adds the ones it newly
+   * A module role's default actions as last declared (its manifest's `actions`): an update adds the ones it newly
    * declares, and never puts back one an admin took off.
    */
   declared: jsonb('declared').$type<string[]>().notNull().default([]),
@@ -54,7 +54,7 @@ export const teamMembers = pgTable('team_members', {
   customRole: text('custom_role').references(() => teamRoles.key, { onDelete: 'restrict', onUpdate: 'cascade' }),
   active: boolean('active').notNull().default(true),
   /**
-   * Plugin roles: deactivated because their plugin's role went with the plugin. They stay unable to sign in until an
+   * Module roles: deactivated because their module's role went with the module. They stay unable to sign in until an
    * admin gives them a role (the editor defaults chosen on purpose count) in the request that reactivates them.
    */
   needsRole: boolean('needs_role').notNull().default(false),

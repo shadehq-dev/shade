@@ -6,8 +6,8 @@ code it describes.
 The modules' health for an admin (decision 0003 point 20.6), and the outside services SHADE stopped calling for a while
 (decision 0018 point 13.10): a part of the `operations` module. The round that measures each module and pauses one that
 keeps failing is the kernel's fault boundary (`kernel/modules/fault-boundary.ts`, decision 0019 point 1.1), with the
-thresholds it shares with the plugins' health (`kernel/modules/measures.ts`); this part lists what it measures and shows
-it. It has no tables. Each plugin's health stays in the plugin manager (`features/plugin-manager/server/health.ts`,
+thresholds it shares with the modules' health (`kernel/modules/measures.ts`); this part lists what it measures and shows
+it. It has no tables. Each module's health stays in the module manager (`features/packages/server/health.ts`,
 decision 0013 point 19). The Settings screen's switch and resume are the settings part's
 (`features/settings/server/module-switches.ts`).
 
@@ -24,8 +24,8 @@ decision 0013 point 19). The Settings screen's switch and resume are the setting
   `resetBreaker`.
 - **Shared** (`shared/health.ts`): `ModuleHealth` (the kernel's type, `kernel/module-switch.ts`), `OutsideService`,
   `RetryOutsideServiceInput`.
-- **Admin:** `ModuleHealthCard.vue` and `OutsideServicesCard.vue`, shown on the plugin manager's Plugins page, which
-  fetches both and refreshes them with the plugins' health; a plugin's own breakers show on its `PluginHealthCard.vue`
+- **Admin:** `ModuleHealthCard.vue` and `OutsideServicesCard.vue`, shown on the module manager's Modules page, which
+  fetches both and refreshes them with the modules' health; a module's own breakers show on its `InstalledModuleHealthCard.vue`
   (prop `outside`) and never make it unhealthy. Texts under `health.moduleHealth` and `health.outsideServices`.
 - **Controllers:** `apps/api/src/http/controllers/module-health.ts` and `outside-services.ts`.
 
@@ -34,4 +34,4 @@ decision 0013 point 19). The Settings screen's switch and resume are the setting
 - `shade/test/features/health/server/module-health.test.ts` (Postgres): the list and its permission.
 - `shade/test/kernel/modules/fault-boundary.test.ts`: the round itself (pausing, the alert, the query count).
 - `shade/test/features/health/server/outside-services.test.ts`: the list, Try now, the permissions, NOT_FOUND.
-- `e2e/tests/modules.spec.ts` (a paused module on the Plugins page), `e2e/tests/outside-services.spec.ts`.
+- `e2e/tests/modules.spec.ts` (a paused module on the Modules page), `e2e/tests/outside-services.spec.ts`.

@@ -1,18 +1,18 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { moduleOfContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
-import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { entryProbePosts } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { validateModule } from '../../../../kernel/modules/loader.ts'
+import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { entryProbePosts } from '../../../testing/fixtures/modules/entry-probe/server/collections.generated.sql.ts'
 import { createEntry, getEntry, publishEntry, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
 import type { PublishCheck } from '../../../../features/entries/server/publish-checks.ts'
 import type { SaveCheck } from '../../../../features/entries/server/save-checks.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * A plugin's save checks on its own collections (the `saveChecks` feature part, decision 0012): every write path runs them in
+ * A module's save checks on its own collections (the `saveChecks` feature part, decision 0012): every write path runs them in
  * its transaction before writing, with the saving caller's context; issues refuse the save, and what a check tidies
  * in the transaction is undone with a save that fails.
  */
@@ -20,9 +20,9 @@ import { testActor, testContext } from '../../../testing/context.ts'
 describe('the saveChecks slot (static)', () => {
   it('takes checks on the plugin\'s own collections only', () => {
     const check: SaveCheck = async () => []
-    const plugin = (saveChecks: unknown) => definePlugin({ name: 'checker', version: '0.1.0', shade: '*', description: 'Test only', saveChecks: saveChecks as never })
-    expect(() => validatePlugin(plugin({ forms: check }))).toThrow('save check on "forms" must be on one of the plugin\'s own collections')
-    expect(() => validatePlugin({ ...plugin({}), collections: [{ slug: 'checker-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'checker-items': {} } } as never, saveChecks: { 'checker-items': 'no' } as never }))
+    const plugin = (saveChecks: unknown) => defineModule({ name: 'checker', version: '0.1.0', shade: '*', description: 'Test only', saveChecks: saveChecks as never })
+    expect(() => validateModule(plugin({ forms: check }))).toThrow('save check on "forms" must be on one of the plugin\'s own collections')
+    expect(() => validateModule({ ...plugin({}), collections: [{ slug: 'checker-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'checker-items': {} } } as never, saveChecks: { 'checker-items': 'no' } as never }))
       .toThrow('save check on "checker-items" must be a function (tx, entry, ctx)')
   })
 })
@@ -34,13 +34,13 @@ describe('save checks', () => {
 
   /** Refuses the slug "taken" (issues name a field; core puts them under `data.`); on every save, tidies a post (a write in the save's transaction). */
   const check: SaveCheck = async (tx, entry, ctx) => {
-    seen.push({ id: entry.id, title: entry.data.title, actor: ctx.actor?.name, plugin: pluginOfContext(ctx) })
+    seen.push({ id: entry.id, title: entry.data.title, actor: ctx.actor?.name, plugin: moduleOfContext(ctx) })
     await tx.update(entryProbePosts).set({ title: 'Tidied' }).where(eq(entryProbePosts.slug, 'tidy-me'))
     return entry.data.slug === 'taken' ? [{ path: 'slug', message: 'This slug is taken' }] : []
   }
-  /** Records who publishes, and as which plugin's code. */
+  /** Records who publishes, and as which module's code. */
   const publishCheck: PublishCheck = async (_tx, entry, ctx) => {
-    published.push({ id: entry.id, actor: ctx.actor?.name, plugin: pluginOfContext(ctx) })
+    published.push({ id: entry.id, actor: ctx.actor?.name, plugin: moduleOfContext(ctx) })
     return []
   }
 
@@ -58,7 +58,7 @@ describe('save checks', () => {
   const context = (name: string): ServiceContext => testContext(test.db, { actor: testActor('admin', name) })
 
   it('runs on create, save and restore, with the caller\'s context, and refuses with its issues', async () => {
-    // Core's own context, as the entry routes give it: the check still runs as its plugin's code (forPlugin), with the caller's actor.
+    // Core's own context, as the entry routes give it: the check still runs as its module's code (forModule), with the caller's actor.
     const page = await createEntry(context('Ann'), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     const saved = await saveEntry(context('Bob'), PAGES, page.id, { data: { ...page.data, title: 'Wie we zijn' }, baseVersionId: page.meta.latestVersionId })
     await restoreEntryVersion(context('Cas'), PAGES, page.id, page.meta.latestVersionId!, { baseVersionId: saved.meta.latestVersionId })
@@ -70,7 +70,7 @@ describe('save checks', () => {
     const current = await getEntry(context('Ann'), PAGES, page.id)
     await expect(saveEntry(context('Ann'), PAGES, page.id, { data: { ...current.data, slug: 'taken' }, baseVersionId: current.meta.latestVersionId }))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'data.slug', message: 'This slug is taken' }] })
-    // Not on the plugin's other collections.
+    // Not on the module's other collections.
     await createEntry(context('Ann'), POSTS, { data: { title: 'Nieuws', slug: 'taken' } })
     expect(seen).toHaveLength(4)
   })

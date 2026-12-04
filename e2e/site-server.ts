@@ -1,9 +1,9 @@
 /**
- * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
+ * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the modules'.
  * 1. A fresh database `<db>_site` (a copy of the slot's migrated template, kernel/db/testing.ts) with an admin, a read
  *    token, the site's settings in Dutch and English, an image, a price list, a server package, and a
  *    visitor. The pages, their
- *    navigation and footer, the theme and the redirects are a plugin's (decision 0012): the website plugin's
+ *    navigation and footer, the theme and the redirects are a module's (decision 0012): the website module's
  *    `e2e/site-seed.ts` makes them once the API has loaded it (the site's own tests install it, siteE2eConfig).
  * 2. The built API (`pnpm --filter @shadestack/api build` first; it serves the built admin too).
  * 3. `astro build` of SHADE's site (`shade-site`, decision 0016) against that API, then `astro preview` on
@@ -23,7 +23,7 @@ import { createDb } from '@shadestack/core/db'
 import { asTestRole, copyOfTemplate } from '@shadestack/core/db/testing'
 
 import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys.ts'
-import { packE2ePlugins, registerE2ePlugins, seedE2ePluginSites } from './plugins.ts'
+import { packE2eModules, registerE2eModules, seedE2eModuleSites } from './modules.ts'
 import { seedSiteContent, siteSeedContext } from './site-content.ts'
 import { PREVIEW_FILE, SITE_TOKEN_FILE } from './site-paths.ts'
 import { startFakeMollie } from './fake-mollie.ts'
@@ -58,7 +58,7 @@ const islandPort = process.env.SITE_ISLAND_PORT ?? String(4344 + portOffset())
 const apiUrl = `http://localhost:${apiPort}`
 
 /**
- * SHADE_PROVIDER_URLS for the stand-ins a plugin's site tests asked for (`E2E_STAND_INS`, `{ "<plugin>.<provider>":
+ * SHADE_PROVIDER_URLS for the stand-ins a module's site tests asked for (`E2E_STAND_INS`, `{ "<module>.<provider>":
  * "<stand-in>" }`): each key pointed at the stand-in's address here. A stand-in this harness has not is refused.
  */
 function standInUrls(asked: string, standIns: Readonly<Record<string, string>>): string {
@@ -99,12 +99,12 @@ async function main(): Promise<void> {
   if (!existsSync(join(siteDir, 'astro.config.mjs'))) throw new Error(`SHADE's site is not at ${siteDir}: run the site tests in the SHADE workspace (its site/ folder), or set SHADE_SITE_DIR`)
   const databaseUrl = await prepareDatabase(testServer())
   rmSync(uploads, { recursive: true, force: true })
-  const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/test/testing/fixtures/plugins/test-consent`])
+  const { plugins, trustedKey } = await packE2eModules([`${root}shade/test/testing/fixtures/modules/test-consent`])
   const instance = { apiUrl, siteUrl, appSecret, uploads }
   const content = await seedSiteContent(databaseUrl, plugins, instance)
   const { token } = content
   mkdirSync(dirname(PREVIEW_FILE), { recursive: true })
-  // Test-only data for the site tests: a generated admin login of this throwaway database (the website plugin's
+  // Test-only data for the site tests: a generated admin login of this throwaway database (the website module's
   // seed adds the home page's canvas link).
   writeFileSync(PREVIEW_FILE, JSON.stringify({ api: apiUrl, admin: content.admin, visitor: content.visitor }))
   // For trying a site image against this throwaway instance by hand (e2e/.data is never committed).
@@ -123,7 +123,7 @@ async function main(): Promise<void> {
     PORT: apiPort,
     MIGRATIONS_DIR: `${root}shade/kernel/db/migrations`,
     SHADE_API_URL: apiUrl,
-    // As SHADE runs (decision 0007 point 9): the running role, which owns nothing; the owner migrates the plugins; the backup role reads for backups.
+    // As SHADE runs (decision 0007 point 9): the running role, which owns nothing; the owner migrates the modules; the backup role reads for backups.
     DATABASE_URL: asTestRole(databaseUrl, 'app'),
     DATABASE_OWNER_URL: databaseUrl,
     DATABASE_BACKUP_URL: asTestRole(databaseUrl, 'backup'),
@@ -137,21 +137,21 @@ async function main(): Promise<void> {
     // The packages' signatures (the dev-probe fixture's, and the ones packed for this run), and where they unpack.
     SHADE_TRUSTED_PLUGIN_KEYS: [PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
     PLUGIN_PACKAGES_DIR: `${root}e2e/.data/site-plugin-packages`,
-    // The plugins' providers the stand-ins answer (`standIns` of plugin-config.ts; operator-only, decision 0013 point 3).
+    // The modules' providers the stand-ins answer (`standIns` of module-config.ts; operator-only, decision 0013 point 3).
     SHADE_PROVIDER_URLS: standInUrls(process.env.E2E_STAND_INS ?? '{}', { mollie: `http://localhost:${molliePort}/v2` })
   }
   startApi()
   await waitFor(`${apiUrl}/health`)
-  // The installed plugins' tables exist once the API has loaded them: their data sources and collections join
+  // The installed modules' tables exist once the API has loaded them: their data sources and collections join
   // this process's content model (loading them registers it, with the built-in collections), and their content goes
   // in now. Their actions are registered once, so the seed's own go first.
   resetPermissions()
-  await registerE2ePlugins(plugins)
+  await registerE2eModules(plugins)
   const db = createDb(databaseUrl, { max: 1 })
   try {
-    await seedE2ePluginSites(siteSeedContext(db, instance), plugins)
-    // The site's addresses as publishing in the admin leaves them (plugins may count only these): the seeds publish
-    // through the collection services in this process, where no plugin hears it.
+    await seedE2eModuleSites(siteSeedContext(db, instance), plugins)
+    // The site's addresses as publishing in the admin leaves them (modules may count only these): the seeds publish
+    // through the collection services in this process, where no module hears it.
     await followPublicPaths(siteSeedContext(db, instance))
   } finally {
     await db.$client.end()

@@ -15,8 +15,8 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
 - Sources: every part registers what it keeps in its own `server/kept-data.ts`, loaded by its service (cleanup step
   5), so privacy reads no other part's table: email (`email-log`; `email-suppressions` in `suppressions.ts`), errors
   (`error-log`, `security-records`), notify (`notifications`), team (`editor-account`,
-  `audit-log`, which also finds the audit log's failed sign-ins, `team.login-failed`, by the address tried), accounts (`account-roles`, `account-account`), the plugin manager (`plugin-backups`), webhooks
-  (`webhook-deliveries`) and search (`search-index`, derived data that lists and erases nothing of its own); plugins
+  `audit-log`, which also finds the audit log's failed sign-ins, `team.login-failed`, by the address tried), accounts (`account-roles`, `account-account`), the module manager (`plugin-backups`), webhooks
+  (`webhook-deliveries`) and search (`search-index`, derived data that lists and erases nothing of its own); modules
   through their manifest's `personalData`; the client's programs (`programs`, `shade/features/programs/server/kept-data.ts`,
   through the host).
 - Data kept by account id: `registerAccountData({ key, label, find(db, ids), erase(db, ids) })`, found and erased by
@@ -25,23 +25,23 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
   `eraseAccountData(db, ids)` first (`deleteAccount`, and Better Auth's `user.deleteAccount.beforeDelete` when a user
   deletes their own, before Better Auth deletes anything): an erase that fails stops the delete with the account
   whole. `erasePersonalData` erases the source that deletes the accounts (`accounts: true`, accounts' `account-account`)
-  after every other one, so a plugin's rows that refer to an account are erased by its own source, not by the
-  cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`), its summary saying no personal data was deleted when the first source failed. The sources today are kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`: a plugin's keys for an account, `forAccount`, `personal: 'account'`; [kv](https://docs.shadehq.dev/developers/kv)) and the services' `services-accounts` (`services/server/kept-data.ts`).
-- Plugins: the manifest's `personalData` field (`shade/kernel/plugins/define.ts`):
+  after every other one, so a module's rows that refer to an account are erased by its own source, not by the
+  cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`), its summary saying no personal data was deleted when the first source failed. The sources today are kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`: a module's keys for an account, `forAccount`, `personal: 'account'`; [kv](https://docs.shadehq.dev/developers/kv)) and the services' `services-accounts` (`services/server/kept-data.ts`).
+- Modules: the manifest's `personalData` field (`shade/kernel/modules/define.ts`):
   `[{ key, label, tables?, find(ctx, email, accountIds, contactIds), erase?(ctx, email, accountIds, contactIds), keepReason? }]`
   (erase, keepReason or both: with both, what `find` still returns after the erase is counted as kept). The loader
-  prefixes keys with the plugin name. `email` is lowercase; compare with `lower(column)`. `accountIds` are the ids of
+  prefixes keys with the module name. `email` is lowercase; compare with `lower(column)`. `accountIds` are the ids of
   the accounts with the address, read once before anything is erased (the services' source asks by them);
   `contactIds` the person's contacts (decision 0002 point 24: the contact of the address and those linked to its
   accounts, `registerContactDirectory`, the contacts part's), for tables with a `contactReference`. A table referring
   to accounts or contacts (`registerAccountTable`, `registerContactTable`) must be in the `tables` of a source that
-  erases, or the plugin does not load (`server/manifest.ts`). The contacts are erased after every other source and
+  erases, or the module does not load (`server/manifest.ts`). The contacts are erased after every other source and
   before the accounts (`contacts: true`; `shade/features/contacts/README.md`).
 - API: `POST /api/privacy/find` and `POST /api/privacy/erase` with `{ email }`
   (`apps/api/src/http/controllers/privacy.ts`); `GET /api/v1/account/data` for the visitor
   (`apps/api/src/routes/account.ts`, `http/controllers/privacy.ts`), with the button on the account page (shade-frontend's `packages/render/src/account.ts`, `downloadData`).
 - Admin: `shade/features/privacy/admin/pages/privacy.vue`.
-- Addresses inside stored JSON (events, webhook and channel deliveries, plugin backups): `mentionsAddress(column, email)`
+- Addresses inside stored JSON (events, webhook and channel deliveries, module backups): `mentionsAddress(column, email)`
   (`server/mentions.ts`) finds a whole address in any string value or object key. It scans the column's JSON text for
   the address first (`~*`) and walks the values and keys only of the rows that hold it, so a look-up no longer walks
   every row (about 15 seconds over 140,000 rows, measured 2 December 2026).
@@ -50,18 +50,18 @@ What [Personal data per person](https://docs.shadehq.dev/guide/people-and-securi
 
 - `shade/test/features/privacy/server/privacy.test.ts` (Postgres): found without case across the core kinds; the
   audit entries hold no address; deleting removes the person's records and nobody else's; kept kinds are counted,
-  not deleted; admins only; a malformed address is refused; a person found in a plugin backup, which is kept; a
+  not deleted; admins only; a malformed address is refused; a person found in a module backup, which is kept; a
   visitor's own download only with a confirmed address, audited without it.
 - `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
   account's address, erased before the account, and deleted with an account an admin deletes);
   `shade/test/features/accounts/server/accounts.test.ts`: a user deleting their own account deletes their kv keys, and keeps
-  the account when that erase fails; `privacy.test.ts`: a plugin's erase still finds the account, and a failing source
+  the account when that erase fails; `privacy.test.ts`: a module's erase still finds the account, and a failing source
   is recorded, with no personal data deleted when it is the first.
 - `shade/test/features/privacy/server/mentions.test.ts` (Postgres): the whole-address rule in values and keys, and the
   text scan finding exactly what the walk alone finds (case, escaped quotes, backslashes and line breaks, `\u` escapes,
   nested and scalar JSON, and addresses JSON text would escape, which skip the scan).
 - `site/e2e/site.spec.ts`: a user downloads their data from the account page.
-- Plugin service tests: contact messages found and deleted; appointments deleted and the time freed again;
+- Module service tests: contact messages found and deleted; appointments deleted and the time freed again;
   orders found and kept.
 - `e2e/tests/privacy.spec.ts`: look up in capitals, download the file, delete, then nothing is left.
 

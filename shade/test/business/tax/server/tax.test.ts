@@ -7,7 +7,7 @@ import * as tables from '../../../../exports/tables-all.ts'
 import { forgetOpenBreakers } from '../../../../kernel/breaker.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
 describe('tax (decision 0002 point 21.6)', () => {
@@ -138,10 +138,10 @@ describe('tax (decision 0002 point 21.6)', () => {
         return [sale('DE', 19, 11900, 1900), sale('DE', 7, 1070, 70), sale('DE', 19, 2380, 380), sale('FR', 5.5, 1055, 55), sale('DE', 19, -1190, -190)]
       })
       registerTaxSales('tickets', async () => [sale('BE', 21, 12100, 2100)])
-      setPluginSwitch(['shop', 'tickets'], ['shop'])
+      setInstalledModuleSwitch(['shop', 'tickets'], ['shop'])
     })
     afterAll(() => {
-      setPluginSwitch([], [])
+      setInstalledModuleSwitch([], [])
       unregisterTaxSales('shop')
       unregisterTaxSales('tickets')
     })

@@ -1,0 +1,12 @@
+{
+  "devProbe": {
+    "plugin": {
+      "title": "Probe",
+      "description": "A test module, installed as a package."
+    },
+    "sidebar": "Probe",
+    "title": "Probe page",
+    "answer": "The route says: {hello}",
+    "ping": "Ping"
+  }
+}

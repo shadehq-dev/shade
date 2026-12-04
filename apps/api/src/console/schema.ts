@@ -1,42 +1,42 @@
 /**
- * Lists the database's secret columns: those core's tables and the installed plugins' tables mark secret where they
+ * Lists the database's secret columns: those core's tables and the installed modules' tables mark secret where they
  * are defined (`markSecret`, kernel/db/columns.ts), never guessed from a name. For whoever gives a person or a tool
  * read access to the database, such as Shade Desk's read-only role, which is granted every column but these.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/schema.mjs`):
  *   schema --secrets [--json]
  *
- * One `table.column` per line, or with `--json` one object on stdout: `{ secrets: [{ table, column, plugin? }] }`,
- * sorted by table and column, `plugin` naming the plugin whose table it is. The installed plugins are loaded first, as
+ * One `table.column` per line, or with `--json` one object on stdout: `{ secrets: [{ table, column, module? }] }`,
+ * sorted by table and column, `plugin` naming the module whose table it is. The installed modules are loaded first, as
  * `export` loads them; one that could not be loaded is named on stderr and its columns are missing, so the command
  * fails. The log goes to stderr.
  *
- * Exit code: 0 listed, 1 a plugin could not be loaded or the usage was wrong.
+ * Exit code: 0 listed, 1 a module could not be loaded or the usage was wrong.
  */
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, secretColumnsIn, type SecretColumn } from '@shadestack/core/db'
-import { coreSecretColumns, type ShadePlugin } from '@shadestack/core/plugins'
+import { coreSecretColumns, type ShadeModule } from '@shadestack/core/installed'
 import { configureLog } from '@shadestack/core/services'
 import { loadConfig } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
-import { loadConsolePlugins } from './plugins.ts'
+import { loadConsoleModules } from './modules.ts'
 
 const USAGE = 'usage: schema --secrets [--json]'
 
 export type ListedSecret = SecretColumn & { plugin?: string }
 
-/** The secret columns of core's tables and of the plugins' (their `db.tables` and collection tables), sorted. */
-export function secretColumnsOf(plugins: readonly Pick<ShadePlugin, 'name' | 'db'>[], core: readonly SecretColumn[] = coreSecretColumns()): ListedSecret[] {
-  const fromPlugins = plugins.flatMap(plugin => plugin.db
+/** The secret columns of core's tables and of the modules' (their `db.tables` and collection tables), sorted. */
+export function secretColumnsOf(plugins: readonly Pick<ShadeModule, 'name' | 'db'>[], core: readonly SecretColumn[] = coreSecretColumns()): ListedSecret[] {
+  const fromModules = plugins.flatMap(plugin => plugin.db
     ? secretColumnsIn([...Object.values(plugin.db.tables), ...Object.values(plugin.db.collectionTables ?? {})]).map(column => ({ ...column, plugin: plugin.name }))
     : [])
-  return [...core, ...fromPlugins].sort((a, b) => a.table.localeCompare(b.table) || a.column.localeCompare(b.column))
+  return [...core, ...fromModules].sort((a, b) => a.table.localeCompare(b.table) || a.column.localeCompare(b.column))
 }
 
 export interface SchemaDeps {
-  /** Loads the installed plugins: those loaded, and the names of those left out. */
-  plugins: () => Promise<{ loaded: readonly Pick<ShadePlugin, 'name' | 'db'>[], leftOut: string[] }>
+  /** Loads the installed modules: those loaded, and the names of those left out. */
+  plugins: () => Promise<{ loaded: readonly Pick<ShadeModule, 'name' | 'db'>[], leftOut: string[] }>
   out: (line: string) => void
   err: (line: string) => void
 }
@@ -67,13 +67,13 @@ export async function runSchema(argv: string[], deps: SchemaDeps): Promise<numbe
 
 async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
-  // The plugins' loading logs; stdout holds the list only.
+  // The modules' loading logs; stdout holds the list only.
   configureLog({ write: line => process.stderr.write(`${line}\n`) })
   const config = loadConfig()
   const db = createDb(config.DATABASE_URL, { max: 1 })
   try {
     return await runSchema(argv, {
-      plugins: () => loadConsolePlugins(config, db),
+      plugins: () => loadConsoleModules(config, db),
       out: line => console.log(line),
       err: line => console.error(line)
     })

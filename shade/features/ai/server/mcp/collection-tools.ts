@@ -79,7 +79,7 @@ export const listCollectionsTool = defineTool({
   input: z.object({}),
   handler: async (ctx) => {
     // Only what this ai user can actually read: the `ai` option and the permission (which also hides collections
-    // of plugins that are off).
+    // of modules that are off).
     return listCollections()
       .filter(config => config.ai && config.ai.read && can(ctx.actor, `collections.${config.slug}.read` as Action))
       .map(config => ({

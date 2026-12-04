@@ -36,7 +36,7 @@ export type InferFields<F extends readonly FieldDescriptor[]> = {
 }
 
 /**
- * A plugin's settings (`getPluginSettings<InferSettings<typeof SETTINGS_FIELDS>>`): as `InferFields`, but a field with a
+ * A module's settings (`getModuleSettings<InferSettings<typeof SETTINGS_FIELDS>>`): as `InferFields`, but a field with a
  * `defaultValue` is never null, since a setting left empty or cleared reads as its default.
  */
 export type InferSettings<F extends readonly FieldDescriptor[]> = {

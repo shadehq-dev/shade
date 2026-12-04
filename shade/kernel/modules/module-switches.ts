@@ -108,7 +108,7 @@ export function setModuleSwitchAudit(write: AuditWrite | null): void {
 
 /**
  * Pauses a switchable module that keeps failing (decision 0003, point 20.6): called by the fault boundary as the system,
- * never by a person or a plugin (FORBIDDEN for any other actor). `reason` is what it measured. Does nothing for a module
+ * never by a person or a module (FORBIDDEN for any other actor). `reason` is what it measured. Does nothing for a module
  * that is off, already paused or required. Audited (`modules.pause`, by the system) in the same transaction; then this
  * container reads the switch again and the others hear it (`modules`). Returns whether it paused it. Without the audit
  * part's writer it throws: a pause is never unaudited.

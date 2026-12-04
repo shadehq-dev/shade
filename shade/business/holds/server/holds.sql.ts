@@ -9,23 +9,23 @@ const tstzrange = customType<{ data: string, driverData: string }>({ dataType: (
  * Where a hold is in its life (decision 0002 point 21.5):
  * - `held`: counts until `expires_at`, then no more (the sweep marks it `expired`);
  * - `confirmed`: counts with no end, until it is released (a booked time, a sold ticket);
- * - `taken`: confirmed, and the plugin took what it held out of its own count in the same transaction (stock sold):
+ * - `taken`: confirmed, and the module took what it held out of its own count in the same transaction (stock sold):
  *   kept as proof, no longer counted;
  * - `released`, `expired`: ended, counted no more.
  */
 export const holdStatusEnum = pgEnum('hold_status', ['held', 'confirmed', 'taken', 'released', 'expired'])
 
 /*
- * Holds (decision 0002 point 21.5): N of a plugin's resource until an expiry, or a time range of it. Holds keep no
- * catalogue of resources: a plugin names its own (`sku:ABC`, `calendar:default`) and gives the capacity with each hold,
+ * Holds (decision 0002 point 21.5): N of a module's resource until an expiry, or a time range of it. Holds keep no
+ * catalogue of resources: a module names its own (`sku:ABC`, `calendar:default`) and gives the capacity with each hold,
  * from its own data. A hold is taken under a lock per resource after counting what is held, so the last place is
  * never held twice.
  */
 export const holds = pgTable('holds', {
   id: id(),
-  /** The plugin that holds it; a plugin only ever reaches its own holds. */
+  /** The module that holds it; a module only ever reaches its own holds. */
   owner: text('owner').notNull(),
-  /** The plugin's name for what is held. */
+  /** The module's name for what is held. */
   resource: text('resource').notNull(),
   quantity: integer('quantity').notNull().default(1),
   /** A time range's start and end (end not included), or both null for a count. */
@@ -34,11 +34,11 @@ export const holds = pgTable('holds', {
   /** The same range as Postgres's `tstzrange`, for the overlap test and its index. */
   during: tstzrange('during').generatedAlwaysAs(sql`tstzrange(starts_at, ends_at, '[)')`),
   /**
-   * Who holds it, as the plugin's keys (`contact:<id>`, `ip:<visitor key>`), for a quota per holder. Emptied when the
+   * Who holds it, as the module's keys (`contact:<id>`, `ip:<visitor key>`), for a quota per holder. Emptied when the
    * hold ends or is taken: a quota counts only running holds, and an ended hold keeps nobody's key.
    */
   holders: text('holders').array().notNull().default(sql`'{}'::text[]`),
-  /** The plugin's name for holds that go together (an order's), released and read as one. */
+  /** The module's name for holds that go together (an order's), released and read as one. */
   group: text('group'),
   status: holdStatusEnum('status').notNull().default('held'),
   /** When a `held` hold stops counting; none once confirmed. */
@@ -59,13 +59,13 @@ export const holds = pgTable('holds', {
 
 /**
  * Where a claim on a waitlist is (decision 0002 point 21.5): `waiting` in line; `offered` a hold that expires
- * (`offer_hold_id`); `accepted` when that hold was confirmed; `withdrawn` by the plugin; `lapsed` when the offer ran out.
+ * (`offer_hold_id`); `accepted` when that hold was confirmed; `withdrawn` by the module; `lapsed` when the offer ran out.
  */
 export const holdClaimStatusEnum = pgEnum('hold_claim_status', ['waiting', 'offered', 'accepted', 'withdrawn', 'lapsed'])
 
 /*
- * Waitlists (decision 0002 point 21.5): ordered claims on a plugin's resource, or on a time range of it, by one holder
- * each. When room comes free, the plugin offers it to the first claims in line (`offerNext`): each gets a hold that
+ * Waitlists (decision 0002 point 21.5): ordered claims on a module's resource, or on a time range of it, by one holder
+ * each. When room comes free, the module offers it to the first claims in line (`offerNext`): each gets a hold that
  * expires, which the claimant accepts or lets lapse.
  */
 export const holdClaims = pgTable('hold_claims', {
@@ -76,9 +76,9 @@ export const holdClaims = pgTable('hold_claims', {
   /** The time range claimed, or both null for a count. */
   startsAt: timestamp('starts_at', { withTimezone: true }),
   endsAt: timestamp('ends_at', { withTimezone: true }),
-  /** Who waits, as the plugin's key (`contact:<id>`); emptied once the claim ends. */
+  /** Who waits, as the module's key (`contact:<id>`); emptied once the claim ends. */
   holder: text('holder'),
-  /** The plugin's name for what the claim is for (its own record), given back with the offer. */
+  /** The module's name for what the claim is for (its own record), given back with the offer. */
   group: text('group'),
   status: holdClaimStatusEnum('status').notNull().default('waiting'),
   /** The hold offered, while the claim is offered or accepted. */

@@ -10,7 +10,7 @@ export const events = pgTable('events', {
   id: uuid('id').primaryKey().defaultRandom(),
   /** `<source>.<thing>.<verb>`, declared in the catalog (`entries.entry.published`, `commerce.order.paid`). */
   name: text('name').notNull(),
-  /** The core feature or plugin that declares it. */
+  /** The core feature or module that declares it. */
   source: text('source').notNull(),
   /** What it is about: `{ type, id }` (a collection's slug and an entry's id). */
   subjectType: text('subject_type').notNull(),

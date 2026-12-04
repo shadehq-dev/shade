@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { inTransaction, pluginDb, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, installedModuleDb, moduleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isShadeError, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
@@ -12,8 +12,8 @@ import { titleOf } from './title.ts'
 import { db } from './data.ts'
 
 /*
- * Publishing several entries at once, all or nothing (`@shadestack/plugin-sdk/server`, experimental; E4 point 1, what a
- * release did, made generic). The editorial plugin's releases and schedules publish through it.
+ * Publishing several entries at once, all or nothing (`@shadestack/module-sdk/server`, experimental; E4 point 1, what a
+ * release did, made generic). The editorial module's releases and schedules publish through it.
  */
 
 /** One entry to put live or take down. `key` names it in the issues; `versionId` is the version to publish (the latest without). */
@@ -30,8 +30,8 @@ export interface PublishManyOptions {
   note?: string
   /**
    * Runs inside the transaction around the publish: the caller locks and checks its own rows, calls `publish()`, then
-   * writes its own outcome. `tx` is the transaction as the caller: as the plugin for a plugin's context (`pluginDb`),
-   * so it reaches the plugin's own rows. Without it, only `publish()` runs.
+   * writes its own outcome. `tx` is the transaction as the caller: as the module for a module's context (`installedModuleDb`),
+   * so it reaches the module's own rows. Without it, only `publish()` runs.
    */
   around?: (tx: DbOrTx, publish: () => Promise<void>) => Promise<void>
 }
@@ -97,11 +97,11 @@ async function runItem(ctx: ServiceContext, item: PublishManyItem, note: string 
 }
 
 /**
- * Publishes and unpublishes entries in one transaction, all or nothing (`@shadestack/plugin-sdk/server`, experimental).
+ * Publishes and unpublishes entries in one transaction, all or nothing (`@shadestack/module-sdk/server`, experimental).
  * - Permission: each item's own, checked by its publish service as the context's actor (a refusal is that item's
  *   issue); UNAUTHORIZED without an actor.
  * - The publish items' prechecks run first, before the transaction. Then, in one transaction, `around(tx, publish)`
- *   (`tx` as the calling plugin) (or `publish()` alone): every item as a savepoint, skipping what is already in the wanted state.
+ *   (`tx` as the calling module) (or `publish()` alone): every item as a savepoint, skipping what is already in the wanted state.
  * - VALIDATION (`entries.errors.nothingPublished`) when any item fails: one issue per failing item (`path` = its `key`,
  *   message `<title>: <reason>`), and nothing goes live.
  * - Rebuilds wait for the commit; the items' events are written in the transaction (decision 0014).
@@ -127,8 +127,8 @@ export async function publishMany(ctx: ServiceContext, items: PublishManyItem[],
       }
       if (failures.length) throw validation({ key: 'entries.errors.nothingPublished' }, 'Nothing was published: some pages or entries cannot go live yet', failures)
     }
-    const plugin = pluginOfContext(ctx)
-    if (options.around) await options.around(plugin ? pluginDb(inTx.db, plugin) : tx, publish)
+    const plugin = moduleOfContext(ctx)
+    if (options.around) await options.around(plugin ? installedModuleDb(inTx.db, plugin) : tx, publish)
     else await publish()
   })
   await flush()

@@ -1,5 +1,5 @@
 /*
- * The Lua scripts of the Redis driver (decision 0007 point 3; plugin platform design §4.2, §4.5): each runs atomically
+ * The Lua scripts of the Redis driver (decision 0007 point 3; module platform design §4.2, §4.5): each runs atomically
  * on Redis, so no other client's command lands between its steps.
  */
 
@@ -17,7 +17,7 @@ return 0
 /**
  * A lease's next fencing token: one above the last, and never below Redis's clock in microseconds. The counter is in
  * Redis, which may restart and keep nothing (the deploy template's Valkey keeps no data on disk); its clock goes on, so
- * a token after a restart is still higher than every token given before it (plugin SDK contract: `ctx.leaseToken`
+ * a token after a restart is still higher than every token given before it (module SDK contract: `ctx.leaseToken`
  * grows with every new holder). About 1.8 × 10^15 in 2026: a whole number well within 2^53, kept as text by `%.0f`.
  * KEYS[1] the counter. Returns the token.
  */
@@ -208,7 +208,7 @@ return 1
 `
 
 /**
- * Sets a cache value in a group (decision 0007 point 3, a plugin's cache): the value with its expiry, its key in the
+ * Sets a cache value in a group (decision 0007 point 3, a module's cache): the value with its expiry, its key in the
  * group by write time (Redis's clock), and past the group's limit the oldest written values dropped. The group lives as
  * long as its longest-lived value. KEYS[1] the value, KEYS[2] the group; ARGV[1] the value, ARGV[2] its time to live
  * in ms, ARGV[3] the group's limit.

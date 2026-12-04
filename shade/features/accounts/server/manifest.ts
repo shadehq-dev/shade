@@ -1,11 +1,11 @@
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
-import { routeAccountAbility } from '../../../kernel/plugins/define.ts'
-import { snakeName } from '../../../kernel/plugins/names.ts'
-import { sharedAccountAbilityProblems } from '../../../kernel/plugins/requires.ts'
+import { routeAccountAbility } from '../../../kernel/modules/define.ts'
+import { snakeName } from '../../../kernel/modules/names.ts'
+import { sharedAccountAbilityProblems } from '../../../kernel/modules/requires.ts'
 import * as z from 'zod'
-import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { derivedLinesOf, registerCapability } from '../../../kernel/modules/capabilities/index.ts'
+import { registerManifestPart } from '../../../kernel/modules/manifest-parts.ts'
 import {
   declaredAccountRoles,
   includedAccountRoles,
@@ -23,28 +23,28 @@ import {
   ACCOUNT_ROLE_KEYS,
   ACCOUNT_ROLE_LIMITS,
   USERS_PART_KEYS,
-  type PluginAccounts
-} from '../../../kernel/plugins/account-roles.ts'
+  type ModuleAccounts
+} from '../../../kernel/modules/account-roles.ts'
 import { isAccountTable } from '../../privacy/server/index.ts'
 import { columnNamed, registerAccountProfile, resetAccountProfiles } from './profiles.ts'
 import { registerAccountRoles, resetAccountRoles } from './roles.ts'
 import { registerOrganisationTables, resetOrganisationTables } from './organisation-tables.ts'
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
-     * The plugin's part of accounts (decision 0009). `roles`: its account roles, by short name: people with different jobs on
+     * The module's part of accounts (decision 0009). `roles`: its account roles, by short name: people with different jobs on
      * the frontend, such as host of a location and their managers. Each gives the abilities it `can`, has those of the
-     * roles it `includes`, may be given for one row of one of the plugin's tables (`scope: 'locations'` for
-     * `<plugin>_locations`, a table with an `id`), and lets its members give and take the roles its `accounts.roles.give` names (roles it
+     * roles it `includes`, may be given for one row of one of the module's tables (`scope: 'locations'` for
+     * `<module>_locations`, a table with an `id`), and lets its members give and take the roles its `accounts.roles.give` names (roles it
      * includes, in their own scope). Account routes need an ability with `auth: { account: 'bookings.read' }`; `inScope`
-     * narrows rows to the scopes where the account has one; `assignAccountRole` is the only way the plugin gives roles.
-     * Stored as `<plugin>:<role>`; on the install consent, and an update that widens them asks again. A role with
-     * `default: true` is every confirmed account's, given by nobody. `profile`: the plugin's profile table, one row per
-     * account, found, exported and erased with it by core. Not for untrusted plugins.
+     * narrows rows to the scopes where the account has one; `assignAccountRole` is the only way the module gives roles.
+     * Stored as `<module>:<role>`; on the install consent, and an update that widens them asks again. A role with
+     * `default: true` is every confirmed account's, given by nobody. `profile`: the module's profile table, one row per
+     * account, found, exported and erased with it by core. Not for untrusted modules.
      */
-    accounts?: PluginAccounts
+    accounts?: ModuleAccounts
   }
 }
 
@@ -83,11 +83,11 @@ function includeCycles(roles: ReturnType<typeof accountRolesOf>): string[][] {
   return cycles
 }
 
-/** The plugin's tables by SQL name. */
+/** The module's tables by SQL name. */
 const tablesOf = (plugin: { db?: { tables?: Record<string, PgTable> } }) => new Map(Object.values(plugin.db?.tables ?? {}).map(table => [getTableName(table), table] as const))
 
 /**
- * What is wrong with a plugin's profile table (decision 0009 point 16): not `{ table, column }`, not one of its own
+ * What is wrong with a module's profile table (decision 0009 point 16): not `{ table, column }`, not one of its own
  * tables, a column that does not refer to the account or is not unique and required (one row per account), or a
  * table that refers to accounts through another column too (core erases the rows only by this one).
  */
@@ -114,11 +114,11 @@ function profileProblems(plugin: { name: string, accounts?: unknown, db?: { tabl
   return problems
 }
 
-type ManifestPlugin = Parameters<NonNullable<Parameters<typeof registerManifestPart>[0]['validate']>>[0]
+type ManifestModule = Parameters<NonNullable<Parameters<typeof registerManifestPart>[0]['validate']>>[0]
 type AccountRoles = ReturnType<typeof accountRolesOf>
 
 /** The part itself: not an object, keys it does not have, and its profile table. */
-function partShapeProblems(plugin: ManifestPlugin): string[] {
+function partShapeProblems(plugin: ManifestModule): string[] {
   const part = plugin.accounts as unknown
   if (part === undefined) return []
   if (!isPlainObject(part)) return ['accounts must be { roles, profile }']
@@ -129,7 +129,7 @@ function partShapeProblems(plugin: ManifestPlugin): string[] {
 }
 
 /** The roles as written: names, keys, `can`, `includes`, `scope` and `givenByRank` of each one. */
-function roleShapeProblems(plugin: ManifestPlugin, declared: unknown): string[] {
+function roleShapeProblems(plugin: ManifestModule, declared: unknown): string[] {
   if (!isPlainObject(declared)) return ['accounts.roles must be { <role>: { can, includes, scope } }']
   const problems: string[] = []
   const names = Object.keys(declared)
@@ -167,7 +167,7 @@ function roleShapeProblems(plugin: ManifestPlugin, declared: unknown): string[] 
 }
 
 /** What each role includes and where it is given: unknown or own includes, scope tables, and include cycles. */
-function roleLinkProblems(plugin: ManifestPlugin, roles: AccountRoles): string[] {
+function roleLinkProblems(plugin: ManifestModule, roles: AccountRoles): string[] {
   const problems: string[] = []
   const tables = tablesOf(plugin)
   for (const name of Object.keys(roles)) {
@@ -176,7 +176,7 @@ function roleLinkProblems(plugin: ManifestPlugin, roles: AccountRoles): string[]
       if (included === name) problems.push(`account role "${name}" includes itself`)
       else if (!Object.hasOwn(roles, included)) problems.push(`account role "${name}" includes "${included}", which the plugin does not declare (a role includes only the plugin's own roles)`)
     }
-    // Core's own scope kind (decision 0009 point 25): an organisation, kept by core, not one of the plugin's tables.
+    // Core's own scope kind (decision 0009 point 25): an organisation, kept by core, not one of the module's tables.
     if (role.scope && role.scope !== ORGANISATION_SCOPE) {
       const tableName = `${snakeName(plugin.name)}_${role.scope}`
       const table = tables.get(tableName)
@@ -249,8 +249,8 @@ function givesProblems(roles: AccountRoles): string[] {
   return problems
 }
 
-/** The abilities its account routes need: its own roles give them; another plugin's are the requirements' check. */
-function routeAbilityProblems(plugin: ManifestPlugin): string[] {
+/** The abilities its account routes need: its own roles give them; another module's are the requirements' check. */
+function routeAbilityProblems(plugin: ManifestModule): string[] {
   const problems: string[] = []
   const own = accountRolesOf(plugin)
   const given = new Set(Object.keys(own).flatMap(name => accountRoleAbilities(own, name)))
@@ -261,23 +261,23 @@ function routeAbilityProblems(plugin: ManifestPlugin): string[] {
   return problems
 }
 
-/** `shares.accountRoles` naming a role the plugin does not have. */
-function sharedRoleProblems(plugin: ManifestPlugin): string[] {
+/** `shares.accountRoles` naming a role the module does not have. */
+function sharedRoleProblems(plugin: ManifestModule): string[] {
   const own = accountRolesOf(plugin)
   return sharedAccountRolesOf(plugin).filter(name => !Object.hasOwn(own, name)).map(name => `shares.accountRoles: "${name}" is not one of the plugin's own account roles`)
 }
 
 /**
- * Every problem of a plugin's manifest part `accounts` and the abilities its account routes need (decision 0009): a malformed
+ * Every problem of a module's manifest part `accounts` and the abilities its account routes need (decision 0009): a malformed
  * part, an unknown or prototype name, too many names, unknown keys, a profile table that is not one (`profileProblems`),
  * a default role with a scope, giving roles, including one with a scope or one that gives, or given by a role,
  * `givenByRank` other than 'owner' or 'manager', or on a role not given per organisation, `includes` of a role it doesn't have or in a cycle, `accounts.roles.give` of a role that is not below it
- * (itself, its level or above), a scope that is neither one of the plugin's own tables nor 'organisation', roles per different tables that
+ * (itself, its level or above), a scope that is neither one of the module's own tables nor 'organisation', roles per different tables that
  * include each other or give one ability, a scoped role giving one without that scope, a route ability no role gives,
  * and `shares.accountRoles` of a role it doesn't have.
  * Each stage runs only when the one before it found nothing, so the problems shown together are those of one stage.
  */
-function accountRoleProblems(plugin: ManifestPlugin): string[] {
+function accountRoleProblems(plugin: ManifestModule): string[] {
   const part = partShapeProblems(plugin)
   if (part.length) return part
   const problems: string[] = []
@@ -303,7 +303,7 @@ registerManifestPart({
   validate: (plugin, problems) => {
     problems.push(...accountRoleProblems(plugin))
   },
-  // Another plugin's abilities only through a role it shares, when this plugin requires it (decision 0009).
+  // Another module's abilities only through a role it shares, when this module requires it (decision 0009).
   validateAll: (plugins, problems) => {
     problems.push(...sharedAccountAbilityProblems(plugins).map(entry => entry.problem))
   },
@@ -326,9 +326,9 @@ registerManifestPart({
 })
 
 // The accounts capability (decision 0011 point 11, decision 0009): account roles and their abilities, routes for accounts knowing
-// who they are, tables referring to accounts and the roles shared with plugins requiring it. Trusted plugins only.
-// Required, it needs accounts (`accounts`) on before the plugin is switched on (provider settings).
-// Optional, the plugin works without accounts, as appointments' guest
+// who they are, tables referring to accounts and the roles shared with modules requiring it. Trusted modules only.
+// Required, it needs accounts (`accounts`) on before the module is switched on (provider settings).
+// Optional, the module works without accounts, as appointments' guest
 // booking does: the capability stays skipped while accounts are off, and its account routes answer 404 while skipped.
 registerCapability<Record<string, never>>({
   name: 'accounts',

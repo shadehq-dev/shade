@@ -6,7 +6,7 @@
  *
  * The database is `<E2E_DATABASE_URL's database>_e2e` on the same server, replaced on every run by a copy of the slot's
  * migrated template (kernel/db/testing.ts, shared with the unit tests): only the first server after a change of the
- * migrations migrates. The seed below is made per server: it holds this run's admin password and plugin signing key.
+ * migrations migrates. The seed below is made per server: it holds this run's admin password and module signing key.
  */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -18,7 +18,7 @@ import { asTestRole, copyOfTemplate } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
 import { startFakeHost } from './fake-host.ts'
 import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys.ts'
-import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins.ts'
+import { e2eModuleFolders, installE2eModules, packE2eModules, type E2eModule } from './modules.ts'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 import { ensureTestRedis, testRedisUrl } from '../scripts/test-redis.mjs'
 import { testSlot } from '../scripts/test-slot.mjs'
@@ -53,7 +53,7 @@ async function prepareDatabase(serverUrl: string): Promise<string> {
   return copyOfTemplate(serverUrl, e2eDatabaseName(new URL(serverUrl).pathname.slice(1), index), testSlot())
 }
 
-async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise<void> {
+async function seed(databaseUrl: string, plugins: readonly E2eModule[]): Promise<void> {
   const db = createDb(databaseUrl, { max: 1 })
   const unavailable = (): never => {
     throw new Error('Not available while seeding')
@@ -72,17 +72,17 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     trace
   }
   try {
-    // A trusted plugin's server package (decision 0011), switched on: the API loads it at start, from the
+    // A trusted module's server package (decision 0011), switched on: the API loads it at start, from the
     // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
-    await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
+    await db.insert(tables.modulePackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
-    // And one changed after it was signed (renamed): the API leaves it out at start, and the Plugins screen says why.
-    await db.insert(tables.pluginPackages).values({ name: 'tampered-probe', version: '0.0.1', package: { ...probe, name: 'tampered-probe' }, signedBy: 'shade-tests-packages' })
-    // And one that builds on a plugin that is not installed (decision 0012): the API leaves it out at start too.
+    // And one changed after it was signed (renamed): the API leaves it out at start, and the Modules screen says why.
+    await db.insert(tables.modulePackages).values({ name: 'tampered-probe', version: '0.0.1', package: { ...probe, name: 'tampered-probe' }, signedBy: 'shade-tests-packages' })
+    // And one that builds on a module that is not installed (decision 0012): the API leaves it out at start too.
     const needs = JSON.parse(readFileSync(`${root}e2e/fixtures/needs-probe-0.1.0.shade-plugin.json`, 'utf8')) as Record<string, unknown>
-    await db.insert(tables.pluginPackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
-    // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
+    await db.insert(tables.modulePackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
+    // A module repository's browser tests: its own package (SHADE_E2E_PLUGINS, modules.ts). Core's own run instead
     // installs its entry-probe fixture, switched on: collections with a tree, a slug, a singleton and item pages for
     // the content screens; its account-probe fixture,
     // switched on: routes for accounts (decision 0009); slot-probe,
@@ -91,7 +91,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     // (incoming webhooks, decision 0002 point 9.9) and newsletter-probe (the Lists screen, decision 0013 point 24.8):
     // their specs switch them on,
     // so no other screen has them.
-    await installE2ePlugins(db, plugins, { enabled: name => !e2ePluginFolders().length && name !== 'slot-probe' && name !== 'process-probe' && name !== 'backfill-probe' && name !== 'test-consent' && name !== 'webhook-probe' && name !== 'newsletter-probe' })
+    await installE2eModules(db, plugins, { enabled: name => !e2eModuleFolders().length && name !== 'slot-probe' && name !== 'process-probe' && name !== 'backfill-probe' && name !== 'test-consent' && name !== 'webhook-probe' && name !== 'newsletter-probe' })
     await createTeamMember(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',
@@ -110,7 +110,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/test/testing/fixtures/plugins/entry-probe`, `${root}shade/test/testing/fixtures/plugins/account-probe`, `${root}shade/test/testing/fixtures/plugins/slot-probe`, `${root}shade/test/testing/fixtures/plugins/process-probe`, `${root}shade/test/testing/fixtures/plugins/backfill-probe`, `${root}shade/test/testing/fixtures/plugins/webhook-probe`, `${root}shade/test/testing/fixtures/plugins/event-probe`, `${root}shade/test/testing/fixtures/plugins/newsletter-probe`, `${root}shade/test/testing/fixtures/plugins/test-consent`])
+  const { plugins, trustedKey } = await packE2eModules(e2eModuleFolders().length ? [] : [`${root}shade/test/testing/fixtures/modules/entry-probe`, `${root}shade/test/testing/fixtures/modules/account-probe`, `${root}shade/test/testing/fixtures/modules/slot-probe`, `${root}shade/test/testing/fixtures/modules/process-probe`, `${root}shade/test/testing/fixtures/modules/backfill-probe`, `${root}shade/test/testing/fixtures/modules/webhook-probe`, `${root}shade/test/testing/fixtures/modules/event-probe`, `${root}shade/test/testing/fixtures/modules/newsletter-probe`, `${root}shade/test/testing/fixtures/modules/test-consent`])
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
       SHADE_API_URL: `http://localhost:${port}`,
       // The server whose admin has an address of its own (servers.ts, admin-address.spec.ts).
       SHADE_ADMIN_URL: process.env.E2E_ADMIN_ADDRESS ? `http://admin.localhost:${port}` : '',
-      // As SHADE runs (decision 0007 point 9): the running role, which owns nothing; the owner migrates the plugins; the backup role reads for backups.
+      // As SHADE runs (decision 0007 point 9): the running role, which owns nothing; the owner migrates the modules; the backup role reads for backups.
       DATABASE_URL: asTestRole(databaseUrl, 'app'),
       DATABASE_OWNER_URL: databaseUrl,
       DATABASE_BACKUP_URL: asTestRole(databaseUrl, 'backup'),
@@ -143,11 +143,11 @@ async function main(): Promise<void> {
       APP_SECRET: randomBytes(48).toString('base64'),
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_ROOT: uploads,
-      // Core's migrations are in the template the database was copied from; this applies the plugins' own on start.
+      // Core's migrations are in the template the database was copied from; this applies the modules' own on start.
       MIGRATE_ON_START: 'true',
       // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
       SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, trustedKey].filter(Boolean).join(','),
-      // The approval flow is on (decision 0011 point 6): plugins-approvals.spec.ts approves a package nobody signed.
+      // The approval flow is on (decision 0011 point 6): modules-approvals.spec.ts approves a package nobody signed.
       SHADE_PLUGIN_APPROVAL: 'true',
       // Packages unpack here, outside the source tree.
       PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`,

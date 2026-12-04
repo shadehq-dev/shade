@@ -1,5 +1,5 @@
-import type { LoadedPlugins, PluginRoute } from '@shadestack/core/plugins'
-import { createTeamAuth, createAccountAuth, untrustedPluginOf } from '@shadestack/core/services'
+import type { LoadedModules, ModuleRoute } from '@shadestack/core/installed'
+import { createTeamAuth, createAccountAuth, untrustedModuleOf } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/testing'
 import { Hono } from 'hono'
@@ -46,7 +46,7 @@ vi.mock('@shadestack/core/services', async (importOriginal) => {
 })
 
 /*
- * Rate limits count in Redis (decision 0007 point 3; plugin platform design §7.1 item 13): every limit on the counters
+ * Rate limits count in Redis (decision 0007 point 3; module platform design §7.1 item 13): every limit on the counters
  * port, under REDIS_PREFIX, so one instance's containers share each budget. Two runtimes on one Valkey (the test
  * Redis, a prefix of their own per case) stand for two containers; requests alternate between them. The limits, keys
  * and answers are as they were in Postgres: 429 with `Retry-After` until the clock's window ends, the same audit.
@@ -200,11 +200,11 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
   }, 60_000)
 
   it('still limits a plugin route to what it declares, trusted or untrusted, across two containers', async () => {
-    const trusted: Record<string, PluginRoute> = {
+    const trusted: Record<string, ModuleRoute> = {
       'POST /probe/book': { method: 'POST', path: '/book', auth: 'public', rateLimit: { limit: 3, windowMs: 60_000, key: 'ip' }, handler: async () => ({ ok: true }) }
     }
-    // An untrusted plugin's declared limit, as the sandbox's wrapper gives it to the dispatcher: always per address.
-    const sandboxed = untrustedPluginOf({
+    // An untrusted module's declared limit, as the sandbox's wrapper gives it to the dispatcher: always per address.
+    const sandboxed = untrustedModuleOf({
       name: 'sandboxed',
       version: '1.0.0',
       createdAt: new Date(),
@@ -220,16 +220,16 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
         code: 'export default {}'
       } as never
     }, { route: async () => Response.json({ count: 1 }), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} })
-    const routes = new Map<string, { plugin: string, route: PluginRoute }>([
+    const routes = new Map<string, { plugin: string, route: ModuleRoute }>([
       ...Object.entries(trusted).map(([key, route]) => [key, { plugin: 'probe', route }] as const),
       ...sandboxed.server!.routes.map(route => [`${route.method} /sandboxed${route.path}`, { plugin: 'sandboxed', route }] as const)
     ])
-    const withPlugins = () => {
+    const withModules = () => {
       const runtime = roleRuntime('public', { redis: redis.connect() })
       const loaded = { plugins: [], schedules: [], routes }
-      return createApp(Object.assign(runtime, { db: test.db, plugins: async () => loaded as unknown as LoadedPlugins }))
+      return createApp(Object.assign(runtime, { db: test.db, plugins: async () => loaded as unknown as LoadedModules }))
     }
-    const [one, two] = [withPlugins(), withPlugins()]
+    const [one, two] = [withModules(), withModules()]
     const book = (api: Api, ip = '203.0.113.30') => api.request('/api/v1/account/probe/book', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip } })
     for (let i = 0; i < 3; i++) expect((await book(i % 2 ? one : two)).status).toBe(200)
     const refused = await book(one)

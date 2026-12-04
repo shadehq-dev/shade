@@ -17,13 +17,13 @@ Check, in this order:
 2. **Architecture rules** (AGENTS.md): thin routes; services take a `ServiceContext`, check permission first, validate,
    write in a transaction, record an audit entry; `ShadeError` only; the kernel's boundaries, modules and front doors; no import of another
    part's tables; `feature.ts` updated; manifest parts registered; nothing added to
-   `scripts/architecture/baseline.json`; core names no plugin.
+   `scripts/architecture/baseline.json`; core names no module.
 3. **Safety**: input validated at the boundary, least privilege, no `any`, no unchecked casts, no disabled lint rule.
 4. **Tests**: new logic has a focused test in the mirrored `test/` tree; until 0.1.0 a migration is a plain generated one
    (renames in place, no conversion of rows, no test on data; decision 0004 point 6); a new feature or controller is placed in
    `scripts/e2e-affected.mjs`.
 5. **Names and words**: the glossary's words (actions vs abilities, trusted/untrusted, team vs users); SDK names changed
-   in `plugin-sdk/contract.json` with a release note; admin texts through `t()` with both `en` and `nl`; SHADE's wording
+   in `module-sdk/contract.json` with a release note; admin texts through `t()` with both `en` and `nl`; SHADE's wording
    rule in texts and docs.
 6. **Docs**: the feature's `README.md` updated in the same change; a change to what users can do needs a paired
    shade-docs pull request; records amended with a dated History line.

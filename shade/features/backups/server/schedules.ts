@@ -1,7 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm'
 import { withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
-import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
+import type { BackgroundSchedule } from '../../../kernel/modules/loader.ts'
 import { nextRun, parseCron } from '../../../kernel/schedules/cron.ts'
 import type { BackupSettings } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'

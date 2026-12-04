@@ -7,8 +7,8 @@ export const teamPermissions = defineModulePermissions('team', {
     'team.read': ['admin', 'in-person'],
     'team.manage': ['admin', 'in-person'],
     /**
-     * Give and take a plugin's team roles on the Team screen (decision 0010 point 3, was a role's `manages`): its grant
-     * names the roles. Held through a plugin's team role, for roles of the same plugin; admins manage everyone with
+     * Give and take a module's team roles on the Team screen (decision 0010 point 3, was a role's `manages`): its grant
+     * names the roles. Held through a module's team role, for roles of the same module; admins manage everyone with
      * `team.manage`. Not `admin` for that reason (`team/server/roles.ts`).
      */
     'team.roles.give': ['in-person', 'never-ai'],

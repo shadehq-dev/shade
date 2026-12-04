@@ -1,19 +1,19 @@
 // What the team's own settings need, and the capability check the API runs, as the API registers them.
 import '../../../../features/team/server/kept-data.ts'
-import { activeCapabilityParams } from '../../../../features/plugin-manager/server/capabilities.ts'
+import { activeCapabilityParams } from '../../../../features/packages/server/capabilities.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables-all.ts'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { OutgoingEmail } from '../../../../kernel/ports.ts'
 import { permissionRefused } from '../../../../kernel/errors.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
-import { setCapabilityCheck } from '../../../../kernel/plugins/capabilities/index.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { setCapabilityCheck } from '../../../../kernel/modules/capabilities/index.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
@@ -25,16 +25,16 @@ import { registerProviderSetup } from '../../../../kernel/providers/index.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
 
 /*
- * Notify (decision 0013 point 20): a plugin tells a person something now or at a set time,
+ * Notify (decision 0013 point 20): a module tells a person something now or at a set time,
  * moves or calls it off by its key, and the worker sends what is due, once, by email.
  */
 
-const salon = definePlugin({ name: 'salon', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['email'] } } })
-const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
+const salon = defineModule({ name: 'salon', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['email'] } } })
+const quiet = defineModule({ name: 'quiet', version: '1.0.0', description: 'Test only' })
 // Declares a second notification method, `text`, which tests give a provider of their own (decision 0002 point 9.6).
-const clinic = definePlugin({ name: 'clinic', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['email', 'text'] } } })
+const clinic = defineModule({ name: 'clinic', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['email', 'text'] } } })
 // Declares only `text`: nothing to fall back to.
-const pager = definePlugin({ name: 'pager', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['text'] } } })
+const pager = defineModule({ name: 'pager', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['text'] } } })
 
 const hour = 60 * 60_000
 
@@ -48,13 +48,13 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
     test = await createTestDatabase()
     registerProviderSetup({ name: 'text-test', configured: async () => textReady })
     registerNotificationMethod({ name: 'text', provider: 'text-test', needsOptIn: true, addressOf: person => `text:${person.email}`, send: async (_ctx, delivery) => (texts.push(delivery), 'sent') })
-    await loadPlugins([salon, quiet, clinic, pager], { db: test.db, migrate: false })
+    await loadModules([salon, quiet, clinic, pager], { db: test.db, migrate: false })
     await updateEmailSettings(ctx(system), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@voorbeeld.test', smtp: { host: 'smtp.voorbeeld.test', port: 587, secure: false, username: '' } })
   })
   afterAll(async () => {
     unregisterNotificationMethod('text')
-    await loadPlugins([], { db: undefined as never, migrate: false })
-    setPluginSwitch([], [])
+    await loadModules([], { db: undefined as never, migrate: false })
+    setInstalledModuleSwitch([], [])
     resetPermissions()
     await test.drop()
   })
@@ -62,7 +62,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
     sent.length = 0
     texts.length = 0
     textReady = true
-    setPluginSwitch(['salon', 'quiet', 'clinic', 'pager'], ['salon', 'quiet', 'clinic', 'pager'])
+    setInstalledModuleSwitch(['salon', 'quiet', 'clinic', 'pager'], ['salon', 'quiet', 'clinic', 'pager'])
     for (const table of [tables.notifications, tables.emailLog, tables.queueOutbox, tables.notificationMethodChoices, tables.accounts]) await test.owner.delete(table)
   })
 
@@ -70,7 +70,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
   function ctx(actor: Actor | null = null): ServiceContext {
     return { db: test.db, actor, via: actor ? 'admin' : 'api', vault, mail: { send: async (message: OutgoingEmail) => void sent.push(message) } } as ServiceContext
   }
-  const salonCtx = () => asPlugin(ctx(), 'salon')
+  const salonCtx = () => asModule(ctx(), 'salon')
   const reminder = (to = 'ann@example.org') => ({ to: { email: to }, subject: 'Je afspraak morgen', text: 'Tot morgen om 10:00.' })
 
   it('sends at once, or keeps it for its time, moves it by its key, and sends it once when due', async () => {
@@ -114,7 +114,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
     })).rejects.toThrow('the booking did not go through')
     expect(await scheduledNotifications(test, 'salon')).toEqual([])
     await notify(salonCtx(), reminder(), { key: 'reminder:e5', at })
-    setPluginSwitch(['salon', 'quiet'], ['quiet'])
+    setInstalledModuleSwitch(['salon', 'quiet'], ['quiet'])
     expect(await sendDueNotifications(ctx(system), new Date(at.getTime() + 1000))).toEqual({ sent: 0, skipped: 1, failed: 0 })
     expect(sent).toEqual([])
     expect((await test.owner.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:e5')))[0]).toMatchObject({ status: 'skipped', error: 'The plugin is off' })
@@ -196,7 +196,7 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
   })
 
   it('refuses a plugin without the capability, core\'s own contexts, a planned one without a key, and odd messages', async () => {
-    await expect(notify(asPlugin(ctx(), 'quiet'), reminder())).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(notify(asModule(ctx(), 'quiet'), reminder())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(notify(ctx(system), reminder())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const at = new Date(Date.now() + hour)
     await expect(notify(salonCtx(), reminder(), { at })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -211,11 +211,11 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
     // A subject is one line of at most 200 characters, whatever the caller built.
     expect(sent[0]!.subject).toMatch(/^Je afspraak morgen x+$/)
     expect(sent[0]!.subject).toHaveLength(200)
-    await expect(cancelNotification(asPlugin(ctx(), 'quiet'), 'x')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(cancelNotification(asModule(ctx(), 'quiet'), 'x')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   describe('methods (decision 0002 point 9.6)', () => {
-    const clinicCtx = () => asPlugin(ctx(), 'clinic')
+    const clinicCtx = () => asModule(ctx(), 'clinic')
     const status = async (key: string) => (await test.owner.select().from(tables.notifications).where(eq(tables.notifications.key, key)))[0]
     /** Ann's account, with the notification methods she chose (her opt-in), as `chooseNotificationMethods` keeps them. */
     async function annChose(...methods: string[]): Promise<void> {
@@ -270,8 +270,8 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
       const at = new Date(Date.now() + hour)
       await notify(clinicCtx(), reminder(), { key: 'reminder:u1', at })
       // Nothing to fall back to: refused at once, failed with the reason when planned, never skipped quietly.
-      await expect(notify(asPlugin(ctx(), 'pager'), reminder())).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/No notification method/) })
-      await notify(asPlugin(ctx(), 'pager'), reminder(), { key: 'reminder:u2', at })
+      await expect(notify(asModule(ctx(), 'pager'), reminder())).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/No notification method/) })
+      await notify(asModule(ctx(), 'pager'), reminder(), { key: 'reminder:u2', at })
       expect(await sendDueNotifications(ctx(system), new Date(at.getTime() + 1000))).toEqual({ sent: 1, skipped: 0, failed: 1 })
       expect(await status('reminder:u1')).toMatchObject({ status: 'sent', methods: ['email'], error: expect.stringMatching(/Fell back to email/) })
       expect(await status('reminder:u2')).toMatchObject({ status: 'failed', methods: [], error: expect.stringMatching(/No notification method/) })
@@ -282,8 +282,8 @@ describe('notifications of plugins (decision 0013 point 20)', () => {
     })
 
     it('refuses a method name that is not one, in the capability', async () => {
-      await expect(loadPlugins([definePlugin({ name: 'odd', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['SMS!'] } } })], { db: test.db, migrate: false })).rejects.toThrow()
-      await loadPlugins([salon, quiet, clinic, pager], { db: test.db, migrate: false })
+      await expect(loadModules([defineModule({ name: 'odd', version: '1.0.0', description: 'Test only', capabilities: { notify: { methods: ['SMS!'] } } })], { db: test.db, migrate: false })).rejects.toThrow()
+      await loadModules([salon, quiet, clinic, pager], { db: test.db, migrate: false })
     })
   })
 

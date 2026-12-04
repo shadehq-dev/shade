@@ -46,29 +46,29 @@ type GeneratedTables = Readonly<Record<string, {
 }>>
 
 /**
- * Plugins' collections' tables (decision 0011): a plugin generates them with its own migrations
- * (`shade-plugin collections`) and declares the lookup in its manifest (`db.collectionTables`); the plugin loader
+ * Modules' collections' tables (decision 0011): a module generates them with its own migrations
+ * (`shade-module collections`) and declares the lookup in its manifest (`db.collectionTables`); the module loader
  * registers it here. Core's generated file holds only the built-in collections.
  */
-let pluginTables: GeneratedTables = {}
+let moduleTables: GeneratedTables = {}
 
-/** Registers a plugin's generated `collectionTables` (by slug). Throws for a slug that has tables already. */
+/** Registers a module's generated `collectionTables` (by slug). Throws for a slug that has tables already. */
 export function registerCollectionTables(bySlug: Record<string, unknown>): void {
   for (const slug of Object.keys(bySlug)) {
-    if (pluginTables[slug] || (collectionTablesTable as Record<string, unknown>)[slug]) throw new Error(`Collection "${slug}" already has tables`)
+    if (moduleTables[slug] || (collectionTablesTable as Record<string, unknown>)[slug]) throw new Error(`Collection "${slug}" already has tables`)
   }
-  Object.assign(pluginTables, bySlug as GeneratedTables)
+  Object.assign(moduleTables, bySlug as GeneratedTables)
 }
 
-/** Forgets a plugin's collection tables (the plugin loader's reset before it loads again). */
+/** Forgets a module's collection tables (the module loader's reset before it loads again). */
 export function unregisterCollectionTables(slugs: readonly string[]): void {
-  pluginTables = Object.fromEntries(Object.entries(pluginTables).filter(([slug]) => !slugs.includes(slug))) as GeneratedTables
+  moduleTables = Object.fromEntries(Object.entries(moduleTables).filter(([slug]) => !slugs.includes(slug))) as GeneratedTables
 }
 
-/** The tables of every collection with tables: core's built-in ones and the loaded plugins'. */
+/** The tables of every collection with tables: core's built-in ones and the loaded modules'. */
 function generatedTables(): GeneratedTables {
   const builtIn: GeneratedTables = collectionTablesTable
-  return { ...builtIn, ...pluginTables }
+  return { ...builtIn, ...moduleTables }
 }
 
 /** The main table of every collection with tables, by slug. */
@@ -85,7 +85,7 @@ export function resolveModel(slug: string): Model {
   if (!config) throw notFound({ key: 'entries.errors.unknownCollectionNamed', params: { slug } }, `Unknown collection "${slug}"`)
   const generated = generatedTables()[slug]
   if (!generated) {
-    throw new Error(`Collection "${slug}" has no tables. Run \`pnpm db:collections && pnpm db:generate\` (a plugin's: \`shade-plugin collections\`, then its db:generate) and migrate.`)
+    throw new Error(`Collection "${slug}" has no tables. Run \`pnpm db:collections && pnpm db:generate\` (a plugin's: \`shade-module collections\`, then its db:generate) and migrate.`)
   }
   const drafts = config.drafts !== false
   return {

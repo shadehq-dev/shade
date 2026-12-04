@@ -40,7 +40,7 @@ const root = (role: string): Part => ({ folder: 'root', role })
 export const KERNEL = 'kernel'
 
 /** The package's entry points, which assemble the modules and the kernel: in no module. */
-export const ENTRY_POINTS: readonly string[] = ['exports', 'plugin-sdk', 'sdk']
+export const ENTRY_POINTS: readonly string[] = ['exports', 'module-sdk', 'sdk']
 
 export const PARTS: Record<string, Part> = {
   'kernel': root('the kernel: database, context, errors, permissions, jobs, the module switch and fault boundary, provider readiness, vault, registries, identity'),
@@ -56,9 +56,9 @@ export const PARTS: Record<string, Part> = {
   'references': feature('who uses what: media users, whether there is content'),
   // Usage limits per instance (decision 0004 point 15): uses nothing but the kernel; the parts that count register with it.
   'limits': feature('usage limits per instance: the operator\'s limits, the counts and the check before a write'),
-  // Plugins ask consent with their texts, and the public site data carries the categories.
+  // Modules ask consent with their texts, and the public site data carries the categories.
   'consent': feature('consent categories, the banner configurations and receipts'),
-  // Core needs it itself (decision 0018): the API, jobs, plugins and sites report to it; alerts email admins.
+  // Core needs it itself (decision 0018): the API, jobs, modules and sites report to it; alerts email admins.
   'errors': feature('the error log and security alerts'),
   // Core's queues (decision 0013 point 15) are the kernel's (`kernel/queue/`); this part reports on them for an admin.
   'queue': feature('the queue report and cancelling a job for an admin, and what the queue keeps and counts, over the outbox in the kernel'),
@@ -66,26 +66,26 @@ export const PARTS: Record<string, Part> = {
   'data-migrations': feature('background data migrations on Settings: the progress of each task, with Pause, Resume and Retry, and their manifest parts for plugins'),
   // One event bus (decision 0014): the catalogue of events, each written in its change's transaction.
   'events': feature('the event bus: the catalogue of events, emitting one in the transaction of its change, subscriptions and their delivery'),
-  // Channels (decision 0013): the team's chats plugins' messages go to, drawn for each chat, on the queue.
+  // Channels (decision 0013): the team's chats modules' messages go to, drawn for each chat, on the queue.
   'channels': feature('the team\'s chats: Slack, Discord, Matrix and webhook channels, the kinds plugins send there and the delivery log'),
-  // Outgoing signed webhooks (decision 0013 point 16): addresses, events from plugins, the delivery log, on the queue.
+  // Outgoing signed webhooks (decision 0013 point 16): addresses, events from modules, the delivery log, on the queue.
   'webhooks': feature('outgoing signed webhooks: the addresses, the events plugins send and the delivery log'),
-  // The modules' health on the Plugins page (the round itself is the kernel's fault boundary, `kernel/modules/`, decision 0003 point 20.6) and the outside services SHADE stopped calling (decision 0018 point 13.10).
+  // The modules' health on the Modules page (the round itself is the kernel's fault boundary, `kernel/modules/`, decision 0003 point 20.6) and the outside services SHADE stopped calling (decision 0018 point 13.10).
   'health': feature('health: the health of each module for an admin, and the outside services SHADE stopped calling for a while'),
-  // Realtime (decision 0002 point 9.1): updates (decision 0014 point 11, a plugin tells the pages that keep a route's answer that it changed) and sockets (decision 0014 point 15).
+  // Realtime (decision 0002 point 9.1): updates (decision 0014 point 11, a module tells the pages that keep a route's answer that it changed) and sockets (decision 0014 point 15).
   'realtime': feature('realtime updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors'),
-  // Notifications of plugins (decision 0013 point 20): at once or at a set time, by email so far.
+  // Notifications of modules (decision 0013 point 20): at once or at a set time, by email so far.
   'notify': feature('notifications plugins send to people, at once or at a set time, through notification methods (notify)'),
-  // Private files of plugins (decision 0013 point 17): in Postgres, never served.
+  // Private files of modules (decision 0013 point 17): in Postgres, never served.
   'files': feature('the private files of plugins, in Postgres, never served (files)'),
-  // A provider behind the `kv` capability (decisions 0007 point 4, 0013): plugins' key-value storage, in Postgres.
+  // A provider behind the `kv` capability (decisions 0007 point 4, 0013): modules' key-value storage, in Postgres.
   'kv': feature('the key-value storage of plugins, with atomic counters (kv)'),
-  // The plugins' cache in Redis (decision 0007 point 3): cleared by the content events of entries, media and settings.
+  // The modules' cache in Redis (decision 0007 point 3): cleared by the content events of entries, media and settings.
   'cache': feature('the cache of plugins, in Redis, cleared when content changes (cache)'),
   'accounts': feature('accounts: accounts on the frontends and their user roles'),
   'contacts': feature('contacts: one per email address a plugin met, with or without an account (decision 0002 point 24)'),
 
-  // The business parts (decision 0002): facts several product plugins must agree on, in `business/<name>/`.
+  // The business parts (decision 0002): facts several product modules must agree on, in `business/<name>/`.
   'codes': business('codes and signed links: purpose-bound, expiring, kept as hashes, redeemed atomically under a use limit, and the page a link opens (decision 0002 point 21.8)'),
   'mailing-lists': business('mailing lists: the bulk mail lists of plugins with double opt-in and the proof of consent, keyed to contacts (decisions 0013 point 24, 0002 point 21.12)'),
   'money': business('money: the amount type and its arithmetic, browser-safe (decision 0002 point 21.2)'),
@@ -97,17 +97,17 @@ export const PARTS: Record<string, Part> = {
   'terms': business('terms acceptance: which version of which terms a person accepted and when, and the EU\'s 14-day right of withdrawal with its exceptions'),
   // Tax (0002 point 21.6): VAT categories and rates of the EU's 27, the VAT arithmetic, reverse charge and exports.
   'tax': business('tax: VAT categories and rates for the EU\'s 27 with the business\'s own, the VAT in an amount, reverse charge with the optional VIES check, exports at 0%, the breakdown per rate and the One-Stop-Shop report'),
-  // Numbering (0002 point 21.7): gap-free series per plugin per year, in the caller's transaction; the year in the site's time zone.
+  // Numbering (0002 point 21.7): gap-free series per module per year, in the caller's transaction; the year in the site's time zone.
   'numbering': business('numbering: gap-free series per plugin per year, taken in the caller\'s transaction'),
-  // Holds (0002 point 21.5): N of a plugin's resource until an expiry, or a time range of it, under a lock per resource.
+  // Holds (0002 point 21.5): N of a module's resource until an expiry, or a time range of it, under a lock per resource.
   'holds': business('holds: N of a resource a plugin names, until an expiry, or a time range of it; confirm and release, a quota per holder, the expiry sweep and live counts'),
-  // Time rules (0002 point 21.4): a plugin's named rules for when something is open, with recurrence; the site's time zone.
+  // Time rules (0002 point 21.4): a module's named rules for when something is open, with recurrence; the site's time zone.
   'time-rules': business('time rules: when something is open, as weekly periods and exceptions that recur, in the site’s time zone'),
   // Locations (0002 point 21.3): the business's places and their addresses, countries, postcode checks and address formats.
   'locations': business('locations: the places of the business with their addresses, countries with their EU membership, postcode checks and address formats'),
 
   'fields': root('field types'),
-  // Entries store json values and run the checks plugins give for them (fieldChecks; the content model).
+  // Entries store json values and run the checks modules give for them (fieldChecks; the content model).
   'entries': feature('the collections engine'),
   // Full-text search (decision 0008 point 12): the index of entries, kept by jobs; the entries' lists ask it through a registry (it uses the entries, never the other way).
   'search': feature('full-text search: the index of entries, its upkeep and the content API search'),
@@ -122,8 +122,8 @@ export const PARTS: Record<string, Part> = {
   'content-delivery': feature('delivery: the read API and its manifest part, rebuilds, frontends, previews'),
 
   'ai': feature('MCP tools and AI changes'),
-  'plugin-manager': feature('installing and switching plugins'),
-  // Dashboard layouts (decision 0012 point 22): each team member's own and the instance default; checks plugin widgets' settings.
+  'packages': feature('installing and switching plugins'),
+  // Dashboard layouts (decision 0012 point 22): each team member's own and the instance default; checks module widgets' settings.
   'dashboard': feature('dashboard layouts: the cards each team member and the instance show, with their sizes and settings'),
   // The client's programs (decision 0006 point 2): their declarations, an admin's approval and a token each.
   'programs': feature('the client\'s programs: their declarations, approval and tokens, the host, calls and their personal data'),
@@ -132,20 +132,20 @@ export const PARTS: Record<string, Part> = {
   'backups': feature('backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health'),
   // The System status page's collector (decision 0018 point 11.8): reads the last backup from backups.
   'status': feature('the System status page: queues, failed jobs, the worker, database and storage size, the last backup and the emails of the day, from the parts that own them'),
-  // Exporting an instance (decision 0007 point 11): what plugins hold by default comes from the plugin manager.
+  // Exporting an instance (decision 0007 point 11): what modules hold by default comes from the module manager.
   'instance-export': feature('exporting an instance: its content as one readable .tar, beside the encrypted backup'),
-  // Updates (decision 0004 point 6): the preview from a release file and the history; the installed packages from the plugin manager.
+  // Updates (decision 0004 point 6): the preview from a release file and the history; the installed packages from the module manager.
   'upgrades': feature('updates: the release file, the preview of an update before it and the update history'),
 
   'exports': root('the package\'s entry points'),
-  'plugin-sdk': root('the plugin SDK'),
+  'module-sdk': root('the plugin SDK'),
   'sdk': root('the read client for sites')
 }
 
 /**
  * The runtime library (decision 0019 point 1.2): the kernel's files every module may use for errors, logging, traces,
  * metrics, time, ids and formats. It loads nothing but itself, so any of it can run without the rest of the kernel. It
- * is a list, not a folder: a move would rewrite hundreds of imports and the plugin SDK's paths for no gain.
+ * is a list, not a folder: a move would rewrite hundreds of imports and the module SDK's paths for no gain.
  */
 export const RUNTIME_LIBRARY: readonly string[] = [
   'kernel/canonical-json.ts',
@@ -179,10 +179,10 @@ export const RUNTIME_LIBRARY_TYPE_IMPORTS: readonly string[] = ['kernel/log-cont
 export const KERNEL_NAMES_MODULE_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'team.roles.give': {
     'kernel/permissions.ts': 'the `roles` condition of a grant (`TEAM_ROLES_GIVE`, `givableRolesOf`), one of the condition kinds the kernel keeps (decision 0010 point 2)',
-    'kernel/plugins/team-roles.ts': 'the team roles of a plugin, a core part of the manifest, may give their own roles through it'
+    'kernel/modules/team-roles.ts': 'the team roles of a plugin, a core part of the manifest, may give their own roles through it'
   },
   'content.read': {
-    'kernel/plugins/loader.ts': 'the reader of an untrusted plugin reads published content behind its `content` capability (`untrustedUses`)'
+    'kernel/modules/loader.ts': 'the reader of an untrusted plugin reads published content behind its `content` capability (`untrustedUses`)'
   }
 }
 
@@ -194,13 +194,13 @@ export const KERNEL_NAMES_MODULE_ACTION: Readonly<Record<string, Readonly<Record
  */
 export const MODULE_CHECKS_OTHERS_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   channels: {
-    'plugins.manage': 'channels are set up for plugins on the Plugins pages, by whoever manages plugins; it goes when channels declare an action of their own'
+    'plugins.manage': 'channels are set up for plugins on the Modules pages, by whoever manages plugins; it goes when channels declare an action of their own'
   },
   operations: {
     'plugins.read': 'the module health and outside services lists sit beside the plugins health and are read by whoever reads the plugins; it goes when operations declares a health action'
   },
   webhooks: {
-    'plugins.manage': 'outgoing webhooks are set up on the Plugins pages, by whoever manages plugins; it goes when webhooks declare an action of their own'
+    'plugins.manage': 'outgoing webhooks are set up on the Modules pages, by whoever manages plugins; it goes when webhooks declare an action of their own'
   }
 }
 
@@ -266,14 +266,14 @@ export const FRONT_DOORS = ['index.ts', 'shared/index.ts', 'server/index.ts'] as
 
 /** Parts whose every file is a front door, and parts that may enter any other part's files. */
 export const OPEN_PARTS: readonly string[] = [KERNEL]
-export const ASSEMBLERS: readonly string[] = ['exports', 'plugin-sdk']
+export const ASSEMBLERS: readonly string[] = ['exports', 'module-sdk']
 
-/** Files that gather every table for the plugin SDK, the apps and the tests, never for core's parts (decision 0003 point 20). */
+/** Files that gather every table for the module SDK, the apps and the tests, never for core's parts (decision 0003 point 20). */
 export const TABLE_GATHERERS: readonly string[] = ['exports/tables.ts', 'exports/tables-all.ts']
 
 /**
- * The website's parts: pages, their layout and theme, redirects and the site's deploys are the website plugin's since
- * platform plan step 7 (decision 0012; core never knows a plugin, 0011). No part of core may be named after one, nor
+ * The website's parts: pages, their layout and theme, redirects and the site's deploys are the website module's since
+ * platform plan step 7 (decision 0012; core never knows a module, 0011). No part of core may be named after one, nor
  * import a file of one; the architecture test refuses both (`movedParts`).
  */
 export const MOVED_PARTS: readonly string[] = ['pages', 'layout', 'theme', 'redirects', 'deploys']
@@ -297,7 +297,7 @@ export const SEPARATE_PARTS: readonly (readonly [string, string])[] = [['team', 
 /**
  * The files that may use the database owner's address or its handle (decision 0007 point 9), from the repository's
  * root: the owner owns every table and skips row-level security, so only what changes the schema holds it: the
- * migrations at the start and in the console, plugins' migrations, the backup before them and the restore. The
+ * migrations at the start and in the console, modules' migrations, the backup before them and the restore. The
  * config reads it and drops it on the roles that may not hold it; the browser tests' servers, the load tests' API and
  * drizzle-kit migrate as it. A use is reading the owner's address (the variable read as a property, or set as a key) or the runtime's
  * handle of the owner; tests are left out. The list only shrinks: a file that no longer uses it fails the architecture test until
@@ -352,7 +352,7 @@ export const RAW_CLIENT_USERS: readonly string[] = [
 ]
 
 /**
- * The functions the kernel and the entry points (`exports/core.ts`, `plugin-sdk/testing.ts`) still import from inside a
+ * The functions the kernel and the entry points (`exports/core.ts`, `module-sdk/testing.ts`) still import from inside a
  * module, past its front door, that take a database handle first (`importer: name`), so the statements run as the caller's
  * owner, not as their module (decision 0019 point 8.1). The list only shrinks: one that is converted to take a context, or
  * imported through the front door, fails the architecture test until it is taken out, and a new one is a change in review.
@@ -360,9 +360,9 @@ export const RAW_CLIENT_USERS: readonly string[] = [
 export const DEEP_HANDLE_IMPORTS: readonly string[] = []
 
 /**
- * The module files (relative to `shade/`) that take a plugin's callback, or run a statement on a plugin's own table for
- * it, and so may scope a handle to the plugin with `pluginDb` or `pluginCallback` (`kernel/context.ts`): nowhere else
- * does module code run as a plugin.
+ * The module files (relative to `shade/`) that take a module's callback, or run a statement on a module's own table for
+ * it, and so may scope a handle to the module with `installedModuleDb` or `moduleCallback` (`kernel/context.ts`): nowhere else
+ * does module code run as a module.
  */
 export const PLUGIN_SCOPERS: readonly string[] = [
   'business/lifecycle/server/lifecycle.ts',

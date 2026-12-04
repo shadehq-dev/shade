@@ -6,7 +6,7 @@ import { metrics } from '../../kernel/metrics.ts'
 
 /*
  * A call through a breaker (decision 0018 point 13): what counts as a failure, refusing without calling while open, the probe,
- * a plugin's keys, and failing open when the shared breakers (Redis) do not answer.
+ * a module's keys, and failing open when the shared breakers (Redis) do not answer.
  */
 
 const SERVICE = 'https://smtp.example.org/v2'

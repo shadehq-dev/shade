@@ -51,7 +51,7 @@ import { appliedMigrations, extractMediaInto, restoreDatabaseInto, restoreSource
 import { loadRestoreConfig, readBackupKey, type Config } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { createRedisPorts } from '../redis/driver.ts'
-import { CACHES_CLEARED, cachesNotCleared, clearPluginCaches } from './caches.ts'
+import { CACHES_CLEARED, cachesNotCleared, clearModuleCaches } from './caches.ts'
 import { tarFileTarget } from './tar-source.ts'
 
 const USAGE = 'usage: restore list | check <backup> | check --from <file> | restore <backup> [--replace [--worker-stopped]] | restore --from <file> [--replace [--worker-stopped]] | handover <folder> [--show-secrets]'
@@ -81,7 +81,7 @@ export interface RestoreDeps {
   workerRunning: () => Promise<boolean | null>
   /** Switches maintenance mode on in the restored database, as the system (decision 0004 point 14.5). */
   switchMaintenanceOn: (db: Database) => Promise<void>
-  /** Clears every plugin's cached values (`clearPluginCaches`); false when Redis cannot be reached. */
+  /** Clears every module's cached values (`clearModuleCaches`); false when Redis cannot be reached. */
   clearCaches: () => Promise<boolean>
   /** Asks a question on the terminal; resolves to the answer. */
   ask: (question: string) => Promise<string>
@@ -223,7 +223,7 @@ async function restore(id: string, { replace, workerStopped }: { replace: boolea
     // After the comparison (it counts every table's rows): the instance starts closed until an admin opens it.
     await deps.switchMaintenanceOn(db)
     out('Maintenance mode is on in the restored database: only admins can work until one switches it off (Settings, or node console/maintenance.mjs off).')
-    // What plugins kept in their cache was read from the database that was replaced: none of it may come back.
+    // What modules kept in their cache was read from the database that was replaced: none of it may come back.
     out(await deps.clearCaches() ? CACHES_CLEARED : cachesNotCleared('restore'))
     if (problems.length) {
       out('The restore finished, but what came back differs from the backup:')
@@ -454,7 +454,7 @@ export function restoreDepsFor(config: Config, key: string): RestoreDeps {
       }
     },
     switchMaintenanceOn: maintenanceAfterRestore,
-    clearCaches: () => clearPluginCaches(config.REDIS_URL, 'restore'),
+    clearCaches: () => clearModuleCaches(config.REDIS_URL, 'restore'),
     ask: askOnTerminal,
     out: line => console.log(line)
   }

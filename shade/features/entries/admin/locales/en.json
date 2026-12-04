@@ -30,9 +30,9 @@
       "invalidFilter": "Invalid filter",
       "invalidSort": "Invalid sort",
       "invalidContent": "Invalid content",
-      "fieldCheckMissing": "No plugin checks this field ({check}): it can't be saved until the plugin is installed",
-      "fieldCheckOff": "The {plugin} plugin checks this field and is switched off: switch it on to save",
-      "fieldCheckAnswer": "The {plugin} plugin gave no answer when it checked this field",
+      "fieldCheckMissing": "No module checks this field ({check}): it can't be saved until the module is installed",
+      "fieldCheckOff": "The {plugin} module checks this field and is switched off: switch it on to save",
+      "fieldCheckAnswer": "The {plugin} module gave no answer when it checked this field",
       "referencesGone": "Some referenced items no longer exist",
       "savedWhileChecked": "This was saved again while it was being checked: publish it again",
       "cannotPublishYet": "This version cannot be published yet",
@@ -55,7 +55,7 @@
       "onlyGroup": "Your role may change only the {items} of your groups, and your own",
       "singletonGroups": "{item} is a single entry: it belongs to no group",
       "uniqueTaken": "Another {item} already uses this {field}",
-      "aiOwnTool": "Only the plugin that owns this collection deletes its entries for the AI",
+      "aiOwnTool": "Only the module that owns this collection deletes its entries for the AI",
       "aiRestore": "Only a person restores an entry from the trash",
       "aiPurge": "Only a person deletes an entry forever"
     },
@@ -196,8 +196,8 @@
       "more": "And {count} more changes."
     },
     "json": {
-      "summary": "{kb} KB, kept by the {plugin} plugin",
-      "empty": "Nothing yet. The {plugin} plugin fills this in."
+      "summary": "{kb} KB, kept by the {plugin} module",
+      "empty": "Nothing yet. The {plugin} module fills this in."
     },
     "tree": {
       "summary": "{count} part, built in the visual editor | {count} parts, built in the visual editor",

@@ -99,19 +99,19 @@ export type InviteToOrganisationInput = z.input<typeof InviteToOrganisationInput
 export const ChangeMembershipInput = z.strictObject({ rank: OrganisationRank })
 export type ChangeMembershipInput = z.infer<typeof ChangeMembershipInput>
 
-/** What deleting an organisation takes with it, by kind (its members and invitations, and what plugins keep for it). */
+/** What deleting an organisation takes with it, by kind (its members and invitations, and what modules keep for it). */
 export const OrganisationKept = z.object({
   kinds: z.array(z.object({ key: z.string(), label: z.string(), count: z.number().int() }))
 })
 export type OrganisationKept = z.infer<typeof OrganisationKept>
 
-/** A plugin's role per organisation that the caller's Membership may give there (decision 0009 point 25). */
+/** A module's role per organisation that the caller's Membership may give there (decision 0009 point 25). */
 export const OrganisationRoleOption = z.object({
-  /** As stored: `<plugin>:<role>`. */
+  /** As stored: `<module>:<role>`. */
   role: z.string(),
   plugin: z.string(),
   name: z.string(),
-  /** What it lets its members do on the site, as `<plugin>.<ability>`. */
+  /** What it lets its members do on the site, as `<module>.<ability>`. */
   abilities: z.array(z.string()),
   /** The lowest Membership that gives it: `owner`, or `manager` for owners and managers. */
   givenByRank: z.enum(['owner', 'manager'])

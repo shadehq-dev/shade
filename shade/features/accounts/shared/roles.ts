@@ -2,17 +2,17 @@ import type { TeamMemberId } from '../../../kernel/identity/ids.ts'
 import * as z from 'zod'
 
 /*
- * Account roles as the admin sees them (decision 0009): the roles plugins declare, and an account's memberships. Plugins
+ * Account roles as the admin sees them (decision 0009): the roles modules declare, and an account's memberships. Modules
  * declare roles in their manifests (`accounts.roles`); admins give and take them on the account's screen.
  */
 
-/** A plugin's role an admin can give, with what it gives and the rows it can be given for. */
+/** A module's role an admin can give, with what it gives and the rows it can be given for. */
 export interface AccountRoleOption {
-  /** As stored: `<plugin>:<role>`. */
+  /** As stored: `<module>:<role>`. */
   role: string
   plugin: string
   name: string
-  /** Every ability it gives, those of the roles it includes too: `<plugin>.<ability>`. */
+  /** Every ability it gives, those of the roles it includes too: `<module>.<ability>`. */
   abilities: string[]
   includes: string[]
   /** The roles its members may give and take themselves. */
@@ -27,7 +27,7 @@ export interface AccountRoleOption {
 export interface AccountRoleGrant {
   id: string
   role: string
-  /** False for a role of a plugin that is not loaded: it gives nothing, and can be taken. */
+  /** False for a role of a module that is not loaded: it gives nothing, and can be taken. */
   known: boolean
   /**
    * True when its role's scope changed since it was given (a scope added, removed or on another table): it gives

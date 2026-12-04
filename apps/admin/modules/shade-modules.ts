@@ -17,7 +17,7 @@ import { gatheredList } from './shade-modules/gathered.ts'
  * - `inbox.ts`     its sources of the Inbox (`AdminInboxSource`), gathered in `#build/shade-feature-inbox.mjs`,
  * - `entry-editor.ts` its parts of the entry editor (`EntryEditorPart`), gathered in `#build/shade-entry-editor.mjs`.
  * Field types' editor components (`shade/fields/<kind>/admin/`) are auto-imported the same way.
- * Plugins' admin parts are mounted by modules/shade-plugins.ts.
+ * Modules' admin parts are mounted by modules/shade-installed-modules.ts.
  */
 export default defineNuxtModule({
   meta: { name: 'shade-modules' },

@@ -1,16 +1,16 @@
 import { join } from 'node:path'
 import * as z from 'zod'
 import { readLocales, type MessageCatalogue } from '../../../kernel/messages.ts'
-import { registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
-import { registerPluginValues } from '../../../kernel/plugins/manifest-parts.ts'
+import { registerCapability } from '../../../kernel/modules/capabilities/index.ts'
+import { registerModuleValues } from '../../../kernel/modules/manifest-parts.ts'
 import { EMAIL_TEMPLATES, emailTextIssues } from '../shared/templates.ts'
 
 /*
  * The email capability (decision 0011 point 11, decision 0013 point 4), registered by email, its provider: send email
- * through the instance's email provider. Untrusted plugins send only to the instance's admins (the bridge's
- * `email.admins`), never to other addresses. A plugin with it is switched on only once email is set up, and email
- * cannot be switched off while a plugin that is on needs it (provider settings, `CAPABILITY_SERVICE`). No manifest
- * part of its own: nothing in a manifest derives it, so a plugin declares it.
+ * through the instance's email provider. Untrusted modules send only to the instance's admins (the bridge's
+ * `email.admins`), never to other addresses. A module with it is switched on only once email is set up, and email
+ * cannot be switched off while a module that is on needs it (provider settings, `CAPABILITY_SERVICE`). No manifest
+ * part of its own: nothing in a manifest derives it, so a module declares it.
  */
 registerCapability<Record<string, never>>({
   name: 'email',
@@ -24,25 +24,25 @@ registerCapability<Record<string, never>>({
 })
 
 /**
- * An email of a plugin an admin may edit (decision 0013 point 25): the placeholders it fills. Its texts are in the plugin's
+ * An email of a module an admin may edit (decision 0013 point 25): the placeholders it fills. Its texts are in the module's
  * locale files (`locales/<language>.json`, batch ES2): `emails.<key>.title` and `.description` (what admins call it on the
  * Messages screen, and when it is sent), `.subject` and `.body` (the wording that goes until an admin edits it, plain
  * text) and `.samples.<name>` (what fills the preview and the test email), each in `en.json` at least.
  */
-export interface PluginEmailTemplate {
+export interface ModuleEmailTemplate {
   /** `{name}` in the texts; `required` ones must stay in an edited body. */
   placeholders: readonly { name: string, required?: true }[]
 }
 
-declare module '../../../kernel/plugins/define' {
+declare module '../../../kernel/modules/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
-  interface ShadePlugin<N extends string = string> {
+  interface ShadeModule<N extends string = string> {
     /**
-     * The plugin's emails whose wording an admin may edit, by key (`order-confirmation`; lower case, digits and hyphens): their
-     * id on the Messages screen is `<plugin>.<key>`, their texts `emails.<key>.…` in its locale files. The plugin writes one
-     * with `composePluginEmail`. Experimental (decision 0012 point 6). Needs the `email` capability.
+     * The module's emails whose wording an admin may edit, by key (`order-confirmation`; lower case, digits and hyphens): their
+     * id on the Messages screen is `<module>.<key>`, their texts `emails.<key>.…` in its locale files. The module writes one
+     * with `composeModuleEmail`. Experimental (decision 0012 point 6). Needs the `email` capability.
      */
-    emailTemplates?: Record<string, PluginEmailTemplate>
+    emailTemplates?: Record<string, ModuleEmailTemplate>
   }
 }
 
@@ -58,11 +58,11 @@ function declaredPlaceholders(template: unknown): { name: string, required?: tru
     : []))
 }
 
-/** The texts each email needs in the plugin's `locales/en.json`, by the key's last part. */
+/** The texts each email needs in the module's `locales/en.json`, by the key's last part. */
 const NEEDED = ['title', 'description', 'subject', 'body'] as const
 
-/** What is wrong with a plugin's email texts in its folder's `locales`: missing from `en.json`, or a text that does not fit its placeholders. */
-function localeProblems(templates: Record<string, PluginEmailTemplate>, dir: string, problems: string[]): void {
+/** What is wrong with a module's email texts in its folder's `locales`: missing from `en.json`, or a text that does not fit its placeholders. */
+function localeProblems(templates: Record<string, ModuleEmailTemplate>, dir: string, problems: string[]): void {
   let catalogue: MessageCatalogue
   try {
     catalogue = readLocales(join(dir, 'locales'))
@@ -90,7 +90,7 @@ function localeProblems(templates: Record<string, PluginEmailTemplate>, dir: str
   }
 }
 
-const templates = registerPluginValues<Record<string, PluginEmailTemplate>>({
+const templates = registerModuleValues<Record<string, ModuleEmailTemplate>>({
   key: 'emailTemplates',
   validate: (plugin, problems) => {
     if (plugin.emailTemplates === undefined) return
@@ -111,7 +111,7 @@ const templates = registerPluginValues<Record<string, PluginEmailTemplate>>({
       const names = (template.placeholders as readonly unknown[]).map(placeholder => (typeof placeholder === 'object' && placeholder !== null && 'name' in placeholder ? placeholder.name : undefined))
       if (names.some(name => typeof name !== 'string' || !PLACEHOLDER_NAME.test(name))) problems.push(`${at}: placeholder names are letters and digits, starting with a letter`)
       if (new Set(names).size !== names.length) problems.push(`${at}: a placeholder is declared twice`)
-      // Core's own ids are `<group>.<what>`: a plugin never takes one.
+      // Core's own ids are `<group>.<what>`: a module never takes one.
       if (`${plugin.name}.${key}` in EMAIL_TEMPLATES) problems.push(`${at}: ${plugin.name}.${key} is one of SHADE's own emails`)
     }
   },
@@ -121,7 +121,7 @@ const templates = registerPluginValues<Record<string, PluginEmailTemplate>>({
   of: plugin => plugin.emailTemplates
 })
 
-/** The emails plugins declared, by plugin. */
-export function pluginEmailTemplates(): [string, Record<string, PluginEmailTemplate>][] {
+/** The emails modules declared, by module. */
+export function moduleEmailTemplates(): [string, Record<string, ModuleEmailTemplate>][] {
   return templates.entries()
 }

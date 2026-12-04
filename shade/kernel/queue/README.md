@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 How it works, and its rules: [Core's queues](https://docs.shadehq.dev/developers/redis#cores-queues) in the developer
-docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-services#jobs) for plugins.
+docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-services#jobs) for modules.
 
 The queues, the outbox and its relay are the kernel's (decision 0019 point 1.1), beside the consumer. The admin's side
 (the console's report and cancelling a job, what the queue keeps and counts) is the `queue` part of the operations
@@ -36,17 +36,17 @@ module, `shade/features/queue/README.md`.
   asked (`release` with a delay), its try not counted (a background data migration during a rolling update).
 - **What stays.** Finished jobs are kept without their data for the retention kind `queue-jobs` (7 days by default).
   Unfinished jobs count toward the instance's `queued-jobs` limit (decision 0004 point 15). Both are registrations the
-  operations module's queue part makes about the outbox (`purgeFinishedJobs`, `countUnfinishedJobs`); a plugin's new
+  operations module's queue part makes about the outbox (`purgeFinishedJobs`, `countUnfinishedJobs`); a module's new
   job asks the limit through the room check port (`RoomCheck` in `shade/kernel/ports.ts`, set by the limits part with
-  `setRoomCheck`; without it a plugin's job is refused).
+  `setRoomCheck`; without it a module's job is refused).
 - **Redis restarts.** Valkey in the deploy template keeps no data on disk. The driver makes a queue's consumer group
   again when Redis answers `NOGROUP` (`apps/api/src/redis/queue.ts`); jobs in flight then are sent again by the relay
   within its next round, as their dedupe keys are gone. Handlers are idempotent: a job may run twice.
-- **Plugins' jobs** (decision 0007 point 8.4): the manifest part `jobs` with the `queue` capability; each kind is a queue
-  `plugin:<plugin>:<job>`, run as the plugin's own actor. Uninstalling the plugin removes its jobs not finished
-  (`registerPluginOwnedData`, key `jobs`); its finished ones stay for their retention. A job kind is declared as
+- **Modules' jobs** (decision 0007 point 8.4): the manifest part `jobs` with the `queue` capability; each kind is a queue
+  `plugin:<plugin>:<job>`, run as the module's own actor. Uninstalling the module removes its jobs not finished
+  (`registerModuleOwnedData`, key `jobs`); its finished ones stay for their retention. A job kind is declared as
   `{ name, run, giveUp? }`, its retries and optional `timeoutMs` in `capabilities.queue.queues`; `enqueueJob` and
-  `cancelPluginJob` in the plugin SDK. A job of a plugin that is off waits its tries out.
+  `cancelModuleJob` in the module SDK. A job of a module that is off waits its tries out.
 - **One backoff.** `backoffDelay` (`shade/kernel/backoff.ts`), with a cap and jitter, is shared by the consumer, the
   process supervisor and webhooks.
 
@@ -57,10 +57,10 @@ module, `shade/features/queue/README.md`.
   two statements: an event's deliveries when several are emitted at once), `cancelJob`, `jobUnfinished`,
   `markJobsRetried` (gave-up jobs an admin tried again, no longer counted in health), `announceJobs`, `relayOutbox`, `consumedQueues`, `settleJob`, `runQueuedJobs` (tests), `queueBacklog` (metrics),
   `failedJobsOfParts` (the fault boundary: every part's gave-up jobs in one query), `failedJobsByQueue` (the System status page); for the event bus (decision 0014) `EnqueueOptions.eventId`, `eventDeliveryUnfinished`,
-  `failedEventDeliveries` and `resendEventDelivery`. A queue's `plugin`: while that plugin is off its jobs are neither
+  `failedEventDeliveries` and `resendEventDelivery`. A queue's `plugin`: while that module is off its jobs are neither
   sent nor run (`mayRun`), as a switched-off feature's.
-- `shade/kernel/queue/plugin-jobs.ts`: `enqueueJob`, `cancelPluginJob`, `failedJobsOf`, registering and
-  forgetting plugins' job queues (a job of a plugin switched off while it was sent is handed back, `QueueHandBack`,
+- `shade/kernel/queue/module-jobs.ts`: `enqueueJob`, `cancelModuleJob`, `failedJobsOf`, registering and
+  forgetting modules' job queues (a job of a module switched off while it was sent is handed back, `QueueHandBack`,
   its try not counted: it waits, never given up), and `setRoomCheck`. The manifest part `jobs` and the `queue`
   capability are registered by the operations module (`shade/features/queue/server/manifest.ts`,
   `shared/capability.ts`).
@@ -80,7 +80,7 @@ module, `shade/features/queue/README.md`.
   again at once when Redis lost it and after the hour, never twice while Redis holds it, kept for later, one per key, replaced and taken back (also after it was sent: skipped), a
   job moved while the relay sends it, a queue no longer defined, a job in flight for more than a day, switched-off and
   paused features, retention, request ids and spans.
-- `shade/test/kernel/queue/plugin-jobs.test.ts` (Postgres): plugins' jobs, the room check asked first (refused while none is set), their health count and what
+- `shade/test/kernel/queue/module-jobs.test.ts` (Postgres): modules' jobs, the room check asked first (refused while none is set), their health count and what
   uninstalling removes.
 - `shade/test/kernel/queue/consumer.test.ts`: retries, postponing, timeouts, concurrency, maintenance, acking only
   after the record, a job that stopped its worker, a job given back at the stop deadline, a job its handler hands back,

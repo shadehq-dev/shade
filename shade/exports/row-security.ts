@@ -42,7 +42,7 @@ import limitsFeature from '../features/limits/feature.ts'
 import mediaFeature from '../features/media/feature.ts'
 import notifyFeature from '../features/notify/feature.ts'
 import pathsFeature from '../features/paths/feature.ts'
-import pluginManagerFeature from '../features/plugin-manager/feature.ts'
+import packagesFeature from '../features/packages/feature.ts'
 import presenceFeature from '../features/presence/feature.ts'
 import previewFeature from '../features/preview/feature.ts'
 import privacyFeature from '../features/privacy/feature.ts'
@@ -99,7 +99,7 @@ export const FEATURES: Readonly<Record<string, FeatureManifest>> = {
   'media': mediaFeature,
   'notify': notifyFeature,
   'paths': pathsFeature,
-  'plugin-manager': pluginManagerFeature,
+  'packages': packagesFeature,
   'presence': presenceFeature,
   'preview': previewFeature,
   'privacy': privacyFeature,

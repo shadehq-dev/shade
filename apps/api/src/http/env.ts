@@ -2,7 +2,7 @@ import type { HttpBindings } from '@hono/node-server'
 import type { ServiceContext } from '@shadestack/core/services'
 import type { Context } from 'hono'
 import type { Runtime } from '../bootstrap/runtime.ts'
-import type { PluginAnswer } from './plugin-answers.ts'
+import type { ModuleAnswer } from './module-answers.ts'
 import type { RequestSteps } from './context.ts'
 
 /** Hono environment shared by every route: node bindings + per-request variables. */
@@ -17,13 +17,13 @@ export interface AppEnv {
     steps?: RequestSteps
     /** Set when an API token authenticated the request (`contextFromToken`): its call is recorded under it (`recordTokenRequests`). */
     apiTokenId?: string
-    /** Set by a plugin's cross-origin public route: other sites may load the answer (decision 0013). */
+    /** Set by a module's cross-origin public route: other sites may load the answer (decision 0013). */
     crossOrigin?: boolean
     /**
-     * Set by the plugin route dispatcher for every request it takes: the answer's cache and security headers are set
-     * from it once the answer is final (`finishPluginAnswer`, bootstrap/app.ts), whatever the handler sent.
+     * Set by the module route dispatcher for every request it takes: the answer's cache and security headers are set
+     * from it once the answer is final (`finishModuleAnswer`, bootstrap/app.ts), whatever the handler sent.
      */
-    pluginAnswer?: PluginAnswer
+    moduleAnswer?: ModuleAnswer
     /**
      * A page SHADE serves on the API with its own Content-Security-Policy (a signed link's page, decision 0002 point
      * 7.8): set by its action, kept over the API's policy (bootstrap/app.ts).

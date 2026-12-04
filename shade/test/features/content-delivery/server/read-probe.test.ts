@@ -3,12 +3,12 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
-import { readPluginModel } from '../../../../features/content-delivery/server/public.ts'
-import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { readModuleModel } from '../../../../features/content-delivery/server/public.ts'
+import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { testContext } from '../../../testing/context.ts'
-import probe from '../../../testing/fixtures/plugins/read-probe/plugin.ts'
+import probe from '../../../testing/fixtures/modules/read-probe/module.ts'
 
-/* The `read-probe` fixture (decision 0002 point 2): a plugin's read model on the content API through the public SDK. */
+/* The `read-probe` fixture (decision 0002 point 2): a module's read model on the content API through the public SDK. */
 
 describe('read-probe: a plugin\'s read model', () => {
   let test: TestDatabase
@@ -28,6 +28,6 @@ describe('read-probe: a plugin\'s read model', () => {
     const live = await createEntry(context(), POSTS, { data: { title: 'Open dag', slug: 'open-dag' } })
     await publishEntry(context(), POSTS, live.id, {})
     await createEntry(context(), POSTS, { data: { title: 'Nog niet', slug: 'nog-niet' } })
-    expect(await readPluginModel(token(), '/read-probe/titles')).toEqual(['Open dag'])
+    expect(await readModuleModel(token(), '/read-probe/titles')).toEqual(['Open dag'])
   })
 })

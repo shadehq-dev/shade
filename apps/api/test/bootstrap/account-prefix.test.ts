@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { LoadedPlugins } from '@shadestack/core/plugins'
+import type { LoadedModules } from '@shadestack/core/installed'
 import { createApp } from '../../src/bootstrap/app.ts'
 import { restoredPath } from '../../src/bootstrap/account-prefix.ts'
 import { testRuntime } from '../testing/runtime.ts'
@@ -7,8 +7,8 @@ import { testRuntime } from '../testing/runtime.ts'
 const SITE = 'https://www.example.test'
 
 function app(role: 'admin' | 'public' | 'all') {
-  // No plugins (their load would need the database), so a path no core route takes is a plain 404.
-  const loaded: LoadedPlugins = { plugins: [], routes: new Map(), schedules: [], migrated: {} }
+  // No modules (their load would need the database), so a path no core route takes is a plain 404.
+  const loaded: LoadedModules = { plugins: [], routes: new Map(), schedules: [], migrated: {} }
   return createApp(Object.assign(testRuntime({ SHADE_API_ROLE: role }), { siteOrigin: async () => SITE, plugins: async () => loaded }))
 }
 

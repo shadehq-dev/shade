@@ -34,11 +34,11 @@ markSecret(webhookEndpoints, ['secretSealed'])
 export const webhookDeliveries = pgTable('webhook_deliveries', {
   id: uuid('id').primaryKey().defaultRandom(),
   endpointId: uuid('endpoint_id').notNull().references(() => webhookEndpoints.id, { onDelete: 'cascade' }),
-  /** The event's source: a plugin, or a core feature (`entries`). */
+  /** The event's source: a module, or a core feature (`entries`). */
   plugin: text('plugin').notNull(),
   /** The full event name. */
   event: text('event').notNull(),
-  /** What the plugin sent, as the message's `data`. */
+  /** What the module sent, as the message's `data`. */
   payload: jsonb('payload').notNull(),
   /** `queued`, `sending`, `delivered` or `failed`. */
   status: text('status').notNull(),

@@ -8,8 +8,8 @@ import { eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { definePlugin } from '../../../../kernel/plugins/define.ts'
-import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { defineModule } from '../../../../kernel/modules/define.ts'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { mediaBriefsOf } from '../../../../features/media/server/directory.ts'
@@ -36,12 +36,12 @@ describe('media service', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
-  /** The events the changes wrote (decision 0014): what the plugins hear in `on`. */
+  /** The events the changes wrote (decision 0014): what the modules hear in `on`. */
   const eventNames = async () => (await test.owner.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
-  /** The media item a plugin says it uses beyond its collections (the `mediaUsers` feature part): a theme's web font. */
+  /** The media item a module says it uses beyond its collections (the `mediaUsers` feature part): a theme's web font. */
   let fontInUse: string | null = null
-  const fontProbe = definePlugin({
+  const fontProbe = defineModule({
     name: 'font-probe',
     version: '0.1.0',
     shade: '*',
@@ -207,12 +207,12 @@ describe('media service', () => {
     expect(font.storageKey).toMatch(/\.woff2$/)
     expect((await listMedia(admin(), { mime: 'font/woff2' })).items.map(item => item.id)).toEqual([font.id])
 
-    // A plugin uses it beyond its collections (decision 0012: the website plugin's theme): a use like any other.
+    // A module uses it beyond its collections (decision 0012: the website module's theme): a use like any other.
     expect(await getMediaUsage(admin(), font.id)).toEqual([])
     fontInUse = font.id
     expect(await getMediaUsage(admin(), font.id)).toEqual([{ kind: 'plugin', collection: null, id: 'font-probe', title: 'Theme', in: ['latest', 'published'], locations: ['webFonts.Inter'] }])
     await expectCode(deleteMedia(admin(), font.id), 'CONFLICT')
-    // A font is replaced by a font, never by an image; replacing it rebuilds the site: the plugin's use is live.
+    // A font is replaced by a font, never by an image; replacing it rebuilds the site: the module's use is live.
     await expectCode(replaceMedia(admin(), font.id, { filename: 'x.png', data: await photo(20, 20, 'png') }), 'VALIDATION')
     rebuilds.length = 0
     expect((await replaceMedia(admin(), font.id, { filename: 'Inter-2.woff2', data: woff2 })).mime).toBe('font/woff2')

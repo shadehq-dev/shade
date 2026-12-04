@@ -11,7 +11,7 @@ definePageMeta({ can: 'private.read' })
  * account an admin can help: send the confirmation email again, send a link to choose a password (which confirms the
  * address once used and ends every session; an admin never confirms an address by hand, decision 0010), correct the
  * name, sign them out everywhere, or delete the account when someone asks (GDPR). Admins also give and take the
- * account roles plugins declare (decision 0009, `accounts.roles`). Accounts sign up and in on the site's /account
+ * account roles modules declare (decision 0009, `accounts.roles`). Accounts sign up and in on the site's /account
  * page.
  */
 const { t } = useI18n()

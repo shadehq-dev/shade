@@ -58,10 +58,10 @@ export function blockedAddressesNow(ctx: DataContext, now: Date) {
 }
 
 /**
- * Bulk mail sent in the 24 hours before `now`, per plugin, counted as its cap counts it: a send refused for a block is no
+ * Bulk mail sent in the 24 hours before `now`, per module, counted as its cap counts it: a send refused for a block is no
  * send. Only `plugin`'s when given.
  */
-export async function bulkSentPerPlugin(ctx: DataContext, now: Date, plugin?: string): Promise<Map<string, number>> {
+export async function bulkSentPerModule(ctx: DataContext, now: Date, plugin?: string): Promise<Map<string, number>> {
   const rows = await db(ctx).select({ plugin: emailLog.source, sent: count() }).from(emailLog)
     .where(and(eq(emailLog.kind, 'bulk'), gte(emailLog.createdAt, new Date(now.getTime() - 24 * 60 * 60_000)), ne(emailLog.status, 'suppressed'), plugin ? eq(emailLog.source, plugin) : undefined))
     .groupBy(emailLog.source)

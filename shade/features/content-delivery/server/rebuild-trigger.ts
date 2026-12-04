@@ -2,7 +2,7 @@ import { rebuildFrontends } from './frontends.ts'
 import { purgeAfterBurst } from './purge-targets.ts'
 import type { RebuildTrigger } from '../../../kernel/ports.ts'
 import type { OutboundSeams } from '../../../kernel/outbound.ts'
-import { forPlugin, rootContext, type ServiceContext } from '../../../kernel/context.ts'
+import { forModule, rootContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
@@ -22,7 +22,7 @@ export type { RebuildTrigger }
 export interface RebuildTriggerOptions {
   db: Database
   /**
-   * The system's context a rebuild target runs with (made for its plugin): the API's, with a vault for the plugins'
+   * The system's context a rebuild target runs with (made for its module): the API's, with a vault for the modules'
    * secret settings. Without it, `{ db }` and nothing else.
    */
   context?: () => ServiceContext
@@ -36,7 +36,7 @@ export interface RebuildTriggerOptions {
   onError?: (error: unknown) => void
   /**
    * Whether work a build must wait for is still under way: by default, a delivery of `paths.addresses.moved` (the
-   * website plugin's redirects for moved pages; decision 0014). Asked every `pendingPollMs` (default 1 000) before a
+   * website module's redirects for moved pages; decision 0014). Asked every `pendingPollMs` (default 1 000) before a
    * burst builds, for at most `maxWaitMs`.
    */
   pending?: () => Promise<boolean>
@@ -58,8 +58,8 @@ export interface RebuildTriggerOptions {
  * - The wait is capped (`maxWaitMs`, 2 minutes after the first request of a burst) so a constant stream of
  *   edits still rebuilds.
  * - On fire: every other frontend's build hook (decision 0016), the caches it concerns queued for a purge (point
- *   11.1), then the rebuild target of every plugin that is on
- *   (the manifest's `rebuild`, decision 0012: the website plugin calls the site's own build hook and keeps its
+ *   11.1), then the rebuild target of every module that is on
+ *   (the manifest's `rebuild`, decision 0012: the website module calls the site's own build hook and keeps its
  *   builds), each given the burst's reasons and the first editor who asked. A target's own requests for a rebuild
  *   (`requestRebuild`, `ctx.rebuild.request`) are dropped, so rebuilds never loop.
  * - Only one rebuild in flight: a burst that completes while one is running waits for it, then fires (never two
@@ -69,7 +69,7 @@ export interface RebuildTriggerOptions {
  * - In maintenance (decision 0004 point 14.2) no build hook is called: what was asked is kept, and asked once when this
  *   container leaves maintenance.
  * - Before a burst builds, it follows every address (`followPublicPaths`), so the build reads an address index that says
- *   what the sources say after every change the burst asked for (a language made public, a plugin switched, an
+ *   what the sources say after every change the burst asked for (a language made public, a module switched, an
  *   unpublish); a failed follow goes to `onError` and the build goes on. Then it waits while a delivery of the path
  *   moves is under way (`pending`), at most `maxWaitMs`: a publish's redirects are written before the site builds
  *   (decision 0014).
@@ -106,7 +106,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   async function call(burst: string[], requestedById: string | null): Promise<void> {
     // Other frontends rebuild too (decision 0016); each call is kept in the build hooks' log, and a failure goes to the
     // error log too (decision 0018), in the words the frontend shows (a redirect says where to and what to do). A
-    // database that fails here goes to `onError`, and the plugins' targets still run.
+    // database that fails here goes to `onError`, and the modules' targets still run.
     await rebuildFrontends(handle, { reasons: burst, requestedById }, options.network, async (name, error) => {
       await recordError(systemContext(), { source: 'api', scope: `rebuild: ${name}`.slice(0, 200), error: new Error(error) })
     }).catch(onError)
@@ -120,9 +120,9 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
         // A rebuild never asks for another: the target's rebuild port takes nothing (`requestRebuild` goes through it
         // too), so a target that asks can't make the site rebuild every burst forever.
         const inRebuild = Object.create(ctx, { rebuild: { value: noRebuild, enumerable: true } }) as ServiceContext
-        await target.run(forPlugin(inRebuild, target.plugin), { reasons: burst, requestedById })
+        await target.run(forModule(inRebuild, target.plugin), { reasons: burst, requestedById })
       } catch (error) {
-        // A failed rebuild target (the website plugin's build hook) goes to the error log as the plugin's.
+        // A failed rebuild target (the website module's build hook) goes to the error log as the module's.
         await recordError(ctx, { source: `plugin:${target.plugin}`, plugin: target.plugin, scope: 'rebuild', error })
         onError(error)
       }

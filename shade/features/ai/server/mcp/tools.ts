@@ -11,8 +11,8 @@ import { defineTool, type McpToolSpec } from './spec.ts'
 
 /*
  * Core's tools the AI can call. AI actors are `ai`-role users: reads plus drafts only. Write tools save drafts, so AI
- * edits are versioned, attributable (`via: 'mcp'`), reviewable and never live until a human publishes. Plugins add
- * their own through the `mcp` feature part: the website plugin's page and component tools (decision 0012).
+ * edits are versioned, attributable (`via: 'mcp'`), reviewable and never live until a human publishes. Modules add
+ * their own through the `mcp` feature part: the website module's page and component tools (decision 0012).
  */
 
 /** What the model needs of an image: enough to pick one and to look at it, not storage internals. */
@@ -91,7 +91,7 @@ export const setAltTextTool = defineTool({
   }
 })
 
-/** Core's MCP tools, in the order clients list them; plugins add theirs (the `mcp` feature part). */
+/** Core's MCP tools, in the order clients list them; modules add theirs (the `mcp` feature part). */
 export const MCP_TOOLS: readonly McpToolSpec[] = [
   ...COLLECTION_TOOLS,
   listDataSourcesTool,

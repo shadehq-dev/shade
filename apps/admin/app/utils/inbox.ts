@@ -1,10 +1,10 @@
 import { shallowRef } from 'vue'
-import type { PluginInboxItem } from '@shadestack/core/schema'
+import type { ModuleInboxItem } from '@shadestack/core/schema'
 import type { AdminInboxSource } from './admin-nav'
 import type { InboxSource, InboxSourceView } from './build-admin-nav'
 
-/** A plugin's source of the Inbox, as usePluginContributions gives it (paths relative to the plugin's routes). */
-export interface PluginInboxSourceItem {
+/** A module's source of the Inbox, as useModuleContributions gives it (paths relative to the module's routes). */
+export interface ModuleInboxSourceItem {
   plugin: string
   id: string
   label: string
@@ -16,10 +16,10 @@ export interface PluginInboxSourceItem {
 }
 
 /**
- * Every source of the Inbox (decision 0012 point 12): core features' and those of the plugins that are on, with the
- * API addresses of their counts and items. A plugin that is off, or while the switch is not read yet, brings none.
+ * Every source of the Inbox (decision 0012 point 12): core features' and those of the modules that are on, with the
+ * API addresses of their counts and items. A module that is off, or while the switch is not read yet, brings none.
  */
-export function inboxSourcesOf(core: readonly AdminInboxSource[], plugins: readonly PluginInboxSourceItem[], enabled: readonly string[] | null): InboxSource[] {
+export function inboxSourcesOf(core: readonly AdminInboxSource[], plugins: readonly ModuleInboxSourceItem[], enabled: readonly string[] | null): InboxSource[] {
   return [
     ...core.map(source => ({
       key: `core:${source.id}`,
@@ -48,13 +48,13 @@ export function inboxSourcesOf(core: readonly AdminInboxSource[], plugins: reado
 }
 
 /** Each source's items by its key, or `failed`; null while they are read. */
-export type InboxRead = Record<string, PluginInboxItem[] | 'failed'> | null
+export type InboxRead = Record<string, ModuleInboxItem[] | 'failed'> | null
 
 /**
  * Reads every source's items, all at once: `items` is null while reading, again on every reload (a retry, or other
  * sources), and an older read that ends after a newer one is dropped.
  */
-export function inboxReader(read: (source: InboxSource) => Promise<PluginInboxItem[]>) {
+export function inboxReader(read: (source: InboxSource) => Promise<ModuleInboxItem[]>) {
   const items = shallowRef<InboxRead>(null)
   let current = 0
   async function load(sources: readonly InboxSource[]): Promise<void> {
@@ -68,7 +68,7 @@ export function inboxReader(read: (source: InboxSource) => Promise<PluginInboxIt
 }
 
 /** One row of the Inbox: an item with the source it is from. */
-export interface InboxRow extends PluginInboxItem {
+export interface InboxRow extends ModuleInboxItem {
   key: string
   source: InboxSourceView
 }

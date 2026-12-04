@@ -1,4 +1,4 @@
-import { isMaintenanceForced, isMaintenanceOn, maintenanceRefusal } from '@shadestack/core/plugins'
+import { isMaintenanceForced, isMaintenanceOn, maintenanceRefusal } from '@shadestack/core/installed'
 import { can } from '@shadestack/core/permissions'
 import type { ServiceContext } from '@shadestack/core/services'
 import type { MiddlewareHandler } from 'hono'
@@ -11,9 +11,9 @@ import type { AppEnv } from '../env.ts'
  * - the admin's own files and the uploads (reads), so the admin can show the "back soon" screen;
  * - the team's API for team members whose role has `maintenance.manage` (the admin role), and the sign-in routes for
  *   everyone (`allowTeamMember`, after the session is read), so an admin can sign in and a team member can sign out.
- * Everything else is refused: the account API with the plugins' public and user routes (a payment webhook among them)
+ * Everything else is refused: the account API with the modules' public and user routes (a payment webhook among them)
  * (`refuseVisitors`, after CORS so a page can read the answer), every token (the data API, the content API's other
- * methods, MCP, automation tokens on the team's API, a plugin's token routes). Requests in flight finish.
+ * methods, MCP, automation tokens on the team's API, a module's token routes). Requests in flight finish.
  *
  * With `SHADE_MAINTENANCE=true` there is no database: only the always-open routes and the files are served.
  * The refusal: 503 `UNAVAILABLE`, key `api.errors.maintenance`, `Retry-After: 120` and the admin's message

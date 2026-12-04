@@ -8,10 +8,10 @@ import { listModuleHealth } from '../../../../features/health/server/module-heal
 import { testActor, testContext } from '../../../testing/context.ts'
 
 /*
- * The modules' health for an admin (decision 0003 point 20.6), on the Plugins page: what the kernel's fault boundary
- * measures (`shade/test/kernel/modules/fault-boundary.test.ts`), for those who may read the plugins' health.
+ * The modules' health for an admin (decision 0003 point 20.6), on the Modules page: what the kernel's fault boundary
+ * measures (`shade/test/kernel/modules/fault-boundary.test.ts`), for those who may read the modules' health.
  */
-describe('the modules\' health on the Plugins page', () => {
+describe('the modules\' health on the Modules page', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

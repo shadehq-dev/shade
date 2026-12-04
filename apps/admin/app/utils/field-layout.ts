@@ -1,6 +1,6 @@
 /**
  * Field kinds that take a row to themselves in a form's columns (`form-grid`, decision 0012 point 12); the others
- * flow into columns. One list for the field forms of entries, settings and plugin pages.
+ * flow into columns. One list for the field forms of entries, settings and module pages.
  */
 const ROW_KINDS: ReadonlySet<string> = new Set(['richtext', 'textarea', 'json', 'repeater', 'group'])
 

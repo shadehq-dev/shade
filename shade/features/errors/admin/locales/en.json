@@ -1,7 +1,7 @@
 {
   "errors": {
     "title": "Errors",
-    "intro": "What went wrong in the API, in plugins, in background jobs and on the site, grouped by error. Request bodies, headers, cookies and addresses are never kept.",
+    "intro": "What went wrong in the API, in modules, in background jobs and on the site, grouped by error. Request bodies, headers, cookies and addresses are never kept.",
     "search": "Search errors",
     "status": "Status",
     "statuses": {
@@ -13,11 +13,11 @@
     "allSources": "All sources",
     "sources": {
       "api": "API",
-      "hook": "Plugin hook",
+      "hook": "Module hook",
       "job": "Background job",
-      "sandbox": "Untrusted plugin",
+      "sandbox": "Untrusted module",
       "site": "Site",
-      "plugin": "Plugin {name}"
+      "plugin": "Module {name}"
     },
     "columns": {
       "lastSeen": "Last seen",
@@ -44,7 +44,7 @@
       "lastSeen": "Last seen",
       "count": "Times",
       "source": "Source",
-      "plugin": "Plugin",
+      "plugin": "Module",
       "scope": "Where",
       "reported": "Reported by",
       "request": "Request",
@@ -58,7 +58,7 @@
     },
     "alerts": {
       "title": "Security alerts",
-      "intro": "Raised by rules over sign-ins, rate limits, API tokens, plugins, roles, refused actions, new errors and plugins that need attention. Every active admin gets at most one email per rule per hour; repeats within the hour are counted here.",
+      "intro": "Raised by rules over sign-ins, rate limits, API tokens, modules, roles, refused actions, new errors and modules that need attention. Every active admin gets at most one email per rule per hour; repeats within the hour are counted here.",
       "empty": "No alerts",
       "times": "once | {count} times",
       "emailed": "Emailed",
@@ -73,7 +73,7 @@
     },
     "errors": {
       "notFound": "Error not found",
-      "noSuchPart": "No such part of an installed plugin",
+      "noSuchPart": "No such part of an installed module",
       "noSuchRule": "No such alert rule"
     },
     "deliveries": {

@@ -30,7 +30,7 @@ export async function readKeptSecretsCopy(ctx: DataContext, fingerprint: string 
 
 /**
  * The owner confirms the copy is kept: admins only (`settings.update`), signed in themselves, never a token acting for
- * them, a plugin or a program. Audited; confirming the same values again changes nothing.
+ * them, a module or a program. Audited; confirming the same values again changes nothing.
  */
 export async function confirmKeptSecretsCopy(ctx: ServiceContext, fingerprint: string | null): Promise<KeptSecretsCopy> {
   assertCan(ctx.actor, 'settings.update')

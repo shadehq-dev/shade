@@ -1,6 +1,6 @@
 /**
  * Every feature's Dutch for the texts of its definitions (review API 9): `admin/locales/labels.nl.json` beside its admin
- * texts, as a plugin keeps its own `labels.nl.json`.
+ * texts, as a module keeps its own `labels.nl.json`.
  */
 const DUTCH: Record<string, string> = Object.fromEntries(Object.values(import.meta.glob<Record<string, string>>(
   ['../../../../shade/features/*/admin/locales/labels.nl.json', '../../../../shade/business/*/admin/locales/labels.nl.json'], { eager: true, import: 'default' })).flatMap(texts => Object.entries(texts)))
@@ -9,7 +9,7 @@ const DUTCH: Record<string, string> = Object.fromEntries(Object.values(import.me
  * Shows a text from a content definition (a collection or field label, help, choice or variant) in the admin's
  * language (known issue 3.3). Definitions are written in English; a translation key (`commerce.settings.…`) goes
  * through i18n, and plain English text is looked up in the features' `labels.nl.json` on a Dutch admin, then in the
- * plugins' own translations (utils/plugin-texts.ts). Unknown texts stay as they are. Uses the app's i18n instance, so it
+ * modules' own translations (utils/module-texts.ts). Unknown texts stay as they are. Uses the app's i18n instance, so it
  * also works inside computed values outside a component's setup, and follows a language switch there.
  */
 export function useLabel() {
@@ -17,7 +17,7 @@ export function useLabel() {
   return (text: string | null | undefined): string => {
     if (!text) return ''
     if (i18n.te(text)) return i18n.t(text)
-    return (i18n.locale.value === 'nl' ? DUTCH[text] : undefined) ?? pluginText('labels', i18n.locale.value, text) ?? text
+    return (i18n.locale.value === 'nl' ? DUTCH[text] : undefined) ?? moduleText('labels', i18n.locale.value, text) ?? text
   }
 }
 

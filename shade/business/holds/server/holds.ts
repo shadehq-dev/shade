@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import { and, asc, eq, getTableName, gt, inArray, or, sql, type SQL } from 'drizzle-orm'
-import { afterCommit, inTransaction, requirePluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, inTransaction, requireModuleOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
-import { REALTIME_TOPIC } from '../../../kernel/plugins/define.ts'
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { REALTIME_TOPIC } from '../../../kernel/modules/define.ts'
+import { registerModuleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import * as z from 'zod'
 import { defineEvent, emitEvents } from '../../../features/events/server/index.ts'
@@ -14,8 +14,8 @@ import { holdClaims, holds } from './holds.sql.ts'
 import { db, own } from './data.ts'
 
 /*
- * Holds (decision 0002 point 21.5): a plugin holds N of one of its resources until an expiry, or a time range of it,
- * then confirms or releases the hold. Holds keep no catalogue: the plugin names the resource and gives its capacity
+ * Holds (decision 0002 point 21.5): a module holds N of one of its resources until an expiry, or a time range of it,
+ * then confirms or releases the hold. Holds keep no catalogue: the module names the resource and gives its capacity
  * with each hold, from its own data. Each hold is taken under a lock per resource, after counting what is held, so the
  * last place is never held twice; a quota per holder limits how many a holder holds at once. Expired holds stop
  * counting at their expiry; a sweep marks them, and pages that show a resource's count hear of every change.
@@ -24,8 +24,8 @@ import { db, own } from './data.ts'
 type HoldRow = typeof holds.$inferSelect
 
 /**
- * Room came free on a plugin's resource: one of its holds was released or expired (decision 0002 point 21.5). Heard
- * only by the plugin whose hold it was, which offers the room to its waitlist (`offerNext`). No one's key in it.
+ * Room came free on a module's resource: one of its holds was released or expired (decision 0002 point 21.5). Heard
+ * only by the module whose hold it was, which offers the room to its waitlist (`offerNext`). No one's key in it.
  */
 defineEvent({
   name: 'holds.hold.freed',
@@ -73,11 +73,11 @@ export interface TimeRange {
 }
 
 export interface HoldInput {
-  /** The plugin's name for what is held: `sku:ABC-1`, `calendar:default`. */
+  /** The module's name for what is held: `sku:ABC-1`, `calendar:default`. */
   resource: string
   /** How many (default 1). */
   quantity?: number
-  /** How many the resource has, from the plugin's own data; left out, no limit (a quota alone). */
+  /** How many the resource has, from the module's own data; left out, no limit (a quota alone). */
   capacity?: number
   /** A time range of the resource; left out, a count. */
   during?: TimeRange
@@ -85,11 +85,11 @@ export interface HoldInput {
   bufferMinutes?: number
   /** When the hold stops counting unless it is confirmed. */
   expiresAt: Date
-  /** Who holds it, as the plugin's keys (`contact:<id>`, `ip:<visitor key>`), for `quota`. */
+  /** Who holds it, as the module's keys (`contact:<id>`, `ip:<visitor key>`), for `quota`. */
   holders?: string[]
   /** At most this many running holds of this resource per holder: one more is refused. */
   quota?: number
-  /** The plugin's name for holds that go together (an order's): read and released as one. */
+  /** The module's name for holds that go together (an order's): read and released as one. */
   group?: string
 }
 
@@ -114,7 +114,7 @@ const toHold = (row: HoldRow): Hold => ({
   createdAt: toIso(row.createdAt)
 })
 
-/** The plugin SHADE made `ctx` for: holds are always a plugin's own. */
+/** The module SHADE made `ctx` for: holds are always a module's own. */
 function assertKey(value: unknown, what: string): asserts value is string {
   if (typeof value !== 'string' || !KEY.test(value)) throw new Error(`${what} is 1 to 200 characters: "${String(value)}" is not`)
 }
@@ -212,34 +212,34 @@ async function countHeld(db: DbOrTx, owner: string, resource: string, options: C
 }
 
 /**
- * How many of the plugin's `resource` are held now (or `at`): confirmed holds and held ones not expired; for `during`
- * (widened by `bufferMinutes`), the most held at any one moment of it. The plugin's free count is its capacity minus this.
+ * How many of the module's `resource` are held now (or `at`): confirmed holds and held ones not expired; for `during`
+ * (widened by `bufferMinutes`), the most held at any one moment of it. The module's free count is its capacity minus this.
  */
 export async function heldCount(ctx: ServiceContext, resource: string, options: CountOptions = {}): Promise<number> {
-  const owner = requirePluginOfContext(ctx, 'heldCount')
+  const owner = requireModuleOfContext(ctx, 'heldCount')
   assertKey(resource, 'A resource')
   assertRange(options.during)
   return countHeld(db(ctx), owner, resource, options)
 }
 
 /**
- * The counting holds on time ranges of the plugin's `resource` that overlap `during` (widened by `bufferMinutes`),
- * earliest first: one read for a page of free times, which the plugin counts per slot itself with `peakHeld`, as
+ * The counting holds on time ranges of the module's `resource` that overlap `during` (widened by `bufferMinutes`),
+ * earliest first: one read for a page of free times, which the module counts per slot itself with `peakHeld`, as
  * `hold` counts.
  */
 export async function heldRanges(ctx: ServiceContext, resource: string, options: { during: TimeRange, bufferMinutes?: number, at?: Date }): Promise<HeldRange[]> {
-  const owner = requirePluginOfContext(ctx, 'heldRanges')
+  const owner = requireModuleOfContext(ctx, 'heldRanges')
   assertKey(resource, 'A resource')
   assertRange(options.during)
   return rangesHeld(db(ctx), owner, resource, options)
 }
 
 /**
- * `heldCount` for many of the plugin's resources at once (a stock list): each resource with how many are held, 0 for
+ * `heldCount` for many of the module's resources at once (a stock list): each resource with how many are held, 0 for
  * none. No time ranges: for counts.
  */
 export async function heldCounts(ctx: ServiceContext, resources: readonly string[], options: { at?: Date } = {}): Promise<Map<string, number>> {
-  const owner = requirePluginOfContext(ctx, 'heldCounts')
+  const owner = requireModuleOfContext(ctx, 'heldCounts')
   for (const resource of resources) assertKey(resource, 'A resource')
   const counts = new Map(resources.map(resource => [resource, 0]))
   if (!resources.length) return counts
@@ -251,14 +251,14 @@ export async function heldCounts(ctx: ServiceContext, resources: readonly string
 }
 
 /**
- * Holds `quantity` of the plugin's `resource` until `expiresAt`, in `ctx`'s transaction when it is on one. Under a lock
+ * Holds `quantity` of the module's `resource` until `expiresAt`, in `ctx`'s transaction when it is on one. Under a lock
  * per holder and per resource (in that order, so callers never deadlock): with `quota`, refused when a holder already
  * has that many running holds of the resource (CONFLICT `holds.errors.quota`); with `capacity`, refused when fewer than
  * `quantity` are free, for a time range at the moment of `during` (with its buffer) when the most are held (CONFLICT `holds.errors.full`, with
  * `available`). Programming errors (a bad name, an expiry in the past) throw plain errors.
  */
 export async function hold(ctx: ServiceContext, input: HoldInput, now = new Date()): Promise<Hold> {
-  const owner = requirePluginOfContext(ctx, 'hold')
+  const owner = requireModuleOfContext(ctx, 'hold')
   const quantity = input.quantity ?? 1
   const holders = [...new Set(input.holders ?? [])].sort()
   assertKey(input.resource, 'A resource')
@@ -310,17 +310,17 @@ export async function hold(ctx: ServiceContext, input: HoldInput, now = new Date
   })
 }
 
-/** One of the plugin's own holds, or none for an id that is not a uuid or not its own. */
+/** One of the module's own holds, or none for an id that is not a uuid or not its own. */
 const ownHold = (owner: string, id: string): SQL => and(eq(holds.owner, owner), eq(holds.id, /^[0-9a-f-]{36}$/i.test(id) ? id.toLowerCase() : '00000000-0000-0000-0000-000000000000'))!
 
 /**
- * Confirms one of the plugin's holds: a `held` one before its expiry, or, with `taken`, a confirmed one. A confirmed
- * hold counts until it is released; with `taken` the plugin took what it held out of its own count in this
+ * Confirms one of the module's holds: a `held` one before its expiry, or, with `taken`, a confirmed one. A confirmed
+ * hold counts until it is released; with `taken` the module took what it held out of its own count in this
  * transaction (stock sold), so the hold is kept as proof and counts no more. Null when it can't be confirmed: expired,
- * released, taken already, unknown or another plugin's.
+ * released, taken already, unknown or another module's.
  */
 export async function confirmHold(ctx: ServiceContext, id: string, options: { taken?: boolean } = {}, now = new Date()): Promise<Hold | null> {
-  const owner = requirePluginOfContext(ctx, 'confirmHold')
+  const owner = requireModuleOfContext(ctx, 'confirmHold')
   const from = or(and(eq(holds.status, 'held'), gt(holds.expiresAt, now)), options.taken ? eq(holds.status, 'confirmed') : undefined)
   const [row] = await db(ctx).update(holds).set({
     status: options.taken ? 'taken' : 'confirmed',
@@ -333,7 +333,7 @@ export async function confirmHold(ctx: ServiceContext, id: string, options: { ta
   return toHold(row)
 }
 
-/** Ends running holds matching `where`: they count no more and keep nobody's key; the plugin hears its room is free. */
+/** Ends running holds matching `where`: they count no more and keep nobody's key; the module hears its room is free. */
 async function release(ctx: ServiceContext, owner: string, where: SQL, now: Date): Promise<Hold[]> {
   return inTransaction(ctx, async (inTx) => {
     // Held ones already past their expiry freed their room then: the sweep tells of those.
@@ -345,26 +345,26 @@ async function release(ctx: ServiceContext, owner: string, where: SQL, now: Date
   })
 }
 
-/** Releases one of the plugin's held or confirmed holds. Null when there was none to release (ended, unknown, another plugin's). */
+/** Releases one of the module's held or confirmed holds. Null when there was none to release (ended, unknown, another module's). */
 export async function releaseHold(ctx: ServiceContext, id: string, now = new Date()): Promise<Hold | null> {
-  const owner = requirePluginOfContext(ctx, 'releaseHold')
+  const owner = requireModuleOfContext(ctx, 'releaseHold')
   return (await release(ctx, owner, ownHold(owner, id), now))[0] ?? null
 }
 
-/** Releases every held or confirmed hold of the plugin's `group`; the ones it released. */
+/** Releases every held or confirmed hold of the module's `group`; the ones it released. */
 export async function releaseGroup(ctx: ServiceContext, group: string, now = new Date()): Promise<Hold[]> {
-  const owner = requirePluginOfContext(ctx, 'releaseGroup')
+  const owner = requireModuleOfContext(ctx, 'releaseGroup')
   assertKey(group, 'A group')
   return release(ctx, owner, eq(holds.group, group), now)
 }
 
 /**
- * Moves the expiry of the plugin's `group`'s holds that are still held to `expiresAt` (an order approved after it waited:
+ * Moves the expiry of the module's `group`'s holds that are still held to `expiresAt` (an order approved after it waited:
  * its payment window). Only holds still running: one past its expiry freed its room then, and stays expired. The ones
  * it moved.
  */
 export async function extendGroup(ctx: ServiceContext, group: string, expiresAt: Date, now = new Date()): Promise<Hold[]> {
-  const owner = requirePluginOfContext(ctx, 'extendGroup')
+  const owner = requireModuleOfContext(ctx, 'extendGroup')
   assertKey(group, 'A group')
   if (!(expiresAt > now)) throw new Error('extendGroup needs an expiry in the future')
   const rows = await db(ctx).update(holds).set({ expiresAt })
@@ -372,16 +372,16 @@ export async function extendGroup(ctx: ServiceContext, group: string, expiresAt:
   return rows.map(toHold)
 }
 
-/** The plugin's holds of `group`, in any status, by resource. */
+/** The module's holds of `group`, in any status, by resource. */
 export async function groupHolds(ctx: ServiceContext, group: string): Promise<Hold[]> {
-  const owner = requirePluginOfContext(ctx, 'groupHolds')
+  const owner = requireModuleOfContext(ctx, 'groupHolds')
   assertKey(group, 'A group')
   const rows = await db(ctx).select().from(holds).where(and(eq(holds.owner, owner), eq(holds.group, group))).orderBy(asc(holds.resource), asc(holds.createdAt))
   return rows.map(toHold)
 }
 
-// A plugin's holds, backed up and forgotten when it is uninstalled: installed again, it starts with nothing held.
-registerPluginOwnedData({
+// A module's holds, backed up and forgotten when it is uninstalled: installed again, it starts with nothing held.
+registerModuleOwnedData({
   key: 'holds',
   backup: own(async (db, plugin): Promise<Record<string, unknown[]>> => {
     const own = await db.select().from(holds).where(eq(holds.owner, plugin))

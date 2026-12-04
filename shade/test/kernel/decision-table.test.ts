@@ -1,13 +1,13 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { pluginActor, pluginReader, programActor, systemActor, type Actor, type ApiTokenKind } from '../../kernel/actor.ts'
-import { classesOf, decide, listActions, listSteps, registerActions, resetPermissions, setPluginGrants, type DecideTarget, type Decision } from '../../kernel/permissions.ts'
+import { moduleActor, moduleReader, programActor, systemActor, type Actor, type ApiTokenKind } from '../../kernel/actor.ts'
+import { classesOf, decide, listActions, listSteps, registerActions, resetPermissions, setModuleGrants, type DecideTarget, type Decision } from '../../kernel/permissions.ts'
 import { registerCollectionActions } from '../../features/entries/shared/permissions.ts'
 import { setCustomRoles } from '../../features/team/shared/roles.ts'
-import { setPluginSwitch } from '../../kernel/plugins/switch.ts'
+import { setInstalledModuleSwitch } from '../../kernel/modules/switch.ts'
 
 /*
  * The decision table (decision 0010 point 7): `decide`'s answer and reason for every registered action, core's, a
- * fixture collection's and a fixture plugin's, and every step, against every kind of principal, with the plugin's
+ * fixture collection's and a fixture module's, and every step, against every kind of principal, with the module's
  * switch unset, on and off; and `classesOf` for each. The snapshot beside this file is committed: a change that moves
  * it changes who may do what, and says so in its pull request. Below it, the rows of a switched module's action.
  */
@@ -35,18 +35,18 @@ const PRINCIPALS: Readonly<Record<string, Actor>> = {
   'mcp token (ai)': member('ai', token('mcp')),
   'mcp token (admin)': member('admin', token('mcp')),
   'program token kind (editor)': member('editor', token('program', ['content.read'])),
-  'plugin with uses': pluginActor('probe'),
-  'plugin without uses': pluginActor('quiet'),
-  'plugin reader': pluginReader('probe'),
+  'plugin with uses': moduleActor('probe'),
+  'plugin without uses': moduleActor('quiet'),
+  'plugin reader': moduleReader('probe'),
   'program': programActor('crm', ['content.read', 'collections.notes.read', 'collections.notes.create', 'media.upload', 'team.read']),
   'system': systemActor('decision-table')
 }
 
-/** The plugin's switch: unset (nothing is off, as in tests and scripts), the plugin on, the plugin off. */
+/** The module's switch: unset (nothing is off, as in tests and scripts), the module on, the module off. */
 const SWITCHES: Readonly<Record<string, () => void>> = {
-  unset: () => setPluginSwitch([], []),
-  on: () => setPluginSwitch(['probe', 'quiet'], ['probe', 'quiet']),
-  off: () => setPluginSwitch(['probe', 'quiet'], ['quiet'])
+  unset: () => setInstalledModuleSwitch([], []),
+  on: () => setInstalledModuleSwitch(['probe', 'quiet'], ['probe', 'quiet']),
+  off: () => setInstalledModuleSwitch(['probe', 'quiet'], ['quiet'])
 }
 
 function register(): void {
@@ -62,7 +62,7 @@ function register(): void {
     'probe.settings.manage': ['admin'],
     'probe.secret.read': ['never-plugin', 'in-person']
   } as never, { editor: ['probe.items.read', 'probe.items.manage'], ai: ['probe.items.read'] } as never)
-  setPluginGrants('probe', ['probe.items.read', 'probe.items.manage', 'content.read', 'media.upload', 'collections.notes.read', 'collections.probe-things.create'])
+  setModuleGrants('probe', ['probe.items.read', 'probe.items.manage', 'content.read', 'media.upload', 'collections.notes.read', 'collections.probe-things.create'])
   setCustomRoles([
     { key: 'writer', actions: ['content.read', 'media.read', 'media.update', 'collections.notes.read', 'collections.notes.update', 'collections.notes.publish', 'collections.faq.delete', 'settings.read', 'team.read', 'rebuild.trigger', 'build.report', 'probe.items.read'], entryLimits: { notes: 'own' } },
     { key: 'probe.manager', plugin: 'probe', grants: [{ action: 'probe.items.read' }, { action: 'probe.items.manage', entries: 'group' }, { action: 'team.roles.give', roles: ['probe.manager'] }] }
@@ -90,7 +90,7 @@ function table(target?: DecideTarget, only?: (action: string) => boolean): Recor
 
 describe('the decision table', () => {
   afterAll(() => {
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     resetPermissions()
   })
 

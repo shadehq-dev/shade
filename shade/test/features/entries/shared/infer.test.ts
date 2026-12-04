@@ -2,7 +2,7 @@ import { describe, expectTypeOf, it } from 'vitest'
 import { jsonValueType, type ImageValue, type LinkValue } from '../../../../fields/index.ts'
 import { defineCollection, type EntryData } from '../../../../features/entries/shared/index.ts'
 
-/** A plugin's own type for a json field's value (the website plugin's is its node tree). */
+/** A module's own type for a json field's value (the website module's is its node tree). */
 interface ProbeTree { version: number, nodes: unknown[] }
 
 export const teamMembers = defineCollection({

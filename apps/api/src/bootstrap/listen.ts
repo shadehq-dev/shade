@@ -80,7 +80,7 @@ export interface ListenersOptions extends ListenOptions {
 }
 
 export interface Listeners {
-  /** The API's own server: the one that takes plugin sockets, and the shutdown closes. It may not be listening yet. */
+  /** The API's own server: the one that takes module sockets, and the shutdown closes. It may not be listening yet. */
   server: Server
   /** The health port's server, with `healthPort`. */
   healthServer?: Server

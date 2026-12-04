@@ -7,12 +7,12 @@ import type { CoreStep } from '../../exports/permissions.ts'
  * named must still refuse someone, so a role checked by hand beside the one model shows up here, decided on purpose.
  *
  * - `{ step }`: one of the modules' steps (`ModulePermissions.steps`), which `decide()` refuses by its ceiling (decision 0010 point 4).
- * - `signed-in`: anyone signed in (`assertSignedIn`): no plugin acting as itself, program or core's own work.
+ * - `signed-in`: anyone signed in (`assertSignedIn`): no module acting as itself, program or core's own work.
  * - `in-person`: a person (`assertInPerson`): `signed-in`, and no automation token.
- * - `team-member`: a team member's own id (`teamMemberIdOf`), never the system's: no console, plugin, program or core's
+ * - `team-member`: a team member's own id (`teamMemberIdOf`), never the system's: no console, module, program or core's
  *   own work.
  * - `no-token`: never a token of any kind.
- * - `own-plugin`: the context SHADE gave a plugin's code (`pluginOfContext`), for that plugin's own records.
+ * - `own-module`: the context SHADE gave a module's code (`moduleOfContext`), for that module's own records.
  * - `account`: an account, passed beside the context: abilities, never actions (decision 0010 point 27).
  * - `console`: the console only (`via: 'cli'`).
  * - `system`: core's own work only.
@@ -42,7 +42,7 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   allowPasskeyAddition: IN_PERSON,
   approvalPasskeyOptions: APPROVAL,
   approvalReview: APPROVAL,
-  approvePluginPackage: APPROVAL,
+  approveModulePackage: APPROVAL,
   backgroundWorkStatus: SIGNED_IN,
   changeOrganisationRole: ACCOUNT,
   changePassword: IN_PERSON,
@@ -62,12 +62,12 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   getCurrentTeamMember: SIGNED_IN,
   getDashboardLayout: DASHBOARD,
   getMaintenance: SIGNED_IN,
-  getPluginSettings: OWN_PLUGIN,
+  getModuleSettings: OWN_PLUGIN,
   getSwitches: SIGNED_IN,
   heartbeatEntry: PRESENCE,
   importContent: CONSOLE,
   leaveEntry: PRESENCE,
-  listEnabledPlugins: SIGNED_IN,
+  listEnabledModules: SIGNED_IN,
   listOffModules: SIGNED_IN,
   listPendingApprovals: APPROVAL,
   listSetPreviewShares: OWN_PLUGIN,
@@ -76,16 +76,16 @@ export const BEYOND_DECIDE: Readonly<Record<string, BeyondDecide>> = {
   myOrganisations: ACCOUNT,
   organisationRoles: ACCOUNT,
   organisationsOf: ACCOUNT,
-  pluginPackageFile: SIGNED_IN,
-  pluginPackagesAdmin: SIGNED_IN,
+  modulePackageFile: SIGNED_IN,
+  modulePackagesAdmin: SIGNED_IN,
   reauthenticateForApproval: APPROVAL,
   replaceMedia: beyond('the AI changes alt text only (decision 0010 point 15)', { step: 'media.edit' }),
   reportBuildHooks: OWN_PLUGIN,
-  reportPluginPartError: SIGNED_IN,
+  reportModulePartError: SIGNED_IN,
   requestEmailChange: IN_PERSON,
   resetDashboardLayout: DASHBOARD,
   revertAiChange: beyond('undoing an AI change is a person\'s decision (decision 0010 point 15)', { step: 'ai.changes.revert' }),
-  revokePluginApproval: APPROVAL,
+  revokeModuleApproval: APPROVAL,
   runMcpTool: beyond('MCP tools are for an AI team member, through its MCP token only (decision 0010 point 15)', 'mcp-token'),
   saveDashboardLayout: DASHBOARD,
   setOwnLocale: IN_PERSON,

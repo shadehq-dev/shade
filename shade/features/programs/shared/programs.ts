@@ -11,7 +11,7 @@ export type { HostedProgram, ProgramMetricSample }
  * both in step.
  */
 
-/** A program's name: lowercase letters, digits and dashes, as a plugin's. */
+/** A program's name: lowercase letters, digits and dashes, as a module's. */
 export const ProgramName = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
 
 /** An image pinned by its digest, so what was approved is exactly what runs: `ghcr.io/acme/model@sha256:…`. */
@@ -119,7 +119,7 @@ export type ProgramHostState
     | { configured: true, reachable: true, programs: Record<string, HostedProgram> }
 
 /**
- * The `programs` capability (decision 0006 point 2.5; programs host plan step H5): the programs a trusted plugin may
+ * The `programs` capability (decision 0006 point 2.5; programs host plan step H5): the programs a trusted module may
  * call with `callProgram`, by name. A new name is a new line, so an update that adds one asks again.
  */
 export const ProgramsParamsSchema = z.strictObject({ names: z.array(ProgramName).min(1).max(20) })

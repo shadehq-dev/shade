@@ -1,5 +1,5 @@
 /*
- * Site-level settings, not a collection. The theme is the website plugin's since decision 0012.
+ * Site-level settings, not a collection. The theme is the website module's since decision 0012.
  */
 import { sql } from 'drizzle-orm'
 import { check, integer, jsonb, pgTable, uuid } from 'drizzle-orm/pg-core'

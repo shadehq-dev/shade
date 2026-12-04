@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 
 /*
  * A published entry always has its published version (`publishedVersionCheck`, collection-columns.sql.ts; state

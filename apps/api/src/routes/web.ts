@@ -1,4 +1,4 @@
-import type { ShadePlugin } from '@shadestack/core/plugins'
+import type { ShadeModule } from '@shadestack/core/installed'
 import { publicCollectionSchemas } from '@shadestack/core/services'
 import type { Hono } from 'hono'
 import { UNREADY_HEADER, unreadyOf } from '../bootstrap/lifecycle.ts'
@@ -13,8 +13,8 @@ import { apiDocument, withCollections } from '../http/openapi.ts'
 import { routes } from '../http/router.ts'
 import { securityTxt } from '../http/security-txt.ts'
 
-/** No plugins under SHADE_MAINTENANCE: one array, so apiDocument's cache (one document per array) hits. */
-const NO_PLUGINS: readonly ShadePlugin[] = []
+/** No modules under SHADE_MAINTENANCE: one array, so apiDocument's cache (one document per array) hits. */
+const NO_PLUGINS: readonly ShadeModule[] = []
 
 /** The readiness answer's path: Docker's health check, the proxy's and `shade update` wait on it (deploy/routes.ts). */
 export const HEALTH_PATH = '/health'
@@ -47,15 +47,15 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   /** Where to report a security hole (RFC 9116, decision 0018), on every role. */
   app.get('/.well-known/security.txt', c => c.body(securityTxt(config.securityContacts, new Date(), config.apiUrl), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' }))
   /**
-   * What the account API's routes take, the plugins' included, for clients in any framework. Public, like the
-   * routes it describes. Kept until a plugin is switched (apiDocument). Served only once start-up is done, so the
-   * plugins have loaded: a load that fails stops start-up, and `runtime.plugins()` keeps its first answer.
+   * What the account API's routes take, the modules' included, for clients in any framework. Public, like the
+   * routes it describes. Kept until a module is switched (apiDocument). Served only once start-up is done, so the
+   * modules have loaded: a load that fails stops start-up, and `runtime.plugins()` keeps its first answer.
    * With a token the content API takes (a read token only on the `public` role), the collection reads answer the
    * published entries of the collections it may read (KA17, decision 0003 point 16), never kept by a shared cache; an
    * invalid token is UNAUTHORIZED.
    */
   app.get('/api/v1/openapi.json', async (c) => {
-    // With SHADE_MAINTENANCE=true no plugin is loaded (no database): core's routes only (decision 0004 point 14).
+    // With SHADE_MAINTENANCE=true no module is loaded (no database): core's routes only (decision 0004 point 14).
     if (config.SHADE_MAINTENANCE) return c.json(apiDocument(config, NO_PLUGINS))
     const document = apiDocument(config, (await c.var.runtime.plugins()).plugins)
     if (!c.req.header('authorization')) return c.json(document)

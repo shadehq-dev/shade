@@ -24,7 +24,7 @@ The wording rule (decision 0001 point 9) and the voice (decision 0001 point 24):
 - Owner-facing pages (Start, the Guide's intros) say "your setup" or "your own setup, on a server you choose"; developer
   pages may say "instance".
 - The glossary's words, with their Dutch admin word where the page gives one (actions for the team, abilities for
-  users; trusted and untrusted plugins; instance, container role).
+  users; trusted and untrusted modules; instance, container role).
 - Describe what the reader can do and how, with the admin's own labels and real paths; no internal plans or dates.
 
 Return, for each page: its path, whether it is new or changed, and the full new section text (Markdown, LF line endings,

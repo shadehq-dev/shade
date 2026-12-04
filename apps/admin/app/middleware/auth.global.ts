@@ -2,13 +2,13 @@ declare module '#app' {
   interface PageMeta {
     /** Page is reachable without a session (e.g. `/login`). */
     public?: boolean
-    /** A plugin's admin page (set by modules/shade-plugins.ts): not found while that plugin is off. */
+    /** A module's admin page (set by modules/shade-installed-modules.ts): not found while that module is off. */
     plugin?: string
     /** A core feature's admin page (set by modules/shade-modules.ts): not found while an admin has that module switched off. */
     feature?: string
     /** The action a page needs (`team.read`): without it the page answers "not allowed" instead of loading. */
     can?: import('@shadestack/core/schema').Action
-    /** Reachable without `can` for an editor whose role manages others (plugin roles): the Team screen. */
+    /** Reachable without `can` for an editor whose role manages others (module roles): the Team screen. */
     orManagesTeam?: true
   }
 }
@@ -18,7 +18,7 @@ declare module '#app' {
  * - redirects signed-out team members to `/login?redirect=<path>` on non-public pages;
  * - sends signed-in team members away from `/login`;
  * - mounts the server packages' pages once signed in, and tries a path again that only they know;
- * - answers "not found" for a plugin's admin page while the plugin is off (its sidebar entry is gone too), and for a
+ * - answers "not found" for a module's admin page while the module is off (its sidebar entry is gone too), and for a
  *   core feature's page while the feature is switched off (decision 0003 point 20.5);
  * - answers "not allowed" for a page whose `meta.can` action the team member does not have (the API refuses it anyway);
  * - after a session ended mid-use (`useSession().ended`), asks the API once more and sends the person to `/login`;
@@ -52,7 +52,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   // Server packages' pages join the router now (roadmap 15.3): a link to one of them found no page before.
-  const added = await usePluginPackages().load().catch(() => false)
+  const added = await useModulePackages().load().catch(() => false)
   if (added && !to.matched.length) return navigateTo(to.fullPath, { replace: true })
 
   if (to.meta.can && !useCan()(to.meta.can) && !(to.meta.orManagesTeam && useManagesTeam().value)) {
@@ -60,7 +60,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   if (to.meta.feature) {
-    const plugins = usePluginSwitch()
+    const plugins = useInstalledModuleSwitch()
     await plugins.load().catch(() => null)
     if (plugins.offModules.value.includes(to.meta.feature)) {
       return abortNavigation(createError({ statusCode: 404, statusMessage: useNuxtApp().$i18n.t('app.error.moduleOff') }))
@@ -68,10 +68,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   if (to.meta.plugin) {
-    const plugins = usePluginSwitch()
+    const plugins = useInstalledModuleSwitch()
     await plugins.load().catch(() => null)
     if (plugins.enabled.value && !plugins.enabled.value.includes(to.meta.plugin)) {
-      return abortNavigation(createError({ statusCode: 404, statusMessage: useNuxtApp().$i18n.t('app.error.pluginOff') }))
+      return abortNavigation(createError({ statusCode: 404, statusMessage: useNuxtApp().$i18n.t('app.error.installedModuleOff') }))
     }
   }
 })

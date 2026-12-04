@@ -4,7 +4,7 @@ import { expectAccessible } from '../a11y.ts'
 /*
  * VAT (decision 0002 point 21.6): an admin sets a rate of the business's own per EU country, from now or from a date,
  * and back to the default; switches the VIES check on and off; and reads the One-Stop-Shop report of a quarter. The
- * rules are tested in `shade/test/business/tax/`; a plugin's part of the report in its own tests (commerce's invoices).
+ * rules are tested in `shade/test/business/tax/`; a module's part of the report in its own tests (commerce's invoices).
  */
 test('sets a VAT rate of the business’s own, from now or from a date, and back to the default', async ({ page }) => {
   // Other specs may have set rates: start from the defaults.
@@ -61,7 +61,7 @@ test('switches the VIES check on and off, and shows an empty One-Stop-Shop quart
   await vies.click()
   await expect(vies).not.toBeChecked()
 
-  // No plugin feeds the report in core's suite: the quarter is empty, and there is nothing to download.
+  // No module feeds the report in core's suite: the quarter is empty, and there is nothing to download.
   const oss = page.getByTestId('tax-oss')
   await expect(oss).toContainText('Nothing was charged at another EU country\'s VAT in this quarter.')
   await expect(oss.getByRole('link', { name: 'Download (CSV)' }).or(oss.getByRole('button', { name: 'Download (CSV)' }))).toBeDisabled()

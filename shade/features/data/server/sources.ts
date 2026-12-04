@@ -1,8 +1,8 @@
-import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { forModule, type ServiceContext } from '../../../kernel/context.ts'
 import { fromZodError, notFound } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { localParts } from '../../../kernel/time.ts'
-import { isAvailable } from '../../../kernel/plugins/switch.ts'
+import { isAvailable } from '../../../kernel/modules/switch.ts'
 import { fieldType } from '../../../fields/index.ts'
 import { listPublicEntries } from '../../entries/server/index.ts'
 import { itemPathsOf } from '../../paths/server/index.ts'
@@ -13,7 +13,7 @@ import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSource
 
 /*
  * The data source registry (decision 0008). Sources return published content only, with validated and capped
- * parameters; sources of a switched-off plugin disappear (0011).
+ * parameters; sources of a switched-off module disappear (0011).
  */
 
 /**
@@ -33,7 +33,7 @@ export interface DataSource extends DataSourceInfo {
 
 const registry = new Map<string, DataSource>()
 
-/** Registers a plugin's (or core's) data source. Names are `<plugin>.<name>`. */
+/** Registers a module's (or core's) data source. Names are `<module>.<name>`. */
 export function registerDataSource(source: DataSource): void {
   if (!DataSourceName.safeParse(source.name).success || source.name.startsWith('collection:')) {
     throw new Error(`Data source name "${source.name}" must be <plugin>.<name>`)
@@ -47,7 +47,7 @@ export function hasDataSource(name: string): boolean {
   return registry.has(name)
 }
 
-/** Forgets a data source a plugin registered (the plugin loader's reset before it loads again). */
+/** Forgets a data source a module registered (the module loader's reset before it loads again). */
 export function unregisterDataSource(name: string): void {
   registry.delete(name)
 }
@@ -212,7 +212,7 @@ export async function listDataSources(ctx: ServiceContext): Promise<DataSourceIn
 
 /**
  * Items of a source for the site and the preview (read token). Permission: `content.read`.
- * - NOT_FOUND for unknown sources and those of switched-off plugins.
+ * - NOT_FOUND for unknown sources and those of switched-off modules.
  * - Parameters are validated against the source's settings (defaults fill missing ones; VALIDATION otherwise)
  *   and the result is capped at MAX_ITEMS.
  */
@@ -221,9 +221,9 @@ export async function resolveDataSource(ctx: ServiceContext, name: string, param
   const source = sourceNamed(name)
   const parsed = settingsSchema(source.parameters).safeParse(parameters ?? {})
   if (!parsed.success) throw fromZodError(parsed.error)
-  // A plugin's source (`<plugin>.<name>`) runs as that plugin; core's (`collection:…`) as itself.
+  // A module's source (`<module>.<name>`) runs as that module; core's (`collection:…`) as itself.
   const owner = name.includes('.') ? name.split('.')[0]! : null
-  const items = await source.resolve(owner ? forPlugin(ctx, owner) : ctx, parsed.data as Record<string, unknown>, options)
+  const items = await source.resolve(owner ? forModule(ctx, owner) : ctx, parsed.data as Record<string, unknown>, options)
   return items.slice(0, MAX_ITEMS)
 }
 
@@ -239,8 +239,8 @@ export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources.ts'
 
 /**
  * The data source of this name, when it exists and is on, without its items (decision 0008): its settings and the
- * fields an item has. For a plugin's json field check, which holds for whoever saves, so it reads no permission: the
- * registry is code, not content. Undefined for an unknown source and one of a switched-off plugin.
+ * fields an item has. For a module's json field check, which holds for whoever saves, so it reads no permission: the
+ * registry is code, not content. Undefined for an unknown source and one of a switched-off module.
  */
 export function findDataSource(name: string): DataSourceInfo | undefined {
   try {

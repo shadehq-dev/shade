@@ -14,7 +14,7 @@ export function featureLocaleDirs(): string[] {
     .filter(dir => existsSync(dir))
 }
 
-/** Every folder of admin texts: the app's own, the gallery's and each feature's (a plugin checks its own: checkPluginTexts). */
+/** Every folder of admin texts: the app's own, the gallery's and each feature's (a module checks its own: checkModuleTexts). */
 export function localeDirs(): string[] {
   return [join(root, 'apps/admin/i18n/locales'), join(root, 'apps/admin/gallery/locales'), ...featureLocaleDirs()]
 }

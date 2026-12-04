@@ -15,7 +15,7 @@ import {
 } from '../../../kernel/processes/supervisor.ts'
 
 /*
- * The process supervisor (decision 0013 point 12; plugin platform design §4.4, §4.5, §8), with fake threads and a
+ * The process supervisor (decision 0013 point 12; module platform design §4.4, §4.5, §8), with fake threads and a
  * test clock: the state machine and its numbers, the heartbeat, the stop timeout, the memory budget, and singleton
  * processes on leases across workers.
  */
@@ -367,7 +367,7 @@ describe('ProcessSupervisor', () => {
   it('starts processes when their plugin is switched on and stops them when it is switched off or its capability is skipped', async () => {
     const clock = manualClock(0)
     const { supervisor, threads, states } = worker(clock, sharedLeases(clock).view().leases, 'w1')
-    // What the worker wants: the processes of plugins that are on, whose process capability is active.
+    // What the worker wants: the processes of modules that are on, whose process capability is active.
     const wanted = (on: boolean, active: boolean) => (on && active ? [process('presence')] : [])
     await supervisor.sync(wanted(false, true))
     expect(threads.made).toHaveLength(0)

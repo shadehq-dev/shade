@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../context.ts'
 import type { DbOrTx } from '../db/index.ts'
 import { isSwitchableModule, knownModules, knownParts, moduleOfPart, type ModuleHealth, type ModuleProblem } from '../module-switch.ts'
-import type { BackgroundSchedule } from '../plugins/loader.ts'
+import type { BackgroundSchedule } from './loader.ts'
 import type { Cache, ModuleAlert, PartErrorHours } from '../ports.ts'
 import { failedJobsOfParts } from '../queue/queue.ts'
 import type { ScheduleRun } from '../schedules/scheduler.ts'
@@ -10,7 +10,7 @@ import { moduleSwitchRows, pauseModule } from './module-switches.ts'
 
 /*
  * The kernel's fault boundary (decision 0003, point 20.6; decision 0019 point 1.1): each module's health, measured as a
- * plugin's is (`features/plugin-manager/server/health.ts`, decision 0013 point 19, with the same `measures.ts`), from
+ * module's is (`features/packages/server/health.ts`, decision 0013 point 19, with the same `measures.ts`), from
  * what SHADE already records about its parts (a schedule, a queue and an error name the part they came from; the part
  * belongs to one module, `moduleOfPart`):
  * - its schedules (`BackgroundSchedule.feature`): a failed last run (kept in Redis by the worker's scheduler);
@@ -30,7 +30,7 @@ import { moduleSwitchRows, pauseModule } from './module-switches.ts'
  * lease), as the system; `pauseModule` takes the advisory lock and does nothing twice, so two workers could not pause it
  * twice either. A switchable module with a problem is paused and stays paused (no flapping) until an admin resumes it. A
  * module without a switch is never paused: it is listed with its problems, and the `module-health` alert (raised through
- * the errors part's port, `ModuleAlert`) names it after 10 minutes, once per stretch, as a plugin's is.
+ * the errors part's port, `ModuleAlert`) names it after 10 minutes, once per stretch, as a module's is.
  */
 
 const unhealthyKey = (module: string) => `module-unhealthy:${module}`

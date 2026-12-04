@@ -201,7 +201,7 @@ ${written}`).toBe(written)
     // The worker's server packages are on a tmpfs of their own (`/app/packages`); the admin writes the backup target into
     // the backup secrets folder (console/backup-target.ts), which the worker only reads.
     expect(writable.filter(path => path !== '/tmp' && path !== '/app/data' && !(name === 'worker' && path === '/app/packages') && !(name === 'admin' && path === '/app/secrets/backup'))).toEqual([])
-    // The admin's data is a named volume (media, plugin packages); never a folder of the host.
+    // The admin's data is a named volume (media, module packages); never a folder of the host.
     for (const volume of service.volumes ?? []) expect(volume.type, volume.target).toBe('volume')
   })
 

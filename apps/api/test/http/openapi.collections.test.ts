@@ -1,7 +1,7 @@
 import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/modules/entry-probe/testing.ts'
 import { createApp } from '../../src/bootstrap/app.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { testRuntime } from '../testing/runtime.ts'

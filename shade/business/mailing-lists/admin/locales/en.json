@@ -1,11 +1,11 @@
 {
   "mailingLists": {
     "title": "Mailing lists",
-    "lead": "The lists plugins keep, with who is on them and how much list mail each plugin sent in the last 24 hours.",
-    "note": "Read only: people join and leave through the plugin's own pages. Block an address on the Settings tab.",
+    "lead": "The lists modules keep, with who is on them and how much list mail each module sent in the last 24 hours.",
+    "note": "Read only: people join and leave through the module's own pages. Block an address on the Settings tab.",
     "lists": "Lists",
     "list": "List",
-    "ofPlugin": "Plugin {plugin}",
+    "ofModule": "Module {plugin}",
     "counts": {
       "subscribed": "Subscribed",
       "pending": "Waiting for confirmation",
@@ -18,7 +18,7 @@
     },
     "phoneCounts": "{subscribed} subscribed · {pending} waiting · {unsubscribed} unsubscribed · {suppressed} suppressed",
     "empty": "No lists yet",
-    "emptyDescription": "A plugin's list appears here once someone signs up to it.",
+    "emptyDescription": "A module's list appears here once someone signs up to it.",
     "sends": "List mail in the last 24 hours",
     "cap": "of at most {cap} in 24 hours",
     "objections": "No erased person's objection to list mail is kept. | 1 erased person's objection to list mail is kept, as a keyed hash of the address only. | {shown} erased people's objections to list mail are kept, as keyed hashes of the addresses only.",
@@ -47,7 +47,7 @@
     "errors": {
       "noList": "There is no such list",
       "noSubscription": "That link is not valid",
-      "bulkPluginsOnly": "Mailing lists belong to a plugin"
+      "bulkModulesOnly": "Mailing lists belong to a module"
     }
   }
 }

@@ -6,7 +6,7 @@ import { findOrAddContact } from '../../../../features/contacts/server/contacts.
 import { fiscalRecordFile, issueFiscalRecord, purgeFiscalRecords } from '../../../../business/fiscal-records/server/fiscal-records.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { forPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
+import { forModule, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { MAIN_TENANT, scopedDb } from '../../../../kernel/data/scoped.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setModuleSwitch } from '../../../../kernel/module-switch.ts'
@@ -28,7 +28,7 @@ describe('fiscal records (decision 0002 point 21.9)', () => {
   })
 
   const base = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
-  const ctx = (plugin = 'shop') => forPlugin(base(), plugin)
+  const ctx = (plugin = 'shop') => forModule(base(), plugin)
   const pdf = (text: string) => new TextEncoder().encode(`%PDF ${text}`)
   const issue = (plugin = 'shop', extra: Partial<Parameters<typeof issueFiscalRecord>[1]> = {}) =>
     inTransaction(ctx(plugin), tx => issueFiscalRecord(tx, { series: 'invoices', kind: 'invoice', contentType: 'application/pdf', at: new Date('2026-05-01T12:00:00Z'), render: taken => pdf(taken.number), ...extra }))
@@ -42,7 +42,7 @@ describe('fiscal records (decision 0002 point 21.9)', () => {
     const file = await fiscalRecordFile(ctx(), first.id)
     expect(file).toMatchObject({ kind: 'invoice', number: '2026-0001', contentType: 'application/pdf', issuedAt: '2026-05-01T12:00:00.000Z' })
     expect(new TextDecoder().decode(file!.body)).toBe('%PDF 2026-0001')
-    // Another plugin's record is not this one's.
+    // Another module's record is not this one's.
     expect(await fiscalRecordFile(ctx('tickets'), first.id)).toBeNull()
   })
 

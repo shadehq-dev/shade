@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { asPlugin } from '../../../kernel/context.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { asModule } from '../../../kernel/context.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import type { LinkView } from '../shared/codes.ts'
 
 /*
@@ -9,13 +9,13 @@ import type { LinkView } from '../shared/codes.ts'
  * its own. It renders a `LinkView` (an owner gives words, never HTML): a title, paragraphs and, while the link works,
  * one form that POSTs back (a mail scanner that follows a link changes nothing), with the link in hidden fields and an
  * optional choice as radio buttons. No script; its one stylesheet is SHADE's few rules on the site's theme variables
- * (the plugin that gives a theme, `links.theme`), allowed by its hash in the page's Content-Security-Policy. Never
+ * (the module that gives a theme, `links.theme`), allowed by its hash in the page's Content-Security-Policy. Never
  * cached, indexed or sent on as a referrer.
  */
 
 const themes = new Map<string, (ctx: ServiceContext) => Promise<string>>()
 
-/** The theme of SHADE's link page, from a plugin's `links.theme`. */
+/** The theme of SHADE's link page, from a module's `links.theme`. */
 export function registerLinkTheme(plugin: string, theme: (ctx: ServiceContext) => Promise<string>): void {
   themes.set(plugin, theme)
 }
@@ -23,11 +23,11 @@ export function unregisterLinkThemes(): void {
   themes.clear()
 }
 
-/** The theme's CSS, from the first plugin that gives one and is on (by name); empty without. */
+/** The theme's CSS, from the first module that gives one and is on (by name); empty without. */
 export async function linkTheme(ctx: ServiceContext): Promise<string> {
-  const [name, theme] = [...themes].filter(([plugin]) => isPluginOn(plugin)).sort(([a], [b]) => a.localeCompare(b))[0] ?? []
+  const [name, theme] = [...themes].filter(([plugin]) => isInstalledModuleOn(plugin)).sort(([a], [b]) => a.localeCompare(b))[0] ?? []
   if (!name || !theme) return ''
-  return theme(asPlugin(ctx, name))
+  return theme(asModule(ctx, name))
 }
 
 /**

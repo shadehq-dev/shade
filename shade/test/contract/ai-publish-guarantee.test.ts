@@ -1,8 +1,8 @@
 // Decision 0002 point 3 (batch E0): what the AI writes is a draft, and a person publishes it. Every way to "published" in
-// core is tried by the AI and by tokens, and by a person after: a direct publish and `publishMany`, which a plugin's
-// releases, schedules and review approvals publish through (their own refusals are tested in the editorial plugin).
+// core is tried by the AI and by tokens, and by a person after: a direct publish and `publishMany`, which a module's
+// releases, schedules and review approvals publish through (their own refusals are tested in the editorial module).
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createPage, getPage, loadEntryProbe, PAGES, publishPage, resetEntryProbe } from '../testing/fixtures/plugins/entry-probe/testing.ts'
+import { createPage, getPage, loadEntryProbe, PAGES, publishPage, resetEntryProbe } from '../testing/fixtures/modules/entry-probe/testing.ts'
 import type { ServiceContext } from '../../kernel/context.ts'
 import type { Actor } from '../../kernel/actor.ts'
 import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'

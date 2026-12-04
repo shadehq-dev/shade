@@ -3,13 +3,13 @@ import { createdAt, id, markSecret } from '../../../kernel/db/columns.ts'
 import { contacts } from '../../../features/contacts/server/index.ts'
 
 /**
- * Codes and signed links (decision 0002 point 21.8): a secret bound to one purpose of one owner (a plugin, or `core`)
+ * Codes and signed links (decision 0002 point 21.8): a secret bound to one purpose of one owner (a module, or `core`)
  * and one subject (what it opens: an appointment's id), expiring, used at most `max_uses` times. Only the secret's
  * SHA-256 is kept; the secret itself lives in the mail or on the paper it was given in.
  */
 export const codes = pgTable('codes', {
   id: id(),
-  /** The plugin that issued it, or `core`: one owner never redeems another's. */
+  /** The module that issued it, or `core`: one owner never redeems another's. */
   owner: text('owner').notNull(),
   /** What it is for, as its owner names it (`appointment-cancel`). */
   purpose: text('purpose').notNull(),

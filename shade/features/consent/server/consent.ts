@@ -1,33 +1,33 @@
-import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../kernel/context.ts'
 import { log } from '../../../kernel/log.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
-import { messagesFrom, pluginCatalogue } from '../../../kernel/messages.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
+import { messagesFrom, moduleCatalogue } from '../../../kernel/messages.ts'
 import type { PublishedConsentCategory } from '../shared/consent.ts'
-import { consentCategoryVersion, pluginConsentCategories, resolveConsentTexts, type RegisteredConsentCategory, type ResolvedConsentCategory } from './manifest.ts'
+import { consentCategoryVersion, moduleConsentCategories, resolveConsentTexts, type RegisteredConsentCategory, type ResolvedConsentCategory } from './manifest.ts'
 import { recordConsentConfiguration } from './proof.ts'
 import { db } from './data.ts'
 
-/** The plugin that declared a category: its key's prefix (`<plugin>.<key>`). */
-const pluginOf = (category: RegisteredConsentCategory) => category.key.slice(0, category.key.indexOf('.'))
+/** The module that declared a category: its key's prefix (`<module>.<key>`). */
+const installedModuleOf = (category: RegisteredConsentCategory) => category.key.slice(0, category.key.indexOf('.'))
 
-/** A category without the registry's `head` flag, its texts in every language of its plugin's files: what the version hashes. */
-const resolvedOf = ({ head: _head, ...category }: RegisteredConsentCategory): ResolvedConsentCategory => resolveConsentTexts(category, pluginOf({ ...category, head: _head }))
+/** A category without the registry's `head` flag, its texts in every language of its module's files: what the version hashes. */
+const resolvedOf = ({ head: _head, ...category }: RegisteredConsentCategory): ResolvedConsentCategory => resolveConsentTexts(category, installedModuleOf({ ...category, head: _head }))
 
-/** A category's version, from what its plugin declared under its short key and its texts. */
+/** A category's version, from what its module declared under its short key and its texts. */
 export const versionOf = (category: RegisteredConsentCategory) => consentCategoryVersion({ ...resolvedOf(category), key: category.key.slice(category.key.indexOf('.') + 1) })
 
 /**
- * The consent categories that apply now: those of the plugins that are on, and of a plugin that decides (`askWhen`)
- * only while it asks. A plugin whose `askWhen` fails is asked for: the safer side.
+ * The consent categories that apply now: those of the modules that are on, and of a module that decides (`askWhen`)
+ * only while it asks. A module whose `askWhen` fails is asked for: the safer side.
  */
 export async function activeConsentCategories(ctx: ServiceContext): Promise<RegisteredConsentCategory[]> {
   const active: RegisteredConsentCategory[] = []
-  for (const [plugin, consent] of pluginConsentCategories()) {
-    if (!isPluginOn(plugin)) continue
+  for (const [plugin, consent] of moduleConsentCategories()) {
+    if (!isInstalledModuleOn(plugin)) continue
     if (consent.askWhen) {
       const askWhen = consent.askWhen
       // Thrown at once or later, a failure is caught the same.
-      const asks = await Promise.resolve().then(() => askWhen(asPlugin(ctx, plugin))).catch((error: unknown) => {
+      const asks = await Promise.resolve().then(() => askWhen(asModule(ctx, plugin))).catch((error: unknown) => {
         log.warn(`consent: ${plugin}'s askWhen failed, so its categories apply`, { error })
         return true
       })
@@ -39,13 +39,13 @@ export async function activeConsentCategories(ctx: ServiceContext): Promise<Regi
 }
 
 /**
- * Categories as the site's banner gets them: in a page's language (its plugin's file for it, else its primary's, the
+ * Categories as the site's banner gets them: in a page's language (its module's file for it, else its primary's, the
  * site's default language's or English's), each with its version.
  */
 export function publicConsentCategories(categories: readonly RegisteredConsentCategory[], locale: string, siteDefault: string): PublishedConsentCategory[] {
   return categories.map((category) => {
-    const plugin = pluginOf(category)
-    const messages = messagesFrom(pluginCatalogue(plugin), locale, siteDefault, plugin)
+    const plugin = installedModuleOf(category)
+    const messages = messagesFrom(moduleCatalogue(plugin), locale, siteDefault, plugin)
     return {
       key: category.key,
       label: messages.t(category.label),

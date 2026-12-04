@@ -1,8 +1,8 @@
 /**
  * The site tests' core content (site-server.ts), also the content of the workspace's migration check
  * (shade-workspace: scripts/migration-check): an admin, the site's settings in Dutch and English, an image, a price list,
- * email set up, a server package, accounts with a visitor, and the plugins given installed and on. The
- * plugins' own content (`e2e/site-seed.ts`, plugins.ts) goes in once the API has loaded them.
+ * email set up, a server package, accounts with a visitor, and the modules given installed and on. The
+ * modules' own content (`e2e/site-seed.ts`, modules.ts) goes in once the API has loaded them.
  */
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -12,7 +12,7 @@ import { registerCollectionActions, registerCollections } from '@shadestack/core
 import { builtinCollections } from '@shadestack/core/collections'
 import { createDb, type Database } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/testing'
-import { installE2ePlugins, type E2ePlugin } from './plugins.ts'
+import { installE2eModules, type E2eModule } from './modules.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -42,17 +42,17 @@ export function siteSeedContext(db: Database, instance: SiteInstance): ServiceCo
     rebuild: { request: () => {}, flush: async () => {} },
     log,
     trace,
-    // The API's own vault, so the email settings and plugins' secret settings it reads are the ones sealed here.
+    // The API's own vault, so the email settings and modules' secret settings it reads are the ones sealed here.
     vault: createVault(instance.appSecret, 'shade:plugin-settings'),
-    // And its preview tokens, so a plugin's seed makes preview links the API accepts.
+    // And its preview tokens, so a module's seed makes preview links the API accepts.
     previews: createPreviewTokens(instance.appSecret)
   }
 }
 
 /** Seeds the content; what to sign in and build with. */
-export async function seedSiteContent(databaseUrl: string, plugins: readonly E2ePlugin[], instance: SiteInstance): Promise<SiteContent> {
+export async function seedSiteContent(databaseUrl: string, plugins: readonly E2eModule[], instance: SiteInstance): Promise<SiteContent> {
   const { apiUrl, siteUrl, appSecret } = instance
-  // Core has no built-in collection; the installed plugins' collections join once the API made their tables.
+  // Core has no built-in collection; the installed modules' collections join once the API made their tables.
   registerCollections(builtinCollections)
   registerCollectionActions(builtinCollections)
   const db = createDb(databaseUrl, { max: 1 })
@@ -79,17 +79,17 @@ export async function seedSiteContent(databaseUrl: string, plugins: readonly E2e
     // A price list (a document in the media library).
     await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
-    // Email set up (to a host that does not exist: what a plugin sends waits for a retry). The plugins' own seeds
-    // (plugins.ts) make what the site shows of them.
+    // Email set up (to a host that does not exist: what a module sends waits for a retry). The modules' own seeds
+    // (modules.ts) make what the site shows of them.
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
-    // A trusted plugin's server package (decision 0011), switched on: the site build fetches its site part from the
+    // A trusted module's server package (decision 0011), switched on: the site build fetches its site part from the
     // API and compiles it with the site (roadmap 15.3).
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
-    await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
+    await db.insert(tables.modulePackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
-    // Core's test-consent fixture (one consent category, so the site shows its banner) and a plugin repository's own
-    // package (SHADE_E2E_PLUGINS), installed and switched on; their content is seeded once the API runs (plugins.ts).
-    await installE2ePlugins(db, plugins, { enabled: true })
+    // Core's test-consent fixture (one consent category, so the site shows its banner) and a module repository's own
+    // package (SHADE_E2E_PLUGINS), installed and switched on; their content is seeded once the API runs (modules.ts).
+    await installE2eModules(db, plugins, { enabled: true })
     // Accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')

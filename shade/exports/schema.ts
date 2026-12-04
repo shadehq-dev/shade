@@ -1,10 +1,10 @@
 /*
  * `@shadestack/core/schema`: exactly the names something outside core imports through this entry point (step 4 of the
  * inventory refactor, batch C5): the API's input schemas, the admin's and the frontends' types and the browser tests. Core's
- * own files and the plugin SDK reach what they need by path. A name nothing outside imports stays out; a new import from
+ * own files and the module SDK reach what they need by path. A name nothing outside imports stays out; a new import from
  * outside core adds its line here. What only tests use is in `./testing.ts`.
  */
-// `ActionRegistry` stays: plugins widen it with `declare module '@shadestack/core/schema'` (see `kernel/actions.ts`).
+// `ActionRegistry` stays: modules widen it with `declare module '@shadestack/core/schema'` (see `kernel/actions.ts`).
 export { type Action, type ActionRegistry } from '../kernel/actions.ts'
 export { AuditQuery } from '../features/audit/shared/audit.ts'
 // The team: sign-in, members, roles, groups.
@@ -32,57 +32,57 @@ export { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView, UpdateSiteSettin
 export { SetModuleInput } from '../features/settings/shared/module-switches.ts'
 export { type MaintenanceInfo, SetMaintenanceInput } from '../features/settings/shared/maintenance.ts'
 export { type ThirdPartyLicence } from '../features/settings/shared/about.ts'
-// Plugins: packages, the admin host and the trust approval.
+// Modules: packages, the admin host and the trust approval.
 export {
   ADMIN_HOST_GLOBAL,
   adminFilesOf,
   adminPartsView,
-  ApprovePluginInput,
+  ApproveModuleInput,
   hasAdminPlaces,
   inboxItemsOf,
   searchItemsOf,
   SEARCH_SOURCE_LIMIT,
   SEARCH_SOURCE_TIMEOUT_MS,
-  InstallPluginInput,
-  InstallPluginPackageConsent,
-  InstallPluginPackagesInput,
+  InstallModuleInput,
+  InstallModulePackageConsent,
+  InstallModulePackagesInput,
   MAX_PACKAGES_AT_ONCE,
   MAX_PLUGIN_PACKAGE_BYTES,
   MAX_SANDBOX_PACKAGE_BYTES,
   PLUGIN_ROOT_ATTRIBUTE,
-  type PluginAdmin,
-  type PluginEntryColumnView,
-  type PluginEntrySlotProps,
-  type PluginEntrySlotView,
-  type PluginInboxItem,
-  type PluginInboxSourceView,
-  type PluginSearchItem,
-  type PluginSearchSourceView,
-  type PluginInfo,
-  type PluginPackageAdmin,
-  PluginPackageFile,
-  type PluginPackageLeftOut,
-  type PluginPackageSite,
-  type PluginPanelProps,
-  pluginPortalId,
-  type PluginWidgetSize,
-  type PluginWidgetView,
+  type ModuleAdmin,
+  type ModuleEntryColumnView,
+  type ModuleEntrySlotProps,
+  type ModuleEntrySlotView,
+  type ModuleInboxItem,
+  type ModuleInboxSourceView,
+  type ModuleSearchItem,
+  type ModuleSearchSourceView,
+  type InstalledModuleInfo,
+  type ModulePackageAdmin,
+  ModulePackageFile,
+  type ModulePackageLeftOut,
+  type ModulePackageSite,
+  type ModulePanelProps,
+  modulePortalId,
+  type ModuleWidgetSize,
+  type ModuleWidgetView,
   ReauthenticateForApprovalInput,
-  RemoveUntrustedPluginInput,
-  SaveUntrustedPluginPageInput,
+  RemoveUntrustedModuleInput,
+  SaveUntrustedModulePageInput,
   SetOptionalCapabilityInput,
   SetOutboundLimitInput,
-  SetPluginEnabledInput,
+  SetModuleEnabledInput,
   SHARED_MODULES,
   sidebarEntriesOf,
   sidebarGroupOf,
   SwitchKeptPackageInput,
-  TurnOffPluginInput,
-  UninstallPluginInput,
-  type UntrustedPluginPageLink,
-  UntrustedPluginSettings,
-  UpdatePluginSettingsInput
-} from '../features/plugin-manager/shared/index.ts'
+  TurnOffModuleInput,
+  UninstallModuleInput,
+  type UntrustedModulePageLink,
+  UntrustedModuleSettings,
+  UpdateModuleSettingsInput
+} from '../features/packages/shared/index.ts'
 export { RetryOutsideServiceInput } from '../features/health/shared/health.ts'
 // Data, paths, email, mailing lists and contacts.
 export { DataItem, type DataResult, type ItemField } from '../features/data/shared/sources.ts'
@@ -106,7 +106,7 @@ export { type DashboardLayoutView, DashboardCard, DashboardScope, type EditedEnt
 export { ConsentReceiptInput, ConsentReceiptLookup, PublishedConsentCategory } from '../features/consent/shared/consent.ts'
 export { PersonQuery } from '../features/privacy/shared/privacy.ts'
 // Errors, backups, limits, tax and ids.
-export { type AdminPartKind, type BackgroundWorkStatus, ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '../features/errors/shared/errors.ts'
+export { type AdminPartKind, type BackgroundWorkStatus, ErrorListQuery, ModulePartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '../features/errors/shared/errors.ts'
 export { BackupManifest, UpdateBackupSettingsInput } from '../features/backups/shared/backups.ts'
 export { type LimitName } from '../features/limits/shared/limits.ts'
 export { VatNumberCheckInput, VatRateChange } from '../business/tax/shared/settings.ts'

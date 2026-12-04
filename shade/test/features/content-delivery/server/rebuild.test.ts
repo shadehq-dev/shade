@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { pluginActor, programActor } from '../../../../kernel/actor.ts'
-import { resetPermissions, setPluginGrants } from '../../../../kernel/permissions.ts'
+import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
+import { moduleActor, programActor } from '../../../../kernel/actor.ts'
+import { resetPermissions, setModuleGrants } from '../../../../kernel/permissions.ts'
 import { requestRebuild } from '../../../../features/content-delivery/server/rebuild.ts'
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * A plugin asks for a rebuild after a change of its own (decision 0012): gathered with every other request by the
- * rebuild trigger, named after the plugin in the reasons it keeps, and never from a request that changes nothing.
+ * A module asks for a rebuild after a change of its own (decision 0012): gathered with every other request by the
+ * rebuild trigger, named after the module in the reasons it keeps, and never from a request that changes nothing.
  */
 describe('requestRebuild', () => {
   afterEach(() => resetPermissions())
@@ -18,7 +18,7 @@ describe('requestRebuild', () => {
       actor,
       rebuild: { request: (reason: string, by?: string | null) => void requests.push([reason, by]), flush: async () => {} }
     })
-    return plugin ? forPlugin(ctx, plugin) : ctx
+    return plugin ? forModule(ctx, plugin) : ctx
   }
   const editor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor' as const, name: 'Ed' }
 
@@ -31,13 +31,13 @@ describe('requestRebuild', () => {
 
   it('needs rebuild.request in the uses of the plugin’s own actor, and refuses a read token and no actor', () => {
     requests.length = 0
-    expect(() => requestRebuild(context(pluginActor('site-builder'), 'site-builder'), 'nightly')).toThrow(/rebuild\.request is not in the manifest's uses/)
-    setPluginGrants('site-builder', ['rebuild.request'])
-    requestRebuild(context(pluginActor('site-builder'), 'site-builder'), 'nightly')
-    expect(requests).toEqual([['site-builder: nightly', pluginActor('site-builder').id]])
+    expect(() => requestRebuild(context(moduleActor('site-builder'), 'site-builder'), 'nightly')).toThrow(/rebuild\.request is not in the manifest's uses/)
+    setModuleGrants('site-builder', ['rebuild.request'])
+    requestRebuild(context(moduleActor('site-builder'), 'site-builder'), 'nightly')
+    expect(requests).toEqual([['site-builder: nightly', moduleActor('site-builder').id]])
     expect(() => requestRebuild(context({ ...editor, token: { kind: 'read', actions: [] } }, 'site-builder'), 'x')).toThrow(/A read token changes nothing/)
     expect(() => requestRebuild(context(null, 'site-builder'), 'x')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
-    // Only from a plugin's code, with the context SHADE gave it.
+    // Only from a module's code, with the context SHADE gave it.
     expect(() => requestRebuild(context(editor), 'x')).toThrow('requestRebuild needs the context SHADE gave the plugin’s code: not one made up')
   })
 

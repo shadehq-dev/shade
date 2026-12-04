@@ -30,13 +30,13 @@ const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 export const DOCS_CHANGELOG = 'content/7.project/3.changelog.md'
 export const DOCS_EXPERIMENTAL = 'content/4.developers/3.plugins/12.experimental-parts.md'
 /** The advisory list the approval's vulnerability check reads, shipped with each release (decision 0005 point 1). */
-export const SHIPPED_ADVISORIES = 'shade/features/plugin-manager/server/advisories.ts'
+export const SHIPPED_ADVISORIES = 'shade/features/packages/server/advisories.ts'
 /** How old the shipped advisory list may be on the day of a release. */
 export const ADVISORY_LIST_DAYS = 14
 /** The licences reviewed by a person, for a package whose licence is not on the allowed list. */
 export const LICENCE_REVIEW = 'licence-review.json'
 /** The packages SHADE ships: the three on npm and the two the image runs. Their production dependencies are checked. */
-export const SHIPPED_PACKAGES = ['@shadestack/core', '@shadestack/plugin-sdk', '@shadestack/svg', '@shadestack/api', '@shadestack/admin']
+export const SHIPPED_PACKAGES = ['@shadestack/core', '@shadestack/module-sdk', '@shadestack/svg', '@shadestack/api', '@shadestack/admin']
 
 /**
  * The licences allowed in what SHADE ships under Apache-2.0 without a person's review: permissive licences, the public
@@ -59,8 +59,8 @@ export function versionProblems({ version, tag, contract }) {
   if (!SEMVER.test(version)) problems.push(`SHADE_VERSION ${version} is not a version (major.minor.patch, with an optional -prerelease)`)
   if (tag && tag !== `v${version}`) problems.push(`the tag ${tag} does not match SHADE_VERSION ${version}: tag v${version}`)
   const release = contract?.releases?.[version]
-  if (!release) problems.push(`shade/plugin-sdk/contract.json has no release ${version} in "releases"`)
-  else if (!/^\d{4}-\d{2}-\d{2}$/.test(release.date ?? '')) problems.push(`shade/plugin-sdk/contract.json's release ${version} has no date: set "date" to the release day and run pnpm sdk:changelog`)
+  if (!release) problems.push(`shade/module-sdk/contract.json has no release ${version} in "releases"`)
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(release.date ?? '')) problems.push(`shade/module-sdk/contract.json's release ${version} has no date: set "date" to the release day and run pnpm sdk:changelog`)
   return problems
 }
 
@@ -200,7 +200,7 @@ const needsImage = () => notRun('needs the built image: docker build -f apps/api
 export const GATES = [
   {
     name: 'version', checks: 'SHADE_VERSION is a version, the tag matches it, and the SDK contract dates its release', needs: [],
-    run: ctx => verdict(versionProblems({ version: ctx.version, tag: ctx.tag, contract: readJson(join(ctx.repo, 'shade/plugin-sdk/contract.json')) }))
+    run: ctx => verdict(versionProblems({ version: ctx.version, tag: ctx.tag, contract: readJson(join(ctx.repo, 'shade/module-sdk/contract.json')) }))
   },
   {
     name: 'changelog', checks: 'the changelog has the release\'s section, dated, with the check of Better Auth\'s advisories', needs: ['docs'],
@@ -213,7 +213,7 @@ export const GATES = [
     name: 'experimental', checks: 'every experimental manifest part and admin component is on the docs\' list, and no stable one', needs: ['docs'],
     run: (ctx) => {
       const page = docsFile(ctx, DOCS_EXPERIMENTAL)
-      return page === null ? noDocs(DOCS_EXPERIMENTAL) : verdict(experimentalProblems(readJson(join(ctx.repo, 'shade/plugin-sdk/contract.json')), page))
+      return page === null ? noDocs(DOCS_EXPERIMENTAL) : verdict(experimentalProblems(readJson(join(ctx.repo, 'shade/module-sdk/contract.json')), page))
     }
   },
   {

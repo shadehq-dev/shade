@@ -69,7 +69,7 @@ async function askVies(country: string, number: string): Promise<boolean | null>
 /**
  * Whether a VAT number is a valid one of an EU country (`country`, the customer's), and what decided: VIES when it is
  * on and answers, else the number's format. A number that doesn't have the country's format is invalid without asking.
- * For trusted plugins' code (the SDK's `checkVatNumber`); never throws for VIES's failures.
+ * For trusted modules' code (the SDK's `checkVatNumber`); never throws for VIES's failures.
  */
 export async function checkVatNumber(ctx: { db: DbOrTx }, country: string, vatNumber: string): Promise<VatNumberCheck> {
   const formatted = isVatNumberOf(country, vatNumber)

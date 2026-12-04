@@ -1,15 +1,15 @@
-import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../kernel/context.ts'
 import { exportedEmailTemplates } from '../../email/server/index.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { collectionSchemaOf, exportEntriesPage } from '../../entries/server/index.ts'
 import { exportedMedia } from '../../media/server/index.ts'
-import { pluginOwnedRows, pluginSettingsWithoutSecrets, pluginTables, type ExportedPlugin } from '../../plugin-manager/server/index.ts'
+import { moduleOwnedRows, moduleSettingsWithoutSecrets, moduleTables, type ExportedModule } from '../../packages/server/index.ts'
 import { listProviders, readProviderSettings } from '../../../kernel/providers/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { exportedTeamMembers } from '../../team/server/index.ts'
 import { exportedAccounts } from '../../accounts/server/index.ts'
 import type { InstanceExportScope } from '../shared/instance-export.ts'
-import type { PluginExportBody } from './manifest.ts'
+import type { ModuleExportBody } from './manifest.ts'
 import { db } from './data.ts'
 
 /*
@@ -18,19 +18,19 @@ import { db } from './data.ts'
  * which is how the export is measured first and streamed after. Each kind's fields are an allow-list kept by the part
  * that owns it (`exportedTeamMembers`, `exportedAccounts`, `exportedMedia`, `exportEntriesPage`);
  * settings come through their own schemas and without secrets (point 3). A content export (`scope: 'content'`, point
- * 11.12) writes no person: no team or accounts, and of each plugin only its settings without secrets.
+ * 11.12) writes no person: no team or accounts, and of each module only its settings without secrets.
  */
 
 /** Where the export's files go: written now, or (a media original) read only when streamed. */
 export interface ExportSink {
-  write: (path: string, body: PluginExportBody) => Promise<void>
+  write: (path: string, body: ModuleExportBody) => Promise<void>
   stored: (path: string, size: number, source: { exists: () => Promise<boolean>, read: () => Promise<Uint8Array | null> }) => Promise<void>
 }
 
 /** How many entries are read at a time. */
 const PAGE = 200
 
-/** JSON as the export writes it: indented, BigInt as text (a plugin's table may hold one). */
+/** JSON as the export writes it: indented, BigInt as text (a module's table may hold one). */
 export function jsonText(value: unknown, indent?: number): string {
   return JSON.stringify(value, (_key, item: unknown) => (typeof item === 'bigint' ? item.toString() : item), indent)
 }
@@ -43,9 +43,9 @@ async function* ndjson(rows: Iterable<unknown> | AsyncIterable<unknown>): AsyncG
 /** A JSON file a person can read. */
 const prettyJson = (value: unknown) => `${jsonText(value, 2)}\n`
 
-/** A plugin's own path under its folder: plain parts, no `..`. */
+/** A module's own path under its folder: plain parts, no `..`. */
 const PLUGIN_PATH = /^[\w.-]+(?:\/[\w.-]+)*$/
-export function pluginPathProblem(path: string): string | null {
+export function modulePathProblem(path: string): string | null {
   if (path.length > 120 || !PLUGIN_PATH.test(path) || path.split('/').some(part => part === '.' || part === '..')) return `"${path}" is not a path an export file may have: letters, digits, ".", "_" and "-" in parts split by "/", at most 120 characters`
   return null
 }
@@ -67,13 +67,13 @@ export function mediaFileName(filename: string): string {
 
 /**
  * Writes every file of the export but its README and manifest, in their order. `scope: 'content'` leaves out every
- * file that holds people (`team.ndjson`, `accounts.ndjson`) and plugins' data, keeping their settings.
+ * file that holds people (`team.ndjson`, `accounts.ndjson`) and modules' data, keeping their settings.
  */
-export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins: readonly ExportedPlugin[], scope: InstanceExportScope = 'instance'): Promise<void> {
+export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins: readonly ExportedModule[], scope: InstanceExportScope = 'instance'): Promise<void> {
   const handle = db(ctx)
   const site = await readSiteSettings(ctx)
 
-  // collections/: every collection's declaration and entries (plugins' too, point 4).
+  // collections/: every collection's declaration and entries (modules' too, point 4).
   for (const collection of [...listCollections()].sort((a, b) => a.slug.localeCompare(b.slug))) {
     await sink.write(`collections/${collection.slug}.schema.json`, prettyJson(collectionSchemaOf(collection.slug)))
     await sink.write(`collections/${collection.slug}.ndjson`, ndjson(entriesOf(ctx, collection.slug)))
@@ -99,17 +99,17 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
   for (const provider of [...listProviders()].sort((a, b) => a.name.localeCompare(b.name))) providers[provider.name] = (await readProviderSettings(handle, provider.name)).settings
   await sink.write('settings.json', prettyJson({ site, providers, emailTemplates: await exportedEmailTemplates(ctx) }))
 
-  // plugins/<name>/: the plugin's own files (trusted, with `export`), or SHADE's default; a content export only its settings.
+  // plugins/<name>/: the module's own files (trusted, with `export`), or SHADE's default; a content export only its settings.
   for (const { plugin, untrusted } of plugins) {
     const folder = `plugins/${plugin.name}`
     if (scope === 'content') {
-      await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(ctx, plugin)))
+      await sink.write(`${folder}/settings.json`, prettyJson(await moduleSettingsWithoutSecrets(ctx, plugin)))
       continue
     }
     if (plugin.export && !untrusted) {
       const written = new Set<string>()
-      await plugin.export(asPlugin(ctx, plugin.name), async (path, body) => {
-        const problem = pluginPathProblem(path)
+      await plugin.export(asModule(ctx, plugin.name), async (path, body) => {
+        const problem = modulePathProblem(path)
         if (problem) throw new Error(`${plugin.name}'s export: ${problem}`)
         if (written.has(path)) throw new Error(`${plugin.name}'s export wrote "${path}" twice`)
         written.add(path)
@@ -117,9 +117,9 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
       })
       continue
     }
-    await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(ctx, plugin)))
-    for (const table of pluginTables(plugin)) await sink.write(`${folder}/tables/${table.name}.ndjson`, ndjson(table.rows(handle)))
-    for (const [table, rows] of Object.entries(await pluginOwnedRows(ctx, plugin))) await sink.write(`${folder}/core/${table}.ndjson`, ndjson(rows))
+    await sink.write(`${folder}/settings.json`, prettyJson(await moduleSettingsWithoutSecrets(ctx, plugin)))
+    for (const table of moduleTables(plugin)) await sink.write(`${folder}/tables/${table.name}.ndjson`, ndjson(table.rows(handle)))
+    for (const [table, rows] of Object.entries(await moduleOwnedRows(ctx, plugin))) await sink.write(`${folder}/core/${table}.ndjson`, ndjson(rows))
   }
 }
 

@@ -7,7 +7,7 @@ import { maintenanceGate } from '../http/middleware/maintenance.ts'
 import { requestLog } from '../http/middleware/request-log.ts'
 import { recordTokenRequests } from '../http/middleware/token-requests.ts'
 import { onError } from '../http/errors.ts'
-import { finishPluginAnswer } from '../http/plugin-answers.ts'
+import { finishModuleAnswer } from '../http/module-answers.ts'
 import { apiRoutes } from '../routes/api.ts'
 import { mcpRoutes } from '../routes/mcp.ts'
 import { dataRoutes } from '../routes/data.ts'
@@ -21,10 +21,10 @@ import type { Runtime } from './runtime.ts'
  * Builds the HTTP app for this process's role (decision 0004): the app-wide middleware, then the route groups the
  * role serves. Each group brings its own middleware (routes/*.ts).
  *
- * admin role  — routes/api.ts (editors, session cookie; plus the plugins' editor routes), routes/content.ts (read
+ * admin role  — routes/api.ts (editors, session cookie; plus the modules' editor routes), routes/content.ts (read
  *               API, read token), routes/mcp.ts (mcp token), and routes/web.ts: the uploads, the admin's icons and
  *               the admin screens' files.
- * public role — routes/account.ts (visitors, CORS for the site origin; plus the plugins' public and user routes), and
+ * public role — routes/account.ts (visitors, CORS for the site origin; plus the modules' public and user routes), and
  *               routes/content.ts for read tokens only (server-rendered sites; the data API and MCP stay on admin).
  * worker role — `/health` and `/health/live` only (routes/web.ts `healthRoute`): it runs background work and serves nothing else.
  * all         — admin and public (and the background work): development, and the small profile
@@ -47,19 +47,19 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     // Media may be used by other origins (the site's /preview, other frontends).
     if (path.startsWith('/uploads/')) return secureMedia(c, next)
     await (path === '/health' || path === '/health/live' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
-    // A plugin's cross-origin public route (decision 0013), after the headers above were set.
+    // A module's cross-origin public route (decision 0013), after the headers above were set.
     if (c.var.crossOrigin) c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
     // A page SHADE serves on the API with its own policy (a signed link's page), which loads only what its policy names.
     if (c.var.pagePolicy) c.res.headers.set('content-security-policy', c.var.pagePolicy)
-    // A plugin route's answer, last of all: SHADE's Cache-Control from the route, nosniff, and the policy (the SVG
+    // A module route's answer, last of all: SHADE's Cache-Control from the route, nosniff, and the policy (the SVG
     // one for an SVG), replacing what the handler or the sandbox sent (decision 0013 point 18).
-    if (c.var.pluginAnswer) finishPluginAnswer(c.var.pluginAnswer, c.req, c.res)
+    if (c.var.moduleAnswer) finishModuleAnswer(c.var.moduleAnswer, c.req, c.res)
   })
   app.use(async (c, next) => {
     c.set('runtime', runtime)
     await next()
   })
-  // What a request keeps (a plugin's capability state, a member's groups) is dropped once it is answered.
+  // What a request keeps (a module's capability state, a member's groups) is dropped once it is answered.
   app.use(closeRequestSteps)
   // Each call of an API token, once answered, for its recent calls (decision 0010 point 14).
   app.use(recordTokenRequests())

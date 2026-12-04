@@ -1,13 +1,13 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { moduleOfContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { ShadeError } from '../../../../kernel/errors.ts'
-import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
-import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { CARDS, loadEntryProbe, probeCards, probeCollections, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { cardCheck } from '../../../testing/fixtures/plugins/entry-probe/server/cards.ts'
-import { contentCheck } from '../../../testing/fixtures/plugins/entry-probe/server/content.ts'
+import { defineModule, type ShadeModule } from '../../../../kernel/modules/define.ts'
+import { validateModule } from '../../../../kernel/modules/loader.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
+import { CARDS, loadEntryProbe, probeCards, probeCollections, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
+import { cardCheck } from '../../../testing/fixtures/modules/entry-probe/server/cards.ts'
+import { contentCheck } from '../../../testing/fixtures/modules/entry-probe/server/content.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { createEntry, getEntry, getPublicEntry, publishEntry, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
@@ -19,48 +19,48 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * json fields (decision 0008): the plugin that registers a field's check (`fieldChecks`) decides its value at every
+ * json fields (decision 0008): the module that registers a field's check (`fieldChecks`) decides its value at every
  * create, save, restore and publish, and core stores the value it gives back. Its issues refuse the save, and so does a
- * check no plugin registers or whose plugin is off (deny by default). The fixture's check is `entry-probe:card`.
+ * check no module registers or whose module is off (deny by default). The fixture's check is `entry-probe:card`.
  */
 
 describe('the fieldChecks part (static)', () => {
-  const plugin = (extra: Record<string, unknown>) => ({ ...definePlugin({ name: 'checker', version: '0.1.0', shade: '*', description: 'Test only' }), ...extra })
+  const plugin = (extra: Record<string, unknown>) => ({ ...defineModule({ name: 'checker', version: '0.1.0', shade: '*', description: 'Test only' }), ...extra })
 
   it('takes checks with a camelCase name, each { check, empty, changes? }', () => {
-    expect(() => validatePlugin(plugin({ fieldChecks: { card: cardCheck } }))).not.toThrow()
-    expect(() => validatePlugin(plugin({ fieldChecks: { 'Bad-name': cardCheck } }))).toThrow('field check "Bad-name" must have a camelCase name')
-    expect(() => validatePlugin(plugin({ fieldChecks: { card: { check: cardCheck.check } } }))).toThrow('field check "card" must be { check(value, context, stored), empty() }')
-    expect(() => validatePlugin(plugin({ fieldChecks: { card: { ...cardCheck, changes: 'lists' } } }))).toThrow('field check "card": changes must be a function (before, after, { locale })')
+    expect(() => validateModule(plugin({ fieldChecks: { card: cardCheck } }))).not.toThrow()
+    expect(() => validateModule(plugin({ fieldChecks: { 'Bad-name': cardCheck } }))).toThrow('field check "Bad-name" must have a camelCase name')
+    expect(() => validateModule(plugin({ fieldChecks: { card: { check: cardCheck.check } } }))).toThrow('field check "card" must be { check(value, context, stored), empty() }')
+    expect(() => validateModule(plugin({ fieldChecks: { card: { ...cardCheck, changes: 'lists' } } }))).toThrow('field check "card": changes must be a function (before, after, { locale })')
   })
 
   it('gives an item template and the visual editor a json field the plugin checks itself', () => {
     const fields = [{ kind: 'text', name: 'templateFor', label: 'For' }, { kind: 'slug', name: 'itemPath', label: 'Path' }] as const
     const pages = (extra: readonly FieldDescriptor[]): CollectionConfig => ({ slug: 'checker-pages', labels: { singular: 'Page', plural: 'Pages' }, fields: [...fields, ...extra], templates: { collection: 'templateFor', path: 'itemPath' }, admin: { editor: 'visual' } })
     const withPages = (extra: readonly FieldDescriptor[]) => plugin({ fieldChecks: { card: cardCheck }, collections: [pages(extra)], db: { tables: {}, collectionTables: { 'checker-pages': {} } } })
-    expect(() => validatePlugin(withPages([{ kind: 'json', name: 'content', label: 'Content', check: 'checker:card' }]))).not.toThrow()
+    expect(() => validateModule(withPages([{ kind: 'json', name: 'content', label: 'Content', check: 'checker:card' }]))).not.toThrow()
     for (const extra of [[], [{ kind: 'json', name: 'content', label: 'Content', check: 'elsewhere:card' }]] as FieldDescriptor[][]) {
-      expect(() => validatePlugin(withPages(extra))).toThrow('collection "checker-pages": templates need a json field checked by one of the plugin\'s own fieldChecks')
-      expect(() => validatePlugin(withPages(extra))).toThrow('the visual editor needs a json field checked by one of the plugin\'s own fieldChecks')
+      expect(() => validateModule(withPages(extra))).toThrow('collection "checker-pages": templates need a json field checked by one of the plugin\'s own fieldChecks')
+      expect(() => validateModule(withPages(extra))).toThrow('the visual editor needs a json field checked by one of the plugin\'s own fieldChecks')
     }
   })
 
   it('refuses a json field in settings: only collections run its check', () => {
     const json: FieldDescriptor = { kind: 'json', name: 'layout', label: 'Layout', check: 'checker:card' }
-    expect(() => validatePlugin(plugin({ fieldChecks: { card: cardCheck }, settings: { fields: [{ kind: 'group', name: 'look', label: 'Look', fields: [json] }] } })))
+    expect(() => validateModule(plugin({ fieldChecks: { card: cardCheck }, settings: { fields: [{ kind: 'group', name: 'look', label: 'Look', fields: [json] }] } })))
       .toThrow('settings may not hold a json field: only collections run its check')
-    expect(() => validatePlugin(plugin({ dataSources: [{ name: 'checker.items', label: 'Items', parameters: [json], resolve: async () => [] }] })))
+    expect(() => validateModule(plugin({ dataSources: [{ name: 'checker.items', label: 'Items', parameters: [json], resolve: async () => [] }] })))
       .toThrow('data source "checker.items": its parameters may not hold a json field')
   })
 })
 
 describe('json fields', () => {
   let test: TestDatabase
-  /** Every run of the check: where, as which plugin, and what `stored()` read. */
+  /** Every run of the check: where, as which module, and what `stored()` read. */
   const runs: { stage: FieldCheckContext['stage'], mode: FieldCheckContext['mode'], path: string, entryId: string | null, plugin: string | null, stored: unknown, title: unknown }[] = []
   const recording: FieldCheck = {
     check: async (value, context, stored) => {
-      runs.push({ stage: context.stage, mode: context.mode, path: context.path, entryId: context.entryId, plugin: pluginOfContext(context.ctx), stored: await stored(), title: context.data.title })
+      runs.push({ stage: context.stage, mode: context.mode, path: context.path, entryId: context.entryId, plugin: moduleOfContext(context.ctx), stored: await stored(), title: context.data.title })
       return cardCheck.check(value, context, stored)
     },
     empty: cardCheck.empty
@@ -87,7 +87,7 @@ describe('json fields', () => {
   })
 
   /** Loads the fixture with its cards collection replaced (in its manifest too), checked by `recording`, and `plugins`. */
-  const loadWithCards = (cards: CollectionConfig, plugins: readonly ShadePlugin[] = []) =>
+  const loadWithCards = (cards: CollectionConfig, plugins: readonly ShadeModule[] = []) =>
     loadEntryProbe(test, { collections: [cards], plugins, extend: { fieldChecks: { card: recording, content: contentCheck }, collections: probeCollections.map(collection => (collection.slug === CARDS ? cards : collection)) } })
 
   /** The issues of a refused write. */
@@ -107,7 +107,7 @@ describe('json fields', () => {
     expect(created.data.card).toEqual({ label: 'Hallo', size: 1 })
     expect(created.data.extras).toMatchObject([{ card: { label: '', size: 1 } }, { card: { label: 'Twee', size: 2 } }])
     expect((await getEntry(admin(), CARDS, created.id)).data.card).toEqual({ label: 'Hallo', size: 1 })
-    // Each value is checked where it stands, as the plugin's own code, for a new entry with nothing stored, with the
+    // Each value is checked where it stands, as the module's own code, for a new entry with nothing stored, with the
     // entry's other values.
     expect(runs.map(run => run.path)).toEqual(['data.card', 'data.extras.0.card', 'data.extras.1.card'])
     expect(runs[0]).toEqual({ stage: 'save', mode: 'draft', path: 'data.card', entryId: null, plugin: 'entry-probe', stored: undefined, title: 'Eerste' })
@@ -158,13 +158,13 @@ describe('json fields', () => {
   })
 
   it('refuses a field whose check is a plugin\'s that is switched off', async () => {
-    const checker = { ...definePlugin({ name: 'card-checker', version: '0.1.0', shade: '*', description: 'Test only' }), fieldChecks: { card: recording } }
+    const checker = { ...defineModule({ name: 'card-checker', version: '0.1.0', shade: '*', description: 'Test only' }), fieldChecks: { card: recording } }
     const other = { ...probeCards, fields: probeCards.fields.filter(field => field.kind !== 'repeater').map(field => (field.kind === 'json' ? { ...field, check: 'card-checker:card' } : field)) }
     await loadWithCards(other, [checker])
     expect((await createEntry(admin(), CARDS, { data: { title: 'Aan', card: { label: ' Aan ' } } })).data.card).toEqual({ label: 'Aan', size: 1 })
     expect(runs.at(-1)?.plugin).toBe('card-checker')
 
-    setPluginSwitch(['entry-probe', 'card-checker'], ['entry-probe'])
+    setInstalledModuleSwitch(['entry-probe', 'card-checker'], ['entry-probe'])
     runs.length = 0
     expect(await refused(createEntry(admin(), CARDS, { data: { title: 'Uit', card: { label: 'Uit' } } })))
       .toEqual([{ path: 'data.card', message: 'The card-checker plugin checks this field and is switched off: switch it on to save', key: 'entries.errors.fieldCheckOff', params: { plugin: 'card-checker' } }])

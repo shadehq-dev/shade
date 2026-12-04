@@ -4,7 +4,7 @@ import { teamMembers } from '../../team/server/index.ts'
 /**
  * The entries in the trash (decision 0008 point 14): deleting an entry moves it here, and its rows, versions and
  * translations stay in its collection's tables until it is restored or deleted forever. A collection's tables are its
- * own (a plugin's in the plugin), so this is one table for all of them, without a foreign key to the entry, keyed as
+ * own (a module's in the module), so this is one table for all of them, without a foreign key to the entry, keyed as
  * reviews and releases key their items. Every read of the collections but the trash's own leaves these entries out.
  */
 export const entryTrash = pgTable('entry_trash', {

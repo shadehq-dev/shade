@@ -16,10 +16,10 @@ import { loadTranslations } from './translations.ts'
 import { db } from './data.ts'
 
 /*
- * What a plugin that loads entries from a file, or writes them to one, needs of the entry engine beyond saving and
- * listing them (decision 0008 point 15; the import plugin, batch E5): how a cell's text becomes a field's value and back, finding entries by their slug in a language,
+ * What a module that loads entries from a file, or writes them to one, needs of the entry engine beyond saving and
+ * listing them (decision 0008 point 15; the import module, batch E5): how a cell's text becomes a field's value and back, finding entries by their slug in a language,
  * one language's stored text of an entry, an entry's title, and the room the entries limit leaves. Experimental until a
- * second plugin uses them (decision 0012 point 6).
+ * second module uses them (decision 0012 point 6).
  */
 
 /**

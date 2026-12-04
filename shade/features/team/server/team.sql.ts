@@ -24,7 +24,7 @@ export const teamLogins = pgTable('team_logins', {
   name: text('name').notNull(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
-  /** True once the member confirmed their authenticator app (Better Auth's two-factor plugin). */
+  /** True once the member confirmed their authenticator app (Better Auth's two-factor module). */
   twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt()

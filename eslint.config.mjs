@@ -1,13 +1,13 @@
 // @ts-check
 // Lints everything outside apps/admin (which has its own Nuxt-aware config). Same style as the admin, plus the
 // folder rules of decision 0003 (browser parts never reach server code), decision 0011 (core never
-// names a plugin: scripts/plugin-names.mjs) and decision 0007 (only the API's Redis driver imports a Redis client).
+// names a module: scripts/installed-module-names.mjs) and decision 0007 (only the API's Redis driver imports a Redis client).
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
 import { importExtensionsPlugin } from './scripts/import-extensions.mjs'
-import { pluginNamesPlugin } from './scripts/plugin-names.mjs'
+import { installedModuleNamesPlugin } from './scripts/installed-module-names.mjs'
 
 /**
  * The ignore globs of the closest `.gitmodules` above this repository. The gitignore part of Nuxt's config
@@ -31,13 +31,13 @@ const SERVER_PARTS = ['**/server', '**/server/**', '**/kernel/db', '**/kernel/db
 
 /** Code inside shade/ never imports the package's own entry points. */
 const INSIDE = { group: ['@shadestack/core/*'], message: 'Inside shade/, import the defining file by relative path.' }
-/** Core's code never imports its fixture plugins; only tests use them. */
+/** Core's code never imports its fixture modules; only tests use them. */
 const TESTS = '**/*.test.ts'
 /** Tests and their helpers live in each package's `test/` folder (engineering-principles.md). */
-const TEST_FOLDERS = ['shade/test/**', 'shade/plugin-sdk/test/**']
-const NO_PLUGINS = { regex: 'testing/fixtures/plugins/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0011).' }
+const TEST_FOLDERS = ['shade/test/**', 'shade/module-sdk/test/**']
+const NO_PLUGINS = { regex: 'testing/fixtures/modules/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0011).' }
 /*
- * The website editor's engine is the website plugin's (decision 0012 point 31): core, its tests and the plugin SDK
+ * The website editor's engine is the website module's (decision 0012 point 31): core, its tests and the module SDK
  * never import it. Its packages are shade-frontend's (decision 0016 point 12).
  */
 const NO_ENGINE = {
@@ -45,13 +45,13 @@ const NO_ENGINE = {
   message: 'Core and the plugin SDK never import the website editor’s engine packages; they are the website plugin’s (decision 0012 point 31).'
 }
 /*
- * Plugins reach SHADE only through its plugin SDK package, `@shadestack/plugin-sdk/*` (decisions 0011, 0012), as they do
- * from their own repositories: no relative import leaves the plugin's folder, and no other SHADE package is used.
+ * Modules reach SHADE only through its module SDK package, `@shadestack/module-sdk/*` (decisions 0011, 0012), as they do
+ * from their own repositories: no relative import leaves the module's folder, and no other SHADE package is used.
  * DEEP is for files in a part folder (server/, shared/, admin/, site/), ROOT for the manifest and its test.
  */
 const sdkOnly = levels => ({
   regex: `^(([.][.]/){${levels}}|@shadestack/core($|/))`,
-  message: 'Plugins use SHADE only through @shadestack/plugin-sdk, never a path out of their own folder (decision 0011).'
+  message: 'Modules use SHADE only through @shadestack/module-sdk, never a path out of their own folder (decision 0011).'
 })
 const SDK_DEEP = sdkOnly(2)
 const SDK_ROOT = sdkOnly(1)
@@ -67,7 +67,7 @@ const BROWSER_RULE = {
 
 /*
  * Redis is reached only through the ports on the service context (decision 0007 point 3): its client, `ioredis`, is
- * imported only by the API's driver (`apps/api/src/redis/`), never by core, plugins, sites, scripts or tests.
+ * imported only by the API's driver (`apps/api/src/redis/`), never by core, modules, sites, scripts or tests.
  */
 const NO_REDIS = {
   group: ['ioredis', 'ioredis/*'],
@@ -87,7 +87,7 @@ const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patter
 const TYPED_FILES = ['shade/**/*.ts', 'apps/api/**/*.ts', 'packages/*/src/**/*.ts', 'packages/*/test/**/*.ts', 'e2e/*.ts', 'e2e/tests/**/*.ts']
 const UNTYPED_FILES = [
   'shade/features/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/business/*/admin/**', 'shade/test/fields/*/admin/**',
-  'shade/test/testing/fixtures/plugins/*/site/**', 'shade/plugin-sdk/site.ts'
+  'shade/test/testing/fixtures/modules/*/site/**', 'shade/module-sdk/site.ts'
 ]
 const typeAware = [{
   files: TYPED_FILES,
@@ -123,11 +123,11 @@ export default createConfigForNuxt({
       'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**']
   },
   {
-    plugins: { shade: { rules: { ...pluginNamesPlugin.rules, ...importExtensionsPlugin.rules } } },
+    plugins: { shade: { rules: { ...installedModuleNamesPlugin.rules, ...importExtensionsPlugin.rules } } },
     rules: {
       'vue/no-multiple-template-root': 'off',
       'vue/max-attributes-per-line': ['error', { singleline: 3 }],
-      'shade/no-plugin-names': 'error'
+      'shade/no-installed-module-names': 'error'
     }
   },
   {
@@ -138,9 +138,9 @@ export default createConfigForNuxt({
   // Everywhere first; the groups below each repeat it with their own patterns.
   { rules: restrict() },
   {
-    // The rule itself names them; a plugin repository's own files are its to name; so are the performance measurement's, which installs the official plugins to measure an instance with them.
-    files: ['scripts/plugin-names.mjs', 'scripts/load/seed.ts', 'scripts/load/perf-run.ts', 'scripts/load/perf-load.ts', 'scripts/load/perf.mjs', 'scripts/load/pg-valkey.mjs', 'scripts/load/pg-valkey-load.ts'],
-    rules: { 'shade/no-plugin-names': 'off' }
+    // The rule itself names them; a module repository's own files are its to name; so are the performance measurement's, which installs the official modules to measure an instance with them.
+    files: ['scripts/installed-module-names.mjs', 'scripts/load/seed.ts', 'scripts/load/perf-run.ts', 'scripts/load/perf-load.ts', 'scripts/load/perf.mjs', 'scripts/load/pg-valkey.mjs', 'scripts/load/pg-valkey-load.ts'],
+    rules: { 'shade/no-installed-module-names': 'off' }
   },
   {
     // Page files are named after their route, as in the app's own pages/ folder.
@@ -157,29 +157,29 @@ export default createConfigForNuxt({
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS)
   },
   {
-    files: ['shade/features/*/shared/**', 'shade/business/*/shared/**', 'shade/fields/*/shared.ts', 'shade/fields/shared.ts', 'shade/fields/types.ts', 'shade/fields/base.ts', 'shade/plugin-sdk/shared.ts'],
+    files: ['shade/features/*/shared/**', 'shade/business/*/shared/**', 'shade/fields/*/shared.ts', 'shade/fields/shared.ts', 'shade/fields/types.ts', 'shade/fields/base.ts', 'shade/module-sdk/shared.ts'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, SHARED_RULE)
   },
   {
-    files: ['shade/features/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/plugin-sdk/site.ts'],
+    files: ['shade/features/*/admin/**', 'shade/business/*/admin/**', 'shade/fields/*/admin/**', 'shade/module-sdk/site.ts'],
     ignores: [TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS, BROWSER_RULE)
   },
   {
-    files: ['shade/plugin-sdk/**'],
-    ignores: ['shade/plugin-sdk/shared.ts', 'shade/plugin-sdk/site.ts', TESTS],
+    files: ['shade/module-sdk/**'],
+    ignores: ['shade/module-sdk/shared.ts', 'shade/module-sdk/site.ts', TESTS],
     rules: restrict(INSIDE, NO_ENGINE, NO_PLUGINS)
   },
-  // Tests may load the fixture plugins (that is what they are for); everything else about their part still holds.
+  // Tests may load the fixture modules (that is what they are for); everything else about their part still holds.
   { files: TEST_FOLDERS, rules: restrict(INSIDE, NO_ENGINE) },
   { files: ['shade/test/features/*/shared/**/*.test.ts', 'shade/test/business/*/shared/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, SHARED_RULE) },
   { files: ['shade/test/features/*/admin/**/*.test.ts', 'shade/test/business/*/admin/**/*.test.ts', 'shade/test/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, NO_ENGINE, BROWSER_RULE) },
-  // Core's fixture plugins are written like any plugin: only the SDK, and the browser parts' own rules on top.
-  { files: ['shade/test/testing/fixtures/plugins/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
-  { files: ['shade/test/testing/fixtures/plugins/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
-  { files: ['shade/test/testing/fixtures/plugins/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
-  { files: ['shade/test/testing/fixtures/plugins/*/admin/**', 'shade/test/testing/fixtures/plugins/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
+  // Core's fixture modules are written like any module: only the SDK, and the browser parts' own rules on top.
+  { files: ['shade/test/testing/fixtures/modules/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
+  { files: ['shade/test/testing/fixtures/modules/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
+  { files: ['shade/test/testing/fixtures/modules/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
+  { files: ['shade/test/testing/fixtures/modules/*/admin/**', 'shade/test/testing/fixtures/modules/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
   // The API's sources never import the test-only entry points: `@shadestack/core/testing` carries what only tests use
   // (tables for fixtures, test clocks, switches set by hand), `/db/testing` the test databases (step 4, batch C3).
   {

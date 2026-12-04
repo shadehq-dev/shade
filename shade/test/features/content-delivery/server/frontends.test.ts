@@ -2,8 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { pluginOfContext } from '../../../../kernel/context.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { moduleOfContext } from '../../../../kernel/context.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
 import { eq } from 'drizzle-orm'
 import { createRebuildTrigger } from '../../../../features/content-delivery/server/rebuild-trigger.ts'
 import { clearRebuildTargets, registerRebuildTarget, requestRebuild, type RebuildBurst } from '../../../../features/content-delivery/server/rebuild.ts'
@@ -154,7 +154,7 @@ describe('frontends', () => {
     const gone = await createTestDatabase()
     await gone.drop()
     const called: string[] = []
-    setPluginSwitch(['site-builder'], ['site-builder'])
+    setInstalledModuleSwitch(['site-builder'], ['site-builder'])
     registerRebuildTarget('site-builder', async () => void called.push('site-builder'))
     const errors: unknown[] = []
     try {
@@ -165,7 +165,7 @@ describe('frontends', () => {
       expect(errors.length).toBeGreaterThan(0)
     } finally {
       clearRebuildTargets()
-      setPluginSwitch([], [])
+      setInstalledModuleSwitch([], [])
     }
   })
 
@@ -179,13 +179,13 @@ describe('frontends', () => {
       return new Response('', { status: 200 })
     }
     const heard: { plugin: string | null, burst: RebuildBurst }[] = []
-    setPluginSwitch(['site-builder', 'off-builder', 'failing'], ['site-builder', 'failing'])
+    setInstalledModuleSwitch(['site-builder', 'off-builder', 'failing'], ['site-builder', 'failing'])
     registerRebuildTarget('failing', async () => {
       throw new Error('The site runner is down')
     })
     registerRebuildTarget('site-builder', async (ctx, burst) => {
       called.push('site-builder')
-      heard.push({ plugin: pluginOfContext(ctx), burst })
+      heard.push({ plugin: moduleOfContext(ctx), burst })
     })
     registerRebuildTarget('off-builder', async () => void called.push('off-builder'))
     const errors: unknown[] = []
@@ -195,20 +195,20 @@ describe('frontends', () => {
       trigger.request('Published a post', null)
       trigger.request('Published a page', null)
       await trigger.flush()
-      // The frontends first, then the plugins that are on; one failing target never stops the others.
+      // The frontends first, then the modules that are on; one failing target never stops the others.
       expect(called).toEqual(['https://deploy.example.test/app', 'site-builder'])
       expect(heard).toEqual([{ plugin: 'site-builder', burst: { reasons: ['Published a page', 'Published a post'], requestedById: '11111111-1111-4111-8111-111111111111' } }])
       expect(errors).toMatchObject([{ message: 'The site runner is down' }])
       expect(await test.owner.select().from(tables.buildHookDeliveries)).toMatchObject([{ status: 'sent', reasons: ['Published a page', 'Published a post'], requestedById: '11111111-1111-4111-8111-111111111111' }])
     } finally {
       clearRebuildTargets()
-      setPluginSwitch([], [])
+      setInstalledModuleSwitch([], [])
     }
   })
 
   it('never takes a rebuild asked for from inside a rebuild target, so a target can\'t make rebuilds loop', async () => {
     let runs = 0
-    setPluginSwitch(['site-builder'], ['site-builder'])
+    setInstalledModuleSwitch(['site-builder'], ['site-builder'])
     // A target that asks for another rebuild, through the SDK and through the context's rebuild port.
     registerRebuildTarget('site-builder', async (ctx) => {
       runs++
@@ -225,7 +225,7 @@ describe('frontends', () => {
       expect(runs).toBe(1)
     } finally {
       clearRebuildTargets()
-      setPluginSwitch([], [])
+      setInstalledModuleSwitch([], [])
     }
   })
 })

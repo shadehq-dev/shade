@@ -1,7 +1,7 @@
 {
   "errors": {
     "title": "Fouten",
-    "intro": "Wat er misging in de API, in plugins, in achtergrondtaken en op de site, gegroepeerd per fout. De inhoud van verzoeken, headers, cookies en adressen worden nooit bewaard.",
+    "intro": "Wat er misging in de API, in modules, in achtergrondtaken en op de site, gegroepeerd per fout. De inhoud van verzoeken, headers, cookies en adressen worden nooit bewaard.",
     "search": "Fouten zoeken",
     "status": "Status",
     "statuses": {
@@ -13,11 +13,11 @@
     "allSources": "Alle bronnen",
     "sources": {
       "api": "API",
-      "hook": "Plugin-hook",
+      "hook": "Module-hook",
       "job": "Achtergrondtaak",
-      "sandbox": "Niet-vertrouwde plugin",
+      "sandbox": "Niet-vertrouwde module",
       "site": "Site",
-      "plugin": "Plugin {name}"
+      "plugin": "Module {name}"
     },
     "columns": {
       "lastSeen": "Laatst gezien",
@@ -44,7 +44,7 @@
       "lastSeen": "Laatst gezien",
       "count": "Keer",
       "source": "Bron",
-      "plugin": "Plugin",
+      "plugin": "Module",
       "scope": "Waar",
       "reported": "Gemeld door",
       "request": "Verzoek",
@@ -58,7 +58,7 @@
     },
     "alerts": {
       "title": "Beveiligingsmeldingen",
-      "intro": "Gemaakt door regels over aanmeldingen, limieten op verzoeken, API-tokens, plugins, rollen, geweigerde acties, nieuwe fouten en plugins die aandacht vragen. Elke actieve beheerder krijgt hooguit één e-mail per regel per uur; herhalingen binnen dat uur worden hier geteld.",
+      "intro": "Gemaakt door regels over aanmeldingen, limieten op verzoeken, API-tokens, modules, rollen, geweigerde acties, nieuwe fouten en modules die aandacht vragen. Elke actieve beheerder krijgt hooguit één e-mail per regel per uur; herhalingen binnen dat uur worden hier geteld.",
       "empty": "Geen meldingen",
       "times": "één keer | {count} keer",
       "emailed": "Gemaild",
@@ -73,7 +73,7 @@
     },
     "errors": {
       "notFound": "Fout niet gevonden",
-      "noSuchPart": "Een geïnstalleerde plugin heeft zo'n onderdeel niet",
+      "noSuchPart": "Een geïnstalleerde module heeft zo'n onderdeel niet",
       "noSuchRule": "Deze meldingsregel bestaat niet"
     },
     "deliveries": {

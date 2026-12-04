@@ -2,22 +2,22 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
-import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { loadPlugins } from '../../../../exports/plugins-all.ts'
+import type { ShadeModule } from '../../../../kernel/modules/define.ts'
+import { setInstalledModuleSwitch } from '../../../../kernel/modules/switch.ts'
+import { loadModules } from '../../../../exports/installed-all.ts'
 import type { JsonField } from '../../../../fields/index.ts'
 import { hasSearchText, jsonTextIn } from '../../../../features/search/server/search-text.ts'
 
 /*
- * The text of a json field for the search index (decision 0008 point 12.3), read through its plugin's `searchText`:
- * only from a plugin that is on, and a failure leaves the field out instead of failing the index.
+ * The text of a json field for the search index (decision 0008 point 12.3), read through its module's `searchText`:
+ * only from a module that is on, and a failure leaves the field out instead of failing the index.
  */
 
-const pluginsDir = fileURLToPath(new URL('../../../testing/fixtures/plugins', import.meta.url))
+const modulesDir = fileURLToPath(new URL('../../../testing/fixtures/modules', import.meta.url))
 const unusedDb = {} as never
 const ctx = { db: unusedDb, actor: null, via: 'cli' } as unknown as ServiceContext
 const check = { check: (value: unknown) => ({ value, issues: [] }), empty: () => ({}) }
-const plugin: ShadePlugin = {
+const plugin: ShadeModule = {
   name: 'text-probe',
   version: '1.0.0',
   description: 'Test plugin',
@@ -32,13 +32,13 @@ const value = { rows: [{ nl: 'Een', en: 'One' }, { nl: 'Twee', en: 'Two' }] }
 
 describe('a json field\'s search text', () => {
   beforeAll(async () => {
-    await loadPlugins([plugin], { db: unusedDb, migrate: false, pluginsDir })
+    await loadModules([plugin], { db: unusedDb, migrate: false, modulesDir })
   })
   afterAll(async () => {
-    await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+    await loadModules([], { db: unusedDb, migrate: false, modulesDir })
   })
   afterEach(() => {
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     vi.restoreAllMocks()
   })
 
@@ -56,7 +56,7 @@ describe('a json field\'s search text', () => {
   })
 
   it('is none while the plugin is off', async () => {
-    setPluginSwitch(['text-probe'], [])
+    setInstalledModuleSwitch(['text-probe'], [])
     expect(hasSearchText('text-probe:layout')).toBe(false)
     expect(await jsonTextIn(ctx, 'nl')(field('layout'), value)).toBeNull()
   })

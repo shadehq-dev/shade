@@ -1,8 +1,8 @@
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { asPlugin } from '@shadestack/core/services'
+import { asModule } from '@shadestack/core/services'
 import { issueLink, registerLinkPurpose, unregisterLinkPurposes } from '../../../../../shade/business/codes/server/links.ts'
-import { setPluginSwitch } from '../../../../../shade/kernel/plugins/switch.ts'
+import { setInstalledModuleSwitch } from '../../../../../shade/kernel/modules/switch.ts'
 import { createVault } from '../../../../../shade/kernel/vault.ts'
 import type { createApp } from '../../../src/bootstrap/app.ts'
 import { testApp } from '../../testing/app.ts'
@@ -27,7 +27,7 @@ describe('signed links on the account API', () => {
     redis = testRedis()
     api = testApp(test.db, { plugins: 'none', redis: redis.connect('links') })
     used = 0
-    setPluginSwitch(['bookings'], ['bookings'])
+    setInstalledModuleSwitch(['bookings'], ['bookings'])
     registerLinkPurpose('bookings', 'booking-cancel', {
       view: async (_ctx, link) => link.left
         ? { status: 'open', language: 'en', title: 'Cancel booking', text: ['Cancel it?'], action: { button: 'Cancel' } }
@@ -38,12 +38,12 @@ describe('signed links on the account API', () => {
       }
     })
     // The runtime's vault, from the test environment's APP_SECRET (testing/runtime.ts).
-    const ctx = asPlugin({ ...systemContext(test.db), vault: createVault('x'.repeat(32), 'shade:plugin-settings') }, 'bookings')
+    const ctx = asModule({ ...systemContext(test.db), vault: createVault('x'.repeat(32), 'shade:plugin-settings') }, 'bookings')
     token = (await issueLink(ctx, { purpose: 'booking-cancel', subject: 'b1', expiresInMs: 60 * 60_000 })).token
   })
   afterEach(async () => {
     unregisterLinkPurposes('bookings')
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     await redis.close()
     await test.drop()
   })

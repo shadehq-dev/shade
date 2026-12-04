@@ -69,7 +69,7 @@ export async function updateAccountSettings(ctx: ServiceContext, input: AccountS
     const before = await storedSettings(tx)
     const settings: AccountSettings = { ...before, ...Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)) }
     if (settings.enabled && (await missingDependencies(tx, PROVIDER)).includes('email')) throw conflict({ key: 'accounts.errors.setUpEmail' }, 'Set up email first: accounts confirm their address by email')
-    // A plugin that is on and requires the accounts capability needs accounts (provider settings, decision 0011 point 11).
+    // A module that is on and requires the accounts capability needs accounts (provider settings, decision 0011 point 11).
     if (!settings.enabled && (await neededBy(tx, PROVIDER)).plugins) throw conflict({ key: 'accounts.errors.stillNeeded' }, 'Accounts are still needed by a plugin with account roles or routes: switch it off first')
     await writeProviderSettings(tx, ctx, PROVIDER, settings, {})
     const summary = settings.enabled !== before.enabled
@@ -176,7 +176,7 @@ export async function deleteAccount(ctx: ServiceContext, id: string): Promise<vo
     const tx = db(inTx)
     const [found] = key ? await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, key)).for('update') : []
     if (!found) throw notFound({ key: 'accounts.errors.accountNotFound' }, 'Account not found')
-    // What is kept by the account's id goes first, while it can still be found: plugins' kv for the account (decision
+    // What is kept by the account's id goes first, while it can still be found: modules' kv for the account (decision
     // 0017), and its organisations' memberships, whose next in rank becomes owner (decision 0009 point 23.5).
     await eraseAccountData(inTx, [found.id])
     const [deleted] = await tx.delete(accounts).where(eq(accounts.id, found.id)).returning({ id: accounts.id })

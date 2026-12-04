@@ -2,18 +2,18 @@ import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
 import { pgTable, text } from 'drizzle-orm/pg-core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { loadDevPlugins, loadPlugins, validatePlugin, type ShadePlugin } from '../../../../exports/plugins-all.ts'
+import { loadDevModules, loadModules, validateModule, type ShadeModule } from '../../../../exports/installed-all.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { toAccountId, type AccountId } from '../../../../kernel/identity/ids.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { accountRolesFor, accountsHoldingRole, changeOrganisationRole, giveAccountRole, listAccountRoleGrants, organisationRoles } from '../../../../features/accounts/server/roles.ts'
 import { deleteOrganisation, organisationKept, removeMember } from '../../../../features/accounts/server/organisations.ts'
 import { findPersonalData } from '../../../../features/privacy/server/privacy.ts'
-import { id, organisationReference } from '../../../../plugin-sdk/server.ts'
-import { addDocument, listDocuments } from '../../../testing/fixtures/plugins/organisation-probe/server/documents.ts'
-import { organisationProbeDocuments } from '../../../testing/fixtures/plugins/organisation-probe/server/documents.sql.ts'
+import { id, organisationReference } from '../../../../module-sdk/server.ts'
+import { addDocument, listDocuments } from '../../../testing/fixtures/modules/organisation-probe/server/documents.ts'
+import { organisationProbeDocuments } from '../../../testing/fixtures/modules/organisation-probe/server/documents.sql.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
 import { testContext } from '../../../testing/context.ts'
 
@@ -23,15 +23,15 @@ import { testContext } from '../../../testing/context.ts'
  * by owners). Leaving ends the roles; deleting the organisation takes its documents with it.
  */
 
-const fixtures = fileURLToPath(new URL('../../../testing/fixtures/plugins', import.meta.url))
+const fixtures = fileURLToPath(new URL('../../../testing/fixtures/modules', import.meta.url))
 
 describe('roles per organisation (decision 0009)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    const [probe] = await loadDevPlugins([`${fixtures}/organisation-probe`])
-    await loadPlugins([probe!.plugin], { db: test.db, owner: test.owner, migrate: true, pluginsDir: fixtures })
+    const [probe] = await loadDevModules([`${fixtures}/organisation-probe`])
+    await loadModules([probe!.plugin], { db: test.db, owner: test.owner, migrate: true, modulesDir: fixtures })
   })
   afterAll(async () => {
     await test.drop()
@@ -43,8 +43,8 @@ describe('roles per organisation (decision 0009)', () => {
   const ctx = (): ServiceContext => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
   /** What an account route hands the services: no actor, the signed-in account named apart. */
   const site = (): ServiceContext => base(null, 'api')
-  /** The same, as the probe plugin's own code runs it: its statements under its row-level owner. */
-  const probeSite = (): ServiceContext => asPlugin(site(), 'organisation-probe')
+  /** The same, as the probe module's own code runs it: its statements under its row-level owner. */
+  const probeSite = (): ServiceContext => asModule(site(), 'organisation-probe')
   const base = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => testContext(test.db, {
     actor,
     via
@@ -85,7 +85,7 @@ describe('roles per organisation (decision 0009)', () => {
     const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.roles'))
     expect(entry).toMatchObject({ targetType: 'account' })
 
-    // Whom the plugin tells: who holds its role in that organisation, confirmed, while a member.
+    // Whom the module tells: who holds its role in that organisation, confirmed, while a member.
     expect((await accountsHoldingRole({ db: test.db }, 'organisation-probe', 'client', acme)).map(one => one.email)).toEqual(['p@example.org'])
     expect((await accountsHoldingRole({ db: test.db }, 'organisation-probe', 'editor', acme)).map(one => one.email)).toEqual(['m@example.org'])
     await expect(accountsHoldingRole({ db: test.db }, 'organisation-probe', 'nobody', acme)).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -136,9 +136,9 @@ describe('roles per organisation (decision 0009)', () => {
   it('refuses a plugin whose organisation\'s rows no personal data source lists', () => {
     const files = pgTable('files_kept', { id: id(), organisationId: organisationReference('organisation_id').notNull(), name: text('name').notNull() })
     const files2 = pgTable('files_orders', { id: id(), organisationId: organisationReference('organisation_id', { keep: true }), name: text('name').notNull() })
-    const plugin: ShadePlugin = { name: 'files', version: '1.0.0', description: 'Test only', capabilities: { personalData: {} }, db: { tables: { files, files2 }, migrationsFolder: 'migrations' } }
+    const plugin: ShadeModule = { name: 'files', version: '1.0.0', description: 'Test only', capabilities: { personalData: {} }, db: { tables: { files, files2 }, migrationsFolder: 'migrations' } }
     // The kept orders' column becomes null when the organisation goes: they need no source of their own for it.
-    expect(() => validatePlugin(plugin)).toThrow('table "files_kept" refers to organisations: list it in the tables of a personal data source')
-    expect(() => validatePlugin(plugin)).not.toThrow('files_orders')
+    expect(() => validateModule(plugin)).toThrow('table "files_kept" refers to organisations: list it in the tables of a personal data source')
+    expect(() => validateModule(plugin)).not.toThrow('files_orders')
   })
 })

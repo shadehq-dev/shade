@@ -11,8 +11,8 @@ import { baseContext } from '../http/context.ts'
 /**
  * Start-up, before the first request is served: the database checks (it answers, and DATABASE_URL's role is one that
  * row-level security applies to), the Redis check, core migrations (admin role, MIGRATE_ON_START, after the backup, as
- * the owner), then the plugins (their own migrations after the backup, or the wait for them;
- * permissions, routes), then the content model, which may hold plugins' collections; the container that migrated
+ * the owner), then the modules (their own migrations after the backup, or the wait for them;
+ * permissions, routes), then the content model, which may hold modules' collections; the container that migrated
  * writes a row of the upgrade history; every table it uses must have row-level security on; last the process follows other containers' changes through messages. Each
  * step is logged, so a start that hangs shows where. The schedules start after this, on the worker container role
  * (bootstrap/worker.ts, from server.ts).
@@ -27,12 +27,12 @@ export async function start(runtime: Runtime): Promise<void> {
   await checkRedis(runtime.redis, config.REDIS_URL)
   // The circuit breakers for outside services are shared through Redis by every container role (decision 0018 point 13).
   useBreakers(runtime.redis.ports.breakers)
-  // The plugins' limits on calls out count on the same Redis (decision 0011 point 13).
+  // The modules' limits on calls out count on the same Redis (decision 0011 point 13).
   useOutboundCounters(runtime.redis.ports.counters)
   if (config.MIGRATE_ON_START && config.serveAdmin) {
     // The upgrade's order, written once in the kernel (decision 0004 point 6): the backup (where backups are set up; if
-    // it fails, nothing migrates), core's migrations, the plugins' (the loader asks the same backup port), then the
-    // history row. Loading the plugins registers the content model too (the collections, with the plugins').
+    // it fails, nothing migrates), core's migrations, the modules' (the loader asks the same backup port), then the
+    // history row. Loading the modules registers the content model too (the collections, with the modules').
     await upgradeInOrder({
       pendingCore: () => pendingMigrations(runtime.db, { core: config.MIGRATIONS_DIR }),
       backup: runtime.upgradeBackup,
@@ -41,7 +41,7 @@ export async function start(runtime: Runtime): Promise<void> {
         await runMigrations(runtime.ownerDb, config.MIGRATIONS_DIR)
       },
       switchStaged: () => switchInStaged(runtime),
-      loadPlugins: async () => {
+      loadModules: async () => {
         log.info('loading plugins')
         const loaded = await runtime.plugins()
         return { loaded, migrated: loaded.migrated }
@@ -50,10 +50,10 @@ export async function start(runtime: Runtime): Promise<void> {
     })
     await runtime.closeOwnerDb()
   } else {
-    // This container never migrates: it waits for the admin to (decision 0004 point 13.2), and for the plugins'
-    // migrations once it knows its plugins (`runtime.plugins`).
+    // This container never migrates: it waits for the admin to (decision 0004 point 13.2), and for the modules'
+    // migrations once it knows its modules (`runtime.plugins`).
     await waitForMigrations(runtime, { core: config.MIGRATIONS_DIR }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
-    // The plugin packages staged for this SHADE are switched in by the admin container too (batch UP2): this one loads
+    // The module packages staged for this SHADE are switched in by the admin container too (batch UP2): this one loads
     // their new versions, never the ones they replace.
     await waitForStagedPackages(runtime, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
     log.info('loading plugins')
@@ -61,7 +61,7 @@ export async function start(runtime: Runtime): Promise<void> {
   }
   // Every table this process uses has row-level security on, or the start stops (decision 0019 point 8.2).
   await assertRowSecurity(runtime.db, guardedTableNames())
-  // What other containers change (the plugin switch, roles, the sandbox, the Site URL) is announced through Redis
+  // What other containers change (the module switch, roles, the sandbox, the Site URL) is announced through Redis
   // (decision 0007 point 3), with a re-read every 60 seconds in case a message is lost.
   log.info('following changes from other containers')
   await runtime.follow()
@@ -131,15 +131,15 @@ function printOwnerLinkBlock(url: string, code: string, expires: number, repeatM
 }
 
 /**
- * Switches in the plugin packages staged for this SHADE (batch UP2), saying in the log what switched in and what was
- * dropped, and why; a dropped package goes to the error log too, under its plugin.
+ * Switches in the module packages staged for this SHADE (batch UP2), saying in the log what switched in and what was
+ * dropped, and why; a dropped package goes to the error log too, under its module.
  */
 async function switchInStaged(runtime: Runtime): Promise<void> {
   const { switched, dropped } = await switchInStagedPackages(systemContext(baseContext(runtime, 'cli'), 'staged packages'))
   for (const { name, from, to } of switched) log.info(`staged package switched in: ${name} ${from} to ${to}`)
   for (const { name, version, problem } of dropped) {
     log.warn(`not switching in the staged ${name} package ${version}: ${problem}`)
-    await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: Object.assign(new Error(`The staged ${name} package ${version} was dropped: ${problem}`), { name: 'PluginLoadError' }) })
+    await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: Object.assign(new Error(`The staged ${name} package ${version} was dropped: ${problem}`), { name: 'ModuleLoadError' }) })
   }
 }
 

@@ -13,7 +13,7 @@ export default defineNuxtConfig({
   ssr: false,
 
   // The admin patterns (plan admin-patterns, decision 0012 point 16) keep their own names (`PageHeader`, not
-  // `PatternsPageHeader`): plugins' screens use them by those names.
+  // `PatternsPageHeader`): modules' screens use them by those names.
   components: [{ path: '~/components/patterns', pathPrefix: false }, '~/components'],
 
   devtools: {
@@ -34,12 +34,12 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      /** Filled at build time by modules/shade-plugins.ts. */
-      pluginSidebar: [],
-      pluginParts: [],
-      pluginPermissions: [],
-      pluginCollections: [],
-      pluginTexts: { labels: {}, errors: {} }
+      /** Filled at build time by modules/shade-installed-modules.ts. */
+      moduleSidebar: [],
+      moduleParts: [],
+      modulePermissions: [],
+      moduleCollections: [],
+      moduleTexts: { labels: {}, errors: {} }
     }
   },
 
@@ -75,7 +75,7 @@ export default defineNuxtConfig({
   },
 
   // Admin text in Dutch and English (decision 0017). The app's own texts are in i18n/locales; every feature and
-  // module adds its own locales folder (modules/shade-modules.ts, modules/shade-plugins.ts). Each editor's choice
+  // module adds its own locales folder (modules/shade-modules.ts, modules/shade-installed-modules.ts). Each editor's choice
   // is kept in a cookie; the first visit follows the browser.
   i18n: {
     strategy: 'no_prefix',

@@ -18,7 +18,7 @@ export interface ExportedAccount {
   name: string
   email: string
   emailVerified: boolean
-  /** Their account roles (decision 0009): `<plugin>:<role>`, with the scope's table and row for a scoped one. */
+  /** Their account roles (decision 0009): `<module>:<role>`, with the scope's table and row for a scoped one. */
   roles: { role: string, scopeTable: string | null, scope: string | null }[]
   createdAt: string
   /** The last activity of a session that is still kept (sessions go when they expire); null without one. */

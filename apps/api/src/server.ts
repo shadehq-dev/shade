@@ -10,7 +10,7 @@ import { startRoleWork } from './bootstrap/worker.ts'
 import { endRealtimeStreams } from './http/realtime.ts'
 import { attachSockets, endSockets } from './http/sockets.ts'
 import { configureCoreLocales, configureLog, latestRestartRequest, log, metrics, setLimits } from '@shadestack/core/services'
-import { onMaintenanceChange, setMaintenanceForced } from '@shadestack/core/plugins'
+import { onMaintenanceChange, setMaintenanceForced } from '@shadestack/core/installed'
 import { loadConfig } from './config.ts'
 import { loadEnvFiles } from './env-file.ts'
 import { registerCollectors } from './metrics/collectors.ts'
@@ -19,8 +19,8 @@ import { startTelemetry } from './telemetry/start.ts'
 
 /**
  * The API's own server (decision 0003): parses the environment (exits on invalid configuration), starts up
- * (migrations, plugins, content model), starts the background work on the `worker` and `all` container roles
- * (bootstrap/worker.ts: the schedules, the plugins' processes and the heartbeat; decision 0004 point 3) and only then
+ * (migrations, modules, content model), starts the background work on the `worker` and `all` container roles
+ * (bootstrap/worker.ts: the schedules, the modules' processes and the heartbeat; decision 0004 point 3) and only then
  * listens. The `admin` container role instead watches for a worker's heartbeat. It listens before start-up is done (only
  * the health checks answer until then), unless SHADE_HEALTH_PORT is set: the health checks then have a port of their
  * own and the API's port opens once the container is ready. On SIGTERM
@@ -39,7 +39,7 @@ async function main(): Promise<void> {
   configureCoreLocales(config.LOCALES_DIR)
   // Spans and log records over OpenTelemetry, only when an exporter is set (decision 0018 point 11.3).
   const telemetry = await startTelemetry(config)
-  // Trusted plugins' thread tasks (decision 0013 point 21): their entry is built next to the server, or its source in development.
+  // Trusted modules' thread tasks (decision 0013 point 21): their entry is built next to the server, or its source in development.
   const runtime = createRuntime(config, { taskThread: new URL(import.meta.url.endsWith('.ts') ? './threads/task-thread.ts' : './task-thread.mjs', import.meta.url) })
   // A promise nobody waited for that failed (decision 0018): logged, recorded in the error log (waiting a second at
   // most), then the process stops with exit code 1 as Node's default would, and the container restarts.
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
   })
   const { server } = listeners
 
-  // Plugins' two-way connections with visitors (decision 0014 point 15), where visitors are served.
+  // Modules' two-way connections with visitors (decision 0014 point 15), where visitors are served.
   if (config.servePublic) attachSockets(server, app, runtime)
 
   // The Prometheus endpoint on a port of its own, when the operator set one (decision 0018 point 11.4); it stops with the rest.
@@ -120,7 +120,7 @@ async function main(): Promise<void> {
     endSockets()
   })
 
-  // SHADE_MAINTENANCE=true skips start-up: no database, no Redis, no plugins (decision 0004 point 14.1). The health checks
+  // SHADE_MAINTENANCE=true skips start-up: no database, no Redis, no modules (decision 0004 point 14.1). The health checks
   // answer and everything else is refused, until the container starts again without it.
   if (config.SHADE_MAINTENANCE) {
     runtime.lifecycle.starting = false
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
     start: () => start(runtime),
     // Background work runs on the worker container role (and `all`, the small profile's) only, with no fallback on `admin`,
     // which says in the error log and on every screen when no worker answers (decision 0004 point 3).
-    // Plugins' processes run in worker threads from this entry, beside the server (decision 0013 point 12).
+    // Modules' processes run in worker threads from this entry, beside the server (decision 0013 point 12).
     startRoleWork: () => startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) }),
     started: () => {
       runtime.lifecycle.starting = false

@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest'
 
 /*
  * What the image is built from uses no package of the frontend kit (decision 0016 point 12.6): of SHADE's own packages,
- * the API, the admin, core and the plugin SDK depend only on core, the plugin SDK and svg. The kit (client, render, tree
- * and the rest) is shade-frontend's; kit code reaches an instance only bundled inside a plugin's signed package.
+ * the API, the admin, core and the module SDK depend only on core, the module SDK and svg. The kit (client, render, tree
+ * and the rest) is shade-frontend's; kit code reaches an instance only bundled inside a module's signed package.
  */
-const IMAGE_PACKAGES = ['apps/api', 'apps/admin', 'shade', 'shade/plugin-sdk']
-const ALLOWED = ['@shadestack/core', '@shadestack/plugin-sdk', '@shadestack/svg']
+const IMAGE_PACKAGES = ['apps/api', 'apps/admin', 'shade', 'shade/module-sdk']
+const ALLOWED = ['@shadestack/core', '@shadestack/module-sdk', '@shadestack/svg']
 
 interface Manifest { name: string, dependencies?: Record<string, string>, devDependencies?: Record<string, string>, peerDependencies?: Record<string, string>, optionalDependencies?: Record<string, string> }
 

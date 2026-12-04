@@ -11,7 +11,7 @@ import { expect, test } from '../test.ts'
  * `apps/api/test/http/controllers/team.audit-export.test.ts` and `shade/test/features/team/server/audit-export.test.ts`.
  */
 
-const FILE = Buffer.from('\uFEFFid,createdAt,actorId,actorName,actorPlugin,via,action,targetType,targetId,summary,meta\r\n')
+const FILE = Buffer.from('\uFEFFid,createdAt,actorId,actorName,actorModule,via,action,targetType,targetId,summary,meta\r\n')
 const SHA256 = createHash('sha256').update(FILE).digest('hex')
 
 // Email is set up only by the tests that need it; back to not set up after each, failed or not (email.spec.ts expects it).

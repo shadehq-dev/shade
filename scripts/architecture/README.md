@@ -27,15 +27,15 @@ in `shade/ARCHITECTURE.md`.
   itself and the gatherer (`shade/exports/tables-all.ts`) are allowed. There is no rule on cycles between modules:
   modules start in one order the kernel sets, never in the order of their needs.
 - **The contexts**: `contexts.ts` enforces decision 0010 point 16.2 in core and in `apps/api/src`: outside the kernel, no
-  context or object is given an actor from the kernel's actor makers (`systemActor(…)`, `pluginActor(…)`,
-  `programActor(…)`, `pluginReader(…)`), nor an `actor` through a context descriptor. It finds an object literal with
+  context or object is given an actor from the kernel's actor makers (`systemActor(…)`, `moduleActor(…)`,
+  `programActor(…)`, `moduleReader(…)`), nor an `actor` through a context descriptor. It finds an object literal with
   `actor` set to a maker's answer (directly, through a local variable, shorthand included, as a descriptor value, or in
   `Object.assign`), any assignment `x.actor = …` or `x['actor'] = …`, any `actor` key in a descriptor passed to
   `Object.create` or `Object.defineProperties`, `Object.defineProperty(x, 'actor', …)`, and a copy of a context (a spread of
   something named `ctx` or `context`) or an object with `db` given any `actor` but `null`. It follows aliased imports and
   namespace calls. An audit entry (`actor` beside `action` and `summary`) and exactly `{ actor, tokenId }` are data and
   pass, as does a literal with no context in it (a payload naming who asked); tests and `kernel/context.ts` are exempt. Contexts come from the
-  kernel (`systemContext`, `rootContext`, `forPlugin`, `asPlugin`, `pluginReaderContext`), a request's principal from
+  kernel (`systemContext`, `rootContext`, `forModule`, `asModule`, `moduleReaderContext`), a request's principal from
   `bindPrincipal` and a member's or a preview link's maker from `actingAs`. There are no exceptions.
 - **The scoped database handle**: `scoped.ts` enforces decision 0019 point 8.1 in core and in `apps/api/src`, tests
   exempt. Outside the kernel, the pool is reached (a value import of `postgres`, `drizzle-orm/postgres-js`,
@@ -49,17 +49,17 @@ in `shade/ARCHITECTURE.md`.
 - **The module's own handle**: `handles.ts` lists every function a module's front door exports (through any re-export)
   whose first parameter is a `Database`, `Tx` or `DbOrTx`; the test wants none. It also lists each such function the
   kernel or an entry point imports straight from a module file past its front door (`exports/core.ts`,
-  `plugin-sdk/testing.ts`), which must be exactly `DEEP_HANDLE_IMPORTS` (`map.ts`); `node
+  `module-sdk/testing.ts`), which must be exactly `DEEP_HANDLE_IMPORTS` (`map.ts`); `node
   scripts/architecture/handles.ts` prints both. `module-data.ts` reads module code (neither the kernel nor an entry
   point, tests left out): it fails on an import of another part's `server/data.ts`, on `moduleData(` anywhere but the
   part's own `server/data.ts` with its module's name written out, on a value imported from `kernel/data/module-data.ts`
   anywhere but there (types may be), on an import of `scopedDb` (a literal dynamic `import()` too), on any value of the
   part's `server/data.ts` sent on (a re-export, `export *`, an exported name or namespace bound to it, an exported object
   holding one, an exported function returning one, a handle or `own(callback)` of a callback not written there, also
-  through a local name bound to one first), on a front door that re-exports `db`, and on `pluginDb` or `pluginCallback`
+  through a local name bound to one first), on a front door that re-exports `db`, and on `installedModuleDb` or `moduleCallback`
   imported outside `PLUGIN_SCOPERS` (`map.ts`), or `kernel/context.ts` loaded there with a literal dynamic `import()`.
-  A `.db` handed straight to `pluginDb(…)` imported from `kernel/context.ts` is rescoped, not read (a function of the
-  file's own by that name is not, in any file), and a plugin's declared tables (`plugin.db?.tables`) are no handle. No
+  A `.db` handed straight to `installedModuleDb(…)` imported from `kernel/context.ts` is rescoped, not read (a function of the
+  file's own by that name is not, in any file), and a module's declared tables (`plugin.db?.tables`) are no handle. No
   module file reads `.db` (or `['db']`) otherwise. `DEEP_HANDLE_IMPORTS` only shrinks: the test pins its length, so a new entry fails and a removed one
   lowers the pin with it.
 - **The feature manifests and the modules**: `features.ts` reads each `feature.ts` and `shade/exports/modules.ts` with

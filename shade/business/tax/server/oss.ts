@@ -1,7 +1,7 @@
-import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { asModule, type ServiceContext } from '../../../kernel/context.ts'
 import { parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { zonedInstant } from '../../../kernel/time.ts'
 import { readSiteSettings } from '../../../features/settings/server/index.ts'
 import { money, subtractMoney, sumMoney } from '../../money/shared/index.ts'
@@ -11,12 +11,12 @@ import { Quarter, type OssLine, type OssReport } from '../shared/settings.ts'
 /*
  * The One-Stop-Shop split (decision 0002 point 21.6, decision 0002 point 25): per quarter, the VAT charged at other EU
  * countries' rates to consumers there, per country and rate, as the business declares it in its One-Stop-Shop return.
- * SHADE files nothing: the report is for the business's bookkeeper. Plugins that sell feed it (the manifest part
+ * SHADE files nothing: the report is for the business's bookkeeper. Modules that sell feed it (the manifest part
  * `taxSales`): each gives its sales and refunds of the period charged at another EU country's VAT, and the report adds
  * them up.
  */
 
-/** One sale or refund a plugin charged at an EU country's VAT under One-Stop-Shop; a refund is negative. */
+/** One sale or refund a module charged at an EU country's VAT under One-Stop-Shop; a refund is negative. */
 export interface TaxSale {
   /** The EU country whose VAT was charged. */
   country: string
@@ -28,7 +28,7 @@ export interface TaxSale {
   currency: string
 }
 
-/** What a plugin gives the report: its One-Stop-Shop sales and refunds dated from `from` (included) to `to` (excluded). */
+/** What a module gives the report: its One-Stop-Shop sales and refunds dated from `from` (included) to `to` (excluded). */
 export type TaxSalesSource = (ctx: ServiceContext, period: { from: Date, to: Date }) => Promise<TaxSale[]>
 
 const sources = new Map<string, TaxSalesSource>()
@@ -54,8 +54,8 @@ const CURRENCY = 'EUR'
 
 /**
  * The One-Stop-Shop report of a quarter (`2026-Q4`, from 00:00 on its first day in the site's time zone): per EU
- * country and rate, the taxable amount (without VAT) and the VAT, from every plugin that is on and feeds it. Permission
- * `settings.read`. VALIDATION for a malformed quarter. A plugin's sale in another currency or for a country outside the
+ * country and rate, the taxable amount (without VAT) and the VAT, from every module that is on and feeds it. Permission
+ * `settings.read`. VALIDATION for a malformed quarter. A module's sale in another currency or for a country outside the
  * EU is a broken source and throws.
  */
 export async function ossReport(ctx: ServiceContext, quarter: string): Promise<OssReport> {
@@ -67,9 +67,9 @@ export async function ossReport(ctx: ServiceContext, quarter: string): Promise<O
   const sums = new Map<string, { country: EuCountry, rate: number, gross: number[], vat: number[] }>()
   const fed: string[] = []
   for (const [plugin, source] of [...sources].sort(([a], [b]) => a.localeCompare(b))) {
-    if (!isPluginOn(plugin)) continue
+    if (!isInstalledModuleOn(plugin)) continue
     fed.push(plugin)
-    for (const sale of await source(asPlugin(ctx, plugin), period)) {
+    for (const sale of await source(asModule(ctx, plugin), period)) {
       if (sale.currency !== CURRENCY) throw new Error(`${plugin} gave a One-Stop-Shop sale in ${sale.currency}; the report is in ${CURRENCY}`)
       if (!isEuCountry(sale.country)) throw new Error(`${plugin} gave a One-Stop-Shop sale for ${sale.country}, not an EU country`)
       const key = `${sale.country} ${sale.rate}`

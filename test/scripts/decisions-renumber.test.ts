@@ -7,7 +7,7 @@ describe('the renumbering of the decision records', () => {
   // Numbers built here, so the renumbering and the citations check leave this file alone.
   const n = (number: number) => String(number).padStart(4, '0')
   const [a, b, c, d, e] = [n(40), n(41), n(42), n(43), n(44)]
-  // a: points 1–3 to record 1, points 4–5 to record 2 (split, mostly record 2); b: whole to record 3; c: to a plugin.
+  // a: points 1–3 to record 1, points 4–5 to record 2 (split, mostly record 2); b: whole to record 3; c: to a module.
   const map: DecisionsMap = {
     records: {
       [n(1)]: { file: `${n(1)}-one.md`, title: 'One' },

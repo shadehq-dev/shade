@@ -3,11 +3,11 @@ import type { TableColumn } from '@nuxt/ui'
 import type { Channel, ChannelCreated, ChannelDelivery, ChannelKind, ChannelTransport } from '../../shared/channels'
 
 /**
- * Channels (decision 0013): the team's chats plugins' messages go to. An admin adds a Slack or Discord channel (its
+ * Channels (decision 0013): the team's chats modules' messages go to. An admin adds a Slack or Discord channel (its
  * incoming webhook's address), a Matrix room (its server, the room's id and a bot's access token) or a generic webhook
  * (signed, its secret shown once), picks the kinds of message it takes, and sends it a test. Each channel has its
  * delivery log, where a message that did not get through after all its tries is sent again. Admins only
- * (`plugins.manage`): where the plugins' messages go is theirs to decide.
+ * (`plugins.manage`): where the modules' messages go is theirs to decide.
  */
 
 definePageMeta({ can: 'plugins.manage' })
@@ -67,7 +67,7 @@ function toggleKind(key: string, on: boolean) {
   state.kinds = on ? [...new Set([...state.kinds, key])].sort() : state.kinds.filter(kind => kind !== key)
 }
 
-/** The kinds this channel has that no plugin that is on sends now: shown, so they can be taken off. */
+/** The kinds this channel has that no module that is on sends now: shown, so they can be taken off. */
 const staleKinds = computed(() => state.kinds.filter(key => !kinds.value.some(kind => kind.key === key)))
 
 const isMatrix = computed(() => state.transport === 'matrix')

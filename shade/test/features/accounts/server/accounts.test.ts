@@ -7,7 +7,7 @@ import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { teamBetterAuth } from '../../../../features/team/server/auth.ts'
-// kv's privacy entry: what plugins keep for an account goes with their account (decision 0017).
+// kv's privacy entry: what modules keep for an account goes with their account (decision 0017).
 import '../../../../features/kv/server/manifest.ts'
 // Contacts listen for sign-ins (decision 0002 point 24.3), as the API loads them.
 import '../../../../features/contacts/server/contacts.ts'
@@ -191,17 +191,17 @@ describe('accounts', () => {
     await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
     const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
 
-    // What a plugin keeps for her (kv's forAccount) goes with her account.
+    // What a module keeps for her (kv's forAccount) goes with her account.
     const [ann] = await test.owner.select().from(tables.accounts)
-    await test.owner.insert(tables.pluginKvData).values([{ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] }, { plugin: 'shop', key: 'stock', value: 3 }])
+    await test.owner.insert(tables.moduleKvData).values([{ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] }, { plugin: 'shop', key: 'stock', value: 3 }])
     // A session signed in two hours ago is not fresh: deleting needs the password then.
     await test.owner.update(tables.accountSessions).set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
     expect((await post('/delete-user', {}, { cookie })).ok).toBe(false)
     expect(await test.owner.$count(tables.accounts)).toBe(1)
     expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
     expect(await test.owner.$count(tables.accounts)).toBe(0)
-    expect((await test.owner.select().from(tables.pluginKvData)).map(row => row.key)).toEqual(['stock'])
-    await test.owner.delete(tables.pluginKvData)
+    expect((await test.owner.select().from(tables.moduleKvData)).map(row => row.key)).toEqual(['stock'])
+    await test.owner.delete(tables.moduleKvData)
 
     const [entry] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'accounts.delete'))
     expect(entry).toMatchObject({ summary: 'An account deleted their own account', via: 'api', actorId: null })
@@ -218,7 +218,7 @@ describe('accounts', () => {
     await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
     const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
     const [ann] = await test.owner.select().from(tables.accounts)
-    await test.owner.insert(tables.pluginKvData).values({ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] })
+    await test.owner.insert(tables.moduleKvData).values({ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] })
     // The erase fails: the account stays, so asking again (or an admin's erase by address) still finds it all.
     expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(false)
     expect(await test.owner.$count(tables.accounts)).toBe(1)
@@ -226,7 +226,7 @@ describe('accounts', () => {
     // Nothing else went either: she is still signed in, and asks again.
     expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
     expect(await test.owner.$count(tables.accounts)).toBe(0)
-    expect(await test.owner.$count(tables.pluginKvData)).toBe(0)
+    expect(await test.owner.$count(tables.moduleKvData)).toBe(0)
   })
 
   it('resets a forgotten password by email', async () => {

@@ -6,25 +6,25 @@ import {
   registerCapability,
   widerCapabilityData,
   type CapabilityDefinition
-} from '../../../kernel/plugins/capabilities/index.ts'
+} from '../../../kernel/modules/capabilities/index.ts'
 import { registerAccountData } from '../../privacy/server/index.ts'
 import { forgetKvOfAccounts, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MAX_MAX_KEYS, KV_MAX_MAX_VALUE_BYTES, kvOfAccounts } from './kv.ts'
 import { own } from './data.ts'
 
 /*
- * The `kv` capability's definition and its privacy entry (decision 0013 point 14; decision 0017; plugin platform design
+ * The `kv` capability's definition and its privacy entry (decision 0013 point 14; decision 0017; module platform design
  * §3.2, §3.6). Each provider registers the capability it gives from its own `manifest.ts`; this one is listed in
- * `exports/manifest-parts.ts`, so it is known wherever plugins load. The retention purge is kv's core schedule
+ * `exports/manifest-parts.ts`, so it is known wherever modules load. The retention purge is kv's core schedule
  * (`purge.ts`, `KV_PURGE_SCHEDULE`).
  */
 
-/** The `kv` capability's parameters (as in `PluginCapabilities.kv`, without `need`). */
+/** The `kv` capability's parameters (as in `ModuleCapabilities.kv`, without `need`). */
 type KvParams = z.infer<typeof KvParamsSchema>
 
 /**
  * The `kv` capability's strict parameters: `maxKeys` (default 10 000, at most 100 000), `maxValueBytes` (default 256 KB,
  * at most 1 MB), and `data`, what it keeps (§3.6). The data rules that need the rest of the manifest (a retention kind
- * of the plugin's own, a personal data source named `kv`) are `dataProblems`'.
+ * of the module's own, a personal data source named `kv`) are `dataProblems`'.
  */
 const KvParamsSchema = z.strictObject({
   maxKeys: z.number().int().min(1).max(KV_MAX_MAX_KEYS).optional(),
@@ -39,16 +39,16 @@ const kvWords = (params: KvParams): string[] => [
 ]
 
 /**
- * How SHADE knows the `kv` capability (decision 0011 point 11): for both kinds of plugin, optional or required.
+ * How SHADE knows the `kv` capability (decision 0011 point 11): for both kinds of module, optional or required.
  * - A higher quota, or keeping more about people, asks again (`wider`).
- * - Untrusted plugins keep nothing about a person in kv: they have no account routes to scope keys to an account, and no
+ * - Untrusted modules keep nothing about a person in kv: they have no account routes to scope keys to an account, and no
  *   retention or personal data parts to declare it with.
  */
 function kvCapability(): CapabilityDefinition<KvParams> {
   return {
     name: 'kv',
     sandboxName: 'kv',
-    // Untrusted plugins keep nothing about a person in kv.
+    // Untrusted modules keep nothing about a person in kv.
     untrusted: params => params.data.personal !== 'none' ? ['an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'] : [],
     params: KvParamsSchema,
     lines: plugin => derivedLinesOf(plugin, 'kv'),
@@ -67,7 +67,7 @@ function kvCapability(): CapabilityDefinition<KvParams> {
 let privacyRegistered = false
 
 /**
- * Registers kv's privacy entry (decision 0017): the keys a plugin keeps for an account (`forAccount`, `personal: 'account'`) are
+ * Registers kv's privacy entry (decision 0017): the keys a module keeps for an account (`forAccount`, `personal: 'account'`) are
  * found and exported with the person, erased on their request, and deleted when their account is. Once.
  */
 function registerKvPrivacy(): void {
@@ -75,7 +75,7 @@ function registerKvPrivacy(): void {
   privacyRegistered = true
   registerAccountData({
     key: 'plugin-kv',
-    label: 'privacy.kinds.pluginKv',
+    label: 'privacy.kinds.moduleKv',
     find: own((db, accountIds) => kvOfAccounts({ db }, accountIds)),
     erase: own((db, accountIds) => forgetKvOfAccounts({ db }, accountIds))
   })

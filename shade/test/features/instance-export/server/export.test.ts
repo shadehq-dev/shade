@@ -9,7 +9,7 @@ import { withDb, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { can, mayHold } from '../../../../kernel/permissions.ts'
-import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
+import type { ShadeModule } from '../../../../kernel/modules/define.ts'
 import { read, untar } from '../../../testing/instance-export.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -21,7 +21,7 @@ import '../../../../features/email/server/email.ts'
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/index.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { uploadMedia } from '../../../../features/media/server/media.ts'
-import type { ExportedPlugin } from '../../../../features/plugin-manager/server/export-data.ts'
+import type { ExportedModule } from '../../../../features/packages/server/export-data.ts'
 import { writeProviderSettings } from '../../../../kernel/providers/settings.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
@@ -30,10 +30,10 @@ import { confirmTwoFactor, createApiToken, createTeamMember, signIn, startTwoFac
 import type { InstanceExportManifest } from '../../../../features/instance-export/shared/instance-export.ts'
 import { instanceDataProducer } from '../../../../features/instance-export/server/export.ts'
 import { confirmTakeData, startTakeData, TAKE_DATA_PER_DAY, takeDataFactors } from '../../../../features/team/server/take-data.ts'
-import { mediaFileName, pluginPathProblem, writeExport } from '../../../../features/instance-export/server/layout.ts'
+import { mediaFileName, modulePathProblem, writeExport } from '../../../../features/instance-export/server/layout.ts'
 import { measure, streamExport } from '../../../../features/instance-export/server/stream.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
-import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, probeCollections, resetEntryProbe } from '../../../testing/fixtures/modules/entry-probe/testing.ts'
 import { insertAccounts } from '../../../testing/accounts.ts'
 
 const COLLECTION_FILES = [...probeCollections].sort((a, b) => a.slug.localeCompare(b.slug)).flatMap(collection => [`collections/${collection.slug}.schema.json`, `collections/${collection.slug}.ndjson`])
@@ -99,7 +99,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
   afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
-    // The entry-probe fixture's collections hold the content: no other plugin is installed.
+    // The entry-probe fixture's collections hold the content: no other module is installed.
     await loadEntryProbe(test)
     root = await mkdtemp(path.join(tmpdir(), 'shade-export-'))
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
@@ -261,8 +261,8 @@ describe('exporting an instance (decision 0007 point 11)', () => {
   })
 
   describe('plugins (point 4)', () => {
-    const shop = (overrides: Partial<ShadePlugin>): ExportedPlugin => ({ plugin: { name: 'shop', version: '1.2.0', ...overrides } as ShadePlugin, enabled: true, untrusted: false })
-    const exportOf = async (plugins: ExportedPlugin[]) => {
+    const shop = (overrides: Partial<ShadeModule>): ExportedModule => ({ plugin: { name: 'shop', version: '1.2.0', ...overrides } as ShadeModule, enabled: true, untrusted: false })
+    const exportOf = async (plugins: ExportedModule[]) => {
       const ctx = withDb(system(), test.db)
       const write = (sink: Parameters<typeof writeExport>[1]) => writeExport(ctx, sink, plugins)
       const plan = await measure(write)
@@ -281,7 +281,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
       const never = async () => {
         throw new Error('never called')
       }
-      const untrusted: ExportedPlugin = { plugin: { name: 'notes', version: '0.1.0', settings: { fields: [], secrets: ['apiKey'] }, export: never } as unknown as ShadePlugin, enabled: false, untrusted: true }
+      const untrusted: ExportedModule = { plugin: { name: 'notes', version: '0.1.0', settings: { fields: [], secrets: ['apiKey'] }, export: never } as unknown as ShadeModule, enabled: false, untrusted: true }
       const { plan, files } = await exportOf([own, untrusted])
       expect(files.get('plugins/shop/orders.csv')!.toString()).toBe('id,total\r\n1,10\r\n')
       expect(plan.files.find(file => file.path === 'plugins/shop/orders/2026.ndjson')).toMatchObject({ rows: 2 })
@@ -305,7 +305,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     const long = mediaFileName(`${'é'.repeat(80)}.jpeg`)
     expect(new TextEncoder().encode(long).length).toBeLessThanOrEqual(100)
     expect(long.endsWith('.jpeg')).toBe(true)
-    expect(pluginPathProblem('orders/2026.csv')).toBeNull()
-    for (const bad of ['/etc/passwd', 'a/../b', './a', 'a//b', 'a b']) expect(pluginPathProblem(bad)).not.toBeNull()
+    expect(modulePathProblem('orders/2026.csv')).toBeNull()
+    for (const bad of ['/etc/passwd', 'a/../b', './a', 'a//b', 'a b']) expect(modulePathProblem(bad)).not.toBeNull()
   })
 })

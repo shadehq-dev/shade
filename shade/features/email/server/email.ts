@@ -3,12 +3,12 @@ import { count, desc, eq } from 'drizzle-orm'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
-import { afterCommit, pluginOfContext, systemContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
+import { afterCommit, moduleOfContext, systemContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery } from '../../../kernel/deliveries.ts'
 import { conflict, forbidden, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { requireCapability } from '../../../kernel/modules/capabilities/index.ts'
 import { pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../../kernel/queue/queue.ts'
@@ -36,11 +36,11 @@ import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * The email service (decision 0013). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
+ * The email service (decision 0013). Modules and core call `sendEmail`; the client chooses SMTP or Brevo
  * and enters the settings on the Email screen. Every attempt is logged without its body.
  */
 
-/** True when email can be sent (other services and plugins check it for "needs setup"). */
+/** True when email can be sent (other services and modules check it for "needs setup"). */
 export async function isEmailConfigured(ctx: DataContext): Promise<boolean> {
   const { settings, secrets } = await stored(db(ctx))
   return isConfigured(settings, secrets)
@@ -98,7 +98,7 @@ registerProviderSetup({ name: PROVIDER, configured: own(db => isEmailConfigured(
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
  * removes it, absent keeps it. Audit `settings.update` naming the changed secrets, never their values.
  * CONFLICT when the change leaves email unusable while something needs it (decision 6): accounts, or a
- * plugin that sends email, must be switched off first. Checked and written under the provider lock (decision 0013).
+ * module that sends email, must be switched off first. Checked and written under the provider lock (decision 0013).
  */
 export async function updateEmailSettings(ctx: ServiceContext, input: z.input<typeof UpdateEmailSettingsInput>): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.update')
@@ -117,9 +117,9 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
       // Fixed messages, so the admin can show them in Dutch too.
       const needed = await neededBy(tx, PROVIDER)
       const visitors = needed.providers.includes('accounts'), plugins = needed.plugins
-      if (visitors && plugins) throw conflict({ key: 'email.errors.neededByAccountsAndPlugin' }, 'Email is still needed by accounts and a plugin that sends email: switch them off first')
+      if (visitors && plugins) throw conflict({ key: 'email.errors.neededByAccountsAndModule' }, 'Email is still needed by accounts and a plugin that sends email: switch them off first')
       if (visitors) throw conflict({ key: 'email.errors.neededByAccounts' }, 'Email is still needed by accounts: switch them off first')
-      if (plugins) throw conflict({ key: 'email.errors.neededByPlugin' }, 'Email is still needed by a plugin that sends email: switch it off first')
+      if (plugins) throw conflict({ key: 'email.errors.neededByModule' }, 'Email is still needed by a plugin that sends email: switch it off first')
     }
     const changedSecrets = await writeProviderSettings(tx, ctx, PROVIDER, settings, { smtpPassword, brevoApiKey })
     // Brevo reports bounces to a webhook (decision 0013 point 22): its address is made once, when Brevo is chosen.
@@ -172,20 +172,20 @@ export async function sendEmailInLanguages(ctx: ServiceContext, recipients: read
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
 
-/** What `sendEmail` takes besides the message; `source` is core's own label, never a plugin's. */
+/** What `sendEmail` takes besides the message; `source` is core's own label, never a module's. */
 export interface SendEmailOptions {
-  /** Core's label for the Email screen (`test`, `alerts`); refused with a plugin's context. */
+  /** Core's label for the Email screen (`test`, `alerts`); refused with a module's context. */
   source?: string
   retry?: boolean
   link?: boolean
 }
 
 /**
- * Sends one plain-text email. A plugin's needs its `email` capability; core's own needs `email.send` (decision 0010 point 16),
+ * Sends one plain-text email. A module's needs its `email` capability; core's own needs `email.send` (decision 0010 point 16),
  * which the system holds: services send core's mail as the system (`systemContext`), after their own checks. CONFLICT
  * when email is not set up.
- * - Who sent it is the email's `source` on the Email screen. A plugin's email is the plugin's own: SHADE takes its
- *   name from the context it gave the plugin's code, and refuses a `source` the plugin names itself (FORBIDDEN).
+ * - Who sent it is the email's `source` on the Email screen. A module's email is the module's own: SHADE takes its
+ *   name from the context it gave the module's code, and refuses a `source` the module names itself (FORBIDDEN).
  *   Core's own mail names its label in `source`.
  * - A delivery failure (the provider is down, a time-out) is not lost: the log shows it as `retrying`, and the email
  *   waits on the queue (`email.send`, decision 0007 point 8), tried again with its backoff, five times. The caller is not
@@ -236,13 +236,13 @@ interface Delivery {
   bulk: BulkDelivery | undefined
 }
 
-/** A plugin sends email only with the email capability (decision 0011) and core's own with `email.send`; gives the plugin, if any. */
+/** A module sends email only with the email capability (decision 0011) and core's own with `email.send`; gives the module, if any. */
 async function assertMaySend(ctx: ServiceContext, options: SendEmailOptions): Promise<string | null> {
   await requireCapability(ctx, 'email')
-  const plugin = pluginOfContext(ctx)
+  const plugin = moduleOfContext(ctx)
   if (!plugin) assertCan(ctx.actor, 'email.send')
   if (plugin && options.source !== undefined) throw forbidden({ key: 'email.errors.sourceNotAllowed' }, 'A plugin\'s email is its own: leave out the source, SHADE names the plugin')
-  // A link mail passes the blocked addresses and the day's limit: SHADE's own sign-in and reset links, never a plugin's.
+  // A link mail passes the blocked addresses and the day's limit: SHADE's own sign-in and reset links, never a module's.
   if (plugin && options.link) throw forbidden({ key: 'email.errors.linkNotAllowed' }, 'Link mail is for the sign-in and reset links SHADE sends itself, never for a plugin')
   return plugin
 }
@@ -351,7 +351,7 @@ async function recordSent(ctx: ServiceContext, sent: SentEmail, { message, label
   return { sent: message.to.filter(address => !rejected.includes(address.toLowerCase())), suppressed: [...suppressed, ...rejected], limited: false }
 }
 
-/** What marks a delivery as bulk mail (decision 0013 point 24): its list, and the headers core adds (`List-Unsubscribe`). Never set by a plugin. */
+/** What marks a delivery as bulk mail (decision 0013 point 24): its list, and the headers core adds (`List-Unsubscribe`). Never set by a module. */
 export interface BulkDelivery {
   plugin: string
   list: string
@@ -359,8 +359,8 @@ export interface BulkDelivery {
 }
 
 /**
- * Sends one plain-text transactional email: see `deliverEmail`. The only door for plugins; bulk mail has its own
- * (`sendBulkEmail`), so a plugin cannot add headers or call a message bulk by itself.
+ * Sends one plain-text transactional email: see `deliverEmail`. The only door for modules; bulk mail has its own
+ * (`sendBulkEmail`), so a module cannot add headers or call a message bulk by itself.
  */
 export function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}): Promise<SendEmailResult> {
   return deliverEmail(ctx, input, options)

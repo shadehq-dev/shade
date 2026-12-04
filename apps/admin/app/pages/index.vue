@@ -8,13 +8,13 @@ const confirm = useConfirm()
 
 useSeoMeta({ title: () => t('app.dashboard.title') })
 
-// A new instance's first-run plugin step (decision 0011 point 10): while it is to come, the dashboard leads there. A
+// A new instance's first-run module step (decision 0011 point 10): while it is to come, the dashboard leads there. A
 // catalogue that can't be read is said, and the dashboard still opens.
 if (can('plugins.manage')) {
   try {
     if (await $fetch<unknown>('/api/plugins/setup')) await navigateTo('/setup', { replace: true })
   } catch (error) {
-    toast.add({ title: t('pluginManager.setup.catalogueFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('packages.setup.catalogueFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
@@ -39,11 +39,11 @@ const mayDefault = computed(() => can('settings.update'))
 function customize() {
   // Not while the layout did not load: the built-in one shown instead would be saved over the editor's own.
   if (!layout.value) return
-  // Only the cards this editor has: one of a plugin that is off is left out of the draft, and kept when saving.
+  // Only the cards this editor has: one of a module that is off is left out of the draft, and kept when saving.
   draft.value = structuredClone(toRaw(current.value))
   customizing.value = true
 }
-/** What the saved layout keeps of the cards this editor can't see now (a plugin off), after the draft's. */
+/** What the saved layout keeps of the cards this editor can't see now (a module off), after the draft's. */
 const kept = () => current.value.filter(entry => !byId.value.has(entry.card) && !draft.value.some(item => item.card === entry.card))
 
 async function save(scope: 'own' | 'default') {

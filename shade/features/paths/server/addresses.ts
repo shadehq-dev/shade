@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
-import { forPlugin, pluginCallback, type ServiceContext } from '../../../kernel/context.ts'
+import { forModule, moduleCallback, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import type { SiteSettings } from '../../settings/shared/index.ts'
 import type { PublishedPageSummary } from '../shared/index.ts'
 import { publicPaths } from './paths.sql.ts'
@@ -9,10 +9,10 @@ import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * Public addresses (decision 0003, cleanup step 4; plugins' since decision 0012): the one place that says where
- * entries live on the site. A source per kind of address registers here, from the plugin that gives them (the website
- * plugin: pages by their slug, items through their collection's template, decision 0012); the read models, redirects,
- * plugins and the sitemap read them all through `publicAddresses`. Only the follow (`moves.ts`) asks the sources for
+ * Public addresses (decision 0003, cleanup step 4; modules' since decision 0012): the one place that says where
+ * entries live on the site. A source per kind of address registers here, from the module that gives them (the website
+ * module: pages by their slug, items through their collection's template, decision 0012); the read models, redirects,
+ * modules and the sitemap read them all through `publicAddresses`. Only the follow (`moves.ts`) asks the sources for
  * every address (`sourceAddresses`): it keeps what they say in the address index (`public_paths`), and
  * `publicAddresses` reads that in one query. Languages (decision 0008): the default language lives at `/<slug>`, every
  * visible other language at `/<code>/<slug>`.
@@ -39,7 +39,7 @@ export interface PublishedAddress extends PublishedPageSummary {
 
 /** How entries of some collections get their addresses. */
 export interface AddressSource {
-  /** A name for the source, unique: a plugin's start with its name (`website.pages`). */
+  /** A name for the source, unique: a module's start with its name (`website.pages`). */
   name: string
   /** Whether it gives the entries of `collection` addresses. */
   covers: (collection: string) => boolean
@@ -63,42 +63,42 @@ export interface AddressSource {
 
 /**
  * Where the items of a collection live, for data sources and links (`DataItem.path`): a function of an item's slug in
- * a language, or null when the collection's items have no pages. A plugin gives it with its address sources.
+ * a language, or null when the collection's items have no pages. A module gives it with its address sources.
  */
 export type ItemPaths = (db: DbOrTx, collection: string, locale?: string) => Promise<((slug: string) => string) | null>
 
 const sources = new Map<string, { plugin?: string, source: AddressSource }>()
 const itemPathSources = new Map<string, ItemPaths>()
 
-/** Whether a source counts now: core's always, a plugin's while it is on. */
-const live = (entry: { plugin?: string }) => !entry.plugin || isPluginOn(entry.plugin)
+/** Whether a source counts now: core's always, a module's while it is on. */
+const live = (entry: { plugin?: string }) => !entry.plugin || isInstalledModuleOn(entry.plugin)
 
 /**
  * Adds a source. Sources registered earlier win a path that two of them claim in a language (a page wins over an
- * item at the same address). Registering a name again replaces it, in its place. `plugin`: the plugin that gives it
+ * item at the same address). Registering a name again replaces it, in its place. `plugin`: the module that gives it
  * (the `paths` feature part), whose sources count only while it is on.
  */
 export function registerAddressSource(source: AddressSource, plugin?: string): void {
-  sources.set(source.name, plugin ? { plugin, source: asPlugin(source, plugin) } : { source })
+  sources.set(source.name, plugin ? { plugin, source: asModule(source, plugin) } : { source })
 }
 
-/** A plugin's source, run as the plugin (`forPlugin`): its handle reaches the plugin's own tables, as row-level security asks. */
-function asPlugin(source: AddressSource, plugin: string): AddressSource {
+/** A module's source, run as the module (`forModule`): its handle reaches the module's own tables, as row-level security asks. */
+function asModule(source: AddressSource, plugin: string): AddressSource {
   // Called through `source` each time, so a source replaced or spied on after it registered is the one run.
   return {
     ...source,
-    list: (ctx, languages) => source.list(forPlugin(ctx, plugin), languages),
-    ...(source.moved ? { moved: (ctx: ServiceContext, languages: PublishedLanguages, entry: { collection: string, id: string }) => source.moved!(forPlugin(ctx, plugin), languages, entry) } : {})
+    list: (ctx, languages) => source.list(forModule(ctx, plugin), languages),
+    ...(source.moved ? { moved: (ctx: ServiceContext, languages: PublishedLanguages, entry: { collection: string, id: string }) => source.moved!(forModule(ctx, plugin), languages, entry) } : {})
   }
 }
 
-/** Adds a plugin's item paths (the `paths` feature part). */
+/** Adds a module's item paths (the `paths` feature part). */
 export function registerItemPaths(plugin: string, paths: ItemPaths): void {
-  itemPathSources.set(plugin, pluginCallback(plugin, paths))
+  itemPathSources.set(plugin, moduleCallback(plugin, paths))
 }
 
-/** Forgets the plugins' sources and item paths (the feature part's reset); core's own stay. */
-export function clearPluginAddresses(): void {
+/** Forgets the modules' sources and item paths (the feature part's reset); core's own stay. */
+export function clearModuleAddresses(): void {
   for (const [name, entry] of sources) if (entry.plugin) sources.delete(name)
   itemPathSources.clear()
 }
@@ -114,7 +114,7 @@ const byPath = (a: PublishedAddress, b: PublishedAddress) => a.path.localeCompar
 /**
  * Every public address in every public language, sorted by path, as the address index holds them: one query, not a
  * read of every source. The index is what the last follow saw (`followPublicPaths`; how far behind it can be is in
- * the paths README, "Freshness"). A source whose plugin is off, and a language no longer public, count at once.
+ * the paths README, "Freshness"). A source whose module is off, and a language no longer public, count at once.
  */
 export async function publicAddresses(ctx: ServiceContext, languages: PublishedLanguages): Promise<PublishedAddress[]> {
   const locales = new Set([languages.default, ...languages.visible])
@@ -197,12 +197,12 @@ export async function entryPaths(ctx: ServiceContext, languages: PublishedLangua
 }
 
 /**
- * The path of a collection's items in a language (`@shadestack/plugin-sdk/server`): a function of the item's slug, or
- * null when no plugin that is on gives the collection's items pages (for the website plugin: no published template).
+ * The path of a collection's items in a language (`@shadestack/module-sdk/server`): a function of the item's slug, or
+ * null when no module that is on gives the collection's items pages (for the website module: no published template).
  */
 export async function itemPathsOf(ctx: DataContext, collection: string, locale?: string): Promise<((slug: string) => string) | null> {
   for (const [plugin, paths] of itemPathSources) {
-    if (!isPluginOn(plugin)) continue
+    if (!isInstalledModuleOn(plugin)) continue
     const found = await paths(db(ctx), collection, locale)
     if (found) return found
   }

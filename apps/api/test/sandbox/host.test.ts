@@ -12,8 +12,8 @@ import { sandboxCrashes } from '../../src/bootstrap/capture.ts'
 import { configOf, overLimit, sandboxEnv, SandboxHost, slowReloadWarning, type ProcessUsage } from '../../src/sandbox/host.ts'
 
 /*
- * The sandbox for real (decision 0011): workerd runs a plugin, which reaches SHADE only through the bridge. The
- * plugin below tries what it may and what it may not.
+ * The sandbox for real (decision 0011): workerd runs a module, which reaches SHADE only through the bridge. The
+ * module below tries what it may and what it may not.
  */
 const CODE = `
 import { connect } from 'shade'
@@ -39,7 +39,7 @@ export default {
         env: Object.keys(env),
         processEnv: Object.keys(globalThis.process?.env ?? {}),
         require: typeof require,
-        // workerd's node:fs is its own virtual file system: the plugin's code, an in-memory /tmp, no server files.
+        // workerd's node:fs is its own virtual file system: the module's code, an in-memory /tmp, no server files.
         files: await attempt(async () => (await import('node:fs')).readdirSync('/').sort()),
         passwd: await attempt(async () => (await import('node:fs')).readFileSync('/etc/passwd', 'utf8')),
         content: await attempt(() => shade.content.read('/shelf/books')),
@@ -88,7 +88,7 @@ describe('the sandbox', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    await test.owner.insert(tables.untrustedPlugins).values({
+    await test.owner.insert(tables.untrustedModules).values({
       name: 'counter',
       version: '1.0.0',
       code: CODE,
@@ -101,7 +101,7 @@ describe('the sandbox', () => {
         seen.push(String(target))
         return new Response('fine', { status: 200, headers: { 'content-type': 'text/plain' } })
       },
-      // The plugin's host, resolved to a public address (no lookup in tests); the egress checks every address.
+      // The module's host, resolved to a public address (no lookup in tests); the egress checks every address.
       resolve: async () => ['8.8.8.8'],
       sampler: pid => usage.get(pid) ?? null,
       // Rounds are run by hand below.
@@ -125,7 +125,7 @@ describe('the sandbox', () => {
   it('runs the plugin, with its own storage and the editor who called', async () => {
     expect(await (await call('/count')).json()).toEqual({ count: 1, actor: null })
     expect(await (await call('/count', { id: 'u1', role: 'editor' })).json()).toEqual({ count: 2, actor: '{"id":"u1","role":"editor"}' })
-    const [stored] = await test.owner.select().from(tables.pluginKvData)
+    const [stored] = await test.owner.select().from(tables.moduleKvData)
     expect(stored).toMatchObject({ plugin: 'counter', key: 'count', value: 2 })
   })
 
@@ -162,7 +162,7 @@ describe('the sandbox', () => {
   it('passes the events it hears to the plugin (decision 0014)', async () => {
     const event = { id: 'e1', name: 'entries.entry.published', subject: { type: 'posts', id: 'p1' }, data: null }
     await host.event('counter', 'entries.entry.published', event)
-    const heard = (await test.owner.select().from(tables.pluginKvData)).find(row => row.key === 'heard')
+    const heard = (await test.owner.select().from(tables.moduleKvData)).find(row => row.key === 'heard')
     expect(heard?.value).toEqual({ event: 'entries.entry.published', payload: event })
   })
 
@@ -171,19 +171,19 @@ describe('the sandbox', () => {
     expect(await host.health('counter', signal)).toEqual({ ok: true, note: 'Counting' })
     await call('/break')
     await expect(host.health('counter', signal)).rejects.toThrow('The health answer is not JSON')
-    await test.owner.delete(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'broken')))
+    await test.owner.delete(tables.moduleKvData).where(and(eq(tables.moduleKvData.plugin, 'counter'), eq(tables.moduleKvData.key, 'broken')))
     await expect(host.health('nobody', signal)).rejects.toThrow('The plugin is not running')
   })
 
   it('runs a schedule as the plugin itself: done when it answers 2xx, failed otherwise, and called off by the worker (decision 0011 point 20)', async () => {
     const signal = new AbortController().signal
     await host.schedule('counter', 'tick', signal)
-    const ticks = (await test.owner.select().from(tables.pluginKvData)).find(row => row.key === 'ticks')
+    const ticks = (await test.owner.select().from(tables.moduleKvData)).find(row => row.key === 'ticks')
     expect(ticks?.counter).toBe(1)
     await expect(host.schedule('counter', 'fail', signal)).rejects.toThrow('the counter plugin answered 500 to its schedule fail')
     // A schedule it doesn't answer for is no success either.
     await expect(host.schedule('counter', 'unknown', signal)).rejects.toThrow('answered 404')
-    // Called off (the plugin switched off, the worker stopping): the call ends at once, with the worker's reason.
+    // Called off (the module switched off, the worker stopping): the call ends at once, with the worker's reason.
     const stop = new AbortController()
     const hanging = host.schedule('counter', 'hang', stop.signal)
     const reason = new Error('called off')
@@ -199,17 +199,17 @@ describe('the sandbox', () => {
       await expect(host.health('counter', AbortSignal.timeout(5_000))).rejects.toThrow('The health answer is longer than 4 KB')
       expect(Date.now() - started).toBeLessThan(2_000)
     } finally {
-      await test.owner.delete(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'endless')))
+      await test.owner.delete(tables.moduleKvData).where(and(eq(tables.moduleKvData.plugin, 'counter'), eq(tables.moduleKvData.key, 'endless')))
     }
   })
 
   it('gives an untrusted plugin kv.increment only with the kv capability, atomically', async () => {
     // counter's package declares kv.
     expect(await (await call('/hits')).json()).toEqual({ counts: Array.from({ length: 20 }, (_, i) => i + 1), error: null, total: 20 })
-    const [stored] = await test.owner.select().from(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'hits')))
+    const [stored] = await test.owner.select().from(tables.moduleKvData).where(and(eq(tables.moduleKvData.plugin, 'counter'), eq(tables.moduleKvData.key, 'hits')))
     expect(stored).toMatchObject({ counter: 20, value: null, accountId: null })
-    // A package that declares capabilities without kv gets no kv: refused, counted for the plugin, nothing written.
-    await test.owner.insert(tables.untrustedPlugins).values({
+    // A package that declares capabilities without kv gets no kv: refused, counted for the module, nothing written.
+    await test.owner.insert(tables.untrustedModules).values({
       name: 'nokv',
       version: '1.0.0',
       code: CODE,
@@ -218,15 +218,15 @@ describe('the sandbox', () => {
     await test.owner.insert(tables.plugins).values({ name: 'nokv', enabled: true, settings: {} })
     await host.sync([{ name: 'counter', code: CODE }, { name: 'nokv', code: CODE }])
     expect(await (await host.route('nokv', { method: 'GET', path: '/hits', query: {}, headers: {}, actor: null })).json()).toEqual({ counts: null, error: 'FORBIDDEN', total: null })
-    expect(await test.owner.select().from(tables.pluginKvData).where(eq(tables.pluginKvData.plugin, 'nokv'))).toEqual([])
-    const [refused] = await test.owner.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'nokv'))
+    expect(await test.owner.select().from(tables.moduleKvData).where(eq(tables.moduleKvData.plugin, 'nokv'))).toEqual([])
+    const [refused] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, 'nokv'))
     expect(refused).toMatchObject({ lastAction: 'capability.kv' })
     expect(refused!.count).toBeGreaterThanOrEqual(1)
     await host.sync([{ name: 'counter', code: CODE }])
   })
 
   it('runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0011)', async () => {
-    // Only the new plugin starts; a sync queued behind it reports how long it waited (a slow switch says so).
+    // Only the new module starts; a sync queued behind it reports how long it waited (a slow switch says so).
     const [first, second] = await Promise.all([
       host.sync([{ name: 'counter', code: CODE }, { name: 'busy', code: CODE }]),
       host.sync([{ name: 'counter', code: CODE }, { name: 'busy', code: CODE }])

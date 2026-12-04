@@ -57,10 +57,10 @@ describe('the network ranges kept in shade-programs', () => {
 describe('the version ranges kept in the frontend kit', () => {
   const NAMES = ['VERSION', 'COMPARATOR', 'parse', 'compare', 'comparePrerelease', 'ceiling', 'matches', 'sets', 'isVersionRange', 'compareVersions', 'satisfiesVersion']
 
-  it('are read the same by kernel/plugins/compat.ts and the frontend\'s scripts/version-range.ts', ({ skip }) => {
+  it('are read the same by kernel/modules/compat.ts and the frontend\'s scripts/version-range.ts', ({ skip }) => {
     const frontend = checkout('../frontend')
     if (!frontend) return skip('the frontend kit is not checked out next to SHADE')
-    expect(differences(resolve(root, 'shade/kernel/plugins/compat.ts'), resolve(frontend, 'scripts/version-range.ts'), NAMES)).toEqual([])
+    expect(differences(resolve(root, 'shade/kernel/modules/compat.ts'), resolve(frontend, 'scripts/version-range.ts'), NAMES)).toEqual([])
   })
 })
 

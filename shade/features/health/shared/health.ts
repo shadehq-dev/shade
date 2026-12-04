@@ -1,11 +1,11 @@
 /*
  * The health part's shapes (decision 0003 point 20.6, decision 0018 point 13.10), browser-safe: each module's
- * health and the outside services SHADE stopped calling for a while, on the Plugins page beside the plugins' health.
+ * health and the outside services SHADE stopped calling for a while, on the Modules page beside the modules' health.
  */
 import * as z from 'zod'
 import type { ModuleHealth } from '../../../kernel/module-switch.ts'
 
-/** Each module's health, beside the plugins' (decision 0003, point 20.6): from `GET /api/modules/health`, measured by the kernel's fault boundary. */
+/** Each module's health, beside the modules' (decision 0003, point 20.6): from `GET /api/modules/health`, measured by the kernel's fault boundary. */
 export type { ModuleHealth }
 
 /**

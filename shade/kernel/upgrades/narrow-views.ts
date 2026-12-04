@@ -4,15 +4,15 @@ import type { DbOrTx } from '../db/client.ts'
 import { scopeCheckSql } from '../data/scoped.ts'
 
 /*
- * The narrow views (decision 0019 point 8.2): the plugin SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read
- * an account's id by its address and an organisation's members inside the plugin's own statement. Every owner runs as
- * the one running role, so a column grant can't limit what a plugin reads of `accounts`, and a policy opening the table
+ * The narrow views (decision 0019 point 8.2): the module SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read
+ * an account's id by its address and an organisation's members inside the module's own statement. Every owner runs as
+ * the one running role, so a column grant can't limit what a module reads of `accounts`, and a policy opening the table
  * would open whole rows. Instead the row-security step makes two views of only the columns those conditions use, owned
  * by the database's owner (who owns the tables, so the views see their rows past the tables' policies) and filtered on
- * the statement's owner: a plugin whose tables refer to accounts or organisations sees rows, every other owner none.
- * Plugins get no policy on `accounts` or `organisation_members` themselves. A third shows the trash's collections and
- * entry ids (what the SDK's `trashedEntryIds` answers any plugin) to the plugins with collections, for `notInTrash` in
- * a plugin's read of its own collection. `security_barrier` keeps a caller's own conditions from running before the
+ * the statement's owner: a module whose tables refer to accounts or organisations sees rows, every other owner none.
+ * Modules get no policy on `accounts` or `organisation_members` themselves. A third shows the trash's collections and
+ * entry ids (what the SDK's `trashedEntryIds` answers any module) to the modules with collections, for `notInTrash` in
+ * a module's read of its own collection. `security_barrier` keeps a caller's own conditions from running before the
  * view's filter; only the view's owner may write through them.
  */
 
@@ -35,15 +35,15 @@ export interface ViewReader {
 }
 
 /** The views as the SDK's conditions read them; made by the row-security step, never by a migration. */
-export const accountsForPlugins = pgView(ACCOUNT_ADDRESSES.view, {
+export const accountsForModules = pgView(ACCOUNT_ADDRESSES.view, {
   id: uuid('id').notNull(),
   email: text('email').notNull()
 }).existing()
-export const organisationMembersForPlugins = pgView(ORGANISATION_MEMBERSHIPS.view, {
+export const organisationMembersForModules = pgView(ORGANISATION_MEMBERSHIPS.view, {
   organisationId: uuid('organisation_id').notNull(),
   accountId: uuid('account_id').notNull()
 }).existing()
-export const entryTrashForPlugins = pgView(TRASHED_ENTRIES.view, {
+export const entryTrashForModules = pgView(TRASHED_ENTRIES.view, {
   collection: text('collection').notNull(),
   entryId: text('entry_id').notNull()
 }).existing()
@@ -51,7 +51,7 @@ export const entryTrashForPlugins = pgView(TRASHED_ENTRIES.view, {
 const ident = (name: string): string => `"${name.replaceAll('"', '""')}"`
 
 /**
- * The statements that make `view` anew for `readers` (plugin owners, `plugin:<name>`), none matching no owner: the view
+ * The statements that make `view` anew for `readers` (module owners, `plugin:<name>`), none matching no owner: the view
  * itself, then every privilege but select taken from every role the owner's default privileges gave one, so nobody
  * but its owner writes through it.
  */

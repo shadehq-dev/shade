@@ -1,17 +1,17 @@
 import { builtinCollections, type CollectionConfig } from '@shadestack/core/collections'
 
 /**
- * Every collection on this instance: the built-in ones (imported directly — they are browser-safe) plus the plugins'
- * (usePluginContributions: a server package's replace a development plugin's of the same name). Those of plugins that
+ * Every collection on this instance: the built-in ones (imported directly — they are browser-safe) plus the modules'
+ * (useModuleContributions: a server package's replace a development module's of the same name). Those of modules that
  * are off are refused by `useCan`.
  */
 export function useCollections() {
-  const pluginCollections = usePluginContributions().collections.value
+  const moduleCollections = useModuleContributions().collections.value
   // Names, groups and field labels in the admin's language (known issue 3.3). Call it where the language may change
   // (a computed value), and it follows.
   const label = useLabel()
   const labelled = useLabelledField()
-  const all: CollectionConfig[] = [...builtinCollections, ...pluginCollections].map(collection => ({
+  const all: CollectionConfig[] = [...builtinCollections, ...moduleCollections].map(collection => ({
     ...collection,
     labels: { singular: label(collection.labels.singular), plural: label(collection.labels.plural) },
     ...(collection.admin?.group ? { admin: { ...collection.admin, group: label(collection.admin.group) } } : {}),

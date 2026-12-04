@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadPlugins } from '@shadestack/core/plugins'
-import { definePlugin, hashToken, apiTokens, auditLog } from '@shadestack/core/testing'
+import { loadModules } from '@shadestack/core/installed'
+import { defineModule, hashToken, apiTokens, auditLog } from '@shadestack/core/testing'
 import { createTeamMember } from '@shadestack/core/services'
 import { databaseDeps, parseCreateTokenArgs, runCreateToken } from '../../src/console/create-token.ts'
 import { consoleContext } from '../../src/console/context.ts'
@@ -49,7 +49,7 @@ describe('the create-token command', () => {
     plugins = async () => ({ leftOut: [] })
   })
   afterEach(async () => {
-    await loadPlugins([], { db: test.db, migrate: false })
+    await loadModules([], { db: test.db, migrate: false })
     rmSync(dir, { recursive: true, force: true })
     await test.drop()
   })
@@ -115,20 +115,20 @@ describe('the create-token command', () => {
 
   it('loads the plugins first, so an automation token can hold a plugin\'s actions', async () => {
     await member('admin', 'admin@example.org')
-    const shop = definePlugin({ name: 'token-shop', version: '1.0.0', description: 'A shop for the token test', permissions: { actions: { 'token-shop.orders.read': [] } } })
+    const shop = defineModule({ name: 'token-shop', version: '1.0.0', description: 'A shop for the token test', permissions: { actions: { 'token-shop.orders.read': [] } } })
     const seed = ['--email', 'admin@example.org', '--kind', 'automation', '--name', 'Seed', '--expires', '2099-01-01', '--action', 'token-shop.orders.read', '--stdout']
     expect(await run(seed)).toBe(1)
     expect(err.join('\n')).toMatch(/Not allowed for an automation token: token-shop\.orders\.read/)
 
     plugins = async () => {
-      await loadPlugins([shop], { db: test.db, migrate: false })
+      await loadModules([shop], { db: test.db, migrate: false })
       return { leftOut: [] }
     }
     expect(await run(seed)).toBe(0)
     const [token] = await test.owner.select().from(apiTokens).where(eq(apiTokens.kind, 'automation'))
     expect(token).toMatchObject({ actions: ['token-shop.orders.read'] })
 
-    // A plugin that could not be loaded is named.
+    // A module that could not be loaded is named.
     plugins = async () => ({ leftOut: ['website'] })
     await run(['--email', 'admin@example.org', '--kind', 'build', '--name', 'Site', '--stdout'])
     expect(err.at(-1)).toMatch(/^Not loaded: website/)

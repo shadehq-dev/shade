@@ -4,7 +4,7 @@ import { PostalAddress } from './addresses.ts'
 
 /*
  * Locations (decision 0002 point 21.3): the places of the business, each with its address. One is the main location:
- * the business's own address, the seller on a shop's invoices. Plugins read them; only admins change them.
+ * the business's own address, the seller on a shop's invoices. Modules read them; only admins change them.
  */
 
 /** What the Locations screen sends to add or change a location. */

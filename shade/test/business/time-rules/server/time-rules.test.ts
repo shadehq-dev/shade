@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { deleteTimeRules, ensureTimeRules, findTimeRules, saveTimeRules } from '../../../../business/time-rules/server/time-rules.ts'
 import * as tables from '../../../../exports/tables-all.ts'
-import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { forModule, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { testActor, testContext } from '../../../testing/context.ts'
 
@@ -19,7 +19,7 @@ describe('time rules (decision 0002 point 21.4)', () => {
   })
 
   const core = (): ServiceContext => testContext(test.db, { actor: testActor('admin', 'Admin') })
-  const ctx = (plugin = 'salon'): ServiceContext => forPlugin(core(), plugin)
+  const ctx = (plugin = 'salon'): ServiceContext => forModule(core(), plugin)
   const day = [{ from: '09:00', to: '17:00' }]
   const now = new Date('2026-11-18T10:00:00Z')
 
@@ -47,7 +47,7 @@ describe('time rules (decision 0002 point 21.4)', () => {
     expect(await deleteTimeRules(ctx('shop'), 'location:noord')).toBe(false)
     expect(await deleteTimeRules(ctx('salon'), 'location:noord')).toBe(true)
     expect(await findTimeRules(ctx('salon'), 'location:noord')).toBeNull()
-    await expect(ensureTimeRules(forPlugin(core(), 'salon'), 'Not A Key')).rejects.toThrow(/small letters/)
+    await expect(ensureTimeRules(forModule(core(), 'salon'), 'Not A Key')).rejects.toThrow(/small letters/)
     await expect(ensureTimeRules(core(), 'default')).rejects.toThrow(/context SHADE gave/)
   })
 })

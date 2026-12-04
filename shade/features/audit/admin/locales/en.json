@@ -4,7 +4,7 @@
     "search": "Search the summaries",
     "empty": "Nothing recorded yet.",
     "nobody": "System",
-    "plugin": "Plugin {name}",
+    "plugin": "Module {name}",
     "details": "Details",
     "action": "Action",
     "target": "Target",

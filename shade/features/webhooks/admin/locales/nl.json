@@ -1,7 +1,7 @@
 {
   "webhooks": {
     "title": "Webhooks",
-    "info": "Plugins kunnen andere systemen laten weten dat er iets gebeurt, zoals een bestelling die betaald is. Voeg het adres toe van het systeem dat het moet horen en kies de gebeurtenissen. Elk bericht wordt ondertekend met het eigen geheim van het adres (Standard Webhooks), zodat het andere systeem kan nagaan dat het van hier komt. Een bericht dat niet aankomt, wordt ongeveer een half uur lang opnieuw geprobeerd.",
+    "info": "Modules kunnen andere systemen laten weten dat er iets gebeurt, zoals een bestelling die betaald is. Voeg het adres toe van het systeem dat het moet horen en kies de gebeurtenissen. Elk bericht wordt ondertekend met het eigen geheim van het adres (Standard Webhooks), zodat het andere systeem kan nagaan dat het van hier komt. Een bericht dat niet aankomt, wordt ongeveer een half uur lang opnieuw geprobeerd.",
     "add": "Adres toevoegen",
     "addTitle": "Een webhookadres toevoegen",
     "editTitle": "Het webhookadres wijzigen",
@@ -11,8 +11,8 @@
     "saved": "Webhookadres opgeslagen",
     "saveFailed": "Het webhookadres kon niet worden opgeslagen",
     "empty": "Nog geen webhookadressen.",
-    "staleEvent": "Komt van een plugin die nu uit staat. Haal het weg om deze gebeurtenis niet meer te sturen.",
-    "noEvents": "Geen van de plugins die aan staan stuurt gebeurtenissen.",
+    "staleEvent": "Komt van een module die nu uit staat. Haal het weg om deze gebeurtenis niet meer te sturen.",
+    "noEvents": "Geen van de modules die aan staan stuurt gebeurtenissen.",
     "noneYet": "Nog niets verstuurd",
     "off": "Uit",
     "remove": "Verwijderen",
@@ -65,10 +65,10 @@
     },
     "errors": {
       "deliveryNotFound": "Aflevering niet gevonden",
-      "noPluginSends": "Geen plugin die aan staat stuurt deze gebeurtenissen",
-      "notInCapability": "Niet in de webhooks-mogelijkheid van de plugin",
+      "noModuleSends": "Geen module die aan staat stuurt deze gebeurtenissen",
+      "notInCapability": "Niet in de webhooks-mogelijkheid van de module",
       "addressNotFound": "Webhookadres niet gevonden",
-      "pluginsOwn": "Webhookgebeurtenissen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+      "modulesOwn": "Webhookgebeurtenissen horen bij een module: gebruik de context die SHADE de code van de module gaf",
       "draftsNotAsked": "Deze gebeurtenissen versturen concepten: vink eerst Ook concepten versturen aan"
     },
     "draftsWarning": "Concepten zijn nog niet openbaar: verstuur ze alleen naar een adres dat je onaf werk toevertrouwt.",

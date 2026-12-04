@@ -106,7 +106,7 @@ export const LinkView = z.object({
 })
 export type LinkView = z.infer<typeof LinkView>
 
-/** A link as a frontend's page sends it back: whose purpose (`owner`, a plugin or `core`), which, and the token. */
+/** A link as a frontend's page sends it back: whose purpose (`owner`, a module or `core`), which, and the token. */
 export const LinkInput = z.strictObject({
   owner: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
   purpose: CodePurpose,

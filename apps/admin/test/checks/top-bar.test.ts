@@ -14,11 +14,11 @@ function vueFiles(dir: string): string[] {
 }
 
 describe('the top bar', () => {
-  const dirs = ['apps/admin/app', 'apps/admin/gallery', 'shade/features', 'shade/business', 'shade/test/testing/fixtures/plugins']
+  const dirs = ['apps/admin/app', 'apps/admin/gallery', 'shade/features', 'shade/business', 'shade/test/testing/fixtures/modules']
   const files = dirs.flatMap(dir => vueFiles(join(root, dir))).map(file => ({ file: relative(root, file).split(sep).join('/'), text: readFileSync(file, 'utf8') }))
 
   // Every screen starts with AdminTopBar, so where it is, search, what waits and the site are the same everywhere; a
-  // screen with Nuxt UI's navbar of its own would lose them. Plugins are held to it when they build (topBarProblems).
+  // screen with Nuxt UI's navbar of its own would lose them. Modules are held to it when they build (topBarProblems).
   it('is the only place that draws Nuxt UI\'s navbar', () => {
     expect(files.filter(({ file, text }) => text.includes('<UDashboardNavbar') && file !== 'apps/admin/app/components/AdminTopBar.vue').map(({ file }) => file)).toEqual([])
   })

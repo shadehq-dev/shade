@@ -10,7 +10,7 @@ import type { FieldDescriptor } from '@shadestack/core/schema'
  * not translated yet says so (decision 0008). `readOnly`: the team member's role may read the field, not change it
  * (decision 0010 point 18): it is shown disabled, with a note screen readers read with the field.
  * A toggle is drawn as a `SettingRow` (an admin pattern, decision 0012 point 16): its label and one line of help beside
- * the switch, so every form's on/off settings look the same, a plugin's settings among them.
+ * the switch, so every form's on/off settings look the same, a module's settings among them.
  */
 const props = defineProps<{
   field: FieldDescriptor

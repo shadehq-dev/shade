@@ -1,14 +1,14 @@
 import { and, eq } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
+import { moduleOfContext, type ServiceContext, withDb, inTransaction } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, changedMeanwhile, conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { isInstalledModuleOn } from '../../../kernel/modules/switch.ts'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { log } from '../../../kernel/log.ts'
 import { fittingLanguage } from '../../../kernel/languages.ts'
-import { coreCatalogue, messagesFrom, pluginCatalogue, textsIn, type MessageCatalogue } from '../../../kernel/messages.ts'
+import { coreCatalogue, messagesFrom, moduleCatalogue, textsIn, type MessageCatalogue } from '../../../kernel/messages.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import {
@@ -27,7 +27,7 @@ import {
   type EmailValues
 } from '../shared/templates.ts'
 import { editorLanguages } from './editors.ts'
-import { pluginEmailTemplates, type PluginEmailTemplate } from './manifest.ts'
+import { moduleEmailTemplates, type ModuleEmailTemplate } from './manifest.ts'
 import { sendSettingsTest } from './email.ts'
 import { emailTemplates } from './email.sql.ts'
 import { db } from './data.ts'
@@ -36,7 +36,7 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
 /*
  * The wording of core's emails (decision 0013 point 23): admins edit the subject and body of each email per language, with
  * the placeholders it declares (`EMAIL_TEMPLATES`); only edited versions are stored. The defaults are texts in locale
- * files (batch ES2): core's in `shade/locales`, a plugin's in its own `locales`, so a language is one more file. An email
+ * files (batch ES2): core's in `shade/locales`, a module's in its own `locales`, so a language is one more file. An email
  * is kept in the site's languages and those its files add. Core's parts compose their emails with `composeEmail`, which
  * takes the edited version when there is one and the default otherwise.
  */
@@ -57,9 +57,9 @@ interface Resolved {
 
 const coreResolved = (id: EmailTemplateId): Resolved => ({ id, group: EMAIL_TEMPLATES[id].group, placeholders: EMAIL_TEMPLATES[id].placeholders, catalogue: coreCatalogue(), owner: CORE, prefix: `emails.${id}` })
 
-/** A plugin's declared email, as one definition in the Messages screen's `plugins` group, named in each language of its files. */
-function pluginResolved(plugin: string, key: string, template: PluginEmailTemplate): Resolved {
-  const catalogue = pluginCatalogue(plugin)
+/** A module's declared email, as one definition in the Messages screen's `plugins` group, named in each language of its files. */
+function moduleResolved(plugin: string, key: string, template: ModuleEmailTemplate): Resolved {
+  const catalogue = moduleCatalogue(plugin)
   const prefix = `emails.${key}`
   const named = (field: 'title' | 'description') => textsIn(catalogue, `${prefix}.${field}`, Object.keys(catalogue), 'en', plugin)
   return {
@@ -73,13 +73,13 @@ function pluginResolved(plugin: string, key: string, template: PluginEmailTempla
   }
 }
 
-/** The email of an id: core's first, else a plugin's, only while the plugin is on; undefined for none. */
+/** The email of an id: core's first, else a module's, only while the module is on; undefined for none. */
 function resolve(id: string): Resolved | undefined {
   if (Object.hasOwn(EMAIL_TEMPLATES, id)) return coreResolved(id as EmailTemplateId)
-  for (const [plugin, templates] of pluginEmailTemplates()) {
-    if (!id.startsWith(`${plugin}.`) || !isPluginOn(plugin)) continue
+  for (const [plugin, templates] of moduleEmailTemplates()) {
+    if (!id.startsWith(`${plugin}.`) || !isInstalledModuleOn(plugin)) continue
     const key = id.slice(plugin.length + 1)
-    if (Object.hasOwn(templates, key)) return pluginResolved(plugin, key, templates[key]!)
+    if (Object.hasOwn(templates, key)) return moduleResolved(plugin, key, templates[key]!)
   }
   return undefined
 }
@@ -155,20 +155,20 @@ async function composeResolved(db: DbOrTx, resolved: Resolved, language: string,
 }
 
 /**
- * A plugin's own email in a language (decision 0013 point 25; experimental): the admin's edited wording or the plugin's
+ * A module's own email in a language (decision 0013 point 25; experimental): the admin's edited wording or the module's
  * default for `key` (declared in its manifest's `emailTemplates`, its texts in its locale files), filled with `values` as
  * plain text, as core's are: a value is never read as a placeholder, and the subject is one line. Every declared
- * placeholder needs a value (the plugin's bug otherwise, thrown). Send the result with `sendEmail`. FORBIDDEN outside a
- * plugin's context.
+ * placeholder needs a value (the module's bug otherwise, thrown). Send the result with `sendEmail`. FORBIDDEN outside a
+ * module's context.
  */
-export async function composePluginEmail(ctx: ServiceContext, key: string, language: string, values: Readonly<Record<string, string>>): Promise<{ subject: string, text: string }> {
-  const plugin = pluginOfContext(ctx)
-  if (!plugin) throw forbidden({ key: 'email.errors.bulkPluginsOnly' }, 'Only a plugin has emails of its own')
-  const template = pluginEmailTemplates().find(([name]) => name === plugin)?.[1][key]
+export async function composeModuleEmail(ctx: ServiceContext, key: string, language: string, values: Readonly<Record<string, string>>): Promise<{ subject: string, text: string }> {
+  const plugin = moduleOfContext(ctx)
+  if (!plugin) throw forbidden({ key: 'email.errors.bulkModulesOnly' }, 'Only a plugin has emails of its own')
+  const template = moduleEmailTemplates().find(([name]) => name === plugin)?.[1][key]
   if (!template) throw new Error(`The plugin ${plugin} declares no email "${key}" in emailTemplates`)
   const missing = template.placeholders.filter(placeholder => !Object.hasOwn(values, placeholder.name)).map(placeholder => placeholder.name)
   if (missing.length) throw new Error(`The email ${plugin}.${key} needs a value for: ${missing.join(', ')}`)
-  return composeResolved(db(ctx), pluginResolved(plugin, key, template), language, values)
+  return composeResolved(db(ctx), moduleResolved(plugin, key, template), language, values)
 }
 
 function viewOf(resolved: Resolved, rows: readonly (typeof emailTemplates.$inferSelect)[], site: SiteLanguages): EmailTemplateView {
@@ -192,7 +192,7 @@ function viewOf(resolved: Resolved, rows: readonly (typeof emailTemplates.$infer
 export async function listEmailTemplates(ctx: ServiceContext): Promise<EmailTemplateView[]> {
   assertCan(ctx.actor, 'settings.update')
   const [rows, site] = await Promise.all([db(ctx).select().from(emailTemplates), siteLanguages(db(ctx))])
-  const plugins = pluginEmailTemplates().filter(([plugin]) => isPluginOn(plugin)).flatMap(([plugin, templates]) => Object.entries(templates).map(([key, template]) => pluginResolved(plugin, key, template)))
+  const plugins = moduleEmailTemplates().filter(([plugin]) => isInstalledModuleOn(plugin)).flatMap(([plugin, templates]) => Object.entries(templates).map(([key, template]) => moduleResolved(plugin, key, template)))
   return [...(Object.keys(EMAIL_TEMPLATES) as EmailTemplateId[]).map(coreResolved), ...plugins].map(resolved => viewOf(resolved, rows, site))
 }
 

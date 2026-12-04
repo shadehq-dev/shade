@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { readAdminKvValue, writeAdminKvValue } from '../../../../features/kv/server/admin-values.ts'
-import { pluginKvData } from '../../../../features/kv/server/kv.sql.ts'
+import { moduleKvData } from '../../../../features/kv/server/kv.sql.ts'
 
 /*
- * An admin's own values for an untrusted plugin's admin page, kept in the plugin's kv under `admin:<page>` (decision
+ * An admin's own values for an untrusted module's admin page, kept in the module's kv under `admin:<page>` (decision
  * 0003 point 20.2), saved only over the value the page loaded.
  */
 describe('an admin\'s values in a plugin\'s kv', () => {
@@ -16,14 +16,14 @@ describe('an admin\'s values in a plugin\'s kv', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    await test.owner.delete(pluginKvData)
+    await test.owner.delete(moduleKvData)
   })
 
   it('reads none until one is written, then the value with when it was written', async () => {
     expect(await readAdminKvValue(test, 'shop', 'admin:settings')).toBeNull()
     await writeAdminKvValue(test, 'shop', 'admin:settings', { greeting: 'Hallo' })
     expect(await readAdminKvValue(test, 'shop', 'admin:settings')).toEqual({ value: { greeting: 'Hallo' }, updatedAt: expect.any(Date) })
-    // Another plugin's key of the same name is another value.
+    // Another module's key of the same name is another value.
     expect(await readAdminKvValue(test, 'other', 'admin:settings')).toBeNull()
   })
 
@@ -48,11 +48,11 @@ describe('an admin\'s values in a plugin\'s kv', () => {
   })
 
   it('makes whatever the key held a plain value of its own that never expires', async () => {
-    await test.owner.insert(pluginKvData).values({ plugin: 'shop', key: 'admin:settings', counter: 3, expiresAt: new Date(Date.now() + 60_000), accountId: '11111111-1111-4111-8111-111111111111' })
+    await test.owner.insert(moduleKvData).values({ plugin: 'shop', key: 'admin:settings', counter: 3, expiresAt: new Date(Date.now() + 60_000), accountId: '11111111-1111-4111-8111-111111111111' })
     // A value an account holds is not the admin's: reading gives none.
     expect(await readAdminKvValue(test, 'shop', 'admin:settings')).toBeNull()
     await writeAdminKvValue(test, 'shop', 'admin:settings', { greeting: 'Hallo' })
-    const [row] = await test.owner.select().from(pluginKvData)
+    const [row] = await test.owner.select().from(moduleKvData)
     expect(row).toMatchObject({ value: { greeting: 'Hallo' }, counter: null, accountId: null, expiresAt: null })
   })
 })

@@ -7,24 +7,24 @@
 // marker numbers.
 //
 // What it asks, by area: the hot paths of the 14 November review (full size only), then the items the 1 December
-// evaluation flagged: referrer scans, counting on writes, the plugin manager, privacy, retention, the publish lock, the
+// evaluation flagged: referrer scans, counting on writes, the module manager, privacy, retention, the publish lock, the
 // cache, mailing lists, search and the content API's repeated read.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createDb } from '../../shade/exports/db.ts'
 import { createLocalFiles, createPreviewTokens, createVault, log, SYSTEM_ACTOR_ID, trace, type ServiceContext } from '../../shade/exports/core.ts'
 import { resetPermissions } from '../../shade/exports/testing.ts'
-import { loadDevPlugins } from '../../shade/exports/plugins.ts'
+import { loadDevModules } from '../../shade/exports/installed.ts'
 import { findReferrers } from '../../shade/features/entries/server/refs.ts'
-import { pluginKv } from '../../shade/features/kv/server/kv.ts'
-import { pluginFiles } from '../../shade/features/files/server/files.ts'
-import { hasCapability } from '../../shade/features/plugin-manager/server/capabilities.ts'
-import { pluginFetch, stubPluginNetwork } from '../../shade/features/plugin-manager/server/network.ts'
+import { moduleKv } from '../../shade/features/kv/server/kv.ts'
+import { moduleFiles } from '../../shade/features/files/server/files.ts'
+import { hasCapability } from '../../shade/features/packages/server/capabilities.ts'
+import { moduleFetch, stubModuleNetwork } from '../../shade/features/packages/server/network.ts'
 import { followPublicPaths } from '../../shade/features/paths/server/moves.ts'
 import { getUsage } from '../../shade/features/limits/server/limits.ts'
 import { listBulkLists } from '../../shade/business/mailing-lists/server/lists.ts'
 import { sendBulkEmail } from '../../shade/business/mailing-lists/server/subscriptions.ts'
-import { forPlugin } from '../../shade/kernel/context.ts'
-import { registerE2ePlugins, type E2ePlugin } from '../../e2e/plugins.ts'
+import { forModule } from '../../shade/kernel/context.ts'
+import { registerE2eModules, type E2eModule } from '../../e2e/modules.ts'
 import { FIXTURE_PLUGINS, PLUGIN_FOLDERS, instanceName, seedInstance, sqlOn, startApi, type InstanceInfo } from './seed.ts'
 
 const scale = Number(process.env.SCALE ?? 1)
@@ -57,7 +57,7 @@ const markRaw = sqlOn(marker)
 
 // ── The API: one process, role `all`, as the small profile runs it ───────────────────────────────────────────────────
 // Roles `admin` and `public` (an instance's two serving roles), without a worker: its background work would add its own
-// statements to every call's window. `public` answers the plugin routes of visitors (the cart).
+// statements to every call's window. `public` answers the module routes of visitors (the cart).
 const environment = { SHADE_PROXY_SECRET: PROXY_SECRET, SHADE_LIMIT_ENTRIES: '1000000' }
 const { child } = await startApi(info, PORT, 'admin', environment)
 const { child: publicChild } = await startApi(info, PORT + 1, 'public', environment)
@@ -77,11 +77,11 @@ async function call(method: string, path: string, headers: Record<string, string
   return { status: response.status, bytes: text.length, headers: response.headers, text }
 }
 
-// ── In-process context for the services a plugin or a script calls (the plugins registered as the API has them) ─────
+// ── In-process context for the services a module or a script calls (the modules registered as the API has them) ─────
 resetPermissions()
 const folders = [...PLUGIN_FOLDERS, ...FIXTURE_PLUGINS]
-const loaded = (await loadDevPlugins(folders)).map(({ plugin, dir }) => ({ plugin, dir }) as unknown as E2ePlugin)
-await registerE2ePlugins(loaded)
+const loaded = (await loadDevModules(folders)).map(({ plugin, dir }) => ({ plugin, dir }) as unknown as E2eModule)
+await registerE2eModules(loaded)
 const seedCtx: ServiceContext = {
   db,
   actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Perf' },
@@ -93,7 +93,7 @@ const seedCtx: ServiceContext = {
   vault: createVault(info.appSecret, 'shade:plugin-settings'),
   previews: createPreviewTokens(info.appSecret)
 }
-const as = (plugin: string) => forPlugin(seedCtx, plugin)
+const as = (plugin: string) => forModule(seedCtx, plugin)
 
 // ── Measuring ────────────────────────────────────────────────────────────────────────────────────────────────────────
 interface Sample {
@@ -177,7 +177,7 @@ if (scale === 1) {
   await measure(K, 'Sign-in (team), right password', signIn(info.admin.password), { runs: 3 })
   await measure(K, 'Sign-in (team), wrong password', signIn('not-the-password'), { runs: 3 })
   const commerce = '/api/v1/account/commerce'
-  await measure(K, 'Plugin route: commerce /product', async run => http('GET', `${commerce}/product?slug=product-${run + 1}`, {})())
+  await measure(K, 'Module route: commerce /product', async run => http('GET', `${commerce}/product?slug=product-${run + 1}`, {})())
   let cart = ''
   await measure(K, 'Cart: add', async () => {
     const answer = await call('POST', `${commerce}/cart/add`, {}, { cart, sku: 'P1-0', quantity: 1 })
@@ -207,23 +207,23 @@ let created = 0
 await measure(COUNT, 'Create an entry under an entries limit', async () => http('POST', '/api/collections/website-posts', adminHeaders, { data: { title: `Perf ${++created}`, slug: `perf-${Date.now()}-${created}` } })())
 const kvCtx = as('queue-probe')
 const kvKeys = Math.round(900 * scale)
-for (let n = 0; n < kvKeys; n++) await pluginKv(kvCtx).set(`seed/${n}`, { n })
+for (let n = 0; n < kvKeys; n++) await moduleKv(kvCtx).set(`seed/${n}`, { n })
 let kvWrites = 0
-await measure(COUNT, 'A kv write that checks room', only(() => pluginKv(kvCtx).set(`perf/${++kvWrites}`, { n: kvWrites })), { note: `${kvKeys} keys` })
+await measure(COUNT, 'A kv write that checks room', only(() => moduleKv(kvCtx).set(`perf/${++kvWrites}`, { n: kvWrites })), { note: `${kvKeys} keys` })
 const filesCtx = as('files-probe')
 const fileBytes = new Uint8Array(5_000)
 const fileCount = Math.round(100 * scale)
-for (let n = 0; n < fileCount; n++) await pluginFiles(filesCtx).put(`seed/${n}.pdf`, fileBytes, { contentType: 'application/pdf' })
+for (let n = 0; n < fileCount; n++) await moduleFiles(filesCtx).put(`seed/${n}.pdf`, fileBytes, { contentType: 'application/pdf' })
 let fileWrites = 0
-await measure(COUNT, 'A file upload under a quota', only(() => pluginFiles(filesCtx).put(`perf/${++fileWrites}.pdf`, fileBytes, { contentType: 'application/pdf' })), { note: `${fileCount} files` })
+await measure(COUNT, 'A file upload under a quota', only(() => moduleFiles(filesCtx).put(`perf/${++fileWrites}.pdf`, fileBytes, { contentType: 'application/pdf' })), { note: `${fileCount} files` })
 await measure(COUNT, 'The Usage page', http('GET', '/api/settings/usage', adminHeaders))
 await measure(COUNT, 'The Usage numbers in process (getUsage)', only(() => getUsage(seedCtx)))
 
-const PM = 'Plugin manager'
+const PM = 'Module manager'
 const websiteCtx = as('website')
 await measure(PM, 'One capability check', only(() => hasCapability(websiteCtx, 'content')))
-const restore = stubPluginNetwork({ resolve: async () => ['93.184.216.34'], send: async () => new Response('ok') })
-await measure(PM, 'One outbound call by a plugin (stand-in network)', only(() => pluginFetch(websiteCtx, 'https://fonts.googleapis.com/css2?family=Inter').then(response => response.text())))
+const restore = stubModuleNetwork({ resolve: async () => ['93.184.216.34'], send: async () => new Response('ok') })
+await measure(PM, 'One outbound call by a plugin (stand-in network)', only(() => moduleFetch(websiteCtx, 'https://fonts.googleapis.com/css2?family=Inter').then(response => response.text())))
 restore()
 
 const PR = 'Privacy'

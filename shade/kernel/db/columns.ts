@@ -32,7 +32,7 @@ export interface SecretColumn {
   column: string
 }
 
-/** The columns marked secret (`markSecret`) among `tables`, a module's exports or a plugin's `db.tables`: anything else in it is passed over. */
+/** The columns marked secret (`markSecret`) among `tables`, a module's exports or a module's `db.tables`: anything else in it is passed over. */
 export function secretColumnsIn(tables: Iterable<unknown>): SecretColumn[] {
   const found: SecretColumn[] = []
   for (const table of tables) {

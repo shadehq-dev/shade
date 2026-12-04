@@ -2,10 +2,10 @@ import { toAccountId } from '@shadestack/core/schema'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as tables from '@shadestack/core/testing'
-import { forbidden, forPlugin, giveAccountRole, takeAccountRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
-import { inTransaction, sendRealtimeMessage, definePlugin, setModuleSwitch, setPluginSwitch } from '@shadestack/core/testing'
+import { forbidden, forModule, giveAccountRole, takeAccountRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
+import { inTransaction, sendRealtimeMessage, defineModule, setModuleSwitch, setInstalledModuleSwitch } from '@shadestack/core/testing'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
+import { loadModules, type LoadedModules } from '@shadestack/core/installed'
 import { eq } from 'drizzle-orm'
 import { WebSocket } from 'ws'
 import * as z from 'zod'
@@ -27,7 +27,7 @@ import { signUpAccount } from '../testing/auth.ts'
 const SITE = 'https://www.example.test'
 const FRONTEND = 'https://app.example.test'
 
-const chat = definePlugin({
+const chat = defineModule({
   name: 'socket-chat',
   version: '1.0.0',
   description: 'Test only',
@@ -68,7 +68,7 @@ const chat = definePlugin({
 describe('two-way connections with visitors (decision 0014 point 15)', () => {
   let test: TestDatabase
   let redis: RedisPorts
-  let loaded: LoadedPlugins
+  let loaded: LoadedModules
   let runtime: ReturnType<typeof testRuntimeOn>
   let server: Server
   let port: number
@@ -76,23 +76,23 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    loaded = await loadPlugins([chat], { db: test.db, owner: test.owner, migrate: true })
+    loaded = await loadModules([chat], { db: test.db, owner: test.owner, migrate: true })
   })
   afterAll(async () => {
     await test.drop()
   })
   beforeEach(async () => {
     await test.owner.delete(tables.accounts)
-    await test.owner.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'socket-chat'))
-    await test.owner.insert(tables.pluginCapabilities).values([{ plugin: 'socket-chat', capability: 'realtime', state: 'active' }, { plugin: 'socket-chat', capability: 'accounts', state: 'active' }])
+    await test.owner.delete(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.plugin, 'socket-chat'))
+    await test.owner.insert(tables.moduleCapabilities).values([{ plugin: 'socket-chat', capability: 'realtime', state: 'active' }, { plugin: 'socket-chat', capability: 'accounts', state: 'active' }])
     await test.owner.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'accounts'))
     await test.owner.insert(tables.providerSettings).values({ name: 'accounts', settings: { enabled: true } })
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     setModuleSwitch([])
     redis = memoryRedis()
   })
   afterEach(async () => {
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     setModuleSwitch([])
     for (const client of clients.splice(0)) client.terminate()
     endSockets()
@@ -165,7 +165,7 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     expect((await connect('/rooms/a', { cookie: ann.cookie, origin: 'https://evil.example.test' })).status).toBe(403)
     expect((await connect('/rooms/a', { cookie: ann.cookie, origin: '' })).status).toBe(403)
     expect((await connect('/lobby', { origin: 'https://evil.example.test' })).status).toBe(403)
-    // Nobody signed in; signed in without the ability; the plugin's own refusal; no such socket.
+    // Nobody signed in; signed in without the ability; the module's own refusal; no such socket.
     expect((await connect('/rooms/a')).status).toBe(401)
     expect((await connect('/rooms/a', { cookie: nobody.cookie })).status).toBe(403)
     const secret = await connect('/rooms/secret', { cookie: ann.cookie })
@@ -193,8 +193,8 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
     expect([(await a.next()).type, (await a.next()).type].sort()).toEqual(['said', 'sent'])
     await quiet()
     expect(c.inbox).toEqual([])
-    // The plugin's own sends, by topic: to one account, and refused for what is not a message.
-    const plugin = forPlugin(baseContext(runtime, 'api'), 'socket-chat')
+    // The module's own sends, by topic: to one account, and refused for what is not a message.
+    const plugin = forModule(baseContext(runtime, 'api'), 'socket-chat')
     await sendRealtimeMessage(plugin, `account:${bob.id}`, 'direct', { n: 1 })
     expect(await b.next()).toEqual({ type: 'direct', data: { n: 1 } })
     await quiet()
@@ -297,11 +297,11 @@ describe('two-way connections with visitors (decision 0014 point 15)', () => {
   it('closes when the plugin or the realtime feature is switched off (point 5), and refuses new connections', async () => {
     const app = await start()
     const ann = await member(app, 'ann@example.test')
-    const byPlugin = listen_(await open('/rooms/a', { cookie: ann.cookie })).closed
-    setPluginSwitch(['socket-chat'], [])
-    expect(await byPlugin).toBe(4404)
+    const byModule = listen_(await open('/rooms/a', { cookie: ann.cookie })).closed
+    setInstalledModuleSwitch(['socket-chat'], [])
+    expect(await byModule).toBe(4404)
     expect((await connect('/rooms/a', { cookie: ann.cookie })).status).toBe(404)
-    setPluginSwitch([], [])
+    setInstalledModuleSwitch([], [])
     const byFeature = listen_(await open('/rooms/a', { cookie: ann.cookie })).closed
     setModuleSwitch(['realtime'])
     expect(await byFeature).toBe(4404)

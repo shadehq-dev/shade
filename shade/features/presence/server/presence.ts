@@ -15,7 +15,7 @@ import { PRESENCE_HEARTBEAT_MS, type PresentMember } from '../shared/presence.ts
  * every save of the entry, is announced on the entry's team topic (`presenceChannel`) between containers; the
  * editors' streams (`apps/api/src/http/controllers/presence.ts`) read again what their member may see.
  *
- * Only team members in person, through the admin's session (`via: 'admin'`), never a token, a plugin or a visitor; and
+ * Only team members in person, through the admin's session (`via: 'admin'`), never a token, a module or a visitor; and
  * only on entries of collections they may read, checked on every heartbeat and every read.
  */
 
@@ -99,7 +99,7 @@ export async function entryPresence(ctx: ServiceContext, slug: string, id: strin
 }
 
 /**
- * Who saved the entry last (`updated_by`), with their name: null for nobody's save (a plugin acting as itself, core's
+ * Who saved the entry last (`updated_by`), with their name: null for nobody's save (a module acting as itself, core's
  * own work), the name null for a member who is gone.
  */
 export async function entrySavedBy(ctx: ServiceContext, slug: string, id: string): Promise<{ id: string, name: string | null } | null> {
