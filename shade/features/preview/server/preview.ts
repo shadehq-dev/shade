@@ -62,7 +62,7 @@ export function verifyCorePreviewToken(secret: string, token: string, now: Date 
  * Signs a preview token for one version of a module's record (decision 0012).
  *
  * Format: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(key, that first part))`,
- * payload = `{ module, subject, versionId, locale?, exp }` with `exp = now + PREVIEW_TOKEN_TTL_SECONDS` (seconds).
+ * payload = `{ plugin, subject, versionId, locale?, exp }` with `exp = now + PREVIEW_TOKEN_TTL_SECONDS` (seconds).
  * `secret` is the app secret (APP_SECRET), passed in by the caller — core never reads env; the key is derived from it
  * (HKDF, purpose `shade:preview-tokens`), never the secret as is.
  * Throws if the secret is shorter than 32 characters (misconfiguration).

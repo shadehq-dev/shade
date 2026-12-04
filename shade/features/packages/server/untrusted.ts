@@ -246,7 +246,7 @@ export function untrustedModuleOf(row: Pick<UntrustedRow, 'name' | 'version' | '
 /**
  * Switches an untrusted module off because the sandbox's watchdog stopped it (decision 0011), and keeps the reason for
  * the Modules screen. Run by the system (the API process that saw it), not by an editor: no permission of its own.
- * Audit `modules.limit`, next to the switch's own `modules.disable`.
+ * Audit `plugins.limit`, next to the switch's own `plugins.disable`.
  */
 export async function stopUntrustedModule(ctx: ServiceContext, name: string, reason: string): Promise<void> {
   const system = systemContext(ctx, 'sandbox')
@@ -291,7 +291,7 @@ async function untrustedAllowed(db: DbOrTx): Promise<boolean> {
   return row?.allowed ?? false
 }
 
-/** Whether untrusted modules are allowed, and which signing keys this instance trusts. Permission: `modules.read`. */
+/** Whether untrusted modules are allowed, and which signing keys this instance trusts. Permission: `plugins.read`. */
 export async function getUntrustedModuleSettings(ctx: ServiceContext): Promise<UntrustedModuleSettingsInfo> {
   assertCan(ctx.actor, 'plugins.read')
   return { allowUntrusted: await untrustedAllowed(moduleDb(ctx)), trustedKeys: (ctx.trustedModuleKeys ?? []).map(key => key.name) }
@@ -310,7 +310,7 @@ async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<Mo
   return signature
 }
 
-/** Allows or refuses untrusted modules (decision 0011: off by default). Permission: `modules.manage`. Audit `modules.untrusted`. */
+/** Allows or refuses untrusted modules (decision 0011: off by default). Permission: `plugins.manage`. Audit `plugins.untrusted`. */
 export async function updateUntrustedModuleSettings(ctx: ServiceContext, input: z.input<typeof UntrustedModuleSettings>): Promise<UntrustedModuleSettings> {
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUntrusted } = parseInput(UntrustedModuleSettings, input)
@@ -405,7 +405,7 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
 
 /**
  * What a sandbox package asks for, for the consent screen, and who signed it. Nothing is stored.
- * - Permission: `modules.manage`. FORBIDDEN while untrusted modules are not allowed, unless it is signed with a trusted
+ * - Permission: `plugins.manage`. FORBIDDEN while untrusted modules are not allowed, unless it is signed with a trusted
  *   key.
  * - VALIDATION when the file is not a valid sandbox package (the issues say where), its declaration asks for what an
  *   untrusted module may not have (one sentence each, decision 0011), or a trusted key's signature does not match (the
@@ -422,13 +422,13 @@ export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): P
 
 /**
  * Installs a sandbox package, or updates the untrusted module of that name (decision 0011).
- * - Permission: `modules.manage`. FORBIDDEN while untrusted modules are not allowed, unless it is signed with a trusted key
+ * - Permission: `plugins.manage`. FORBIDDEN while untrusted modules are not allowed, unless it is signed with a trusted key
  *   (decision 0011; the consent is asked all the same). Who signed it is kept with it.
  * - The consent: `confirm` must be the module's name (VALIDATION otherwise). Typing it agrees to its required
  *   capabilities; its optional ones are on only when `accepted` says so (an update keeps what was switched on), and the
  *   states are recorded (`plugin_capabilities`, decision 0011).
  * - A new module is installed switched off; an update keeps its switch and settings.
- * - Audit `modules.install` with the version, capabilities and hosts consented to.
+ * - Audit `plugins.install` with the version, capabilities and hosts consented to.
  */
 export async function installSandboxPackage(ctx: ServiceContext, input: z.input<typeof InstallModuleInput>): Promise<ModuleConsent> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -480,8 +480,8 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
 
 /**
  * Removes an untrusted module: its code, its settings and what core keeps for it (its kv, planned notifications…).
- * - Permission: `modules.manage`. NOT_FOUND for names that are not untrusted modules.
- * - `confirm` must be the module's name (VALIDATION). Audit `modules.remove`.
+ * - Permission: `plugins.manage`. NOT_FOUND for names that are not untrusted modules.
+ * - `confirm` must be the module's name (VALIDATION). Audit `plugins.remove`.
  */
 export async function removeUntrustedModule(ctx: ServiceContext, name: string, input: z.input<typeof RemoveUntrustedModuleInput>): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -507,7 +507,7 @@ export async function removeUntrustedModule(ctx: ServiceContext, name: string, i
   announce(ctx, 'sandbox', 'removed')
 }
 
-/** An untrusted module's kv, to save before removing it. Permission: `modules.manage`. Audit `modules.export`. */
+/** An untrusted module's kv, to save before removing it. Permission: `plugins.manage`. Audit `plugins.export`. */
 export async function exportUntrustedModuleData(ctx: ServiceContext, name: string): Promise<{ plugin: string, version: string, data: Record<string, unknown> }> {
   assertCan(ctx.actor, 'plugins.manage')
   const [row] = await moduleDb(ctx).select().from(untrustedModules).where(eq(untrustedModules.name, name))

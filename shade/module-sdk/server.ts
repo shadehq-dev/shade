@@ -155,9 +155,9 @@ export function actAsModule<C extends ServiceContext>(ctx: C): C {
 }
 /**
  * What every route a module's settings section calls to change (or read) the module's configuration checks first
- * (decision 0012): FORBIDDEN unless the editor may manage modules (`modules.manage`), UNAUTHORIZED without one. Module
+ * (decision 0012): FORBIDDEN unless the editor may manage modules (`plugins.manage`), UNAUTHORIZED without one. Module
  * configuration is for admins only, whatever the module's own actions say: those can be granted to editors and to
- * custom roles, `modules.manage` never. Hiding the section's tab from others is a convenience; this is the check. (Or
+ * custom roles, `plugins.manage` never. Hiding the section's tab from others is a convenience; this is the check. (Or
  * save through core's `PUT /api/plugins/catalog/<name>/settings`, which checks it itself.)
  */
 export function assertModuleAdmin(ctx: Pick<ServiceContext, 'actor'>): void {

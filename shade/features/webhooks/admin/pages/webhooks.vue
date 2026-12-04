@@ -7,7 +7,7 @@ import type { WebhookDelivery, WebhookEndpoint, WebhookEndpointCreated, WebhookE
  * from SHADE's own and those the modules that are on send (decision 0014: every event with an external view), an
  * entry's drafts only after ticking Also send drafts, and copies its signing secret,
  * shown once. Each address has its delivery log, where an event that did not get through after all its tries is sent
- * again. Admins only (`modules.manage`): where the modules' data goes is theirs to decide.
+ * again. Admins only (`plugins.manage`): where the modules' data goes is theirs to decide.
  */
 
 definePageMeta({ can: 'plugins.manage' })

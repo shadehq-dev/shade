@@ -35,14 +35,14 @@ async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promis
   return page
 }
 
-/** The admin pages of untrusted modules that are on, for the sidebar. Permission: `modules.manage`. */
+/** The admin pages of untrusted modules that are on, for the sidebar. Permission: `plugins.manage`. */
 export async function listUntrustedModulePages(ctx: ServiceContext): Promise<UntrustedModulePageLink[]> {
   assertCan(ctx.actor, 'plugins.manage')
   const rows = await db(ctx).select({ name: untrustedModules.name, manifest: untrustedModules.manifest }).from(untrustedModules).orderBy(asc(untrustedModules.name))
   return rows.filter(row => isInstalledModuleOn(row.name)).flatMap(row => (row.manifest.adminPages ?? []).map(page => linkOf(row.name, page)))
 }
 
-/** One admin page with its fields and what was saved. Permission: `modules.manage`. NOT_FOUND. */
+/** One admin page with its fields and what was saved. Permission: `plugins.manage`. NOT_FOUND. */
 export async function getUntrustedModulePage(ctx: ServiceContext, plugin: string, slug: string): Promise<UntrustedModulePage> {
   assertCan(ctx.actor, 'plugins.manage')
   const page = await pageOf(ctx, plugin, slug)
@@ -52,9 +52,9 @@ export async function getUntrustedModulePage(ctx: ServiceContext, plugin: string
 
 /**
  * Saves an admin page: its values, checked against its fields, into the module's kv.
- * - Permission: `modules.manage`. NOT_FOUND; VALIDATION with an issue per field; CONFLICT
+ * - Permission: `plugins.manage`. NOT_FOUND; VALIDATION with an issue per field; CONFLICT
  *   (`common.errors.changedMeanwhile`) when `baseUpdatedAt` is sent and the values were written since.
- * - Audit `modules.page`.
+ * - Audit `plugins.page`.
  */
 export async function saveUntrustedModulePage(ctx: ServiceContext, plugin: string, slug: string, input: z.input<typeof SaveUntrustedModulePageInput>): Promise<UntrustedModulePage> {
   assertCan(ctx.actor, 'plugins.manage')

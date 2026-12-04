@@ -91,7 +91,7 @@ function isSwitchedOff(action: string): boolean {
   return false
 }
 
-/** The lifts of the actions modules registered as they came (`ActionLift`), by action. */
+/** The lifts of the actions modules registered one by one at run time (`ActionLift`), by action. */
 const lifts = new Map<string, ActionLift>()
 
 /** Whether `cls` of `action` is lifted over one of `surfaces` (`ActionLift`). */
@@ -357,10 +357,10 @@ function applyModule(declaration: ModulePermissions): void {
 }
 
 /**
- * Registers actions a module adds as they come, beside its declaration (`registerModulePermissions`): content's
+ * Registers actions a module adds one by one at run time, beside its declaration (`registerModulePermissions`): content's
  * collections, as the content model is registered. Each is named as the declaration's `registers` says, has its classes,
  * may lift one of them on one token surface (`ActionLift`) and may be held by core's own work (`system`); default
- * grants as in a declaration. Each is the module's, or the module's its `plugin` names (`ownerOf`: a module's
+ * grants as in a declaration. Each belongs to the module itself, or to the installed module its `plugin` names (`ownerOf`: that module's
  * collection). They are no core actions (`isCoreAction`): `unregisterActions` forgets them again. Throws
  * for a module that has not declared its permissions, and as `registerActions` does, before anything is registered.
  */
@@ -394,7 +394,7 @@ function registerKernelActions(): void {
 }
 
 /**
- * Forgets actions a module registered, or a module as they came (`registerModuleActions`), with their owners, grants
+ * Forgets actions a module declared or registered at run time (`registerModuleActions`), with their owners, grants
  * and lifts (the module loader, before the catalog loads again; content, before the content model registers again).
  */
 export function unregisterActions(actions: readonly string[]): void {

@@ -66,7 +66,7 @@ export interface SchedulerOptions {
   leases: Leases
   /** A context per run: the system's for core's schedules; the scheduler makes a module's its own actor. */
   contextFactory: (name: string) => ServiceContext
-  /** Whether a module is switched on (`isModuleOn`). */
+  /** Whether a module is switched on (`isInstalledModuleOn`). */
   isInstalledModuleOn: (plugin: string) => boolean
   /** This worker's id: the lease's holder. */
   holder: string

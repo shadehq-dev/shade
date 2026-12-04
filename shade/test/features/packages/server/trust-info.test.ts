@@ -78,7 +78,7 @@ describe('trust on the Modules page (decision 0011)', () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: false })
     expect(await instanceTrust(as(), { ...config, trustedModuleKeys: [], devModules: ['/work/shade-plugin-shop'] })).toMatchObject({ keys: [], development: true })
 
-    // `modules.read`: admins only.
+    // `plugins.read`: admins only.
     await expect(instanceTrust(as('editor'), config)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(instanceTrust(as(null), config)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })

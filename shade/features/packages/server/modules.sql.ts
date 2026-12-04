@@ -22,7 +22,7 @@ markSecret(plugins, ['secrets'])
 /**
  * What an uninstall deleted (decision 0011: uninstall takes a backup first): the module's settings without
  * secrets, its tables and its collections' entries, as JSON. Kept until an admin deletes it; it may hold personal
- * data (form submissions), so it is only readable with `modules.manage`.
+ * data (form submissions), so it is only readable with `plugins.manage`.
  */
 export const moduleBackups = pgTable('plugin_backups', {
   id: id(),

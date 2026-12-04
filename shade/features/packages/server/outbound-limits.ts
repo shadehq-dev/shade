@@ -47,7 +47,7 @@ async function limitsOf(db: DbOrTx): Promise<OutboundLimit[]> {
   return limits
 }
 
-/** The modules' calls out now (calls in the last minute, calls refused in the last hour) and the limits. Permission: `modules.read`. */
+/** The modules' calls out now (calls in the last minute, calls refused in the last hour) and the limits. Permission: `plugins.read`. */
 export async function listOutboundCalls(ctx: ServiceContext): Promise<OutboundCalls> {
   assertCan(ctx.actor, 'plugins.read')
   const limits = await limitsOf(db(ctx))
@@ -57,8 +57,8 @@ export async function listOutboundCalls(ctx: ServiceContext): Promise<OutboundCa
 }
 
 /**
- * An admin's limit for a module's calls to each host, or `null` to take it away. Permission: `modules.manage`. Never above
- * the default (VALIDATION); NOT_FOUND for a module that is not installed. Audited as `modules.outbound-limit`. Takes
+ * An admin's limit for a module's calls to each host, or `null` to take it away. Permission: `plugins.manage`. Never above
+ * the default (VALIDATION); NOT_FOUND for a module that is not installed. Audited as `plugins.outbound-limit`. Takes
  * effect at the next call (it is read at every call).
  */
 export async function setOutboundLimit(ctx: ServiceContext, input: SetOutboundLimitInput): Promise<OutboundCalls> {

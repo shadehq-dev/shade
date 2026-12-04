@@ -11,7 +11,7 @@ definePageMeta({ can: 'plugins.read' })
 
 /**
  * The module catalog (decision 0011): every module with its state, a switch to turn it on or off, and its
- * settings. Admins only (`modules.read` to see, `modules.manage` to change). A module that needs setup cannot be
+ * settings. Admins only (`plugins.read` to see, `plugins.manage` to change). A module that needs setup cannot be
  * switched on; requirements are named. Switching off is the guided turn-off (ModuleTurnOffModal). A module that is
  * off but holds data shows "Off, data kept" with export and uninstall; uninstall backups are listed below.
  * Switching reloads the module switch, so the sidebar follows at once. Untrusted modules (decision 0011) show what

@@ -35,7 +35,7 @@ import { db } from './data.ts'
  * The OAuth2 client (decision 0002 point 9.9, batch C2; experimental, decision 0012 point 6): trusted modules connect
  * accounts at the providers their manifest part `oauth` names, with the authorization code flow and PKCE (`S256`).
  *
- * - An admin starts a connection (`startOAuth`, `modules.manage`): a `state` and a PKCE verifier are made and kept
+ * - An admin starts a connection (`startOAuth`, `plugins.manage`): a `state` and a PKCE verifier are made and kept
  *   (the state as a keyed hash, the verifier sealed), bound to the admin's session, for 10 minutes, and the browser is
  *   sent to the provider with the challenge and the instance's one redirect address,
  *   `<SHADE_ADMIN_URL or SHADE_API_URL>/api/plugins/oauth/callback`, made from the configuration, never the request.
@@ -163,7 +163,7 @@ const StartOAuthInput = z.object({
 
 /**
  * Starts connecting an account of `provider` for a trusted module: the address to send the admin's browser to.
- * Permission: `modules.manage`, a team member's session (`sessionId`), never a token. The connection must be
+ * Permission: `plugins.manage`, a team member's session (`sessionId`), never a token. The connection must be
  * finished in the same session within 10 minutes. Started connections that ran out are deleted here.
  */
 export async function startOAuth(ctx: ServiceContext, sessionId: string | null, input: z.input<typeof StartOAuthInput>): Promise<{ url: string }> {
@@ -215,7 +215,7 @@ export interface OAuthCallback {
  * is never compared in the clear), checks it is the session's and in time, exchanges the code with the PKCE verifier
  * and the exact redirect address, and keeps the tokens sealed. Gives where in the admin to go. Every refusal is
  * FORBIDDEN without saying why, audited as `protection.oauth-refused` once per module a minute. Audit
- * `modules.oauth.connect`.
+ * `plugins.oauth.connect`.
  */
 export async function finishOAuth(ctx: ServiceContext, sessionId: string | null, callback: OAuthCallback): Promise<{ plugin: string, provider: string, account: string, returnTo: string }> {
   const vault = vaultOf(ctx)
@@ -294,7 +294,7 @@ function accountOf(row: typeof grants.$inferSelect): OAuthAccount {
   }
 }
 
-/** A module's connected accounts, without tokens, for admins. Permission: `modules.manage`. */
+/** A module's connected accounts, without tokens, for admins. Permission: `plugins.manage`. */
 export async function listOAuthAccounts(ctx: ServiceContext, plugin: string): Promise<OAuthAccount[]> {
   assertCan(ctx.actor, 'plugins.manage')
   trustedModule(plugin)
@@ -344,7 +344,7 @@ const unavailable = (provider: string) =>
 /**
  * The module's access token for an account (the SDK's `oauthAccessToken`), refreshed first when it ends within a
  * minute. NOT_FOUND when the account is not connected; CONFLICT when it is broken, or breaks now because the provider
- * refused the refresh token (audited `modules.oauth.refresh-failed`, once); UNAVAILABLE when the provider does not
+ * refused the refresh token (audited `plugins.oauth.refresh-failed`, once); UNAVAILABLE when the provider does not
  * answer (audited once a minute) or another container's refresh did not end in time. The token is the module's to use
  * at once, never to store.
  *
@@ -508,8 +508,8 @@ async function credentialsFor(reader: { db: DbOrTx, vault?: Vault | undefined },
 }
 
 /**
- * Disconnects an account: gone from SHADE, then revoked at the provider. Permission: `modules.manage`. Audit
- * `modules.oauth.disconnect`.
+ * Disconnects an account: gone from SHADE, then revoked at the provider. Permission: `plugins.manage`. Audit
+ * `plugins.oauth.disconnect`.
  */
 export async function disconnectOAuth(ctx: ServiceContext, name: string, provider: string, account: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -550,7 +550,7 @@ export async function takeOAuthGrantsForUninstall(tx: DbOrTx, ctx: ServiceContex
 /**
  * Revokes taken tokens at their providers (RFC 7009), best effort, with credentials read earlier: a provider without a
  * revocation endpoint, a token no key opens, a client not set, or a provider that refuses or does not answer is
- * audited `modules.oauth.revoke-failed`; the account is gone from SHADE either way. Gives how many were revoked.
+ * audited `plugins.oauth.revoke-failed`; the account is gone from SHADE either way. Gives how many were revoked.
  */
 async function revokeWith(ctx: ServiceContext, plugin: ShadeModule, taken: readonly TakenGrant[], credentials: ReadonlyMap<string, Client | null>): Promise<number> {
   let revoked = 0

@@ -12,7 +12,7 @@ export const modulesPermissions = defineModulePermissions('plugins', {
      */
     'plugins.manage': ['admin']
   },
-  // `modules.read`: the modules' health checks; `modules.manage`: switching off an untrusted module the sandbox's
+  // `plugins.read`: the modules' health checks; `plugins.manage`: switching off an untrusted module the sandbox's
   // watchdog stopped.
   system: ['plugins.read', 'plugins.manage']
 })

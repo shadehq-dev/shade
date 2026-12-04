@@ -21,7 +21,7 @@ import { testContext } from '../../../testing/context.ts'
 import { publicAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
 
 /*
- * The module switch as an event (decisions 0012 and 0014: `modules.plugin.switched`): the modules
+ * The module switch as an event (decisions 0012 and 0014: `plugins.plugin.switched`): the modules
  * hear a module switched on or off, with where the admin sent its item pages while it is off; the website module's
  * redirects follow it. Every module that is on after the switch hears it: the module itself only when switched on.
  */
@@ -29,7 +29,7 @@ import { publicAddresses, type PublishedAddress } from '../../../../features/pat
 const heard: { by: string, payload: unknown }[] = []
 /** Whether the modules' guard blocks switching them off (their open business, as the appointments module's). */
 let blocked = false
-/** What `modules.plugin.settings-changed` told. */
+/** What `plugins.plugin.settings-changed` told. */
 const settingsHeard: { by: string, payload: unknown }[] = []
 const listening = (name: string) => defineModule({
   name,

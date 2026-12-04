@@ -4,7 +4,7 @@ import type { OutboundCalls } from '../../shared/outbound'
 /**
  * Modules' calls out beside the outside services' breakers (decision 0011 point 13): for each module and host, the calls
  * in the last minute, the calls SHADE refused over the module's limit in the last hour, and the limit in force (the
- * default, lowered by what the module declares and by an admin; never raised). An admin with `modules.manage` may lower
+ * default, lowered by what the module declares and by an admin; never raised). An admin with `plugins.manage` may lower
  * a module's limit. Shows nothing while no module has called out. Its data comes from the Modules page
  * (`GET /api/plugins/outbound`, refreshed with the health).
  */

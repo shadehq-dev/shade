@@ -5,7 +5,7 @@ import type { ProcessStatusView } from '../../shared/processes'
 /**
  * A module's processes on every worker (decision 0013 point 12; module platform design §5 item 5), inside its card:
  * process, mode, worker, state, restarts and the last error with its time, and a Restart button for admins
- * (`modules.manage`), which restarts the process on every worker that has it (a failed one starts again with its
+ * (`plugins.manage`), which restarts the process on every worker that has it (a failed one starts again with its
  * restarts at 0). Its rows come from the Modules page (`GET /api/plugins/processes`, refreshed every 10 seconds while
  * the page is open); a worker that is gone shows only while no current worker has the process, marked as not seen.
  */

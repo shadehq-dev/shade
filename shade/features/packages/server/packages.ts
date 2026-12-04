@@ -369,7 +369,7 @@ export async function requirementsOf(db: DbOrTx, pkg: ModulePackageFile, options
   return { requires, sharedUses: [...shared.values()] }
 }
 
-/** What installing `file` would do, for the consent screen. Permission: `modules.manage`. Errors as `checkPackage`. */
+/** What installing `file` would do, for the consent screen. Permission: `plugins.manage`. Errors as `checkPackage`. */
 export async function inspectModulePackage(ctx: ServiceContext, file: unknown): Promise<ModulePackageSummary> {
   const [summary] = await inspectModulePackages(ctx, [file])
   return summary!
@@ -377,7 +377,7 @@ export async function inspectModulePackage(ctx: ServiceContext, file: unknown): 
 
 /**
  * What installing `files` together would do (batch UP2), one summary each, in their order: each checked with the others
- * in place. VALIDATION when two are of one module. Permission: `modules.manage`. Errors as `checkPackage`.
+ * in place. VALIDATION when two are of one module. Permission: `plugins.manage`. Errors as `checkPackage`.
  */
 export async function inspectModulePackages(ctx: ServiceContext, files: readonly unknown[]): Promise<ModulePackageSummary[]> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -397,7 +397,7 @@ function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): { pkg: M
 
 /**
  * Installs a server package, or updates an installed one, as a trusted module; it runs after the next restart.
- * - Permission: `modules.manage`. Errors as `checkPackage`.
+ * - Permission: `plugins.manage`. Errors as `checkPackage`.
  * - Its capabilities against its trust (decision 0011; module platform design §3.5): VALIDATION, one sentence each,
  *   when it requires one a trusted module may not have or this SHADE does not offer yet.
  * - The consent (decision 0011 point 12): `consent.capabilities` must name every capability that asks again (all of
@@ -406,7 +406,7 @@ function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): { pkg: M
  *   version's could not. Otherwise VALIDATION: an update that asks for more is consented to again.
  * - Records the capabilities' states (`plugin_capabilities`) in the same transaction.
  * - A package made for a later SHADE is staged instead (batch UP2, `storePackage`).
- * - Audit `modules.install` (or `modules.stage`), with the capabilities and uses, the modules it requires and the shared
+ * - Audit `plugins.install` (or `plugins.stage`), with the capabilities and uses, the modules it requires and the shared
  *   collections it uses (0012).
  */
 export async function installModulePackage(ctx: ServiceContext, file: unknown, consent: InstallModulePackageConsent): Promise<ModulePackageSummary> {
@@ -544,8 +544,8 @@ export async function keepReplaced(tx: DbOrTx, name: string, version: string): P
  * Removes a server package: a module that is on first goes through the guided switch-off (`turnOffModule`: guards,
  * `onDisable`, the event, the admins' email), and it stops running after the next restart. Its tables, data
  * and settings stay, like a module that is switched off; installed again, it starts off. Its team roles go now, and
- * their members are deactivated (module roles). Permission: `modules.manage`. NOT_FOUND. CONFLICT while a module that is
- * on requires it (decision 0012). Audit `modules.remove`, with how many roles went and members were deactivated.
+ * their members are deactivated (module roles). Permission: `plugins.manage`. NOT_FOUND. CONFLICT while a module that is
+ * on requires it (decision 0012). Audit `plugins.remove`, with how many roles went and members were deactivated.
  */
 export async function removeModulePackage(ctx: ServiceContext, name: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -585,7 +585,7 @@ export async function removeModulePackage(ctx: ServiceContext, name: string): Pr
  * The server packages, and whether this process runs a different set (`loaded`: name → version it loaded at
  * start), in which case a restart is pending. A package this process left out at start (`leftOut`: name → the version
  * and why) says why while that version is still the one installed; a restart would leave it out again, so it asks for
- * none. Permission: `modules.read`. The Modules screen's list adds their other versions (`listModulePackages`,
+ * none. Permission: `plugins.read`. The Modules screen's list adds their other versions (`listModulePackages`,
  * `package-versions.ts`).
  */
 export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, ModulePackageLeftOut>> = {}): Promise<{ packages: Omit<InstalledModulePackage, 'staged' | 'kept'>[], restartPending: boolean }> {
@@ -621,7 +621,7 @@ export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonl
 /**
  * Asks every API process to restart (they stop gracefully; the platform starts them again). The row is the request;
  * the `restart` message makes every container check it at once (decision 0007 point 3), and each checks it every 60
- * seconds anyway. Permission: `modules.manage`. Audit `modules.restart`.
+ * seconds anyway. Permission: `plugins.manage`. Audit `plugins.restart`.
  */
 export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt: string }> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -769,7 +769,7 @@ function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 
  * modules' URLs), sidebar entries and group, dashboard widgets and entry panels (decision 0012), permissions, texts
  * and stylesheet. Every signed-in user: the sidebar, the dashboard and the entry editor are built from it; what they
  * show is decided by the actions, as for every screen, and what a part reads or changes by the API, with the editor's
- * own rights. Settings sections are module configuration: only admins (`modules.manage`) get them. UNAUTHORIZED
+ * own rights. Settings sections are module configuration: only admins (`plugins.manage`) get them. UNAUTHORIZED
  * without a session.
  */
 export function modulePackagesAdmin(ctx: ServiceContext, loaded: readonly LoadedModulePackage[]): ModulePackageAdmin[] {

@@ -62,7 +62,7 @@ export function useModulePackages() {
       addModuleTexts('labels', pkg.labels)
       addModuleTexts('errors', pkg.errors)
     }
-    // Their actions are refused while they are off, like other modules' (useModuleSwitch).
+    // Their actions are refused while they are off, like other modules' (useInstalledModuleSwitch).
     const plugins = useInstalledModuleSwitch()
     if (plugins.enabled.value) await plugins.reload().catch(() => null)
     // A language loaded later (the editor switches) gets them too.

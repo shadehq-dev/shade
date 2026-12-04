@@ -95,7 +95,7 @@ async function setupOpen(ctx: ServiceContext): Promise<boolean> {
 
 /**
  * What the first-run step shows (`GET /api/plugins/catalogue`): the catalogue while the step is to come, else null.
- * Permission: `modules.manage`.
+ * Permission: `plugins.manage`.
  */
 export async function moduleSetupCatalogue(ctx: ServiceContext, config: CatalogueConfig): Promise<ModuleCatalogue | null> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -105,7 +105,7 @@ export async function moduleSetupCatalogue(ctx: ServiceContext, config: Catalogu
 
 /**
  * One catalogue package's file, exactly as the operator put it there, for the install path a manual upload takes.
- * Permission: `modules.manage`. NOT_FOUND when the catalogue has no package of that name.
+ * Permission: `plugins.manage`. NOT_FOUND when the catalogue has no package of that name.
  */
 export async function cataloguePackageFile(ctx: ServiceContext, config: CatalogueConfig, name: string): Promise<Record<string, unknown>> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -116,8 +116,8 @@ export async function cataloguePackageFile(ctx: ServiceContext, config: Catalogu
 }
 
 /**
- * Ends the first-run step, gone through or skipped: it doesn't ask again. Permission: `modules.manage`. Audit
- * `modules.setup`, once.
+ * Ends the first-run step, gone through or skipped: it doesn't ask again. Permission: `plugins.manage`. Audit
+ * `plugins.setup`, once.
  */
 export async function finishModuleSetup(ctx: ServiceContext, input: unknown): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')

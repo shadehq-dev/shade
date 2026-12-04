@@ -76,14 +76,14 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadeModule
   }
 }
 
-/** Every installed module's health, or one module's (`modules.read`), in the order of the catalog. */
+/** Every installed module's health, or one module's (`plugins.read`), in the order of the catalog. */
 export async function listInstalledModuleHealth(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<InstalledModuleHealth[]> {
   assertCan(ctx.actor, 'plugins.read')
   const plugins = installedModules().filter(candidate => plugin === undefined || candidate.name === plugin)
   return Promise.all(plugins.map(candidate => measure(db(ctx), ctx.cache, candidate, now)))
 }
 
-/** One module's health (`modules.read`); NOT_FOUND for a module that is not installed. */
+/** One module's health (`plugins.read`); NOT_FOUND for a module that is not installed. */
 export async function installedModuleHealth(ctx: ServiceContext, plugin: string, now = new Date()): Promise<InstalledModuleHealth> {
   const [health] = await listInstalledModuleHealth(ctx, plugin, now)
   if (!health) throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
@@ -97,7 +97,7 @@ export interface HealthCheckHost {
   cache?: Cache
   /** The installed modules (`installedModules`). */
   plugins: () => readonly ShadeModule[]
-  /** Whether a module is switched on (`isModuleOn`): only those are checked and measured. */
+  /** Whether a module is switched on (`isInstalledModuleOn`): only those are checked and measured. */
   isOn?: (plugin: string) => boolean
   /** A context as the module's own actor, for its check. */
   contextFor: (plugin: string) => ServiceContext

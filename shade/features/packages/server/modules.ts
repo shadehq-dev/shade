@@ -49,7 +49,7 @@ export function moduleNamed(name: string): ShadeModule {
   return plugin
 }
 
-/** The item paths one `modules.plugin.switched` carries: a module may have thousands, and an event is at most 64 KB. */
+/** The item paths one `plugins.plugin.switched` carries: a module may have thousands, and an event is at most 64 KB. */
 export const ITEM_PATHS_PER_EVENT = 300
 
 declare module '../../events/shared' {
@@ -179,7 +179,7 @@ function infoOf(plugin: ShadeModule, all: Map<string, ModuleRow>, data: boolean,
 /**
  * Every module of the catalog with its state. `trust`: what the API worked out at start for its trusted modules (name →
  * `trustOf`'s answer), for their badges; an untrusted module's comes from its sandbox package. Permission:
- * `modules.read`.
+ * `plugins.read`.
  */
 export async function listInstalledModules(ctx: ServiceContext, trust: Readonly<Record<string, ModuleTrust>> = {}): Promise<InstalledModuleInfo[]> {
   assertCan(ctx.actor, 'plugins.read')
@@ -214,8 +214,8 @@ export async function moduleInfo(db: DbOrTx, name: string): Promise<InstalledMod
  * Switches a module, after the caller checked permissions (and, for off, the turn-off steps).
  * - On: CONFLICT while it needs setup, or while a module it requires is off.
  * - Off: CONFLICT while a module that is on requires it.
- * - Audit `modules.enable` / `modules.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
- * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other modules hear it (`modules.plugin.switched`, with the
+ * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
+ * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other modules hear it (`plugins.plugin.switched`, with the
  *   turn-off's `redirectItemsTo` and item page paths: the website module's redirects follow it, decision 0012), and the
  *   site rebuilds when the module shows anything there (a head part, collections, user routes).
  */
@@ -312,14 +312,14 @@ async function holdsData(db: DbOrTx, plugin: ShadeModule): Promise<boolean> {
 
 /**
  * Saves a module's settings.
- * - Permission: `modules.manage`. NOT_FOUND; CONFLICT for a module without settings.
+ * - Permission: `plugins.manage`. NOT_FOUND; CONFLICT for a module without settings.
  * - Values are checked against the module's fields (drafts may be incomplete). A module that is on must stay
  *   complete: VALIDATION when a required setting would become empty.
  * - Secrets (`settings.secrets`): a string replaces the stored value (sealed with `ctx.vault`), `null` clears it,
- *   leaving it out keeps it. Audit `modules.settings` names the changed settings, never their values.
+ *   leaving it out keeps it. Audit `plugins.settings` names the changed settings, never their values.
  * - CONFLICT (`common.errors.changedMeanwhile`) when `baseUpdatedAt` is sent and the row was saved since: the form
  *   sends every value, and would put back what someone else changed meanwhile.
- * - With it, the event `modules.plugin.settings-changed` tells the modules that hear it which settings changed.
+ * - With it, the event `plugins.plugin.settings-changed` tells the modules that hear it which settings changed.
  */
 export async function updateModuleSettings(ctx: ServiceContext, name: string, input: z.input<typeof UpdateModuleSettingsInput>): Promise<InstalledModuleInfo> {
   assertCan(ctx.actor, 'plugins.manage')

@@ -24,7 +24,7 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
  * batches, and each trusted module's `onSecretsRotated` does the same for its own tables. Then APP_SECRET_PREVIOUS can
  * go. `secretsRotationStatus` is what the admin shows meanwhile.
  *
- * Core's sealed values: modules' secret settings (`modules.secrets`, untrusted modules' too), providers' secrets
+ * Core's sealed values: modules' secret settings (`plugins.secrets`, untrusted modules' too), providers' secrets
  * (`provider_settings.secrets`, with the key of erased people's objections to list mail: email's `objections.ts`), webhook signing secrets (`webhook_endpoints.secret_sealed`), and the team's two-factor
  * secrets and backup codes (`team_two_factors`, Better Auth's encryption), and the tokens of trusted modules' connected
  * OAuth2 accounts (`plugin_oauth_grants`, decision 0002 point 9.9).

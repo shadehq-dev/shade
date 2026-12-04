@@ -5,7 +5,7 @@ import type { ModuleHealth } from '../shared/health.ts'
 import { db } from './data.ts'
 
 /**
- * Every module's health (`modules.read`, as the modules' is), in the order the modules are registered, for the Modules
+ * Every module's health (`plugins.read`, as the modules' is), in the order the modules are registered, for the Modules
  * page: what the kernel's fault boundary measures (decision 0003 point 20.6). `schedules` are core's and the modules'
  * schedules as the worker runs them, for the ones tagged with a part.
  */

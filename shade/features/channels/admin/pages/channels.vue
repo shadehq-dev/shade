@@ -7,7 +7,7 @@ import type { Channel, ChannelCreated, ChannelDelivery, ChannelKind, ChannelTran
  * incoming webhook's address), a Matrix room (its server, the room's id and a bot's access token) or a generic webhook
  * (signed, its secret shown once), picks the kinds of message it takes, and sends it a test. Each channel has its
  * delivery log, where a message that did not get through after all its tries is sent again. Admins only
- * (`modules.manage`): where the modules' messages go is theirs to decide.
+ * (`plugins.manage`): where the modules' messages go is theirs to decide.
  */
 
 definePageMeta({ can: 'plugins.manage' })

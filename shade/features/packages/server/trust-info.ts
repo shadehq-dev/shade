@@ -49,7 +49,7 @@ async function approvedPackages(ctx: ServiceContext): Promise<ApprovedPackageVie
 }
 
 /**
- * The instance's trust card (`GET /api/plugins/trust`). Permission: `modules.read`.
+ * The instance's trust card (`GET /api/plugins/trust`). Permission: `plugins.read`.
  * - `keys`: each trusted key's name and fingerprint (the first 8 hex characters of SHA-256 of the key), never the key.
  * - `approvalsOn`: `SHADE_PLUGIN_APPROVAL`, as the API passes it; `approved`: the installed approved packages with their
  *   hashes while it is on.

@@ -30,10 +30,10 @@ import { db } from './data.ts'
  * passkey. It exists only while the operator switched it on (`SHADE_PLUGIN_APPROVAL`, read by the API's config.ts and
  * passed here); otherwise every call is NOT_FOUND, whoever asks.
  *
- * Every step needs `modules.manage` and a signed-in team member (`modules.*` is never grantable to a module, so neither a
+ * Every step needs `plugins.manage` and a signed-in team member (`modules.*` is never grantable to a module, so neither a
  * module's own actor nor a bridge call reaches them), takes a lock, writes in one transaction and is audited:
- * `modules.approval-requested`, `modules.approve-reauthenticated`, `modules.approve-failed`, `modules.approve`,
- * `modules.approval-discarded` and `modules.revoke`. `modules.approve` and `modules.revoke` raise the `plugins` security
+ * `plugins.approval-requested`, `plugins.approve-reauthenticated`, `plugins.approve-failed`, `plugins.approve`,
+ * `plugins.approval-discarded` and `plugins.revoke`. `plugins.approve` and `plugins.revoke` raise the `plugins` security
  * alert to every admin (decision 0018, `features/errors`).
  *
  * Sandbox packages (format 1) are never approved: they stay untrusted (decision 0011 point 7).
@@ -90,7 +90,7 @@ interface Ticket {
 /** The cache key of a ticket: its SHA-256, never the ticket itself. */
 const ticketKey = (ticket: string) => `plugins:approval-ticket:${createHash('sha256').update(ticket).digest('hex')}`
 
-/** NOT_FOUND unless the operator switched approvals on, then `modules.manage` and a signed-in team member. */
+/** NOT_FOUND unless the operator switched approvals on, then `plugins.manage` and a signed-in team member. */
 function assertApprovals(ctx: ServiceContext, setting: ApprovalSetting): asserts ctx is ServiceContext & { actor: NonNullable<ServiceContext['actor']> } {
   if (!setting.approvalsOn) throw notFound()
   assertCan(ctx.actor, 'plugins.manage')
@@ -115,7 +115,7 @@ function pendingPackage(row: typeof modulePackagePending.$inferSelect): ModulePa
  *   sandbox package is always untrusted and is never approved), a package claiming trust itself, made for another SHADE,
  *   importing modules SHADE doesn't share, or the name of an installed untrusted module.
  * - VALIDATION for a package a trusted key signed: it is installed, not approved.
- * - Audit `modules.approval-requested` with the version and hash.
+ * - Audit `plugins.approval-requested` with the version and hash.
  */
 export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSetting, file: unknown): Promise<PendingApproval> {
   assertApprovals(ctx, setting)
@@ -213,7 +213,7 @@ export async function approvalReview(ctx: ServiceContext, setting: ApprovalSetti
   return { pending: await pendingView(db(ctx), row, checks), checks, advisoriesAsOf: advisories.asOf, summary, problems, factors: await identity.factors() }
 }
 
-/** Audits a refused step of approving (`modules.approve-failed`), in its own transaction: the refusal is kept. */
+/** Audits a refused step of approving (`plugins.approve-failed`), in its own transaction: the refusal is kept. */
 async function approveFailed(ctx: ServiceContext, name: string, reason: string, meta: Record<string, unknown> = {}): Promise<void> {
   await inTransaction(ctx, (inTx) => {
     const tx = db(inTx)
@@ -243,9 +243,9 @@ export async function approvalPasskeyOptions(ctx: ServiceContext, setting: Appro
  * - NOT_FOUND unless that package (name and hash) is waiting for approval.
  * - RATE_LIMITED after five attempts per team member in a quarter hour, counted on the counters port (Redis);
  *   UNAVAILABLE while they cannot be counted, never an uncounted attempt.
- * - VALIDATION when the password or the second factor is wrong (never saying which), audited `modules.approve-failed`.
+ * - VALIDATION when the password or the second factor is wrong (never saying which), audited `plugins.approve-failed`.
  * - Otherwise a ticket: 32 random bytes, kept in the cache port only as its SHA-256 for five minutes, single use, bound
- *   to the team member, this session and the package's hash. Audited `modules.approve-reauthenticated`.
+ *   to the team member, this session and the package's hash. Audited `plugins.approve-reauthenticated`.
  */
 export async function reauthenticateForApproval(ctx: ServiceContext, setting: ApprovalSetting, identity: ApprovalIdentity, input: ReauthenticateForApprovalInput): Promise<{ ticket: string, expiresAt: string }> {
   assertApprovals(ctx, setting)
@@ -292,13 +292,13 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
  * runs after the next restart (step 7).
  * - VALIDATION: `confirm` isn't the module's name, a check finding isn't acknowledged, or the consent misses what it
  *   asks (every capability that asks again, the new uses), or what it builds on doesn't hold.
- * - FORBIDDEN, audited `modules.approve-failed`, unless the ticket is one from signing in again in the last five
+ * - FORBIDDEN, audited `plugins.approve-failed`, unless the ticket is one from signing in again in the last five
  *   minutes, unused, for this team member, this session and this package's hash. Taking it uses it up; the checks
  *   above (and the consent's) run before it is taken, so a VALIDATION leaves it for the corrected call.
  * - NOT_FOUND unless that package is waiting; CONFLICT when a newer upload replaced it meanwhile.
  * - Under the `shade:plugin-packages` lock, in one transaction: the approval recorded (hash, checks, approver, time),
  *   the package installed (no signature, its approval), the pending row deleted, the capabilities' states recorded, and
- *   the audit `modules.approve` with the hash, version, findings and capabilities, which raises the `plugins` alert.
+ *   the audit `plugins.approve` with the hash, version, findings and capabilities, which raises the `plugins` alert.
  */
 export async function approveModulePackage(ctx: ServiceContext, setting: ApprovalSetting, identity: ApprovalIdentity, name: string, input: ApproveModuleInput): Promise<{ approvalId: string }> {
   assertApprovals(ctx, setting)
@@ -355,7 +355,7 @@ export async function approveModulePackage(ctx: ServiceContext, setting: Approva
   return { approvalId }
 }
 
-/** Discards a package waiting for approval; nothing installed changes. NOT_FOUND. Audit `modules.approval-discarded`. */
+/** Discards a package waiting for approval; nothing installed changes. NOT_FOUND. Audit `plugins.approval-discarded`. */
 export async function discardPendingApproval(ctx: ServiceContext, setting: ApprovalSetting, name: string): Promise<void> {
   assertApprovals(ctx, setting)
   await inTransaction(ctx, async (inTx) => {
@@ -370,7 +370,7 @@ export async function discardPendingApproval(ctx: ServiceContext, setting: Appro
 /**
  * Revokes an approval (design §2.3 step 9): the module is switched off at once, in every container (its processes and
  * schedules stop with it), can't be switched on again, and is left out at the next start (reason `approval`). NOT_FOUND;
- * CONFLICT when it was revoked already. Audit `modules.revoke`, which raises the `plugins` alert.
+ * CONFLICT when it was revoked already. Audit `plugins.revoke`, which raises the `plugins` alert.
  */
 export async function revokeModuleApproval(ctx: ServiceContext, setting: ApprovalSetting, approvalId: string): Promise<void> {
   assertApprovals(ctx, setting)

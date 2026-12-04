@@ -33,7 +33,7 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
  *   sends one with `emit(ctx, 'order.paid', subject, data)`, in the transaction of the change it is about: one delivery
  *   per address that takes `<module>.order.paid`, and a job of the `webhooks.deliver` queue for each, so a delivery
  *   exists exactly when the change commits. It needs the `webhooks` capability.
- * - Admins (`modules.manage`: where the modules' data goes is the admins' to decide, as connecting a form is) add an
+ * - Admins (`plugins.manage`: where the modules' data goes is the admins' to decide, as connecting a form is) add an
  *   address (https, public), pick its events, and see its signing secret once. Audited.
  * - Each message is `{ type, timestamp, data }`, signed with the Standard Webhooks spec (`signing.ts`) and sent
  *   through `postWebhook` (https only, public addresses only, no redirects, 10 seconds). A try that fails waits
@@ -81,7 +81,7 @@ function declaredEvents(): WebhookEvent[] {
     .sort((a, b) => a.key.localeCompare(b.key))
 }
 
-/** The events an admin can send to an address. Permission `modules.manage`. */
+/** The events an admin can send to an address. Permission `plugins.manage`. */
 export async function listWebhookEvents(ctx: ServiceContext): Promise<WebhookEvent[]> {
   assertCan(ctx.actor, 'plugins.manage')
   return declaredEvents()
@@ -121,7 +121,7 @@ async function endpointsOf(db: DbOrTx, ids?: readonly string[]): Promise<Webhook
   }))
 }
 
-/** Every address, oldest first, with how its last delivery went. Permission `modules.manage`. */
+/** Every address, oldest first, with how its last delivery went. Permission `plugins.manage`. */
 export async function listWebhookEndpoints(ctx: ServiceContext): Promise<WebhookEndpoint[]> {
   assertCan(ctx.actor, 'plugins.manage')
   return endpointsOf(db(ctx))
@@ -137,7 +137,7 @@ async function endpointRow(db: DbOrTx, id: string) {
 
 /**
  * Adds an address with its events and a new signing secret, given back this once (sealed with the vault after).
- * Permission `modules.manage`. VALIDATION for an address that isn't https or an event no module that is on sends.
+ * Permission `plugins.manage`. VALIDATION for an address that isn't https or an event no module that is on sends.
  * Audited (`webhooks.create`).
  */
 export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<typeof WebhookEndpointInput>): Promise<WebhookEndpointCreated> {
@@ -163,7 +163,7 @@ export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<
 }
 
 /**
- * Changes an address, its events or whether it is on (the secret stays). Permission `modules.manage`. Audited
+ * Changes an address, its events or whether it is on (the secret stays). Permission `plugins.manage`. Audited
  * (`webhooks.update`). NOT_FOUND, also for one removed meanwhile; CONFLICT (`common.errors.changedMeanwhile`) when
  * `baseUpdatedAt` is sent and the address was changed since: the form sends every field, `enabled` too, and would
  * switch an address back on that another admin switched off.
@@ -186,7 +186,7 @@ export async function updateWebhookEndpoint(ctx: ServiceContext, id: string, inp
   return (await endpointsOf(db(ctx), [row.id]))[0]!
 }
 
-/** Removes an address and its log. Permission `modules.manage`. Audited (`webhooks.delete`). */
+/** Removes an address and its log. Permission `plugins.manage`. Audited (`webhooks.delete`). */
 export async function deleteWebhookEndpoint(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const row = await endpointRow(db(ctx), id)
@@ -211,7 +211,7 @@ const toDelivery = (row: typeof webhookDeliveries.$inferSelect): WebhookDelivery
   }
 }
 
-/** An address's delivery log, newest first, 50 a page. Permission `modules.manage`. */
+/** An address's delivery log, newest first, 50 a page. Permission `plugins.manage`. */
 export async function listWebhookDeliveries(ctx: ServiceContext, endpointId: string, page = 1): Promise<WebhookDeliveryPage> {
   assertCan(ctx.actor, 'plugins.manage')
   const row = await endpointRow(db(ctx), endpointId)
@@ -221,7 +221,7 @@ export async function listWebhookDeliveries(ctx: ServiceContext, endpointId: str
 
 /**
  * Sends a delivery that did not get through again, from its first try: back to `queued` with a new job. Permission
- * `modules.manage`. NOT_FOUND for an unknown delivery; CONFLICT unless it failed. Audited (`webhooks.resend`).
+ * `plugins.manage`. NOT_FOUND for an unknown delivery; CONFLICT unless it failed. Audited (`webhooks.resend`).
  */
 export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: string, deliveryId: string): Promise<WebhookDelivery> {
   assertCan(ctx.actor, 'plugins.manage')

@@ -11,7 +11,7 @@ export interface ModulePartItem {
   id: string
   /** A translation key from the module's texts, or plain text. */
   label: string
-  /** The action an editor needs to see it; settings sections need `modules.manage`. */
+  /** The action an editor needs to see it; settings sections need `plugins.manage`. */
   requires: string
   /** A widget's default size on the dashboard (decision 0012 point 22); `wide` for the others (`small` for panels and the entry editor's slots). */
   size: ModuleWidgetSize

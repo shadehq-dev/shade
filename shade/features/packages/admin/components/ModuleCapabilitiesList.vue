@@ -5,7 +5,7 @@ import { capabilityDescriptionKeys, type ModuleCapabilitiesView, type ModuleCapa
 /**
  * A module's capabilities (decision 0011), inside its card: one row per capability with its lines, its parameters in
  * words and its data declaration; active (success) or skipped (neutral) with the reason; a switch for each optional one
- * for `modules.manage`. Loaded when opened, from `GET /api/plugins/capabilities/:name`; a switch sends
+ * for `plugins.manage`. Loaded when opened, from `GET /api/plugins/capabilities/:name`; a switch sends
  * `PUT /api/plugins/capabilities/:name/:capability`.
  */
 const props = defineProps<{ plugin: string }>()

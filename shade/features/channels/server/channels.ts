@@ -31,7 +31,7 @@ import { db } from './data.ts'
  * - A module declares the kinds of message it sends in its `channels` capability (`{ kinds: { submission: '…' } }`)
  *   and sends one with `sendChannelMessage(ctx, 'submission', message)`, in the transaction of the change it is about:
  *   one delivery per channel that takes `<module>.<kind>`, and a job of the `channels.deliver` queue for each.
- * - Admins (`modules.manage`, as for webhooks: where the modules' data goes is theirs to decide) add a channel, pick its
+ * - Admins (`plugins.manage`, as for webhooks: where the modules' data goes is theirs to decide) add a channel, pick its
  *   kinds and may send it a test message. Its secret (a Slack or Discord address, a Matrix token, a webhook's signing
  *   secret) is sealed with the vault; a webhook's is shown once. Audited.
  * - Each try draws the message for its chat (`format.ts`) and sends it through `postWebhook` (https only, public
@@ -62,7 +62,7 @@ function declaredKinds(): ChannelKind[] {
     .sort((a, b) => a.key.localeCompare(b.key))
 }
 
-/** The kinds an admin can send to a channel. Permission `modules.manage`. */
+/** The kinds an admin can send to a channel. Permission `plugins.manage`. */
 export async function listChannelKinds(ctx: ServiceContext): Promise<ChannelKind[]> {
   assertCan(ctx.actor, 'plugins.manage')
   return declaredKinds()
@@ -107,7 +107,7 @@ async function channelsOf(db: DbOrTx, ids?: readonly string[]): Promise<Channel[
   }))
 }
 
-/** Every channel, oldest first, with how its last delivery went. Permission `modules.manage`. */
+/** Every channel, oldest first, with how its last delivery went. Permission `plugins.manage`. */
 export async function listChannels(ctx: ServiceContext): Promise<Channel[]> {
   assertCan(ctx.actor, 'plugins.manage')
   return channelsOf(db(ctx))
@@ -137,7 +137,7 @@ const auditMeta = (transport: string, target: Record<string, string>, kinds: str
 
 /**
  * Adds a channel with its kinds. Its secret is sealed with the vault; a webhook's new signing secret is given back this
- * once. Permission `modules.manage`. VALIDATION for an address that isn't https or a kind no module that is on sends.
+ * once. Permission `plugins.manage`. VALIDATION for an address that isn't https or a kind no module that is on sends.
  * Audited (`channels.create`).
  */
 export async function createChannel(ctx: ServiceContext, input: z.input<typeof ChannelInput>): Promise<ChannelCreated> {
@@ -158,7 +158,7 @@ export async function createChannel(ctx: ServiceContext, input: z.input<typeof C
 
 /**
  * Changes a channel's name, kinds, where it sends or whether it is on; its transport stays, and a secret left out stays
- * as it was (a webhook's signing secret always does). Permission `modules.manage`. Audited (`channels.update`).
+ * as it was (a webhook's signing secret always does). Permission `plugins.manage`. Audited (`channels.update`).
  * NOT_FOUND, also for one removed meanwhile; CONFLICT (`common.errors.changedMeanwhile`) when it changed since
  * `baseUpdatedAt`.
  */
@@ -192,7 +192,7 @@ export async function updateChannel(ctx: ServiceContext, id: string, input: z.in
   return (await channelsOf(db(ctx), [known]))[0]!
 }
 
-/** Removes a channel and its log. Permission `modules.manage`. Audited (`channels.delete`). */
+/** Removes a channel and its log. Permission `plugins.manage`. Audited (`channels.delete`). */
 export async function deleteChannel(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const row = await channelRow(db(ctx), id)
@@ -220,7 +220,7 @@ async function queueDeliveries(ctx: ServiceContext, channelIds: string[], plugin
 
 /**
  * Sends an admin's test message to a channel, whether or not it is on, so they see it arrive. Permission
- * `modules.manage`. Audited (`channels.test`).
+ * `plugins.manage`. Audited (`channels.test`).
  */
 export async function sendTestMessage(ctx: ServiceContext, id: string): Promise<ChannelDelivery> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -272,7 +272,7 @@ function toDelivery(row: typeof channelDeliveries.$inferSelect): ChannelDelivery
   }
 }
 
-/** A channel's delivery log, newest first, 50 a page. Permission `modules.manage`. */
+/** A channel's delivery log, newest first, 50 a page. Permission `plugins.manage`. */
 export async function listChannelDeliveries(ctx: ServiceContext, channelId: string, page = 1): Promise<ChannelDeliveryPage> {
   assertCan(ctx.actor, 'plugins.manage')
   const row = await channelRow(db(ctx), channelId)
@@ -281,7 +281,7 @@ export async function listChannelDeliveries(ctx: ServiceContext, channelId: stri
 }
 
 /**
- * Sends a message that did not get through again, from its first try. Permission `modules.manage`. NOT_FOUND for an
+ * Sends a message that did not get through again, from its first try. Permission `plugins.manage`. NOT_FOUND for an
  * unknown delivery; CONFLICT unless it failed. Audited (`channels.resend`).
  */
 export async function resendChannelDelivery(ctx: ServiceContext, channelId: string, deliveryId: string): Promise<ChannelDelivery> {

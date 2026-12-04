@@ -14,7 +14,7 @@ let on = new Set<string>()
 let switched = false
 /** The provider settings each module of the catalog needs (decision 0013), set by the module loader. */
 let needs = new Map<string, readonly string[]>()
-/** Counts every change of what `isModuleOn` and `installedModuleOf` answer from; a cache built on them is stale when it differs. */
+/** Counts every change of what `isInstalledModuleOn` and `installedModuleOf` answer from; a cache built on them is stale when it differs. */
 let epoch = 0
 /** The owner of each id `installedModuleOf` has been asked about (undefined for core), cleared whenever the module set changes. */
 let owners = new Map<string, string | undefined>()
@@ -41,8 +41,8 @@ export function setInstalledModuleSwitch(names: readonly string[], enabled: Iter
 }
 
 /**
- * Sets the switch from the instance's catalog (`refreshModuleSwitch`, the admin's switches): set even when the catalog
- * is empty, so a name it does not know is off then too. Only `setModuleSwitch` with no names resets it.
+ * Sets the switch from the instance's catalog (`refreshInstalledModuleSwitch`, the admin's switches): set even when the catalog
+ * is empty, so a name it does not know is off then too. Only `setInstalledModuleSwitch` with no names resets it.
  */
 export function setCatalogSwitch(names: readonly string[], enabled: Iterable<string>): void {
   setInstalledModuleSwitch(names, enabled)
@@ -111,7 +111,7 @@ function ownerByName(id: string): string | undefined {
 
 /**
  * False when `id` (see `installedModuleOf`) belongs to a module that is off. Before the switch is set nothing is off (the console's
- * commands, an API before its first refresh), as `isModuleOn` and so `decide` answer.
+ * commands, an API before its first refresh), as `isInstalledModuleOn` and so `decide` answer.
  */
 export function isAvailable(id: string): boolean {
   if (!switched) return true

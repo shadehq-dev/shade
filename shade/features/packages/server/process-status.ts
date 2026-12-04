@@ -78,7 +78,7 @@ export const PROCESS_STATUS_PURGE_SCHEDULE = {
 }
 
 /**
- * Every module's processes on every worker, or one module's (`modules.read`): by module and process, the current
+ * Every module's processes on every worker, or one module's (`plugins.read`): by module and process, the current
  * workers first. `seen` is false for the rows of a worker that stopped touching them (stopped or gone).
  */
 export async function listProcessStatus(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<ProcessStatusView[]> {
@@ -104,9 +104,9 @@ export async function listProcessStatus(ctx: ServiceContext, plugin?: string, no
 }
 
 /**
- * An admin's Restart of a process (`modules.manage`), on every worker that has it: a failed one starts again with its
+ * An admin's Restart of a process (`plugins.manage`), on every worker that has it: a failed one starts again with its
  * restarts at 0, a running one is stopped gracefully and started again. Asked for in Postgres (`restart_requested_at`),
- * audited `modules.process-restart`, then announced on the `plugins` channel, which makes every worker re-read the
+ * audited `plugins.process-restart`, then announced on the `plugins` channel, which makes every worker re-read the
  * requests. NOT_FOUND when no worker has (or had) the process.
  */
 export async function requestProcessRestart(ctx: ServiceContext, plugin: string, process: string): Promise<void> {

@@ -13,7 +13,7 @@ import { RetryOutsideServiceInput, type OutsideService } from '../shared/health.
  * through as the breaker's probe.
  */
 
-/** The breakers that are not closed, oldest first. Permission: `modules.read`, as the features' and modules' health. */
+/** The breakers that are not closed, oldest first. Permission: `plugins.read`, as the features' and modules' health. */
 export async function listOutsideServices(ctx: ServiceContext): Promise<OutsideService[]> {
   assertCan(ctx.actor, 'plugins.read')
   return (await listBreakers()).map(breaker => ({

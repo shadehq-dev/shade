@@ -215,7 +215,7 @@ async function instanceCapabilityEnvironment(db: DbOrTx): Promise<CapabilityEnvi
   return { ...DEFAULT_CAPABILITY_ENVIRONMENT, accountsOn: (await providerStatus(db, 'accounts')).ready }
 }
 
-/** A module's capabilities with their states, for the Modules page. Permission: `modules.read`. NOT_FOUND for an unknown module. */
+/** A module's capabilities with their states, for the Modules page. Permission: `plugins.read`. NOT_FOUND for an unknown module. */
 export async function capabilityStates(ctx: ServiceContext, plugin: string, given?: CapabilityEnvironment): Promise<ModuleCapabilitiesView> {
   assertCan(ctx.actor, 'plugins.read')
   const declared = await declaredOf(db(ctx), plugin)
@@ -233,11 +233,11 @@ export async function capabilityStates(ctx: ServiceContext, plugin: string, give
 }
 
 /**
- * Switches an optional capability on or off (decision 0011 point 12). Permission: `modules.manage`. NOT_FOUND for an
+ * Switches an optional capability on or off (decision 0011 point 12). Permission: `plugins.manage`. NOT_FOUND for an
  * unknown module or a capability it doesn't declare; VALIDATION for a required one (it can't be switched), and for one
  * its trust or this SHADE doesn't allow (it can't be switched on). Switching on asks nothing more: the declaration
  * is the one the admin agreed to at install, and an update that widens it asks again there. Audit
- * `modules.capability`.
+ * `plugins.capability`.
  */
 export async function setOptionalCapability(ctx: ServiceContext, plugin: string, capability: string, input: SetOptionalCapabilityInput, given?: CapabilityEnvironment): Promise<ModuleCapabilityView> {
   assertCan(ctx.actor, 'plugins.manage')

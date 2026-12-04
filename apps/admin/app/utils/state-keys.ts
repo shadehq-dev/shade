@@ -3,9 +3,9 @@
  * differently (review API 5).
  */
 export const STATE_KEYS = {
-  /** The modules that are on, by name (useModuleSwitch); null until read. */
+  /** The modules that are on, by name (useInstalledModuleSwitch); null until read. */
   installedModuleSwitch: 'plugin-switch',
-  /** The switchable modules that are off, by name (useModuleSwitch); empty until read. */
+  /** The switchable modules that are off, by name (useInstalledModuleSwitch); empty until read. */
   offModules: 'off-features',
   /** The server packages' admin screens (useModulePackages); null until read. */
   modulePackages: 'plugin-packages'

@@ -5,7 +5,7 @@ import type { Action, AdminPartKind } from '@shadestack/core/schema'
  * sections and the entry editor's and list's slots (E4), from server packages and development modules (useModuleContributions). Only what the signed-in editor may
  * see, of modules that are on:
  * - widgets, panels, contact and organisation panels: the editor may perform their `requires`;
- * - settings sections: module configuration, for admins only (`modules.manage`), whatever the module's own actions.
+ * - settings sections: module configuration, for admins only (`plugins.manage`), whatever the module's own actions.
  * Hiding is a convenience: what a part reads or changes goes through the API, with the editor's own rights.
  */
 export function useModuleParts() {

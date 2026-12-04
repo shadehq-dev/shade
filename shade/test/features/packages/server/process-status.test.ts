@@ -11,7 +11,7 @@ import { testContext } from '../../../testing/context.ts'
 
 /*
  * Modules' processes as the workers run them (`plugin_process_status`, decision 0013 point 12; module platform design
- * §4.4, §5 item 5): written per worker with errors scrubbed, listed for `modules.read`, restarted for `modules.manage`
+ * §4.4, §5 item 5): written per worker with errors scrubbed, listed for `plugins.read`, restarted for `plugins.manage`
  * through the `plugins` message, and purged a day after a worker is gone.
  */
 
