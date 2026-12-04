@@ -42,7 +42,7 @@ describe('row-level security', () => {
       from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' order by c.relname, p.polname`)
     const verbs: Record<string, string[]> = { 'r': ['select'], 'a': ['insert'], 'w': ['update'], 'd': ['delete'], '*': [...ROW_VERBS] }
-    const owners = [...new Set(registeredCoreTables().flatMap(table => [table.owner, ...table.opened.map(opening => opening.to)])), 'plugin:probe'].sort()
+    const owners = [...new Set(registeredCoreTables().flatMap(table => [table.owner, ...table.opened.map(opening => opening.to)])), 'package:probe'].sort()
     const table: Record<string, Record<string, string[]>> = {}
     for (const owner of owners) {
       const answers = await test.db.transaction(async (tx) => {
@@ -68,7 +68,7 @@ describe('row-level security', () => {
     return Object.fromEntries(rows.map(row => [`${row.view} (view)`, {
       columns: row.columns,
       securityBarrier: (row.options ?? []).includes('security_barrier=true'),
-      select: [...row.definition.matchAll(/'(plugin:[a-z0-9-]+)'/g)].map(match => match[1]!)
+      select: [...row.definition.matchAll(/'(package:[a-z0-9-]+)'/g)].map(match => match[1]!)
     }]))
   }
 
@@ -115,10 +115,10 @@ describe('row-level security', () => {
     const count = async (owner: string) => (await scopedDb(test.db, { owner, tenant: MAIN_TENANT })
       .execute<{ count: number }>(sql`select count(*)::int as count from search_documents where collection = 'rls-probe'`))[0]!.count
     try {
-      expect(await refusal(insert('plugin:probe'))).toMatch(/row-level security/)
+      expect(await refusal(insert('package:probe'))).toMatch(/row-level security/)
       expect(await refusal(insert('search'))).toBe('')
-      expect(await count('plugin:probe')).toBe(1)
-      expect(await scopedDb(test.db, { owner: 'plugin:probe', tenant: MAIN_TENANT }).execute(sql`delete from search_documents where collection = 'rls-probe' returning id`)).toHaveLength(0)
+      expect(await count('package:probe')).toBe(1)
+      expect(await scopedDb(test.db, { owner: 'package:probe', tenant: MAIN_TENANT }).execute(sql`delete from search_documents where collection = 'rls-probe' returning id`)).toHaveLength(0)
       expect(await scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }).execute(sql`update search_documents set title = 'x' where collection = 'rls-probe' returning id`)).toHaveLength(0)
       expect(await count('search')).toBe(1)
     } finally {
@@ -188,7 +188,7 @@ describe('row-level security', () => {
       })
       await taken
       let done = false
-      const step = applyRowSecurity(test.owner, registeredCoreTables(), [{ view: 'accounts_for_plugins', reader: 'plugin:probe' }]).then(() => void (done = true))
+      const step = applyRowSecurity(test.owner, registeredCoreTables(), [{ view: 'accounts_for_packages', reader: 'package:probe' }]).then(() => void (done = true))
       await new Promise(resolve => setTimeout(resolve, 500))
       expect(done).toBe(false)
       release()
@@ -226,7 +226,7 @@ describe('row-level security', () => {
     }) as unknown as AnyModule
     const referring = moduleRowTables(plugin('rls-referring', true))
     const other = moduleRowTables(plugin('rls-other', false))
-    expect(referring.find(row => row.table === 'contacts')).toMatchObject({ owner: 'contacts', opened: [{ to: 'plugin:rls-referring', verbs: ['select'] }] })
+    expect(referring.find(row => row.table === 'contacts')).toMatchObject({ owner: 'contacts', opened: [{ to: 'package:rls-referring', verbs: ['select'] }] })
     expect(other.find(row => row.table === 'contacts')).toBeUndefined()
     await test.owner.insert(all.contacts).values({ email: 'plugin-reads@example.org' })
     const seen = async (owner: string) => (await test.db.transaction(async (tx) => {
@@ -235,13 +235,13 @@ describe('row-level security', () => {
     }))[0]!.count
     try {
       await applyRowSecurity(test.owner, [...registeredCoreTables(), ...referring, ...other])
-      expect(await seen('plugin:rls-referring')).toBe(1)
-      expect(await seen('plugin:rls-other')).toBe(0)
+      expect(await seen('package:rls-referring')).toBe(1)
+      expect(await seen('package:rls-other')).toBe(0)
       expect(await seen('business')).toBe(1)
-      expect(await refusal(scopedDb(test.db, { owner: 'plugin:rls-referring', tenant: MAIN_TENANT }).execute(sql`update contacts set email = email`))).toBe('')
-      expect(await scopedDb(test.db, { owner: 'plugin:rls-referring', tenant: MAIN_TENANT }).execute(sql`update contacts set email = email returning id`)).toHaveLength(0)
+      expect(await refusal(scopedDb(test.db, { owner: 'package:rls-referring', tenant: MAIN_TENANT }).execute(sql`update contacts set email = email`))).toBe('')
+      expect(await scopedDb(test.db, { owner: 'package:rls-referring', tenant: MAIN_TENANT }).execute(sql`update contacts set email = email returning id`)).toHaveLength(0)
       await applyRowSecurity(test.owner, registeredCoreTables())
-      expect(await seen('plugin:rls-referring')).toBe(0)
+      expect(await seen('package:rls-referring')).toBe(0)
     } finally {
       await applyRowSecurity(test.owner, registeredCoreTables())
       await test.owner.delete(all.contacts).where(eq(all.contacts.email, 'plugin-reads@example.org'))
@@ -267,10 +267,10 @@ describe('row-level security', () => {
       }
     }) as unknown as AnyModule
     const withPages = { name: 'rls-pages', db: { collectionTables: { pages: { main: pgTable('rls_pages_main', { id: uuid('id').primaryKey() }) } } } } as unknown as AnyModule
-    expect(moduleViewReaders(plugin('rls-accounts', 'account'))).toEqual([{ view: 'accounts_for_plugins', reader: 'plugin:rls-accounts' }, { view: 'organisation_members_for_plugins', reader: 'plugin:rls-accounts' }])
-    expect(moduleViewReaders(plugin('rls-organisations', 'organisation')).map(each => each.reader)).toEqual(['plugin:rls-organisations', 'plugin:rls-organisations'])
+    expect(moduleViewReaders(plugin('rls-accounts', 'account'))).toEqual([{ view: 'accounts_for_packages', reader: 'package:rls-accounts' }, { view: 'organisation_members_for_packages', reader: 'package:rls-accounts' }])
+    expect(moduleViewReaders(plugin('rls-organisations', 'organisation')).map(each => each.reader)).toEqual(['package:rls-organisations', 'package:rls-organisations'])
     expect(moduleViewReaders(plugin('rls-none', null))).toEqual([])
-    expect(moduleViewReaders(withPages)).toEqual([{ view: 'entry_trash_for_plugins', reader: 'plugin:rls-pages' }])
+    expect(moduleViewReaders(withPages)).toEqual([{ view: 'entry_trash_for_packages', reader: 'package:rls-pages' }])
     // No policy on the tables themselves for any module.
     for (const name of ['rls-accounts', 'rls-organisations', 'rls-none']) {
       const refers = name === 'rls-none' ? null : name === 'rls-accounts' ? 'account' : 'organisation'
@@ -289,38 +289,38 @@ describe('row-level security', () => {
     try {
       await applyRowSecurity(test.owner, registeredCoreTables(), [plugin('rls-accounts', 'account'), plugin('rls-organisations', 'organisation'), withPages].flatMap(moduleViewReaders))
       // A referring module's conditions work.
-      expect(await count('plugin:rls-accounts', condition(ownedBy(probe.ownerId, { email: 'Narrow-View@example.org' })))).toBe(1)
-      expect(await count('plugin:rls-organisations', condition(ownedByOrganisation(probe.ownerId, { email: 'narrow-view@example.org' })))).toBe(1)
-      expect(await count('plugin:rls-organisations', condition(ownedByOrganisation(probe.ownerId, { id: account!.id, roles: [{ role: 'x', abilities: ['notes.read'], scope: organisation!.id }] }, 'notes.read')))).toBe(1)
+      expect(await count('package:rls-accounts', condition(ownedBy(probe.ownerId, { email: 'Narrow-View@example.org' })))).toBe(1)
+      expect(await count('package:rls-organisations', condition(ownedByOrganisation(probe.ownerId, { email: 'narrow-view@example.org' })))).toBe(1)
+      expect(await count('package:rls-organisations', condition(ownedByOrganisation(probe.ownerId, { id: account!.id, roles: [{ role: 'x', abilities: ['notes.read'], scope: organisation!.id }] }, 'notes.read')))).toBe(1)
       // A module whose tables don't refer to them, and core's other owners, see no rows.
-      for (const owner of ['plugin:rls-none', 'content', 'business']) {
+      for (const owner of ['package:rls-none', 'content', 'business']) {
         expect(await count(owner, condition(ownedBy(probe.ownerId, { email: 'narrow-view@example.org' }))), owner).toBe(0)
-        expect(await count(owner, sql`select count(*)::int as count from organisation_members_for_plugins`), owner).toBe(0)
+        expect(await count(owner, sql`select count(*)::int as count from organisation_members_for_packages`), owner).toBe(0)
       }
       // A module with collections sees the trash's ids through its view, and leaves trashed entries out; one without sees none.
-      expect(await count('plugin:rls-pages', condition(notInTrash('rls-pages', probe.ownerId)))).toBe(1)
-      expect(await count('plugin:rls-accounts', condition(notInTrash('rls-pages', probe.ownerId)))).toBe(2)
-      expect(await count('plugin:rls-pages', sql`select count(*)::int as count from entry_trash`)).toBe(0)
+      expect(await count('package:rls-pages', condition(notInTrash('rls-pages', probe.ownerId)))).toBe(1)
+      expect(await count('package:rls-accounts', condition(notInTrash('rls-pages', probe.ownerId)))).toBe(2)
+      expect(await count('package:rls-pages', sql`select count(*)::int as count from entry_trash`)).toBe(0)
       // The tables themselves stay closed to every module.
-      for (const owner of ['plugin:rls-accounts', 'plugin:rls-organisations']) {
+      for (const owner of ['package:rls-accounts', 'package:rls-organisations']) {
         expect(await count(owner, sql`select count(*)::int as count from accounts`), owner).toBe(0)
         expect(await count(owner, sql`select count(*)::int as count from organisation_members`), owner).toBe(0)
       }
       // The views show their two columns and nothing else, and nobody but their owner writes through them.
       const columns = await test.db.execute<{ view: string, column: string }>(sql`
         select table_name as view, column_name as column from information_schema.columns
-        where table_schema = 'public' and table_name in ('accounts_for_plugins', 'organisation_members_for_plugins', 'entry_trash_for_plugins') order by table_name, ordinal_position`)
-      expect(columns.map(row => `${row.view}.${row.column}`)).toEqual(['accounts_for_plugins.id', 'accounts_for_plugins.email', 'entry_trash_for_plugins.collection', 'entry_trash_for_plugins.entry_id', 'organisation_members_for_plugins.organisation_id', 'organisation_members_for_plugins.account_id'])
-      expect(await refusal(as('plugin:rls-pages').execute(sql`delete from entry_trash_for_plugins`))).toMatch(/permission denied/)
-      expect(await refusal(as('plugin:rls-accounts').execute(sql`select password from accounts_for_plugins`))).toMatch(/does not exist/)
-      expect(await refusal(as('plugin:rls-accounts').execute(sql`update accounts_for_plugins set email = email`))).toMatch(/permission denied/)
-      expect(await refusal(as('plugin:rls-organisations').execute(sql`delete from organisation_members_for_plugins`))).toMatch(/permission denied/)
+        where table_schema = 'public' and table_name in ('accounts_for_packages', 'organisation_members_for_packages', 'entry_trash_for_packages') order by table_name, ordinal_position`)
+      expect(columns.map(row => `${row.view}.${row.column}`)).toEqual(['accounts_for_packages.id', 'accounts_for_packages.email', 'entry_trash_for_packages.collection', 'entry_trash_for_packages.entry_id', 'organisation_members_for_packages.organisation_id', 'organisation_members_for_packages.account_id'])
+      expect(await refusal(as('package:rls-pages').execute(sql`delete from entry_trash_for_packages`))).toMatch(/permission denied/)
+      expect(await refusal(as('package:rls-accounts').execute(sql`select password from accounts_for_packages`))).toMatch(/does not exist/)
+      expect(await refusal(as('package:rls-accounts').execute(sql`update accounts_for_packages set email = email`))).toMatch(/permission denied/)
+      expect(await refusal(as('package:rls-organisations').execute(sql`delete from organisation_members_for_packages`))).toMatch(/permission denied/)
       // The accounts module still reads its own rows and columns.
       expect(await count('accounts', sql`select count(*)::int as count from accounts where email = 'narrow-view@example.org' and name = 'Narrow'`)).toBe(1)
       expect(await count('accounts', sql`select count(*)::int as count from organisation_members where account_id = ${account!.id}`)).toBe(1)
       // Applied without readers, as for core alone, the views show rows to nobody.
       await applyRowSecurity(test.owner, registeredCoreTables())
-      expect(await count('plugin:rls-accounts', condition(ownedBy(probe.ownerId, { email: 'narrow-view@example.org' })))).toBe(0)
+      expect(await count('package:rls-accounts', condition(ownedBy(probe.ownerId, { email: 'narrow-view@example.org' })))).toBe(0)
       expect(() => narrowViewSql(ACCOUNT_ADDRESSES, ['content'])).toThrow(/no plugin/)
     } finally {
       await applyRowSecurity(test.owner, registeredCoreTables())
@@ -342,8 +342,8 @@ describe('row-level security', () => {
     }) as unknown as AnyModule
     const declaring = moduleRowTables(plugin(true))
     expect(declaring.find(row => row.table === 'rls_kept_versions')!.opened).toContainEqual(expect.objectContaining({ to: 'content', verbs: ['select'] }))
-    expect(declaring.find(row => row.table === 'rls_kept_other')!.opened.map(opening => opening.to)).toEqual(['plugins'])
-    expect(moduleRowTables(plugin(false)).find(row => row.table === 'rls_kept_versions')!.opened.map(opening => opening.to)).toEqual(['plugins'])
+    expect(declaring.find(row => row.table === 'rls_kept_other')!.opened.map(opening => opening.to)).toEqual(['packages'])
+    expect(moduleRowTables(plugin(false)).find(row => row.table === 'rls_kept_versions')!.opened.map(opening => opening.to)).toEqual(['packages'])
     await test.owner.execute(sql`create table rls_kept_versions (id uuid primary key); create table rls_kept_other (id uuid primary key)`)
     await test.owner.execute(sql`insert into rls_kept_versions values (gen_random_uuid()); insert into rls_kept_other values (gen_random_uuid())`)
     const seen = async (table: string) => (await scopedDb(test.db, { owner: 'content', tenant: MAIN_TENANT }).execute<{ count: number }>(sql`select count(*)::int as count from ${sql.identifier(table)}`))[0]!.count
@@ -369,7 +369,7 @@ describe('row-level security', () => {
   })
 
   describe('on tables of its own', () => {
-    const notes = (opened: RowTable['opened']): RowTable => ({ table: 'rls_probe_notes', owner: 'plugin:probe', opened })
+    const notes = (opened: RowTable['opened']): RowTable => ({ table: 'rls_probe_notes', owner: 'package:probe', opened })
     const people: RowTable = { table: 'rls_probe_people', owner: 'accounts', opened: [] }
     const as = (owner: string) => scopedDb(test.db, { owner, tenant: MAIN_TENANT })
 
@@ -380,16 +380,16 @@ describe('row-level security', () => {
     })
 
     it('opens a table to another owner only for the verbs declared, and shuts it again when the declaration goes', async () => {
-      await applyRowSecurity(test.owner, [...registeredCoreTables(), people, notes([{ to: 'plugins', verbs: ['select', 'delete'], why: 'the clean-up' }])])
+      await applyRowSecurity(test.owner, [...registeredCoreTables(), people, notes([{ to: 'packages', verbs: ['select', 'delete'], why: 'the clean-up' }])])
       await as('accounts').execute(sql`insert into rls_probe_people values (1)`)
-      await as('plugin:probe').execute(sql`insert into rls_probe_notes values (1, 1)`)
-      expect(await as('plugins').execute(sql`select id from rls_probe_notes`)).toHaveLength(1)
-      expect(await refusal(as('plugins').execute(sql`insert into rls_probe_notes values (2, 1)`))).toMatch(/row-level security/)
+      await as('package:probe').execute(sql`insert into rls_probe_notes values (1, 1)`)
+      expect(await as('packages').execute(sql`select id from rls_probe_notes`)).toHaveLength(1)
+      expect(await refusal(as('packages').execute(sql`insert into rls_probe_notes values (2, 1)`))).toMatch(/row-level security/)
       expect(await as('content').execute(sql`select id from rls_probe_notes`)).toHaveLength(0)
 
       await applyRowSecurity(test.owner, [...registeredCoreTables(), people, notes([])])
-      expect(await as('plugins').execute(sql`select id from rls_probe_notes`)).toHaveLength(0)
-      expect(await as('plugin:probe').execute(sql`select id from rls_probe_notes`)).toHaveLength(1)
+      expect(await as('packages').execute(sql`select id from rls_probe_notes`)).toHaveLength(0)
+      expect(await as('package:probe').execute(sql`select id from rls_probe_notes`)).toHaveLength(1)
     })
 
     it('still erases a plugin\'s rows through a cascading foreign key when their account goes', async () => {

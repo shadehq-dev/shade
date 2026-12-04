@@ -8,7 +8,7 @@ function accountOf(request: ModuleRequest): string {
 
 /** Calls a provider's API for an account and passes its JSON on, as a calendar module reading its calendars would. */
 async function read(ctx: ServiceContext, provider: 'mock' | 'google', url: string, request: ModuleRequest) {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const answer = await oauthFetch(ctx, provider, url, { account: accountOf(request) })
   if (!answer.ok) throw validation(`The provider answered ${answer.status}`)
   return answer.json() as Promise<unknown>
@@ -67,7 +67,7 @@ export default defineModule({
         path: '/accounts',
         auth: 'session',
         handler: async (ctx) => {
-          assertCan(ctx.actor, 'plugins.manage')
+          assertCan(ctx.actor, 'packages.manage')
           return oauthAccounts(ctx)
         }
       },

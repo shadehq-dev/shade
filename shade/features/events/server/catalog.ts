@@ -49,7 +49,7 @@ export interface EventDeclaration {
    */
   immediateOnly?: true
   /**
-   * The module that never hears this one, whatever its `on` says (`plugins.plugin.switched`: a module's own switch-off,
+   * The module that never hears this one, whatever its `on` says (`packages.module.switched`: a module's own switch-off,
    * which waited while it was off and is over once it hears it); null for none.
    */
   notHeardBy?: (event: ShadeEvent) => string | null

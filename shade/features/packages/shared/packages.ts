@@ -25,7 +25,7 @@ export const SHARED_MODULES = ['@shadestack/module-sdk/server', '@shadestack/mod
  * consent text.
  */
 export function moduleGrantableCoreActions(): string[] {
-  return listCoreActions().filter(action => mayHold('plugin', action))
+  return listCoreActions().filter(action => mayHold('package', action))
 }
 
 /**

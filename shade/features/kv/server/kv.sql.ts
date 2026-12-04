@@ -8,8 +8,8 @@ import { updatedAt } from '../../../kernel/db/columns.ts'
  * No foreign key to the module: a trusted module has no row of its own,
  * so uninstalling or removing a module deletes its keys (after its backup).
  */
-export const moduleKvData = pgTable('plugin_kv', {
-  plugin: text('plugin').notNull(),
+export const moduleKvData = pgTable('module_kv', {
+  plugin: text('module').notNull(),
   key: text('key').notNull(),
   /**
    * The user account the key belongs to (`forAccount`, `personal: 'account'`), or null; its key is then
@@ -25,5 +25,5 @@ export const moduleKvData = pgTable('plugin_kv', {
   updatedAt: updatedAt()
 }, t => [
   primaryKey({ columns: [t.plugin, t.key] }),
-  index('plugin_kv_account_id_idx').on(t.accountId)
+  index('module_kv_account_id_idx').on(t.accountId)
 ])

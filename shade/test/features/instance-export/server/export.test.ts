@@ -124,7 +124,7 @@ describe('exporting an instance (decision 0007 point 11)', () => {
     expect(can({ role: 'editor' }, 'instance.export')).toBe(false)
     expect(can({ role: 'ai' }, 'instance.export')).toBe(false)
     expect(isAssignable('instance.export')).toBe(false)
-    expect(!mayHold('plugin', 'instance.export')).toBe(true)
+    expect(!mayHold('package', 'instance.export')).toBe(true)
     expect(!mayHold('token', 'instance.export')).toBe(true)
     expect(isMcpForbidden('instance.export')).toBe(true)
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })

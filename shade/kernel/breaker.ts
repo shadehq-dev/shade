@@ -13,7 +13,7 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
  * and the error reporter. Not the OTLP exporters, process connections, Postgres or Redis (point 2).
  *
  * - One breaker per `<owner>:<host>[:port]` (point 3): the owner is the core feature that calls (`email`,
- *   `media`, `backups`, `webhooks`, `channels`, `content-delivery`, `errors`) or `plugin:<name>`, which keeps at most 50 keys.
+ *   `media`, `backups`, `webhooks`, `channels`, `content-delivery`, `errors`) or `package:<name>`, which keeps at most 50 keys.
  * - Only a timeout, a connection error, a host not found, a 5xx (not 501) and a 429 count as failures (point 4); a 4xx,
  *   a refusal by the rules and a breaker's own refusal never do.
  * - The state is shared through the `Breakers` port (Redis), set at start (`useBreakers`). This container keeps an open
@@ -78,9 +78,9 @@ function breakerHostOf(target: string | URL): string {
 /** A breaker's key. */
 export const breakerKey = (owner: string, target: string | URL) => `${owner}:${breakerHostOf(target)}`
 
-/** A key's owner and host: `plugin:shop:api.example.com` is the module's, `email:smtp.example.org:587` core's. */
+/** A key's owner and host: `package:shop:api.example.com` is the module's, `email:smtp.example.org:587` core's. */
 export function breakerPartsOf(key: string): { owner: string, host: string } {
-  const owner = key.startsWith('plugin:') ? key.slice(0, key.indexOf(':', 'plugin:'.length)) : key.slice(0, key.indexOf(':'))
+  const owner = key.startsWith('package:') ? key.slice(0, key.indexOf(':', 'package:'.length)) : key.slice(0, key.indexOf(':'))
   return { owner, host: key.slice(owner.length + 1) }
 }
 
@@ -209,7 +209,7 @@ export async function throughBreaker<T>(owner: string, target: string | URL, cal
       ok: judged.kind === 'answer',
       probe,
       ...(judged.kind === 'failure' ? { note: judged.note, ...(judged.retryAfterMs === undefined ? {} : { retryAfterMs: judged.retryAfterMs }) } : {}),
-      ...(owner.startsWith('plugin:') ? { group: { name: owner, limit: PLUGIN_BREAKER_KEYS } } : {})
+      ...(owner.startsWith('package:') ? { group: { name: owner, limit: PLUGIN_BREAKER_KEYS } } : {})
     }
     const view: BreakerView = await step(breakers => breakers.record(key, recorded))
     if (view.state === 'closed' || view.retryAt === null) known.delete(key)

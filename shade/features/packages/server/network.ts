@@ -21,9 +21,9 @@ import { readModuleSettings } from './modules.ts'
  * - 10 seconds for the whole call, at most 5 MB of answer;
  * - at most the module's limit of calls a minute to each host (120 unless it declares or an admin sets fewer, decision 0011
  *   point 13): over it, the call is not sent and throws an `OutboundFailure` with reason `throttled` and `retryAt`.
- * A refusal is FORBIDDEN in the capability refusal's words and counted for the module (`plugin_refusals`), here,
+ * A refusal is FORBIDDEN in the capability refusal's words and counted for the module (`module_refusals`), here,
  * whether the module catches it or not. A timeout, an answer over the cap, a host that is not found or a call over the
- * module's limit is an `OutboundFailure`, counted nowhere in `plugin_refusals`: nothing was refused by the capability.
+ * module's limit is an `OutboundFailure`, counted nowhere in `module_refusals`: nothing was refused by the capability.
  *
  * The operator's providers (`SHADE_PROVIDER_URLS`, `ctx.providerUrls`; decision 0013 point 3): the origin the
  * operator gave one of the module's own providers (`<module>.<provider>`, a local stand-in for tests or a proxy) may be
@@ -145,7 +145,7 @@ export async function moduleFetch(ctx: ServiceContext, url: string | URL, init: 
   } catch (error) {
     // Counted here, so a refusal the module catches still counts; the copy thrown is not counted again.
     if (refusedModule(error) !== plugin) throw error
-    await recordPermissionRefusal(ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: refusedReason(error), via: ctx.via })
+    await recordPermissionRefusal(ctx, { kind: 'package', plugin, action: 'capability.network', reason: refusedReason(error), via: ctx.via })
     throw forbidden((error as Error).message)
   }
   const { allowInternal, redirect, ...request } = init
@@ -153,10 +153,10 @@ export async function moduleFetch(ctx: ServiceContext, url: string | URL, init: 
   const callsPerMinute = await outboundLimitIn(once, plugin)
   try {
     // A span of the module's call (decision 0018 point 11.3); the outbound call inside it is a span of its own, host only.
-    return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, owner: `plugin:${plugin}`, callsPerMinute, redirect: redirect ?? 'follow' }))
+    return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, owner: `package:${plugin}`, callsPerMinute, redirect: redirect ?? 'follow' }))
   } catch (error) {
     if (!(error instanceof OutboundRefusal)) throw error
-    await recordPermissionRefusal(ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
+    await recordPermissionRefusal(ctx, { kind: 'package', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
     throw forbidden(networkRefusal(plugin, error.target, error.reason))
   }
 }

@@ -76,7 +76,7 @@ const noted = defineModule({
       name: 'noted.notes',
       covers: collection => collection === NOTES,
       // The notes are entry-probe's rows: read as their own module, as that module's address source would.
-      list: async (ctx, languages) => (await scopedDb(ctx.db, { owner: 'plugin:entry-probe', tenant: MAIN_TENANT }).select().from(entryProbeNotes)).map(row => ({
+      list: async (ctx, languages) => (await scopedDb(ctx.db, { owner: 'package:entry-probe', tenant: MAIN_TENANT }).select().from(entryProbeNotes)).map(row => ({
         collection: NOTES, id: row.id, locale: languages.default, slug: `notities/${row.id}`, path: pathOf(languages, languages.default, `notities/${row.id}`), title: row.title, noindex: false, publishedAt: (row.createdAt ?? new Date(0)).toISOString(), updatedAt: (row.updatedAt ?? new Date(0)).toISOString()
       }))
     }]

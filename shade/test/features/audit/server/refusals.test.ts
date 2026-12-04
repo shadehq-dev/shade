@@ -71,7 +71,7 @@ describe('recording a refusal', () => {
     expect(await recordModuleRefusal(ctx, refused, now + 1000)).toBe(false)
     const rows = await entries()
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ action: 'pay-probe.webhook-refused', targetType: 'plugin', targetId: 'pay-probe', meta: { reason: 'unknown-id' } })
+    expect(rows[0]).toMatchObject({ action: 'pay-probe.webhook-refused', targetType: 'package', targetId: 'pay-probe', meta: { reason: 'unknown-id' } })
     await expect(recordModuleRefusal(ctx, { ...refused, action: 'other-probe.refused' }, now)).rejects.toThrow('own audit action')
     await expect(recordModuleRefusal({ ...ctx, plugin: undefined } as ServiceContext, refused, now)).rejects.toThrow('context SHADE gave')
     await expect(recordModuleRefusal(ctx, { ...refused, windowMs: 10 }, now)).rejects.toThrow('at least a minute')

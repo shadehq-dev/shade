@@ -31,7 +31,7 @@ import { db } from './data.ts'
  *   apart and never make it unhealthy, decision 0018 point 2), and its webhook
  *   events that did not get through (decision 0013 point 16).
  * - Its own check: called every 5 minutes on the worker as the module's own actor, with a 10-second limit; no answer in
- *   time counts as unhealthy, as does one that throws. The last answer is kept in `plugin_health_checks`. An untrusted
+ *   time counts as unhealthy, as does one that throws. The last answer is kept in `module_health_checks`. An untrusted
  *   module's goes through the sandbox (`untrustedModuleOf` gives it one when its package says `health: true`).
  * - The same round raises the `module-health` alert when a module has been unhealthy for 10 minutes, once per stretch.
  */
@@ -76,14 +76,14 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadeModule
   }
 }
 
-/** Every installed module's health, or one module's (`plugins.read`), in the order of the catalog. */
+/** Every installed module's health, or one module's (`packages.read`), in the order of the catalog. */
 export async function listInstalledModuleHealth(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<InstalledModuleHealth[]> {
-  assertCan(ctx.actor, 'plugins.read')
+  assertCan(ctx.actor, 'packages.read')
   const plugins = installedModules().filter(candidate => plugin === undefined || candidate.name === plugin)
   return Promise.all(plugins.map(candidate => measure(db(ctx), ctx.cache, candidate, now)))
 }
 
-/** One module's health (`plugins.read`); NOT_FOUND for a module that is not installed. */
+/** One module's health (`packages.read`); NOT_FOUND for a module that is not installed. */
 export async function installedModuleHealth(ctx: ServiceContext, plugin: string, now = new Date()): Promise<InstalledModuleHealth> {
   const [health] = await listInstalledModuleHealth(ctx, plugin, now)
   if (!health) throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
@@ -182,7 +182,7 @@ export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal
     // Kept a while past the next round: a worker that stops checking lets the stretch end by itself.
     await host.cache.set(unhealthyKey(plugin.name), stretch, 3 * HEALTH_CHECK_INTERVAL_MS)
   }
-  if (alerts.length) await raiseAlert(host.system, 'plugin-health', { count: alerts.length, items: alerts.map(alert => alert.line), actorIds: [] }, now())
+  if (alerts.length) await raiseAlert(host.system, 'package-health', { count: alerts.length, items: alerts.map(alert => alert.line), actorIds: [] }, now())
   return alerts.map(alert => alert.plugin)
 }
 
@@ -193,7 +193,7 @@ export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal
  */
 export function installedModuleHealthSchedule(host: HealthCheckHost): BackgroundSchedule {
   return {
-    name: 'plugins.health',
+    name: 'packages.health',
     intervalMs: HEALTH_CHECK_INTERVAL_MS,
     run: async (_ctx: ServiceContext, signal: AbortSignal): Promise<void> => {
       await runHealthChecks(host, signal)

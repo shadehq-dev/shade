@@ -124,7 +124,7 @@ describe('site settings', () => {
     it('shares the read with a read-only transaction (the request’s, a plugin’s read model)', async () => {
       await withSettingsRead(async () => {
         await readSiteSettings(test)
-        const reader = scopedDb(test.db, { owner: 'plugin:shop', tenant: MAIN_TENANT })
+        const reader = scopedDb(test.db, { owner: 'package:shop', tenant: MAIN_TENANT })
         expect(await reads(() => reader.transaction(async (tx) => {
           await readSiteSettings({ db: Object.create(tx) as typeof tx })
         }, { accessMode: 'read only' }))).toBe(0)

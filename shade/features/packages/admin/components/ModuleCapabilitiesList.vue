@@ -5,7 +5,7 @@ import { capabilityDescriptionKeys, type ModuleCapabilitiesView, type ModuleCapa
 /**
  * A module's capabilities (decision 0011), inside its card: one row per capability with its lines, its parameters in
  * words and its data declaration; active (success) or skipped (neutral) with the reason; a switch for each optional one
- * for `plugins.manage`. Loaded when opened, from `GET /api/plugins/capabilities/:name`; a switch sends
+ * for `packages.manage`. Loaded when opened, from `GET /api/plugins/capabilities/:name`; a switch sends
  * `PUT /api/plugins/capabilities/:name/:capability`.
  */
 const props = defineProps<{ plugin: string }>()
@@ -13,7 +13,7 @@ const props = defineProps<{ plugin: string }>()
 const { t } = useI18n()
 const toast = useToast()
 const can = useCan()
-const manage = computed(() => can('plugins.manage'))
+const manage = computed(() => can('packages.manage'))
 
 const open = ref(false)
 const view = ref<ModuleCapabilitiesView | null>(null)

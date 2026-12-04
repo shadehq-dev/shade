@@ -5,7 +5,7 @@
 
 import type { ConnectionStatus } from '../../../kernel/ports.ts'
 
-/** A process's state (`plugin_process_status.status`). */
+/** A process's state (`module_process_status.status`). */
 export type ProcessStatusName = 'starting' | 'running' | 'backoff' | 'failed' | 'stopped'
 
 /** One process on one worker, as the Modules page lists it. */

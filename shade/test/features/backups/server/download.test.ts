@@ -127,7 +127,7 @@ describe('downloading a backup (decision 0007 point 10)', () => {
     expect(can({ role: 'admin' }, 'backups.download')).toBe(true)
     expect(can({ role: 'editor' }, 'backups.download')).toBe(false)
     expect(isAssignable('backups.download')).toBe(false)
-    expect(!mayHold('plugin', 'backups.download')).toBe(true)
+    expect(!mayHold('package', 'backups.download')).toBe(true)
     expect(!mayHold('token', 'backups.download')).toBe(true)
     expect(isMcpForbidden('backups.download')).toBe(true)
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })

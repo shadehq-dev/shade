@@ -2,7 +2,7 @@
 import type { InstalledModuleInfo } from '../../../shared/modules'
 
 // Module configuration: admins only (the API refuses others anyway).
-definePageMeta({ can: 'plugins.manage' })
+definePageMeta({ can: 'packages.manage' })
 
 /**
  * A module's settings (navigation rework N1), a page of the settings area's Modules group: its fields

@@ -41,7 +41,7 @@ What [Request protection](https://docs.shadehq.dev/guide/people-and-security/pro
 - **HTTP**: `apps/api/src/http/middleware/protection.ts`: `applyRateLimit` / `rateLimit` (middleware),
   `withIdempotency`, `applyWebhook`, `withDelivery`. Used in `apps/api/src/routes/account.ts` (signed links, errors),
   `controllers/auth.ts` (sign-in), `routes/mcp.ts` and the module dispatcher `controllers/modules.ts`. It counts on
-  the runtime's `redis.ports.counters`. The approval step's re-authentication (`plugins.approve:<team member>`, 5 a
+  the runtime's `redis.ports.counters`. The approval step's re-authentication (`packages.approve:<team member>`, 5 a
   quarter hour) counts on `ctx.counters`; the sandbox bridge's call limit (`sandbox.calls:<plugin>`, 600 a minute,
   `apps/api/src/sandbox/bridge.ts`) on the bridge context's counters, a fixed window from the module's first call.
 - **Module routes** (`shade/kernel/modules/define.ts`, `ModuleRoute`): `rateLimit: { limit, windowMs, key }`,

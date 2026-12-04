@@ -43,7 +43,7 @@ module, `shade/features/queue/README.md`.
   again when Redis answers `NOGROUP` (`apps/api/src/redis/queue.ts`); jobs in flight then are sent again by the relay
   within its next round, as their dedupe keys are gone. Handlers are idempotent: a job may run twice.
 - **Modules' jobs** (decision 0007 point 8.4): the manifest part `jobs` with the `queue` capability; each kind is a queue
-  `plugin:<plugin>:<job>`, run as the module's own actor. Uninstalling the module removes its jobs not finished
+  `package:<plugin>:<job>`, run as the module's own actor. Uninstalling the module removes its jobs not finished
   (`registerModuleOwnedData`, key `jobs`); its finished ones stay for their retention. A job kind is declared as
   `{ name, run, giveUp? }`, its retries and optional `timeoutMs` in `capabilities.queue.queues`; `enqueueJob` and
   `cancelModuleJob` in the module SDK. A job of a module that is off waits its tries out.

@@ -130,7 +130,7 @@ defineEvent({
 
 export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
   const refused = refusedModule(report.error)
-  if (refused) await recordPermissionRefusal(ctx, { kind: 'plugin', plugin: refused, action: refusedAction(report.error) ?? '', reason: refusedReason(report.error), via: ctx.via }, now)
+  if (refused) await recordPermissionRefusal(ctx, { kind: 'package', plugin: refused, action: refusedAction(report.error) ?? '', reason: refusedReason(report.error), via: ctx.via }, now)
   let recorded: { group: ErrorGroup, occurrence: 'new' | 'reopened' | 'repeat' }
   try {
     const { print, values } = prepare(report, now)
@@ -193,7 +193,7 @@ export const PLUGIN_PART_GROUPS_PER_HOUR = 50
 /**
  * A module's dashboard widget, entry panel or settings section that failed in a signed-in editor's browser
  * (`POST /api/errors/plugin-parts`, decision 0018): the admin's error boundary caught it and the rest of the screen
- * went on. Stored as `source: 'plugin:<name>'`, with the module, the part as its scope (`widget notes`) and the
+ * went on. Stored as `source: 'package:<name>'`, with the module, the part as its scope (`widget notes`) and the
  * admin's path only; who was signed in is not kept (the log holds no personal data). Its text is the browser's, or
  * whatever an editor sends: stored as `reported: 'browser'`, so no alert or email quotes it (decision 0018), and in
  * groups of its own (the part is in the fingerprint), so it never lands in, overwrites or reopens a group the module's
@@ -212,7 +212,7 @@ export async function reportModulePartError(
   assertSignedIn(ctx.actor)
   const report = parseInput(ModulePartErrorInput, input)
   if (!knownPart(report.plugin, report.part, report.id)) throw notFound({ key: 'errors.errors.noSuchPart' }, 'No such part of an installed plugin')
-  const source = `plugin:${report.plugin}` as const
+  const source = `package:${report.plugin}` as const
   const scope = `${report.part} ${report.id}`
   const part: ErrorReport = {
     source,
@@ -227,7 +227,7 @@ export async function reportModulePartError(
     .where(and(eq(errorLog.fingerprint, prepare(part, now).print), eq(errorLog.reported, 'browser'), eq(errorLog.scope, scope)))
   if (!known) {
     const [recent] = await db(ctx).select({ value: count() }).from(errorLog)
-      .where(and(eq(errorLog.reported, 'browser'), like(errorLog.source, 'plugin:%'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
+      .where(and(eq(errorLog.reported, 'browser'), like(errorLog.source, 'package:%'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
     if ((recent?.value ?? 0) >= PLUGIN_PART_GROUPS_PER_HOUR) {
       const overflow = { name: 'ModulePartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of plugins' admin parts in an hour: later ones are counted here` }
       await recordError(ctx, { source: 'api', scope: 'plugin-parts overflow', error: overflow }, now)
@@ -248,12 +248,12 @@ export type PermissionRefusal = {
   reason?: string | null
   /** Through which channel the refused call came; `api` when the caller doesn't know (the sandbox's bridge). */
   via?: Via
-} & ({ kind: 'permission', actor: Actor } | { kind: 'plugin', plugin: string })
+} & ({ kind: 'permission', actor: Actor } | { kind: 'package', plugin: string })
 
 /**
  * Records one permission refusal (plan F2, decision 0018 point 6): counted per account or module per hour for the
  * surge rules (`permission-refusals`, `module-refusals`), and the first of the hour also written to the audit log as
- * `refusal.permission` or `refusal.plugin`, with the action and reason in `meta`. The hour's count is the marker, so a
+ * `refusal.permission` or `refusal.package`, with the action and reason in `meta`. The hour's count is the marker, so a
  * flood of refusals is one entry while the count keeps the exact number. Called where a refusal is answered (the API's
  * error handler, MCP) or made (the module manager's checks, the sandbox's bridge). Never throws and never changes the
  * answer: the refusal stands when it cannot be recorded, and the kernel's log says why.
@@ -272,7 +272,7 @@ export async function recordPermissionRefusal(ctx: DataContext, refusal: Permiss
   const why = reason ? `: ${reason}` : ''
   await recordRefusal({ db: db(ctx) }, refusal.kind === 'permission'
     ? { kind: 'permission', subject: refusal.actor.id, action: 'refusal.permission', targetType: 'action', targetId: action, summary: `Refused "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: refusal.actor, windowMs: null }
-    : { kind: 'plugin', subject: refusal.plugin, action: 'refusal.plugin', targetType: 'plugin', targetId: refusal.plugin, summary: `Refused the ${refusal.plugin} plugin "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: moduleActor(refusal.plugin), windowMs: null })
+    : { kind: 'package', subject: refusal.plugin, action: 'refusal.package', targetType: 'package', targetId: refusal.plugin, summary: `Refused the ${refusal.plugin} plugin "${action}"${why}`, ...(reason ? { reason } : {}), meta: { action }, via: refusal.via ?? 'api', actor: moduleActor(refusal.plugin), windowMs: null })
 }
 
 /** One more refusal of the account this hour; true for the hour's first. Nothing for an id that is no account. */

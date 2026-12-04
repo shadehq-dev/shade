@@ -93,7 +93,7 @@ describe('account roles (decision 0009)', () => {
     const ann = await account('ann@example.test')
     await expect(giveAccountRole(ctx('editor'), toAccountId(ann.id)!, { role: 'account-probe:member' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(isAssignable('accounts.roles')).toBe(false)
-    expect(!mayHold('plugin', 'accounts.roles')).toBe(true)
+    expect(!mayHold('package', 'accounts.roles')).toBe(true)
     expect(can({ role: 'admin' }, 'accounts.roles')).toBe(true)
 
     const given = await giveAccountRole(ctx(), toAccountId(ann.id)!, { role: 'account-probe:keeper', scope: places.a })
@@ -177,8 +177,8 @@ describe('account roles (decision 0009)', () => {
     // Audited by the module acting as itself, naming the account who did it.
     const entries = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, bob.id))
     expect(entries.map(entry => [entry.actorName, entry.summary, (entry.meta as { by: unknown }).by])).toEqual([
-      ['plugin:account-probe', `Gave the account role account-probe:helper in places ${places.a}, as an account whose role can give it`, { account: kim.id }],
-      ['plugin:account-probe', `Took the account role account-probe:helper in places ${places.a}, as an account whose role can give it`, { account: kim.id }]
+      ['package:account-probe', `Gave the account role account-probe:helper in places ${places.a}, as an account whose role can give it`, { account: kim.id }],
+      ['package:account-probe', `Took the account role account-probe:helper in places ${places.a}, as an account whose role can give it`, { account: kim.id }]
     ])
     // A membership taken away: Kim gives nothing once she is no keeper.
     await test.owner.delete(tables.accountRoles).where(eq(tables.accountRoles.accountId, kim.id))

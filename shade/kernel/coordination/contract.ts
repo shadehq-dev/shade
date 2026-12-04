@@ -467,7 +467,7 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       // A call that went out before it opened and fails late changes nothing.
       expect(await breakers.record('email:smtp.example.org', fail)).toMatchObject({ state: 'open', retryAt: opened.retryAt, opened: false })
       // Other keys are their own.
-      expect(await breakers.admit('plugin:shop:smtp.example.org', 10_000)).toEqual({ allowed: true, probe: false })
+      expect(await breakers.admit('package:shop:smtp.example.org', 10_000)).toEqual({ allowed: true, probe: false })
     }))
 
     it('never opens on answers, and closes on one', run(async ({ ports: { breakers } }) => {
@@ -504,13 +504,13 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
     }))
 
     it('keeps at most a group\'s limit of keys, dropping the least used', run(async ({ ports: { breakers } }) => {
-      const group = { name: 'plugin:shop', limit: 2 }
-      for (let i = 0; i < 5; i++) await breakers.record('plugin:shop:a.example.com', { ...fail, group })
-      expect((await breakers.admit('plugin:shop:a.example.com', 10_000)).allowed).toBe(false)
-      await breakers.record('plugin:shop:b.example.com', { ...answer, group })
-      await breakers.record('plugin:shop:c.example.com', { ...answer, group })
+      const group = { name: 'package:shop', limit: 2 }
+      for (let i = 0; i < 5; i++) await breakers.record('package:shop:a.example.com', { ...fail, group })
+      expect((await breakers.admit('package:shop:a.example.com', 10_000)).allowed).toBe(false)
+      await breakers.record('package:shop:b.example.com', { ...answer, group })
+      await breakers.record('package:shop:c.example.com', { ...answer, group })
       // a was used least recently: forgotten, so it no longer refuses.
-      expect(await breakers.admit('plugin:shop:a.example.com', 10_000)).toEqual({ allowed: true, probe: false })
+      expect(await breakers.admit('package:shop:a.example.com', 10_000)).toEqual({ allowed: true, probe: false })
     }))
   })
 
@@ -535,21 +535,21 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
     }))
 
     it('keeps at most a group\'s limit of values, dropping the oldest written', run(async ({ ports: { cache } }) => {
-      const group = { name: 'plugin:shop', limit: 2 }
-      await cache.set('plugin:shop:a', 1, 60_000, { group })
-      await cache.set('plugin:shop:b', 2, 60_000, { group })
+      const group = { name: 'package:shop', limit: 2 }
+      await cache.set('package:shop:a', 1, 60_000, { group })
+      await cache.set('package:shop:b', 2, 60_000, { group })
       // Written again: now the newest.
-      await cache.set('plugin:shop:a', 3, 60_000, { group })
-      await cache.set('plugin:shop:c', 4, 60_000, { group })
+      await cache.set('package:shop:a', 3, 60_000, { group })
+      await cache.set('package:shop:c', 4, 60_000, { group })
       await cache.set('other', 'kept', 60_000)
-      expect(await cache.get('plugin:shop:b')).toBeNull()
-      expect(await cache.get('plugin:shop:a')).toBe(3)
-      expect(await cache.get('plugin:shop:c')).toBe(4)
+      expect(await cache.get('package:shop:b')).toBeNull()
+      expect(await cache.get('package:shop:a')).toBe(3)
+      expect(await cache.get('package:shop:c')).toBe(4)
       // A value deleted from its group gives its place back.
-      await cache.delete('plugin:shop:a', { group: group.name })
-      await cache.set('plugin:shop:d', 5, 60_000, { group })
-      expect(await cache.get('plugin:shop:c')).toBe(4)
-      expect(await cache.get('plugin:shop:d')).toBe(5)
+      await cache.delete('package:shop:a', { group: group.name })
+      await cache.set('package:shop:d', 5, 60_000, { group })
+      expect(await cache.get('package:shop:c')).toBe(4)
+      expect(await cache.get('package:shop:d')).toBe(5)
       expect(await cache.get('other')).toBe('kept')
     }))
   })

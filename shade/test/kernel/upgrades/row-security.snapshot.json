@@ -146,8 +146,8 @@
       "media",
       "notify",
       "operations",
-      "plugin:probe",
-      "plugins",
+      "package:probe",
+      "packages",
       "privacy",
       "programs",
       "search",
@@ -657,7 +657,7 @@
       "errors"
     ]
   },
-  "permission_refusals": {
+  "module_refusals": {
     "select": [
       "errors"
     ],
@@ -671,7 +671,7 @@
       "errors"
     ]
   },
-  "plugin_refusals": {
+  "permission_refusals": {
     "select": [
       "errors"
     ],
@@ -741,7 +741,7 @@
       "events"
     ]
   },
-  "plugin_files": {
+  "module_files": {
     "select": [
       "files"
     ],
@@ -853,7 +853,7 @@
       "kernel"
     ]
   },
-  "plugin_kv": {
+  "module_kv": {
     "select": [
       "kv"
     ],
@@ -953,240 +953,240 @@
   },
   "instance_restarts": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_approvals": {
+  "module_approvals": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_backups": {
+  "module_backups": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_capabilities": {
+  "module_capabilities": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_health_checks": {
+  "module_health_checks": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_oauth_grants": {
+  "module_oauth_grants": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_oauth_states": {
+  "module_oauth_states": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_outbound_limits": {
+  "module_outbound_limits": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_package_pending": {
+  "module_package_pending": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_packages": {
+  "module_packages": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_previous_packages": {
+  "module_previous_packages": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_process_status": {
+  "module_process_status": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_setup": {
+  "module_setup": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugin_staged_packages": {
+  "module_staged_packages": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "plugins": {
+  "modules": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "untrusted_plugin_settings": {
+  "untrusted_module_settings": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
-  "untrusted_plugins": {
+  "untrusted_modules": {
     "select": [
-      "plugins"
+      "packages"
     ],
     "insert": [
-      "plugins"
+      "packages"
     ],
     "update": [
-      "plugins"
+      "packages"
     ],
     "delete": [
-      "plugins"
+      "packages"
     ]
   },
   "retention_periods": {
@@ -1469,7 +1469,7 @@
       "webhooks"
     ]
   },
-  "accounts_for_plugins (view)": {
+  "accounts_for_packages (view)": {
     "columns": [
       "id",
       "email"
@@ -1477,7 +1477,7 @@
     "securityBarrier": true,
     "select": []
   },
-  "entry_trash_for_plugins (view)": {
+  "entry_trash_for_packages (view)": {
     "columns": [
       "collection",
       "entry_id"
@@ -1485,7 +1485,7 @@
     "securityBarrier": true,
     "select": []
   },
-  "organisation_members_for_plugins (view)": {
+  "organisation_members_for_packages (view)": {
     "columns": [
       "organisation_id",
       "account_id"

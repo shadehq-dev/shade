@@ -9,7 +9,7 @@ import { defineModule, type AddressMove, type EventPayload, type ModuleEventHand
 describe('the data an `on` handler gets', () => {
   it('is the event\'s full view for a catalog event, and unknown for any other', () => {
     expectTypeOf<EventPayload<'paths.addresses.moved'>>().toEqualTypeOf<{ moves: AddressMove[], live: string[] }>()
-    expectTypeOf<EventPayload<'plugins.plugin.settings-changed'>>().toEqualTypeOf<{ plugin: string, changed: string[] }>()
+    expectTypeOf<EventPayload<'packages.module.settings-changed'>>().toEqualTypeOf<{ plugin: string, changed: string[] }>()
     expectTypeOf<EventPayload<'tickets.ticket.sold'>>().toBeUnknown()
 
     const on: ModuleEventHandlers = {
@@ -24,7 +24,7 @@ describe('the data an `on` handler gets', () => {
         },
         delivery: 'durable'
       },
-      'plugins.plugin.switched': {
+      'packages.module.switched': {
         handler: (_ctx, event) => {
           expectTypeOf(event.data.enabled).toBeBoolean()
         },
@@ -35,7 +35,7 @@ describe('the data an `on` handler gets', () => {
         expectTypeOf(event.data).toBeUnknown()
       },
       // @ts-expect-error -- a settings change has no `enabled`
-      'plugins.plugin.settings-changed': async (_ctx, event) => void event.data.enabled
+      'packages.module.settings-changed': async (_ctx, event) => void event.data.enabled
     }
     defineModule({ name: 'typed', version: '1.0.0', description: 'Hears typed events', capabilities: { subscribe: {} }, on })
   })

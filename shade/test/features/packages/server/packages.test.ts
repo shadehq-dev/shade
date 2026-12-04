@@ -91,8 +91,8 @@ describe('a package’s list of what it can do, against its manifest (decision 0
 
 describe('a loaded package’s admin screens and site part (roadmap 15.3)', () => {
   let loaded: LoadedModulePackage[]
-  const as = (role: 'admin' | 'editor' | 'plugin' | null): ServiceContext => testContext(undefined as never, {
-    actor: role === 'plugin' ? moduleActor('dev-probe') : role ? { id: 'u1', role, name: 'Ann' } : null
+  const as = (role: 'admin' | 'editor' | 'package' | null): ServiceContext => testContext(undefined as never, {
+    actor: role === 'package' ? moduleActor('dev-probe') : role ? { id: 'u1', role, name: 'Ann' } : null
   })
 
   beforeAll(async () => {
@@ -103,7 +103,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
 
   it('tells the admin its pages, sidebar, actions, texts and stylesheet, with the URLs of its compiled files', () => {
     expect(() => modulePackagesAdmin(as(null), loaded)).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
-    expect(() => modulePackagesAdmin(as('plugin'), loaded)).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    expect(() => modulePackagesAdmin(as('package'), loaded)).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     expect(modulePackagesAdmin(as('editor'), loaded)).toEqual([{
       name: 'dev-probe',
       version: '0.0.1',
@@ -139,7 +139,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
     }
     expect(() => modulePackageFile(as(null), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
     // A module acting as itself is nobody signed in (decision 0011).
-    expect(() => modulePackageFile(as('plugin'), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    expect(() => modulePackageFile(as('package'), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
   })
 
   it('gives the site build its site and shared sources, not its server code', () => {
@@ -381,7 +381,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     await expect(inspectModulePackage(ctx(), declaring({ name: 'stranger', version: '0.1.0', uses: ['collections.shelf-items.read'] }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'uses', message: 'stranger uses collections.shelf-items.read, a collection of shelf, which stranger does not require' }] })
 
     // The audit records what it builds on and which shared collections it uses.
-    const installs = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.install'))
+    const installs = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'packages.install'))
     expect(installs.find(entry => entry.targetId === 'reader')?.meta).toMatchObject({ requires: { shelf: '^1.0.0' }, sharedUses: [{ plugin: 'shelf', collection: 'shelf-items', actions: ['read'] }] })
 
     // Whose collection it is comes from what the modules share, not only from the slug: shelf may name one
@@ -437,7 +437,7 @@ describe('plugin packages with full access (decision 0011)', () => {
   })
 
   it('refuses the name of an untrusted plugin installed since this process started (decision 0011)', async () => {
-    // In untrusted_plugins, not yet in this process's catalog: a sandbox upload another container took.
+    // In untrusted_modules, not yet in this process's catalog: a sandbox upload another container took.
     await test.owner.insert(tables.untrustedModules).values({ name: 'dev-probe', version: '1.0.0', code: '', manifest: {} as never })
     try {
       await expect(inspectModulePackage(ctx(), signed())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'name', message: 'An untrusted dev-probe plugin is installed; remove it first' }] })
@@ -534,7 +534,7 @@ describe('plugin packages with full access (decision 0011)', () => {
     expect(await test.owner.select().from(tables.teamRoles).where(eq(tables.teamRoles.plugin, 'dev-probe'))).toEqual([])
     expect(await test.owner.select({ active: tables.teamMembers.active, customRole: tables.teamMembers.customRole }).from(tables.teamMembers).where(eq(tables.teamMembers.id, carl!.id)))
       .toEqual([{ active: false, customRole: null }])
-    expect((await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.remove'))).map(entry => entry.meta)).toContainEqual({ version: '0.0.2', roles: 1, deactivated: 1 })
+    expect((await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'packages.remove'))).map(entry => entry.meta)).toContainEqual({ version: '0.0.2', roles: 1, deactivated: 1 })
     await expect(removeModulePackage(ctx(), 'dev-probe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(await listModulePackages(ctx(), { 'dev-probe': '0.0.2' })).toEqual({ packages: [], restartPending: true })
 

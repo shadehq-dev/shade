@@ -11,7 +11,7 @@ import { contacts } from '../../../features/contacts/server/index.ts'
  */
 export const mailingListSubscriptions = pgTable('mailing_list_subscriptions', {
   id: id(),
-  plugin: text('plugin').notNull(),
+  plugin: text('module').notNull(),
   list: text('list').notNull(),
   /** The person: their contact stays while a subscription refers to it (erasure removes the subscriptions first). */
   contactId: uuid('contact_id').notNull().references(() => contacts.id, { onDelete: 'restrict' }),

@@ -30,10 +30,10 @@ import { db } from './data.ts'
  * passkey. It exists only while the operator switched it on (`SHADE_PLUGIN_APPROVAL`, read by the API's config.ts and
  * passed here); otherwise every call is NOT_FOUND, whoever asks.
  *
- * Every step needs `plugins.manage` and a signed-in team member (`modules.*` is never grantable to a module, so neither a
+ * Every step needs `packages.manage` and a signed-in team member (`modules.*` is never grantable to a module, so neither a
  * module's own actor nor a bridge call reaches them), takes a lock, writes in one transaction and is audited:
- * `plugins.approval-requested`, `plugins.approve-reauthenticated`, `plugins.approve-failed`, `plugins.approve`,
- * `plugins.approval-discarded` and `plugins.revoke`. `plugins.approve` and `plugins.revoke` raise the `plugins` security
+ * `packages.approval-requested`, `packages.approve-reauthenticated`, `packages.approve-failed`, `packages.approve`,
+ * `packages.approval-discarded` and `packages.revoke`. `packages.approve` and `packages.revoke` raise the `plugins` security
  * alert to every admin (decision 0018, `features/errors`).
  *
  * Sandbox packages (format 1) are never approved: they stay untrusted (decision 0011 point 7).
@@ -90,10 +90,10 @@ interface Ticket {
 /** The cache key of a ticket: its SHA-256, never the ticket itself. */
 const ticketKey = (ticket: string) => `plugins:approval-ticket:${createHash('sha256').update(ticket).digest('hex')}`
 
-/** NOT_FOUND unless the operator switched approvals on, then `plugins.manage` and a signed-in team member. */
+/** NOT_FOUND unless the operator switched approvals on, then `packages.manage` and a signed-in team member. */
 function assertApprovals(ctx: ServiceContext, setting: ApprovalSetting): asserts ctx is ServiceContext & { actor: NonNullable<ServiceContext['actor']> } {
   if (!setting.approvalsOn) throw notFound()
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   assertSignedIn(ctx.actor)
 }
 
@@ -115,7 +115,7 @@ function pendingPackage(row: typeof modulePackagePending.$inferSelect): ModulePa
  *   sandbox package is always untrusted and is never approved), a package claiming trust itself, made for another SHADE,
  *   importing modules SHADE doesn't share, or the name of an installed untrusted module.
  * - VALIDATION for a package a trusted key signed: it is installed, not approved.
- * - Audit `plugins.approval-requested` with the version and hash.
+ * - Audit `packages.approval-requested` with the version and hash.
  */
 export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSetting, file: unknown): Promise<PendingApproval> {
   assertApprovals(ctx, setting)
@@ -145,8 +145,8 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
     const [stored] = await tx.insert(modulePackagePending).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: modulePackagePending.name, set: values }).returning()
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.approval-requested',
-      targetType: 'plugin',
+      action: 'packages.approval-requested',
+      targetType: 'package',
       targetId: pkg.name,
       summary: `Uploaded the ${pkg.name} package ${pkg.version} for approval`,
       meta: { version: pkg.version, hash }
@@ -213,13 +213,13 @@ export async function approvalReview(ctx: ServiceContext, setting: ApprovalSetti
   return { pending: await pendingView(db(ctx), row, checks), checks, advisoriesAsOf: advisories.asOf, summary, problems, factors: await identity.factors() }
 }
 
-/** Audits a refused step of approving (`plugins.approve-failed`), in its own transaction: the refusal is kept. */
+/** Audits a refused step of approving (`packages.approve-failed`), in its own transaction: the refusal is kept. */
 async function approveFailed(ctx: ServiceContext, name: string, reason: string, meta: Record<string, unknown> = {}): Promise<void> {
   await inTransaction(ctx, (inTx) => {
     const tx = db(inTx)
     return recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.approve-failed',
-      targetType: 'plugin',
+      action: 'packages.approve-failed',
+      targetType: 'package',
       targetId: name,
       summary: `Approving the ${name} package was refused: ${reason}`,
       meta: { reason, ...meta }
@@ -243,9 +243,9 @@ export async function approvalPasskeyOptions(ctx: ServiceContext, setting: Appro
  * - NOT_FOUND unless that package (name and hash) is waiting for approval.
  * - RATE_LIMITED after five attempts per team member in a quarter hour, counted on the counters port (Redis);
  *   UNAVAILABLE while they cannot be counted, never an uncounted attempt.
- * - VALIDATION when the password or the second factor is wrong (never saying which), audited `plugins.approve-failed`.
+ * - VALIDATION when the password or the second factor is wrong (never saying which), audited `packages.approve-failed`.
  * - Otherwise a ticket: 32 random bytes, kept in the cache port only as its SHA-256 for five minutes, single use, bound
- *   to the team member, this session and the package's hash. Audited `plugins.approve-reauthenticated`.
+ *   to the team member, this session and the package's hash. Audited `packages.approve-reauthenticated`.
  */
 export async function reauthenticateForApproval(ctx: ServiceContext, setting: ApprovalSetting, identity: ApprovalIdentity, input: ReauthenticateForApprovalInput): Promise<{ ticket: string, expiresAt: string }> {
   assertApprovals(ctx, setting)
@@ -259,7 +259,7 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
   }
   const [row] = await db(ctx).select({ hash: modulePackagePending.hash }).from(modulePackagePending).where(eq(modulePackagePending.name, name))
   if (row?.hash !== hash) throw notFound({ key: 'packages.errors.packageNotWaiting' }, 'That package is not waiting for approval: it was approved, discarded or replaced by a newer upload')
-  const attempt = await hitRateLimit(ctx.counters, `plugins.approve:${memberId}`, APPROVAL_ATTEMPTS.limit, APPROVAL_ATTEMPTS.windowMs)
+  const attempt = await hitRateLimit(ctx.counters, `packages.approve:${memberId}`, APPROVAL_ATTEMPTS.limit, APPROVAL_ATTEMPTS.windowMs)
   if (!attempt.allowed) {
     await approveFailed(ctx, name, 'too many attempts', { hash })
     throw new ShadeError('RATE_LIMITED', 'Too many attempts to sign in again. Try again in a quarter of an hour.')
@@ -276,8 +276,8 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
     // One confirmation at a time per team member.
     await advisoryLock(tx, `plugin-approval:${memberId}`)
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.approve-reauthenticated',
-      targetType: 'plugin',
+      action: 'packages.approve-reauthenticated',
+      targetType: 'package',
       targetId: name,
       summary: `Signed in again to approve the ${name} package`,
       meta: { hash, by: confirmed.by }
@@ -292,13 +292,13 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
  * runs after the next restart (step 7).
  * - VALIDATION: `confirm` isn't the module's name, a check finding isn't acknowledged, or the consent misses what it
  *   asks (every capability that asks again, the new uses), or what it builds on doesn't hold.
- * - FORBIDDEN, audited `plugins.approve-failed`, unless the ticket is one from signing in again in the last five
+ * - FORBIDDEN, audited `packages.approve-failed`, unless the ticket is one from signing in again in the last five
  *   minutes, unused, for this team member, this session and this package's hash. Taking it uses it up; the checks
  *   above (and the consent's) run before it is taken, so a VALIDATION leaves it for the corrected call.
  * - NOT_FOUND unless that package is waiting; CONFLICT when a newer upload replaced it meanwhile.
  * - Under the `shade:plugin-packages` lock, in one transaction: the approval recorded (hash, checks, approver, time),
  *   the package installed (no signature, its approval), the pending row deleted, the capabilities' states recorded, and
- *   the audit `plugins.approve` with the hash, version, findings and capabilities, which raises the `plugins` alert.
+ *   the audit `packages.approve` with the hash, version, findings and capabilities, which raises the `plugins` alert.
  */
 export async function approveModulePackage(ctx: ServiceContext, setting: ApprovalSetting, identity: ApprovalIdentity, name: string, input: ApproveModuleInput): Promise<{ approvalId: string }> {
   assertApprovals(ctx, setting)
@@ -334,8 +334,8 @@ export async function approveModulePackage(ctx: ServiceContext, setting: Approva
     const { summary, on } = await storePackage(tx, ctx, { pkg, file: row.package, signedBy: null, approvalId: approval!.id, accepted })
     await tx.delete(modulePackagePending).where(eq(modulePackagePending.name, name))
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.approve',
-      targetType: 'plugin',
+      action: 'packages.approve',
+      targetType: 'package',
       targetId: name,
       summary: summary.previousVersion
         ? `Approved the ${name} package ${pkg.version}, replacing ${summary.previousVersion} (trusted, approved)`
@@ -355,7 +355,7 @@ export async function approveModulePackage(ctx: ServiceContext, setting: Approva
   return { approvalId }
 }
 
-/** Discards a package waiting for approval; nothing installed changes. NOT_FOUND. Audit `plugins.approval-discarded`. */
+/** Discards a package waiting for approval; nothing installed changes. NOT_FOUND. Audit `packages.approval-discarded`. */
 export async function discardPendingApproval(ctx: ServiceContext, setting: ApprovalSetting, name: string): Promise<void> {
   assertApprovals(ctx, setting)
   await inTransaction(ctx, async (inTx) => {
@@ -363,14 +363,14 @@ export async function discardPendingApproval(ctx: ServiceContext, setting: Appro
     await lockPackages(tx)
     const [removed] = await tx.delete(modulePackagePending).where(eq(modulePackagePending.name, name)).returning()
     if (!removed) throw notFound({ key: 'packages.errors.notWaiting' }, 'Nothing of that name is waiting for approval')
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.approval-discarded', targetType: 'plugin', targetId: name, summary: `Discarded the ${name} package ${removed.version} waiting for approval`, meta: { version: removed.version, hash: removed.hash } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.approval-discarded', targetType: 'package', targetId: name, summary: `Discarded the ${name} package ${removed.version} waiting for approval`, meta: { version: removed.version, hash: removed.hash } })
   })
 }
 
 /**
  * Revokes an approval (design §2.3 step 9): the module is switched off at once, in every container (its processes and
  * schedules stop with it), can't be switched on again, and is left out at the next start (reason `approval`). NOT_FOUND;
- * CONFLICT when it was revoked already. Audit `plugins.revoke`, which raises the `plugins` alert.
+ * CONFLICT when it was revoked already. Audit `packages.revoke`, which raises the `plugins` alert.
  */
 export async function revokeModuleApproval(ctx: ServiceContext, setting: ApprovalSetting, approvalId: string): Promise<void> {
   assertApprovals(ctx, setting)
@@ -379,7 +379,7 @@ export async function revokeModuleApproval(ctx: ServiceContext, setting: Approva
     const tx = db(inTx)
     await lockPackages(tx)
     // The switch's lock too: nobody switches it on meanwhile.
-    await advisoryLock(tx, 'plugins')
+    await advisoryLock(tx, 'packages')
     const [approval] = await tx.select().from(moduleApprovals).where(eq(moduleApprovals.id, approvalId))
     if (!approval) throw notFound({ key: 'packages.errors.approvalNotFound' }, 'Approval not found')
     if (approval.revokedAt) throw conflict({ key: 'packages.errors.approvalRevokedAlready' }, 'This approval was revoked already')
@@ -387,8 +387,8 @@ export async function revokeModuleApproval(ctx: ServiceContext, setting: Approva
     const [installed] = await tx.select({ name: modulePackages.name }).from(modulePackages).where(eq(modulePackages.approvalId, approvalId))
     const off = installed ? (await tx.update(modulesTable).set({ enabled: false, updatedAt: new Date() }).where(eq(modulesTable.name, installed.name)).returning({ name: modulesTable.name })).length > 0 : false
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.revoke',
-      targetType: 'plugin',
+      action: 'packages.revoke',
+      targetType: 'package',
       targetId: approval.name,
       summary: `Revoked the approval of the ${approval.name} package ${approval.version}${installed ? ', and switched it off' : ''}`,
       meta: { approvalId, version: approval.version, hash: approval.hash, installed: !!installed }

@@ -188,13 +188,13 @@ describe('uploaded plugins', () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     expect(await checkSandboxPackage(as(), file())).toMatchObject({ name: 'weather', capabilities: ['kv', 'network:request'], hosts: ['api.open-meteo.com'], installed: null, asksForMore: true })
     const audit = await test.owner.select().from(tables.auditLog)
-    expect(audit.map(entry => entry.action)).toContain('plugins.untrusted')
+    expect(audit.map(entry => entry.action)).toContain('packages.untrusted')
   })
 
   it('refuses an untrusted install in flight when untrusted plugins stop being allowed meanwhile (the concurrency pass)', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     // An admin unchecks it, waiting for the modules' lock; an install checks the setting (still allowed) and waits behind.
-    const lock = await holdLock(test.db, 'plugins')
+    const lock = await holdLock(test.db, 'packages')
     const unchecking = updateUntrustedModuleSettings(as(), { allowUntrusted: false })
     await lock.waiting(1)
     const installing = installSandboxPackage(as(), { file: file(), confirm: 'weather' })
@@ -225,7 +225,7 @@ describe('uploaded plugins', () => {
     expect((await listInstalledModules(as())).find(plugin => plugin.name === 'weather')?.enabled).toBe(true)
     expect((await getSwitches(as())).plugins).toContain('weather')
     const audit = await test.owner.select().from(tables.auditLog)
-    expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['kv', 'network:request'], hosts: ['api.open-meteo.com'] })
+    expect(audit.find(entry => entry.action === 'packages.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['kv', 'network:request'], hosts: ['api.open-meteo.com'] })
   })
 
   it('counts an install and a removal in the request that makes them, though it keeps what it read (decision 0019 point 8.3)', async () => {
@@ -271,7 +271,7 @@ describe('uploaded plugins', () => {
     // The module reads it from its own kv.
     expect(await sandboxCall({ db: test.db } as never, 'weather', 'kv.get', { key: 'admin:stations' })).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
     const audit = await test.owner.select().from(tables.auditLog)
-    expect(audit.filter(entry => entry.action === 'plugins.page').at(-1)).toMatchObject({ targetId: 'weather', meta: { page: 'stations' } })
+    expect(audit.filter(entry => entry.action === 'packages.page').at(-1)).toMatchObject({ targetId: 'weather', meta: { page: 'stations' } })
 
     // Saved on a page loaded before that save (the concurrency pass): refused, and what was saved stays.
     await expect(saveUntrustedModulePage(as(), 'weather', 'stations', { values: { station: 'Eelde', refreshMinutes: 15 }, baseUpdatedAt: null }))
@@ -303,7 +303,7 @@ describe('uploaded plugins', () => {
     await reload()
     expect((await listInstalledModules(as())).find(plugin => plugin.name === 'weather')?.untrusted).toMatchObject({ signedBy: 'rg-digital' })
     const audit = await test.owner.select().from(tables.auditLog)
-    expect(audit.filter(entry => entry.action === 'plugins.install').at(-1)?.meta).toMatchObject({ signedBy: 'rg-digital' })
+    expect(audit.filter(entry => entry.action === 'packages.install').at(-1)?.meta).toMatchObject({ signedBy: 'rg-digital' })
 
     // An unsigned update needs untrusted modules allowed, and the consent says it loses the signature.
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
@@ -331,8 +331,8 @@ describe('uploaded plugins', () => {
       untrusted: { stoppedReason: 'it used 90% CPU for a minute (the limit is 50%)' }
     })
     const audit = await test.owner.select().from(tables.auditLog)
-    expect(audit.find(entry => entry.action === 'plugins.limit')).toMatchObject({ targetId: 'weather', meta: { reason: 'it used 90% CPU for a minute (the limit is 50%)' } })
-    expect(audit.map(entry => entry.action)).toContain('plugins.disable')
+    expect(audit.find(entry => entry.action === 'packages.limit')).toMatchObject({ targetId: 'weather', meta: { reason: 'it used 90% CPU for a minute (the limit is 50%)' } })
+    expect(audit.map(entry => entry.action)).toContain('packages.disable')
 
     await setModuleEnabled(as(), 'weather', { enabled: true })
     await reload()
@@ -499,7 +499,7 @@ describe('uploaded plugins', () => {
     await expect(sandboxCall(bridge, 'weather', 'settings.get')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await allowedHostsOf({ db: test.db }, 'weather')).toEqual([])
     const [refused] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, 'weather'))
-    expect(refused).toMatchObject({ lastAction: 'plugin.off' })
+    expect(refused).toMatchObject({ lastAction: 'package.off' })
     await switchOn()
     expect(await sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).toBeNull()
     expect(await allowedHostsOf({ db: test.db }, 'weather')).toEqual(['api.open-meteo.com'])
@@ -536,7 +536,7 @@ describe('uploaded plugins', () => {
       expect(await test.owner.select().from(tables.notifications)).toHaveLength(1)
       await removeUntrustedModule(as(), 'weather', { confirm: 'weather' })
       expect(await test.owner.select().from(tables.notifications)).toEqual([])
-      const [removed] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.remove')).orderBy(desc(tables.auditLog.createdAt))
+      const [removed] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'packages.remove')).orderBy(desc(tables.auditLog.createdAt))
       expect(removed?.meta).toMatchObject({ version: '1.0.0', notifications: 1, kvKeys: 0 })
     } finally {
       await test.owner.delete(tables.teamMembers)

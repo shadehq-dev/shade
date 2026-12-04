@@ -209,7 +209,7 @@ Settled with Dimitri on 21 October 2026, then renamed by later pull requests:
 | `ModuleVisitor`, `ModuleVisitorGroup`, `ModuleVisitorGroupDefinition`, `ModuleVisitorGroups`; `assignVisitorGroup`, `visitorReference`, `visitorRouteContext` | `ModuleUser`, `ModuleUserRole`, `ModuleUserRoleDefinition`, `ModuleUserRoles` (and new `ModuleUsers`, `ModuleUserProfile`); `assignUserRole`, `userReference`, `userRouteContext` | 7 (done) |
 | `visitorGroupsFor`, `assignVisitorGroupAs`, `giveVisitorGroup`, `takeVisitorGroup`, `listVisitorGroupOptions`, `listVisitorMemberships`, `bindRequestVisitor`, `requestVisitorOf`, `resolveVisitorSession`, `confirmVisitorAddress`, `createVisitorAuth`, `listVisitors` and the other `*Visitor*` services | `userRolesFor`, `assignUserRoleAs`, `giveUserRole`, `takeUserRole`, `listUserRoleOptions`, `listUserMemberships`, `bindRequestUser`, `requestUserOf`, `resolveUserSession`, `confirmUserAddress`, `createUserAuth`, `listUsers`, `*User*` | 7 (done) |
 | the capability setting `visitor-accounts`; privacy kinds `visitor-account`, `visitor-groups`; the alert rule `visitor-groups`; the retention key `expired-visitor-sessions`; the OpenAPI scheme `visitorSession` | `user-accounts`; `user-account`, `user-roles`; `user-roles`; `expired-user-sessions`; `userSession` | 7 (done) |
-| the tables `uploaded_plugins` and `plugin_uploads` (`uploadedModules`, `moduleUploads`), with their keys; `uploads.sql.ts` | `untrusted_plugins` and `untrusted_plugin_settings` (`untrustedModules`, `untrustedModuleSettings`); `untrusted.sql.ts` (migration 0016) | 5 (done) |
+| the tables `uploaded_plugins` and `plugin_uploads` (`uploadedModules`, `moduleUploads`), with their keys; `uploads.sql.ts` | `untrusted_modules` and `untrusted_module_settings` (`untrustedModules`, `untrustedModuleSettings`); `untrusted.sql.ts` (migration 0016) | 5 (done) |
 | a token's `scope`: the column `api_tokens.scope` and its type `api_token_scope`; `ApiTokenScope`, `apiTokenScopeEnum`; the input's and `ApiToken`'s `scope`; the tokens' audit meta `scope`; the admin's "Scope" (NL "Bereik") | `kind` and `api_token_kind` (migration 0017); `ApiTokenKind`, `apiTokenKindEnum`; `kind`; `kind`; "Kind" (NL "Soort") | 8 (done) |
 | the actions `deploy.read`, `deploy.trigger`, `deploy.request`, `deploy.report` (and stored in custom roles, the audit log and refusals) | `rebuild.read`, `rebuild.trigger`, `rebuild.request`, `build.report` (migration 0018) | 9 (done) |
 | the port `deploy` (`DeployTrigger`, `createDeployTrigger`, `ctx.deploy`, `publishing/server/deploy.ts`); `DEPLOY_DEBOUNCE_MS`, `DEPLOY_MAX_WAIT_MS` | `rebuild` (`RebuildTrigger`, `createRebuildTrigger`, `ctx.rebuild`, `rebuild-trigger.ts`); `REBUILD_DEBOUNCE_MS`, `REBUILD_MAX_WAIT_MS` | 9 (done) |
@@ -245,7 +245,7 @@ package's signed `uses` and `bundled`, and removed the manifest's `services` key
 `capabilities`, `uses` and `adminPlaces` is refused; the signed `abilities` of older server packages, their kinds
 (`jobs`, `outsideSources`, `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`…) and the reading
 of them (`capabilitiesFromAbilities`, `capabilitiesFromLegacyFile`) are gone. (`greeter-signed.shade-plugin.json`
-was re-signed with a new test key, so its code calls `shade.kv`.) `uploaded_plugin_data` moved into `plugin_kv`
+was re-signed with a new test key, so its code calls `shade.kv`.) `uploaded_plugin_data` moved into `module_kv`
 with the kv pull request; a later pull request renamed the other two module host tables. The admin API's
 `/api/plugins/uploads` is `/api/plugins/untrusted` since the squashed baseline of 17 November 2026 (it is a reserved module name, `reservedNames()`,
 so the reserved name changed with it). Kept as they are: the package `format` values and the
@@ -276,7 +276,7 @@ not the registry; `alerts`, `alerts-checked`, `retention` and `backups` moved to
 capability model, a different thing: `kernel/modules/capabilities/`, a capability definition's `settings`,
 `settingsOfCapabilities`, `setModuleCapabilityNeeds`, `isCapabilityNeeded`, `InstalledModuleInfo.missingCapabilities`, the
 admin text `packages.capabilitySettings.*` (a module's capability linking to the screen that sets it up) and
-the table `plugin_capabilities`. The reserved module name `capability` (the first word of the old table) became
+the table `module_capabilities`. The reserved module name `capability` (the first word of the old table) became
 `provider`.
 
 New kernel parts get their names from the start: `Scheduler` (`kernel/schedules/scheduler.ts`),
@@ -288,7 +288,7 @@ SDK names change directly in `contract.json` with a release note, without deprec
 schema, stored names included, as a plain generated migration with no alias and no test on data
 ([0004](../docs/decisions/0004-an-instance.md) point 6, amended 17 November 2026); the history is squashed into
 one baseline (17 November 2026, and again just before 0.1.0). The squash renamed what earlier renames had kept for
-old data: the audit action `plugins.uploads` → `plugins.untrusted`, `api_tokens.user_id` → `team_member_id`, the
+old data: the audit action `plugins.uploads` → `packages.untrusted`, `api_tokens.user_id` → `team_member_id`, the
 data migrations' `data_tasks`, `data-tasks.*` and `data-task` → `data_migrations`, `data-migrations.*` and
 `data-migration`, and the role audit meta `manages` → `gives` and `canGive` → `givesRoles`. Test names change with the code they test; until then
 the records quote them as they are.
@@ -335,3 +335,9 @@ other (`SEPARATE_PARTS`; the password hashing is `kernel/passwords.ts`, and the 
 account its roles are put in by the API's controller), ids carry their side (`TeamMemberId`, `AccountId`, `GroupId`,
 `OrganisationId` in `kernel/identity/ids.ts`; the accounts' role services take an `AccountId`), and `pnpm lint` runs
 the word check (`scripts/words.mjs`).
+
+On 4 December 2026 the stored names followed the code names from plugin to module: the actions and audit actions
+`plugins.*` are `packages.*` (core's own `modules.*` are unchanged), the events `packages.module.switched` and
+`packages.module.settings-changed`, the role, holder and refusal kind `package`, the class `never-package`, the
+prefix `package:<name>` (actors, owners, queues, locks, error sources), the alerts `packages`, `package-health` and `package-refusals`,
+the core module `packages` (was `plugins`), and the tables and columns `module_*`, `modules` and `module` (migration 0044).

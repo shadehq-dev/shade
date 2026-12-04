@@ -5,7 +5,7 @@ import { createErrorReporter, createSentrySender, SENTRY_TIMEOUT_MS, stackFrames
 
 const dsn = parseSentryDsn('https://0123456789abcdef@errors.example.org/7')!
 const error: ReportedError = {
-  groupId: 'g1', source: 'plugin:notes', level: 'error', plugin: 'notes', name: 'TypeError', message: 'Cannot read properties of undefined',
+  groupId: 'g1', source: 'package:notes', level: 'error', plugin: 'notes', name: 'TypeError', message: 'Cannot read properties of undefined',
   stack: 'TypeError: Cannot read properties of undefined\n    at save (/app/plugins/notes/server.js:10:5)\n    at /app/node_modules/hono/index.js:3:9',
   requestId: 'req-1', version: '0.1.0', release: null, reported: 'server', occurrence: 'new'
 }
@@ -37,7 +37,7 @@ describe('the Sentry envelope sender (decision 0018 point 11.5)', () => {
     expect(header!.event_id).toBe(event!.event_id)
     expect(event).toMatchObject({
       level: 'error', platform: 'node', release: 'shade@0.1.0', environment: 'production', timestamp: now.getTime() / 1000,
-      tags: { source: 'plugin:notes', plugin: 'notes', role: 'worker', request_id: 'req-1' }
+      tags: { source: 'package:notes', plugin: 'notes', role: 'worker', request_id: 'req-1' }
     })
     expect(exceptionOf(event!)).toMatchObject({ type: 'TypeError', value: 'Cannot read properties of undefined' })
     // Oldest call first.
@@ -50,7 +50,7 @@ describe('the Sentry envelope sender (decision 0018 point 11.5)', () => {
     await createSentrySender({ dsn, role: 'api', fetch: fetchStub, now: () => now })({ ...error, plugin: null, requestId: null, stack: null })
     const [, , event] = lines(calls[0]!)
     expect(Object.keys(event!).sort()).toEqual(['event_id', 'exception', 'level', 'platform', 'release', 'tags', 'timestamp'])
-    expect(event!.tags).toEqual({ source: 'plugin:notes', role: 'api' })
+    expect(event!.tags).toEqual({ source: 'package:notes', role: 'api' })
   })
 
   it('sends a warning at Sentry’s warning level (decision 0018 point 2)', async () => {

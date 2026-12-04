@@ -16,7 +16,7 @@ import { rowSecurityApplied } from './row-security.sql.ts'
 /*
  * Row-level security (decision 0019 point 8.2): every table of the schema is its owner's alone, and Postgres refuses a
  * statement run as anyone else. The owner of a table is the module whose part declares it (`kernel` for the kernel's
- * own, `plugin:<name>` for a module's); a part opens a table to another owner only by declaring it (`policies` in its
+ * own, `package:<name>` for a module's); a part opens a table to another owner only by declaring it (`policies` in its
  * `feature.ts`, the kernel for modules' tables). The step below is run by the database's owner after core's and
  * modules' migrations, regenerated every time from the declarations and never written into a migration, so the
  * history carries no policy. A table it does not know gets row-level security and no policy: nothing for the running

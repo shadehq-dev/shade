@@ -197,7 +197,7 @@ describe.skipIf(!pg)(`the restore drill: pg_dump, pg_restore and the media tar i
       ...(pg!.local ? {} : { dump: (snapshot: string) => streamOf(...pg!.command('pg_dump', pgDumpArgs(snapshot), pgEnvironment(fromConfig.DATABASE_BACKUP_URL))) })
     }).finally(() => reader.$client.end())
     expect(manifest.parts.map(part => part.name)).toEqual(['database', 'media'])
-    expect(manifest.tables).toMatchObject({ team_members: 1, plugin_files: 1, media: 1 })
+    expect(manifest.tables).toMatchObject({ team_members: 1, module_files: 1, media: 1 })
 
     // The restore, as an operator runs the command in the admin container: as the owner, into the new, empty database and
     // an empty media folder.

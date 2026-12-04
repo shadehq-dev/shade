@@ -35,13 +35,13 @@ const NOT_SECRET: Record<string, string> = {
   'email_objections.address_hash': 'a keyed hash of an address that objected, to match it, not a credential',
   'idempotency_keys.key': 'a client\'s key for a request; the response it holds is marked',
   'idempotency_keys.request_hash': 'the hash of a request body, to spot a different one under the same key',
-  'plugin_approvals.hash': 'the hash of an approved package',
-  'plugin_package_pending.hash': 'the hash of an uploaded package',
+  'module_approvals.hash': 'the hash of an approved package',
+  'module_package_pending.hash': 'the hash of an uploaded package',
   'programs.token_id': 'which token a program holds, by id',
-  'plugin_kv.value': 'a plugin\'s stored value (its secrets are sealed in plugins.secrets)',
+  'module_kv.value': 'a plugin\'s stored value (its secrets are sealed in modules.secrets)',
   'notifications.key': 'a plugin\'s key for a notification',
-  'plugin_files.key': 'a private file\'s name',
-  'plugin_kv.key': 'a kv entry\'s name',
+  'module_files.key': 'a private file\'s name',
+  'module_kv.key': 'a kv entry\'s name',
   'public_paths.key': 'a path\'s name',
   'queue_outbox.key': 'a job\'s de-duplication key',
   'row_security_applied.hash': 'the hash of what the row-security step last wrote, to skip it when it would write the same',
@@ -64,7 +64,7 @@ describe('core\'s secret columns', () => {
     const marked = coreSecretColumns().map(({ table, column }) => `${table}.${column}`)
     expect(marked).toEqual(expect.arrayContaining([
       'team_sessions.token', 'team_credentials.password', 'team_two_factors.secret', 'team_two_factors.backup_codes', 'api_tokens.token_hash',
-      'account_sessions.token', 'account_credentials.password', 'plugins.secrets', 'provider_settings.secrets', 'webhook_endpoints.secret_sealed',
+      'account_sessions.token', 'account_credentials.password', 'modules.secrets', 'provider_settings.secrets', 'webhook_endpoints.secret_sealed',
       'frontends.build_hook_url'
     ]))
     expect(marked).not.toContain('team_members.email')

@@ -118,7 +118,7 @@ export interface ApprovalChecks {
   findings: ApprovalFinding[]
 }
 
-/** A server package waiting for approval (`plugin_package_pending`), as the approval panel lists it. */
+/** A server package waiting for approval (`module_package_pending`), as the approval panel lists it. */
 export interface PendingApproval {
   name: string
   version: string

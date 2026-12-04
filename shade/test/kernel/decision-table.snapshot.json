@@ -28,7 +28,7 @@
       "reauth"
     ],
     "build.report": [
-      "never-plugin",
+      "never-package",
       "never-ai"
     ],
     "collections.faq.create": [],
@@ -41,21 +41,21 @@
     "collections.faq.read": [],
     "collections.faq.update": [],
     "collections.landing.create": [
-      "never-plugin"
+      "never-package"
     ],
     "collections.landing.delete": [
       "never-ai",
-      "never-plugin"
+      "never-package"
     ],
     "collections.landing.publish": [
       "never-ai",
-      "never-plugin"
+      "never-package"
     ],
     "collections.landing.read": [
-      "never-plugin"
+      "never-package"
     ],
     "collections.landing.update": [
-      "never-plugin"
+      "never-package"
     ],
     "collections.notes.create": [],
     "collections.notes.delete": [
@@ -104,7 +104,7 @@
       "in-person"
     ],
     "media.delete": [
-      "never-plugin",
+      "never-package",
       "never-ai"
     ],
     "media.edit": [
@@ -118,10 +118,10 @@
     "modules.manage": [
       "admin"
     ],
-    "plugins.manage": [
+    "packages.manage": [
       "admin"
     ],
-    "plugins.read": [
+    "packages.read": [
       "admin"
     ],
     "private.read": [
@@ -132,7 +132,7 @@
     ],
     "probe.items.read": [],
     "probe.secret.read": [
-      "never-plugin",
+      "never-package",
       "in-person"
     ],
     "probe.settings.manage": [
@@ -147,18 +147,18 @@
       "in-person"
     ],
     "rebuild.read": [
-      "never-plugin",
+      "never-package",
       "never-ai"
     ],
     "rebuild.request": [
       "never-ai"
     ],
     "rebuild.trigger": [
-      "never-plugin",
+      "never-package",
       "never-ai"
     ],
     "settings.read": [
-      "never-plugin",
+      "never-package",
       "never-ai"
     ],
     "settings.update": [
@@ -382,10 +382,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "not-granted",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.faq.create": {
@@ -520,10 +520,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.delete": {
@@ -543,10 +543,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.publish": {
@@ -566,10 +566,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.read": {
@@ -589,10 +589,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "collections.landing.update": {
@@ -612,10 +612,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.notes.create": {
@@ -1049,10 +1049,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "media.edit": {
@@ -1170,7 +1170,7 @@
         "program": "ceiling:admin",
         "system": "not-granted"
       },
-      "plugins.manage": {
+      "packages.manage": {
         "admin": "allowed",
         "editor": "ceiling:admin",
         "editor with a custom role": "ceiling:admin",
@@ -1193,7 +1193,7 @@
         "program": "ceiling:admin",
         "system": "allowed"
       },
-      "plugins.read": {
+      "packages.read": {
         "admin": "allowed",
         "editor": "ceiling:admin",
         "editor with a custom role": "ceiling:admin",
@@ -1302,10 +1302,10 @@
         "mcp token (ai)": "ceiling:in-person",
         "mcp token (admin)": "ceiling:in-person",
         "program token kind (editor)": "ceiling:in-person",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "probe.settings.manage": {
@@ -1394,10 +1394,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "rebuild.request": {
@@ -1440,10 +1440,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "settings.read": {
@@ -1463,10 +1463,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "settings.update": {
@@ -1902,10 +1902,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "not-granted",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.faq.create": {
@@ -2040,10 +2040,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.delete": {
@@ -2063,10 +2063,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.publish": {
@@ -2086,10 +2086,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.read": {
@@ -2109,10 +2109,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "collections.landing.update": {
@@ -2132,10 +2132,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.notes.create": {
@@ -2569,10 +2569,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "media.edit": {
@@ -2690,7 +2690,7 @@
         "program": "ceiling:admin",
         "system": "not-granted"
       },
-      "plugins.manage": {
+      "packages.manage": {
         "admin": "allowed",
         "editor": "ceiling:admin",
         "editor with a custom role": "ceiling:admin",
@@ -2713,7 +2713,7 @@
         "program": "ceiling:admin",
         "system": "allowed"
       },
-      "plugins.read": {
+      "packages.read": {
         "admin": "allowed",
         "editor": "ceiling:admin",
         "editor with a custom role": "ceiling:admin",
@@ -2822,10 +2822,10 @@
         "mcp token (ai)": "ceiling:in-person",
         "mcp token (admin)": "ceiling:in-person",
         "program token kind (editor)": "ceiling:in-person",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "probe.settings.manage": {
@@ -2914,10 +2914,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "rebuild.request": {
@@ -2960,10 +2960,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "settings.read": {
@@ -2983,10 +2983,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "settings.update": {
@@ -3422,10 +3422,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "not-granted",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.faq.create": {
@@ -3560,10 +3560,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.delete": {
@@ -3583,10 +3583,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.publish": {
@@ -3606,10 +3606,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.read": {
@@ -3629,10 +3629,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "collections.landing.update": {
@@ -3652,10 +3652,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.notes.create": {
@@ -4089,10 +4089,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "media.edit": {
@@ -4210,7 +4210,7 @@
         "program": "ceiling:admin",
         "system": "not-granted"
       },
-      "plugins.manage": {
+      "packages.manage": {
         "admin": "allowed",
         "editor": "ceiling:admin",
         "editor with a custom role": "ceiling:admin",
@@ -4233,7 +4233,7 @@
         "program": "ceiling:admin",
         "system": "allowed"
       },
-      "plugins.read": {
+      "packages.read": {
         "admin": "allowed",
         "editor": "ceiling:admin",
         "editor with a custom role": "ceiling:admin",
@@ -4434,10 +4434,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "rebuild.request": {
@@ -4480,10 +4480,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "settings.read": {
@@ -4503,10 +4503,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "settings.update": {
@@ -4898,10 +4898,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.delete": {
@@ -4921,10 +4921,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.publish": {
@@ -4944,10 +4944,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.read": {
@@ -4967,10 +4967,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "collections.landing.update": {
@@ -4990,10 +4990,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.notes.create": {
@@ -5289,10 +5289,10 @@
         "mcp token (ai)": "ceiling:in-person",
         "mcp token (admin)": "ceiling:in-person",
         "program token kind (editor)": "ceiling:in-person",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "probe.settings.manage": {
@@ -5452,10 +5452,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.delete": {
@@ -5475,10 +5475,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.publish": {
@@ -5498,10 +5498,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.read": {
@@ -5521,10 +5521,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "collections.landing.update": {
@@ -5544,10 +5544,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.notes.create": {
@@ -5843,10 +5843,10 @@
         "mcp token (ai)": "ceiling:in-person",
         "mcp token (admin)": "ceiling:in-person",
         "program token kind (editor)": "ceiling:in-person",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "probe.settings.manage": {
@@ -6006,10 +6006,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.delete": {
@@ -6029,10 +6029,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.publish": {
@@ -6052,10 +6052,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.read": {
@@ -6075,10 +6075,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "collections.landing.update": {
@@ -6098,10 +6098,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.notes.create": {
@@ -6562,10 +6562,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.delete": {
@@ -6585,10 +6585,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.publish": {
@@ -6608,10 +6608,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.read": {
@@ -6631,10 +6631,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "collections.landing.update": {
@@ -6654,10 +6654,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.notes.create": {
@@ -6953,10 +6953,10 @@
         "mcp token (ai)": "ceiling:in-person",
         "mcp token (admin)": "ceiling:in-person",
         "program token kind (editor)": "ceiling:in-person",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "probe.settings.manage": {
@@ -7116,10 +7116,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.delete": {
@@ -7139,10 +7139,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.publish": {
@@ -7162,10 +7162,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.read": {
@@ -7185,10 +7185,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "collections.landing.update": {
@@ -7208,10 +7208,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.notes.create": {
@@ -7507,10 +7507,10 @@
         "mcp token (ai)": "ceiling:in-person",
         "mcp token (admin)": "ceiling:in-person",
         "program token kind (editor)": "ceiling:in-person",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "probe.settings.manage": {
@@ -7670,10 +7670,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.delete": {
@@ -7693,10 +7693,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.publish": {
@@ -7716,10 +7716,10 @@
         "mcp token (ai)": "ceiling:never-ai",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.landing.read": {
@@ -7739,10 +7739,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "allowed"
       },
       "collections.landing.update": {
@@ -7762,10 +7762,10 @@
         "mcp token (ai)": "not-granted",
         "mcp token (admin)": "allowed",
         "program token kind (editor)": "not-granted",
-        "plugin with uses": "ceiling:never-plugin",
-        "plugin without uses": "ceiling:never-plugin",
-        "plugin reader": "ceiling:never-plugin",
-        "program": "ceiling:never-plugin",
+        "plugin with uses": "ceiling:never-package",
+        "plugin without uses": "ceiling:never-package",
+        "plugin reader": "ceiling:never-package",
+        "program": "ceiling:never-package",
         "system": "not-granted"
       },
       "collections.notes.create": {

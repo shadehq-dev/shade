@@ -139,7 +139,7 @@ async function switchInStaged(runtime: Runtime): Promise<void> {
   for (const { name, from, to } of switched) log.info(`staged package switched in: ${name} ${from} to ${to}`)
   for (const { name, version, problem } of dropped) {
     log.warn(`not switching in the staged ${name} package ${version}: ${problem}`)
-    await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: Object.assign(new Error(`The staged ${name} package ${version} was dropped: ${problem}`), { name: 'ModuleLoadError' }) })
+    await runtime.reportError({ source: `package:${name}`, plugin: name, error: Object.assign(new Error(`The staged ${name} package ${version} was dropped: ${problem}`), { name: 'ModuleLoadError' }) })
   }
 }
 
@@ -148,7 +148,7 @@ async function switchInStaged(runtime: Runtime): Promise<void> {
  * and the rebuild an update asks for (point 5). A failure is logged, never a reason to stop: the migrations are in,
  * and the instance can serve.
  */
-async function recordUpgradeAtStart(runtime: Runtime, migrations: { core: string[], plugins: Record<string, string[]> }, plugins: readonly { name: string, version: string }[], backupId: string | null): Promise<void> {
+async function recordUpgradeAtStart(runtime: Runtime, migrations: { core: string[], modules: Record<string, string[]> }, plugins: readonly { name: string, version: string }[], backupId: string | null): Promise<void> {
   try {
     const row = await recordUpgrade(runtime.db, {
       shadeVersion: SHADE_VERSION,

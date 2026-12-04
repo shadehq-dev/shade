@@ -44,7 +44,7 @@ describe('the scoped database handle', () => {
 
   it('runs a statement outside a transaction with its owner and tenant, and leaves the pool as it was', async () => {
     expect(await seen(as('content'))).toEqual({ owner: 'content', tenant: 'main' })
-    expect(await seen(as('plugin:shop'))).toEqual({ owner: 'plugin:shop', tenant: 'main' })
+    expect(await seen(as('package:shop'))).toEqual({ owner: 'package:shop', tenant: 'main' })
     // Set for the statement's own transaction only: the raw handle on the same connections sees nothing.
     expect(await owner(test.db)).toBeFalsy()
     expect(await leftOpen()).toBe(0)
@@ -57,7 +57,7 @@ describe('the scoped database handle', () => {
       expect(scopeOf(tx)).toEqual({ owner: 'kernel', tenant: 'main' })
       expect(await owner(tx)).toBe('kernel')
       await tx.execute(sql`insert into notes values ('one')`)
-      expect(await owner(as('plugin:shop', tx))).toBe('plugin:shop')
+      expect(await owner(as('package:shop', tx))).toBe('package:shop')
       expect(await owner(tx)).toBe('kernel')
       // The same transaction: what one owner wrote, the other reads before the commit.
       expect(await as('content', tx).execute(sql`select count(*)::int as n from notes`)).toEqual([{ n: 1 }])
@@ -79,10 +79,10 @@ describe('the scoped database handle', () => {
       expect(await owner(tx)).toBe('kernel')
       await expect(tx.transaction(async (inner) => {
         // The module's owner is set inside the savepoint, and its rollback undoes it: the transaction is the kernel's again.
-        expect(await owner(as('plugin:shop', inner))).toBe('plugin:shop')
+        expect(await owner(as('package:shop', inner))).toBe('package:shop')
         throw new Error('no')
       })).rejects.toThrow('no')
-      expect(await owner(as('plugin:shop', tx))).toBe('plugin:shop')
+      expect(await owner(as('package:shop', tx))).toBe('package:shop')
       expect(await owner(tx)).toBe('kernel')
     })
     // A savepoint as the transaction's first statement: its rollback leaves no settings at all.
@@ -95,8 +95,8 @@ describe('the scoped database handle', () => {
     })
     // A savepoint that holds keeps what was set in it.
     await as(KERNEL_OWNER).transaction(async (tx) => {
-      await tx.transaction(async inner => void await owner(as('plugin:shop', inner)))
-      expect(await owner(as('plugin:shop', tx))).toBe('plugin:shop')
+      await tx.transaction(async inner => void await owner(as('package:shop', inner)))
+      expect(await owner(as('package:shop', tx))).toBe('package:shop')
       expect(await owner(tx)).toBe('kernel')
     })
   })
@@ -119,8 +119,8 @@ describe('the scoped database handle', () => {
     await inTransaction(ctx, async (txCtx) => {
       expect(await owner(txCtx.db)).toBe('kernel')
       await inTransaction(forModule(txCtx, 'shop'), async (inner) => {
-        expect(await owner(inner.db)).toBe('plugin:shop')
-        expect(await owner(withDb(inner, txCtx.db).db)).toBe('plugin:shop')
+        expect(await owner(inner.db)).toBe('package:shop')
+        expect(await owner(withDb(inner, txCtx.db).db)).toBe('package:shop')
       })
       expect(await owner(txCtx.db)).toBe('kernel')
     })
@@ -128,10 +128,10 @@ describe('the scoped database handle', () => {
     const plugin = forModule(ctx, 'shop')
     await test.db.transaction(async (tx) => {
       const onTx = withDb(plugin, tx)
-      expect(await owner(onTx.db)).toBe('plugin:shop')
+      expect(await owner(onTx.db)).toBe('package:shop')
       expect(await owner(withDb(ctx, tx).db)).toBe('kernel')
-      expect(await owner(onTx.db)).toBe('plugin:shop')
-      await onTx.db.transaction(async inner => expect(await owner(inner)).toBe('plugin:shop'))
+      expect(await owner(onTx.db)).toBe('package:shop')
+      await onTx.db.transaction(async inner => expect(await owner(inner)).toBe('package:shop'))
     })
     // A context no one scoped (a request's, for now) keeps the handle it is given.
     const raw = { db: test.db, actor: null, via: 'test' } as unknown as ServiceContext
@@ -170,7 +170,7 @@ describe('the scoped database handle', () => {
       expect(await owner(ctx.db)).toBe('kernel')
       const reader = forModule(ctx, 'shop')
       expect(isReadOnlyTransaction(reader.db)).toBe(true)
-      expect(await owner(reader.db)).toBe('plugin:shop')
+      expect(await owner(reader.db)).toBe('package:shop')
       expect(await failure(reader.db.execute(sql`insert into notes values ('no')`))).toMatch(/read-only transaction/)
     }).catch((error: unknown) => {
       // The failed insert fails the transaction: its commit says so.
@@ -310,7 +310,7 @@ describe('the scoped database handle', () => {
       await fromContent(privacy.db(txCtx))
       await fromShop(privacy.db(txCtx))
     })
-    expect(seen).toEqual(['content', 'plugin:shop', 'content', 'plugin:shop'])
+    expect(seen).toEqual(['content', 'package:shop', 'content', 'package:shop'])
   })
 
   it('runs drizzle\'s relational queries with its owner too, in a transaction and out of one', async () => {
@@ -324,7 +324,7 @@ describe('the scoped database handle', () => {
     expect(await relational(as('content', withSchema))).toEqual({ owner: 'content' })
     await as('content', withSchema).transaction(async (tx) => {
       expect(await relational(tx)).toEqual({ owner: 'content' })
-      expect(await relational(as('plugin:shop', tx))).toEqual({ owner: 'plugin:shop' })
+      expect(await relational(as('package:shop', tx))).toEqual({ owner: 'package:shop' })
     })
   })
 
@@ -348,7 +348,7 @@ describe('the scoped database handle', () => {
     const sent = await sentBy(() => inTransaction(unscoped(), async (txCtx) => {
       await content.db(txCtx).execute(sql`insert into notes values ('one')`)
       await content.db(txCtx).execute(sql`insert into notes values ('two')`)
-      await as('plugin:shop', txCtx.db).execute(sql`select 1`)
+      await as('package:shop', txCtx.db).execute(sql`select 1`)
       await inTransaction(txCtx, async inner => content.db(inner).execute(sql`select 2`))
     }))
     expect(sent).toEqual([
@@ -378,7 +378,7 @@ describe('the scoped database handle', () => {
       // The content module's settings are still in the transaction: the unscoped handle clears them for its statement.
       expect(await owner(txCtx.db)).toBeFalsy()
       expect(await rows(txCtx.db)).toBe(0)
-      expect(await rows(as('plugin:shop', txCtx.db))).toBe(0)
+      expect(await rows(as('package:shop', txCtx.db))).toBe(0)
       expect(await rows(content.db(txCtx))).toBe(1)
       expect(scopeOf(txCtx.db)).toBeUndefined()
     })

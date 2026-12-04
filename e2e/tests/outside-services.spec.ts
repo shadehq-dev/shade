@@ -12,7 +12,7 @@ const since = new Date(Date.now() - 12 * 60_000).toISOString()
 const next = new Date(Date.now() + 60_000).toISOString()
 const SERVICES = [
   { key: 'tax:ec.europa.eu', owner: 'tax', host: 'ec.europa.eu', state: 'open', since, retryAt: next, lastFailure: '503' },
-  { key: 'plugin:webhook-probe:crm.example.com', owner: 'plugin:webhook-probe', host: 'crm.example.com', state: 'half-open', since, retryAt: next, lastFailure: 'timeout' }
+  { key: 'package:webhook-probe:crm.example.com', owner: 'package:webhook-probe', host: 'crm.example.com', state: 'half-open', since, retryAt: next, lastFailure: 'timeout' }
 ]
 
 test('lists the outside services SHADE stopped calling, and lets an admin try one now', async ({ page }) => {
@@ -31,7 +31,7 @@ test('lists the outside services SHADE stopped calling, and lets an admin try on
   await expect(vies).toContainText('VAT number check (VIES)')
   await expect(vies).toContainText('ec.europa.eu')
   await expect(vies).toContainText('Last failure: 503.')
-  const plugin = page.getByTestId('outside-service-plugin:webhook-probe:crm.example.com')
+  const plugin = page.getByTestId('outside-service-package:webhook-probe:crm.example.com')
   await expect(plugin).toContainText('Module webhook-probe')
   await expect(plugin).toContainText('Trying again since')
   // A call under way as the probe: nothing to try.

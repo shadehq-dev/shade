@@ -14,7 +14,7 @@ import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 
 /*
- * Private files (decision 0013 point 17): every trusted module's own files, kept in Postgres (`plugin_files`) behind
+ * Private files (decision 0013 point 17): every trusted module's own files, kept in Postgres (`module_files`) behind
  * the `files` capability, never served by SHADE. A provider: a module calls `moduleFiles(ctx)`.
  *
  * - The module is the one core made the context for (`moduleOfContext`): a module can't name another's files.

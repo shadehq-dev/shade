@@ -129,7 +129,7 @@ export async function listCustomRoles(ctx: ServiceContext): Promise<CustomRole[]
 }
 
 function toCustomRole(row: CustomRoleRow, teamMembers: number): CustomRole {
-  return { key: row.key, name: row.name, description: row.description, origin: row.plugin ? `plugin:${row.plugin}` : 'admin', plugin: row.plugin, required: row.required, grants: row.grants, teamMembers, updatedAt: row.updatedAt.toISOString() }
+  return { key: row.key, name: row.name, description: row.description, origin: row.plugin ? `package:${row.plugin}` : 'admin', plugin: row.plugin, required: row.required, grants: row.grants, teamMembers, updatedAt: row.updatedAt.toISOString() }
 }
 
 /**

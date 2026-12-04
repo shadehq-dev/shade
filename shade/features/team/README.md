@@ -71,7 +71,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/people-and-security/team) i
     signed-in team member's own role from `/api/auth/me`.
   - A custom role is stored as one `team_roles.grants` list (decision 0010 points 2 and 3): an action with optional conditions, `fields` on a
     collection's grants, `entries` on its update, delete and publish grants, `roles` on `team.roles.give`. The API
-    takes and gives a role's `grants` (`GrantInput`; a role's `origin` is `admin` or `plugin:<name>`); `checkGrants`
+    takes and gives a role's `grants` (`GrantInput`; a role's `origin` is `admin` or `package:<name>`); `checkGrants`
     refuses conditions that are not a collection's (the same `fields` on each of its grants, `entries` only on update,
     delete and publish: `team.errors.grantConditions`). The Roles screen edits them as actions, field rules and entry
     limits per collection: `roleView(grants)` and `roleGrants(view)` (`shared/roles.ts`) convert. The member

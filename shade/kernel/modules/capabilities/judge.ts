@@ -25,7 +25,7 @@ type CapabilityVerdict
  * - for an untrusted module, its `untrusted` limits find something it may not have: refused with them when required,
  *   else skipped (`invalid`);
  * - this SHADE does not offer it yet: refused when required, else skipped (`unavailable`);
- * - otherwise active. Whether an admin left an optional one off is the instance's record (`plugin_capabilities`).
+ * - otherwise active. Whether an admin left an optional one off is the instance's record (`module_capabilities`).
  * `plugin` names the module in the sentences.
  */
 export function judgeCapability(name: string, entry: ResolvedCapability, trust: ModuleTrustLevel, env: CapabilityEnvironment = DEFAULT_CAPABILITY_ENVIRONMENT, plugin = 'The plugin'): CapabilityVerdict {

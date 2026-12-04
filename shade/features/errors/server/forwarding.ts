@@ -101,7 +101,7 @@ export function reportOutside(ctx: ServiceContext, group: ErrorGroup, occurrence
           const answer = await within(Promise.resolve().then(() => forwarding.forward(asModule(ctx, forwarding.plugin), error)), 'The forwarding plugin')
           if (answer === 'sent' || answer === 'kept') return
         } catch (failure) {
-          warnOnce(`plugin:${forwarding.plugin}`, `the forwarding plugin ${forwarding.plugin} failed; the error goes through the port`, failure)
+          warnOnce(`package:${forwarding.plugin}`, `the forwarding plugin ${forwarding.plugin} failed; the error goes through the port`, failure)
         }
       }
       if (!send) return

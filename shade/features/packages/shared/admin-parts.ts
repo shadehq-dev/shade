@@ -597,7 +597,7 @@ export interface ModuleAdminPartsView {
   panels: ModulePanelView[]
   contactPanels: ModuleContactPanelView[]
   organisationPanels: ModuleOrganisationPanelView[]
-  /** Admins only (`plugins.manage`): empty for everyone else. */
+  /** Admins only (`packages.manage`): empty for everyone else. */
   settings: ModuleSettingsView[]
   /** Buttons on every collection's list, each a link to a page of the module. */
   listActions: ModuleListAction[]

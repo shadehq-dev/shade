@@ -115,7 +115,7 @@ describe('restoring backups and the weekly rehearsal (decision 0007 points 9.6 a
     const { manifest, source } = await backedUp()
     await restoreBackup(source, manifest.id, { database: rowsSink(scratch.owner, (dump) => {
       dump.team_members = []
-      dump.plugin_files![0]!.body = '\\x00'
+      dump.module_files![0]!.body = '\\x00'
     }) })
     await scratch.owner.execute(sql`create table stray (id int)`)
     await scratch.owner.execute(sql`delete from drizzle.__drizzle_migrations where id = (select max(id) from drizzle.__drizzle_migrations)`)

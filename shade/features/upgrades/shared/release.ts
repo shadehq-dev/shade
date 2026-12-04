@@ -77,7 +77,7 @@ export interface UpgradeView {
   shadeTo: string
   /** Modules whose version changed: installed (`from` null), updated, or removed (`to` null). */
   plugins: { name: string, from: string | null, to: string | null }[]
-  migrations: { core: string[], plugins: Record<string, string[]> }
+  migrations: { core: string[], modules: Record<string, string[]> }
   /** The backup taken before its migrations, or null. */
   backupId: string | null
   ranBy: string

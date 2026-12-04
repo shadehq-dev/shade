@@ -68,8 +68,8 @@ describe('plugins\' subscriptions (decision 0014)', () => {
     expect(heard).toEqual([])
     await deliver()
     expect(heard.map(entry => [entry.what, entry.actor])).toEqual([
-      ['saved', 'plugin:ledger'],
-      ['published', 'plugin:ledger']
+      ['saved', 'package:ledger'],
+      ['published', 'package:ledger']
     ])
     expect(heard[0]!.payload).toMatchObject({ collection: PAGES, entry: { id: page.id, data: { title: 'Over ons' } } })
     expect(heard[1]!.payload).toMatchObject({ collection: PAGES, entry: { id: page.id, meta: { status: 'published' } } })
@@ -77,21 +77,21 @@ describe('plugins\' subscriptions (decision 0014)', () => {
     heard.length = 0
     await deleteEntry(context(), PAGES, page.id)
     await deliver()
-    expect(heard).toEqual([{ what: 'deleted', actor: 'plugin:ledger', payload: { collection: PAGES, id: page.id } }])
+    expect(heard).toEqual([{ what: 'deleted', actor: 'package:ledger', payload: { collection: PAGES, id: page.id } }])
   })
 
   it('runs as the plugin whatever the caller may do (a durable subscription never acts with the caller\'s rights)', async () => {
     const page = await createEntry(context(), PAGES, { data: { title: 'Prijzen', slug: 'prijzen' } })
     // The caller is gone or demoted by the time the worker delivers; the module acts as itself.
     await deliver()
-    expect(heard.map(entry => entry.actor)).toEqual(['plugin:ledger'])
+    expect(heard.map(entry => entry.actor)).toEqual(['package:ledger'])
     expect(heard[0]!.payload).toMatchObject({ entry: { id: page.id } })
   })
 
   it('delivers another plugin\'s event, and never the sender its own', async () => {
     await inTransaction(asModule(context(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))
     await deliver()
-    expect(heard).toEqual([{ what: 'paid', actor: 'plugin:ledger', payload: { source: 'shop', data: { order: 'A-1' } } }])
+    expect(heard).toEqual([{ what: 'paid', actor: 'package:ledger', payload: { source: 'shop', data: { order: 'A-1' } } }])
   })
 
   it('lets the deliveries wait while the plugin is off, and delivers them when it is on again', async () => {
@@ -102,12 +102,12 @@ describe('plugins\' subscriptions (decision 0014)', () => {
     setInstalledModuleSwitch(['entry-probe', 'shop', 'ledger'], ['entry-probe', 'shop', 'ledger'])
     await deliver()
     expect(heard.map(entry => entry.what)).toEqual(['saved'])
-    const [delivery] = await test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'plugin:ledger:on:entries.entry.saved'))
+    const [delivery] = await test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'package:ledger:on:entries.entry.saved'))
     expect(delivery).toMatchObject({ outcome: 'done', attempts: 1 })
   })
 
   it('hears nothing while subscribe is refused, and tries again when the check itself fails', async () => {
-    const savedOn = () => test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'plugin:ledger:on:entries.entry.saved'))
+    const savedOn = () => test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'package:ledger:on:entries.entry.saved'))
     try {
       // An optional subscribe an admin left off: the capability's own refusal, so the delivery is done unheard.
       setCapabilityCheck(async (ctx, capability) => {
@@ -140,9 +140,9 @@ describe('plugins\' subscriptions (decision 0014)', () => {
   it('subscribes untrusted plugins\' on, so their sandbox hears the events it lists', () => {
     const sandboxed = { name: 'sandboxed', version: '1.0.0', description: 'Untrusted', sandbox: {}, capabilities: { subscribe: {} }, on: { 'entries.entry.published': async () => {} } } as unknown as ShadeModule
     setUntrustedModules([sandboxed])
-    expect(subscribersOf('entries.entry.published').map(subscriber => subscriber.key)).toContain('plugin:sandboxed:on:entries.entry.published')
+    expect(subscribersOf('entries.entry.published').map(subscriber => subscriber.key)).toContain('package:sandboxed:on:entries.entry.published')
     setUntrustedModules([])
-    expect(subscribersOf('entries.entry.published').map(subscriber => subscriber.key)).not.toContain('plugin:sandboxed:on:entries.entry.published')
+    expect(subscribersOf('entries.entry.published').map(subscriber => subscriber.key)).not.toContain('package:sandboxed:on:entries.entry.published')
   })
 
   it('refuses its own events, hearing without the capability, odd entries, an immediate one without a repair, too many, and hooks', () => {

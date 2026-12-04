@@ -24,7 +24,7 @@ it can't be switched off from Settings until its routes, schedules and queues ar
     or a new `whsec_…` signing secret for a webhook, given back once), `updateChannel` (locks the row; CONFLICT
     `common.errors.changedMeanwhile` against `baseUpdatedAt`; VALIDATION `channels.errors.transportStays`),
     `deleteChannel`, `sendTestMessage` (to a channel that is off too), `listChannelDeliveries`,
-    `resendChannelDelivery` (only a `failed` one): all `plugins.manage`, audited `channels.create`, `channels.update`,
+    `resendChannelDelivery` (only a `failed` one): all `packages.manage`, audited `channels.create`, `channels.update`,
     `channels.delete`, `channels.test` and `channels.resend`. A kind no module that is on declares is VALIDATION.
   - `sendChannelMessage(ctx, kind, message)` (the SDK's, experimental): only from a module's own context with the
     `channels` capability and `kind` in it; one `queued` delivery per channel that is on and takes `<plugin>.<kind>`,
@@ -34,7 +34,7 @@ it can't be switched off from Settings until its routes, schedules and queues ar
     (`requestFor`) and sends it with `postWebhook` (breaker owner `channels`; https only, public addresses only, no
     redirects; Matrix by PUT with the delivery's id as the transaction id and the token as a Bearer). A failed try goes
     back to `queued`, the last (`CHANNEL_RETRIES` 5 after the first, `CHANNEL_BACKOFF_MS` a minute) to `failed`, in
-    the error log (`plugin:<name>`, scope `channels.deliver`). A channel switched off fails its waiting deliveries,
+    the error log (`package:<name>`, scope `channels.deliver`). A channel switched off fails its waiting deliveries,
     test messages aside.
   - `setChannelSeams` replaces the network (tests).
 - `server/format.ts`: `slackBody` (blocks; the status as an attachment's colour), `discordBody` (one embed;

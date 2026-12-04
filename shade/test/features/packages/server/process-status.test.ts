@@ -10,8 +10,8 @@ import { listProcessStatus, processHealthOf, processRestartRequests, purgeProces
 import { testContext } from '../../../testing/context.ts'
 
 /*
- * Modules' processes as the workers run them (`plugin_process_status`, decision 0013 point 12; module platform design
- * §4.4, §5 item 5): written per worker with errors scrubbed, listed for `plugins.read`, restarted for `plugins.manage`
+ * Modules' processes as the workers run them (`module_process_status`, decision 0013 point 12; module platform design
+ * §4.4, §5 item 5): written per worker with errors scrubbed, listed for `packages.read`, restarted for `packages.manage`
  * through the `plugins` message, and purged a day after a worker is gone.
  */
 
@@ -30,7 +30,7 @@ describe('process status (decision 0013 point 12)', () => {
 
   const coordination = memoryCoordination()
   // The modules module's own handle, as its health round and schedule give these functions.
-  const plugins = () => scopedDb(test.db, { owner: 'plugins', tenant: MAIN_TENANT })
+  const plugins = () => scopedDb(test.db, { owner: 'packages', tenant: MAIN_TENANT })
   const as = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => testContext(test.db, {
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
     messages: coordination.messages
@@ -87,7 +87,7 @@ describe('process status (decision 0013 point 12)', () => {
     expect((await listProcessStatus(as()))[0]?.connections).toEqual([])
   })
 
-  it('lists processes for plugins.read and restarts one for plugins.manage only, on every worker, through the plugins message', async () => {
+  it('lists processes for packages.read and restarts one for packages.manage only, on every worker, through the plugins message', async () => {
     await recordProcessStatus(test, change({ status: 'failed', restarts: 11, lastError: 'boom', lastErrorAt: now }))
     await recordProcessStatus(test, change({ holder: 'worker-b', status: 'stopped', note: 'standby on worker-a' }))
     await expect(listProcessStatus(as(null))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
@@ -108,7 +108,7 @@ describe('process status (decision 0013 point 12)', () => {
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(heard).toEqual(['process-restart'])
     const [audit] = await test.owner.select().from(tables.auditLog)
-    expect(audit).toMatchObject({ action: 'plugins.process-restart', targetType: 'plugin', targetId: 'readme-cards', meta: { process: 'presence', workers: 2 } })
+    expect(audit).toMatchObject({ action: 'packages.process-restart', targetType: 'package', targetId: 'readme-cards', meta: { process: 'presence', workers: 2 } })
     await unsubscribe()
   })
 

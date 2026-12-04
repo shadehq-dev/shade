@@ -54,12 +54,12 @@ trigger, errors) come in part 4.
   feature that declares an event fills beside its `defineEvent` (declaration merging); any other event's is `unknown`.
   Types only. A failing `subscribe` check other than its own refusal (an optional one left off) is thrown, so the
   delivery is tried again and recorded, never taken for "hears nothing".
-  Each module's `on` becomes subscriptions under `plugin:<plugin>:on:<event>`, its queue: durable by default, run as the module's
+  Each module's `on` becomes subscriptions under `package:<plugin>:on:<event>`, its queue: durable by default, run as the module's
   own actor (`asModule`), handed back to wait while it is off (`QueueHandBack`), skipped when an optional `subscribe`
   is off; immediate ones run as the module after the commit. At most `PLUGIN_SUBSCRIPTION_MAX` (50) a module.
   Untrusted modules' `on` is subscribed the same way each time they are set (`onUntrustedModules`, kernel), in the ids
   view. Modules' immediate handlers (`errors.error.reported` is heard only so) are not waited for, and a failure is
-  only logged. A declaration's `notHeardBy(event)` names a module that never hears it (`plugins.plugin.switched`: a
+  only logged. A declaration's `notHeardBy(event)` names a module that never hears it (`packages.module.switched`: a
   module's own switch-off), checked when the delivery runs (`subscriptions.ts`).
 - Adapters (part 4): `subscribeAll(key, match, handle, { feature, view, wants })` hears every catalog event `match`
   takes (never an immediate-only one), on one queue `events:<key>`, in the `view` asked for; `wants(db, name)` skips

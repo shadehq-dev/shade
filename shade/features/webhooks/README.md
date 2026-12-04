@@ -16,7 +16,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     loaded, refuses a change over a newer one with CONFLICT `common.errors.changedMeanwhile`; NOT_FOUND once it is
     removed), `deleteWebhookEndpoint`, `listWebhookDeliveries` and
     `resendWebhookDelivery` (only a `failed` one: back to `queued` with a new job; CONFLICT otherwise), all
-    `plugins.manage`, audited `webhooks.create`, `webhooks.update`, `webhooks.delete` and `webhooks.resend`. An
+    `packages.manage`, audited `webhooks.create`, `webhooks.update`, `webhooks.delete` and `webhooks.resend`. An
     event no module that is on declares is VALIDATION.
   - The adapter (decision 0014): `subscribeAll('webhooks.send', …)` hears every catalog event with an external view,
     on the worker, in that view. Per event: a module's only while it declares the `webhooks` capability (skipped
@@ -33,7 +33,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     `kernel/post-webhook.ts`, with a `body`, `headers` and the redirect wording
     `webhookRedirectMessage` of `kernel/webhook-addresses.ts`: a redirect is never followed, and says where it points in a webhook's words); a failed
     try goes back to `queued`, the last (`WEBHOOK_RETRIES` 5 after the first, `WEBHOOK_BACKOFF_MS` a minute) to
-    `failed`, in the error log (`plugin:<name>`, scope `webhooks.deliver`). An address switched off fails its waiting
+    `failed`, in the error log (`package:<name>`, scope `webhooks.deliver`). An address switched off fails its waiting
     deliveries.
   - `failedWebhooksOf(db, plugin)`: the module's health counts them (`features/packages/server/health.ts`).
   - `setWebhookSeams` replaces the network (tests).

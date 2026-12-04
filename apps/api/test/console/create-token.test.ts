@@ -103,9 +103,9 @@ describe('the create-token command', () => {
     expect(err.join('\n')).toMatch(/MCP tokens must belong to an AI account/)
 
     const admin = await member('admin', 'admin@example.org')
-    expect(await run(['--email', 'admin@example.org', '--kind', 'automation', '--name', 'Seed', '--expires', '2099-01-01', '--action', 'plugins.manage', '--stdout'])).toBe(0)
+    expect(await run(['--email', 'admin@example.org', '--kind', 'automation', '--name', 'Seed', '--expires', '2099-01-01', '--action', 'packages.manage', '--stdout'])).toBe(0)
     const [token] = await test.owner.select().from(apiTokens).where(eq(apiTokens.kind, 'automation'))
-    expect(token).toMatchObject({ teamMemberId: admin.id, actions: ['plugins.manage'] })
+    expect(token).toMatchObject({ teamMemberId: admin.id, actions: ['packages.manage'] })
     // Never one that stays with people, whoever asks.
     expect(await run(['--email', 'admin@example.org', '--kind', 'automation', '--name', 'Bad', '--expires', '2099-01-01', '--action', 'tokens.manage', '--stdout'])).toBe(1)
 

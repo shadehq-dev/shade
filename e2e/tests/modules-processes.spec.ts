@@ -38,7 +38,7 @@ test('shows an admin a plugin\'s processes with their state, restarts and last e
   await expect(table.getByTestId('plugin-process-status-process-probe-crash')).toHaveText('Failed')
   await expect(table.getByTestId('plugin-process-error-process-probe-crash')).toContainText('The probe crashed on purpose')
   // Its health (decision 0013 point 19), measured by SHADE: the failed process needs attention, said in plain words.
-  const health = page.getByTestId('plugin-health-process-probe')
+  const health = page.getByTestId('package-health-process-probe')
   await expect(health).toContainText('Needs attention')
   await expect(health).toContainText('Something in this module is not working as it should.')
   await expect(health).toContainText('Background work of this module (crash) has stopped. Use Restart in the list above to start it again.')
@@ -53,9 +53,9 @@ test('shows an admin a plugin\'s processes with their state, restarts and last e
   await expect.poll(async () => (await rowOf(page, 'crash'))?.lastErrorAt, { timeout: 30_000 }).not.toBe(crash?.lastErrorAt)
   await expect.poll(async () => (await rowOf(page, 'crash'))?.status, { timeout: 30_000 }).toBe('failed')
   // Audited, and each crash is in the error log as the module's, with the process as its scope.
-  const audit = await (await page.request.get('/api/audit?action=plugins.process-restart')).json() as { items: { action: string, targetId: string }[] }
-  expect(audit.items[0]).toMatchObject({ action: 'plugins.process-restart', targetId: 'process-probe' })
-  const errors = await (await page.request.get('/api/errors?source=plugin:process-probe&status=all')).json() as { items: { scope: string, message: string }[] }
+  const audit = await (await page.request.get('/api/audit?action=packages.process-restart')).json() as { items: { action: string, targetId: string }[] }
+  expect(audit.items[0]).toMatchObject({ action: 'packages.process-restart', targetId: 'process-probe' })
+  const errors = await (await page.request.get('/api/errors?source=package:process-probe&status=all')).json() as { items: { scope: string, message: string }[] }
   expect(errors.items).toEqual(expect.arrayContaining([expect.objectContaining({ scope: 'process:crash', message: expect.stringContaining('The probe crashed on purpose') })]))
 
   // Switched off: every process of it stops.

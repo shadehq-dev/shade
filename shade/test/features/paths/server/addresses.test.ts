@@ -45,7 +45,7 @@ describe('public addresses (decision 0003, cleanup step 4)', () => {
         return null
       })
       expect(await itemPathsOf({ db: test.db }, 'products')).toBeNull()
-      expect(owner).toBe('plugin:shop')
+      expect(owner).toBe('package:shop')
     } finally {
       clearModuleAddresses()
       await test.drop()

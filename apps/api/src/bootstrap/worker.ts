@@ -146,8 +146,8 @@ function healthChecksSchedule(runtime: Runtime): BackgroundSchedule {
     db: runtime.db,
     cache: runtime.redis.ports.cache,
     plugins: installedModules,
-    contextFor: plugin => asModule(system(runtime, 'plugins.health'), plugin),
-    system: system(runtime, 'plugins.health')
+    contextFor: plugin => asModule(system(runtime, 'packages.health'), plugin),
+    system: system(runtime, 'packages.health')
   })
 }
 
@@ -296,7 +296,7 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
       await settleJob(runtime.db, job, outcome)
       // A module's job that gave up goes to the error log as the module's (decision 0007 point 8), beside its health card's count.
       const plugin = outcome.gaveUp ? moduleOfJobQueue(job.queue) : null
-      if (plugin) void runtime.reportError({ source: `plugin:${plugin}`, scope: `queue: ${job.queue}`, error: outcome.error })
+      if (plugin) void runtime.reportError({ source: `package:${plugin}`, scope: `queue: ${job.queue}`, error: outcome.error })
     },
     onError: (name, error) => {
       log.error(`the queue ${name}:`, { error })

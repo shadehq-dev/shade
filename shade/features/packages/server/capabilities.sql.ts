@@ -6,8 +6,8 @@ import { teamMembers } from '../../team/server/index.ts'
  * Each module's capabilities on this instance (decision 0011): active, or skipped with the reason, and what was agreed
  * to. Scaffold (module platform, Phase 3): nothing reads or writes it yet.
  */
-export const moduleCapabilities = pgTable('plugin_capabilities', {
-  plugin: text('plugin').notNull(),
+export const moduleCapabilities = pgTable('module_capabilities', {
+  plugin: text('module').notNull(),
   /** A capability's name (`CAPABILITY_NAMES`). */
   capability: text('capability').notNull(),
   /** `active` or `skipped`. */
@@ -20,6 +20,6 @@ export const moduleCapabilities = pgTable('plugin_capabilities', {
   agreedAt: timestamp('agreed_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
   primaryKey({ columns: [t.plugin, t.capability] }),
-  check('plugin_capabilities_state_check', sql`${t.state} in ('active', 'skipped')`),
-  check('plugin_capabilities_reason_check', sql`${t.reason} is null or ${t.reason} in ('admin', 'trust', 'unavailable', 'invalid')`)
+  check('module_capabilities_state_check', sql`${t.state} in ('active', 'skipped')`),
+  check('module_capabilities_reason_check', sql`${t.reason} is null or ${t.reason} in ('admin', 'trust', 'unavailable', 'invalid')`)
 ])

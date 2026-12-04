@@ -327,9 +327,9 @@ describe('core\'s queues (decision 0013 point 15)', () => {
 
   it('never sends the jobs of a queue no longer defined (a removed plugin\'s): they wait, unsent', async () => {
     const ports = memoryCoordination(manualClock())
-    await test.owner.insert(tables.queueOutbox).values({ queue: 'plugin:gone:sync', payload: {} })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'package:gone:sync', payload: {} })
     expect(await relayOutbox(test.db, ports.queue)).toBe(0)
-    expect(await ports.queue.depth('plugin:gone:sync')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+    expect(await ports.queue.depth('package:gone:sync')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
     expect(await test.owner.select().from(tables.queueOutbox)).toMatchObject([{ sentAt: null, finishedAt: null }])
   })
 

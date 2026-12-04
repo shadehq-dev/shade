@@ -52,7 +52,7 @@
         "invitation": "Invitation",
         "password-reset": "Password reset",
         "email-change": "Email change",
-        "plugins": "Modules",
+        "packages": "Modules",
         "accounts": "Accounts"
       },
       "suppressed": "Blocked",
@@ -185,7 +185,7 @@
             "title": "Audit log exported",
             "description": "Sent to the admins when someone exports the audit log."
           },
-          "plugin-switched-off": {
+          "package-switched-off": {
             "title": "Module switched off",
             "description": "Sent to the other admins when a module is switched off."
           }

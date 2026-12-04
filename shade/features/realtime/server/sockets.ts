@@ -196,7 +196,7 @@ export async function sendRealtimeMessage(ctx: ServiceContext, topic: string, ty
       await messages.publish(socketChannel(plugin, topic), { kind: 'message', data: text })
     } catch (error) {
       if (atOnce) throw unavailable()
-      await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: 'socket', error }).catch(() => null)
+      await recordError(ctx, { source: `package:${plugin}`, plugin, scope: 'socket', error }).catch(() => null)
     }
   })
   atOnce = false

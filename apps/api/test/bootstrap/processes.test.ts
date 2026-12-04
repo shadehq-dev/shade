@@ -19,7 +19,7 @@ import { roleRuntime } from '../testing/runtime.ts'
  * Modules' processes on the worker container role (decision 0004 point 3, decision 0013 point 12; module platform
  * design §4.4, §7.1 item 10): the supervisor runs what the module switch, the process capability and the signed
  * declaration say, follows the `plugins` message (a module switched on or off, an optional capability, an admin's
- * Restart on every worker), writes each change to `plugin_process_status` and each crash to the error log, and never
+ * Restart on every worker), writes each change to `module_process_status` and each crash to the error log, and never
  * runs on the admin or public container roles. Each container is a runtime on the test database and the same memory
  * ports; the threads are fakes the test drives.
  */
@@ -178,7 +178,7 @@ describe('the worker\'s processes', () => {
     await eventually(() => expect(live()).toContain('w1 process-probe:crash'))
     threads.find(thread => thread.spec.process === 'crash')!.exit(1, 'The probe crashed on purpose')
     await eventually(async () => expect(await test.owner.select().from(tables.errorLog).where(eq(tables.errorLog.plugin, 'process-probe'))).toMatchObject([
-      { source: 'plugin:process-probe', plugin: 'process-probe', scope: 'process:crash', message: 'The crash process of the process-probe plugin stopped: The probe crashed on purpose' }
+      { source: 'package:process-probe', plugin: 'process-probe', scope: 'process:crash', message: 'The crash process of the process-probe plugin stopped: The probe crashed on purpose' }
     ]))
     await eventually(async () => expect((await listProcessStatus(admin(worker), 'process-probe')).find(row => row.process === 'crash')).toMatchObject({ status: 'backoff', restarts: 1, lastError: 'The probe crashed on purpose' }))
   })

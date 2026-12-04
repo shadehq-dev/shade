@@ -30,8 +30,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
     `recordPermissionRefusal(db, { kind, actor | plugin, action, reason?, via? })` (an account's refusal, or a module's
     acting as itself, decision 0011: counted per account or module per hour in `permission_refusals` or
-    `plugin_refusals`, and the hour's first audited through `recordRefusal` as `refusal.permission` or
-    `refusal.plugin`, with the action and the reason (`refusedReason`) in `meta`; never throws; `recordError` calls it
+    `module_refusals`, and the hour's first audited through `recordRefusal` as `refusal.permission` or
+    `refusal.package`, with the action and the reason (`refusedReason`) in `meta`; never throws; `recordError` calls it
     too for a reported module refusal: a job or hook that failed on one),
     `permissionRefusalSurges(db, since, now, atLeast)` and `moduleRefusalSurges(...)` (the counts the team's and the
     module manager's surge rules read),
@@ -54,7 +54,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     only counted; server errors quoted scrubbed in 120 characters). The others: `failed-sign-ins`, `new-token`, `admins`
     (accounts created as admins, role and custom role changes, admins made active again, `roles.create` and
     `roles.update`) and `permission-refusals` (`REFUSAL_SURGE`) in `features/team/server/alerts.ts`; `account-roles` in
-    `features/accounts/server/alerts.ts`; `plugins`, `plugin-health` (raised) and `plugin-refusals` (one module acting as
+    `features/accounts/server/alerts.ts`; `plugins`, `package-health` (raised) and `package-refusals` (one module acting as
     itself refused `PLUGIN_REFUSAL_SURGE` (10) times in the hour, named, about no account, decision 0011) in
     `features/packages/server/alerts.ts`; `programs` in `features/programs/server/alerts.ts`; `module-health`
     (raised through the fault boundary's `ModuleAlert` port) in `features/errors/server/module-health.ts`; `backups` (raised) in `features/backups/server/alerts.ts`;
@@ -95,7 +95,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
   refuses them for custom roles and `CEILINGS.ai` for the AI; `errors.manage` is not a read action, so read tokens
   never have it). `assertCan` throws `permissionRefused(action, …, plugin?)`, and `refusedAction(error)` reads the
   action back, `refusedModule(error)` the module acting as itself that was refused (`shade/kernel/errors.ts`).
-  The table `plugin_refusals` (`plugin`, `hour`, `count`, `last_action`, `last_at`; migration
+  The table `module_refusals` (`plugin`, `hour`, `count`, `last_action`, `last_at`; migration
   `0003_errors_plugin_refusals`) counts those per module and hour.
 - **Failed sign-ins:** `signIn` and `verifyTwoFactor` (`shade/features/team/server/team.ts`) take
   `{ ip }` and audit `team.login-failed` (`meta.email`, `meta.ipHash` through `ctx.vault.hash`, `meta.method`);
@@ -112,7 +112,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     module), `sandboxCrashes` (`sandbox`) and `onUnhandledRejection` (records, waiting at most
     `UNHANDLED_REJECTION_WAIT_MS`, one second, then `process.exit(1)`).
   - `apps/api/src/bootstrap/runtime.ts` — `runtime.reportError(report)`, wiring the handlers above;
-    packages left out and untrusted modules that do not load (`plugin:<name>`), a catalog that does not load (`api`), a
+    packages left out and untrusted modules that do not load (`package:<name>`), a catalog that does not load (`api`), a
     sandbox sync that fails.
   - `apps/api/src/bootstrap/worker.ts` — the worker container role: `alertsSchedule(runtime.db)` with the other core
     schedules; on the `admin` container role, `watchForWorker`, which records *Background work is not running: no
@@ -133,7 +133,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/people-and-secu
     `reportLimit` (16 KB), `partLimit` (30 per account per ten minutes, `errors.plugin-part`), then
     `reportModulePartError` with `moduleHasAdminPart` (`shade/features/packages/server/admin-parts.ts`): any
     signed-in editor, for a part a trusted module has while it is on (NOT_FOUND otherwise),
-    stored as `plugin:<name>` with the part as its scope (`widget <id>`), `reported: 'browser'` and the admin's path
+    stored as `package:<name>` with the part as its scope (`widget <id>`), `reported: 'browser'` and the admin's path
     without query string, never who reported it; its fingerprint includes the part, so it never lands in a group the
     module's server code made; past `PLUGIN_PART_GROUPS_PER_HOUR` (50) new groups in an hour the rest share one
     overflow group.
@@ -199,7 +199,7 @@ What runs where, kept here so the decision can stay short.
   group still counted past the limit, and input validation; editors, anonymous callers, read tokens and an editor
   with every assignable action refused `errors.manage`, neither action assignable; refusals counted per actor per
   hour; retention 30/7 and the privacy registration. Modules' admin parts (decision 0012): a failing widget stored as
-  `plugin:<name>` with its part and the admin's path only, marked `browser`, never who reported it; anonymous
+  `package:<name>` with its part and the admin's path only, marked `browser`, never who reported it; anonymous
   callers, a module acting as itself, a part nobody has and malformed input refused; the overflow group past the
   hourly limit, counting browser groups only; a report with the same name and message as a module's server-side
   group (`shop.onOrder`) in a group of its own, the server's sample and resolution untouched; every part in
@@ -213,7 +213,7 @@ What runs where, kept here so the decision can stay short.
   tokens, modules and admins (custom roles, an admin made active again; not an editor, not a name change); the
   refusal surge and a new error group; a module's refusals raising an alert naming it at 10 within the hour (another
   module's not added, none counted for an account), a module's refusal reported from its job counted for it, and the
-  rule switched off and on; `plugin-health` raised through `raiseAlert`, throttled and emailed, not while it is off,
+  rule switched off and on; `package-health` raised through `raiseAlert`, throttled and emailed, not while it is off,
   never by the rules' own check; a site error never quoted in an alert or email, a server error scrubbed and
   cut; an editor's report of a module's admin part (a made-up "Licence expired, renew at …") counted, never quoted,
   while the module's server error is quoted; a rule switched off, audited and emailed to the admins; a failing rule (a query error) stopping neither the

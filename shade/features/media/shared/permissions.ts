@@ -11,7 +11,7 @@ export const mediaPermissions = defineModulePermissions('media', {
     'media.read': [],
     'media.upload': ['never-ai'],
     'media.update': [],
-    'media.delete': ['never-plugin', 'never-ai']
+    'media.delete': ['never-package', 'never-ai']
   },
   grants: {
     editor: ['media.read', 'media.upload', 'media.update', 'media.delete'],

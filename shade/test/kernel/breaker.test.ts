@@ -46,7 +46,7 @@ describe('a call through a breaker (decision 0018 point 13)', () => {
 
   it('keys a breaker by owner and host, with the port when there is one', () => {
     expect(breakerKey('email', SERVICE)).toBe('email:smtp.example.org')
-    expect(breakerKey('plugin:shop', new URL('https://api.example.com:8443/a?token=secret'))).toBe('plugin:shop:api.example.com:8443')
+    expect(breakerKey('package:shop', new URL('https://api.example.com:8443/a?token=secret'))).toBe('package:shop:api.example.com:8443')
     expect(breakerKey('email', 'smtp.example.com:587')).toBe('email:smtp.example.com:587')
   })
 
@@ -63,7 +63,7 @@ describe('a call through a breaker (decision 0018 point 13)', () => {
     expect(refused).toMatchObject({ reason: 'open', target: 'smtp.example.org', retryAt: Date.now() + BREAKER_FIRST_OPEN_MS })
     expect((refused as Error).message).toBe('SHADE stopped calling smtp.example.org after repeated failures; it tries again at 14:00 UTC')
     // Another owner calling the same host is not stopped.
-    await throughBreaker('plugin:shop', SERVICE, call, { timeoutMs: 10_000 })
+    await throughBreaker('package:shop', SERVICE, call, { timeoutMs: 10_000 })
     expect(calls).toBe(1)
 
     vi.setSystemTime(Date.now() + BREAKER_FIRST_OPEN_MS)
@@ -163,9 +163,9 @@ describe('a call through a breaker (decision 0018 point 13)', () => {
       recorded.push(outcome.group)
       return breakers.record(key, outcome)
     } })
-    await throughBreaker('plugin:shop', 'https://api.example.com', answering, { timeoutMs: 10_000 })
+    await throughBreaker('package:shop', 'https://api.example.com', answering, { timeoutMs: 10_000 })
     await throughBreaker('email', SERVICE, answering, { timeoutMs: 10_000 })
-    expect(recorded).toEqual([{ name: 'plugin:shop', limit: 50 }, undefined])
+    expect(recorded).toEqual([{ name: 'package:shop', limit: 50 }, undefined])
   })
 
   it('fails open when the shared breakers do not answer: this container keeps its own', async () => {

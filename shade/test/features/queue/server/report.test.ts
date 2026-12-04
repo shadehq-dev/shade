@@ -24,8 +24,8 @@ describe('the queue report', () => {
       { queue: 'email.send', payload: {}, finishedAt: at(-3), outcome: 'gave-up', attempts: 3, error: 'SMTP refused' },
       // Finished before the report's start: not counted.
       { queue: 'email.send', payload: {}, finishedAt: at(-24 * 8), outcome: 'gave-up', attempts: 3 },
-      { queue: 'plugin:shop:deliver', payload: {}, finishedAt: at(-1), outcome: 'gave-up', attempts: 5, error: 'timeout', eventId: event },
-      { queue: 'plugin:shop:deliver', payload: {}, finishedAt: at(-1), outcome: 'retried', attempts: 5, eventId: event }
+      { queue: 'package:shop:deliver', payload: {}, finishedAt: at(-1), outcome: 'gave-up', attempts: 5, error: 'timeout', eventId: event },
+      { queue: 'package:shop:deliver', payload: {}, finishedAt: at(-1), outcome: 'retried', attempts: 5, eventId: event }
     ])
   })
   afterAll(async () => {
@@ -37,14 +37,14 @@ describe('the queue report', () => {
     expect(report.since).toBe(since.toISOString())
     expect(report.queues).toEqual([
       { queue: 'email.send', waiting: 1, inFlight: 1, failed: 1, finished: 1, cancelled: 1 },
-      { queue: 'plugin:shop:deliver', waiting: 0, inFlight: 0, failed: 1, finished: 0, cancelled: 0 }
+      { queue: 'package:shop:deliver', waiting: 0, inFlight: 0, failed: 1, finished: 0, cancelled: 0 }
     ])
     expect(report.pending).toEqual([
       { id: expect.any(String), queue: 'email.send', createdAt: at(-1).toISOString(), runAt: expect.any(String), sentAt: at(-1).toISOString() },
       { id: expect.any(String), queue: 'email.send', createdAt: at(-2).toISOString(), runAt: at(1).toISOString(), sentAt: null }
     ])
     expect(report.failed).toEqual([
-      { id: expect.any(String), queue: 'plugin:shop:deliver', attempts: 5, error: 'timeout', failedAt: at(-1).toISOString(), runAgain: true },
+      { id: expect.any(String), queue: 'package:shop:deliver', attempts: 5, error: 'timeout', failedAt: at(-1).toISOString(), runAgain: true },
       { id: expect.any(String), queue: 'email.send', attempts: 3, error: 'SMTP refused', failedAt: at(-3).toISOString(), runAgain: false }
     ])
     // A job's data is never part of it.

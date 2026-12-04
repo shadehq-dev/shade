@@ -55,6 +55,8 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0041_dashboard_modules_become_cards` | `dashboard_layouts.modules` is `cards` | The dashboard's modules are called cards, in the admin and in core's own names (2 December 2026) |
 | `0042_settings_feature_switches_become_module_switches` | `feature_switches` is `module_switches` (the table behind the module switch; its primary key and foreign key renamed with it) | The feature switch is the module switch, keyed by module name (2 December 2026) |
 | `0043_kernel_row_security_applied` | `row_security_applied`: one row, the hash of what the row-security step last wrote | The step is skipped when it would write the same, so a start takes no table's lock for nothing (decision 0019 point 8.2, 3 December 2026) |
+| `0044_packages_tables_become_modules` | Every `plugin_*` table is `module_*` (`plugins` is `modules`, `untrusted_plugins` and `untrusted_plugin_settings` are `untrusted_modules` and `untrusted_module_settings`), every `plugin` column `module`, `actor_plugin` `actor_module`, `plugins_from`/`plugins_to` `modules_from`/`modules_to`, with their indexes and constraints | "Plugin" is "module" in stored names too, renamed in place (decision 0004 point 6, 4 December 2026) |
+| `0045_package_names_in_history_and_views` | The upgrade history's `migrations` column default says `modules`, not `plugins`; the old narrow views `accounts_for_plugins`, `organisation_members_for_plugins` and `entry_trash_for_plugins` are dropped (they are `…_for_packages` now, made by the row-security step) | The rest of 0044's stored-name rename (decision 0019 point 8, 4 December 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

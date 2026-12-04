@@ -160,7 +160,7 @@ export type UpdateMediaInput = z.infer<typeof UpdateMediaInput>
 /** Where a media item is referenced. Used for the usage list and the delete guard. */
 export const MediaUsage = z.object({
   /** An entry of a collection, the site settings (default social image), or a module's own use (a theme's fonts). */
-  kind: z.enum(['entry', 'settings', 'plugin']),
+  kind: z.enum(['entry', 'settings', 'package']),
   /** Collection slug for entries (`team-members`), `null` for settings and modules. */
   collection: z.string().nullable(),
   /** Entry id (`1` for singletons), `settings`, or the module's name. */

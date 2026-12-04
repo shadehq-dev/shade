@@ -123,12 +123,12 @@ describe('SHADE’s architecture', () => {
       'delivery -> webhooks',
       'export -> accounts',
       'media -> cache',
-      'plugins -> channels',
-      'plugins -> files',
-      'plugins -> kv',
-      'plugins -> notify',
-      'plugins -> realtime',
-      'plugins -> webhooks',
+      'packages -> channels',
+      'packages -> files',
+      'packages -> kv',
+      'packages -> notify',
+      'packages -> realtime',
+      'packages -> webhooks',
       'settings -> cache'
     ])
   })
@@ -167,9 +167,9 @@ describe('SHADE’s architecture', () => {
   it('lists the modules checking another\'s action they do not need that are allowed today, and no other', () => {
     const pairs = Object.entries(MODULE_CHECKS_OTHERS_ACTION).flatMap(([module, actions]) => Object.keys(actions).map(action => `${module} -> ${action}`)).sort()
     expect(pairs).toEqual([
-      'channels -> plugins.manage',
-      'operations -> plugins.read',
-      'webhooks -> plugins.manage'
+      'channels -> packages.manage',
+      'operations -> packages.read',
+      'webhooks -> packages.manage'
     ])
   })
 

@@ -58,12 +58,12 @@ describe('reports of plugins’ admin parts', () => {
 
   it('records a part an installed plugin has, as that plugin’s error, and answers 204', async () => {
     expect((await post(app(), report)).status).toBe(204)
-    expect(await test.owner.select({ source: tables.errorLog.source, scope: tables.errorLog.scope }).from(tables.errorLog)).toEqual([{ source: 'plugin:slot-probe', scope: 'widget broken' }])
+    expect(await test.owner.select({ source: tables.errorLog.source, scope: tables.errorLog.scope }).from(tables.errorLog)).toEqual([{ source: 'package:slot-probe', scope: 'widget broken' }])
   })
 
   it('refuses anyone not signed in, a plugin acting as itself, parts nobody has and input that is off', async () => {
     expect((await post(app(null), report)).status).toBe(401)
-    expect((await post(app({ id: '00000000-0000-0000-0000-000000000000', role: 'plugin', name: 'plugin:slot-probe', plugin: 'slot-probe' }), report)).status).toBe(403)
+    expect((await post(app({ id: '00000000-0000-0000-0000-000000000000', role: 'package', name: 'package:slot-probe', plugin: 'slot-probe' }), report)).status).toBe(403)
     expect((await post(app(), { ...report, plugin: 'made-up' })).status).toBe(404)
     expect((await post(app(), { ...report, id: 'facts' })).status).toBe(404)
     expect((await post(app(), { ...report, part: 'page' })).status).toBe(422)

@@ -30,7 +30,7 @@ const ownNote = computed(() => props.health.own?.note ?? null)
 </script>
 
 <template>
-  <div class="flex flex-col gap-1 text-sm" :data-testid="`plugin-health-${health.plugin}`">
+  <div class="flex flex-col gap-1 text-sm" :data-testid="`package-health-${health.plugin}`">
     <div class="flex items-center gap-2">
       <h3 class="font-medium text-highlighted">
         {{ t('packages.health.title') }}

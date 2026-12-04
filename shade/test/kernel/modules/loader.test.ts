@@ -811,7 +811,7 @@ describe('one way to register (cleanup step 6)', () => {
     expect(getCollection('shelf-items')?.labels.plural).toBe('Items')
     expect(can({ role: 'admin' }, 'collections.shelf-items.read' as never)).toBe(true)
     // The module owns its collections' actions: they are refused while it is off.
-    expect(ownerOf('collections.shelf-items.read')).toEqual({ kind: 'plugin', name: 'shelf' })
+    expect(ownerOf('collections.shelf-items.read')).toEqual({ kind: 'package', name: 'shelf' })
     setInstalledModuleSwitch(['shelf'], [])
     expect(decide({ role: 'admin' }, 'collections.shelf-items.read')).toEqual({ allowed: false, reason: 'switched-off' })
     setInstalledModuleSwitch([], [])
@@ -838,7 +838,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
       testModule('quiet')
     ], { db: unusedDb, migrate: false, modulesDir })
     const reader = moduleActor('reader')
-    expect(reader).toEqual({ id: '00000000-0000-0000-0000-000000000000', role: 'plugin', name: 'plugin:reader', plugin: 'reader' })
+    expect(reader).toEqual({ id: '00000000-0000-0000-0000-000000000000', role: 'package', name: 'package:reader', plugin: 'reader' })
     expect(can(reader, 'content.read')).toBe(true)
     expect(can(reader, 'media.read')).toBe(true)
     expect(can(reader, 'reader.items.manage' as never)).toBe(true)
@@ -848,7 +848,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     expect(can({ role: 'editor' }, 'media.update')).toBe(true)
     // Another module's actor holds nothing of it, and a module actor without a module's name nothing at all.
     expect(can(moduleActor('quiet'), 'media.read')).toBe(false)
-    expect(can({ role: 'plugin' }, 'media.read')).toBe(false)
+    expect(can({ role: 'package' }, 'media.read')).toBe(false)
     expect([...moduleGrantsOf('reader')].sort()).toEqual(['content.read', 'media.read', 'reader.items.manage'])
   })
 
@@ -860,7 +860,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
   })
 
   it('can never grant what stays with admins: accounts, roles, tokens, settings, plugins, the logs, private collections, the rest of MCP’s forbidden list', () => {
-    const named = ['team.manage', 'team.read', 'tokens.manage', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read', 'programs.read', 'programs.manage']
+    const named = ['team.manage', 'team.read', 'tokens.manage', 'settings.update', 'settings.read', 'packages.manage', 'packages.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read', 'programs.read', 'programs.manage']
     // A collection of personal data carries the class `never-module`.
     const privateNotes = ['read', 'create', 'update', 'publish', 'delete'].map(verb => privateAction(verb))
     // Everything MCP never reaches either, but uploading media and asking for a rebuild of the
@@ -869,14 +869,14 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     const mcp = mcpForbidden.filter(action => !['media.upload', 'rebuild.request'].includes(action))
     expect(mcpForbidden.length - mcp.length).toBe(2)
     for (const action of [...named, ...mcp]) {
-      expect(mayHold('plugin', action), action).toBe(false)
+      expect(mayHold('package', action), action).toBe(false)
       expect(() => validateModule(testModule('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a plugin`)
     }
     // The private collection's class (`never-module`) is known once it is registered: the load refuses it then
     // (`setModuleGrants`), and the modules loaded before come back.
     registerCollectionActions([privateCollection])
     for (const action of privateNotes) {
-      expect(mayHold('plugin', action), action).toBe(false)
+      expect(mayHold('package', action), action).toBe(false)
       expect(() => setModuleGrants('greedy', [action]), action).toThrow(`"${action}" can never be granted to a plugin`)
     }
     // An action SHADE doesn't have, in core's namespaces, is no module's either.
@@ -884,10 +884,10 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     // And `can` refuses them, whatever was set.
     expect(can(moduleActor('greedy'), 'team.manage')).toBe(false)
     // What a module may be granted of core's own actions, for the record.
-    expect(listCoreActions().filter(action => mayHold('plugin', action))).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
+    expect(listCoreActions().filter(action => mayHold('package', action))).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
     // Collections' publish and delete are grantable: the content services are for them.
     for (const action of ['collections.publisher-items.publish', 'collections.publisher-items.delete']) {
-      expect(mayHold('plugin', action), action).toBe(true)
+      expect(mayHold('package', action), action).toBe(true)
       expect(() => validateModule(testModule('publisher', { uses: [action] as never[] })), action).not.toThrow()
     }
     expect(() => validateModule(testModule('uploader', { uses: ['media.upload'] as never[] }))).not.toThrow()
@@ -921,9 +921,9 @@ describe('a plugin acting as itself, with what it declares in uses (decision 001
     expect(can(moduleActor('snoop'), 'collections.shelf-items.delete' as never)).toBe(false)
   })
 
-  it('refuses default grants to the plugin role: no plugin grants every plugin', () => {
-    expect(() => validateModule(testModule('lavish', { permissions: { actions: { 'lavish.items.read': [] } as never, grants: { plugin: ['lavish.items.read'] } as never } })))
-      .toThrow('cannot grant to the plugin role')
+  it('refuses default grants to the package role: no plugin grants every plugin', () => {
+    expect(() => validateModule(testModule('lavish', { permissions: { actions: { 'lavish.items.read': [] } as never, grants: { package: ['lavish.items.read'] } as never } })))
+      .toThrow('cannot grant to the package role')
   })
 
   it('leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {

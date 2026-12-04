@@ -354,7 +354,7 @@ describe('moduleKv (decision 0013)', () => {
     await own('other').set('kept', 'other')
     const backup = await uninstallModule(as(), 'counter', { confirm: 'counter' })
     const [saved] = await test.owner.select().from(tables.moduleBackups).where(eq(tables.moduleBackups.id, backup.id))
-    expect((saved!.data as { tables: Record<string, { key: string, value: unknown, counter: number | null }[]> }).tables.plugin_kv!.map(row => [row.key, row.counter ?? row.value])).toEqual([['hits', 4], ['kept', { a: 1 }]])
+    expect((saved!.data as { tables: Record<string, { key: string, value: unknown, counter: number | null }[]> }).tables.module_kv!.map(row => [row.key, row.counter ?? row.value])).toEqual([['hits', 4], ['kept', { a: 1 }]])
     expect((await test.owner.select().from(tables.moduleKvData)).map(row => `${row.plugin} ${row.key}`)).toEqual(['other kept'])
   })
 
@@ -362,7 +362,7 @@ describe('moduleKv (decision 0013)', () => {
     await load(counter())
     await own('counter').set('kept', 1)
     // The uninstall waits at the modules' lock; meanwhile the module (on and off again in that window) writes a key.
-    const lock = await holdLock(test.db, 'plugins')
+    const lock = await holdLock(test.db, 'packages')
     const uninstalling = uninstallModule(as(), 'counter', { confirm: 'counter' })
     await lock.waiting(1)
     await test.owner.insert(tables.moduleKvData).values({ plugin: 'counter', key: 'late', value: 2 })
@@ -370,6 +370,6 @@ describe('moduleKv (decision 0013)', () => {
     const backup = await uninstalling
     expect(backup.rows).toBe(2)
     const [saved] = await test.owner.select().from(tables.moduleBackups).where(eq(tables.moduleBackups.id, backup.id))
-    expect((saved!.data as { tables: Record<string, { key: string }[]> }).tables.plugin_kv!.map(row => row.key).sort()).toEqual(['kept', 'late'])
+    expect((saved!.data as { tables: Record<string, { key: string }[]> }).tables.module_kv!.map(row => row.key).sort()).toEqual(['kept', 'late'])
   })
 })

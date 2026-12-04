@@ -81,7 +81,7 @@ export async function recordCoreMigrations(db: Database, applied: string[], back
   await recordUpgrade(db, {
     shadeVersion: last?.shadeTo ?? SHADE_VERSION,
     plugins: last?.modulesTo ?? {},
-    migrations: { core: applied, plugins: {} },
+    migrations: { core: applied, modules: {} },
     ranBy,
     backupId
   })

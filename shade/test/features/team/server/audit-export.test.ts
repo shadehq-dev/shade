@@ -107,7 +107,7 @@ describe('exporting the audit log (decision 0018 point 12)', () => {
     expect(can({ role: 'editor' }, 'audit.export')).toBe(false)
     expect(can({ role: 'ai' }, 'audit.export')).toBe(false)
     expect(isAssignable('audit.export')).toBe(false)
-    expect(!mayHold('plugin', 'audit.export')).toBe(true)
+    expect(!mayHold('package', 'audit.export')).toBe(true)
     expect(!mayHold('token', 'audit.export')).toBe(true)
     expect(isMcpForbidden('audit.export')).toBe(true)
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })

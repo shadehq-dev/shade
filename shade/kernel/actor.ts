@@ -18,7 +18,7 @@ export type TeamRole = z.infer<typeof TeamRole>
  * with its own token (decision 0006 point 2), holding exactly the actions its approved declaration `uses`. No team member ever has the
  * `plugin`, `system` or `program` role, and none of them gets a custom role.
  */
-export const Role = z.enum([...TeamRole.options, 'plugin', 'system', 'program'])
+export const Role = z.enum([...TeamRole.options, 'package', 'system', 'program'])
 export type Role = z.infer<typeof Role>
 
 /** The roles whose defaults a collection or a module may extend: neither admins (who have everything) nor modules. */
@@ -91,7 +91,7 @@ export const Actor = z.object({
   token: z.object({ kind: ApiTokenKind, actions: z.array(z.string()) }).optional(),
   /** Set for a module's read models (`moduleReader`, decision 0012): the module's own actor, reading only. */
   readOnly: z.literal(true).optional(),
-  /** Set for a module actor (`role: 'plugin'`, decision 0011): the module whose declared `uses` it holds. */
+  /** Set for a module actor (`role: 'package'`, decision 0011): the module whose declared `uses` it holds. */
   plugin: z.string().optional(),
   /** Set for a program's actor (`role: 'program'`, decision 0006 point 2): the program whose token it is. */
   program: z.string().optional(),
@@ -102,11 +102,11 @@ export type Actor = z.infer<typeof Actor>
 
 /**
  * The actor a module acts as when no editor started its work (decision 0011): its schedules, its public and user routes.
- * It holds exactly the actions the module's manifest lists in `uses`, nothing by default. Its name, `plugin:<name>`,
+ * It holds exactly the actions the module's manifest lists in `uses`, nothing by default. Its name, `package:<name>`,
  * is what the audit log records.
  */
 export function moduleActor(plugin: string): Actor {
-  return { id: SYSTEM_ACTOR_ID, role: 'plugin', name: `plugin:${plugin}`, plugin }
+  return { id: SYSTEM_ACTOR_ID, role: 'package', name: `package:${plugin}`, plugin }
 }
 
 /**

@@ -16,7 +16,7 @@ describe('plugin names core keeps (review kernel 2)', () => {
     const plugin = (name: string) => () => validateModule({ name, version: '1.0.0', description: 'Test only' })
     for (const name of ['plugin', 'queue', 'webhook', 'security', 'idempotency']) expect(plugin(name), name).toThrow(`name "${name}" is reserved by core`)
     expect(plugin('error-log')).toThrow('its tables would start like core\'s error_log')
-    expect(plugin('plugin-kv')).toThrow('reserved by core')
+    expect(plugin('module-kv')).toThrow('reserved by core')
     expect(plugin('webhook-deliveries')).toThrow('its tables would start like core\'s webhook_deliveries')
     expect(plugin('shop')).not.toThrow()
   })

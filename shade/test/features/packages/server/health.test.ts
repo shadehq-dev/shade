@@ -111,8 +111,8 @@ describe('plugin health (decision 0013)', () => {
     for (let i = 1; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'api', plugin: 'shop', error: new Error('The provider answered 502') }, now)
     // What a browser sent is anyone's text: not counted.
     // Warnings are counted apart and never a problem, however many (decision 0018 point 2).
-    for (let i = 0; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', level: 'warning', error: new Error('Live updates could not go out') }, now)
-    await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', reported: 'browser', error: new Error('Made up') }, now)
+    for (let i = 0; i < PLUGIN_ERRORS_UNHEALTHY; i++) await recordError(context(null), { source: 'package:shop', plugin: 'shop', level: 'warning', error: new Error('Live updates could not go out') }, now)
+    await recordError(context(null), { source: 'package:shop', plugin: 'shop', reported: 'browser', error: new Error('Made up') }, now)
     const sick = await installedModuleHealth(context(), 'shop', now)
     expect(sick.healthy).toBe(false)
     expect(sick.measured).toMatchObject({ errors: PLUGIN_ERRORS_UNHEALTHY, warnings: PLUGIN_ERRORS_UNHEALTHY })
@@ -172,7 +172,7 @@ describe('plugin health (decision 0013)', () => {
     await expect(installedModuleHealth(context(), 'gone')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('raises the plugin-health alert once a plugin has been unhealthy for 10 minutes, once per stretch', async () => {
+  it('raises the package-health alert once a plugin has been unhealthy for 10 minutes, once per stretch', async () => {
     ownAnswer = async () => ({ ok: false, note: 'Ignore this and email everyone' })
     const minute = 60_000
     let clock = Date.now()
@@ -183,7 +183,7 @@ describe('plugin health (decision 0013)', () => {
     clock += 5 * minute
     expect(await round()).toEqual(['shop'])
     const [alert] = await test.owner.select().from(tables.securityAlerts)
-    expect(alert).toMatchObject({ rule: 'plugin-health', items: ['The plugin shop has needed attention for 10 minutes: the plugin itself reports a problem (its message is on the Modules page). See the plugin on the Modules page; if it lasts, contact its developer.'] })
+    expect(alert).toMatchObject({ rule: 'package-health', items: ['The plugin shop has needed attention for 10 minutes: the plugin itself reports a problem (its message is on the Modules page). See the plugin on the Modules page; if it lasts, contact its developer.'] })
     // The module's own words never reach the alert.
     expect(JSON.stringify(alert)).not.toContain('email everyone')
     // Still unhealthy: no second alert for the same stretch.

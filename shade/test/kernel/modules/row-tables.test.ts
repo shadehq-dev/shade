@@ -9,8 +9,8 @@ describe('a plugin\'s tables under row-level security', () => {
   it('gives every table of its collections, children and locales included, to the plugin, opened to content and the plugins module', () => {
     const tables = new Map(moduleRowTables(entryProbe).map(row => [row.table, row]))
     for (const name of ['entry_probe_pages', 'entry_probe_pages_versions_locales', 'entry_probe_menu_items', 'entry_probe_menu_versions_items_locales']) {
-      expect(tables.get(name)).toMatchObject({ owner: 'plugin:entry-probe' })
-      expect(tables.get(name)!.opened.map(opening => opening.to)).toEqual(['plugins', 'content'])
+      expect(tables.get(name)).toMatchObject({ owner: 'package:entry-probe' })
+      expect(tables.get(name)!.opened.map(opening => opening.to)).toEqual(['packages', 'content'])
     }
   })
 
@@ -26,7 +26,7 @@ describe('a plugin\'s tables under row-level security', () => {
     } as unknown as AnyModule
     const tables = new Map(moduleRowTables(plugin).map(row => [row.table, row]))
     expect(tables.get('org_tables_goes')!.opened).toContainEqual(expect.objectContaining({ to: 'accounts', verbs: ['select'] }))
-    expect(tables.get('org_tables_stays')!.opened.map(opening => opening.to)).toEqual(['plugins'])
+    expect(tables.get('org_tables_stays')!.opened.map(opening => opening.to)).toEqual(['packages'])
     expect(tables.has('organisations')).toBe(false)
   })
 })

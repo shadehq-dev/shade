@@ -66,8 +66,8 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     await enqueueJob(asModule(ctx(), 'shop'), 'invoice', { order: 'B-2' }, { runAt: at, key: 'order:B-2' })
     expect(await cancelModuleJob(asModule(ctx(), 'shop'), 'invoice', 'order:B-2')).toBe(true)
     expect(await runQueuedJobs(ctx(), 1)).toEqual([])
-    expect(await runQueuedJobs(ctx(), 1, new Date(at.getTime() + 1))).toEqual(['plugin:shop:invoice'])
-    expect(ran).toEqual([{ actor: 'plugin:shop', data: { order: 'A-1', again: true }, attempt: 1 }])
+    expect(await runQueuedJobs(ctx(), 1, new Date(at.getTime() + 1))).toEqual(['package:shop:invoice'])
+    expect(ran).toEqual([{ actor: 'package:shop', data: { order: 'A-1', again: true }, attempt: 1 }])
   })
 
   it('moves a waiting job by its key to a new time, and cancels it by its key (E4 D6: scheduled publishes as keyed jobs)', async () => {
@@ -79,8 +79,8 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     // One job, at the new time, with the new data.
     expect((await test.owner.select().from(tables.queueOutbox)).map(row => [row.key, row.runAt?.toISOString(), row.payload])).toEqual([['order:H-8', ten.toISOString(), { order: 'H-8', at: 'ten' }]])
     expect(await runQueuedJobs(ctx(), 1, new Date(nine.getTime() + 1))).toEqual([])
-    expect(await runQueuedJobs(ctx(), 1, new Date(ten.getTime() + 1))).toEqual(['plugin:shop:invoice'])
-    expect(ran).toEqual([{ actor: 'plugin:shop', data: { order: 'H-8', at: 'ten' }, attempt: 1 }])
+    expect(await runQueuedJobs(ctx(), 1, new Date(ten.getTime() + 1))).toEqual(['package:shop:invoice'])
+    expect(ran).toEqual([{ actor: 'package:shop', data: { order: 'H-8', at: 'ten' }, attempt: 1 }])
 
     // Cancelled by its key: true once, then false (nothing waits under it), and nothing runs.
     ran.length = 0
@@ -114,11 +114,11 @@ describe('plugins\' jobs (decision 0007 point 8)', () => {
     await runQueuedJobs(ctx(), 1)
     await enqueueJob(asModule(ctx(), 'shop'), 'invoice', { order: 'F-6' }, { runAt: new Date(Date.now() + 3600_000) })
     await enqueueJob(asModule(ctx(), 'shop'), 'invoice', { order: 'G-7' })
-    await test.owner.insert(tables.queueOutbox).values({ queue: 'plugin:shopping:sync', payload: {} })
+    await test.owner.insert(tables.queueOutbox).values({ queue: 'package:shopping:sync', payload: {} })
     const jobs = moduleOwnedData().find(owned => owned.key === 'jobs')!
     expect(await jobs.forget(test.db, 'shop')).toEqual({ queuedJobs: 2 })
     // The finished one stays for its retention (the health card counts it); another module's jobs stay.
-    expect((await test.owner.select().from(tables.queueOutbox)).map(row => [row.queue, row.outcome]).sort()).toEqual([['plugin:shop:invoice', 'done'], ['plugin:shopping:sync', null]])
+    expect((await test.owner.select().from(tables.queueOutbox)).map(row => [row.queue, row.outcome]).sort()).toEqual([['package:shop:invoice', 'done'], ['package:shopping:sync', null]])
   })
 
   it('refuses core\'s own contexts, a plugin without the capability, and a job the manifest does not have', async () => {

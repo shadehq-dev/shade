@@ -45,7 +45,7 @@ describe('the confirmed copy of the kept secrets', () => {
     await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: editor }), FIRST)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: { ...owner, token: { kind: 'automation', actions: ['settings.update'] } } }), FIRST)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: { ...owner, token: { kind: 'mcp', actions: [] } } }), FIRST)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: { id: 'p', role: 'plugin', name: 'p', plugin: 'p' } }), FIRST)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: { id: 'p', role: 'package', name: 'p', plugin: 'p' } }), FIRST)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: null }), FIRST)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(confirmKeptSecretsCopy(testContext(test.db, { actor: owner }), null)).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await readKeptSecretsCopy(test, FIRST)).toMatchObject({ confirmed: false })

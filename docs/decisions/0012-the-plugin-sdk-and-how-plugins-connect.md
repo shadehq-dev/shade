@@ -175,8 +175,8 @@ owning a part of another.
       the settings permission (`settings.update`). Light or dark stays the account menu's choice once made.
 13. **Who sees what.** Nothing of a plugin shows while it is off. Widgets and panels need `requires` (nothing shows to
     every team member by default): one of the plugin's own actions, a core action, or an action of core's or the
-    plugin's collections. Settings sections are configuration, for admins only (`plugins.manage`; Dimitri: only admins
-    do anything plugin-related), take no `requires`, are sent only to them, and every route a section calls checks `plugins.manage` itself.
+    plugin's collections. Settings sections are configuration, for admins only (`packages.manage`; Dimitri: only admins
+    do anything plugin-related), take no `requires`, are sent only to them, and every route a section calls checks `packages.manage` itself.
     Hiding is a convenience; the API decides.
 14. **Checked strictly.** The admin part refuses a key SHADE doesn't know at every level; ids are kebab-case and unique
     per kind, sizes known, files `.vue` inside the plugin's folder, `requires` known, paths free of `.`/`..`, `//`,
@@ -394,7 +394,7 @@ owning a part of another.
 | An admin part SHADE doesn't check slipping through | Strict schema at every level; a bad load registers nothing | `admin-parts.test.ts`: "refuses a key it does not know, at every level …", "lists every problem at once, and a load with one bad part registers nothing" |
 | A widget or panel shown to every team member | `requires` required, and known | `admin-parts.test.ts`: "refuses a widget or panel without requires …", "refuses requires that are another plugin's, undeclared, or unknown to SHADE" |
 | A panel beside a collection its plugin was never given | Only core's collections and the plugin's own | `admin-parts.test.ts`: "puts panels only beside core's collections and the plugin's own" |
-| A plugin's configuration shown to or changed by a team member with the editor role or a custom role | Sections to `plugins.manage` holders only; every section route checks it | `admin-parts.test.ts`: "refuses a settings section with requires …", "hands every signed-in editor the widgets and panels, and settings sections to admins only"; `shade/module-sdk/test/server.test.ts`: "lets admins through, and refuses everyone else …"; e2e `slots.spec.ts`: "shows an editor only the parts their role may see, and plugin settings to admins only" |
+| A plugin's configuration shown to or changed by a team member with the editor role or a custom role | Sections to `packages.manage` holders only; every section route checks it | `admin-parts.test.ts`: "refuses a settings section with requires …", "hands every signed-in editor the widgets and panels, and settings sections to admins only"; `shade/module-sdk/test/server.test.ts`: "lets admins through, and refuses everyone else …"; e2e `slots.spec.ts`: "shows an editor only the parts their role may see, and plugin settings to admins only" |
 | A panel changing an entry with more than the team member's rights | Saving goes through the API as the team member | e2e `slots.spec.ts`: "puts its panel beside the form editor: it reads the entry, and changes it only through the API" |
 | A part's file reaching outside the plugin's folder at build | `.vue` inside the folder only | `admin-parts.test.ts`: "refuses ids that are not kebab-case or come twice, sizes it does not know, and files outside the plugin's folder" |
 | One failing plugin breaking the dashboard, the editor or a settings page | Own error boundary and `Suspense` per part | e2e `slots.spec.ts`: "shows an admin the plugin's cards, and a widget that throws leaves the dashboard working, its error in the log", "puts its panel beside the form editor: …", "gives an admin its settings section on the plugin's settings page" |

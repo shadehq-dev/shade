@@ -4,7 +4,7 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
 import type { UntrustedModulePage } from '../../../../shared/untrusted'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
-definePageMeta({ can: 'plugins.manage' })
+definePageMeta({ can: 'packages.manage' })
 
 /**
  * An admin page of an untrusted module (decision 0011): a form described with fields in the sandbox package, rendered with

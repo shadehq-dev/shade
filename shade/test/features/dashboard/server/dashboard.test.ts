@@ -144,7 +144,7 @@ describe('dashboard layouts', () => {
 
   it('is for team members in person only', async () => {
     const forbidden = { code: 'FORBIDDEN' }
-    await expect(getDashboardLayout(withActor({ id: adminId, role: 'plugin', name: 'plugin:x', plugin: 'x' }))).rejects.toMatchObject(forbidden)
+    await expect(getDashboardLayout(withActor({ id: adminId, role: 'package', name: 'package:x', plugin: 'x' }))).rejects.toMatchObject(forbidden)
     await expect(getDashboardLayout(withActor({ id: adminId, role: 'admin', name: 'token', token: { kind: 'read', actions: [] } }))).rejects.toMatchObject(forbidden)
     await expect(getDashboardLayout(withActor({ id: adminId, role: 'admin', name: 'auto', token: { kind: 'automation', actions: ['content.read'] } }))).rejects.toMatchObject(forbidden)
     await expect(saveDashboardLayout(withActor({ id: '00000000-0000-0000-0000-000000000000', role: 'system', name: 'system' }), { cards: [], scope: 'own' })).rejects.toMatchObject(forbidden)

@@ -37,7 +37,7 @@ export const MODULES: readonly ModuleManifest[] = [
   defineModule({ name: 'cache', parts: ['cache'], always: false }),
   defineModule({ name: 'ai', parts: ['ai'], always: false }),
   defineModule({ name: 'admin-shell', parts: ['dashboard'], always: true }),
-  defineModule({ name: 'plugins', parts: ['packages'], always: true }),
+  defineModule({ name: 'packages', parts: ['packages'], always: true }),
   defineModule({ name: 'programs', parts: ['programs'], always: false }),
   defineModule({ name: 'contacts', parts: ['contacts'], always: true }),
   // On wherever a flavour or a module needs it; it can't be switched off while it holds fiscal records within their retention period.

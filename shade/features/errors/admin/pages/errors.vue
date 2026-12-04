@@ -55,7 +55,7 @@ const levelItems = computed(() => [
   { label: t('errors.allLevels'), value: 'all' },
   ...(['error', 'warning'] as const).map(value => ({ label: t(`errors.levels.${value}`), value }))
 ])
-const sourceLabel = (value: string) => (value.startsWith('plugin:') ? t('errors.sources.plugin', { name: value.slice('plugin:'.length) }) : t(`errors.sources.${value}`))
+const sourceLabel = (value: string) => (value.startsWith('package:') ? t('errors.sources.plugin', { name: value.slice('package:'.length) }) : t(`errors.sources.${value}`))
 /** The filters that are on, each a chip that takes it off (ListFilters); Open is where the screen starts. */
 const activeFilters = computed<{ label: string, clear: () => void }[]>(() => [
   ...(status.value !== 'open' ? [{ label: `${t('errors.status')}: ${t(`errors.statuses.${status.value}`)}`, clear: () => (status.value = 'open') }] : []),

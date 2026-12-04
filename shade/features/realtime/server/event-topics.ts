@@ -22,7 +22,7 @@ export const eventTopicsOf = (plugin: ShadeModule): Record<string, RealtimeEvent
 /** Subscribes each of a module's mapped events, immediately, as an update of its topics. */
 export function subscribeEventTopics(plugin: ShadeModule): void {
   for (const [name, topicsOf] of Object.entries(eventTopicsOf(plugin))) {
-    subscribe(name, `plugin:${plugin.name}:realtime:${name}`, (ctx, event) => {
+    subscribe(name, `package:${plugin.name}:realtime:${name}`, (ctx, event) => {
       if (!isInstalledModuleOn(plugin.name)) return
       const topics = topicsOf(event)
       for (const topic of typeof topics === 'string' ? [topics] : topics ?? []) {

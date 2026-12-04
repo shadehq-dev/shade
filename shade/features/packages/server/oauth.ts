@@ -35,7 +35,7 @@ import { db } from './data.ts'
  * The OAuth2 client (decision 0002 point 9.9, batch C2; experimental, decision 0012 point 6): trusted modules connect
  * accounts at the providers their manifest part `oauth` names, with the authorization code flow and PKCE (`S256`).
  *
- * - An admin starts a connection (`startOAuth`, `plugins.manage`): a `state` and a PKCE verifier are made and kept
+ * - An admin starts a connection (`startOAuth`, `packages.manage`): a `state` and a PKCE verifier are made and kept
  *   (the state as a keyed hash, the verifier sealed), bound to the admin's session, for 10 minutes, and the browser is
  *   sent to the provider with the challenge and the instance's one redirect address,
  *   `<SHADE_ADMIN_URL or SHADE_API_URL>/api/plugins/oauth/callback`, made from the configuration, never the request.
@@ -132,7 +132,7 @@ async function postForm(plugin: string, endpoint: string, client: Client, params
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', 'accept': 'application/json' },
       body: form.toString()
-    }, { check }, { ...networkSeams(), owner: `plugin:${plugin}:oauth`, redirect: 'manual' })
+    }, { check }, { ...networkSeams(), owner: `package:${plugin}:oauth`, redirect: 'manual' })
   } catch {
     // A refusal, a timeout, no answer: nothing of it is the provider's word on the grant.
     throw new OAuthTokenError('unavailable')
@@ -163,11 +163,11 @@ const StartOAuthInput = z.object({
 
 /**
  * Starts connecting an account of `provider` for a trusted module: the address to send the admin's browser to.
- * Permission: `plugins.manage`, a team member's session (`sessionId`), never a token. The connection must be
+ * Permission: `packages.manage`, a team member's session (`sessionId`), never a token. The connection must be
  * finished in the same session within 10 minutes. Started connections that ran out are deleted here.
  */
 export async function startOAuth(ctx: ServiceContext, sessionId: string | null, input: z.input<typeof StartOAuthInput>): Promise<{ url: string }> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const teamMemberId = teamMemberIdOf(ctx)
   if (!teamMemberId || !sessionId) throw unauthorized({ key: 'api.errors.sessionOnly' }, 'This route takes a signed-in session, never a token')
   const { plugin: name, provider: providerName, account, returnTo } = parseInput(StartOAuthInput, input)
@@ -215,14 +215,14 @@ export interface OAuthCallback {
  * is never compared in the clear), checks it is the session's and in time, exchanges the code with the PKCE verifier
  * and the exact redirect address, and keeps the tokens sealed. Gives where in the admin to go. Every refusal is
  * FORBIDDEN without saying why, audited as `protection.oauth-refused` once per module a minute. Audit
- * `plugins.oauth.connect`.
+ * `packages.oauth.connect`.
  */
 export async function finishOAuth(ctx: ServiceContext, sessionId: string | null, callback: OAuthCallback): Promise<{ plugin: string, provider: string, account: string, returnTo: string }> {
   const vault = vaultOf(ctx)
   const refuse = async (reason: OAuthRefusalReason, plugin: string | null, meta: Record<string, unknown> = {}): Promise<never> => {
     await auditOnceAMinute(ctx, `oauth-refused:${plugin ?? '-'}`, {
       action: 'protection.oauth-refused',
-      targetType: 'plugin',
+      targetType: 'package',
       targetId: plugin ?? '',
       summary: `Refused an OAuth2 callback${plugin ? ` for ${plugin}` : ''}: ${reason}`,
       meta: { reason, ...meta }
@@ -239,7 +239,7 @@ export async function finishOAuth(ctx: ServiceContext, sessionId: string | null,
   }
   if (callback.error !== undefined) return refuse('provider-error', pending.plugin, { error: /^[\w.-]{1,64}$/.test(callback.error) ? callback.error : 'other' })
   if (!callback.code || callback.code.length > 4096) return refuse('no-code', pending.plugin)
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const plugin = trustedModule(pending.plugin)
   const provider = providerOf(plugin, pending.provider)
   const client = await clientOf(ctx, plugin.name, provider)
@@ -270,8 +270,8 @@ export async function finishOAuth(ctx: ServiceContext, sessionId: string | null,
     await tx.insert(grants).values({ plugin: plugin.name, provider: pending.provider, account: pending.account, ...sealed })
       .onConflictDoUpdate({ target: [grants.plugin, grants.provider, grants.account], set: sealed })
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.oauth.connect',
-      targetType: 'plugin',
+      action: 'packages.oauth.connect',
+      targetType: 'package',
       targetId: plugin.name,
       summary: `Connected the ${plugin.name} plugin's ${pending.provider} account "${pending.account}"`,
       meta: { provider: pending.provider, account: pending.account, scope: tokens.scope }
@@ -294,9 +294,9 @@ function accountOf(row: typeof grants.$inferSelect): OAuthAccount {
   }
 }
 
-/** A module's connected accounts, without tokens, for admins. Permission: `plugins.manage`. */
+/** A module's connected accounts, without tokens, for admins. Permission: `packages.manage`. */
 export async function listOAuthAccounts(ctx: ServiceContext, plugin: string): Promise<OAuthAccount[]> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   trustedModule(plugin)
   return (await db(ctx).select().from(grants).where(eq(grants.plugin, plugin)).orderBy(grants.provider, grants.account)).map(accountOf)
 }
@@ -344,7 +344,7 @@ const unavailable = (provider: string) =>
 /**
  * The module's access token for an account (the SDK's `oauthAccessToken`), refreshed first when it ends within a
  * minute. NOT_FOUND when the account is not connected; CONFLICT when it is broken, or breaks now because the provider
- * refused the refresh token (audited `plugins.oauth.refresh-failed`, once); UNAVAILABLE when the provider does not
+ * refused the refresh token (audited `packages.oauth.refresh-failed`, once); UNAVAILABLE when the provider does not
  * answer (audited once a minute) or another container's refresh did not end in time. The token is the module's to use
  * at once, never to store.
  *
@@ -377,8 +377,8 @@ export async function oauthAccessToken(ctx: ServiceContext, provider: string, ac
       if ('token' in outcome) return outcome.token
       if ('broke' in outcome) throw broken(provider, account)
       await auditOnceAMinute(ctx, `oauth-refresh:${plugin}:${provider}:${account}`, {
-        action: 'plugins.oauth.refresh-failed',
-        targetType: 'plugin',
+        action: 'packages.oauth.refresh-failed',
+        targetType: 'package',
         targetId: plugin,
         summary: `Could not refresh the ${provider} account "${account}" of the ${plugin} plugin: ${outcome.failed.reason}`,
         meta: { provider, account, reason: outcome.failed.reason }
@@ -438,8 +438,8 @@ async function refreshOnce(ctx: ServiceContext, plugin: string, provider: string
         const [marked] = await tx.update(grants).set({ status: 'broken', lastError: code, refreshingUntil: null, updatedAt: new Date() }).where(ours).returning({ id: grants.id })
         if (!marked) return
         await recordAudit(withDb(ctx, tx), ctx, {
-          action: 'plugins.oauth.refresh-failed',
-          targetType: 'plugin',
+          action: 'packages.oauth.refresh-failed',
+          targetType: 'package',
           targetId: plugin,
           summary: `The ${provider} account "${account}" of the ${plugin} plugin must be connected again: the provider refused its refresh token`,
           meta: { provider, account, reason: error.reason, code }
@@ -508,19 +508,19 @@ async function credentialsFor(reader: { db: DbOrTx, vault?: Vault | undefined },
 }
 
 /**
- * Disconnects an account: gone from SHADE, then revoked at the provider. Permission: `plugins.manage`. Audit
- * `plugins.oauth.disconnect`.
+ * Disconnects an account: gone from SHADE, then revoked at the provider. Permission: `packages.manage`. Audit
+ * `packages.oauth.disconnect`.
  */
 export async function disconnectOAuth(ctx: ServiceContext, name: string, provider: string, account: string): Promise<void> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const plugin = trustedModule(name)
   const taken = await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const found = await takeGrants(tx, ctx.vault, name, { provider, account })
     if (!found.length) throw notConnected(provider, account)
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.oauth.disconnect',
-      targetType: 'plugin',
+      action: 'packages.oauth.disconnect',
+      targetType: 'package',
       targetId: name,
       summary: `Disconnected the ${name} plugin's ${provider} account "${account}"`,
       meta: { provider, account }
@@ -550,7 +550,7 @@ export async function takeOAuthGrantsForUninstall(tx: DbOrTx, ctx: ServiceContex
 /**
  * Revokes taken tokens at their providers (RFC 7009), best effort, with credentials read earlier: a provider without a
  * revocation endpoint, a token no key opens, a client not set, or a provider that refuses or does not answer is
- * audited `plugins.oauth.revoke-failed`; the account is gone from SHADE either way. Gives how many were revoked.
+ * audited `packages.oauth.revoke-failed`; the account is gone from SHADE either way. Gives how many were revoked.
  */
 async function revokeWith(ctx: ServiceContext, plugin: ShadeModule, taken: readonly TakenGrant[], credentials: ReadonlyMap<string, Client | null>): Promise<number> {
   let revoked = 0
@@ -574,8 +574,8 @@ async function revokeWith(ctx: ServiceContext, plugin: ShadeModule, taken: reado
       continue
     }
     await recordAuditAlone(ctx, ctx, {
-      action: 'plugins.oauth.revoke-failed',
-      targetType: 'plugin',
+      action: 'packages.oauth.revoke-failed',
+      targetType: 'package',
       targetId: plugin.name,
       summary: `Could not revoke the ${plugin.name} plugin's ${grant.provider} account "${grant.account}" at the provider: ${why}`,
       meta: { provider: grant.provider, account: grant.account, why }

@@ -118,7 +118,7 @@
         "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
       }
     },
-    "alerts.plugin-switched-off": {
+    "alerts.package-switched-off": {
       "subject": "The {plugin} module was switched off",
       "body": "{who} switched off the {plugin} module.\n\n{redirects}\n\nThe module's data is kept. You can switch it on again, export or uninstall it on the Modules page of your SHADE admin.",
       "samples": {

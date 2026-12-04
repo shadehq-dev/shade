@@ -49,14 +49,14 @@ export function moduleNamed(name: string): ShadeModule {
   return plugin
 }
 
-/** The item paths one `plugins.plugin.switched` carries: a module may have thousands, and an event is at most 64 KB. */
+/** The item paths one `packages.module.switched` carries: a module may have thousands, and an event is at most 64 KB. */
 export const ITEM_PATHS_PER_EVENT = 300
 
 declare module '../../events/shared' {
   interface EventPayloads {
-    'plugins.plugin.switched': ModuleSwitchedData
+    'packages.module.switched': ModuleSwitchedData
     /** The names of the settings that changed, never a value. */
-    'plugins.plugin.settings-changed': { plugin: string, changed: string[] }
+    'packages.module.settings-changed': { plugin: string, changed: string[] }
   }
 }
 
@@ -72,8 +72,8 @@ export interface ModuleSwitchedData {
 // to send its item pages while it is off (or null), `itemPaths` their paths, every language counted, in parts of
 // `ITEM_PATHS_PER_EVENT`; the website module's redirects follow them, and remove them when it is switched on again.
 defineEvent({
-  name: 'plugins.plugin.switched',
-  source: 'plugins',
+  name: 'packages.module.switched',
+  source: 'packages',
   description: 'A plugin was switched on or off',
   data: z.strictObject({ plugin: z.string(), enabled: z.boolean(), redirectItemsTo: z.string().nullable(), itemPaths: z.array(z.string()).max(ITEM_PATHS_PER_EVENT) }),
   external: z.object({ plugin: z.string(), enabled: z.boolean() }),
@@ -85,8 +85,8 @@ defineEvent({
 })
 // A module's settings were saved: the names of those that changed, never a value (decision 0014).
 defineEvent({
-  name: 'plugins.plugin.settings-changed',
-  source: 'plugins',
+  name: 'packages.module.settings-changed',
+  source: 'packages',
   description: 'A plugin\'s settings were saved',
   data: z.strictObject({ plugin: z.string(), changed: z.array(z.string()) }),
   external: true
@@ -113,7 +113,7 @@ export async function refreshInstalledModuleSwitch(ctx: DataContext): Promise<vo
 // address list leaves a switched-off module's out at once; this brings a module's back once it is on). The switch is
 // read first, since the worker that delivers this may not have heard of the change yet. On the worker that builds, like
 // the path moves (`kernel/rebuild-lease.ts`).
-subscribe('plugins.plugin.switched', 'plugins.addresses', async (ctx) => {
+subscribe('packages.module.switched', 'packages.addresses', async (ctx) => {
   await refreshInstalledModuleSwitch(ctx)
   await followEveryAddress(ctx)
 }, { claimsHere: ctx => buildsHere(ctx.rebuild) })
@@ -179,10 +179,10 @@ function infoOf(plugin: ShadeModule, all: Map<string, ModuleRow>, data: boolean,
 /**
  * Every module of the catalog with its state. `trust`: what the API worked out at start for its trusted modules (name →
  * `trustOf`'s answer), for their badges; an untrusted module's comes from its sandbox package. Permission:
- * `plugins.read`.
+ * `packages.read`.
  */
 export async function listInstalledModules(ctx: ServiceContext, trust: Readonly<Record<string, ModuleTrust>> = {}): Promise<InstalledModuleInfo[]> {
-  assertCan(ctx.actor, 'plugins.read')
+  assertCan(ctx.actor, 'packages.read')
   const all = await rows(db(ctx))
   const ready = await readyProviders(db(ctx))
   // An approved module's badge names who approved it (decision 0011 point 6): their name, never their id.
@@ -214,8 +214,8 @@ export async function moduleInfo(db: DbOrTx, name: string): Promise<InstalledMod
  * Switches a module, after the caller checked permissions (and, for off, the turn-off steps).
  * - On: CONFLICT while it needs setup, or while a module it requires is off.
  * - Off: CONFLICT while a module that is on requires it.
- * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
- * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other modules hear it (`plugins.plugin.switched`, with the
+ * - Audit `packages.enable` / `packages.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
+ * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other modules hear it (`packages.module.switched`, with the
  *   turn-off's `redirectItemsTo` and item page paths: the website module's redirects follow it, decision 0012), and the
  *   site rebuilds when the module shows anything there (a head part, collections, user routes).
  */
@@ -227,13 +227,13 @@ export async function switchInstalledModule(
   alsoInTransaction?: (tx: DbOrTx) => Promise<void>,
   turnOff: { redirectItemsTo: string | null, itemPaths: string[] } = { redirectItemsTo: null, itemPaths: [] }
 ): Promise<void> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const plugin = moduleNamed(name)
   const changed = await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     // One switch at a time, so two admins cannot switch a module and its requirement off together; and none while a
     // provider it may need is switched or set up (the provider lock, decision 0013), always taken in this order.
-    await advisoryLock(tx, 'plugins')
+    await advisoryLock(tx, 'packages')
     await withProviderLock(tx)
     const all = await rows(tx)
     const row = all.get(name)
@@ -259,8 +259,8 @@ export async function switchInstalledModule(
     await tx.insert(modulesTable).values({ name, enabled, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: modulesTable.name, set: { enabled, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: enabled ? 'plugins.enable' : 'plugins.disable',
-      targetType: 'plugin',
+      action: enabled ? 'packages.enable' : 'packages.disable',
+      targetType: 'package',
       targetId: name,
       summary: `Switched the ${name} plugin ${enabled ? 'on' : 'off'}`,
       ...(meta ? { meta } : {})
@@ -271,7 +271,7 @@ export async function switchInstalledModule(
     const paths = enabled ? [] : turnOff.itemPaths
     const parts: string[][] = []
     for (let at = 0; at === 0 || at < paths.length; at += ITEM_PATHS_PER_EVENT) parts.push(paths.slice(at, at + ITEM_PATHS_PER_EVENT))
-    await emitEvents(withDb(ctx, tx), parts.map(itemPaths => ({ name: 'plugins.plugin.switched', subject: { type: 'plugin', id: name }, data: { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths } })))
+    await emitEvents(withDb(ctx, tx), parts.map(itemPaths => ({ name: 'packages.module.switched', subject: { type: 'package', id: name }, data: { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths } })))
     return true
   })
 
@@ -312,17 +312,17 @@ async function holdsData(db: DbOrTx, plugin: ShadeModule): Promise<boolean> {
 
 /**
  * Saves a module's settings.
- * - Permission: `plugins.manage`. NOT_FOUND; CONFLICT for a module without settings.
+ * - Permission: `packages.manage`. NOT_FOUND; CONFLICT for a module without settings.
  * - Values are checked against the module's fields (drafts may be incomplete). A module that is on must stay
  *   complete: VALIDATION when a required setting would become empty.
  * - Secrets (`settings.secrets`): a string replaces the stored value (sealed with `ctx.vault`), `null` clears it,
- *   leaving it out keeps it. Audit `plugins.settings` names the changed settings, never their values.
+ *   leaving it out keeps it. Audit `packages.settings` names the changed settings, never their values.
  * - CONFLICT (`common.errors.changedMeanwhile`) when `baseUpdatedAt` is sent and the row was saved since: the form
  *   sends every value, and would put back what someone else changed meanwhile.
- * - With it, the event `plugins.plugin.settings-changed` tells the modules that hear it which settings changed.
+ * - With it, the event `packages.module.settings-changed` tells the modules that hear it which settings changed.
  */
 export async function updateModuleSettings(ctx: ServiceContext, name: string, input: z.input<typeof UpdateModuleSettingsInput>): Promise<InstalledModuleInfo> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { values, baseUpdatedAt } = parseInput(UpdateModuleSettingsInput, input)
   const plugin = moduleNamed(name)
   if (!plugin.settings) throw conflict({ key: 'packages.errors.noSettings', params: { plugin: name } }, `"${name}" has no settings`)
@@ -341,7 +341,7 @@ export async function updateModuleSettings(ctx: ServiceContext, name: string, in
 
   const saved = await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
-    await advisoryLock(tx, 'plugins')
+    await advisoryLock(tx, 'packages')
     const [row] = await tx.select().from(modulesTable).where(eq(modulesTable.name, name))
     assertUnchangedSince(baseUpdatedAt, row?.updatedAt ?? null)
     const sealed = new Map(Object.entries(row?.secrets ?? {}))
@@ -371,14 +371,14 @@ export async function updateModuleSettings(ctx: ServiceContext, name: string, in
     await tx.insert(modulesTable).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: modulesTable.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.settings',
-      targetType: 'plugin',
+      action: 'packages.settings',
+      targetType: 'package',
       targetId: name,
       summary: `Changed the settings of the ${name} plugin`,
       meta: { settings: changed }
     })
     // The modules hear which settings changed (a module follows its own: planned reminders move with their hours).
-    await emitEvent(withDb(ctx, tx), 'plugins.plugin.settings-changed', { type: 'plugin', id: name }, { plugin: name, changed })
+    await emitEvent(withDb(ctx, tx), 'packages.module.settings-changed', { type: 'package', id: name }, { plugin: name, changed })
     return changed
   })
   // A module's settings may hold an address the admin frames (the website module's Preview address, `adminFrames`):

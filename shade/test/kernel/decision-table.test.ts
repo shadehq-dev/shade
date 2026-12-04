@@ -53,14 +53,14 @@ function register(): void {
   registerCollectionActions([
     { slug: 'notes', fields: [{ name: 'title', kind: 'text' }, { name: 'body', kind: 'text' }] },
     { slug: 'faq', aiDeletes: true, access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'update', 'delete'] } },
-    { slug: 'landing', linkable: true, classes: ['never-plugin'], access: { editor: ['read', 'update'] } },
+    { slug: 'landing', linkable: true, classes: ['never-package'], access: { editor: ['read', 'update'] } },
     { slug: 'probe-things', plugin: 'probe', access: { editor: ['read', 'create'], ai: ['read'] } }
   ])
   registerActions('probe', {
     'probe.items.read': [],
     'probe.items.manage': ['never-ai'],
     'probe.settings.manage': ['admin'],
-    'probe.secret.read': ['never-plugin', 'in-person']
+    'probe.secret.read': ['never-package', 'in-person']
   } as never, { editor: ['probe.items.read', 'probe.items.manage'], ai: ['probe.items.read'] } as never)
   setModuleGrants('probe', ['probe.items.read', 'probe.items.manage', 'content.read', 'media.upload', 'collections.notes.read', 'collections.probe-things.create'])
   setCustomRoles([

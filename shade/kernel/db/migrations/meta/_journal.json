@@ -309,6 +309,20 @@
       "when": 1796373000000,
       "tag": "0043_kernel_row_security_applied",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796376600000,
+      "tag": "0044_packages_tables_become_modules",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796380200000,
+      "tag": "0045_package_names_in_history_and_views",
+      "breakpoints": true
     }
   ]
 }

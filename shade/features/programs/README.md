@@ -18,7 +18,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - `shade/features/programs/server/programs.ts` (module `programs`, `shade/exports/modules.ts`):
   - `listPrograms` (`programs.read`).
   - `registerProgram` (`programs.manage`): VALIDATION for a declaration that doesn't parse (one issue per problem), a
-    port listed twice (`programs.errors.portTwice`) or a use a module may never hold (`mayHold('plugin', …)`,
+    port listed twice (`programs.errors.portTwice`) or a use a module may never hold (`mayHold('package', …)`,
     `programs.errors.useForbidden`) or SHADE doesn't know (`programs.errors.useUnknown`); CONFLICT for an approved
     program (`programs.errors.approvedAlready`). A pending or revoked one is replaced and waits. Audited
     `programs.register`.

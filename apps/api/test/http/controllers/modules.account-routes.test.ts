@@ -346,7 +346,7 @@ describe('plugins’ routes for accounts (decision 0009)', () => {
     const admin = await createTeamMember(system, { email: 'personal-admin@example.test', name: 'Admin', role: 'admin', password: TEST_PASSWORD })
     // The admin's own automation token, within the admin's rights.
     const own = { ...system, actor: { id: admin.id, role: 'admin', name: 'Admin' }, via: 'admin' } as unknown as ServiceContext
-    const token = await createApiToken(own, { name: 'script', kind: 'automation', actions: ['plugins.read'], expiresAt: new Date(Date.now() + 86_400_000).toISOString() })
+    const token = await createApiToken(own, { name: 'script', kind: 'automation', actions: ['packages.read'], expiresAt: new Date(Date.now() + 86_400_000).toISOString() })
     const headers = { 'x-forwarded-for': '203.0.113.15' }
     const byToken = (path: string) => api.request(`/api/plugins/account-echo${path}`, { headers: { ...headers, authorization: `Bearer ${token.raw}` } })
     expect((await byToken('/editors')).status).toBe(200)

@@ -6,7 +6,7 @@ import { accountProbeNotes } from './notes.sql.ts'
 /*
  * An account's own notes (decision 0009): every query is narrowed with `ownedBy`, so an account only ever
  * reads, adds and deletes their own. An account is not an actor: the routes decide by `request.account`, and the
- * audit entries name the module acting as itself (`plugin:account-probe`, decision 0011). It needs no `uses`: it only
+ * audit entries name the module acting as itself (`package:account-probe`, decision 0011). It needs no `uses`: it only
  * touches its own table.
  */
 

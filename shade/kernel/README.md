@@ -39,7 +39,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
 
 - **Principals and roles (points 1 and 12).** `shade/kernel/actor.ts`: `TeamRole` (`admin`, `editor`, `ai`, the
   database enum `role`) and `Role`, which adds `plugin`, `system` and `program`, roles no team account can have (the
-  team's schemas take `TeamRole`); `moduleActor` (`plugin:<name>`), `systemActor` and `programActor`. The ceilings'
+  team's schemas take `TeamRole`); `moduleActor` (`package:<name>`), `systemActor` and `programActor`. The ceilings'
   holders are `Holder` in `permissions.ts`: `admin`, `member`, `ai`, `token`, `plugin`, `program`, `system`.
 - **The principal of a context (point 1; decision 0019 point 8.3).** `kernel/context.ts` records who acts when it makes
   a context: `bindPrincipal(ctx, actor)` once per request (the API's auth middleware, the module dispatcher, a socket),
@@ -115,7 +115,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   screen (`features/team/shared/roles.ts`); the SDK's `conditionsOf(ctx, action)` (`module-sdk/server.ts`,
   experimental) returns the `entries` condition as a filter for a module's own tables.
 - **The system (point 16).** Each declaration's `system` (`systemActions()`: `content.read`, `media.read`,
-  `settings.read`, `settings.update`, `errors.read`, `plugins.read`, `plugins.manage`, `email.send`) and reading every
+  `settings.read`, `settings.update`, `errors.read`, `packages.read`, `packages.manage`, `email.send`) and reading every
   collection, which content registers as `system` with each collection's `read`; never writing one. `systemContext(ctx, name, via)` (`kernel/context.ts`) builds it from the context it is given, audited as
   `system: <name>` (`system: content-delivery.build-hooks.sweep`, `system: retention`); over a module's context it is
   no module's (`moduleOfContext` answers null). Where there is no context to start from (a process's thread, the
@@ -207,13 +207,13 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   request's) opens its transaction the same way (`unscopedTransaction`): the context's own handle on it names no owner,
   so its statements see no row, whichever module's ran before. The isolation level and access mode go into `BEGIN`; a nested
   transaction keeps its outer one's (it refuses an isolation level of its own, and a read-only one stays read-only). The
-  owner is `kernel` or a module's name (`plugin:<name>` for a module); the tenant is `main`, the only one today, and any
+  owner is `kernel` or a module's name (`package:<name>` for a module); the tenant is `main`, the only one today, and any
   other is refused. Drizzle's relational queries (`db.query.<table>`, on a database made with a schema) run through the
   same session, so they carry the owner too, in a transaction and out of one. `$client` throws, so code that means well cannot reach the pool by mistake; this guards against
   bugs, not hostile code: `Object.getPrototypeOf` on the handle still reaches the raw database, as anything in the API's
   process can (decision 0011 point 1). `scopeOf` and `isReadOnlyTransaction` read a handle.
 - `context.ts`: `systemContext` and `rootContext` (and so the queue's, the schedules', the processes' and the console's
-  contexts) carry the kernel's handle; `forModule` and `asModule` scope theirs to `plugin:<name>`, traced as before;
+  contexts) carry the kernel's handle; `forModule` and `asModule` scope theirs to `package:<name>`, traced as before;
   `withDb` keeps the scope of the context it replaces. A principal records its tenant beside its actor. A request's own
   context (`baseContext` in the API: the admin's routes and the public routes outside the content API) still carries
   the unscoped handle, which no module uses as it is: every module reaches the database through its `db(ctx)`
@@ -234,7 +234,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
 - A callback one part registers for another to call with that part's handle runs as its registrant, never as the
   caller: a module wraps it in its accessor's `own(callback)` (`export const { db, own } = moduleData('<its module>')`),
   the kernel in `kernelData.own`, and the part that takes a module's callback wraps it in `moduleCallback(module,
-  callback)` (or scopes the handle with `installedModuleDb(db, module)`, `kernel/context.ts`), so it runs as `plugin:<name>`.
+  callback)` (or scopes the handle with `installedModuleDb(db, module)`, `kernel/context.ts`), so it runs as `package:<name>`.
 - Nothing outside the kernel reaches the pool or the settings: `scripts/architecture/scoped.ts` refuses the driver,
   `kernel/db/client.ts`, `createDb` and `.$client` outside the files `RAW_CLIENT_USERS` (`scripts/architecture/map.ts`)
   lists (the API's start and probes, the console, the process thread; the list only shrinks), a role named in any
@@ -254,7 +254,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   statement (`scopeCheckSql`, `data/scoped.ts`). A statement run without the handle, or for another tenant, sees no
   rows and writes none; deny by default.
 - Owners: a table's owner is the module whose part lists it in its `feature.ts` (`tables`), `kernel` for the kernel's
-  own and `plugin:<name>` for a module's (`db.tables`, `db.collectionTables`). A part opens one of its tables to another
+  own and `package:<name>` for a module's (`db.tables`, `db.collectionTables`). A part opens one of its tables to another
   owner only by declaring it (`policies: [{ table, to, verbs, why }]`, `feature.ts`), and leaves one open to every owner
   for reading only with `unguarded: [{ table, why }]` (its writes stay its own), which only the search index does (its policy made search more than four times
   slower; the search service checks owner and tenant itself), held by `UNGUARDED_TABLES` in
@@ -264,12 +264,12 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   tables its `keptVersions` names to `content` for select; `contacts` goes to each module whose tables refer to it, for
   select (`plugins/row-tables.ts`).
 - Narrow views (`upgrades/narrow-views.ts`): the SDK's `ownedBy(column, { email })` and `ownedByOrganisation` read
-  `accounts_for_plugins` (`id`, `email`) and `organisation_members_for_plugins` (`organisation_id`, `account_id`)
+  `accounts_for_packages` (`id`, `email`) and `organisation_members_for_packages` (`organisation_id`, `account_id`)
   instead of the tables. The row-security step makes them anew as the owner, who owns the tables and so sees their rows
   past the policies, with `security_barrier`, filtered on the statement's owner being a module whose tables refer to
   accounts or organisations (`moduleViewReaders`); every other owner gets no rows, and every privilege but select is
   taken back so only the owner writes through them. Modules get no policy on `accounts` or `organisation_members`. A
-  column grant can't do this: every owner runs as the one running role. A third, `entry_trash_for_plugins`
+  column grant can't do this: every owner runs as the one running role. A third, `entry_trash_for_packages`
   (`collection`, `entry_id`), shows the trash to a module with collections, for the SDK's `notInTrash` in its read of its
   own collection's tables. The doctor's `row-security` check reports a
   missing view, one without its barrier, one showing another column or one another role may write
@@ -384,7 +384,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   The outbound rate limit (`kernel/outbound-limit.ts`, decision 0011 point 13) is checked before the breaker, which never
   sees a throttled call.
 - **Keys (13.3).** `<owner>:<host>[:port]`; the owner is `payments`, `email`, `media`, `backups`, `webhooks`,
-  `content-delivery`, `errors` or `plugin:<name>`. A module has at most 50 keys; past that its least used key is dropped.
+  `content-delivery`, `errors` or `package:<name>`. A module has at most 50 keys; past that its least used key is dropped.
   `guardedFetch` requires an `owner`; a call that follows redirects counts for the first host.
 - **Failures (13.4).** An answer over 5 MB is an answer; a call the caller stopped and an open breaker's own refusal
   are not counted. SMTP is judged by `judgeSmtp` (`features/email`): no connection, a time-out or a 421 is a failure.
@@ -428,7 +428,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
 - **Opening one (13.2).** `ctx.connections.open(url, options)`. `Connections` is a port on `ServiceContext`
   (`kernel/ports.ts`), set only on the context a process's thread makes for the module (`withProcessConnections`,
   `features/packages/server/connections.ts`). `open` is async and resolves as the first attempt starts; a refusal
-  (FORBIDDEN in `connectionRefusal`'s words, counted in `plugin_refusals` as `capability.network`) throws there. Options:
+  (FORBIDDEN in `connectionRefusal`'s words, counted in `module_refusals` as `capability.network`) throws there. Options:
   `headers`, `protocols`, and the handlers `open`, `message`, `closed` and `failed`. The connection has `send` (WebSocket
   only; false when not open) and `close()`.
   - The address rules: `kernel/connections.ts` calls `checkedAddress` and `nodeSend` of `kernel/outbound.ts`, after the
@@ -456,7 +456,7 @@ and entry limits as the entries apply them in `../features/entries/README.md`; a
   the limit later fails and is retried after the backoff. The cap of 8 per module is the connections', not the sockets'.
 - **Reconnecting (13.4).** `ConnectionManager` in the thread; a refusal at an attempt ends with `failed` and
   `willReconnect: false`. The thread posts every change of state to the `ProcessSupervisor`, which writes it to
-  `plugin_process_status.connections` (kind, scheme and host only, state, attempts, last error scrubbed); the Modules
+  `module_process_status.connections` (kind, scheme and host only, state, attempts, last error scrubbed); the Modules
   page lists them in `ModuleProcessesTable.vue`. When the process's signal aborts, the thread closes every connection (a
   close frame, the socket destroyed a second later) and refuses new ones, also one whose `open` was still checking its
   address; a terminated thread takes its sockets with it, so a stop needs no more than the process's `stopTimeoutMs`.
@@ -501,10 +501,10 @@ of their names, so they are not confused with the worker container role or worke
     no environment. The hooks a process fires reach the modules in its thread; the untrusted modules' sandbox stays in
     the worker's main thread.
   - What runs follows the `plugins` message: a module switched on starts its processes, one switched off or whose
-    optional capability is switched off stops them, and an admin's Restart (asked for in Postgres, `plugins.manage`,
-    audited `plugins.process-restart`) restarts the process on every worker that has it. Each change is written to
-    `plugin_process_status` (per module, process and worker, the last error scrubbed), each crash to the error log
-    (`plugin:<name>`, scope `process:<process>`), and rows of workers gone for a day are deleted
+    optional capability is switched off stops them, and an admin's Restart (asked for in Postgres, `packages.manage`,
+    audited `packages.process-restart`) restarts the process on every worker that has it. Each change is written to
+    `module_process_status` (per module, process and worker, the last error scrubbed), each crash to the error log
+    (`package:<name>`, scope `process:<process>`), and rows of workers gone for a day are deleted
     (`features/packages/README.md`).
 - **Thread tasks.** A trusted module's manifest part `threadTasks: { <name>: (input) => result }`, each a function of
   plain data. `runThreadTask(ctx, name, input, { timeoutMs, memoryMb })` (`kernel/modules/thread-tasks.ts`) runs the

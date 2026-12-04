@@ -71,10 +71,10 @@ describe('sending a stored error out (decision 0018 point 11.5)', () => {
   })
 
   it('sends the group\'s scrubbed fields through the port, once', async () => {
-    reportOutside(context(port), group({ stack: 'TypeError: boom\n    at f (/app/x.js:1:2)', plugin: 'notes', source: 'plugin:notes', count: 9 }), 'repeat')
+    reportOutside(context(port), group({ stack: 'TypeError: boom\n    at f (/app/x.js:1:2)', plugin: 'notes', source: 'package:notes', count: 9 }), 'repeat')
     await settle()
     expect(sent).toEqual([{
-      groupId: 'g1', source: 'plugin:notes', level: 'error', plugin: 'notes', name: 'TypeError', message: 'boom',
+      groupId: 'g1', source: 'package:notes', level: 'error', plugin: 'notes', name: 'TypeError', message: 'boom',
       stack: 'TypeError: boom\n    at f (/app/x.js:1:2)', requestId: 'req-1', version: '0.1.0', release: null, reported: 'server', occurrence: 'repeat'
     }])
   })

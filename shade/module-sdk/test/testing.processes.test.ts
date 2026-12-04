@@ -34,7 +34,7 @@ const ctx = { db: {}, actor: { id: '00000000-0000-0000-0000-000000000000', role:
 describe('runProcessOnce', () => {
   it('runs a plugin\'s process once as its own actor, and says whether it honoured its signal', async () => {
     expect(await runProcessOnce(ctx, plugin, 'polite', { forMs: 10 })).toEqual({ ended: 'stopped' })
-    expect(seen).toEqual([{ role: 'plugin', plugin: 'presence-probe' }])
+    expect(seen).toEqual([{ role: 'package', plugin: 'presence-probe' }])
     expect(await runProcessOnce(ctx, plugin, 'quick')).toEqual({ ended: 'ended' })
     expect(await runProcessOnce(ctx, plugin, 'broken')).toMatchObject({ ended: 'threw', error: { message: 'no token' } })
     expect(await runProcessOnce(ctx, plugin, 'deaf', { forMs: 10 })).toEqual({ ended: 'timeout' })

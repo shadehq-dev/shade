@@ -53,7 +53,7 @@ describe('calls between plugins (decision 0012 point 25, D8)', () => {
     await expect(callModule(ctx, 'call-giver', CONTRACT, 'start', { amount: 5 })).resolves.toEqual({ id: 'p-5', by: 'call-giver', caller: 'call-taker' })
     // The caller's database (its transaction) travels with the call; a module's own actor becomes the offering module's.
     expect(seen[0]!.db).toBeDefined()
-    expect(seen[0]!.actor).toMatchObject({ role: 'plugin', plugin: 'call-giver' })
+    expect(seen[0]!.actor).toMatchObject({ role: 'package', plugin: 'call-giver' })
   })
 
   it('checks the input before the handler runs', async () => {

@@ -131,7 +131,7 @@ export function accessSweep(file: string): void {
       const automation = await request('/api/tokens', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': nextAddress(), ...credentials.get('admin') },
-        body: JSON.stringify({ name: 'automation', kind: 'automation', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString(), actions: ['media.read', 'media.upload', `collections.${POSTS}.read`, `collections.${POSTS}.update`, 'settings.read', 'plugins.read'] })
+        body: JSON.stringify({ name: 'automation', kind: 'automation', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString(), actions: ['media.read', 'media.upload', `collections.${POSTS}.read`, `collections.${POSTS}.update`, 'settings.read', 'packages.read'] })
       })
       expect(automation.status, await automation.clone().text()).toBe(201)
       credentials.set('automation', { authorization: `Bearer ${(await automation.json() as { raw: string }).raw}` })

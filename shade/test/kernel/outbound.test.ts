@@ -176,7 +176,7 @@ describe('guardedFetch (decision 0011 point 13)', () => {
     expect((open as OutboundFailure).retryAt).toBeGreaterThan(Date.now())
     expect(seen.length).toBe(before)
     // Another owner's calls to the same host still go out.
-    expect((await guardedFetch('https://api.example.test/ok', {}, onlyApi, { ...failures, owner: 'plugin:other' })).status).toBe(200)
+    expect((await guardedFetch('https://api.example.test/ok', {}, onlyApi, { ...failures, owner: 'package:other' })).status).toBe(200)
   })
 
   it('tries the host\'s next checked address when the first cannot be reached (an IPv6 address first, no IPv6 route)', async () => {

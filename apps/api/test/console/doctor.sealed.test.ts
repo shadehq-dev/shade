@@ -53,7 +53,7 @@ describe('the doctor\'s sealed-values check, on the database', () => {
   })
 
   it('says why when a store cannot be read, without the query drizzle sent', async () => {
-    await test.owner.execute(sql`alter table plugins rename to plugins_elsewhere`)
-    await expect(sampleSealedValues(test.db)).rejects.toThrow('Cannot read the stored sealed values: relation "plugins" does not exist. Are the migrations applied?')
+    await test.owner.execute(sql`alter table modules rename to modules_elsewhere`)
+    await expect(sampleSealedValues(test.db)).rejects.toThrow('Cannot read the stored sealed values: relation "modules" does not exist. Are the migrations applied?')
   })
 })

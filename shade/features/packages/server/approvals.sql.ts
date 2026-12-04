@@ -7,7 +7,7 @@ import type { ApprovalChecks } from '../shared/trust.ts'
  * Server packages an admin approved (decision 0011 point 6, `SHADE_PLUGIN_APPROVAL`): trusted for exactly this hash
  * (SHA-256 of the package's canonical JSON) until revoked (`approvals.ts`).
  */
-export const moduleApprovals = pgTable('plugin_approvals', {
+export const moduleApprovals = pgTable('module_approvals', {
   id: id(),
   name: text('name').notNull(),
   version: text('version').notNull(),
@@ -19,15 +19,15 @@ export const moduleApprovals = pgTable('plugin_approvals', {
   /** Set by a revoke: the package is left out at the next start. */
   revokedAt: timestamp('revoked_at', { withTimezone: true })
 }, t => [
-  index('plugin_approvals_name_idx').on(t.name),
-  index('plugin_approvals_hash_idx').on(t.hash)
+  index('module_approvals_name_idx').on(t.name),
+  index('module_approvals_hash_idx').on(t.hash)
 ])
 
 /**
  * A server package waiting for an admin's approval: one per name, a new upload replaces it. Nothing in it runs
  * (`approvals.ts`).
  */
-export const modulePackagePending = pgTable('plugin_package_pending', {
+export const modulePackagePending = pgTable('module_package_pending', {
   name: text('name').primaryKey(),
   version: text('version').notNull(),
   /** The whole package file (`ModulePackageFile`), as uploaded. */

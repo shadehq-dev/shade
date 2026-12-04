@@ -23,12 +23,12 @@ export interface NarrowView {
   readonly columns: readonly string[]
 }
 
-export const ACCOUNT_ADDRESSES: NarrowView = { view: 'accounts_for_plugins', from: 'accounts', columns: ['id', 'email'] }
-export const ORGANISATION_MEMBERSHIPS: NarrowView = { view: 'organisation_members_for_plugins', from: 'organisation_members', columns: ['organisation_id', 'account_id'] }
-export const TRASHED_ENTRIES: NarrowView = { view: 'entry_trash_for_plugins', from: 'entry_trash', columns: ['collection', 'entry_id'] }
+export const ACCOUNT_ADDRESSES: NarrowView = { view: 'accounts_for_packages', from: 'accounts', columns: ['id', 'email'] }
+export const ORGANISATION_MEMBERSHIPS: NarrowView = { view: 'organisation_members_for_packages', from: 'organisation_members', columns: ['organisation_id', 'account_id'] }
+export const TRASHED_ENTRIES: NarrowView = { view: 'entry_trash_for_packages', from: 'entry_trash', columns: ['collection', 'entry_id'] }
 export const NARROW_VIEWS: readonly NarrowView[] = [ACCOUNT_ADDRESSES, ORGANISATION_MEMBERSHIPS, TRASHED_ENTRIES]
 
-/** One owner a narrow view shows rows to: `reader` (`plugin:<name>`) reads `view`. */
+/** One owner a narrow view shows rows to: `reader` (`package:<name>`) reads `view`. */
 export interface ViewReader {
   readonly view: string
   readonly reader: string
@@ -51,12 +51,12 @@ export const entryTrashForModules = pgView(TRASHED_ENTRIES.view, {
 const ident = (name: string): string => `"${name.replaceAll('"', '""')}"`
 
 /**
- * The statements that make `view` anew for `readers` (module owners, `plugin:<name>`), none matching no owner: the view
+ * The statements that make `view` anew for `readers` (module owners, `package:<name>`), none matching no owner: the view
  * itself, then every privilege but select taken from every role the owner's default privileges gave one, so nobody
  * but its owner writes through it.
  */
 export function narrowViewSql(view: NarrowView, readers: readonly string[]): string[] {
-  for (const reader of readers) if (!reader.startsWith('plugin:')) throw new Error(`Narrow views: ${reader} is no plugin; only a plugin's statements read ${view.view}`)
+  for (const reader of readers) if (!reader.startsWith('package:')) throw new Error(`Narrow views: ${reader} is no plugin; only a plugin's statements read ${view.view}`)
   const name = `"public".${ident(view.view)}`
   const columns = view.columns.map(ident).join(', ')
   return [

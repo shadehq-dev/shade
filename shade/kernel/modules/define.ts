@@ -16,7 +16,7 @@ export type InstalledModuleAction<N extends string> = Extract<Action, ModuleActi
 /**
  * An action a module's own actor may be granted (decision 0011): a core action, a collection's
  * (`collections.posts.read`) or one of the module's own. The loader refuses an unknown one, and one that stays with
- * admins (`CEILINGS.plugin`).
+ * admins (`CEILINGS.package`).
  */
 export type InstalledModuleUse<N extends string = string> = Action | InstalledModuleAction<N> | `collections.${string}.${'read' | 'create' | 'update' | 'publish' | 'delete'}`
 

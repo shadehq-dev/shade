@@ -117,7 +117,7 @@ describe('the plugin catalogue (decision 0011 point 10)', () => {
     expect(await moduleSetupCatalogue(as(), config())).toBeNull()
     expect(await test.owner.select().from(moduleSetup)).toHaveLength(1)
     // Recorded once, as it ended.
-    const entries = await test.owner.select().from(auditLog).where(eq(auditLog.action, 'plugins.setup')).orderBy(desc(auditLog.createdAt))
+    const entries = await test.owner.select().from(auditLog).where(eq(auditLog.action, 'packages.setup')).orderBy(desc(auditLog.createdAt))
     expect(entries.map(entry => entry.summary)).toEqual(['Skipped the first-run plugin step'])
     await expect(finishModuleSetup(as('editor'), { skipped: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })

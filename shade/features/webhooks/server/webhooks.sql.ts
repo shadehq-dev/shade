@@ -35,7 +35,7 @@ export const webhookDeliveries = pgTable('webhook_deliveries', {
   id: uuid('id').primaryKey().defaultRandom(),
   endpointId: uuid('endpoint_id').notNull().references(() => webhookEndpoints.id, { onDelete: 'cascade' }),
   /** The event's source: a module, or a core feature (`entries`). */
-  plugin: text('plugin').notNull(),
+  plugin: text('module').notNull(),
   /** The full event name. */
   event: text('event').notNull(),
   /** What the module sent, as the message's `data`. */
@@ -51,6 +51,6 @@ export const webhookDeliveries = pgTable('webhook_deliveries', {
   eventId: uuid('event_id')
 }, t => [
   index('webhook_deliveries_endpoint_idx').on(t.endpointId, t.createdAt),
-  index('webhook_deliveries_plugin_status_idx').on(t.plugin, t.status),
+  index('webhook_deliveries_module_status_idx').on(t.plugin, t.status),
   uniqueIndex('webhook_deliveries_endpoint_event_idx').on(t.endpointId, t.eventId).where(sql`${t.eventId} is not null`)
 ])

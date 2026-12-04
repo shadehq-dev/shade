@@ -291,12 +291,12 @@ export function buildAdminNav(input: AdminNavInput): AdminNav {
   const modulePlaces: SidebarLink[] = [
     ...input.catalog
       .filter(plugin => plugin.enabled && (plugin.settings || input.settingsSectionModules.includes(plugin.name)))
-      .map(plugin => ({ label: input.moduleTitle(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/plugin-settings/${plugin.name}`, requires: 'plugins.manage' as Action })),
+      .map(plugin => ({ label: input.moduleTitle(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/plugin-settings/${plugin.name}`, requires: 'packages.manage' as Action })),
     ...input.modulePages.map(page => ({
       label: (input.locale === 'nl' ? page.title.nl : undefined) ?? page.title.en,
       icon: page.icon,
       to: `/plugin-pages/${page.plugin}/${page.slug}`,
-      requires: 'plugins.manage' as Action
+      requires: 'packages.manage' as Action
     })),
     ...input.moduleSidebar.filter(entry => entry.area === 'settings').map(moduleLink)
   ]

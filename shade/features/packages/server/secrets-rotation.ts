@@ -27,7 +27,7 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
  * Core's sealed values: modules' secret settings (`plugins.secrets`, untrusted modules' too), providers' secrets
  * (`provider_settings.secrets`, with the key of erased people's objections to list mail: email's `objections.ts`), webhook signing secrets (`webhook_endpoints.secret_sealed`), and the team's two-factor
  * secrets and backup codes (`team_two_factors`, Better Auth's encryption), and the tokens of trusted modules' connected
- * OAuth2 accounts (`plugin_oauth_grants`, decision 0002 point 9.9).
+ * OAuth2 accounts (`module_oauth_grants`, decision 0002 point 9.9).
  */
 
 /**

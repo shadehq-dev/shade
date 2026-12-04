@@ -45,7 +45,7 @@ export async function unmetContracts<P extends Pick<ShadeModule, 'name' | 'versi
   return unmet
 }
 
-/** A module the loader left out, as an error for the log (`plugin:<name>`). */
+/** A module the loader left out, as an error for the log (`package:<name>`). */
 function loadFailure(message: string): Error {
   return Object.assign(new Error(message), { name: 'ModuleLoadError' })
 }
@@ -63,7 +63,7 @@ export async function loadInstalledAndDevModules(
   /** A module or package left out: said in the log, and recorded in the error log. */
   const leaveOut = async (name: string, warning: string, message: string) => {
     log.warn(warning)
-    await reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(message) })
+    await reportError({ source: `package:${name}`, plugin: name, error: loadFailure(message) })
   }
   const { packages, skipped, trust } = await modulePackagesForStart({ db }, config.trustedModuleKeys, { approvalsOn: config.moduleApprovals })
   for (const { name, detail } of skipped) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)

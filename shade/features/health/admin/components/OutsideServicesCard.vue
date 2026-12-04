@@ -17,8 +17,8 @@ const toast = useToast()
 const busy = ref<string | null>(null)
 
 /** Core's callers by their admin name; a module by its name. */
-const ownerOf = (service: OutsideService) => service.owner.startsWith('plugin:')
-  ? t('health.outsideServices.plugin', { name: service.owner.slice('plugin:'.length) })
+const ownerOf = (service: OutsideService) => service.owner.startsWith('package:')
+  ? t('health.outsideServices.plugin', { name: service.owner.slice('package:'.length) })
   : te(`health.outsideServices.owners.${service.owner}`) ? t(`health.outsideServices.owners.${service.owner}`) : service.owner
 
 async function tryNow(service: OutsideService) {

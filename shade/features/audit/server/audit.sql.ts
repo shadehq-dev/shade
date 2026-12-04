@@ -7,7 +7,7 @@ export const auditLog = pgTable('audit_log', {
   actorId: uuid('actor_id').references(() => teamMembers.id, { onDelete: 'set null' }),
   actorName: text('actor_name'),
   /** The module that acted as itself (decision 0011), else null. Set only by `recordAudit`, never from a name. */
-  actorModule: text('actor_plugin'),
+  actorModule: text('actor_module'),
   action: text('action').notNull(),
   targetType: text('target_type').notNull(),
   targetId: text('target_id'),
