@@ -161,7 +161,7 @@ function routerChecks() {
     // Caddy runs as 1001 in its container: on Linux the folder and file must be readable by a host user of any uid.
     chmodSync(folder, 0o755)
     const file = join(folder, 'Caddyfile')
-    writeFileSync(file, config.configs['router-caddyfile'].content.replace('dynamic a public 4000', 'dynamic a echo 4000').replace('dynamic a admin 4000', 'dynamic a echo 4000'))
+    writeFileSync(file, router.environment.CADDYFILE.replace('dynamic a public 4000', 'dynamic a echo 4000').replace('dynamic a admin 4000', 'dynamic a echo 4000'))
     chmodSync(file, 0o644)
     const second = spawnSync('docker', ['run', '-d', '--name', names[1], '--network', network, '--network-alias', 'router2', '--user', router.user, '--read-only', '--cap-drop', 'ALL', '--tmpfs', '/data', '--tmpfs', '/config', '-v', `${folder}:/etc/caddy:ro`, router.image], { encoding: 'utf8' })
     if (second.status !== 0) throw new Error(`router2: ${second.stderr}`)

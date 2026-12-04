@@ -106,7 +106,7 @@ describe('the deployment template (decision 0018)', () => {
   it('has a router as the one address: the host\'s domain goes to it alone, and admin and public get none', () => {
     const router = services.router!
     // Coolify reads the domain from this variable's name: the service `router`, and the port Caddy listens on.
-    expect(Object.keys(router.environment ?? {})).toEqual(['SERVICE_URL_ROUTER_8080'])
+    expect(Object.keys(router.environment ?? {})).toEqual(['CADDYFILE', 'SERVICE_URL_ROUTER_8080'])
     for (const role of API) {
       expect(Object.keys(services[role]!.environment ?? {}).filter(name => name.startsWith('SERVICE_')), role).toEqual([])
       expect(services[role]!.ports ?? [], role).toEqual([])
@@ -122,11 +122,12 @@ describe('the deployment template (decision 0018)', () => {
   })
 
   it('holds the router\'s Caddyfile as the generator writes it, the routes shade install uses', () => {
-    const config = (JSON.parse(spawnSync('docker', ['compose', '-p', 'shade-template-test', '-f', `${root}deploy/compose.yml`, 'config', '--format', 'json'], { env: { ...process.env, SHADE_API_URL: 'https://admin.example.test' }, encoding: 'utf8' }).stdout) as { configs: Record<string, { content: string }> }).configs
     const written = behindProxyCaddyfile()
-    expect(config['router-caddyfile']!.content, `deploy/compose.yml's router-caddyfile differs from behindProxyCaddyfile(); it should read:
+    expect(services.router!.environment?.CADDYFILE, `deploy/compose.yml's router CADDYFILE differs from behindProxyCaddyfile(); it should read:
 ${written}`).toBe(written)
-    expect(services.router!.configs?.map(entry => `${entry.source}:${entry.target}`)).toEqual(['router-caddyfile:/etc/caddy/Caddyfile'])
+    // Read-only, so no `configs:` entry (Compose creates inline content by writing it into the container): the command writes the variable to /tmp (`$$` is Compose's escape for the shell's `$`).
+    expect(services.router!.configs ?? []).toEqual([])
+    expect(services.router!.command).toEqual(['sh', '-c', 'printf %s "$$CADDYFILE" > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile --adapter caddyfile'])
     expect(written).toContain('handle /api/v1/account/* {')
     expect(written).not.toContain('tls')
   })
