@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 
 /** The modules core must never name: the official ones, and those beside it in the SHADE workspace. */
 export function installedModuleNames() {
-  const names = new Set(['analytics', 'appointments', 'commerce', 'import', 'website'])
+  const names = new Set(['analytics', 'appointments', 'commerce', 'import', 'nl', 'website'])
   const workspace = join(root, '..', 'plugins')
   if (existsSync(workspace)) for (const entry of readdirSync(workspace, { withFileTypes: true })) if (entry.isDirectory()) names.add(entry.name)
   return [...names]
