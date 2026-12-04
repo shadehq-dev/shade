@@ -21,7 +21,7 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 
 /** Other modules a site's tests install first, each its folder (decision 0012: the module that keeps the website's pages). */
 export interface SiteE2eOptions {
-  plugins?: readonly (URL | string)[]
+  modules?: readonly (URL | string)[]
   /** `cloudflare`: the site built for Cloudflare and served by its Worker on workerd (`wrangler dev`, plan FK1). */
   host?: 'cloudflare'
   /**
@@ -38,7 +38,7 @@ const moduleList = (folders: readonly (URL | string)[]) => folders.map(folderOf)
 
 /**
  * The admin: SHADE's sign-in first, then the module's `e2e/*.spec.ts`. One worker and one server (servers.ts, server
- * 0): a module's specs import `@playwright/test` itself, so its address and session are set here. `plugins`: the
+ * 0): a module's specs import `@playwright/test` itself, so its address and session are set here. `modules`: the
  * modules it builds on, installed as packages first (switched off, like the module itself: a test switches them on).
  */
 export function moduleE2eConfig(moduleDir: URL | string, options: SiteE2eOptions = {}): PlaywrightTestConfig {
@@ -62,13 +62,13 @@ export function moduleE2eConfig(moduleDir: URL | string, options: SiteE2eOptions
         dependencies: ['setup']
       }
     ],
-    webServer: { ...server as object, command: `node "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, E2E_SERVER: '0', E2E_WORKERS: '1', SHADE_E2E_MODULES: moduleList([...(options.plugins ?? []), dir]) } }
+    webServer: { ...server as object, command: `node "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, E2E_SERVER: '0', E2E_WORKERS: '1', SHADE_E2E_MODULES: moduleList([...(options.modules ?? []), dir]) } }
   }
 }
 
 /**
  * SHADE's own site (`shade-site`, decision 0016): its browser tests in `e2e/`, against the test instance with the generic
- * content, the site built from that folder. Its pages are a module's (decision 0012): `plugins` names the folders to
+ * content, the site built from that folder. Its pages are a module's (decision 0012): `modules` names the folders to
  * install as packages, switched on, with their `e2e/site-seed.ts` content (the website module's, next to the site in
  * the SHADE workspace), as SHADE_E2E_MODULES does. The workspace's `pnpm test:site` runs them.
  */
@@ -80,13 +80,13 @@ export function siteE2eConfig(siteDir: URL | string, options: SiteE2eOptions = {
     outputDir: join(dir, 'e2e', 'test-results'),
     reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: join(dir, 'e2e', 'report') }]] : 'list',
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir, SHADE_E2E_MODULES: moduleList(options.plugins ?? []), ...(options.host ? { SITE_HOST: options.host } : {}) } }
+    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir, SHADE_E2E_MODULES: moduleList(options.modules ?? []), ...(options.host ? { SITE_HOST: options.host } : {}) } }
   }
 }
 
 /**
  * The built site: SHADE's site, with the module installed and its `e2e/site-seed.ts` content; tests in `e2e/site/`.
- * `plugins`: the modules it builds its pages on, installed and seeded first (the website module's folder).
+ * `modules`: the modules it builds its pages on, installed and seeded first (the website module's folder).
  */
 export function moduleSiteE2eConfig(moduleDir: URL | string, options: SiteE2eOptions = {}): PlaywrightTestConfig {
   const dir = folderOf(moduleDir)
@@ -95,6 +95,6 @@ export function moduleSiteE2eConfig(moduleDir: URL | string, options: SiteE2eOpt
     testDir: join(dir, 'e2e', 'site'),
     outputDir: join(dir, 'e2e', 'test-results'),
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_MODULES: moduleList([...(options.plugins ?? []), dir]), E2E_STAND_INS: JSON.stringify(options.standIns ?? {}) } }
+    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_MODULES: moduleList([...(options.modules ?? []), dir]), E2E_STAND_INS: JSON.stringify(options.standIns ?? {}) } }
   }
 }

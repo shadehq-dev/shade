@@ -58,7 +58,7 @@ describe('managing a plugin\'s team members', () => {
   beforeEach(async () => {
     sent = []
     for (const table of [tables.teamVerifications, tables.teamSessions, tables.teamCredentials, tables.providerSettings, tables.auditLog, tables.teamMembers]) await test.owner.delete(table)
-    await test.owner.delete(tables.teamRoles).where(isNull(tables.teamRoles.plugin))
+    await test.owner.delete(tables.teamRoles).where(isNull(tables.teamRoles.module))
     await loadCustomRoles(test)
   })
   afterEach(() => {

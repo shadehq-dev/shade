@@ -13,7 +13,7 @@ import { countOldWebhookSecrets, resealWebhookSecrets, sampleWebhookSecrets } fr
 import { countOldChannelSecrets, resealChannelSecrets } from '../../channels/server/index.ts'
 import type { SecretsRotationStatus } from '../shared/secrets-rotation.ts'
 import { countOldOAuthTokens, resealOAuthTokens } from './oauth.ts'
-import { plugins as modulesTable } from './modules.sql.ts'
+import { modules as modulesTable } from './modules.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 

@@ -103,7 +103,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/people-and-security/consent
   a receipt (204, only its id, the configuration and the choices) and the settings show its reference. "a module's head part waits inert …": the
   fixture's head part is a template until allowed, then its inline script runs under the page's policy.
   The category comes from `shade/test/testing/fixtures/modules/test-consent`, a fixture module the site tests install as
-  a package (see [Writing a module](https://docs.shadehq.dev/developers/plugins/background-and-services#consent)). The other site tests
+  a package (see [Writing a module](https://docs.shadehq.dev/developers/modules/background-and-services#consent)). The other site tests
   start with a choice already made, so the banner covers nothing they click.
 - `site/e2e/a11y.spec.ts`: every page is checked with axe while the banner is open.
 

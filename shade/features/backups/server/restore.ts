@@ -204,8 +204,8 @@ export async function verifyRestored(ctx: DataContext, manifest: BackupManifest,
   const problems: string[] = []
   const migrations = await checks.migrations(db(ctx))
   if (JSON.stringify(migrations.core) !== JSON.stringify(manifest.migrations.core)) problems.push(`The migrations differ: the backup held ${manifest.migrations.core.length} of core's, the restored database ${migrations.core.length}`)
-  for (const plugin of new Set([...Object.keys(manifest.migrations.plugins), ...Object.keys(migrations.plugins)])) {
-    if (JSON.stringify(manifest.migrations.plugins[plugin] ?? []) !== JSON.stringify(migrations.plugins[plugin] ?? [])) problems.push(`The migrations of ${plugin} differ`)
+  for (const plugin of new Set([...Object.keys(manifest.migrations.modules), ...Object.keys(migrations.modules)])) {
+    if (JSON.stringify(manifest.migrations.modules[plugin] ?? []) !== JSON.stringify(migrations.modules[plugin] ?? [])) problems.push(`The migrations of ${plugin} differ`)
   }
   const counted = await countTables(db(ctx))
   for (const table of new Set([...Object.keys(manifest.tables), ...Object.keys(counted)])) {

@@ -136,8 +136,8 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   if (message.attachments?.length) throw validation({ key: 'notify.errors.attachmentsAtOnce' }, 'Attachments go only with a notification sent at once', [{ path: 'attachments', message: 'Not with a later time', key: 'notify.errors.notLater' }])
   const key = parseInput(NotificationKey, options.key)
   const values = { recipient: message.to.email, subject: message.subject, body: message.text, replyTo: message.replyTo ?? null, sendAt: options.at, status: 'scheduled' as const, sentAt: null, methods: [], error: null }
-  const [row] = await db(ctx).insert(notifications).values({ plugin, key, ...values })
-    .onConflictDoUpdate({ target: [notifications.plugin, notifications.key], set: values })
+  const [row] = await db(ctx).insert(notifications).values({ module: plugin, key, ...values })
+    .onConflictDoUpdate({ target: [notifications.module, notifications.key], set: values })
     .returning({ id: notifications.id })
   // Its job waits for the time, under the same key: moving the notification moves the job (decision 0007 point 8).
   await enqueue(db(ctx), notifyQueue, { id: row!.id }, { runAt: options.at, key: jobKey(plugin, key) })
@@ -151,7 +151,7 @@ export async function cancelNotification(ctx: ServiceContext, key: string): Prom
   const plugin = await checked(ctx)
   const name = parseInput(NotificationKey, key)
   const cancelled = await db(ctx).update(notifications).set({ status: 'cancelled' })
-    .where(and(eq(notifications.plugin, plugin), eq(notifications.key, name), eq(notifications.status, 'scheduled'))).returning({ id: notifications.id })
+    .where(and(eq(notifications.module, plugin), eq(notifications.key, name), eq(notifications.status, 'scheduled'))).returning({ id: notifications.id })
   await cancelJob(db(ctx), notifyQueue, jobKey(plugin, name))
   return cancelled.length > 0
 }
@@ -164,7 +164,7 @@ export async function cancelNotificationsUnder(ctx: ServiceContext, key: string)
   const plugin = await checked(ctx)
   const name = parseInput(NotificationKey, key)
   const cancelled = await db(ctx).update(notifications).set({ status: 'cancelled' })
-    .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), or(eq(notifications.key, name), like(notifications.key, `${name.replace(/[\\%_]/g, '\\$&')}:%`))))
+    .where(and(eq(notifications.module, plugin), eq(notifications.status, 'scheduled'), or(eq(notifications.key, name), like(notifications.key, `${name.replace(/[\\%_]/g, '\\$&')}:%`))))
     .returning({ key: notifications.key })
   for (const row of cancelled) await cancelJob(db(ctx), notifyQueue, jobKey(plugin, row.key))
   return cancelled.length
@@ -199,14 +199,14 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
   const claimed = and(eq(notifications.id, id), eq(notifications.status, 'sending'), eq(notifications.sentAt, row.sentAt!))
   let went: { methods: string[], note: string | null }
   try {
-    if (!isInstalledModuleOn(row.plugin)) throw new Skipped('The plugin is off')
+    if (!isInstalledModuleOn(row.module)) throw new Skipped('The plugin is off')
     // Only the capability's own refusal skips it; a check that fails otherwise (the database) is tried again.
-    const params = await requireCapability(asModule(ctx, row.plugin), 'notify').catch((error: unknown) => {
+    const params = await requireCapability(asModule(ctx, row.module), 'notify').catch((error: unknown) => {
       throw refusedAction(error) === 'capability.notify' ? new Skipped('The plugin no longer has the notify capability') : error
     })
     // Routed when it goes, not when it was planned: the person's choice and the providers as they are now.
     const { legs, fellBack } = await routeFor(ctx, { email: row.recipient }, declaredMethods(params))
-    const result = await sendThrough(ctx, legs, { plugin: row.plugin, subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) })
+    const result = await sendThrough(ctx, legs, { plugin: row.module, subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) })
     // A blocked address (decision 0013 point 22), or over the emails-per-day limit (decision 0004 point 15): not sent, and said so.
     if (!result.methods.length) throw new Skipped(result.notSent ?? 'Not sent')
     went = { methods: result.methods, note: [fellBack ? 'Fell back to email: none of the person\'s chosen notification methods could take it' : null, result.refused].filter(Boolean).join('; ') || null }
@@ -259,7 +259,7 @@ class StillSending extends Error {}
  */
 export async function sendDueNotifications(ctx: ServiceContext, now = new Date()): Promise<{ sent: number, skipped: number, failed: number }> {
   assertCan(ctx.actor, 'settings.update')
-  const due = await db(ctx).select({ id: notifications.id, plugin: notifications.plugin, key: notifications.key }).from(notifications)
+  const due = await db(ctx).select({ id: notifications.id, plugin: notifications.module, key: notifications.key }).from(notifications)
     .where(and(eq(notifications.status, 'scheduled'), lte(notifications.sendAt, now))).orderBy(notifications.sendAt).limit(BATCH)
   const result = { sent: 0, skipped: 0, failed: 0 }
   for (const row of due) {
@@ -276,13 +276,13 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
 
 /** Deletes every notification of a module (uninstalling it); returns how many. */
 export async function forgetNotifications(ctx: DataContext, plugin: string): Promise<number> {
-  return (await db(ctx).delete(notifications).where(eq(notifications.plugin, plugin)).returning({ id: notifications.id })).length
+  return (await db(ctx).delete(notifications).where(eq(notifications.module, plugin)).returning({ id: notifications.id })).length
 }
 
 /** A module's planned notifications not sent yet, by send time (tests, and the module's own screens). */
 export async function scheduledNotifications(ctx: DataContext, plugin: string, before?: Date): Promise<(typeof notifications.$inferSelect)[]> {
   return db(ctx).select().from(notifications)
-    .where(and(eq(notifications.plugin, plugin), eq(notifications.status, 'scheduled'), before ? lte(notifications.sendAt, before) : undefined))
+    .where(and(eq(notifications.module, plugin), eq(notifications.status, 'scheduled'), before ? lte(notifications.sendAt, before) : undefined))
     .orderBy(notifications.sendAt)
 }
 
@@ -290,6 +290,6 @@ export async function scheduledNotifications(ctx: DataContext, plugin: string, b
 // for it (review foundation 1).
 registerModuleOwnedData({
   key: 'notifications',
-  backup: own(async (db, plugin) => ({ [getTableName(notifications)]: await db.select().from(notifications).where(eq(notifications.plugin, plugin)) })),
+  backup: own(async (db, plugin) => ({ [getTableName(notifications)]: await db.select().from(notifications).where(eq(notifications.module, plugin)) })),
   forget: own(async (tx, plugin) => ({ notifications: await forgetNotifications({ db: tx }, plugin) }))
 })

@@ -7,7 +7,7 @@ import { generateModuleKeys } from '@shadestack/core/services'
  * Writes the private key (keep it secret, never in the repository) and prints the line for an instance's
  * `SHADE_TRUSTED_MODULE_KEYS`.
  */
-const [name, file = `${process.argv[2] ?? 'plugins'}.private.pem`] = process.argv.slice(2)
+const [name, file = `${process.argv[2] ?? 'modules'}.private.pem`] = process.argv.slice(2)
 if (!name || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(name)) {
   console.error('Usage: module:keys <name> [private-key-file]   (name: lowercase letters, digits and dashes, e.g. rg-digital)')
   process.exit(1)

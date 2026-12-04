@@ -4,7 +4,7 @@
  * outside imports stays out; a new import from outside core adds its line here. Every table in one object is
  * `./tables-all.ts` (core's tests, the module SDK's testing helper); what only tests use is in `./testing.ts`.
  */
-export { plugins } from '../features/packages/server/modules.sql.ts'
+export { modules } from '../features/packages/server/modules.sql.ts'
 export { providerSettings } from '../kernel/providers/providers.sql.ts'
 export { teamMembers } from '../kernel/identity/identity.sql.ts'
 export { webhookEndpoints } from '../features/webhooks/server/webhooks.sql.ts'

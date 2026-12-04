@@ -25,7 +25,7 @@ registerPersonalData({
   keepReason: 'privacy.kinds.emailObjectionKept',
   find: async (ctx, email, _accountIds, contactIds) => {
     const rows = contactIds.length
-      ? (await db(ctx).select({ plugin: subs.plugin, list: subs.list, status: subs.status, consentText: subs.consentText, source: subs.source, requestedAt: subs.requestedAt, confirmedAt: subs.confirmedAt, unsubscribedAt: subs.unsubscribedAt })
+      ? (await db(ctx).select({ plugin: subs.module, list: subs.list, status: subs.status, consentText: subs.consentText, source: subs.source, requestedAt: subs.requestedAt, confirmedAt: subs.confirmedAt, unsubscribedAt: subs.unsubscribedAt })
           .from(subs).where(inArray(subs.contactId, [...contactIds])))
           .map(row => ({ ...row, requestedAt: toIso(row.requestedAt), confirmedAt: row.confirmedAt ? toIso(row.confirmedAt) : null, unsubscribedAt: row.unsubscribedAt ? toIso(row.unsubscribedAt) : null }))
       : []

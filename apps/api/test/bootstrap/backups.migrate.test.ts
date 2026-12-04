@@ -113,15 +113,15 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
   it('takes one before plugins\' migrations when core has none pending, named for them', async () => {
     await moduleRan('__drizzle_migrations_shop')
     const { bucket, options: engine } = options()
-    await backupBefore(loadConfig(ENV), { core: [], plugins: { shop: ['0001_x'] } }, engine)
+    await backupBefore(loadConfig(ENV), { core: [], modules: { shop: ['0001_x'] } }, engine)
     const folders = [...new Set([...bucket.objects.keys()].map(name => name.split('/')[0]))]
     expect(folders).toHaveLength(1)
-    expect(folders[0]).toMatch(/^backup-\d{8}T\d{6}Z-plugins$/)
+    expect(folders[0]).toMatch(/^backup-\d{8}T\d{6}Z-modules$/)
   })
 
   it('takes none for plugins none of whose migrations ran yet: new installs have nothing to keep', async () => {
     const { bucket, options: engine } = options()
-    await backupBefore(loadConfig(ENV), { core: [], plugins: { shop: ['0000_shop'] } }, engine)
+    await backupBefore(loadConfig(ENV), { core: [], modules: { shop: ['0000_shop'] } }, engine)
     expect(bucket.objects.size).toBe(0)
   })
 
@@ -132,7 +132,7 @@ describe('the backup before migrations, core\'s and the plugins\' (decisions 000
     const port = upgradeBackupFor(loadConfig(ENV), test.db, context(), engine)
     expect(port.taken()).toBeNull()
     await port.before(await corePending())
-    await port.before({ core: [], plugins: { shop: ['0001_x'] } })
+    await port.before({ core: [], modules: { shop: ['0001_x'] } })
     const folders = new Set([...bucket.objects.keys()].map(name => name.split('/')[0]))
     expect(folders.size).toBe(1)
     // The history row names it.

@@ -75,11 +75,11 @@ export async function requestBulkSubscription(ctx: ServiceContext, input: Reques
     const tx = db(inTx)
     const contactId = (await findOrAddContacts(withDb(ctx, tx), [address])).get(address)!
     const [row] = await tx.select().from(subs)
-      .where(and(eq(subs.plugin, plugin), eq(subs.list, list), eq(subs.contactId, contactId))).for('update')
+      .where(and(eq(subs.module, plugin), eq(subs.list, list), eq(subs.contactId, contactId))).for('update')
     if (row?.status === 'confirmed') return 'already' as const
     if (row?.confirmSentAt && now.getTime() - row.confirmSentAt.getTime() < CONFIRM_COOLDOWN_MS) return 'cooldown' as const
     const [counted] = await tx.select({ value: count() }).from(subs)
-      .where(and(eq(subs.plugin, plugin), gte(subs.confirmSentAt, new Date(now.getTime() - HOUR_MS))))
+      .where(and(eq(subs.module, plugin), gte(subs.confirmSentAt, new Date(now.getTime() - HOUR_MS))))
     if ((counted?.value ?? 0) >= CONFIRMS_PER_HOUR) return 'limited' as const
     const fresh = {
       status: 'pending', consentText, source: source ?? null, requestedAt: now, confirmedAt: null,
@@ -87,7 +87,7 @@ export async function requestBulkSubscription(ctx: ServiceContext, input: Reques
       unsubscribedAt: null, endedBy: null
     }
     if (row) await tx.update(subs).set(fresh).where(eq(subs.id, row.id))
-    else await tx.insert(subs).values({ ...fresh, plugin, list, contactId, unsubscribeToken: newToken() })
+    else await tx.insert(subs).values({ ...fresh, module: plugin, list, contactId, unsubscribeToken: newToken() })
     return 'write' as const
   })
   if (decided !== 'write') return { status: decided }
@@ -108,7 +108,7 @@ export async function confirmBulkSubscription(ctx: ServiceContext, input: { toke
   const plugin = await bulkModule(ctx)
   const { token } = parseInput(BulkTokenInput, input)
   const [row] = await db(ctx).select(refColumns).from(subs)
-    .where(and(eq(subs.plugin, plugin), eq(subs.confirmTokenHash, hashOf(token))))
+    .where(and(eq(subs.module, plugin), eq(subs.confirmTokenHash, hashOf(token))))
   if (!row || !row.confirmExpiresAt || row.confirmExpiresAt <= now || (row.status !== 'pending' && row.status !== 'confirmed')) {
     throw notFound({ key: 'mailingLists.errors.noSubscription' }, 'That link is not valid')
   }
@@ -131,7 +131,7 @@ export async function unsubscribeBulk(ctx: ServiceContext, input: { token: strin
   const plugin = await bulkModule(ctx)
   const { token, via } = parseInput(UnsubscribeBulkInput, input)
   const [row] = await db(ctx).select(refColumns).from(subs)
-    .where(and(eq(subs.plugin, plugin), eq(subs.unsubscribeToken, token)))
+    .where(and(eq(subs.module, plugin), eq(subs.unsubscribeToken, token)))
   if (!row) throw notFound({ key: 'mailingLists.errors.noSubscription' }, 'That link is not valid')
   if (row.status === 'pending' || row.status === 'confirmed') {
     await db(ctx).update(subs).set({ status: 'unsubscribed', unsubscribedAt: now, endedBy: via }).where(eq(subs.id, row.id))
@@ -154,7 +154,7 @@ export async function sendBulkEmail(ctx: ServiceContext, input: SendBulkEmailInp
   const contactId = await contactIdOf(ctx, to)
   const [row] = contactId
     ? await db(ctx).select().from(subs)
-        .where(and(eq(subs.plugin, plugin), eq(subs.list, list), eq(subs.contactId, contactId), eq(subs.status, 'confirmed')))
+        .where(and(eq(subs.module, plugin), eq(subs.list, list), eq(subs.contactId, contactId), eq(subs.status, 'confirmed')))
     : []
   if (!row) return { sent: false, reason: 'not-subscribed' }
   // An erased person's objection (email's objections) holds even if a row came back without their own confirmation.
@@ -202,7 +202,7 @@ export async function importBulkSubscribers(ctx: ServiceContext, input: ImportBu
     const tx = db(inTx)
     const contactIds = await findOrAddContacts(withDb(ctx, tx), allowed)
     const existing = new Map((await tx.select({ contactId: subs.contactId, status: subs.status }).from(subs)
-      .where(and(eq(subs.plugin, plugin), eq(subs.list, list), inArray(subs.contactId, [...contactIds.values()]))))
+      .where(and(eq(subs.module, plugin), eq(subs.list, list), inArray(subs.contactId, [...contactIds.values()]))))
       .map(row => [row.contactId, row.status]))
     const fresh: (typeof subs.$inferInsert)[] = []
     const pending: string[] = []
@@ -211,13 +211,13 @@ export async function importBulkSubscribers(ctx: ServiceContext, input: ImportBu
       if (status === 'confirmed') result.already++
       else if (status && status !== 'pending') result.left++
       else if (status === 'pending') pending.push(contactId)
-      else fresh.push({ plugin, list, contactId, status: 'confirmed', consentText, source, requestedAt: when, confirmedAt: when, unsubscribeToken: newToken() })
+      else fresh.push({ module: plugin, list, contactId, status: 'confirmed', consentText, source, requestedAt: when, confirmedAt: when, unsubscribeToken: newToken() })
     }
     if (fresh.length) result.imported += (await tx.insert(subs).values(fresh).onConflictDoNothing().returning({ id: subs.id })).length
     // A sign-up waiting for its confirmation is confirmed by the proof the import brings.
     if (pending.length) {
       result.imported += (await tx.update(subs).set({ status: 'confirmed', consentText, source, confirmedAt: when, confirmTokenHash: null, confirmExpiresAt: null })
-        .where(and(eq(subs.plugin, plugin), eq(subs.list, list), eq(subs.status, 'pending'), inArray(subs.contactId, pending)))
+        .where(and(eq(subs.module, plugin), eq(subs.list, list), eq(subs.status, 'pending'), inArray(subs.contactId, pending)))
         .returning({ id: subs.id })).length
     }
   })

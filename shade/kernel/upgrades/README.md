@@ -10,9 +10,9 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
 
 ## Code
 
-- **Pending migrations** (`migrations.ts`): `pendingMigrations(db, { core, plugins })` reads each folder's drizzle
+- **Pending migrations** (`migrations.ts`): `pendingMigrations(db, { core, modules })` reads each folder's drizzle
   journal (`readJournal`) and the stamps in its history table (`appliedStamps`): core's `drizzle.__drizzle_migrations`,
-  a module's `drizzle.__drizzle_migrations_<snake_name>` (`moduleMigrationsTable`). It answers `{ core, plugins }`, the
+  a module's `drizzle.__drizzle_migrations_<snake_name>` (`moduleMigrationsTable`). It answers `{ core, modules }`, the
   tags not yet applied (a module only when it lacks any); `countPending` and `firstPending` (`shop: 0003_x`) are for
   messages. A database holding more than a folder carries lacks nothing: releases only add. Exported as
   `@shadestack/core/upgrades`.
@@ -21,12 +21,12 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   every check passed; when it throws nothing is migrated). The API's implementation is `upgradeBackupFor`
   (`apps/api/src/bootstrap/backups.ts`, on `features/backups`' `runBackup`): one backup per start at most, none for a
   new database or for modules none of whose migrations ran yet.
-- **Modules' folders** (`kernel/modules/loader.ts`): `moduleMigrationSources(plugins, { moduleDirs })`, each module's
+- **Modules' folders** (`kernel/modules/loader.ts`): `moduleMigrationSources(modules, { moduleDirs })`, each module's
   `db.migrationsFolder` in its own folder. A container that does not migrate waits for them before loading its modules
   (`waitForMigrations`, `apps/api/src/bootstrap/migrations.ts`), not ready meanwhile; `loadModules` with `migrate`
   answers what it applied (`LoadedModules.migrated`).
 - **History** (`history.sql.ts`, `history.ts`): the table `upgrade_history`: SHADE's version before
-  and after, every loaded module's version before and after, the migrations applied (`{ core, plugins }`), who ran it
+  and after, every loaded module's version before and after, the migrations applied (`{ core, modules }`), who ran it
   (`<container role>@<host>`), the backup taken before its migrations (`backup_id`, from the port's `taken()`; batch
   UP1) and when. `recordUpgrade` writes a row when a migration ran or a version changed since the
   last row, under an advisory lock, so two containers write one; `listUpgrades` reads them, newest first. The migrating

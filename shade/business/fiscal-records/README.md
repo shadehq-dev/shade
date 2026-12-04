@@ -5,7 +5,7 @@ code it describes.
 
 Documents the law keeps (decision 0002 point 21.9, batch EB5; decision 0017 point 3): an invoice, a credit invoice, a
 receipt. What the module SDK's `issueFiscalRecord` in the docs'
-[background and services](https://docs.shadehq.dev/developers/plugins/background-and-services) page is made of.
+[background and services](https://docs.shadehq.dev/developers/modules/background-and-services) page is made of.
 No screen of its own.
 
 ## Code

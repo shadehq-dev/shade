@@ -21,7 +21,7 @@ import { db, own } from './data.ts'
  */
 async function purgeKv(db: DbOrTx, plugin: string, before: Date): Promise<number> {
   return (await db.delete(moduleKvData).where(and(
-    eq(moduleKvData.plugin, plugin),
+    eq(moduleKvData.module, plugin),
     lt(moduleKvData.updatedAt, before),
     not(like(moduleKvData.key, `${ADMIN_KV_PREFIX}%`))
   )).returning({ key: moduleKvData.key })).length

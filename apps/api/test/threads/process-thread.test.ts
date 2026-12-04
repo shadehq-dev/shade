@@ -28,8 +28,8 @@ describe('runProcessThread', () => {
   })
   beforeEach(async () => {
     await test.owner.delete(tables.moduleKvData)
-    await test.owner.delete(tables.plugins)
-    await test.owner.insert(tables.plugins).values({ name: 'process-probe', enabled: true, settings: {} })
+    await test.owner.delete(tables.modules)
+    await test.owner.insert(tables.modules).values({ name: 'process-probe', enabled: true, settings: {} })
   })
 
   const data = (process: string): ProcessThreadData => ({
@@ -61,11 +61,11 @@ describe('runProcessThread', () => {
   it('runs a trusted plugin\'s process as the plugin\'s own actor until it is stopped, then ends with code 0', async () => {
     const counter = run('counter')
     // Its kv is the module's own: written through the context the thread made for it (moduleOfContext).
-    await until(async () => (await test.owner.select().from(tables.moduleKvData).where(and(eq(tables.moduleKvData.plugin, 'process-probe'), eq(tables.moduleKvData.key, 'starts')))).length === 1)
+    await until(async () => (await test.owner.select().from(tables.moduleKvData).where(and(eq(tables.moduleKvData.module, 'process-probe'), eq(tables.moduleKvData.key, 'starts')))).length === 1)
     expect(counter.posted).toEqual([{ type: 'ready' }])
     counter.stop()
     expect(await counter.exited).toBe(0)
-    const rows = await test.owner.select().from(tables.moduleKvData).where(eq(tables.moduleKvData.plugin, 'process-probe')).orderBy(tables.moduleKvData.key)
+    const rows = await test.owner.select().from(tables.moduleKvData).where(eq(tables.moduleKvData.module, 'process-probe')).orderBy(tables.moduleKvData.key)
     expect(rows.map(({ key, value, counter }) => ({ key, value, counter }))).toEqual([
       // The module's own actor (what its `uses` lists, nothing more), with its singleton lease's token, and the connections only a process's context has (decision 0014 point 13).
       { key: 'started-as', value: { role: 'package', plugin: 'process-probe', leaseToken: 7, hasConnections: true }, counter: null },
@@ -89,7 +89,7 @@ describe('runProcessThread', () => {
       await until(() => counter.posted.length > 0)
       expect(isInstalledModuleOn('process-probe')).toBe(true)
       // Switched off in another container: the row changes and the message comes.
-      await test.owner.update(tables.plugins).set({ enabled: false })
+      await test.owner.update(tables.modules).set({ enabled: false })
       await messages.publish('packages', { kind: 'switched' })
       await until(() => !isInstalledModuleOn('process-probe'))
     } finally {

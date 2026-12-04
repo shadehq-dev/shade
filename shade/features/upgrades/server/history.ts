@@ -11,7 +11,7 @@ import { db } from './data.ts'
  */
 
 /** The modules whose version differs between two rows' maps, by name. */
-export function changedModules(from: Readonly<Record<string, string>>, to: Readonly<Record<string, string>>): UpgradeView['plugins'] {
+export function changedModules(from: Readonly<Record<string, string>>, to: Readonly<Record<string, string>>): UpgradeView['modules'] {
   const names = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort()
   return names.filter(name => from[name] !== to[name]).map(name => ({ name, from: from[name] ?? null, to: to[name] ?? null }))
 }
@@ -20,7 +20,7 @@ const viewOf = (row: UpgradeRecord): UpgradeView => ({
   id: row.id,
   shadeFrom: row.shadeFrom,
   shadeTo: row.shadeTo,
-  plugins: changedModules(row.modulesFrom, row.modulesTo),
+  modules: changedModules(row.modulesFrom, row.modulesTo),
   migrations: row.migrations,
   backupId: row.backupId,
   ranBy: row.ranBy,

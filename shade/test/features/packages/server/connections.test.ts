@@ -92,7 +92,7 @@ describe('ctx.connections (decision 0014 point 13)', () => {
   const as = (): ServiceContext => testContext(test.db)
   const own = (plugin = 'feeds') => asModule(as(), plugin)
   const refusals = async (plugin = 'feeds') =>
-    (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, plugin)))[0]?.count ?? 0
+    (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, plugin)))[0]?.count ?? 0
   const handlers = { message: () => {} }
 
   it('opens a stream to a declared host, as the plugin, and closes it with the process', async () => {

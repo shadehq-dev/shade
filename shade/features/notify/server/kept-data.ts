@@ -16,7 +16,7 @@ const to = (email: string) => sql`lower(${notifications.recipient}) = ${email.to
 registerPersonalData({
   key: 'notifications',
   label: 'privacy.kinds.notifications',
-  find: async (ctx, email) => (await db(ctx).select({ plugin: notifications.plugin, subject: notifications.subject, text: notifications.body, status: notifications.status, sendAt: notifications.sendAt })
+  find: async (ctx, email) => (await db(ctx).select({ plugin: notifications.module, subject: notifications.subject, text: notifications.body, status: notifications.status, sendAt: notifications.sendAt })
     .from(notifications).where(to(email)))
     .map(row => ({ ...row, sendAt: toIso(row.sendAt) })),
   erase: async (ctx, email) => (await db(ctx).delete(notifications).where(to(email)).returning({ id: notifications.id })).length

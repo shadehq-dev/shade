@@ -4,7 +4,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { installedModules } from '../../../kernel/modules/loader.ts'
 import { moduleOwnedData } from '../../../kernel/modules/owned-data.ts'
 import type { ShadeModule } from '../../../kernel/modules/define.ts'
-import { plugins as modulesTable } from './modules.sql.ts'
+import { modules as modulesTable } from './modules.sql.ts'
 import { db, own } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
 

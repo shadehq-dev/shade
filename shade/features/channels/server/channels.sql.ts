@@ -33,7 +33,7 @@ export const channelDeliveries = pgTable('channel_deliveries', {
   id: uuid('id').primaryKey().defaultRandom(),
   channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
   /** The module that sent it, or `core` for a test message. */
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   /** Its full kind (`forms.submission`), or `test`. */
   kind: text('kind').notNull(),
   /** The message as the module sent it (`ChannelMessage`). */
@@ -47,5 +47,5 @@ export const channelDeliveries = pgTable('channel_deliveries', {
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
   index('channel_deliveries_channel_idx').on(t.channelId, t.createdAt),
-  index('channel_deliveries_module_status_idx').on(t.plugin, t.status)
+  index('channel_deliveries_module_status_idx').on(t.module, t.status)
 ])

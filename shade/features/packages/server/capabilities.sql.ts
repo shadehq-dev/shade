@@ -7,7 +7,7 @@ import { teamMembers } from '../../team/server/index.ts'
  * to. Scaffold (module platform, Phase 3): nothing reads or writes it yet.
  */
 export const moduleCapabilities = pgTable('module_capabilities', {
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   /** A capability's name (`CAPABILITY_NAMES`). */
   capability: text('capability').notNull(),
   /** `active` or `skipped`. */
@@ -19,7 +19,7 @@ export const moduleCapabilities = pgTable('module_capabilities', {
   agreedBy: uuid('agreed_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   agreedAt: timestamp('agreed_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
-  primaryKey({ columns: [t.plugin, t.capability] }),
+  primaryKey({ columns: [t.module, t.capability] }),
   check('module_capabilities_state_check', sql`${t.state} in ('active', 'skipped')`),
   check('module_capabilities_reason_check', sql`${t.reason} is null or ${t.reason} in ('admin', 'trust', 'unavailable', 'invalid')`)
 ])

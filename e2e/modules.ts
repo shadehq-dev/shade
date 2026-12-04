@@ -68,14 +68,14 @@ export async function installE2eModules(db: Database, plugins: readonly E2eModul
   for (const { pkg } of plugins) {
     await db.insert(tables.modulePackages).values({ name: pkg.name, version: pkg.version, package: pkg as unknown as Record<string, unknown>, signedBy: 'shade-e2e-plugins' })
     const enabled = typeof options.enabled === 'function' ? options.enabled(pkg.name) : options.enabled
-    if (enabled) await db.insert(tables.plugins).values({ name: pkg.name, enabled: true, settings: {} })
+    if (enabled) await db.insert(tables.modules).values({ name: pkg.name, enabled: true, settings: {} })
   }
 }
 
 /**
  * The site tests' content of each module: `e2e/site-seed.ts` in its folder, `export async function seedSite(ctx)`.
  * It runs once the API has loaded the modules, so their tables exist; the module is on (its settings may be updated
- * in `tables.plugins`). Everything is seeded before the site is built. Then each one's optional
+ * in `tables.modules`). Everything is seeded before the site is built. Then each one's optional
  * `seedSiteLast(ctx)`, once every module's `seedSite` ran: for what is built from the others' content (the pages of
  * starters with a pick, which need their items published first, decision 0012 point 26).
  */

@@ -132,18 +132,18 @@ export function agreedOptional(consent: CapabilityConsent, accepted: AcceptedCap
  */
 export async function recordCapabilityStates(tx: DbOrTx, agreedBy: string | null, plugin: string, consent: CapabilityConsent, resolved: ResolvedCapabilities, on: ReadonlySet<CapabilityName>): Promise<void> {
   const names = consent.capabilities.map(item => item.name)
-  await tx.delete(moduleCapabilities).where(names.length ? and(eq(moduleCapabilities.plugin, plugin), notInArray(moduleCapabilities.capability, names)) : eq(moduleCapabilities.plugin, plugin))
+  await tx.delete(moduleCapabilities).where(names.length ? and(eq(moduleCapabilities.module, plugin), notInArray(moduleCapabilities.capability, names)) : eq(moduleCapabilities.module, plugin))
   for (const item of consent.capabilities) {
     const skipped: CapabilitySkipReason | null = item.skipped ?? (item.need === 'optional' && !on.has(item.name) ? 'admin' : null)
     const values = { state: skipped ? 'skipped' : 'active', reason: skipped, params: resolved[item.name]?.params ?? {}, agreedBy, agreedAt: new Date() }
-    await tx.insert(moduleCapabilities).values({ plugin, capability: item.name, ...values })
-      .onConflictDoUpdate({ target: [moduleCapabilities.plugin, moduleCapabilities.capability], set: values })
+    await tx.insert(moduleCapabilities).values({ module: plugin, capability: item.name, ...values })
+      .onConflictDoUpdate({ target: [moduleCapabilities.module, moduleCapabilities.capability], set: values })
   }
 }
 
 /** The optional capabilities an admin switched on for a module, from its recorded states. */
 export async function optionalOn(db: DbOrTx, plugin: string): Promise<Set<CapabilityName>> {
-  const rows = await db.select().from(moduleCapabilities).where(and(eq(moduleCapabilities.plugin, plugin), eq(moduleCapabilities.state, 'active')))
+  const rows = await db.select().from(moduleCapabilities).where(and(eq(moduleCapabilities.module, plugin), eq(moduleCapabilities.state, 'active')))
   return new Set(rows.map(row => row.capability as CapabilityName))
 }
 
@@ -221,7 +221,7 @@ export async function capabilityStates(ctx: ServiceContext, plugin: string, give
   const declared = await declaredOf(db(ctx), plugin)
   if (!declared) throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
   const env = given ?? await instanceCapabilityEnvironment(db(ctx))
-  const rows = new Map((await db(ctx).select().from(moduleCapabilities).where(eq(moduleCapabilities.plugin, plugin))).map(row => [row.capability, row]))
+  const rows = new Map((await db(ctx).select().from(moduleCapabilities).where(eq(moduleCapabilities.module, plugin))).map(row => [row.capability, row]))
   const capabilities: ModuleCapabilityView[] = []
   for (const name of capabilityNames()) {
     const entry = declared.resolved[name]
@@ -256,8 +256,8 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     const verdict = judgeCapability(name.data, entry, declared.trust, env, plugin)
     if (on && verdict.state !== 'active') throw validation(verdict.sentences.join('; '))
     const values = { state: on ? 'active' : 'skipped', reason: on ? null : 'admin', params: entry.params, agreedBy: teamMemberIdOf(ctx), agreedAt: new Date() }
-    await tx.insert(moduleCapabilities).values({ plugin, capability: name.data, ...values })
-      .onConflictDoUpdate({ target: [moduleCapabilities.plugin, moduleCapabilities.capability], set: values })
+    await tx.insert(moduleCapabilities).values({ module: plugin, capability: name.data, ...values })
+      .onConflictDoUpdate({ target: [moduleCapabilities.module, moduleCapabilities.capability], set: values })
     await recordAudit(withDb(ctx, tx), ctx, {
       action: 'packages.capability',
       targetType: 'package',
@@ -301,8 +301,8 @@ async function readRunState(db: DbOrTx, plugin: string): Promise<RunState> {
   const [row] = await db.execute<{ untrusted: UntrustedManifest | null, stored: { capabilities: unknown } | null, states: Record<string, string> | null, calls: number | null }>(sql`select
     (select ${untrustedModules.manifest} from ${untrustedModules} where ${untrustedModules.name} = ${plugin}) as untrusted,
     ${loaded ? sql`null` : sql`(select jsonb_build_object('capabilities', ${modulePackages.package} -> 'capabilities') from ${modulePackages} where ${modulePackages.name} = ${plugin})`} as stored,
-    (select json_object_agg(${moduleCapabilities.capability}, ${moduleCapabilities.state}) from ${moduleCapabilities} where ${moduleCapabilities.plugin} = ${plugin}) as states,
-    (select ${moduleOutboundLimits.callsPerMinute} from ${moduleOutboundLimits} where ${moduleOutboundLimits.plugin} = ${plugin}) as calls`)
+    (select json_object_agg(${moduleCapabilities.capability}, ${moduleCapabilities.state}) from ${moduleCapabilities} where ${moduleCapabilities.module} = ${plugin}) as states,
+    (select ${moduleOutboundLimits.callsPerMinute} from ${moduleOutboundLimits} where ${moduleOutboundLimits.module} = ${plugin}) as calls`)
   return { declared: runningDeclaration(row?.untrusted ?? null, row?.stored ?? null, loaded), states: row?.states ?? {}, adminCallsPerMinute: row?.calls ?? null }
 }
 

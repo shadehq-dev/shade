@@ -160,7 +160,7 @@ describe('uploaded plugins', () => {
     await test.owner.delete(tables.untrustedModules)
     // kv is every module's table, kept apart from the untrusted modules' rows (decision 0013 point 14).
     await test.owner.delete(tables.moduleKvData)
-    await test.owner.delete(tables.plugins)
+    await test.owner.delete(tables.modules)
     await test.owner.delete(tables.untrustedModuleSettings)
   })
 
@@ -178,7 +178,7 @@ describe('uploaded plugins', () => {
 
   /** Switched on, settings or not: the bridge answers only a module that is on (decision 0011). */
   async function switchOn(name = 'weather') {
-    await test.owner.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
+    await test.owner.insert(tables.modules).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.modules.name, set: { enabled: true } })
     await refreshInstalledModuleSwitch(test)
   }
 
@@ -436,7 +436,7 @@ describe('uploaded plugins', () => {
     const at = new Date(Date.now() + 3600_000).toISOString()
     await sandboxCall(bridge, 'weather', 'notify.admins', { subject: 'Storm', text: 'A storm tomorrow', at, key: 'storm' })
     const planned = await test.owner.select().from(tables.notifications)
-    expect(planned.map(row => [row.plugin, row.key, row.recipient, row.subject]).sort((a, b) => a[2]!.localeCompare(b[2]!))).toEqual([
+    expect(planned.map(row => [row.module, row.key, row.recipient, row.subject]).sort((a, b) => a[2]!.localeCompare(b[2]!))).toEqual([
       ['weather', `storm:${ann!.id}`, 'ann@example.org', '[weather] Storm'],
       ['weather', `storm:${bob!.id}`, 'bob@example.org', '[weather] Storm']
     ])
@@ -461,7 +461,7 @@ describe('uploaded plugins', () => {
   it('reads a plugin\'s read models by their path under that plugin\'s prefix, with content:read, JSON only', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file({ capabilities: declared({ content: {} }) }), confirm: 'weather' })
-    await test.owner.insert(tables.plugins).values({ name: 'billing', enabled: true })
+    await test.owner.insert(tables.modules).values({ name: 'billing', enabled: true })
     await reload()
     await switchOn()
     const bridge = { db: test.db, vault } as never
@@ -485,7 +485,7 @@ describe('uploaded plugins', () => {
     await expect(removeUntrustedModule(as(), 'weather', { confirm: 'nope' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await removeUntrustedModule(as(), 'weather', { confirm: 'weather' })
     expect(await test.owner.select().from(tables.moduleKvData)).toEqual([])
-    expect(await test.owner.select().from(tables.plugins)).toEqual([])
+    expect(await test.owner.select().from(tables.modules)).toEqual([])
     await reload()
     expect(installedModules().map(plugin => plugin.name)).toEqual(['billing'])
   })
@@ -498,7 +498,7 @@ describe('uploaded plugins', () => {
     await expect(sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The weather plugin is switched off' })
     await expect(sandboxCall(bridge, 'weather', 'settings.get')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await allowedHostsOf({ db: test.db }, 'weather')).toEqual([])
-    const [refused] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, 'weather'))
+    const [refused] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'weather'))
     expect(refused).toMatchObject({ lastAction: 'package.off' })
     await switchOn()
     expect(await sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).toBeNull()
@@ -507,7 +507,7 @@ describe('uploaded plugins', () => {
 
   it('refuses the name of a server package installed or waiting for approval, though it runs only after a restart', async () => {
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
-    await test.owner.delete(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.plugin, 'weather'))
+    await test.owner.delete(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.module, 'weather'))
     try {
       await test.owner.insert(tables.modulePackages).values({ name: 'weather', version: '2.0.0', package: {}, signedBy: 'rg-digital' })
       await expect(checkSandboxPackage(as(), file())).rejects.toMatchObject({ code: 'VALIDATION', message: '"weather" is the name of a trusted plugin' })
@@ -516,7 +516,7 @@ describe('uploaded plugins', () => {
       await test.owner.insert(tables.modulePackagePending).values({ name: 'weather', version: '2.0.0', package: {}, hash: 'h' })
       await expect(installSandboxPackage(as(), { file: file(), confirm: 'weather' })).rejects.toMatchObject({ code: 'VALIDATION' })
       expect(await test.owner.select().from(tables.untrustedModules)).toEqual([])
-      expect(await test.owner.select().from(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.plugin, 'weather'))).toEqual([])
+      expect(await test.owner.select().from(tables.moduleCapabilities).where(eq(tables.moduleCapabilities.module, 'weather'))).toEqual([])
     } finally {
       await test.owner.delete(tables.modulePackages)
       await test.owner.delete(tables.modulePackagePending)

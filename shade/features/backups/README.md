@@ -17,7 +17,7 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   reader, and reads no environment. One snapshot (`pg_export_snapshot` in a read-only `repeatable read` transaction) serves the dump (`pg_dump --snapshot`),
   the row counts and the migrations. Parts and manifest go to `backup-<UTC time>/` in the target, the manifest last.
 - What one backup holds: a folder `backup-<UTC time>/` under the prefix (with `-from-<migration>` for a backup before
-  core's migrations, `-plugins` before only modules' ones, `-manual` for Back up now) holding `database.dump.enc` (a
+  core's migrations, `-modules` before only modules' ones, `-manual` for Back up now) holding `database.dump.enc` (a
   `pg_dump --format=custom`, so private files, kv and modules' tables come with it), `media.tar.enc` (the local volume's
   uploads, when the driver is local) or, with `STORAGE_DRIVER=s3`, `media-keys.txt.enc` (the keys the `media` table
   points at, every original and each variant, one a line), and `manifest.json.enc`, last, so a folder without one is

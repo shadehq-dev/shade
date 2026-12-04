@@ -6,7 +6,7 @@ code it describes.
 The business layer's holds (decision 0002 point 21.5, batch E1b): N of a module's resource until an expiry, or a time
 range of it, so the last place is never held twice. What the module SDK's `hold`, `confirmHold`, `releaseHold`,
 `releaseGroup`, `groupHolds`, `heldCount` and `holdsTopic` in the docs' [background and
-services](https://docs.shadehq.dev/developers/plugins/background-and-services) page are made of. No screen.
+services](https://docs.shadehq.dev/developers/modules/background-and-services) page are made of. No screen.
 
 ## Code
 

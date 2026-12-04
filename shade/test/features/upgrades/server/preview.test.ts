@@ -28,7 +28,7 @@ describe('the operator steps between two versions', () => {
     steps: [
       { version: '0.4.0', steps: [{ text: 'Set SHADE_NEW.' }] },
       { version: '0.1.0', steps: [{ text: 'Already done.' }] },
-      { version: '0.3.0', steps: [{ text: 'For shops.', plugins: ['shop'] }, { text: 'For bookings.', plugins: ['bookings'] }] },
+      { version: '0.3.0', steps: [{ text: 'For shops.', modules: ['shop'] }, { text: 'For bookings.', modules: ['bookings'] }] },
       { version: '0.2.0', steps: [{ text: 'Redeploy the site.' }] },
       { version: '0.5.0', steps: [{ text: 'Not yet.' }] }
     ]
@@ -36,9 +36,9 @@ describe('the operator steps between two versions', () => {
 
   it('keeps the releases after the running version, up to the target, oldest first, and the steps for plugins installed here', () => {
     expect(stepsBetween(file, '0.1.0', '0.4.0', new Set(['shop']))).toEqual([
-      { version: '0.2.0', text: 'Redeploy the site.', plugins: [] },
-      { version: '0.3.0', text: 'For shops.', plugins: ['shop'] },
-      { version: '0.4.0', text: 'Set SHADE_NEW.', plugins: [] }
+      { version: '0.2.0', text: 'Redeploy the site.', modules: [] },
+      { version: '0.3.0', text: 'For shops.', modules: ['shop'] },
+      { version: '0.4.0', text: 'Set SHADE_NEW.', modules: [] }
     ])
     expect(stepsBetween(file, '0.4.0', '0.4.0', new Set())).toEqual([])
   })
@@ -78,12 +78,12 @@ describe('the update preview and history (decision 0004 point 6)', () => {
     await test.owner.insert(tables.dataMigrationsTable).values({ id: 'core:fill', version: 1, state: 'running' })
     const preview = await planUpdate(test, await nextRelease(), '0.1.0')
     expect(preview).toMatchObject({ from: '0.1.0', to: '0.2.0', direction: 'newer', ready: false })
-    expect(preview.steps).toEqual([{ version: '0.2.0', text: 'Set SHADE_NEXT.', plugins: [] }])
+    expect(preview.steps).toEqual([{ version: '0.2.0', text: 'Set SHADE_NEXT.', modules: [] }])
     expect(preview.migrations).toEqual([{ tag: '0099_next', note: 'A column `next`' }])
     // shop's range ends before 0.2.0; ledger builds on it, so it is left out too.
-    expect(preview.plugins.map(plugin => plugin.name)).toEqual(['shop', 'ledger'])
-    expect(preview.plugins[1]!.problem).toContain('left out')
-    expect(preview.plugins[0]!.problem).toContain('^0.1.0')
+    expect(preview.modules.map(plugin => plugin.name)).toEqual(['shop', 'ledger'])
+    expect(preview.modules[1]!.problem).toContain('left out')
+    expect(preview.modules[0]!.problem).toContain('^0.1.0')
     expect(preview.openDataMigrations).toEqual([{ id: 'core:fill', version: 1, state: 'running' }])
   })
 
@@ -91,11 +91,11 @@ describe('the update preview and history (decision 0004 point 6)', () => {
     await install('shop', '^0.1.0')
     await test.owner.insert(tables.moduleStagedPackages).values({ name: 'shop', version: '2.0.0', package: { name: 'shop', version: '2.0.0', shade: '^0.2.0' }, signedBy: 'rg-digital', accepted: {} })
     const preview = await planUpdate(test, await nextRelease(), '0.1.0')
-    expect(preview.plugins).toEqual([])
+    expect(preview.modules).toEqual([])
     expect(preview.ready).toBe(true)
     // A package staged for another SHADE than the target's does not count.
     await test.owner.update(tables.moduleStagedPackages).set({ package: { name: 'shop', version: '2.0.0', shade: '^0.3.0' } })
-    expect((await planUpdate(test, await nextRelease(), '0.1.0')).plugins.map(plugin => plugin.name)).toEqual(['shop'])
+    expect((await planUpdate(test, await nextRelease(), '0.1.0')).modules.map(plugin => plugin.name)).toEqual(['shop'])
   })
 
   it('is ready when every plugin fits, and says when the file is this version or an older one', async () => {
@@ -117,14 +117,14 @@ describe('the update preview and history (decision 0004 point 6)', () => {
   })
 
   it('shows the history newest first, with the plugins that changed and the backup before each', async () => {
-    await recordUpgrade(test.db, { shadeVersion: '0.1.0', plugins: { shop: '1.0.0', forms: '1.0.0' }, migrations: { core: ['0000_baseline'], modules: {} }, ranBy: 'admin@a' })
-    await recordUpgrade(test.db, { shadeVersion: '0.2.0', plugins: { shop: '1.1.0', ledger: '1.0.0' }, migrations: { core: ['0099_next'], modules: { shop: ['0002_x'] } }, ranBy: 'admin@b', backupId: 'backup-20261124T030000Z-from-0034' })
+    await recordUpgrade(test.db, { shadeVersion: '0.1.0', modules: { shop: '1.0.0', forms: '1.0.0' }, migrations: { core: ['0000_baseline'], modules: {} }, ranBy: 'admin@a' })
+    await recordUpgrade(test.db, { shadeVersion: '0.2.0', modules: { shop: '1.1.0', ledger: '1.0.0' }, migrations: { core: ['0099_next'], modules: { shop: ['0002_x'] } }, ranBy: 'admin@b', backupId: 'backup-20261124T030000Z-from-0034' })
     await expect(listUpgradeHistory(context(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const [newest, first] = await listUpgradeHistory(context(admin))
     expect(newest).toMatchObject({
       shadeFrom: '0.1.0',
       shadeTo: '0.2.0',
-      plugins: [{ name: 'forms', from: '1.0.0', to: null }, { name: 'ledger', from: null, to: '1.0.0' }, { name: 'shop', from: '1.0.0', to: '1.1.0' }],
+      modules: [{ name: 'forms', from: '1.0.0', to: null }, { name: 'ledger', from: null, to: '1.0.0' }, { name: 'shop', from: '1.0.0', to: '1.1.0' }],
       migrations: { core: ['0099_next'], modules: { shop: ['0002_x'] } },
       backupId: 'backup-20261124T030000Z-from-0034',
       ranBy: 'admin@b'

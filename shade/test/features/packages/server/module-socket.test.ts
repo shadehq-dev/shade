@@ -78,7 +78,7 @@ describe('moduleSocket (decision 0014 point 13.6)', () => {
 
   const own = (plugin = 'gateway-bot'): ServiceContext => asModule(testContext(test.db), plugin)
   const refusals = async (plugin = 'gateway-bot') =>
-    (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, plugin)))[0]?.count ?? 0
+    (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, plugin)))[0]?.count ?? 0
   const process = (plugin = 'gateway-bot') => withProcessConnections(own(plugin), {
     timings: FAST,
     webSocket: async (request, on): Promise<WebSocketPeer> => {

@@ -16,7 +16,7 @@ const bytea = customType<{ data: Uint8Array, driverData: Buffer }>({
  * No foreign key to the module, as kv: a trusted module has no row of its own.
  */
 export const moduleFileData = pgTable('module_files', {
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   key: text('key').notNull(),
   contentType: text('content_type').notNull(),
   size: integer('size').notNull(),
@@ -24,6 +24,6 @@ export const moduleFileData = pgTable('module_files', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: updatedAt()
 }, t => [
-  primaryKey({ columns: [t.plugin, t.key] }),
-  index('module_files_module_created_at_idx').on(t.plugin, t.createdAt)
+  primaryKey({ columns: [t.module, t.key] }),
+  index('module_files_module_created_at_idx').on(t.module, t.createdAt)
 ])

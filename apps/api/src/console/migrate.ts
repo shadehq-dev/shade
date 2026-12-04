@@ -64,7 +64,7 @@ export async function runMigrate(argv: string[], deps: MigrateDeps): Promise<num
       deps.err(`Could not record the migrations in the upgrade history: ${error instanceof Error ? error.message : String(error)}`)
     })
     const count = pending.core.length
-    deps.out(`Applied ${count} migration${count === 1 ? '' : 's'} of core (${pending.core.join(', ')})${backupId ? `, after backup ${backupId}` : ''}. The plugins' run when SHADE starts.`)
+    deps.out(`Applied ${count} migration${count === 1 ? '' : 's'} of core (${pending.core.join(', ')})${backupId ? `, after backup ${backupId}` : ''}. The modules' run when SHADE starts.`)
     return 0
   } catch (error) {
     deps.err(error instanceof Error ? error.message : String(error))
@@ -80,7 +80,7 @@ export async function recordCoreMigrations(db: Database, applied: string[], back
   const [last] = await listUpgrades(db, { limit: 1 })
   await recordUpgrade(db, {
     shadeVersion: last?.shadeTo ?? SHADE_VERSION,
-    plugins: last?.modulesTo ?? {},
+    modules: last?.modulesTo ?? {},
     migrations: { core: applied, modules: {} },
     ranBy,
     backupId

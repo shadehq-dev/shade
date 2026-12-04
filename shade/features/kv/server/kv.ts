@@ -141,7 +141,7 @@ const ownKey = (scope: Scope, stored: string) => (scope.accountId ? stored.slice
 const t = moduleKvData
 
 /** The rows of this scope: the module's, with this account id or none. */
-const inScope = (scope: Scope): SQL => and(eq(t.plugin, scope.plugin), scope.accountId ? eq(t.accountId, scope.accountId) : isNull(t.accountId))!
+const inScope = (scope: Scope): SQL => and(eq(t.module, scope.plugin), scope.accountId ? eq(t.accountId, scope.accountId) : isNull(t.accountId))!
 /** Not expired. */
 const live = (): SQL => or(isNull(t.expiresAt), gt(t.expiresAt, sql`now()`))!
 /** The row's account id is this scope's. */
@@ -156,15 +156,15 @@ const sameAccount = (scope: Scope): SQL => (scope.accountId ? sql`${t.accountId}
 async function roomForOneMore(tx: DbOrTx, scope: Scope, limits: KvLimits): Promise<void> {
   // One writer of new keys per module at a time: two can't both take the last place.
   await advisoryLock(tx, `kv:${scope.plugin}`)
-  const count = async () => (await tx.select({ count: sql<number>`count(*)::int` }).from(t).where(eq(t.plugin, scope.plugin)))[0]?.count ?? 0
+  const count = async () => (await tx.select({ count: sql<number>`count(*)::int` }).from(t).where(eq(t.module, scope.plugin)))[0]?.count ?? 0
   if (await count() < limits.maxKeys) return
-  await tx.delete(t).where(and(eq(t.plugin, scope.plugin), lte(t.expiresAt, sql`now()`)))
+  await tx.delete(t).where(and(eq(t.module, scope.plugin), lte(t.expiresAt, sql`now()`)))
   if (await count() >= limits.maxKeys) throw conflict(`The plugin's kv is full (${limits.maxKeys} keys)`)
 }
 
 /** Whether a row of this exact stored key exists for another scope (an old key that looks like an account's). */
 async function takenElsewhere(db: DbOrTx, scope: Scope, key: string): Promise<boolean> {
-  const [row] = await db.select({ accountId: t.accountId }).from(t).where(and(eq(t.plugin, scope.plugin), eq(t.key, key)))
+  const [row] = await db.select({ accountId: t.accountId }).from(t).where(and(eq(t.module, scope.plugin), eq(t.key, key)))
   return !!row && (row.accountId ?? null) !== scope.accountId
 }
 
@@ -201,7 +201,7 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
         // Not set: either the key isn't there, or it holds something else than what was read.
         if (expected !== undefined && (expected !== 'null' || (await tx.select({ key: t.key }).from(t).where(and(inScope(scope), eq(t.key, name)))).length)) throw changed()
         await roomForOneMore(tx, scope, limits)
-        const inserted = await tx.insert(t).values({ plugin: scope.plugin, key: name, accountId: scope.accountId, value: stored, counter: null, expiresAt, updatedAt: sql`now()` })
+        const inserted = await tx.insert(t).values({ module: scope.plugin, key: name, accountId: scope.accountId, value: stored, counter: null, expiresAt, updatedAt: sql`now()` })
           .onConflictDoNothing().returning({ key: t.key })
         if (!inserted.length) throw expected === undefined ? conflict(`The key "${key}" is taken`) : changed()
       })
@@ -238,9 +238,9 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
         const tx = db(inTx)
         await roomForOneMore(tx, scope, limits)
         // A new counter, or one that expired; the same upsert counts on when another call made it meanwhile.
-        const [row] = await tx.insert(t).values({ plugin: scope.plugin, key: name, accountId: scope.accountId, value: null, counter: step, expiresAt: null, updatedAt: sql`now()` })
+        const [row] = await tx.insert(t).values({ module: scope.plugin, key: name, accountId: scope.accountId, value: null, counter: step, expiresAt: null, updatedAt: sql`now()` })
           .onConflictDoUpdate({
-            target: [t.plugin, t.key],
+            target: [t.module, t.key],
             set: {
               counter: sql`case when ${expired} then ${step}::bigint else ${t.counter} + ${step} end`,
               value: sql`case when ${expired} then null else ${t.value} end`,
@@ -300,8 +300,8 @@ function tracedKv(kv: ModuleKv, plugin: string): ModuleKv {
 /** An account's keys of every module, for a person's export (privacy's account data, decision 0017). */
 export async function kvOfAccounts(ctx: DataContext, accountIds: readonly string[]): Promise<{ plugin: string, key: string, value: unknown, updatedAt: string }[]> {
   if (!accountIds.length) return []
-  const rows = await db(ctx).select().from(t).where(inArray(t.accountId, [...accountIds])).orderBy(asc(t.plugin), asc(t.key))
-  return rows.map(row => ({ plugin: row.plugin, key: ownKey({ plugin: row.plugin, accountId: row.accountId }, row.key), value: row.counter ?? row.value, updatedAt: row.updatedAt.toISOString() }))
+  const rows = await db(ctx).select().from(t).where(inArray(t.accountId, [...accountIds])).orderBy(asc(t.module), asc(t.key))
+  return rows.map(row => ({ plugin: row.module, key: ownKey({ plugin: row.module, accountId: row.accountId }, row.key), value: row.counter ?? row.value, updatedAt: row.updatedAt.toISOString() }))
 }
 
 /** Deletes accounts' keys of every module (their erasure, or their account deleted); returns how many. */
@@ -312,12 +312,12 @@ export async function forgetKvOfAccounts(ctx: DataContext, accountIds: readonly 
 
 /** A module's keys as stored, for its backup before uninstalling and its export. */
 export async function kvRowsOf(ctx: DataContext, plugin: string): Promise<(typeof moduleKvData.$inferSelect)[]> {
-  return db(ctx).select().from(t).where(eq(t.plugin, plugin)).orderBy(asc(t.key))
+  return db(ctx).select().from(t).where(eq(t.module, plugin)).orderBy(asc(t.key))
 }
 
 /** Deletes every key of a module (uninstalling it, after its backup); returns how many. */
 export async function forgetKv(ctx: DataContext, plugin: string): Promise<number> {
-  return (await db(ctx).delete(t).where(eq(t.plugin, plugin)).returning({ key: t.key })).length
+  return (await db(ctx).delete(t).where(eq(t.module, plugin)).returning({ key: t.key })).length
 }
 
 // A module's kv, its own keys and its accounts', backed up and forgotten when it is uninstalled (review foundation 1).

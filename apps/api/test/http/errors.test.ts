@@ -95,7 +95,7 @@ describe('the error log over HTTP (decision 0018)', () => {
 
   it('records the error of a plugin route as the plugin\'s, so it counts in its health (decision 0013 point 19)', async () => {
     expect((await app().request('/test/plugin-boom', { method: 'POST' })).status).toBe(500)
-    await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'api', plugin: 'shop', message: 'The shipping provider answered 502', path: '/test/plugin-boom' }]))
+    await vi.waitFor(async () => expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ source: 'api', module: 'shop', message: 'The shipping provider answered 502', path: '/test/plugin-boom' }]))
   })
 
   it('answers an open breaker 503 with when to try again, and records no error (decision 0018 point 13)', async () => {
@@ -136,7 +136,7 @@ describe('the error log over HTTP (decision 0018)', () => {
     const res = await app().request('/test/refuse-plugin', { method: 'POST' })
     expect(res.status).toBe(403)
     await app().request('/test/refuse-plugin', { method: 'POST' })
-    await vi.waitFor(async () => expect(await test.owner.select({ plugin: tables.moduleRefusals.plugin, count: tables.moduleRefusals.count, lastAction: tables.moduleRefusals.lastAction }).from(tables.moduleRefusals))
+    await vi.waitFor(async () => expect(await test.owner.select({ plugin: tables.moduleRefusals.module, count: tables.moduleRefusals.count, lastAction: tables.moduleRefusals.lastAction }).from(tables.moduleRefusals))
       .toEqual([{ plugin: 'shop', count: 2, lastAction: 'collections.posts.publish' }]))
     // An account's refusal after it is counted, so the module's would have been by then.
     await app().request('/test/refuse', { method: 'POST' })

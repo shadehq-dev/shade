@@ -8,7 +8,7 @@ import { teamMembers } from '../../team/server/index.ts'
  * default. No row: the module's own declared limit, or the default.
  */
 export const moduleOutboundLimits = pgTable('module_outbound_limits', {
-  plugin: text('module').primaryKey(),
+  module: text('module').primaryKey(),
   callsPerMinute: integer('calls_per_minute').notNull(),
   updatedBy: uuid('updated_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   updatedAt: updatedAt()

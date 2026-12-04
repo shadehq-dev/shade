@@ -80,5 +80,5 @@ export function rowsSink(scratch: Database, change: (dump: Record<string, Record
 /** The migrations as the manifest records them for these tests: the stamps of the history table. */
 export async function stampedMigrations(db: DbOrTx): Promise<BackupManifest['migrations']> {
   const rows = await db.execute<{ created_at: string }>(sql`select created_at from drizzle.__drizzle_migrations order by created_at`)
-  return { core: rows.map(row => String(row.created_at)), plugins: {} }
+  return { core: rows.map(row => String(row.created_at)), modules: {} }
 }

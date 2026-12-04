@@ -180,7 +180,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     setInstalledModuleSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
     await inTransaction(asModule(ctx(null), 'maybe'), txCtx => emit(txCtx, 'order.paid', order, {}))
     await runQueuedJobs(ctx())
-    expect(await test.owner.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.plugin, 'maybe'))).toEqual([])
+    expect(await test.owner.select().from(tables.webhookDeliveries).where(eq(tables.webhookDeliveries.module, 'maybe'))).toEqual([])
     await loadModules([shop, quiet], { db: undefined as never, migrate: false })
     setInstalledModuleSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     // A change that rolls back sends nothing.
@@ -255,7 +255,7 @@ describe('outgoing webhooks (decision 0013 point 16)', () => {
     expect(received).toHaveLength(WEBHOOK_RETRIES + 1)
     // Every try is the same message: the receiver takes it once by its id.
     expect(new Set(received.map(message => message.headers['webhook-id']))).toEqual(new Set([delivery!.id]))
-    expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ plugin: 'shop', scope: 'webhooks.deliver' }])
+    expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ module: 'shop', scope: 'webhooks.deliver' }])
     expect(await failedWebhooksOf(test, 'shop')).toBe(1)
     // Sent again by an admin, it gets through.
     answer = 200

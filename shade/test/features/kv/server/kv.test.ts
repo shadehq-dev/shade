@@ -42,7 +42,7 @@ describe('moduleKv (decision 0013)', () => {
   })
   beforeEach(async () => {
     setUntrustedModules([])
-    for (const table of [tables.moduleKvData, tables.untrustedModules, tables.plugins, tables.moduleCapabilities, tables.moduleRefusals, tables.accounts, tables.auditLog]) await test.owner.delete(table)
+    for (const table of [tables.moduleKvData, tables.untrustedModules, tables.modules, tables.moduleCapabilities, tables.moduleRefusals, tables.accounts, tables.auditLog]) await test.owner.delete(table)
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
   })
 
@@ -64,7 +64,7 @@ describe('moduleKv (decision 0013)', () => {
       file: { format: 1, formatVersion: 2, name, version: '1.0.0', description: 'Keeps things', capabilities, routes: [], code: 'export default { fetch() { return new Response("{}") } }' },
       confirm: name
     })
-    await test.owner.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
+    await test.owner.insert(tables.modules).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.modules.name, set: { enabled: true } })
     setUntrustedModules((await listUntrustedModuleRows(test)).map(row => untrustedModuleOf(row, noSandbox)))
   }
 
@@ -188,7 +188,7 @@ describe('moduleKv (decision 0013)', () => {
     const results = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => (i % 2 ? kv.set(`k${i}`, i) : kv.increment(`k${i}`))))
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(5)
     expect(results.filter(result => result.status === 'rejected').map(result => (result as PromiseRejectedResult).reason)).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({ code: 'CONFLICT', message: 'The plugin\'s kv is full (5 keys)' })))
-    expect(await test.owner.$count(tables.moduleKvData, eq(tables.moduleKvData.plugin, 'counter'))).toBe(5)
+    expect(await test.owner.$count(tables.moduleKvData, eq(tables.moduleKvData.module, 'counter'))).toBe(5)
     // Keys it has still change, and a deleted or expired key gives its place back.
     const kept = (await kv.list()).keys.map(item => item.key)
     await kv.set(kept[0]!, 'changed')
@@ -230,7 +230,7 @@ describe('moduleKv (decision 0013)', () => {
     for (const method of ['kv.get', 'kv.set', 'kv.list', 'kv.delete', 'kv.increment']) {
       await expect(sandboxCall(bridge(), 'quiet', method, { key: 'x', value: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The quiet plugin does not have the kv capability (not declared)' })
     }
-    const [counted] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, 'quiet'))
+    const [counted] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'quiet'))
     expect(counted).toMatchObject({ count: 5, lastAction: 'capability.kv' })
   })
 
@@ -278,7 +278,7 @@ describe('moduleKv (decision 0013)', () => {
 
     // Removing an untrusted module deletes only its keys.
     await removeUntrustedModule(as(), 'alpha', { confirm: 'alpha' })
-    expect((await test.owner.select({ plugin: tables.moduleKvData.plugin }).from(tables.moduleKvData)).map(row => row.plugin).sort()).toEqual(['beta', 'counter', 'counter', 'counter', 'other'])
+    expect((await test.owner.select({ plugin: tables.moduleKvData.module }).from(tables.moduleKvData)).map(row => row.plugin).sort()).toEqual(['beta', 'counter', 'counter', 'counter', 'other'])
   })
 
   it('exports and erases an account\'s keys with the account', async () => {
@@ -334,7 +334,7 @@ describe('moduleKv (decision 0013)', () => {
     const days = (n: number) => sql`now() - ${`${n} days`}::interval`
     await test.owner.update(tables.moduleKvData).set({ updatedAt: days(31) }).where(sql`${tables.moduleKvData.key} in ('stale', 'admin:settings') or ${tables.moduleKvData.accountId} is not null`)
     expect(await purgeExpired(as())).toMatchObject({ 'shop.carts': 2 })
-    expect((await test.owner.select().from(tables.moduleKvData)).map(row => `${row.plugin} ${row.key}`).sort()).toEqual(['counter stale', 'shop admin:settings', 'shop fresh'])
+    expect((await test.owner.select().from(tables.moduleKvData)).map(row => `${row.module} ${row.key}`).sort()).toEqual(['counter stale', 'shop admin:settings', 'shop fresh'])
     const [entry] = (await listAudit(as(), { action: 'retention.purge' })).items
     expect(entry).toMatchObject({ targetId: 'shop.carts', meta: { count: 2, capability: 'kv' } })
     // The period is the admin's: longer, and a key written 31 days ago stays.
@@ -355,7 +355,7 @@ describe('moduleKv (decision 0013)', () => {
     const backup = await uninstallModule(as(), 'counter', { confirm: 'counter' })
     const [saved] = await test.owner.select().from(tables.moduleBackups).where(eq(tables.moduleBackups.id, backup.id))
     expect((saved!.data as { tables: Record<string, { key: string, value: unknown, counter: number | null }[]> }).tables.module_kv!.map(row => [row.key, row.counter ?? row.value])).toEqual([['hits', 4], ['kept', { a: 1 }]])
-    expect((await test.owner.select().from(tables.moduleKvData)).map(row => `${row.plugin} ${row.key}`)).toEqual(['other kept'])
+    expect((await test.owner.select().from(tables.moduleKvData)).map(row => `${row.module} ${row.key}`)).toEqual(['other kept'])
   })
 
   it('backs up what an uninstall deletes, also a key written while it waited for the plugin switch (the concurrency pass)', async () => {
@@ -365,7 +365,7 @@ describe('moduleKv (decision 0013)', () => {
     const lock = await holdLock(test.db, 'packages')
     const uninstalling = uninstallModule(as(), 'counter', { confirm: 'counter' })
     await lock.waiting(1)
-    await test.owner.insert(tables.moduleKvData).values({ plugin: 'counter', key: 'late', value: 2 })
+    await test.owner.insert(tables.moduleKvData).values({ module: 'counter', key: 'late', value: 2 })
     await lock.release()
     const backup = await uninstalling
     expect(backup.rows).toBe(2)

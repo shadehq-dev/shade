@@ -5,7 +5,7 @@ import type { SandboxPackageFile } from '../shared/untrusted.ts'
 
 /**
  * Untrusted modules (decision 0011): sandbox packages an admin installed, run in the sandbox. Their switch and
- * settings are rows of `plugins` like a trusted module's, and their kv is every module's (`module_kv`, features/kv). The
+ * settings are rows of `modules` like a trusted module's, and their kv is every module's (`module_kv`, features/kv). The
  * tables were `uploaded_plugins` and `plugin_uploads` until naming pull request 5 (decision 0003, point 18).
  */
 export const untrustedModules = pgTable('untrusted_modules', {

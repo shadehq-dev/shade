@@ -219,8 +219,8 @@ describe('an address named in stored JSON', () => {
   it('exports and erases only the webhook deliveries that name the whole address', async () => {
     const [endpoint] = await test.owner.insert(tables.webhookEndpoints).values({ url: 'https://hooks.example.org/x', events: ['test.event'], secretSealed: 'x' }).returning()
     await test.owner.insert(tables.webhookDeliveries).values([
-      { endpointId: endpoint!.id, plugin: 'test', event: 'a', payload: { to: 'Ann <ann@shop.nl>' }, status: 'delivered' },
-      { endpointId: endpoint!.id, plugin: 'test', event: 'b', payload: { to: 'joann@shop.nl' }, status: 'delivered' }
+      { endpointId: endpoint!.id, module: 'test', event: 'a', payload: { to: 'Ann <ann@shop.nl>' }, status: 'delivered' },
+      { endpointId: endpoint!.id, module: 'test', event: 'b', payload: { to: 'joann@shop.nl' }, status: 'delivered' }
     ])
     const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
     expect(found.kinds.find(kind => kind.key === 'webhook-deliveries')!.records).toEqual([expect.objectContaining({ event: 'a' })])
@@ -231,8 +231,8 @@ describe('an address named in stored JSON', () => {
   it('exports and erases only the channel deliveries that name the whole address', async () => {
     const [channel] = await test.owner.insert(tables.channels).values({ name: 'c', transport: 'webhook', target: { url: 'https://hooks.example.org/x' }, kinds: ['test'], secretSealed: 'x' }).returning()
     await test.owner.insert(tables.channelDeliveries).values([
-      { channelId: channel!.id, plugin: 'test', kind: 'a', message: { text: 'Mail ann@shop.nl.' }, status: 'delivered' },
-      { channelId: channel!.id, plugin: 'test', kind: 'b', message: { text: 'Mail ann@shop.nl.evil.org' }, status: 'delivered' }
+      { channelId: channel!.id, module: 'test', kind: 'a', message: { text: 'Mail ann@shop.nl.' }, status: 'delivered' },
+      { channelId: channel!.id, module: 'test', kind: 'b', message: { text: 'Mail ann@shop.nl.evil.org' }, status: 'delivered' }
     ])
     const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
     expect(found.kinds.find(kind => kind.key === 'channel-deliveries')!.records).toEqual([expect.objectContaining({ kind: 'a' })])
@@ -242,8 +242,8 @@ describe('an address named in stored JSON', () => {
 
   it('finds only the plugin backups that name the whole address, and keeps them', async () => {
     await test.owner.insert(tables.moduleBackups).values([
-      { plugin: 'bookings', version: '1', rows: 1, data: { bookings: [{ email: 'Ann <ann@shop.nl>' }] } },
-      { plugin: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'joann@shop.nl' }] } }
+      { module: 'bookings', version: '1', rows: 1, data: { bookings: [{ email: 'Ann <ann@shop.nl>' }] } },
+      { module: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'joann@shop.nl' }] } }
     ])
     const found = await findPersonalData(ctx(), { email: 'ann@shop.nl' })
     expect(found.kinds.find(kind => kind.key === 'plugin-backups')!.records).toEqual([expect.objectContaining({ plugin: 'bookings' })])

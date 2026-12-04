@@ -56,7 +56,7 @@ describe('waitForMigrations', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     try {
       const db = dbWith(table => table === '__drizzle_migrations_loader_test' ? applied : [])
-      const waiting = waitForMigrations({ db, lifecycle }, { plugins: [{ name: 'loader-test', folder: PLUGIN }] }, { waitMs: 60_000, everyMs: 20 })
+      const waiting = waitForMigrations({ db, lifecycle }, { modules: [{ name: 'loader-test', folder: PLUGIN }] }, { waitMs: 60_000, everyMs: 20 })
       await new Promise(resolve => setTimeout(resolve, 80))
       expect(lifecycle.migrations).toBe('waiting')
       applied = plugin
@@ -75,7 +75,7 @@ describe('waitForMigrations', () => {
       expect(error?.message).toContain('is missing')
       expect(error?.message).toContain('0000_baseline')
       expect(error?.message).toContain('MIGRATE_ON_START')
-      const plugin = await waitForMigrations({ db: dbWith(() => []), lifecycle }, { plugins: [{ name: 'loader-test', folder: PLUGIN }] }, { waitMs: 50, everyMs: 20 }).then(() => null, (cause: unknown) => cause as Error)
+      const plugin = await waitForMigrations({ db: dbWith(() => []), lifecycle }, { modules: [{ name: 'loader-test', folder: PLUGIN }] }, { waitMs: 50, everyMs: 20 }).then(() => null, (cause: unknown) => cause as Error)
       expect(plugin?.message).toContain('(loader-test: 0000_init)')
     } finally {
       info.mockRestore()

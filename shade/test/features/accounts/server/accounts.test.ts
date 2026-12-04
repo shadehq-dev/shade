@@ -193,7 +193,7 @@ describe('accounts', () => {
 
     // What a module keeps for her (kv's forAccount) goes with her account.
     const [ann] = await test.owner.select().from(tables.accounts)
-    await test.owner.insert(tables.moduleKvData).values([{ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] }, { plugin: 'shop', key: 'stock', value: 3 }])
+    await test.owner.insert(tables.moduleKvData).values([{ module: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] }, { module: 'shop', key: 'stock', value: 3 }])
     // A session signed in two hours ago is not fresh: deleting needs the password then.
     await test.owner.update(tables.accountSessions).set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
     expect((await post('/delete-user', {}, { cookie })).ok).toBe(false)
@@ -218,7 +218,7 @@ describe('accounts', () => {
     await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
     const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
     const [ann] = await test.owner.select().from(tables.accounts)
-    await test.owner.insert(tables.moduleKvData).values({ plugin: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] })
+    await test.owner.insert(tables.moduleKvData).values({ module: 'shop', key: `${ann!.id}cart`, accountId: ann!.id, value: ['mug'] })
     // The erase fails: the account stays, so asking again (or an admin's erase by address) still finds it all.
     expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(false)
     expect(await test.owner.$count(tables.accounts)).toBe(1)

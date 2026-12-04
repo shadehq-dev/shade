@@ -274,7 +274,7 @@ subscribeAll('webhooks.send', declaration => !!declaration.external, async (ctx,
     const tx = db(inTx)
     for (const endpoint of endpoints) {
       const [delivery] = await tx.insert(webhookDeliveries)
-        .values({ id: randomUUID(), endpointId: endpoint.id, plugin: declaration.source, event: event.name, payload: (event.data ?? null) as object, status: 'queued', eventId: event.id })
+        .values({ id: randomUUID(), endpointId: endpoint.id, module: declaration.source, event: event.name, payload: (event.data ?? null) as object, status: 'queued', eventId: event.id })
         .onConflictDoNothing()
         .returning({ id: webhookDeliveries.id })
       if (delivery) await enqueue(tx, webhookQueue, { deliveryId: delivery.id })
@@ -297,7 +297,7 @@ const messageOf = (row: typeof webhookDeliveries.$inferSelect) => JSON.stringify
 /** Records how a try went (`settleTry`), and a delivery that failed on its last try in the error log. */
 async function recordTry(ctx: ServiceContext, row: typeof webhookDeliveries.$inferSelect, result: { ok: boolean, status: number | null, error: string | null }, last: boolean): Promise<void> {
   if (await settleTry(db(ctx), webhookDeliveries, row, result, last) === 'failed') {
-    await recordError(ctx, { ...sourceOf(row.plugin), scope: 'webhooks.deliver', error: new Error(`The webhook event ${row.event} did not get through: ${result.error ?? 'no answer'}`) }).catch(() => null)
+    await recordError(ctx, { ...sourceOf(row.module), scope: 'webhooks.deliver', error: new Error(`The webhook event ${row.event} did not get through: ${result.error ?? 'no answer'}`) }).catch(() => null)
   }
 }
 
@@ -336,12 +336,12 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
   // Past its tries without a last word of its own (it stopped part way): failed, so it can be sent again.
   giveUp: async (ctx, { deliveryId }, error) => {
     const row = await giveUpDelivery(db(ctx), webhookDeliveries, deliveryId, error)
-    if (row) await recordError(ctx, { ...sourceOf(row.plugin), scope: 'webhooks.deliver', error }).catch(() => null)
+    if (row) await recordError(ctx, { ...sourceOf(row.module), scope: 'webhooks.deliver', error }).catch(() => null)
   }
 })
 
 /** How many of a module's events did not get through after all their tries, waiting to be sent again (its health). */
 export async function failedWebhooksOf(ctx: DataContext, plugin: string): Promise<number> {
-  const [row] = await db(ctx).select({ value: count() }).from(webhookDeliveries).where(and(eq(webhookDeliveries.plugin, plugin), eq(webhookDeliveries.status, 'failed')))
+  const [row] = await db(ctx).select({ value: count() }).from(webhookDeliveries).where(and(eq(webhookDeliveries.module, plugin), eq(webhookDeliveries.status, 'failed')))
   return row?.value ?? 0
 }

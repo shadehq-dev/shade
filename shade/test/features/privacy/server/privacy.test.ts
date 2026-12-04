@@ -131,8 +131,8 @@ describe('personal data per person', () => {
 
   it('finds a person in uninstalled plugins\' backups, and keeps the backup whole', async () => {
     await test.owner.insert(tables.moduleBackups).values([
-      { plugin: 'bookings', version: '1', rows: 2, data: { bookings: [{ name: 'Cas', email: 'Cas@Example.org' }, { name: 'Dirk', email: 'dirk@example.org' }] } },
-      { plugin: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'dirk@example.org' }] } }
+      { module: 'bookings', version: '1', rows: 2, data: { bookings: [{ name: 'Cas', email: 'Cas@Example.org' }, { name: 'Dirk', email: 'dirk@example.org' }] } },
+      { module: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'dirk@example.org' }] } }
     ])
     const found = await findPersonalData(ctx(), { email: 'cas@example.org' })
     expect(found.kinds).toEqual([{ key: 'plugin-backups', label: 'privacy.kinds.moduleBackups', records: [expect.objectContaining({ plugin: 'bookings' })], erasable: false, keepReason: 'privacy.kinds.moduleBackupsKept' }])

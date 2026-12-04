@@ -47,12 +47,12 @@ export function previewLines(preview: UpdatePreview): string[] {
     lines.push('', items.length ? `${title} (${items.length}):` : none)
     for (const item of items) lines.push(`  ${line(item)}`)
   }
-  section('Steps for the operator', preview.steps, step => `${step.version}: ${step.text}${step.plugins.length ? ` (with ${step.plugins.join(', ')})` : ''}`, 'No steps for the operator.')
+  section('Steps for the operator', preview.steps, step => `${step.version}: ${step.text}${step.modules.length ? ` (with ${step.modules.join(', ')})` : ''}`, 'No steps for the operator.')
   section('Migrations it will run', preview.migrations, migration => `${migration.tag}${migration.note ? `: ${migration.note}` : ''}`, 'No migrations to run.')
-  section('Modules that won\'t run after it', preview.plugins, plugin => `${plugin.name} ${plugin.version}: ${plugin.problem}`, 'Every installed plugin will run.')
+  section('Modules that won\'t run after it', preview.modules, module => `${module.name} ${module.version}: ${module.problem}`, 'Every installed module will run.')
   section('Background data migrations not done', preview.openDataMigrations, task => `${task.id} (version ${task.version}, ${task.state ?? 'not started'})`, 'No background data migrations open.')
-  section('Blocking', preview.blocking, block => `${block.plugin} ${block.version}: ${block.problem}`, 'Nothing blocks.')
-  lines.push('', preview.ready ? 'Ready: nothing would be left out.' : 'Not ready: update the plugins above first, or they stop running after the update.')
+  section('Blocking', preview.blocking, block => `${block.module} ${block.version}: ${block.problem}`, 'Nothing blocks.')
+  lines.push('', preview.ready ? 'Ready: nothing would be left out.' : 'Not ready: update the modules above first, or they stop running after the update.')
   return lines
 }
 

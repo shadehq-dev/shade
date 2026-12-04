@@ -47,7 +47,7 @@ import {
   type UntrustedModuleSettingsInfo
 } from '../shared/untrusted.ts'
 import { activeAdmins } from '../../team/server/index.ts'
-import { plugins as modulesTable } from './modules.sql.ts'
+import { modules as modulesTable } from './modules.sql.ts'
 import { untrustedModuleSettings, untrustedModules } from './untrusted.sql.ts'
 import { modulePackages } from './packages.sql.ts'
 import { modulePackagePending } from './approvals.sql.ts'
@@ -499,7 +499,7 @@ export async function removeUntrustedModule(ctx: ServiceContext, name: string, i
     for (const owned of moduleOwnedData()) Object.assign(forgotten, await owned.forget(tx, name))
     await tx.delete(untrustedModules).where(eq(untrustedModules.name, name))
     await tx.delete(modulesTable).where(eq(modulesTable.name, name))
-    await tx.delete(moduleCapabilities).where(eq(moduleCapabilities.plugin, name))
+    await tx.delete(moduleCapabilities).where(eq(moduleCapabilities.module, name))
     await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.remove', targetType: 'package', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, ...forgotten } })
   })
   // Stopped in every container's sandbox at once (decision 0007 point 3; decision 0011).

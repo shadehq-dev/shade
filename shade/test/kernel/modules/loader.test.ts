@@ -650,7 +650,7 @@ describe('loadModules', () => {
         throw new Error('the backup failed')
       }) }
       await expect(loadModules([plugin()], { db: test.db, owner: test.owner, migrate: true, modulesDir, backup: failing })).rejects.toThrow('the backup failed')
-      expect(failing.before).toHaveBeenCalledWith({ core: [], plugins: { 'loader-test': [expect.stringMatching(/^0000_/)] } })
+      expect(failing.before).toHaveBeenCalledWith({ core: [], modules: { 'loader-test': [expect.stringMatching(/^0000_/)] } })
       expect(await exists()).toBeNull()
 
       resetPermissions()

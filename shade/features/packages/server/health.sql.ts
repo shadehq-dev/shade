@@ -6,7 +6,7 @@ import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
  * from where it happens (process status, the schedules' last runs, the error log).
  */
 export const moduleHealthChecks = pgTable('module_health_checks', {
-  plugin: text('module').primaryKey(),
+  module: text('module').primaryKey(),
   ok: boolean('ok').notNull(),
   /** `answered`, `timeout` (no answer within 10 seconds) or `failed` (the check threw, or answered something else). */
   outcome: text('outcome').notNull().default('answered'),

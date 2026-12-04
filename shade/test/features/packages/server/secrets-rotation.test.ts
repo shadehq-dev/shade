@@ -6,7 +6,7 @@ import { defineModule, type AnyModule } from '../../../../kernel/modules/define.
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { rotateSecrets, secretsRotationStatus } from '../../../../features/packages/server/secrets-rotation.ts'
-import { plugins as modulesTable } from '../../../../features/packages/server/modules.sql.ts'
+import { modules as modulesTable } from '../../../../features/packages/server/modules.sql.ts'
 import { providerSettings } from '../../../../kernel/providers/providers.sql.ts'
 import { webhookEndpoints } from '../../../../features/webhooks/server/webhooks.sql.ts'
 import { testContext } from '../../../testing/context.ts'

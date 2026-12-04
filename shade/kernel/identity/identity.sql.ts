@@ -32,7 +32,7 @@ export const teamRoles = pgTable('team_roles', {
    * Module roles: the module that declares the role in its manifest (`permissions.roles`), whose key is then
    * `<module>.<role>`; null for a role an admin made. Its actions are only the module's own.
    */
-  plugin: text('module'),
+  module: text('module'),
   /** A module role's actions it always holds (its manifest's `required`): an admin can't remove them. */
   required: jsonb('required').$type<string[]>().notNull().default([]),
   /**

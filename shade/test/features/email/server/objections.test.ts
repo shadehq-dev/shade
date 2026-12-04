@@ -107,7 +107,7 @@ describe('erased people\'s objections to list mail', () => {
     await leave('ann@example.org')
     await erasePersonalData(base(), { email: 'ann@example.org' })
     const [ann] = (await findOrAddContacts(test, ['ann@example.org'])).values()
-    await test.owner.insert(subs).values({ plugin: 'news', list: 'launch', contactId: ann!, status: 'confirmed', consentText: CONSENT, confirmedAt: new Date(), unsubscribeToken: 'x'.repeat(43) })
+    await test.owner.insert(subs).values({ module: 'news', list: 'launch', contactId: ann!, status: 'confirmed', consentText: CONSENT, confirmedAt: new Date(), unsubscribeToken: 'x'.repeat(43) })
     expect(await bulk('ann@example.org')).toEqual({ sent: false, reason: 'suppressed' })
     expect(sent.filter(message => message.to.includes('ann@example.org') && message.text.includes('We are live'))).toEqual([])
   })

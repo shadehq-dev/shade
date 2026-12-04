@@ -44,7 +44,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
 - Modules: a manifest's `mcp.tools` entries are `{ exposure, spec }`; `validateModule` and `loadModules` in
   `shade/kernel/modules/loader.ts` require `safe-for-ai` tools to have a fixed action granted to `ai`, not
   forbidden, a `<plugin>_` name prefix, a `.read` action when read-only and none when writing; `activeMcpTools` drops tools of modules
-  that are off. See [Modules](https://docs.shadehq.dev/guide/plugins/managing) and [Writing a module](https://docs.shadehq.dev/developers/plugins).
+  that are off. See [Modules](https://docs.shadehq.dev/guide/modules/managing) and [Writing a module](https://docs.shadehq.dev/developers/modules).
 - No tables of its own: AI changes are versions of a collection marked in entries' `entry_ai_versions` when an `ai`
   user saved them (`writeEntry` in `shade/features/entries/server/collections.ts`).
 

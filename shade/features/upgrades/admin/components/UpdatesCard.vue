@@ -42,7 +42,7 @@ async function chosen(event: Event) {
 }
 
 /** A module's change in one history row: "shop 1.0.0 → 1.1.0", "installed", "removed". */
-const moduleChange = (change: UpgradeView['plugins'][number]) => change.from === null
+const moduleChange = (change: UpgradeView['modules'][number]) => change.from === null
   ? t('upgrades.history.installed', { name: change.name, version: change.to })
   : change.to === null
     ? t('upgrades.history.removed', { name: change.name, version: change.from })
@@ -161,7 +161,7 @@ const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object
           <ol v-else class="list-decimal ps-5 flex flex-col gap-1" data-testid="upgrades-preview-steps">
             <li v-for="(step, index) in preview.steps" :key="index">
               <span class="text-muted">{{ step.version }}:</span> {{ step.text }}
-              <span v-if="step.plugins.length" class="text-muted">{{ t('upgrades.preview.withModules', { plugins: step.plugins.join(', ') }) }}</span>
+              <span v-if="step.modules.length" class="text-muted">{{ t('upgrades.preview.withModules', { modules: step.modules.join(', ') }) }}</span>
             </li>
           </ol>
         </div>
@@ -182,17 +182,17 @@ const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object
 
         <div>
           <h4 class="font-medium text-highlighted">
-            {{ t('upgrades.preview.plugins') }}
+            {{ t('upgrades.preview.modules') }}
           </h4>
-          <p v-if="!preview.plugins.length && !preview.blocking.length" class="text-muted">
+          <p v-if="!preview.modules.length && !preview.blocking.length" class="text-muted">
             {{ t('upgrades.preview.allModulesRun') }}
           </p>
-          <ul v-else class="flex flex-col gap-1" data-testid="upgrades-preview-plugins">
-            <li v-for="plugin in preview.plugins" :key="`left-${plugin.name}`">
-              <span class="font-medium">{{ plugin.name }} {{ plugin.version }}</span>: {{ plugin.problem }}
+          <ul v-else class="flex flex-col gap-1" data-testid="upgrades-preview-modules">
+            <li v-for="module in preview.modules" :key="`left-${module.name}`">
+              <span class="font-medium">{{ module.name }} {{ module.version }}</span>: {{ module.problem }}
             </li>
-            <li v-for="block in preview.blocking" :key="`block-${block.plugin}-${block.problem}`">
-              <span class="font-medium">{{ block.plugin }} {{ block.version }}</span>: {{ block.problem }}
+            <li v-for="block in preview.blocking" :key="`block-${block.module}-${block.problem}`">
+              <span class="font-medium">{{ block.module }} {{ block.version }}</span>: {{ block.problem }}
             </li>
           </ul>
         </div>
@@ -231,8 +231,8 @@ const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object
             </span>
             <span class="text-muted">{{ formatDate(row.ranAt) }}</span>
           </div>
-          <p v-if="row.plugins.length" class="text-muted">
-            {{ row.plugins.map(moduleChange).join(', ') }}
+          <p v-if="row.modules.length" class="text-muted">
+            {{ row.modules.map(moduleChange).join(', ') }}
           </p>
           <p class="text-muted">
             {{ t('upgrades.history.migrations', { count: migrationCount(row) }, migrationCount(row)) }}
@@ -245,8 +245,8 @@ const migrationCount = (row: UpgradeView) => row.migrations.core.length + Object
             <template v-if="row.migrations.core.length">
               <br>{{ row.migrations.core.join(', ') }}
             </template>
-            <template v-for="(tags, plugin) in row.migrations.modules" :key="plugin">
-              <br>{{ plugin }}: {{ tags.join(', ') }}
+            <template v-for="(tags, name) in row.migrations.modules" :key="name">
+              <br>{{ name }}: {{ tags.join(', ') }}
             </template>
           </TechnicalDetails>
         </li>

@@ -183,7 +183,7 @@ describe('security alerts (decision 0018)', () => {
     await recordError(context(null), { source: 'job', plugin: 'shop', scope: 'shop.sync', error: refusal }, at(0.5))
     // A plain error of the same module is no refusal.
     await recordError(context(null), { source: 'job', plugin: 'shop', scope: 'shop.sync', error: new Error('Timed out') }, at(0.5))
-    expect(await test.owner.select({ plugin: tables.moduleRefusals.plugin, count: tables.moduleRefusals.count, lastAction: tables.moduleRefusals.lastAction }).from(tables.moduleRefusals))
+    expect(await test.owner.select({ plugin: tables.moduleRefusals.module, count: tables.moduleRefusals.count, lastAction: tables.moduleRefusals.lastAction }).from(tables.moduleRefusals))
       .toEqual([{ plugin: 'shop', count: 1, lastAction: 'collections.posts.publish' }])
   })
 

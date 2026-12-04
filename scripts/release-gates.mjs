@@ -28,7 +28,7 @@ const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 
 /** The docs' pages the gates read, inside a shade-docs checkout. */
 export const DOCS_CHANGELOG = 'content/7.project/3.changelog.md'
-export const DOCS_EXPERIMENTAL = 'content/4.developers/3.plugins/12.experimental-parts.md'
+export const DOCS_EXPERIMENTAL = 'content/4.developers/3.modules/12.experimental-parts.md'
 /** The advisory list the approval's vulnerability check reads, shipped with each release (decision 0005 point 1). */
 export const SHIPPED_ADVISORIES = 'shade/features/packages/server/advisories.ts'
 /** How old the shipped advisory list may be on the day of a release. */
@@ -84,7 +84,7 @@ export function changelogProblems(version, changelog) {
 const codeNames = page => new Set([...page.matchAll(/`([A-Za-z_$][\w$]*)/g)].map(match => match[1]))
 
 /**
- * What the docs' list of experimental parts (shade-docs `content/4.developers/3.plugins/12.experimental-parts.md`)
+ * What the docs' list of experimental parts (shade-docs `content/4.developers/3.modules/12.experimental-parts.md`)
  * gets wrong against the SDK contract: an experimental manifest part or admin component it doesn't name, and a row of
  * its manifest table for a part that is stable or removed. The SDK's other names are grouped on the page by part, with
  * their main names only, so they are not checked one by one.

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { createVault } from '@shadestack/core/services'
-import { plugins, providerSettings, webhookEndpoints } from '@shadestack/core/tables'
+import { modules, providerSettings, webhookEndpoints } from '@shadestack/core/tables'
 import { SEALED_SAMPLE_ROWS, sampleSealedValues, sealedValuesCheck } from '../../src/console/doctor.ts'
 
 /* The doctor's sealed-values check on a real database: a bounded sample of core's stores, opened, nothing written. */
@@ -20,14 +20,14 @@ describe('the doctor\'s sealed-values check, on the database', () => {
   afterEach(() => test.drop())
 
   const snapshot = async () => ({
-    plugins: await test.owner.select().from(plugins).orderBy(plugins.name),
+    plugins: await test.owner.select().from(modules).orderBy(modules.name),
     providers: await test.owner.select().from(providerSettings).orderBy(providerSettings.name),
     webhooks: await test.owner.select().from(webhookEndpoints).orderBy(webhookEndpoints.id)
   })
 
   it('opens plugins\', providers\' and webhooks\' sealed values with APP_SECRET and APP_SECRET_PREVIOUS, and writes nothing', async () => {
-    await test.owner.insert(plugins).values({ name: 'shop', secrets: { apiKey: current.seal('k1'), webhookSecret: old.seal('k2') } })
-    await test.owner.insert(plugins).values({ name: 'plain' })
+    await test.owner.insert(modules).values({ name: 'shop', secrets: { apiKey: current.seal('k1'), webhookSecret: old.seal('k2') } })
+    await test.owner.insert(modules).values({ name: 'plain' })
     await test.owner.insert(providerSettings).values({ name: 'email', settings: {}, secrets: { password: current.seal('smtp') } })
     await test.owner.insert(webhookEndpoints).values({ url: 'https://hooks.example.org/a', events: ['shop.order'], secretSealed: lost.seal('signing') })
     const before = await snapshot()

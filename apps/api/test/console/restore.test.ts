@@ -27,7 +27,7 @@ describe('the restore command (decision 0007 point 9.6)', () => {
     live = await createTestDatabase()
     other = await createTestDatabase()
     await live.owner.insert(teamMembers).values({ email: 'anna@example.org', name: 'Anna', role: 'admin' })
-    await live.owner.insert(moduleFileData).values({ plugin: 'shop', key: 'a.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
+    await live.owner.insert(moduleFileData).values({ module: 'shop', key: 'a.pdf', contentType: 'application/pdf', size: 3, body: new Uint8Array([1, 2, 3]) })
   })
   afterEach(async () => {
     await live.drop()

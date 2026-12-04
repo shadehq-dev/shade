@@ -12,9 +12,9 @@ describe('the links in SHADE\'s Markdown', () => {
   const checkout = join(scratch, 'shade')
   const docs = join(scratch, 'docs')
   mkdirSync(join(checkout, 'guides'), { recursive: true })
-  mkdirSync(join(docs, 'content', '4.developers', '3.plugins'), { recursive: true })
+  mkdirSync(join(docs, 'content', '4.developers', '3.modules'), { recursive: true })
   writeFileSync(join(checkout, 'guides', 'setup.md'), '# Setup\n')
-  writeFileSync(join(docs, 'content', '4.developers', '3.plugins', 'index.md'), '# Writing a plugin\n')
+  writeFileSync(join(docs, 'content', '4.developers', '3.modules', 'index.md'), '# Writing a module\n')
   const docsUrl = 'https://github.com/shadehq-dev/shade-docs/blob/main/content'
 
   it('leads to a file in every link, here and in the docs checkout', () => {
@@ -24,7 +24,7 @@ describe('the links in SHADE\'s Markdown', () => {
   it('finds a relative link or a docs link to a file that is not there', () => {
     const text = [
       '[Setup](guides/setup.md) and [old setup](guides/install.md#start).',
-      `[Modules](${docsUrl}/4.developers/3.plugins/index.md), [the folder](https://github.com/shadehq-dev/shade-docs/tree/main/content/4.developers/3.plugins/)`,
+      `[Modules](${docsUrl}/4.developers/3.modules/index.md), [the folder](https://github.com/shadehq-dev/shade-docs/tree/main/content/4.developers/3.modules/)`,
       `[Known issues](${docsUrl}/4.project/2.known-issues.md)`,
       '[Outside](../elsewhere.md), [Site](https://example.org/x.md), [Mail](mailto:a@example.org), [Here](#setup)'
     ].join('\n')

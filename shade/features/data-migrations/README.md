@@ -6,7 +6,7 @@ code it describes.
 What a data migration is and why: [decision 0004 point 6.1](../../../docs/decisions/0004-an-instance.md),
 the copy step of expand and contract. The admin calls them background tasks. The manifest part is `dataMigrations` ([decision 0002](../../../docs/decisions/0002-what-belongs-in-core.md)
 point 9.2). In the docs: [Background tasks](https://docs.shadehq.dev/run/updating-and-backups#background-tasks)
-for admins and [Data migrations](https://docs.shadehq.dev/developers/plugins/background-and-services#data-migrations)
+for admins and [Data migrations](https://docs.shadehq.dev/developers/modules/background-and-services#data-migrations)
 for module authors.
 
 The runner, its table `data_migrations`, the registry and the version rule are the kernel's

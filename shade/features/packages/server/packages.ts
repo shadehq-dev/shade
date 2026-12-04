@@ -32,7 +32,7 @@ import { signatureOf, type TrustedModuleKey } from './signatures.ts'
 import { moduleApprovals } from './approvals.sql.ts'
 import { instanceRestarts, modulePackages, modulePreviousPackages, moduleStagedPackages } from './packages.sql.ts'
 import { customRolesChanged, removeModuleRoles, teamMemberNames } from '../../team/server/index.ts'
-import { plugins as modulesTable } from './modules.sql.ts'
+import { modules as modulesTable } from './modules.sql.ts'
 import { untrustedModules } from './untrusted.sql.ts'
 import { db } from './data.ts'
 import type { DataContext } from '../../../kernel/data/module-data.ts'
@@ -526,7 +526,7 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
 export async function keepReplaced(tx: DbOrTx, name: string, version: string): Promise<void> {
   const [installed] = await tx.select().from(modulePackages).where(eq(modulePackages.name, name))
   if (!installed || installed.version === version) return
-  const states = await tx.select().from(moduleCapabilities).where(eq(moduleCapabilities.plugin, name))
+  const states = await tx.select().from(moduleCapabilities).where(eq(moduleCapabilities.module, name))
   const values = {
     version: installed.version,
     package: installed.package,
@@ -569,7 +569,7 @@ export async function removeModulePackage(ctx: ServiceContext, name: string): Pr
     await tx.delete(moduleStagedPackages).where(eq(moduleStagedPackages.name, name))
     await tx.update(modulesTable).set({ enabled: false }).where(eq(modulesTable.name, name))
     // What was agreed to goes with the package: installed again, it is asked again.
-    await tx.delete(moduleCapabilities).where(eq(moduleCapabilities.plugin, name))
+    await tx.delete(moduleCapabilities).where(eq(moduleCapabilities.module, name))
     // Its team roles go, and their members are deactivated, kept with their history (module roles).
     const roles = await removeModuleRoles(withDb(ctx, tx), ctx, name)
     await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.remove', targetType: 'package', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })

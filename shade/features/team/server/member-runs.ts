@@ -36,7 +36,7 @@ export async function startMemberRun(ctx: ServiceContext): Promise<string> {
   const plugin = trustedModule(ctx, 'startMemberRun')
   const member = requestMemberOf(ctx)
   if (!member) throw forbidden({ key: 'team.errors.memberRunSessionOnly' }, 'Only a team member signed in on this request starts work for later')
-  const [run] = await db(ctx).insert(teamMemberRuns).values({ plugin, memberId: member }).returning({ id: teamMemberRuns.id })
+  const [run] = await db(ctx).insert(teamMemberRuns).values({ module: plugin, memberId: member }).returning({ id: teamMemberRuns.id })
   return run!.id
 }
 
@@ -48,7 +48,7 @@ export async function startMemberRun(ctx: ServiceContext): Promise<string> {
 export async function actAsTeamMember<C extends ServiceContext>(ctx: C, runId: string): Promise<C> {
   const plugin = trustedModule(ctx, 'actAsTeamMember')
   const id = normalizeUuid(runId)
-  const [run] = id ? await db(ctx).select().from(teamMemberRuns).where(and(eq(teamMemberRuns.id, id), eq(teamMemberRuns.plugin, plugin))) : []
+  const [run] = id ? await db(ctx).select().from(teamMemberRuns).where(and(eq(teamMemberRuns.id, id), eq(teamMemberRuns.module, plugin))) : []
   if (!run) throw forbidden({ key: 'team.errors.memberRunNotFound' }, 'No team member started this work in this plugin')
   const member = (await teamMembersOf(ctx, [run.memberId])).get(run.memberId)
   if (!member?.active) throw forbidden({ key: 'team.errors.memberRunInactive' }, 'The team member who started this work is no longer active')
@@ -59,11 +59,11 @@ export async function actAsTeamMember<C extends ServiceContext>(ctx: C, runId: s
 export async function endMemberRun(ctx: ServiceContext, runId: string): Promise<void> {
   const plugin = trustedModule(ctx, 'endMemberRun')
   const id = normalizeUuid(runId)
-  if (id) await db(ctx).delete(teamMemberRuns).where(and(eq(teamMemberRuns.id, id), eq(teamMemberRuns.plugin, plugin)))
+  if (id) await db(ctx).delete(teamMemberRuns).where(and(eq(teamMemberRuns.id, id), eq(teamMemberRuns.module, plugin)))
 }
 
 // A module's runs go when it is uninstalled: whatever work they were for is gone with its tables.
 registerModuleOwnedData({
   key: 'member-runs',
-  forget: own(async (tx, plugin) => ({ memberRuns: (await tx.delete(teamMemberRuns).where(eq(teamMemberRuns.plugin, plugin)).returning({ id: teamMemberRuns.id })).length }))
+  forget: own(async (tx, plugin) => ({ memberRuns: (await tx.delete(teamMemberRuns).where(eq(teamMemberRuns.module, plugin)).returning({ id: teamMemberRuns.id })).length }))
 })

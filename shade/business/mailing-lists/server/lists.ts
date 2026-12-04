@@ -44,9 +44,9 @@ export async function listBulkLists(ctx: ServiceContext, now = new Date()): Prom
   const isBlocked = isNotNull(blocked.address)
   const counted = (status: BulkSubscriberStatus) => sql<number>`count(*) filter (where ${statusIs(status, isBlocked)})`.mapWith(Number)
   const [lists, sent, objections] = await Promise.all([
-    db(ctx).select({ plugin: subs.plugin, list: subs.list, subscribed: counted('subscribed'), pending: counted('pending'), unsubscribed: counted('unsubscribed'), suppressed: counted('suppressed') })
+    db(ctx).select({ plugin: subs.module, list: subs.list, subscribed: counted('subscribed'), pending: counted('pending'), unsubscribed: counted('unsubscribed'), suppressed: counted('suppressed') })
       .from(subs).leftJoin(contact, eq(contact.id, subs.contactId)).leftJoin(blocked, eq(blocked.address, contact.address))
-      .groupBy(subs.plugin, subs.list).orderBy(asc(subs.plugin), asc(subs.list)),
+      .groupBy(subs.module, subs.list).orderBy(asc(subs.module), asc(subs.list)),
     // Counted as the cap counts them (`sendBulkEmail`): a send refused for a block is no send.
     bulkSentPerModule(ctx, now),
     countObjections(ctx)
@@ -63,7 +63,7 @@ export async function listBulkSubscribers(ctx: ServiceContext, plugin: string, l
   assertCan(ctx.actor, 'private.read')
   const parsed = parseInput(BulkSubscribersQuery, query)
   if (!BulkListKey.safeParse(plugin).success || !BulkListKey.safeParse(list).success) throw notFound({ key: 'mailingLists.errors.noList' }, 'There is no such list')
-  const ofList = and(eq(subs.plugin, plugin), eq(subs.list, list))
+  const ofList = and(eq(subs.module, plugin), eq(subs.list, list))
   const [any] = await db(ctx).select({ id: subs.id }).from(subs).where(ofList).limit(1)
   if (!any) throw notFound({ key: 'mailingLists.errors.noList' }, 'There is no such list')
   const where = parsed.status ? and(ofList, statusIs(parsed.status, blockedNow(now))) : ofList

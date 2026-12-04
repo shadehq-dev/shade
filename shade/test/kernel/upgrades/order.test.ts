@@ -10,7 +10,7 @@ describe('upgradeInOrder (decision 0004 point 6)', () => {
       return value
     }
     return {
-      pendingCore: step('pending', { core: ['0064_x'], plugins: {} }),
+      pendingCore: step('pending', { core: ['0064_x'], modules: {} }),
       backup: { before: async (pending) => {
         calls.push(`backup ${pending.core.join(',')}`)
         if (fail === 'backup') throw new Error('backup failed')

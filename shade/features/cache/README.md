@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-How it works, and its rules: [Cache](https://docs.shadehq.dev/developers/plugins/background-and-services#cache) in the developer
+How it works, and its rules: [Cache](https://docs.shadehq.dev/developers/modules/background-and-services#cache) in the developer
 docs; the decision is 0007 point 3.
 
 ## Code

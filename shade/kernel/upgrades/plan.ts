@@ -26,9 +26,9 @@ export interface PlanModule {
 /** Where the instance is now. */
 export interface UpgradeState {
   /** The modules installed now. */
-  plugins: readonly PlanModule[]
+  modules: readonly PlanModule[]
   /** The stamps in the history tables: core's, and each module's by name. */
-  applied: { core: readonly number[], plugins: Readonly<Record<string, readonly number[]>> }
+  applied: { core: readonly number[], modules: Readonly<Record<string, readonly number[]>> }
   /** The data migrations' rows (`data_migrations`). */
   dataMigrations: readonly DataMigrationRecord[]
   /** The data migrations this image registers, by id → version: those the database has not seen yet are open too. */
@@ -42,7 +42,7 @@ export interface UpgradeTarget {
   /** Its core migrations, from its journal; absent: the plan lists none. */
   journal?: readonly JournalEntry[]
   /** Modules installed or updated with it (staged packages): they replace an installed one of the same name. */
-  plugins?: readonly PlanModule[]
+  modules?: readonly PlanModule[]
 }
 
 /** What the upgrade means. */
@@ -50,36 +50,36 @@ export interface UpgradePlan {
   /** The migrations it will run: core's from the target's journal, and each module's that will run. */
   migrations: PendingMigrations
   /** Modules that will not fit and be left out at start: another SHADE range, or what they require missing or of another version. */
-  plugins: { name: string, version: string, problem: string }[]
+  modules: { name: string, version: string, problem: string }[]
   /** Data migrations not done: rows not `done`, and registered ones the database has not seen. */
   openDataMigrations: { id: string, version: number, state: string | null }[]
   /** `contractAfter` marks of the modules after the upgrade that are not met: installing them is refused until they are. */
-  blocking: { plugin: string, version: string, problem: string }[]
+  blocking: { module: string, version: string, problem: string }[]
   /** True when nothing would be left out and nothing blocks. */
   ready: boolean
 }
 
 /** What moving the instance in `state` to `target` means (see the top of this file). */
 export function upgradePlan(target: UpgradeTarget, state: UpgradeState): UpgradePlan {
-  const byName = new Map(state.plugins.map(plugin => [plugin.name, plugin]))
-  for (const plugin of target.plugins ?? []) byName.set(plugin.name, plugin)
+  const byName = new Map(state.modules.map(plugin => [plugin.name, plugin]))
+  for (const plugin of target.modules ?? []) byName.set(plugin.name, plugin)
   const after = [...byName.values()]
-  const appliedOf = (name: string) => new Set(state.applied.plugins[name] ?? [])
+  const appliedOf = (name: string) => new Set(state.applied.modules[name] ?? [])
 
-  const migrations: PendingMigrations = { core: target.journal ? missingTags(target.journal, new Set(state.applied.core)) : [], plugins: {} }
+  const migrations: PendingMigrations = { core: target.journal ? missingTags(target.journal, new Set(state.applied.core)) : [], modules: {} }
   for (const plugin of after) {
     const missing = plugin.journal ? missingTags(plugin.journal, appliedOf(plugin.name)) : []
-    if (missing.length) migrations.plugins[plugin.name] = missing
+    if (missing.length) migrations.modules[plugin.name] = missing
   }
 
-  const plugins: UpgradePlan['plugins'] = []
+  const modules: UpgradePlan['modules'] = []
   for (const plugin of after) {
-    if (plugin.shade !== undefined && !satisfiesVersion(target.shade, plugin.shade)) plugins.push({ name: plugin.name, version: plugin.version, problem: `works with SHADE ${plugin.shade}, not ${target.shade}` })
+    if (plugin.shade !== undefined && !satisfiesVersion(target.shade, plugin.shade)) modules.push({ name: plugin.name, version: plugin.version, problem: `works with SHADE ${plugin.shade}, not ${target.shade}` })
   }
-  const outOfRange = new Set(plugins.map(plugin => plugin.name))
+  const outOfRange = new Set(modules.map(plugin => plugin.name))
   // A module left out for its range is not there for those that build on it, as at start.
   for (const { plugin, problem } of requirementProblems(after.filter(plugin => !outOfRange.has(plugin.name)), outOfRange)) {
-    plugins.push({ name: plugin, version: byName.get(plugin)?.version ?? '', problem })
+    modules.push({ name: plugin, version: byName.get(plugin)?.version ?? '', problem })
   }
 
   const open = new Map<string, UpgradePlan['openDataMigrations'][number]>()
@@ -94,8 +94,8 @@ export function upgradePlan(target: UpgradeTarget, state: UpgradeState): Upgrade
   const blocking: UpgradePlan['blocking'] = []
   for (const plugin of after) {
     const firstInstall = appliedOf(plugin.name).size === 0
-    for (const { problem } of contractProblems(plugin.name, plugin.contractAfter, state.dataMigrations, firstInstall)) blocking.push({ plugin: plugin.name, version: plugin.version, problem })
+    for (const { problem } of contractProblems(plugin.name, plugin.contractAfter, state.dataMigrations, firstInstall)) blocking.push({ module: plugin.name, version: plugin.version, problem })
   }
 
-  return { migrations, plugins, openDataMigrations, blocking, ready: plugins.length === 0 && blocking.length === 0 }
+  return { migrations, modules, openDataMigrations, blocking, ready: modules.length === 0 && blocking.length === 0 }
 }

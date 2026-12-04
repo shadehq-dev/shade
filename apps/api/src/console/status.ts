@@ -8,9 +8,9 @@
  *   status [--json]
  *
  * One line per part, `ok` or `failed` with the reason. `--json` prints one object on stdout instead:
- *   { ok, database: { ok, message }, migrations: { ok, core, plugins } | { ok: false, message },
+ *   { ok, database: { ok, message }, migrations: { ok, core, modules } | { ok: false, message },
  *     worker: { ok, lastSeenAt, worker } | { ok: false, message }, modules: { ok, loaded, leftOut } | { ok: false, message } }
- * `core` lists core's pending migrations, `plugins` each module's (by name); `leftOut` names the modules that are
+ * `core` lists core's pending migrations, `modules` each module's (by name); `leftOut` names the modules that are
  * installed or switched on but could not be loaded. The log goes to stderr, so stdout holds the report only.
  *
  * Exit code: 0 every part ok, 1 a part is not (the report is printed all the same) or the usage was wrong.
@@ -38,16 +38,16 @@ export interface StatusReport {
   database: { ok: boolean, message: string }
   migrations: Part<PendingMigrations>
   worker: Part<{ lastSeenAt: string | null, worker: string | null }>
-  plugins: Part<{ loaded: string[], leftOut: string[] }>
+  modules: Part<{ loaded: string[], leftOut: string[] }>
 }
 
 export interface StatusDeps {
   /** Connects once; throws with why, never with the password. */
   database: () => Promise<void>
   /** The migrations the database lacks: core's, and those of the modules given. */
-  pending: (plugins: NonNullable<MigrationSources['plugins']>) => Promise<PendingMigrations>
+  pending: (modules: NonNullable<MigrationSources['modules']>) => Promise<PendingMigrations>
   /** Loads the installed modules as the console does: their names, those left out, and where they keep their migrations. */
-  plugins: () => Promise<{ loaded: string[], leftOut: string[], migrations: NonNullable<MigrationSources['plugins']> }>
+  modules: () => Promise<{ loaded: string[], leftOut: string[], migrations: NonNullable<MigrationSources['modules']> }>
   /** The last worker heartbeat, or null when none came in for a day; throws when Redis does not answer. */
   heartbeat: () => Promise<{ worker: string, at: number } | null>
   now: () => number
@@ -62,38 +62,38 @@ const failed = (error: unknown) => said(false, error instanceof Error ? error.me
 export async function readStatus(deps: StatusDeps): Promise<StatusReport> {
   const database = await deps.database().then(() => said(true, 'The database answered.'), failed)
   let migrations: StatusReport['migrations'] = said(false, 'Not read: the database did not answer.')
-  let plugins: StatusReport['plugins'] = said(false, 'Not read: the database did not answer.')
+  let modules: StatusReport['modules'] = said(false, 'Not read: the database did not answer.')
   if (database.ok) {
     try {
       const core = await deps.pending([])
       if (core.core.length) {
         // A module's code reads core's tables, so the modules are not loaded on a database that lacks core's migrations.
-        migrations = { ok: false, core: core.core, plugins: {} }
-        plugins = said(false, 'Not read: core\'s migrations are pending.')
+        migrations = { ok: false, core: core.core, modules: {} }
+        modules = said(false, 'Not read: core\'s migrations are pending.')
       } else {
-        const loaded = await deps.plugins()
-        plugins = { ok: !loaded.leftOut.length, loaded: loaded.loaded, leftOut: loaded.leftOut }
+        const loaded = await deps.modules()
+        modules = { ok: !loaded.leftOut.length, loaded: loaded.loaded, leftOut: loaded.leftOut }
         const pending = await deps.pending(loaded.migrations)
-        migrations = { ok: !Object.keys(pending.plugins).length, core: [], plugins: pending.plugins }
+        migrations = { ok: !Object.keys(pending.modules).length, core: [], modules: pending.modules }
       }
     } catch (error) {
       if (!('core' in migrations)) migrations = failed(error)
-      plugins = failed(error)
+      modules = failed(error)
     }
   }
   const worker: StatusReport['worker'] = await deps.heartbeat().then((last) => {
     const running = last !== null && deps.now() - last.at < WORKER_MISSING_AFTER_MS
     return { ok: running, lastSeenAt: last ? new Date(last.at).toISOString() : null, worker: last?.worker ?? null }
   }, failed)
-  return { ok: database.ok && migrations.ok && worker.ok && plugins.ok, database, migrations, worker, plugins }
+  return { ok: database.ok && migrations.ok && worker.ok && modules.ok, database, migrations, worker, modules }
 }
 
 /** The report as lines: one per part. */
 export function statusLines(report: StatusReport, now: number): string[] {
   const line = (name: string, ok: boolean, message: string) => `${name.padEnd(10)} ${ok ? 'ok    ' : 'failed'} ${message}`
-  const { migrations, worker, plugins } = report
+  const { migrations, worker, modules } = report
   const pending = 'core' in migrations
-    ? [...migrations.core.map(tag => `core: ${tag}`), ...Object.entries(migrations.plugins).flatMap(([name, tags]) => tags.map(tag => `${name}: ${tag}`))]
+    ? [...migrations.core.map(tag => `core: ${tag}`), ...Object.entries(migrations.modules).flatMap(([name, tags]) => tags.map(tag => `${name}: ${tag}`))]
     : []
   return [
     line('database', report.database.ok, report.database.message),
@@ -101,9 +101,9 @@ export function statusLines(report: StatusReport, now: number): string[] {
     line('worker', worker.ok, 'lastSeenAt' in worker
       ? (worker.lastSeenAt ? `Last heartbeat ${Math.round((now - Date.parse(worker.lastSeenAt)) / 1000)} seconds ago, from ${worker.worker}.` : 'No worker heartbeat came in.')
       : worker.message),
-    line('plugins', plugins.ok, 'loaded' in plugins
-      ? [`Loaded: ${plugins.loaded.join(', ') || 'none'}.`, ...plugins.leftOut.length ? [`Left out: ${plugins.leftOut.join(', ')} (the log says why).`] : []].join(' ')
-      : plugins.message)
+    line('modules', modules.ok, 'loaded' in modules
+      ? [`Loaded: ${modules.loaded.join(', ') || 'none'}.`, ...modules.leftOut.length ? [`Left out: ${modules.leftOut.join(', ')} (the log says why).`] : []].join(' ')
+      : modules.message)
   ]
 }
 
@@ -132,10 +132,10 @@ async function main(argv: string[]): Promise<number> {
   try {
     return await runStatus(argv, {
       database: () => checkDatabase(db, config.DATABASE_URL),
-      pending: plugins => pendingMigrations(db, { core: config.MIGRATIONS_DIR, plugins }),
-      plugins: async () => {
+      pending: modules => pendingMigrations(db, { core: config.MIGRATIONS_DIR, modules }),
+      modules: async () => {
         const { loaded, leftOut, migrations } = await loadConsoleModules(config, db)
-        return { loaded: loaded.map(plugin => plugin.name), leftOut, migrations }
+        return { loaded: loaded.map(module => module.name), leftOut, migrations }
       },
       heartbeat: async () => {
         await checkRedis(redis, config.REDIS_URL, REDIS_TIMEOUT_MS)

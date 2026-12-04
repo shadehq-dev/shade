@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 The business layer's gap-free number series (decision 0002 point 21.7, batch EB2): what the module SDK's `nextNumber`
-in the docs' [background and services](https://docs.shadehq.dev/developers/plugins/background-and-services) page is
+in the docs' [background and services](https://docs.shadehq.dev/developers/modules/background-and-services) page is
 made of. No screen.
 
 ## Code

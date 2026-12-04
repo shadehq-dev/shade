@@ -12,9 +12,9 @@ const plan = (over: Partial<UpdatePreview> = {}): UpdatePreview => ({
   from: '0.1.0',
   to: '0.2.0',
   direction: 'newer',
-  steps: [{ version: '0.2.0', text: 'Set SHADE_NEXT.', plugins: [] }],
+  steps: [{ version: '0.2.0', text: 'Set SHADE_NEXT.', modules: [] }],
   migrations: [{ tag: '0035_next', note: 'A column `next`' }],
-  plugins: [],
+  modules: [],
   openDataMigrations: [],
   blocking: [],
   ready: true,
@@ -52,7 +52,7 @@ describe('update-preview', () => {
   })
 
   it('previews a release file given, as JSON with --json, and exits 2 when a plugin would be left out', async () => {
-    const run = deps({ plan: async file => plan({ to: file.shade, ready: false, plugins: [{ name: 'shop', version: '1.0.0', problem: 'works with SHADE ^0.1.0, not 0.3.0' }] }) })
+    const run = deps({ plan: async file => plan({ to: file.shade, ready: false, modules: [{ name: 'shop', version: '1.0.0', problem: 'works with SHADE ^0.1.0, not 0.3.0' }] }) })
     expect(await runUpdatePreview(['shade-0.3.0.release.json', '--json'], run.all)).toBe(2)
     expect(JSON.parse(run.lines.join('\n'))).toMatchObject({ to: '0.3.0', ready: false })
   })
@@ -78,7 +78,7 @@ describe('update-preview', () => {
 
   it('says when the release is this version or an older one, and what is open', () => {
     expect(previewLines(plan({ direction: 'same' }))).toContain('This instance runs this version already.')
-    const older = previewLines(plan({ direction: 'older', ready: false, openDataMigrations: [{ id: 'core:fill', version: 1, state: null }], blocking: [{ plugin: 'shop', version: '2.0.0', problem: 'needs shop:prices done' }] }))
+    const older = previewLines(plan({ direction: 'older', ready: false, openDataMigrations: [{ id: 'core:fill', version: 1, state: null }], blocking: [{ module: 'shop', version: '2.0.0', problem: 'needs shop:prices done' }] }))
     expect(older.some(line => line.startsWith('This release is older'))).toBe(true)
     expect(older).toContain('  core:fill (version 1, not started)')
     expect(older).toContain('  shop 2.0.0: needs shop:prices done')

@@ -28,10 +28,10 @@
       "notReady": "Not ready: some modules would stop running. Update them first.",
       "steps": "Steps for the operator",
       "noSteps": "No steps for the operator.",
-      "withModules": "(only with {plugins})",
+      "withModules": "(only with {modules})",
       "migrations": "Database changes it will make",
       "noMigrations": "No database changes.",
-      "plugins": "Modules",
+      "modules": "Modules",
       "allModulesRun": "Every installed module will run.",
       "openTasks": "Background tasks not done yet",
       "notStarted": "Not started"

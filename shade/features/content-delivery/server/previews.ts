@@ -93,7 +93,7 @@ async function issue(
     if (share) {
       const target = claims.target
       const [row] = await tx.insert(previewShares).values({
-        ...(target.kind === 'entry' ? { collection: target.collection, entryId: target.entryId, versionId: target.versionId } : { plugin: target.plugin, subject: target.subject }),
+        ...(target.kind === 'entry' ? { collection: target.collection, entryId: target.entryId, versionId: target.versionId } : { module: target.plugin, subject: target.subject }),
         frontendId: claims.frontend,
         locale: claims.locale ?? null,
         createdBy: claims.by,
@@ -212,7 +212,7 @@ export async function listSetPreviewShares(ctx: ServiceContext, subject: string,
   assertCan(ctx.actor, 'content.read')
   const plugin = moduleOfContext(ctx)
   if (!plugin) throw forbidden()
-  return sharesWhere(ctx, and(eq(previewShares.plugin, plugin), eq(previewShares.subject, subject)), now, limit)
+  return sharesWhere(ctx, and(eq(previewShares.module, plugin), eq(previewShares.subject, subject)), now, limit)
 }
 
 async function sharesWhere(ctx: ServiceContext, where: SQL | undefined, now: Date, limit: number): Promise<PreviewShare[]> {
@@ -247,8 +247,8 @@ export async function revokePreviewShare(ctx: ServiceContext, id: string, now = 
   if (!share) throw notFound({ key: 'contentDelivery.errors.previewShareNotFound' }, 'Share link not found')
   const own = teamMemberIdOf(ctx) === share.createdBy
   if (!own) {
-    if (share.plugin) {
-      if (moduleOfContext(ctx) !== share.plugin) throw forbidden()
+    if (share.module) {
+      if (moduleOfContext(ctx) !== share.module) throw forbidden()
     } else assertCan(ctx.actor, updateAction(share.collection!))
   }
   if (share.revokedAt) return
@@ -257,7 +257,7 @@ export async function revokePreviewShare(ctx: ServiceContext, id: string, now = 
     await tx.update(previewShares).set({ revokedAt: now, revokedBy: teamMemberIdOf(ctx) }).where(eq(previewShares.id, share.id))
     await recordAudit(withDb(ctx, tx), ctx, {
       action: 'content.preview.revoke',
-      targetType: share.plugin ?? share.collection!,
+      targetType: share.module ?? share.collection!,
       targetId: share.subject ?? share.entryId!,
       summary: 'Revoked a preview share link',
       meta: { share: share.id }

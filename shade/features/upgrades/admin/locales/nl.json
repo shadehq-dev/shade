@@ -28,10 +28,10 @@
       "notReady": "Niet klaar: sommige modules zouden stoppen. Werk ze eerst bij.",
       "steps": "Stappen voor de beheerder",
       "noSteps": "Geen stappen voor de beheerder.",
-      "withModules": "(alleen met {plugins})",
+      "withModules": "(alleen met {modules})",
       "migrations": "Wijzigingen in de database",
       "noMigrations": "Geen wijzigingen in de database.",
-      "plugins": "Modules",
+      "modules": "Modules",
       "allModulesRun": "Elke geïnstalleerde module draait.",
       "openTasks": "Achtergrondtaken die nog niet klaar zijn",
       "notStarted": "Niet begonnen"

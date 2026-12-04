@@ -236,8 +236,8 @@ describe('retention', () => {
 
   it('cleans up uninstall backups and request protection', async () => {
     await test.owner.insert(tables.moduleBackups).values([
-      { plugin: 'bookings', version: '1', rows: 1, data: {}, createdAt: daysAgo(91) },
-      { plugin: 'shop', version: '1', rows: 1, data: {}, createdAt: daysAgo(10) }
+      { module: 'bookings', version: '1', rows: 1, data: {}, createdAt: daysAgo(91) },
+      { module: 'shop', version: '1', rows: 1, data: {}, createdAt: daysAgo(10) }
     ])
     await test.owner.insert(tables.idempotencyKeys).values([
       { key: 'old', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(2) },
@@ -249,7 +249,7 @@ describe('retention', () => {
     const due = { 'plugin-backups': 1, 'request-protection': 2 }
     expect(await previewPurge(ctx(), NOW)).toEqual(due)
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual(due)
-    expect((await test.owner.select().from(tables.moduleBackups)).map(row => row.plugin)).toEqual(['shop'])
+    expect((await test.owner.select().from(tables.moduleBackups)).map(row => row.module)).toEqual(['shop'])
     expect((await test.owner.select().from(tables.idempotencyKeys)).map(row => row.key)).toEqual(['new'])
     expect(await previewPurge(ctx(), NOW)).toEqual({})
     await expect(previewPurge(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })

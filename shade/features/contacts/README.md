@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 What [Personal data per person](https://docs.shadehq.dev/guide/people-and-security/privacy) and the module SDK's
-[contacts](https://docs.shadehq.dev/developers/plugins/background-and-services) in the docs are made of in the code
+[contacts](https://docs.shadehq.dev/developers/modules/background-and-services) in the docs are made of in the code
 (decision 0002 point 24), and its tests. The `contacts` module (decision 0002 point 24, moved out of the business layer
 on 2 December 2026; decision 0019 point 3.1): always on, used by the mailing lists, codes, terms and fiscal records.
 

@@ -48,7 +48,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
       code: 'export default {}',
       manifest: { format: 1, formatVersion: 2, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test', 'other.example.test'] } }, routes: [], on: [], schedules: [], adminPages: [], settings: { fields: [], secrets: [] } }
     })
-    await test.owner.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: {} })
+    await test.owner.insert(tables.modules).values({ name: 'counter', enabled: true, settings: {} })
   })
   afterAll(async () => {
     await test?.drop()
@@ -83,7 +83,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
     resolve: async host => resolveTo(host)
   })
   const egress = (target: string) => bridge().request('/egress', { headers: { 'x-shade-token': 'token', 'x-shade-target': target } })
-  const refusals = async () => (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, 'counter')))[0]?.count ?? 0
+  const refusals = async () => (await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'counter')))[0]?.count ?? 0
   const message = async (response: Response) => ((await response.json()) as { error: { message: string } }).error.message
 
   it('answers 503 with when to try again once the host\'s breaker opens, and calls it no more (decision 0018 point 13)', async () => {
@@ -99,7 +99,7 @@ describe('the sandbox\'s egress (decision 0011 point 13)', () => {
   })
 
   it('answers 429 with when to try again once the plugin is over its limit for a host, and sends nothing more (decision 0011 point 13)', async () => {
-    await test.owner.insert(tables.moduleOutboundLimits).values({ plugin: 'counter', callsPerMinute: 2 })
+    await test.owner.insert(tables.moduleOutboundLimits).values({ module: 'counter', callsPerMinute: 2 })
     expect((await egress('https://api.example.test/ok')).status).toBe(200)
     expect((await egress('https://api.example.test/ok')).status).toBe(200)
     const answer = await egress('https://api.example.test/ok')

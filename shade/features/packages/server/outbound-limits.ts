@@ -38,7 +38,7 @@ const installedNames = async (db: DbOrTx): Promise<string[]> => [
 ]
 
 async function limitsOf(db: DbOrTx): Promise<OutboundLimit[]> {
-  const admin = new Map((await db.select().from(moduleOutboundLimits)).map(row => [row.plugin, row.callsPerMinute]))
+  const admin = new Map((await db.select().from(moduleOutboundLimits)).map(row => [row.module, row.callsPerMinute]))
   const limits: OutboundLimit[] = []
   for (const plugin of [...new Set(await installedNames(db))].sort()) {
     const declared = await declaredCallsPerMinute(db, plugin)
@@ -68,10 +68,10 @@ export async function setOutboundLimit(ctx: ServiceContext, input: SetOutboundLi
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     if (callsPerMinute === null) {
-      await tx.delete(moduleOutboundLimits).where(eq(moduleOutboundLimits.plugin, plugin))
+      await tx.delete(moduleOutboundLimits).where(eq(moduleOutboundLimits.module, plugin))
     } else {
       const updatedBy = teamMemberIdOf(ctx)
-      await tx.insert(moduleOutboundLimits).values({ plugin, callsPerMinute, updatedBy }).onConflictDoUpdate({ target: moduleOutboundLimits.plugin, set: { callsPerMinute, updatedBy, updatedAt: new Date() } })
+      await tx.insert(moduleOutboundLimits).values({ module: plugin, callsPerMinute, updatedBy }).onConflictDoUpdate({ target: moduleOutboundLimits.module, set: { callsPerMinute, updatedBy, updatedAt: new Date() } })
     }
     await recordAudit(inTx, ctx, {
       action: 'packages.outbound-limit',

@@ -209,7 +209,7 @@ describe('channels (decision 0013)', () => {
     }
     let [delivery] = (await listChannelDeliveries(ctx(), channel.id)).items
     expect(delivery).toMatchObject({ status: 'failed', attempts: CHANNEL_RETRIES + 1, responseStatus: 503 })
-    expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ plugin: 'desk', scope: 'channels.deliver' }])
+    expect(await test.owner.select().from(tables.errorLog)).toMatchObject([{ module: 'desk', scope: 'channels.deliver' }])
     answer = 200
     await resendChannelDelivery(ctx(), channel.id, delivery!.id)
     await runQueuedJobs(ctx())

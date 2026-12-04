@@ -11,7 +11,7 @@ import { teamMembers } from '../../team/server/index.ts'
  */
 export const moduleOauthGrants = pgTable('module_oauth_grants', {
   id: id(),
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   provider: text('provider').notNull(),
   account: text('account').notNull(),
   accessTokenSealed: text('access_token_sealed').notNull(),
@@ -33,7 +33,7 @@ export const moduleOauthGrants = pgTable('module_oauth_grants', {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [
-  uniqueIndex('module_oauth_grants_account_idx').on(t.plugin, t.provider, t.account)
+  uniqueIndex('module_oauth_grants_account_idx').on(t.module, t.provider, t.account)
 ])
 markSecret(moduleOauthGrants, ['accessTokenSealed', 'refreshTokenSealed'])
 
@@ -44,7 +44,7 @@ markSecret(moduleOauthGrants, ['accessTokenSealed', 'refreshTokenSealed'])
  */
 export const moduleOauthStates = pgTable('module_oauth_states', {
   stateHash: text('state_hash').primaryKey(),
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   provider: text('provider').notNull(),
   account: text('account').notNull(),
   verifierSealed: text('verifier_sealed').notNull(),

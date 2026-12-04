@@ -104,9 +104,9 @@ export async function appliedMigrations(tx: DbOrTx, migrationsDir: string) {
   const stamps = async (table: string) => (await tx.execute<{ created_at: string }>(sql`select created_at from drizzle.${sql.identifier(table)}`)).map(row => Number(row.created_at))
   const core = new Set(await stamps('__drizzle_migrations').catch(() => []))
   const histories = await tx.execute<{ table_name: string }>(sql`select table_name from information_schema.tables where table_schema = 'drizzle' and table_name like '\\_\\_drizzle\\_migrations\\_%' order by table_name`)
-  const plugins: Record<string, number[]> = {}
-  for (const { table_name } of histories) plugins[table_name.replace('__drizzle_migrations_', '')] = await stamps(table_name)
-  return { core: (await readJournal(migrationsDir)).filter(entry => core.has(entry.when)).map(entry => entry.tag), plugins }
+  const modules: Record<string, number[]> = {}
+  for (const { table_name } of histories) modules[table_name.replace('__drizzle_migrations_', '')] = await stamps(table_name)
+  return { core: (await readJournal(migrationsDir)).filter(entry => core.has(entry.when)).map(entry => entry.tag), modules }
 }
 
 /** What `pg_dump` is run with: the custom format, joined to the backup's snapshot (the database comes from `PGDATABASE`). */
@@ -230,7 +230,7 @@ export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceConte
         log.info('a new database: no backup before the first migrations')
         return
       }
-      const plugins = Object.keys(pending.plugins)
+      const plugins = Object.keys(pending.modules)
       if (!pending.core.length) {
         const ran = await Promise.all(plugins.map(async name => (await appliedStamps(db, moduleMigrationsTable(name))).size > 0))
         if (!ran.some(Boolean)) {
@@ -243,7 +243,7 @@ export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceConte
         ? `taking a backup before applying ${count} migration${count === 1 ? '' : 's'} (the database holds up to ${last.tag})`
         : `taking a backup before applying ${count} plugin migration${count === 1 ? '' : 's'} (${plugins.join(', ')})`)
       try {
-        const manifest = await runBackup(ctx, { ...options, db, reader: db, reason: 'migration', note: pending.core.length ? `from-${last.tag.split('_')[0]}` : 'plugins', record: false })
+        const manifest = await runBackup(ctx, { ...options, db, reader: db, reason: 'migration', note: pending.core.length ? `from-${last.tag.split('_')[0]}` : 'modules', record: false })
         taken = manifest.id
       } catch (cause) {
         throw new Error(`The backup before the migrations failed, so they were not applied: ${cause instanceof Error ? cause.message : 'unknown error'}. Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false to migrate without one.`, { cause })

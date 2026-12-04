@@ -14,10 +14,10 @@ export const MAX_RELEASE_FILE_BYTES = 512 * 1024
 export const Version = z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, 'Use a version such as 0.2.0').max(40)
 const ModuleName = z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).max(40)
 
-/** One step an operator takes for a release: in English, as the changelog; for every instance, or only those running one of `plugins`. */
+/** One step an operator takes for a release: in English, as the changelog; for every instance, or only those running one of `modules`. */
 export const OperatorStep = z.object({
   text: z.string().min(1).max(2000),
-  plugins: z.array(ModuleName).min(1).max(50).optional()
+  modules: z.array(ModuleName).min(1).max(50).optional()
 }).strict()
 export type OperatorStep = z.infer<typeof OperatorStep>
 
@@ -57,15 +57,15 @@ export interface UpdatePreview {
   /** `newer`: an update; `same`: this version runs already; `older`: going back, which the preview does not cover. */
   direction: 'newer' | 'same' | 'older'
   /** The steps of the releases after `from`, up to `to`, that apply to this instance. */
-  steps: { version: string, text: string, plugins: string[] }[]
+  steps: { version: string, text: string, modules: string[] }[]
   /** Core's migrations the database lacks, with what each changes. */
   migrations: { tag: string, note: string }[]
   /** Installed modules that won't run after it, and why (in English, shown as is). */
-  plugins: { name: string, version: string, problem: string }[]
+  modules: { name: string, version: string, problem: string }[]
   /** Background data migrations not done yet. */
   openDataMigrations: { id: string, version: number, state: string | null }[]
   /** Modules whose `contractAfter` marks are not met. */
-  blocking: { plugin: string, version: string, problem: string }[]
+  blocking: { module: string, version: string, problem: string }[]
   /** True when no module would be left out and nothing blocks. */
   ready: boolean
 }
@@ -76,7 +76,7 @@ export interface UpgradeView {
   shadeFrom: string | null
   shadeTo: string
   /** Modules whose version changed: installed (`from` null), updated, or removed (`to` null). */
-  plugins: { name: string, from: string | null, to: string | null }[]
+  modules: { name: string, from: string | null, to: string | null }[]
   migrations: { core: string[], modules: Record<string, string[]> }
   /** The backup taken before its migrations, or null. */
   backupId: string | null

@@ -14,7 +14,7 @@ export const errorLog = pgTable('error_log', {
   source: text('source').notNull(),
   /** `error` or `warning` (decision 0018 point 2): a warning never fires `new-error` or makes a module unhealthy. */
   level: text('level', { enum: ['error', 'warning'] }).notNull().default('error'),
-  plugin: text('module'),
+  module: text('module'),
   /** The core feature whose schedule or queue failed (decision 0003 point 20.6), for its health; null for the rest. */
   feature: text('feature'),
   /** The hook or job it came from. */
@@ -76,14 +76,14 @@ export const permissionRefusals = pgTable('permission_refusals', {
  * Every module actor shares the system's id, so they are counted by the module's name instead.
  */
 export const moduleRefusals = pgTable('module_refusals', {
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   hour: timestamp('hour', { withTimezone: true }).notNull(),
   count: integer('count').notNull().default(0),
   /** The last action refused, for the alert. */
   lastAction: text('last_action').notNull(),
   lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
-  primaryKey({ columns: [t.plugin, t.hour] }),
+  primaryKey({ columns: [t.module, t.hour] }),
   index('module_refusals_hour_idx').on(t.hour)
 ])
 

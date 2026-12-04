@@ -80,7 +80,7 @@ describe('a content export (decision 0007 point 11.12)', () => {
     const token = await createApiToken({ ...context('admin'), actor: { id: ann.id, role: 'admin', name: ann.name } }, { name: 'site build', kind: 'read' })
     await insertAccounts(test.db, [{ email: 'bezoeker@example.org', name: 'Bezoeker Voorbeeld' }])
     await test.db.transaction(tx => writeProviderSettings(tx, cli(), 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: SMTP_SECRET }))
-    await test.owner.insert(tables.plugins).values({ name: 'shop', enabled: true, settings: { currency: 'EUR', apiKey: PLUGIN_SECRET }, secrets: { apiKey: SEALED_PLUGIN_SECRET } })
+    await test.owner.insert(tables.modules).values({ name: 'shop', enabled: true, settings: { currency: 'EUR', apiKey: PLUGIN_SECRET }, secrets: { apiKey: SEALED_PLUGIN_SECRET } })
 
     // Content: a post, published and changed since (its draft); a picture.
     const post = await createEntry(cli(), 'entry-probe-posts', { data: { title: 'Contact', slug: 'contact', date: '2026-11-01' } })

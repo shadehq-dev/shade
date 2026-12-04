@@ -46,7 +46,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.moduleOauthGrants, tables.moduleOauthStates, tables.auditLog, tables.plugins, tables.moduleBackups]) await test.owner.delete(table)
+    for (const table of [tables.moduleOauthGrants, tables.moduleOauthStates, tables.auditLog, tables.modules, tables.moduleBackups]) await test.owner.delete(table)
     mock = mockAuthorizationServer(REDIRECT)
     restore = stubModuleNetwork({ resolve: async () => ['8.8.8.8'], send: (url, request) => mock.send(url, request) })
     runtime = testRuntimeOn(test.db, { env: { SHADE_API_URL: ADMIN }, redis: redis = memoryRedis(), plugins: loaded, teamAuth: ADMIN })
@@ -57,7 +57,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
       cookies[name] = await signInTeam((path, init) => send(path, init), `${name}@example.test`)
     }
     await updateModuleSettings(admin(), 'oauth-probe', { values: { mockClientId: MOCK_CLIENT_ID, mockClientSecret: MOCK_CLIENT_SECRET } })
-    await test.owner.update(tables.plugins).set({ enabled: true }).where(eq(tables.plugins.name, 'oauth-probe'))
+    await test.owner.update(tables.modules).set({ enabled: true }).where(eq(tables.modules.name, 'oauth-probe'))
   })
   afterEach(() => restore())
 
@@ -106,7 +106,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     expect(response.headers.get('location')).toBe('/modules?oauth=connected')
     expect(mock.calls.exchanges).toBe(1)
     const row = await grant()
-    expect(row).toMatchObject({ plugin: 'oauth-probe', provider: 'mock', account: 'default', status: 'connected', scope: 'profile.read' })
+    expect(row).toMatchObject({ module: 'oauth-probe', provider: 'mock', account: 'default', status: 'connected', scope: 'profile.read' })
     for (const issued of mock.issued) expect(JSON.stringify(row)).not.toContain(issued)
     expect(row!.accessTokenSealed).toMatch(/^v2\./)
     expect(await (await me()).json()).toEqual({ name: 'Probe Person', scope: 'profile.read' })
@@ -262,7 +262,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
   it('revokes the tokens at the provider when the plugin is uninstalled, and never backs them up', async () => {
     await connect()
     const refresh = mock.issued[1]!
-    await test.owner.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'oauth-probe'))
+    await test.owner.update(tables.modules).set({ enabled: false }).where(eq(tables.modules.name, 'oauth-probe'))
     await uninstallModule(admin(), 'oauth-probe', { confirm: 'oauth-probe' })
     expect(mock.calls.revoked).toEqual([refresh])
     expect(await grant()).toBeUndefined()

@@ -55,7 +55,7 @@ async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadeModule
   const warnings = await moduleErrorCount({ db }, plugin.name, now, 'warning')
   const failedWebhooks = await failedWebhooksOf({ db }, plugin.name)
   const failedJobs = await failedJobsOf(db, plugin.name, new Date(now.getTime() - FAILED_JOBS_WINDOW_MS))
-  const [check] = await db.select().from(moduleHealthChecks).where(eq(moduleHealthChecks.plugin, plugin.name))
+  const [check] = await db.select().from(moduleHealthChecks).where(eq(moduleHealthChecks.module, plugin.name))
   const own = check ? { ok: check.ok, outcome: check.outcome as HealthCheckOutcome, note: check.note, checkedAt: check.checkedAt.toISOString() } : null
 
   const problems: HealthProblem[] = [
@@ -159,8 +159,8 @@ export async function runHealthChecks(host: HealthCheckHost, signal: AbortSignal
     if (typeof plugin.health !== 'function') return
     const result = await runCheck(plugin.health, host.contextFor(plugin.name), signal, host.timeoutMs ?? HEALTH_CHECK_TIMEOUT_MS)
     const values = { ...result, checkedAt: now() }
-    await db(host).insert(moduleHealthChecks).values({ plugin: plugin.name, ...values })
-      .onConflictDoUpdate({ target: moduleHealthChecks.plugin, set: values })
+    await db(host).insert(moduleHealthChecks).values({ module: plugin.name, ...values })
+      .onConflictDoUpdate({ target: moduleHealthChecks.module, set: values })
   }))
   signal.throwIfAborted()
 

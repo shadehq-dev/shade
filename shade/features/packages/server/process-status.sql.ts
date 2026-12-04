@@ -11,7 +11,7 @@ import type { ConnectionStatus } from '../../../kernel/ports.ts'
  * at the `packages` message or their next re-read: the row is the truth, the message only says "re-read".
  */
 export const moduleProcessStatus = pgTable('module_process_status', {
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   process: text('process').notNull(),
   /** The worker's id (host name + pid + a random part). */
   holder: text('holder').notNull(),
@@ -32,7 +32,7 @@ export const moduleProcessStatus = pgTable('module_process_status', {
   restartRequestedAt: timestamp('restart_requested_at', { withTimezone: true }),
   updatedAt: updatedAt()
 }, t => [
-  primaryKey({ columns: [t.plugin, t.process, t.holder] }),
+  primaryKey({ columns: [t.module, t.process, t.holder] }),
   index('module_process_status_updated_at_idx').on(t.updatedAt),
   check('module_process_status_mode_check', sql`${t.mode} in ('singleton', 'per-instance')`),
   check('module_process_status_status_check', sql`${t.status} in ('starting', 'running', 'backoff', 'failed', 'stopped')`),

@@ -111,7 +111,7 @@ pages](https://docs.shadehq.dev/guide/people-and-security/accounts) in the docs 
   body); shade-frontend's `packages/astro/src/tree/ShadeServerIsland.astro`
   and `visitor.ts` (`visitorProjection`, `accountSessionUrl`: a part per visitor's server island); `site/astro.config.mjs` (`SHADE_ACCOUNT_URL`);
   `site/Caddyfile`.
-- **Modules' account routes** (decision 0009; [Writing a module](https://docs.shadehq.dev/developers/plugins/routes#account-routes)):
+- **Modules' account routes** (decision 0009; [Writing a module](https://docs.shadehq.dev/developers/modules/routes#account-routes)):
   - `auth: 'account'` on `ModuleRoute` (`shade/kernel/modules/define.ts`, with `ModuleAccount` and
     `DEFAULT_USER_RATE_LIMIT`, `ACCOUNT_ROUTE_IP_LIMIT`); the loader (`loader.ts`, `validateModule`) refuses
     unknown auth modes, public routes without a rate limit, a rate limit counted by a key the route's callers can

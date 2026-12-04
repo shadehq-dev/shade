@@ -11,7 +11,7 @@ import { contacts } from '../../../features/contacts/server/index.ts'
  */
 export const mailingListSubscriptions = pgTable('mailing_list_subscriptions', {
   id: id(),
-  plugin: text('module').notNull(),
+  module: text('module').notNull(),
   list: text('list').notNull(),
   /** The person: their contact stays while a subscription refers to it (erasure removes the subscriptions first). */
   contactId: uuid('contact_id').notNull().references(() => contacts.id, { onDelete: 'restrict' }),
@@ -34,7 +34,7 @@ export const mailingListSubscriptions = pgTable('mailing_list_subscriptions', {
   /** `one-click`, `link`, `bounce` or `complaint`. */
   endedBy: text('ended_by')
 }, t => [
-  uniqueIndex('mailing_list_subscriptions_list_contact_idx').on(t.plugin, t.list, t.contactId),
+  uniqueIndex('mailing_list_subscriptions_list_contact_idx').on(t.module, t.list, t.contactId),
   uniqueIndex('mailing_list_subscriptions_unsubscribe_token_idx').on(t.unsubscribeToken),
   index('mailing_list_subscriptions_confirm_token_idx').on(t.confirmTokenHash),
   index('mailing_list_subscriptions_contact_idx').on(t.contactId)

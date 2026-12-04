@@ -49,7 +49,7 @@ describe('capability states (decision 0011)', () => {
   })
   beforeEach(async () => {
     setUntrustedModules([])
-    for (const table of [tables.untrustedModules, tables.plugins, tables.moduleCapabilities, tables.moduleRefusals]) await test.owner.delete(table)
+    for (const table of [tables.untrustedModules, tables.modules, tables.moduleCapabilities, tables.moduleRefusals]) await test.owner.delete(table)
     await updateUntrustedModuleSettings(as(), { allowUntrusted: true })
   })
 
@@ -59,7 +59,7 @@ describe('capability states (decision 0011)', () => {
   /** As the runtime does after an install, with the modules switched on: the bridge answers only a module that is on. */
   async function reload() {
     const rows = await listUntrustedModuleRows(test)
-    for (const row of rows) await test.owner.insert(tables.plugins).values({ name: row.name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
+    for (const row of rows) await test.owner.insert(tables.modules).values({ name: row.name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.modules.name, set: { enabled: true } })
     setUntrustedModules(rows.map(row => untrustedModuleOf(row, noSandbox)))
   }
 
@@ -77,7 +77,7 @@ describe('capability states (decision 0011)', () => {
       message: 'The readme-cards plugin does not have the email capability (not declared)'
     })
     // Counted for the module (decision 0011 point 18), never for an account.
-    const [counted] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.plugin, 'readme-cards'))
+    const [counted] = await test.owner.select().from(tables.moduleRefusals).where(eq(tables.moduleRefusals.module, 'readme-cards'))
     expect(counted).toMatchObject({ count: 2, lastAction: 'capability.email' })
     // Its kv, which it declares, works.
     await sandboxCall(bridge(), 'readme-cards', 'kv.set', { key: 'stars', value: 12 })

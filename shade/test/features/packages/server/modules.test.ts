@@ -48,7 +48,7 @@ describe('plugin switch and settings', () => {
   })
   beforeEach(async () => {
     rebuilds = []
-    await test.owner.delete(tables.plugins)
+    await test.owner.delete(tables.modules)
     await refreshInstalledModuleSwitch(test)
   })
   afterEach(() => setInstalledModuleSwitch([], []))
@@ -81,7 +81,7 @@ describe('plugin switch and settings', () => {
     expect(saved).toMatchObject({ needsSetup: false, settings: { values: { mode: 'live' }, secrets: { apiKey: true } } })
     expect(JSON.stringify(saved)).not.toContain('live_abc123')
 
-    const [row] = await test.owner.select().from(tables.plugins)
+    const [row] = await test.owner.select().from(tables.modules)
     expect(JSON.stringify(row)).not.toContain('live_abc123')
     expect(await readModuleSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'live', days: 14, remind: false, notify: [] })
     // A module's code (ctx.plugin) gets its own settings only (decision 0012).
@@ -155,7 +155,7 @@ describe('plugin switch and settings', () => {
     expect(isInstalledModuleOn('shop')).toBe(true)
 
     // The switch row says billing is off (another process, a hand-edited row): shop is off too, whatever its own row says.
-    await test.owner.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'billing'))
+    await test.owner.update(tables.modules).set({ enabled: false }).where(eq(tables.modules.name, 'billing'))
     await refreshInstalledModuleSwitch(test)
     expect(isInstalledModuleOn('billing')).toBe(false)
     expect(isInstalledModuleOn('shop')).toBe(false)
@@ -165,7 +165,7 @@ describe('plugin switch and settings', () => {
     // Uninstalling or removing billing while shop is on is refused, naming shop; nothing is removed.
     await expect(uninstallModule(admin(), 'billing', { confirm: 'billing' })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('"shop" need "billing"') })
     await expect(removeModulePackage(admin(), 'billing')).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('"shop" need "billing"') })
-    expect((await test.owner.select().from(tables.plugins).where(eq(tables.plugins.name, 'billing'))).length).toBe(1)
+    expect((await test.owner.select().from(tables.modules).where(eq(tables.modules.name, 'billing'))).length).toBe(1)
 
     await setModuleEnabled(admin(), 'shop', { enabled: false })
     // With shop off, billing may go; the uninstall names shop, whose use of billing's data goes with it.
@@ -185,13 +185,13 @@ describe('plugin switch and settings', () => {
 
   it('gives a plugin its settings as its fields define them: defaults filled in, addresses checked (review plugins 4)', async () => {
     const own = () => getModuleSettings(forModule(admin(), 'billing'), 'billing')
-    await test.owner.update(tables.plugins).set({ settings: {} }).where(eq(tables.plugins.name, 'billing'))
+    await test.owner.update(tables.modules).set({ settings: {} }).where(eq(tables.modules.name, 'billing'))
     expect(await own()).toMatchObject({ mode: 'test', days: 14, remind: false, notify: [] })
     await updateModuleSettings(admin(), 'billing', { values: { mode: 'live', notify: [' Ann@Example.org ', 'ann@example.org', 'bob@example.org'] } })
     expect(await own()).toMatchObject({ mode: 'live', notify: ['ann@example.org', 'bob@example.org'] })
     await expect(updateModuleSettings(admin(), 'billing', { values: { notify: ['not an address'] } })).rejects.toMatchObject({ code: 'VALIDATION' })
     // A stored value that no longer fits its field (a kind that changed) reads as the field's default.
-    await test.owner.update(tables.plugins).set({ settings: { days: 'soon', mode: 'never' } }).where(eq(tables.plugins.name, 'billing'))
+    await test.owner.update(tables.modules).set({ settings: { days: 'soon', mode: 'never' } }).where(eq(tables.modules.name, 'billing'))
     expect(await own()).toMatchObject({ days: 14, mode: 'test' })
   })
 })
