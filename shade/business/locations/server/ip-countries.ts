@@ -173,7 +173,10 @@ export function packIpCountries(csv: string, month: string): IpCountryData {
       previous = key
     }
     for (const [, country] of keyed) bytes.push(countries.indexOf(country))
-    return gzipSync(Buffer.from(bytes), { level: 9 }).toString('base64')
+    const packed = gzipSync(Buffer.from(bytes), { level: 9 })
+    // The gzip header's OS byte is the machine's (0x0a on Windows, 0x03 on Linux): fixed, so every machine makes the same data.
+    packed[9] = 0x0a
+    return packed.toString('base64')
   }
   return { month, countries: countries.join(''), v4: pack(v4, 0n, 32n), v6: pack(v6, 64n, 128n) }
 }

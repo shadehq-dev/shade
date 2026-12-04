@@ -36,5 +36,7 @@ paths = [
   '''apps/api/test/console/restore-drill\.test\.ts''',
   '''apps/api/test/http/middleware/protection\.test\.ts''',
   '''apps/api/test/http/middleware/request-log\.test\.ts''',
+  # A made-up island secret in the dispatch test, before the file was renamed to modules.dispatch.test.ts; stays for the history.
+  '''apps/api/test/http/controllers/plugins\.dispatch\.test\.ts''',
   '''shade/test/kernel/protection/webhooks\.test\.ts''',
 ]

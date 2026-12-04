@@ -76,7 +76,8 @@ case "$1 $2" in
           *) cp "$STUB_CADDYFILE" "$SHADE_DIR/caddy/Caddyfile"; echo "SHADE_IMAGE=$STUB_IMAGE" > "$SHADE_DIR/.env" ;;
         esac ;;
       *'node -p'*)
-        img=$(echo "$*" | sed 's/.* \\([^ ]*\\) node -p.*/\\1/')
+        # printf, not echo: dash's echo turns the backslash-n inside the node expression into a line break.
+        img=$(printf '%s\\n' "$*" | sed 's/.* \\([^ ]*\\) node -p.*/\\1/')
         ! in_list "$img" "$STUB_MARK_FAIL" || exit 1
         echo ok
         case "$img" in sha-old|*:0.1.0) echo "$STUB_MARKED_OLD" ;; *) echo "$STUB_MARKED_NEW" ;; esac | tr ',' '\\n' | grep . || true ;;
