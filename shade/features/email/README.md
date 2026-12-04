@@ -76,7 +76,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   - Core's emails: team `team.invite`, `team.password-reset`, `team.email-change` (to the new address) and
     `team.email-change-notice` (to the old one); users `users.confirm`, `users.account-exists` and
     `users.password-reset`; alerts `alerts.security` (every alert rule; the alert's title and lines stay SHADE's),
-    `alerts.backup-downloaded`, `alerts.instance-exported`, `alerts.audit-exported` and `alerts.plugin-switched-off`.
+    `alerts.backup-downloaded`, `alerts.instance-exported`, `alerts.audit-exported` and `alerts.package-switched-off`.
     The audit entry `email.templates.update` has `meta.change` `edit` or `reset` and `meta.language`; the screen is
     Settings › Email › Messages (`/email/messages`).
   - API: `GET /api/email/templates`, `POST /api/email/templates/:id/test`, and with the session only

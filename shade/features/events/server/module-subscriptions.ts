@@ -15,7 +15,7 @@ import { forgetModuleSubscriptions, subscribe, type ModuleSubscriber } from './s
  * Modules' subscriptions (decision 0014 point 5): a module hears core's and other modules' events in the manifest part
  * `on`, with the capability `subscribe` (its consent lines are the events it hears); an untrusted module's `on` (its
  * sandbox package's list) calls its sandbox.
- * - **durable** (the default): a job of the module's own queue, `plugin:<module>:on:<event>`, run on the worker as the
+ * - **durable** (the default): a job of the module's own queue, `package:<module>:on:<event>`, run on the worker as the
  *   module's own actor (`asModule`, its `uses`; never the rights of whoever caused the event), retried, recorded, and
  *   waiting while the module is off. Its handler gets the full view.
  * - **immediate**: right after the commit, at most once, as the module, without a database; it names its repair. Never
@@ -106,12 +106,12 @@ async function hearsNow(ctx: ServiceContext): Promise<boolean> {
   }
 }
 
-/** Subscribes each of `plugin`'s wanted events, as the module, under its own key (`plugin:<module>:on:<event>`). */
+/** Subscribes each of `plugin`'s wanted events, as the module, under its own key (`package:<module>:on:<event>`). */
 function subscribeModule(plugin: ShadeModule, from: ModuleSubscriber['from']): void {
   const name = plugin.name
   const subscriber = { name, from }
   for (const wanted of wantedOf(plugin)) {
-    const key = `plugin:${name}:on:${wanted.event}`
+    const key = `package:${name}:on:${wanted.event}`
     if (wanted.delivery === 'immediate') {
       subscribe(wanted.event, key, (ctx, event) => {
         if (!isInstalledModuleOn(name)) return

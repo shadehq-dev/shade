@@ -154,7 +154,7 @@ async function stagedPackages(db: DbOrTx): Promise<Map<string, { version: string
 
 /**
  * The server packages for the Modules screen (`listInstalledPackages`), each with the version staged for a later SHADE
- * and the version kept to switch to, with why it can't be now. Permission: `plugins.read`. `settings` defaults to the
+ * and the version kept to switch to, with why it can't be now. Permission: `packages.read`. `settings` defaults to the
  * context's trusted keys with approvals off.
  */
 export async function listModulePackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, ModulePackageLeftOut>> = {}, settings?: PackageTrustSettings): Promise<{ packages: InstalledModulePackage[], restartPending: boolean }> {
@@ -179,11 +179,11 @@ async function rowsOf(db: DbOrTx, name: string): Promise<{ kept: PreviousRow, in
 
 /**
  * What switching `name` to its kept version means, for its dialog: the direction, why it can't now, and whether its
- * capability states are restored as they were or the consent screen is shown (`summary`). Permission: `plugins.manage`.
+ * capability states are restored as they were or the consent screen is shown (`summary`). Permission: `packages.manage`.
  * NOT_FOUND without a kept version.
  */
 export async function keptPackageSwitch(ctx: ServiceContext, name: string, settings: PackageTrustSettings): Promise<KeptPackageSwitch> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { kept, installed } = await rowsOf(db(ctx), name)
   const problem = await keptProblem(db(ctx), kept, installed, settings)
   const pkg = ModulePackageFile.safeParse(kept.package)
@@ -195,16 +195,16 @@ export async function keptPackageSwitch(ctx: ServiceContext, name: string, setti
 /**
  * Switches a module to its kept version (batch UP2): back to the version an update replaced, or forward again to the
  * one a switch back replaced. It runs after the next restart, which runs the start's checks on it again.
- * - Permission: `plugins.manage`; a kept approved package needs no new approval while its approval still holds.
+ * - Permission: `packages.manage`; a kept approved package needs no new approval while its approval still holds.
  * - CONFLICT, saying why, while the rule refuses it (`keptProblem`, decision 0004 point 6).
  * - Its capability states are restored as they were when it was replaced; when they can't be (it declares capabilities
  *   it held no state for), `input.accepted` must agree to it as an update's consent screen asks (VALIDATION otherwise).
  * - The installed version becomes the kept one, and a staged package of the module goes (it was consented to against
  *   the version replaced).
- * - Audit `plugins.switch-version`, with both versions, the direction and how the states were set.
+ * - Audit `packages.switch-version`, with both versions, the direction and how the states were set.
  */
 export async function switchToKeptPackage(ctx: ServiceContext, name: string, input: SwitchKeptPackageInput, settings: PackageTrustSettings): Promise<KeptPackageSwitch> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { accepted } = parseInput(SwitchKeptPackageInput, input)
   const before = await rowsOf(db(ctx), name)
   const problem = await keptProblem(db(ctx), before.kept, before.installed, settings)
@@ -236,8 +236,8 @@ export async function switchToKeptPackage(ctx: ServiceContext, name: string, inp
       }
     }
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.switch-version',
-      targetType: 'plugin',
+      action: 'packages.switch-version',
+      targetType: 'package',
       targetId: name,
       summary: `Switched the ${name} package ${direction} from ${installed.version} to ${kept.version}`,
       meta: { from: installed.version, to: kept.version, direction, states: restores ? 'restored' : 'consented' }

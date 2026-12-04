@@ -59,7 +59,7 @@ export async function usageOf(db: DbOrTx, id: string, options: { trashed?: boole
   // Where modules use it beyond their collections' fields (decision 0012): the website module's theme fonts.
   for (const [plugin, find] of moduleMediaUsers()) {
     for (const use of await find(db, id)) {
-      usage.push({ kind: 'plugin', collection: null, id: plugin, title: use.title, in: use.live === false ? ['latest'] : ['latest', 'published'], locations: use.locations })
+      usage.push({ kind: 'package', collection: null, id: plugin, title: use.title, in: use.live === false ? ['latest'] : ['latest', 'published'], locations: use.locations })
     }
   }
   return usage

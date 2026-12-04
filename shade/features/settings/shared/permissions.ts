@@ -4,7 +4,7 @@ import { defineModulePermissions } from '../../../kernel/module.ts'
 export const settingsPermissions = defineModulePermissions('settings', {
   namespaces: ['settings', 'maintenance'],
   actions: {
-    'settings.read': ['never-plugin', 'never-ai'],
+    'settings.read': ['never-package', 'never-ai'],
     'settings.update': ['admin'],
     /**
      * Switch maintenance mode on and off, and work in the admin while it is on (decision 0004 point 14). The admin role

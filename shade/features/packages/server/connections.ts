@@ -17,7 +17,7 @@ import { outboundLimitOf } from './outbound-limits.ts'
  * capability (decision 0002 point 9.5). The transports, limits, backoff and reconnecting are
  * the kernel's (`kernel/connections.ts`); here is what only the module manager knows: which hosts the module declared and
  * the admin agreed to, read at every attempt (so a withdrawn capability or host refuses the next reconnect), and the
- * refusal in the capability's words, counted for the module (`plugin_refusals`) whether the module catches it or not.
+ * refusal in the capability's words, counted for the module (`module_refusals`) whether the module catches it or not.
  *
  * Only a process's context has it (`withProcessConnections`): routes, schedules, thread tasks and the sandbox do not, so
  * a connection is never held by something that ends in seconds or multiplies per container role.
@@ -67,7 +67,7 @@ export function moduleConnections(ctx: ServiceContext, options: ModuleConnection
     ...networkSeams(),
     authorize,
     // Each attempt, the first and every reconnect, counts against the module's limit for the host (decision 0011 point 13).
-    onAttempt: async url => countOutboundCall(`plugin:${plugin}`, url, await outboundLimitOf(ctx, plugin)),
+    onAttempt: async url => countOutboundCall(`package:${plugin}`, url, await outboundLimitOf(ctx, plugin)),
     ...(options.limiter ? { limiter: options.limiter } : {}),
     ...(options.onChange ? { onChange: options.onChange } : {}),
     ...(options.timings ? { timings: options.timings } : {}),
@@ -82,7 +82,7 @@ export function moduleConnections(ctx: ServiceContext, options: ModuleConnection
       } catch (error) {
         if (error instanceof ConnectionLimitError) throw forbidden(`The ${plugin} plugin already holds ${error.limit} connections, the most it may`)
         if (!(error instanceof OutboundRefusal)) throw error
-        await recordPermissionRefusal(ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
+        await recordPermissionRefusal(ctx, { kind: 'package', plugin, action: 'capability.network', reason: error.reason, via: ctx.via })
         throw forbidden(connectionRefusal(plugin, error.target, error.reason))
       }
     },

@@ -56,7 +56,7 @@ describe('plugin updates (batch UP2)', () => {
       expect(summary).toMatchObject({ staged: true, previousVersion: '0.0.1', version: '0.0.2' })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.1' }])
       expect((await listModulePackages(ctx(), { 'dev-probe': '0.0.1' }, {}, settings)).packages[0]).toMatchObject({ version: '0.0.1', active: true, staged: { version: '0.0.2', shade: '^99.0.0' } })
-      const [audit] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.stage'))
+      const [audit] = await test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'packages.stage'))
       expect(audit).toMatchObject({ summary: 'Staged the dev-probe package 0.0.2 (trusted, signed by rg-digital), for SHADE ^99.0.0', meta: { shade: '^99.0.0' } })
       // Not this SHADE's to switch in.
       expect(await stagedToSwitchIn(test)).toEqual([])
@@ -72,7 +72,7 @@ describe('plugin updates (batch UP2)', () => {
       await installModulePackage(ctx(), signed(), trusting(http))
       await installModulePackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting())
       // SHADE moved on to a version the staged package fits (its range as the running SHADE reads it).
-      await test.owner.execute(sql`update plugin_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
+      await test.owner.execute(sql`update module_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
       expect(await stagedToSwitchIn(test)).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
       expect(await switchInStagedPackages(ctx())).toEqual({ switched: [{ name: 'dev-probe', from: '0.0.1', to: '0.0.2' }], dropped: [] })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
@@ -84,7 +84,7 @@ describe('plugin updates (batch UP2)', () => {
     it('is dropped at the start, saying why, when what was agreed to no longer covers it', async () => {
       await installModulePackage(ctx(), signed(), trusting(http))
       await installModulePackage(ctx(), signed({ version: '0.0.2', shade: '^99.0.0' }), trusting())
-      await test.owner.execute(sql`update plugin_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
+      await test.owner.execute(sql`update module_staged_packages set package = jsonb_set(package, '{shade}', '"*"')`)
       // The installed version's states lost meanwhile: the staged one's http asks again, and nothing agreed to it.
       await test.owner.delete(tables.moduleCapabilities)
       await test.owner.update(tables.modulePackages).set({ package: { ...signed(), capabilities: {} } as never })
@@ -118,7 +118,7 @@ describe('plugin updates (batch UP2)', () => {
       expect(summaries.map(summary => [summary.name, summary.previousVersion])).toEqual([['dev-probe', '0.0.1'], ['dev-probe-helper', null]])
       await installModulePackages(ctx(), { acceptTrusted: true, packages: [{ file: signed({ version: '0.0.2' }) }, { file: helper(), accepted: http }] })
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }, { name: 'dev-probe-helper', version: '1.0.0' }])
-      const audit = await test.owner.select({ summary: tables.auditLog.summary, meta: tables.auditLog.meta }).from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.install'))
+      const audit = await test.owner.select({ summary: tables.auditLog.summary, meta: tables.auditLog.meta }).from(tables.auditLog).where(eq(tables.auditLog.action, 'packages.install'))
       expect(audit.at(-1)).toMatchObject({ summary: 'Installed the dev-probe-helper package 1.0.0 (trusted, signed by rg-digital)', meta: { with: ['dev-probe'] } })
     })
 
@@ -161,7 +161,7 @@ describe('plugin updates (batch UP2)', () => {
       expect((await listModulePackages(ctx(), {}, {}, settings)).packages[0]).toMatchObject({ version: '0.0.1', kept: { version: '0.0.2', direction: 'forward', problem: null } })
       await switchToKeptPackage(ctx(), 'dev-probe', {}, settings)
       expect(await installed()).toEqual([{ name: 'dev-probe', version: '0.0.2' }])
-      const audit = await test.owner.select({ summary: tables.auditLog.summary }).from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.switch-version'))
+      const audit = await test.owner.select({ summary: tables.auditLog.summary }).from(tables.auditLog).where(eq(tables.auditLog.action, 'packages.switch-version'))
       expect(audit.map(entry => entry.summary)).toEqual(['Switched the dev-probe package back from 0.0.2 to 0.0.1', 'Switched the dev-probe package forward from 0.0.1 to 0.0.2'])
     })
 
@@ -199,7 +199,7 @@ describe('plugin updates (batch UP2)', () => {
       // Against the installed version nothing asks again, so the consent screen's empty answer is enough.
       expect(await switchToKeptPackage(ctx(), 'dev-probe', {}, settings)).toMatchObject({ restores: false })
       expect((await states()).map(({ capability, state }) => ({ capability, state }))).toEqual([{ capability: 'http', state: 'active' }])
-      const [audit] = await test.owner.select({ meta: tables.auditLog.meta }).from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.switch-version'))
+      const [audit] = await test.owner.select({ meta: tables.auditLog.meta }).from(tables.auditLog).where(eq(tables.auditLog.action, 'packages.switch-version'))
       expect(audit?.meta).toMatchObject({ states: 'consented' })
     })
 

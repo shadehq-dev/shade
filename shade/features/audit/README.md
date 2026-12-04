@@ -55,11 +55,11 @@ put
   AGENTS.md and [Architecture](https://docs.shadehq.dev/developers/architecture).
 - **Who is the actor:** `ctx.actor` and `ctx.via`, set by `contextFromSession` (`admin`), `contextFromToken`
   (`api` or `mcp`), `baseContext(runtime, 'api')` for core's account API routes (no actor), the module's own actor
-  (`moduleActor`, name `plugin:<name>`, decision 0011) for modules' public and user routes, their schedules, their
+  (`moduleActor`, name `package:<name>`, decision 0011) for modules' public and user routes, their schedules, their
   payment handlers and the events they hear (`asModule`), and `cli` for scripts
   and jobs (`apps/api/src/bootstrap/worker.ts`, the kernel's `Scheduler`). `recordAudit` sets `actorModule` from a module
   actor's role; the screen shows *Module {name}* (`audit.plugin`) only from it,
-  never from `actorName`, and `TeamMemberName` refuses names starting with `plugin:`. Better Auth's database hooks in
+  never from `actorName`, and `TeamMemberName` refuses names starting with `package:`. Better Auth's database hooks in
   `shade/features/team/server/auth.ts` write `team.login` and passkey entries.
 
 ## Tests
@@ -87,14 +87,14 @@ Postgres integration tests, and one Playwright test:
 - `shade/test/features/team/server/team.two-factor.test.ts` — `Turned on two-factor` recorded as `team.security`.
 - `shade/module-sdk/test/server.content.test.ts` and `apps/api/test/http/controllers/modules.actor.test.ts` — a module's writes through the
   content services, from its routes, its job and another module's subscriptions, recorded with no actor id, the name
-  `plugin:<name>` and `actorModule`.
-- `shade/test/features/team/server/team.test.ts` — no account can be named `plugin:…`, and an actor merely named so is
+  `package:<name>` and `actorModule`.
+- `shade/test/features/team/server/team.test.ts` — no account can be named `package:…`, and an actor merely named so is
   recorded with `actorModule` null.
 - `shade/test/features/ai/server/mcp/tools.test.ts` — four AI page edits give four entries with the ai user as actor and
   `via: 'mcp'`.
-- `shade/test/features/packages/server/modules.test.ts` — `plugins.enable` / `plugins.disable` entries in order.
-- `shade-plugin-appointments` `test/server/turn-off.test.ts` — `plugins.export`, `plugins.uninstall`,
-  `plugins.backup.download` and `plugins.backup.delete` are recorded.
+- `shade/test/features/packages/server/modules.test.ts` — `packages.enable` / `packages.disable` entries in order.
+- `shade-plugin-appointments` `test/server/turn-off.test.ts` — `packages.export`, `packages.uninstall`,
+  `packages.backup.download` and `packages.backup.delete` are recorded.
 
 Most other actions in the tables above have no test asserting their audit entry.
 
@@ -103,8 +103,8 @@ Most other actions in the tables above have no test asserting their audit entry.
 Facts the guide used to give, kept here for developers.
 
 - The `audit_log` table (`server/audit.sql.ts`): `id` (uuid); `actor_id` (null for visitors, the system actor, and
-  after the team member row is deleted, `ON DELETE SET NULL`); `actor_name` (the name at the time; `plugin:<name>` for
-  a module acting as itself); `actor_plugin` (set from the actor's role, never from a name; null for people, tokens and
+  after the team member row is deleted, `ON DELETE SET NULL`); `actor_name` (the name at the time; `package:<name>` for
+  a module acting as itself); `actor_module` (set from the actor's role, never from a name; null for people, tokens and
   the system; the screen shows *Module {name}* only from it); `action` (`<area>.<verb>` or longer, lowercase with
   dashes, `AuditAction`, checked by `recordAudit`, which throws on anything else; not a fixed list: events such as
   `team.login` are not permissions); `target_type` (`pages`, `media`, `user`, `api_token`, `plugin`, …); `target_id`
@@ -131,7 +131,7 @@ Facts the guide used to give, kept here for developers.
   no user; it is not a row in `team_members`, so `recordAudit` stores `actor_id` null and keeps the name. Core's own
   work acts as the `system` role named `system: <work>` (via `cli`); a module's schedules, routes for visitors and
   anyone, payment handlers and the events it hears use the same id with role `plugin`, name
-  `plugin:<name>` and `actor_plugin` set. Other services use the same check when filling `updated_by` / `created_by`
+  `package:<name>` and `actor_module` set. Other services use the same check when filling `updated_by` / `created_by`
   columns.
 - Reading (`listAudit`, `GET /api/audit`, session only, so API tokens cannot read it): newest first by default (`order:
   'asc'` for oldest first); filters `actorId`, `action` (exact, max 100 characters), `targetType`, `targetId`, `via`,
@@ -151,7 +151,7 @@ Facts the guide used to give, kept here for developers.
   target `api_token`; accounts on/off `settings.update` target `service`, `accounts.*` target `user`; email and
   payments settings `settings.update` target `service` (`email`); `payments.refund` target `payment`;
   `calendars.hours.update` target `calendar`; modules target `plugin` with `target_id` the module name
-  (`plugins.uninstall` meta backup id, rows, `formConnections`, `failedDeliveries`); appointments target `appointment`;
+  (`packages.uninstall` meta backup id, rows, `formConnections`, `failedDeliveries`); appointments target `appointment`;
   commerce `commerce-order` (checkout meta total), `commerce.stock.manage` target `commerce-stock` (`target_id` = SKU);
   `commerce.orders.expire` via `cli`, system actor; refund reason in `meta.reason`; `errors.resolve`/`errors.reopen`
   target `error` (meta source, count); `errors.alert` target `alert` (meta rule, count); alert rules `settings.update`

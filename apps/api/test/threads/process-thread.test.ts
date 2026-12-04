@@ -68,7 +68,7 @@ describe('runProcessThread', () => {
     const rows = await test.owner.select().from(tables.moduleKvData).where(eq(tables.moduleKvData.plugin, 'process-probe')).orderBy(tables.moduleKvData.key)
     expect(rows.map(({ key, value, counter }) => ({ key, value, counter }))).toEqual([
       // The module's own actor (what its `uses` lists, nothing more), with its singleton lease's token, and the connections only a process's context has (decision 0014 point 13).
-      { key: 'started-as', value: { role: 'plugin', plugin: 'process-probe', leaseToken: 7, hasConnections: true }, counter: null },
+      { key: 'started-as', value: { role: 'package', plugin: 'process-probe', leaseToken: 7, hasConnections: true }, counter: null },
       { key: 'starts', value: null, counter: 1 }
     ])
   })

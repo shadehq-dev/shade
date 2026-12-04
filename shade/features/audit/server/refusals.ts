@@ -94,7 +94,7 @@ export async function recordModuleRefusal(ctx: ServiceContext, refusal: ModuleRe
     kind: `plugin-${plugin}`,
     subject: `${refusal.action}:${refusal.subject}`,
     action: refusal.action,
-    targetType: 'plugin',
+    targetType: 'package',
     targetId: plugin,
     summary: refusal.summary,
     ...(refusal.reason ? { reason: refusal.reason } : {}),

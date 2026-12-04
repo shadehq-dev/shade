@@ -62,7 +62,7 @@ export const EMAIL_TEMPLATES = {
     placeholders: [SITE, WHO, { name: 'size' }, { name: 'entries' }, { name: 'media' }, { name: 'teamMembers' }, { name: 'accounts' }]
   },
   'alerts.audit-exported': { group: 'alerts', placeholders: [SITE, WHO, { name: 'format' }, { name: 'entries' }, { name: 'from' }, { name: 'to' }, { name: 'sha256' }] },
-  'alerts.plugin-switched-off': { group: 'alerts', placeholders: [WHO, { name: 'plugin', required: true }, { name: 'redirects' }] }
+  'alerts.package-switched-off': { group: 'alerts', placeholders: [WHO, { name: 'plugin', required: true }, { name: 'redirects' }] }
 } as const satisfies Record<string, EmailTemplateDefinition>
 
 export type EmailTemplateId = keyof typeof EMAIL_TEMPLATES

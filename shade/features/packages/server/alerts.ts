@@ -5,19 +5,19 @@ import { own } from './data.ts'
 
 // An approval or a revocation too (decision 0011 point 6): trusting code without a signature, or taking that back.
 registerAlertRule({
-  name: 'plugins',
+  name: 'packages',
   mode: 'checked',
   title: { en: 'A plugin installed, approved, revoked or stopped', nl: 'Een plugin geïnstalleerd, goedgekeurd, ingetrokken of gestopt' },
   help: {
     en: 'A plugin was installed, or an untrusted plugin was stopped over its limits.',
     nl: 'Een plugin is geïnstalleerd, of een niet-vertrouwde plugin is gestopt omdat hij over zijn limieten ging.'
   },
-  check: audited({ action: ['plugins.install', 'plugins.limit', 'plugins.approve', 'plugins.revoke'] })
+  check: audited({ action: ['packages.install', 'packages.limit', 'packages.approve', 'packages.revoke'] })
 })
 
 // Raised by the modules' health checks on the worker (`raiseAlert`), which know how long a module has been unhealthy.
 registerAlertRule({
-  name: 'plugin-health',
+  name: 'package-health',
   mode: 'raised',
   title: { en: 'A plugin needs attention', nl: 'Een plugin vraagt aandacht' },
   help: {
@@ -34,7 +34,7 @@ export const PLUGIN_REFUSAL_SURGE = 10
 
 // Counted by the module's name: a module's actor is no account (decision 0011).
 registerAlertRule({
-  name: 'plugin-refusals',
+  name: 'package-refusals',
   mode: 'checked',
   title: { en: 'Many refused actions by one plugin', nl: 'Veel geweigerde acties door één plugin' },
   help: {

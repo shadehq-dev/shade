@@ -69,7 +69,7 @@ describe('personal data per person', () => {
       return accounts.length
     } })
     try {
-      await applyRowSecurity(test.owner, registeredCoreTables(), [{ view: 'accounts_for_plugins', reader: 'plugin:probe' }])
+      await applyRowSecurity(test.owner, registeredCoreTables(), [{ view: 'accounts_for_plugins', reader: 'package:probe' }])
       await seed()
       const erased = await erasePersonalData(ctx(), { email: 'ann@example.org' })
       expect(erased.deleted).toMatchObject({ 'probe.notes': 1, 'account-account': 1 })

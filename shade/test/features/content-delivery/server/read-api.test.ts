@@ -105,7 +105,7 @@ describe('the read slot', () => {
 
   it('runs a read model as the plugin\'s reader, whoever\'s token calls it', async () => {
     await createEntry(admin(), POSTS, { data: { title: 'Nieuws', slug: 'nieuws' } })
-    expect(await readModuleModel(token(), '/shelf/posts')).toEqual({ actor: { id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:shelf', plugin: 'shelf', readOnly: true }, total: 1 })
+    expect(await readModuleModel(token(), '/shelf/posts')).toEqual({ actor: { id: SYSTEM_ACTOR_ID, role: 'package', name: 'package:shelf', plugin: 'shelf', readOnly: true }, total: 1 })
     // Never a write, though its uses list one and the token is an admin's.
     await expect(readModuleModel(token(), '/shelf/write')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await test.owner.$count(tables.auditLog)).toBe(1)

@@ -185,7 +185,7 @@ describe('json fields', () => {
     try {
       const answer = await runFieldCheck('entry-probe:owner', null, { ctx: admin(), db: test.db, collection: CARDS, entryId: null, data: {}, path: 'card', stage: 'save', mode: 'save' } as unknown as FieldCheckContext, async () => null)
       expect(answer.ok).toBe(true)
-      expect(owner).toBe('plugin:entry-probe')
+      expect(owner).toBe('package:entry-probe')
     } finally {
       unregisterFieldChecks(['entry-probe:owner'])
     }

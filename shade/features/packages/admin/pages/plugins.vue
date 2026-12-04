@@ -7,11 +7,11 @@ import type { ProcessStatusView } from '../../shared/processes'
 import type { TrustInfo } from '../../shared/trust'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
-definePageMeta({ can: 'plugins.read' })
+definePageMeta({ can: 'packages.read' })
 
 /**
  * The module catalog (decision 0011): every module with its state, a switch to turn it on or off, and its
- * settings. Admins only (`plugins.read` to see, `plugins.manage` to change). A module that needs setup cannot be
+ * settings. Admins only (`packages.read` to see, `packages.manage` to change). A module that needs setup cannot be
  * switched on; requirements are named. Switching off is the guided turn-off (ModuleTurnOffModal). A module that is
  * off but holds data shows "Off, data kept" with export and uninstall; uninstall backups are listed below.
  * Switching reloads the module switch, so the sidebar follows at once. Untrusted modules (decision 0011) show what
@@ -40,7 +40,7 @@ const { data: moduleHealth, refresh: refreshModuleHealth } = await useFetch<Modu
 const healthOf = (plugin: InstalledModuleInfo) => health.value.find(row => row.plugin === plugin.name)
 // The outside services SHADE stopped calling for a while (decision 0018 point 13.10): on top, and a module's on its card.
 const { data: outsideServices, refresh: refreshOutsideServices } = await useFetch<OutsideService[]>('/api/outside-services', { default: () => [] })
-const outsideOf = (plugin: InstalledModuleInfo) => outsideServices.value.filter(service => service.owner === `plugin:${plugin.name}`)
+const outsideOf = (plugin: InstalledModuleInfo) => outsideServices.value.filter(service => service.owner === `package:${plugin.name}`)
 // The modules' calls out and the limits on them (decision 0011 point 13), beside the breakers.
 const { data: outbound, refresh: refreshOutbound } = await useFetch<OutboundCalls>('/api/plugins/outbound', { default: () => ({ defaultLimit: 120, calls: [], limits: [] }) })
 let processTimer: ReturnType<typeof setInterval> | undefined
@@ -50,7 +50,7 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(processTimer))
 /** The modules, the counts and switch of the trust card, and the health of the modules that are on change together. */
 const refresh = () => Promise.all([refreshModules(), refreshTrust(), refreshHealth(), refreshModuleHealth()])
-const manage = computed(() => can('plugins.manage'))
+const manage = computed(() => can('packages.manage'))
 const busy = ref<string | null>(null)
 /** A module's settings sections (`admin.settings`) are on its settings page too (navigation rework N1). */
 const { settings: settingsSections } = useModuleParts()
@@ -61,7 +61,7 @@ const removing = ref<InstalledModuleInfo | null>(null)
 
 const { data: backups, refresh: refreshBackups } = await useFetch<ModuleBackupSummary[]>('/api/plugins/catalog/backups', {
   default: () => [],
-  immediate: can('plugins.manage')
+  immediate: can('packages.manage')
 })
 
 /** Module texts are translation keys under the module's camelCase name (`appointments.plugin.title`). */

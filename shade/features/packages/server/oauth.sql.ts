@@ -9,9 +9,9 @@ import { teamMembers } from '../../team/server/index.ts'
  * returned to the browser or a module's settings, never in a module's backup or export, and revoked at the provider
  * when the module is uninstalled.
  */
-export const moduleOauthGrants = pgTable('plugin_oauth_grants', {
+export const moduleOauthGrants = pgTable('module_oauth_grants', {
   id: id(),
-  plugin: text('plugin').notNull(),
+  plugin: text('module').notNull(),
   provider: text('provider').notNull(),
   account: text('account').notNull(),
   accessTokenSealed: text('access_token_sealed').notNull(),
@@ -33,7 +33,7 @@ export const moduleOauthGrants = pgTable('plugin_oauth_grants', {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, t => [
-  uniqueIndex('plugin_oauth_grants_account_idx').on(t.plugin, t.provider, t.account)
+  uniqueIndex('module_oauth_grants_account_idx').on(t.plugin, t.provider, t.account)
 ])
 markSecret(moduleOauthGrants, ['accessTokenSealed', 'refreshTokenSealed'])
 
@@ -42,9 +42,9 @@ markSecret(moduleOauthGrants, ['accessTokenSealed', 'refreshTokenSealed'])
  * the team member's session (also a keyed hash) and to the PKCE verifier (sealed). Taken once by the callback, and
  * gone after `OAUTH_STATE_TTL_MS` (deleted when the next connection starts).
  */
-export const moduleOauthStates = pgTable('plugin_oauth_states', {
+export const moduleOauthStates = pgTable('module_oauth_states', {
   stateHash: text('state_hash').primaryKey(),
-  plugin: text('plugin').notNull(),
+  plugin: text('module').notNull(),
   provider: text('provider').notNull(),
   account: text('account').notNull(),
   verifierSealed: text('verifier_sealed').notNull(),
@@ -54,6 +54,6 @@ export const moduleOauthStates = pgTable('plugin_oauth_states', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: createdAt()
 }, t => [
-  index('plugin_oauth_states_expires_at_idx').on(t.expiresAt)
+  index('module_oauth_states_expires_at_idx').on(t.expiresAt)
 ])
 markSecret(moduleOauthStates, ['stateHash', 'verifierSealed', 'sessionHash'])

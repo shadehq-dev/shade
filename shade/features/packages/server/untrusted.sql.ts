@@ -5,10 +5,10 @@ import type { SandboxPackageFile } from '../shared/untrusted.ts'
 
 /**
  * Untrusted modules (decision 0011): sandbox packages an admin installed, run in the sandbox. Their switch and
- * settings are rows of `plugins` like a trusted module's, and their kv is every module's (`plugin_kv`, features/kv). The
+ * settings are rows of `plugins` like a trusted module's, and their kv is every module's (`module_kv`, features/kv). The
  * tables were `uploaded_plugins` and `plugin_uploads` until naming pull request 5 (decision 0003, point 18).
  */
-export const untrustedModules = pgTable('untrusted_plugins', {
+export const untrustedModules = pgTable('untrusted_modules', {
   name: text('name').primaryKey(),
   version: text('version').notNull(),
   /** The sandbox package without its code: what it asked for, and what the admin consented to. */
@@ -24,7 +24,7 @@ export const untrustedModules = pgTable('untrusted_plugins', {
 })
 
 /** One row: whether untrusted modules are allowed at all (off by default, decision 0011). */
-export const untrustedModuleSettings = pgTable('untrusted_plugin_settings', {
+export const untrustedModuleSettings = pgTable('untrusted_module_settings', {
   id: smallint('id').primaryKey().default(1),
   allowed: boolean('allowed').notNull().default(false),
   updatedBy: uuid('updated_by').references(() => teamMembers.id, { onDelete: 'set null' }),

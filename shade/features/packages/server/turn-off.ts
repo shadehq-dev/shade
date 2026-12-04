@@ -28,7 +28,7 @@ import { db } from './data.ts'
 
 /*
  * Turning a module off is a guided flow (decision 0011): the impact report, the module's guards, an optional export. Nothing is deleted, so nothing is typed. Uninstall is the only destructive step, and asks for the module's name typed:
- * it backs the data up (`plugin_backups`), then deletes it with the module's settings.
+ * it backs the data up (`module_backups`), then deletes it with the module's settings.
  */
 
 async function tableCounts(db: DbOrTx, plugin: ShadeModule): Promise<ModuleImpact['data']> {
@@ -60,7 +60,7 @@ async function itemPagePaths(ctx: ServiceContext, plugin: ShadeModule): Promise<
   }
   if (!ids.size) return []
   // Read as the system: the site's addresses are public, whoever asks.
-  const addresses = await publicAddresses(systemContext(ctx, 'plugins.addresses', ctx.via), languagesOf(await readSiteSettings(ctx)))
+  const addresses = await publicAddresses(systemContext(ctx, 'packages.addresses', ctx.via), languagesOf(await readSiteSettings(ctx)))
   return addresses.filter(address => ids.has(address.id)).map(address => address.path)
 }
 
@@ -75,13 +75,13 @@ async function guardsOf(ctx: ServiceContext, plugin: ShadeModule): Promise<Modul
 }
 
 /**
- * What switching a module off (or uninstalling it) affects. Permission: `plugins.manage`.
+ * What switching a module off (or uninstalling it) affects. Permission: `packages.manage`.
  * - Its collections' entries (their item pages disappear); modules that are on and require it; rows in its tables;
  *   its guards.
  * - `holdsData`: something would be lost by an uninstall (which asks for the module's name; switching off never does).
  */
 export async function getModuleImpact(ctx: ServiceContext, name: string): Promise<ModuleImpact> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const plugin = moduleNamed(name)
   const [rows, data, items, guards, itemPages] = await Promise.all([
     db(ctx).select().from(modulesTable),
@@ -105,16 +105,16 @@ export async function getModuleImpact(ctx: ServiceContext, name: string): Promis
 
 /**
  * Switches a module off, the guided way.
- * - Permission: `plugins.manage`. CONFLICT when a guard blocks or a module that is on requires it.
+ * - Permission: `packages.manage`. CONFLICT when a guard blocks or a module that is on requires it.
  * - `redirectItemsTo`: every public item page of its collections should redirect there (302) while it is off. The
- *   switch's event (`plugins.plugin.switched`) carries it with the item pages' paths, and the module that keeps redirects (the
+ *   switch's event (`packages.module.switched`) carries it with the item pages' paths, and the module that keeps redirects (the
  *   website module, decision 0012) makes them, and removes them when the module is switched on again.
- * - Audit `plugins.disable` with the choices.
+ * - Audit `packages.disable` with the choices.
  * - Afterwards the other active admins get an email saying who switched it off and what was chosen (decision 0011,
  *   step 6), in their own admin language. Best effort: without email, or when it fails, the switch still stands.
  */
 export async function turnOffModule(ctx: ServiceContext, name: string, input: z.input<typeof TurnOffModuleInput>): Promise<ModuleImpact> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const choices = parseInput(TurnOffModuleInput, input)
   const impact = await getModuleImpact(ctx, name)
   if (!impact.enabled) return impact
@@ -150,8 +150,8 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
       // The line is the admin's text (English and Dutch, decision 0017); the email's language may be any.
       const redirected = REDIRECTED[fittingLanguage(language, ['en', 'nl']) === 'nl' ? 'nl' : 'en']
       const redirects = done.redirectItemsTo && done.redirected ? redirected(done.redirected, done.redirectItemsTo) : ''
-      const mail = await composeEmail(ctx, 'alerts.plugin-switched-off', language, { who: ctx.actor?.name ?? 'SHADE', plugin: name, redirects })
-      await sendEmail(systemContext(ctx, 'plugins', ctx.via), { to, ...mail }, { source: 'plugins' })
+      const mail = await composeEmail(ctx, 'alerts.package-switched-off', language, { who: ctx.actor?.name ?? 'SHADE', plugin: name, redirects })
+      await sendEmail(systemContext(ctx, 'packages', ctx.via), { to, ...mail }, { source: 'packages' })
     }
   } catch (error) {
     log.error(`could not tell the other admins that ${name} was switched off`, { error })
@@ -160,12 +160,12 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
 
 /**
  * Everything the module stores, as JSON: settings without secrets, every row of its tables and its collections'
- * entries. Permission: `plugins.manage` (the data may be personal). Audit `plugins.export`.
+ * entries. Permission: `packages.manage` (the data may be personal). Audit `packages.export`.
  */
 export async function exportModuleData(ctx: ServiceContext, name: string): Promise<{ data: Record<string, unknown>, rows: number }> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const result = await collectModuleData(ctx, moduleNamed(name))
-  await recordAuditAlone(ctx, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the data of the ${name} plugin`, meta: { rows: result.rows } })
+  await recordAuditAlone(ctx, ctx, { action: 'packages.export', targetType: 'package', targetId: name, summary: `Exported the data of the ${name} plugin`, meta: { rows: result.rows } })
   return result
 }
 
@@ -182,7 +182,7 @@ async function collectModuleData(ctx: ServiceContext, plugin: ShadeModule): Prom
     if (!getCollection(collection.slug)) continue
     const entries: unknown[] = []
     for (let page = 1; ; page++) {
-      // Unchecked: a module that is off refuses its own permissions; the caller checked `plugins.manage`.
+      // Unchecked: a module that is off refuses its own permissions; the caller checked `packages.manage`.
       const batch = await uncheckedEntries.list(ctx, collection.slug, { page, perPage: 100 } as never)
       entries.push(...batch.items)
       if (batch.items.length < 100) break
@@ -210,7 +210,7 @@ async function collectModuleData(ctx: ServiceContext, plugin: ShadeModule): Prom
 
 /**
  * Uninstalls a module: backs up its data, then deletes its tables' rows and its settings (secrets included).
- * - Permission: `plugins.manage`. CONFLICT while it is on, or while a module that is on requires it (decision 0012);
+ * - Permission: `packages.manage`. CONFLICT while it is on, or while a module that is on requires it (decision 0012);
  *   VALIDATION unless `confirm` is its name.
  * - Its tables stay (empty), so switching it on again starts fresh. Its collections' entries are deleted too (with
  *   their versions and translations); their item pages were already gone when it was switched off, redirected
@@ -220,10 +220,10 @@ async function collectModuleData(ctx: ServiceContext, plugin: ShadeModule): Prom
  *   uninstall committed (decision 0002 point 9.9).
  * - So do the memberships of its user roles (decision 0009), its kv (decision 0013 point 14) and its private files
  *   (point 21), backed up with its data, and its queued jobs that had not finished (decision 0007 point 8.4).
- * - Audit `plugins.uninstall` with the backup id and how many rows went.
+ * - Audit `packages.uninstall` with the backup id and how many rows went.
  */
 export async function uninstallModule(ctx: ServiceContext, name: string, input: z.input<typeof UninstallModuleInput>): Promise<ModuleBackupSummary> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { confirm } = parseInput(UninstallModuleInput, input)
   const plugin = moduleNamed(name)
   if (plugin.sandbox) throw conflict({ key: 'packages.errors.untrustedRemove', params: { plugin: name } }, `"${name}" is an untrusted plugin: remove it instead`)
@@ -231,7 +231,7 @@ export async function uninstallModule(ctx: ServiceContext, name: string, input: 
 
   const done = await inTransaction(ctx, async (txCtx) => {
     const tx = db(txCtx)
-    await advisoryLock(tx, 'plugins')
+    await advisoryLock(tx, 'packages')
     const rows = await tx.select().from(modulesTable)
     const row = rows.find(candidate => candidate.name === name)
     if (row?.enabled) throw conflict({ key: 'packages.errors.switchOffFirst', params: { plugin: name } }, `Switch the ${name} plugin off before uninstalling it`)
@@ -263,8 +263,8 @@ export async function uninstallModule(ctx: ServiceContext, name: string, input: 
     }
     await tx.delete(modulesTable).where(eq(modulesTable.name, name))
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.uninstall',
-      targetType: 'plugin',
+      action: 'packages.uninstall',
+      targetType: 'package',
       targetId: name,
       summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
       meta: { backupId: saved!.id, rows: backup.rows, ...forgotten }
@@ -280,43 +280,43 @@ function summaryOf(row: typeof moduleBackups.$inferSelect): ModuleBackupSummary 
   return { id: row.id, plugin: row.plugin, version: row.version, rows: row.rows, createdAt: toIso(row.createdAt) }
 }
 
-/** Backups made by uninstalls, newest first. Permission: `plugins.manage`. */
+/** Backups made by uninstalls, newest first. Permission: `packages.manage`. */
 export async function listModuleBackups(ctx: ServiceContext): Promise<ModuleBackupSummary[]> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const rows = await db(ctx).select().from(moduleBackups).orderBy(desc(moduleBackups.createdAt))
   return rows.map(summaryOf)
 }
 
-/** One backup's data, to download. Permission: `plugins.manage`. Audit `plugins.backup.download`. */
+/** One backup's data, to download. Permission: `packages.manage`. Audit `packages.backup.download`. */
 export async function getModuleBackup(ctx: ServiceContext, id: string): Promise<Record<string, unknown>> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const key = normalizeUuid(id)
   const [row] = key ? await db(ctx).select().from(moduleBackups).where(eq(moduleBackups.id, key)) : []
   if (!row) throw notFound({ key: 'packages.errors.backupNotFound' }, 'Backup not found')
-  await recordAuditAlone(ctx, ctx, { action: 'plugins.backup.download', targetType: 'plugin', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
+  await recordAuditAlone(ctx, ctx, { action: 'packages.backup.download', targetType: 'package', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
   return row.data
 }
 
-/** Deletes a backup for good. Permission: `plugins.manage`. Audit `plugins.backup.delete`. */
+/** Deletes a backup for good. Permission: `packages.manage`. Audit `packages.backup.delete`. */
 export async function deleteModuleBackup(ctx: ServiceContext, id: string): Promise<void> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const key = normalizeUuid(id)
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const [row] = key ? await tx.delete(moduleBackups).where(eq(moduleBackups.id, key)).returning() : []
     if (!row) throw notFound({ key: 'packages.errors.backupNotFound' }, 'Backup not found')
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.backup.delete', targetType: 'package', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
   })
 }
 
 /**
  * Switches a module on or off.
- * - Permission: `plugins.manage`. NOT_FOUND for names outside the catalog.
+ * - Permission: `packages.manage`. NOT_FOUND for names outside the catalog.
  * - On: CONFLICT while it needs setup, or while a module it requires is off.
  * - Off goes through the guided turn-off (`turnOffModule`), with its checks.
  */
 export async function setModuleEnabled(ctx: ServiceContext, name: string, input: z.input<typeof SetModuleEnabledInput>): Promise<InstalledModuleInfo> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { enabled } = parseInput(SetModuleEnabledInput, input)
   // NOT_FOUND for names outside the catalog, before anything changes.
   await moduleInfo(db(ctx), name)

@@ -139,7 +139,7 @@ async function switchInStaged(runtime: Runtime): Promise<void> {
   for (const { name, from, to } of switched) log.info(`staged package switched in: ${name} ${from} to ${to}`)
   for (const { name, version, problem } of dropped) {
     log.warn(`not switching in the staged ${name} package ${version}: ${problem}`)
-    await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: Object.assign(new Error(`The staged ${name} package ${version} was dropped: ${problem}`), { name: 'ModuleLoadError' }) })
+    await runtime.reportError({ source: `package:${name}`, plugin: name, error: Object.assign(new Error(`The staged ${name} package ${version} was dropped: ${problem}`), { name: 'ModuleLoadError' }) })
   }
 }
 

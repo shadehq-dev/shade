@@ -31,10 +31,10 @@ import { span } from '../trace.ts'
  * - Singleton: the lease `process:<module>:<process>` (30 s, renewed every 10 s while held). A lost lease stops the
  *   process at once (so at most one TTL of overlap), and the worker waits in standby; it is held through backoff, and
  *   given up when the process fails, is stopped or the worker stops, so another worker may take it at once.
- * - Every change goes to `onStatus`, one at a time and in order (the API writes `plugin_process_status`).
+ * - Every change goes to `onStatus`, one at a time and in order (the API writes `module_process_status`).
  */
 
-/** A process's state (`plugin_process_status.status`). */
+/** A process's state (`module_process_status.status`). */
 export type ProcessStatus = 'starting' | 'running' | 'backoff' | 'failed' | 'stopped'
 
 /**
@@ -79,7 +79,7 @@ export interface ProcessThreadSpec {
 /** Makes a worker thread for one process. */
 export type ThreadFactory = (spec: ProcessThreadSpec) => ProcessThread
 
-/** One change of a process's state, written to `plugin_process_status` by the API. */
+/** One change of a process's state, written to `module_process_status` by the API. */
 export interface ProcessStatusChange {
   plugin: string
   process: string
@@ -100,7 +100,7 @@ export interface ProcessStatusChange {
   at: number
 }
 
-/** A crash, for the error log (`plugin:<name>`, scope `process:<process>`). */
+/** A crash, for the error log (`package:<name>`, scope `process:<process>`). */
 export interface ProcessCrash {
   plugin: string
   process: string
@@ -126,7 +126,7 @@ export interface SupervisorOptions {
   clock?: CoordinationClock
   /** The backoff's jitter (default `Math.random`). */
   random?: () => number
-  /** Each change, one at a time and in order: the API writes `plugin_process_status`. */
+  /** Each change, one at a time and in order: the API writes `module_process_status`. */
   onStatus: (change: ProcessStatusChange) => Promise<void>
   /** Each crash: the API records it in the error log. */
   onCrash?: (crash: ProcessCrash) => void

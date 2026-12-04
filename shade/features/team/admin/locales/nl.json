@@ -416,7 +416,7 @@
           "admin": "{member} mag dit niet: {action}. Het blijft bij beheerders, wat een rol ook bevat.",
           "in-person": "{member} mag dit niet: {action}. Alleen een ingelogd persoon mag het, nooit een token.",
           "reauth": "{member} mag dit niet: {action}. Het vraagt opnieuw inloggen, nooit een token.",
-          "never-plugin": "{member} mag dit niet: {action}. Geen module of programma mag het.",
+          "never-package": "{member} mag dit niet: {action}. Geen module of programma mag het.",
           "never-ai": "{member} mag dit niet: {action}. De AI mag het nooit: een persoon doet het."
         }
       }

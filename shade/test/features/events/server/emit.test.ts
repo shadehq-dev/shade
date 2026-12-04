@@ -118,7 +118,7 @@ describe('emitting an event (decision 0014)', () => {
   it('names who caused it as 0010\'s principals', () => {
     expect(principalOf(null)).toBeNull()
     expect(principalOf(systemActor('retention'))).toEqual({ kind: 'system', id: 'system: retention' })
-    expect(principalOf(moduleActor('shop'))).toEqual({ kind: 'plugin', id: 'shop' })
+    expect(principalOf(moduleActor('shop'))).toEqual({ kind: 'package', id: 'shop' })
     const member = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Voorbeeld' } as const
     expect(principalOf(member)).toEqual({ kind: 'member', id: member.id })
     expect(principalOf({ ...member, token: { kind: 'read', actions: [] } })).toEqual({ kind: 'token', id: member.id })
@@ -236,7 +236,7 @@ describe('emitting an event (decision 0014)', () => {
 
     it('emits its own declared events under its name', async () => {
       const paid = await inTransaction(asModule(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))
-      expect(paid).toMatchObject({ name: 'shop.order.paid', source: 'shop', causedBy: { kind: 'plugin', id: 'shop' } })
+      expect(paid).toMatchObject({ name: 'shop.order.paid', source: 'shop', causedBy: { kind: 'package', id: 'shop' } })
       expect((await eventInView(ctx(), paid, 'external'))!.data).toEqual({ order: 'A-1' })
       expect(eventDeclaration('shop.order.paid')).toMatchObject({ personal: true })
       const refunded = await inTransaction(asModule(ctx(), 'shop'), tx => emit(tx, 'order.refunded', { type: 'order', id: 'A-1' }, { order: 'A-1', email: 'klant@example.org' }))

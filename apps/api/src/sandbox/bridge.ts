@@ -123,7 +123,7 @@ export function createBridge(options: BridgeOptions): Hono {
         headers,
         ...(method === 'GET' || method === 'HEAD' ? {} : { body: await c.req.arrayBuffer() })
       }, { check: url => egressVerdict(url, hosts) }, {
-        owner: `plugin:${plugin}`,
+        owner: `package:${plugin}`,
         callsPerMinute: await outboundLimitOf(options.ctx, plugin),
         ...(send ? { send: (url, request) => send(url, { method: request.method, headers: request.headers, ...(request.body ? { body: request.body } : {}), redirect: 'manual', signal: request.signal }) } : {}),
         ...(options.resolve ? { resolve: options.resolve } : {})
@@ -136,7 +136,7 @@ export function createBridge(options: BridgeOptions): Hono {
       return new Response(answer.body, { status: answer.status, headers: passed })
     } catch (error) {
       if (error instanceof OutboundRefusal) {
-        await recordPermissionRefusal(options.ctx, { kind: 'plugin', plugin, action: 'capability.network', reason: error.reason })
+        await recordPermissionRefusal(options.ctx, { kind: 'package', plugin, action: 'capability.network', reason: error.reason })
         return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason))
       }
       // The host's breaker is open (decision 0018 point 13): a 503 with when SHADE calls it again, as a trusted module's throw says.

@@ -17,7 +17,7 @@ import type { RoomCheck } from '../ports.ts'
  * Modules' jobs (decision 0007 point 8.4): a trusted module declares its kinds of job in its manifest (`jobs`, each
  * `{ name, run, giveUp? }`) with their tries and limits in the `queue` capability, and asks for one with `enqueueJob`,
  * in the transaction of its change. Each runs on the worker, on core's queue, as the module's own actor; a job that
- * gave up counts on the module's health card. Its queue is `plugin:<module>:<job>`, never one of core's (`<part>.<queue>`).
+ * gave up counts on the module's health card. Its queue is `package:<module>:<job>`, never one of core's (`<part>.<queue>`).
  */
 
 /** One try of a module's job: its data, the try (from 1), whether it is the last, and a signal for its time limit. */
@@ -56,11 +56,11 @@ const PLUGIN_OFF_WAIT_MS = 60_000
 const PLUGIN_JOB_TIMEOUT_MS = 30_000
 
 /** A module's job's queue name. */
-export const moduleJobQueue = (plugin: string, job: string) => `plugin:${plugin}:${job}`
+export const moduleJobQueue = (plugin: string, job: string) => `package:${plugin}:${job}`
 
 /** The module whose job's queue this is, or null for one of core's queues. */
 export function moduleOfJobQueue(queue: string): string | null {
-  const match = /^plugin:([^:]+):/.exec(queue)
+  const match = /^package:([^:]+):/.exec(queue)
   return match ? match[1]! : null
 }
 
@@ -150,6 +150,6 @@ registerModuleOwnedData({
 export async function failedJobsOf(db: DbOrTx, plugin: string, since: Date): Promise<number> {
   db = kernelData.db({ db })
   const [row] = await db.select({ value: count() }).from(queueOutbox)
-    .where(and(like(queueOutbox.queue, `plugin:${plugin}:%`), eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
+    .where(and(like(queueOutbox.queue, `package:${plugin}:%`), eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
   return row?.value ?? 0
 }

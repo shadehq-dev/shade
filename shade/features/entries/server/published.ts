@@ -169,7 +169,7 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
   // A module's own actor that may read the published site (`content.read` in its `uses`) reads any public collection's
   // published entries, as the read API serves them to a read token (decision 0012: the website module's item pages of
   // another module's collection); never their drafts, which need the collection's own read action.
-  if (ctx.actor?.role === 'plugin' && checkCan(ctx.actor, 'content.read')) return model
+  if (ctx.actor?.role === 'package' && checkCan(ctx.actor, 'content.read')) return model
   can(ctx, model, 'read')
   return model
 }

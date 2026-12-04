@@ -279,7 +279,7 @@ describe('moduleFetch (decision 0011 point 13)', () => {
     expect(page.calls).toEqual([{ plugin: 'fetcher', host: 'api.example.test', calls: 2, throttled: 1, limit: 1 }])
     expect(page.limits.find(entry => entry.plugin === 'fetcher')).toEqual({ plugin: 'fetcher', limit: 1, declared: null, admin: 1 })
     expect(page.limits.find(entry => entry.plugin === 'limited')).toEqual({ plugin: 'limited', limit: 2, declared: 2, admin: 50 })
-    expect((await test.owner.select().from(tables.auditLog)).filter(row => row.action === 'plugins.outbound-limit')).toHaveLength(2)
+    expect((await test.owner.select().from(tables.auditLog)).filter(row => row.action === 'packages.outbound-limit')).toHaveLength(2)
     await setOutboundLimit(admin, { plugin: 'fetcher', callsPerMinute: null })
     expect(await outboundLimitOf(test, 'fetcher')).toBe(120)
   })

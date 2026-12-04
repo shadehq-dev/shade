@@ -57,8 +57,8 @@ export function requestRebuild(ctx: ServiceContext, reason: string): void {
   const plugin = requireModuleOfContext(ctx, 'requestRebuild')
   const { actor } = ctx
   if (!actor) throw unauthorized()
-  if (actor.role === 'plugin' || actor.role === 'program' ? !can(actor, 'rebuild.request') : actor.token?.kind === 'read' || actor.token?.kind === 'build') {
-    throw forbidden(actor.role === 'plugin'
+  if (actor.role === 'package' || actor.role === 'program' ? !can(actor, 'rebuild.request') : actor.token?.kind === 'read' || actor.token?.kind === 'build') {
+    throw forbidden(actor.role === 'package'
       ? `Module "${plugin}" may not ask for a rebuild: rebuild.request is not in the manifest's uses`
       : actor.role === 'program'
         ? `Program "${actor.program ?? ''}" may not ask for a rebuild: rebuild.request is not in its declaration's uses`

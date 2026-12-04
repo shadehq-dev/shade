@@ -77,7 +77,7 @@ export function createUntrustedSync(runtime: () => Runtime, report: ReportError)
           reportRecovered(`untrusted:${row.name}`)
         } catch (error) {
           if (reportOnce(`untrusted:${row.name}`, `the untrusted ${row.name} plugin cannot be loaded`, error)) {
-            await runtime().reportError({ source: `plugin:${row.name}`, plugin: row.name, error })
+            await runtime().reportError({ source: `package:${row.name}`, plugin: row.name, error })
           }
         }
       }

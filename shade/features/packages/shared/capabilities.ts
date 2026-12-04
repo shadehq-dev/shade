@@ -92,7 +92,7 @@ export const ResolvedCapabilitiesSchema = z.partialRecord(CapabilityNameSchema, 
   lines: z.array(z.string().min(1).max(300)).max(500)
 }))
 
-/** A capability's state on an instance (a row of `plugin_capabilities`). */
+/** A capability's state on an instance (a row of `module_capabilities`). */
 export const CapabilityState = z.enum(['active', 'skipped'])
 export type CapabilityState = z.infer<typeof CapabilityState>
 

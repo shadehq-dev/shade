@@ -350,7 +350,7 @@
         "rebuild": "Opnieuw bouwen",
         "build": "Builds",
         "redirects": "Doorverwijzingen",
-        "plugins": "Modules",
+        "packages": "Modules",
         "audit": "Auditlog",
         "errors": "Foutenlog",
         "private": "Persoonsgegevens",

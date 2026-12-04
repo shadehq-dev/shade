@@ -7,7 +7,7 @@ import { defineCollection } from '../../../features/entries/shared/define.ts'
  */
 export const privateCollection = defineCollection({
   slug: 'private-notes',
-  classes: ['never-plugin'],
+  classes: ['never-package'],
   labels: { singular: 'Private note', plural: 'Private notes' },
   titleField: 'title',
   fields: [{ kind: 'text', name: 'title', label: 'Title', required: true }]

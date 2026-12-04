@@ -53,7 +53,7 @@ registers, the part that asks reads through its front door).
     summary is cleared), so republishing under a new slug is a move.
   - `followEveryAddress` follows every address and asks for a rebuild when that found a move (no publish asked for one):
     once when the worker starts (`apps/api/src/bootstrap/worker.ts`), on the core schedule `paths.follow`, and after
-    `plugins.plugin.switched` (the module manager's durable subscriber `plugins.addresses`, which reads the module
+    `packages.module.switched` (the module manager's durable subscriber `packages.addresses`, which reads the module
     switch first). The rebuild trigger's own follow before a burst calls `followPublicPaths` and asks for nothing. Once the moves are written
     it asks for the publish's rebuild (when the collection has `publicApi`), so a build never comes before them.
   - Freshness: the index is what the last follow saw. A publish, unpublish, save without drafts or delete of an entry

@@ -36,7 +36,7 @@ import { kernelData } from '../data/module-data.ts'
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
  * - A queue can belong to a core feature (`feature`, decision 0003 point 20.5). While an admin has it switched off, its jobs
  *   are neither sent nor claimed: they wait (never dropped) and run when the feature is on again.
- * - Modules' jobs are queues too, `plugin:<module>:<job>` (`module-jobs.ts`, decision 0007 point 8.4). While its module is
+ * - Modules' jobs are queues too, `package:<module>:<job>` (`module-jobs.ts`, decision 0007 point 8.4). While its module is
  *   off (`plugin`), a queue's jobs wait as a switched-off feature's do, never given up (decision 0014 point 5).
  */
 

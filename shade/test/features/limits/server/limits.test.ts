@@ -100,7 +100,7 @@ describe('usage limits', () => {
     for (const role of ['admin', 'editor', 'ai']) {
       await expect(assertTeamRoom(test, { role })).rejects.toMatchObject({ key: 'limits.errors.database' })
     }
-    for (const actor of [{ role: 'plugin' }, { role: 'system' }, { role: 'program' }, null]) {
+    for (const actor of [{ role: 'package' }, { role: 'system' }, { role: 'program' }, null]) {
       await expect(assertTeamRoom(test, actor)).resolves.toBeUndefined()
     }
   })
@@ -138,7 +138,7 @@ describe('usage limits', () => {
     expect(usage.limits.find(row => row.limit === 'entries')).toMatchObject({ used: 8, max: 10, level: 80 })
     expect(usage.limits.find(row => row.limit === 'queued-jobs')).toMatchObject({ used: 4, max: 4, level: 100 })
     expect(usage.limits.find(row => row.limit === 'storage')).toMatchObject({ max: null, level: 0 })
-    await expect(getUsage(context({ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:x', plugin: 'x' })))
+    await expect(getUsage(context({ id: SYSTEM_ACTOR_ID, role: 'package', name: 'package:x', plugin: 'x' })))
       .rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 

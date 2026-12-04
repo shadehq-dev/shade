@@ -10,7 +10,7 @@ useSeoMeta({ title: () => t('app.dashboard.title') })
 
 // A new instance's first-run module step (decision 0011 point 10): while it is to come, the dashboard leads there. A
 // catalogue that can't be read is said, and the dashboard still opens.
-if (can('plugins.manage')) {
+if (can('packages.manage')) {
   try {
     if (await $fetch<unknown>('/api/plugins/setup')) await navigateTo('/setup', { replace: true })
   } catch (error) {

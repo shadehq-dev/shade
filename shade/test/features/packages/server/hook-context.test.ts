@@ -82,7 +82,7 @@ describe('the context of a plugin\'s guards and lifecycle hooks', () => {
     await test.owner.execute(sql`create table keeper_rows (note text not null)`)
     await test.owner.execute(sql`create table neighbour_rows (note text not null)`)
     await applyRowSecurity(test.owner, [keeper, neighbour].flatMap(moduleRowTables))
-    await asOwner(test.db, 'plugin:neighbour').insert(neighbourRows).values({ note: 'theirs' })
+    await asOwner(test.db, 'package:neighbour').insert(neighbourRows).values({ note: 'theirs' })
     await refreshInstalledModuleSwitch(test)
   })
   afterAll(async () => {
@@ -94,7 +94,7 @@ describe('the context of a plugin\'s guards and lifecycle hooks', () => {
   const admin = (): ServiceContext => testContext(test.db)
   /** Made for the module, acting as the admin: its own rows, never another module's. */
   const own = (rows: number) => ({ plugin: 'keeper', role: 'admin', own: rows, other: 0, otherWrite: expect.stringContaining('row-level security') })
-  const rows = () => asOwner(test.db, 'plugin:keeper').select().from(keeperRows)
+  const rows = () => asOwner(test.db, 'package:keeper').select().from(keeperRows)
 
   it('gives onEnable the plugin\'s own tables and kv', async () => {
     await setModuleEnabled(admin(), 'keeper', { enabled: true })
@@ -130,6 +130,6 @@ describe('the context of a plugin\'s guards and lifecycle hooks', () => {
     expect(seen.onUninstall).toMatchObject({ ...own(1), inTransaction: true })
     expect(committed).toEqual(['uninstall'])
     expect(await rows()).toEqual([])
-    expect(await asOwner(test.db, 'plugin:neighbour').select().from(neighbourRows)).toEqual([{ note: 'theirs' }])
+    expect(await asOwner(test.db, 'package:neighbour').select().from(neighbourRows)).toEqual([{ note: 'theirs' }])
   })
 })

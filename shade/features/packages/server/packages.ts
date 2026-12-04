@@ -104,7 +104,7 @@ function signatureRefusal(file: Record<string, unknown>, trusted: readonly Trust
     : 'Only server packages signed with a trusted key can be installed as trusted plugins')
 }
 
-/** The approvals `trustOf` reads besides the keys: `plugin_approvals` and whether approvals are on (decision 0011 point 6). */
+/** The approvals `trustOf` reads besides the keys: `module_approvals` and whether approvals are on (decision 0011 point 6). */
 export interface ApprovalsForTrust {
   approvals: readonly TrustApproval[]
   approvalsOn: boolean
@@ -181,7 +181,7 @@ const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): ModuleAdminPlaces
 const newOf = (uses: readonly string[], before: readonly string[]) => uses.filter(use => !before.includes(use))
 
 /**
- * VALIDATION when an untrusted module of `name` is installed: read from `untrusted_plugins`, not from what this process
+ * VALIDATION when an untrusted module of `name` is installed: read from `untrusted_modules`, not from what this process
  * loaded, so one installed since the last start counts too.
  */
 export async function assertNoUntrustedNamed(db: DbOrTx, name: string): Promise<void> {
@@ -369,7 +369,7 @@ export async function requirementsOf(db: DbOrTx, pkg: ModulePackageFile, options
   return { requires, sharedUses: [...shared.values()] }
 }
 
-/** What installing `file` would do, for the consent screen. Permission: `plugins.manage`. Errors as `checkPackage`. */
+/** What installing `file` would do, for the consent screen. Permission: `packages.manage`. Errors as `checkPackage`. */
 export async function inspectModulePackage(ctx: ServiceContext, file: unknown): Promise<ModulePackageSummary> {
   const [summary] = await inspectModulePackages(ctx, [file])
   return summary!
@@ -377,10 +377,10 @@ export async function inspectModulePackage(ctx: ServiceContext, file: unknown): 
 
 /**
  * What installing `files` together would do (batch UP2), one summary each, in their order: each checked with the others
- * in place. VALIDATION when two are of one module. Permission: `plugins.manage`. Errors as `checkPackage`.
+ * in place. VALIDATION when two are of one module. Permission: `packages.manage`. Errors as `checkPackage`.
  */
 export async function inspectModulePackages(ctx: ServiceContext, files: readonly unknown[]): Promise<ModulePackageSummary[]> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const checked = checkedUpload(ctx, files)
   const summaries: ModulePackageSummary[] = []
   for (const { pkg, signedBy, staged } of checked) summaries.push(await summaryOf(db(ctx), pkg, signedBy, { alongside: checked.map(other => other.pkg), staged }))
@@ -397,20 +397,20 @@ function checkedUpload(ctx: ServiceContext, files: readonly unknown[]): { pkg: M
 
 /**
  * Installs a server package, or updates an installed one, as a trusted module; it runs after the next restart.
- * - Permission: `plugins.manage`. Errors as `checkPackage`.
+ * - Permission: `packages.manage`. Errors as `checkPackage`.
  * - Its capabilities against its trust (decision 0011; module platform design §3.5): VALIDATION, one sentence each,
  *   when it requires one a trusted module may not have or this SHADE does not offer yet.
  * - The consent (decision 0011 point 12): `consent.capabilities` must name every capability that asks again (all of
  *   them for a new install), each required one on; optional ones are on only when named on (an update keeps what was
  *   on, unless it asks again). `consent.uses` must cover every action its own actor may perform that the installed
  *   version's could not. Otherwise VALIDATION: an update that asks for more is consented to again.
- * - Records the capabilities' states (`plugin_capabilities`) in the same transaction.
+ * - Records the capabilities' states (`module_capabilities`) in the same transaction.
  * - A package made for a later SHADE is staged instead (batch UP2, `storePackage`).
- * - Audit `plugins.install` (or `plugins.stage`), with the capabilities and uses, the modules it requires and the shared
+ * - Audit `packages.install` (or `packages.stage`), with the capabilities and uses, the modules it requires and the shared
  *   collections it uses (0012).
  */
 export async function installModulePackage(ctx: ServiceContext, file: unknown, consent: InstallModulePackageConsent): Promise<ModulePackageSummary> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { accepted, ...rest } = parseInput(InstallModulePackageConsent, consent)
   const [summary] = await installModulePackages(ctx, { ...rest, packages: [{ file, ...(accepted ? { accepted } : {}) }] })
   return summary!
@@ -422,7 +422,7 @@ export async function installModulePackage(ctx: ServiceContext, file: unknown, c
  * transaction, so all are stored or none. An audit entry each.
  */
 export async function installModulePackages(ctx: ServiceContext, input: InstallModulePackagesInput): Promise<ModulePackageSummary[]> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { packages } = parseInput(InstallModulePackagesInput, input)
   const accepted = packages.map(item => parseInput(PackageConsentInput, item.accepted ?? {}))
   const checked = checkedUpload(ctx, packages.map(item => item.file))
@@ -436,8 +436,8 @@ export async function installModulePackages(ctx: ServiceContext, input: InstallM
       const { summary, on } = await storePackage(tx, ctx, { pkg, file: packages[at]!.file as Record<string, unknown>, signedBy, approvalId: null, accepted: accepted[at]!, alongside, staged })
       const words = `${pkg.version} (trusted, signed by ${signedBy})`
       await recordAudit(withDb(ctx, tx), ctx, {
-        action: staged ? 'plugins.stage' : 'plugins.install',
-        targetType: 'plugin',
+        action: staged ? 'packages.stage' : 'packages.install',
+        targetType: 'package',
         targetId: pkg.name,
         summary: staged
           ? `Staged the ${pkg.name} package ${words}, for SHADE ${pkg.shade}`
@@ -544,11 +544,11 @@ export async function keepReplaced(tx: DbOrTx, name: string, version: string): P
  * Removes a server package: a module that is on first goes through the guided switch-off (`turnOffModule`: guards,
  * `onDisable`, the event, the admins' email), and it stops running after the next restart. Its tables, data
  * and settings stay, like a module that is switched off; installed again, it starts off. Its team roles go now, and
- * their members are deactivated (module roles). Permission: `plugins.manage`. NOT_FOUND. CONFLICT while a module that is
- * on requires it (decision 0012). Audit `plugins.remove`, with how many roles went and members were deactivated.
+ * their members are deactivated (module roles). Permission: `packages.manage`. NOT_FOUND. CONFLICT while a module that is
+ * on requires it (decision 0012). Audit `packages.remove`, with how many roles went and members were deactivated.
  */
 export async function removeModulePackage(ctx: ServiceContext, name: string): Promise<void> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   // A module that is on goes through the guided switch-off first (its guards, `onDisable`, the event the other modules hear, the
   // admins' email); a module this process has not loaded (installed since the start) has no code here to ask.
   const [switched] = await db(ctx).select({ enabled: modulesTable.enabled }).from(modulesTable).where(eq(modulesTable.name, name))
@@ -559,7 +559,7 @@ export async function removeModulePackage(ctx: ServiceContext, name: string): Pr
     // for the version this removes, and would ask consent only for what is new against it.
     await advisoryLock(tx, 'plugin-packages')
     // One switch at a time (switchModule's lock): a module that builds on it (decision 0012) is not switched on meanwhile.
-    await advisoryLock(tx, 'plugins')
+    await advisoryLock(tx, 'packages')
     const dependents = enabledDependents(name, new Map((await tx.select().from(modulesTable)).map(row => [row.name, row])))
     if (dependents.length) throw conflict({ key: 'packages.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [removed] = await tx.delete(modulePackages).where(eq(modulePackages.name, name)).returning()
@@ -572,7 +572,7 @@ export async function removeModulePackage(ctx: ServiceContext, name: string): Pr
     await tx.delete(moduleCapabilities).where(eq(moduleCapabilities.plugin, name))
     // Its team roles go, and their members are deactivated, kept with their history (module roles).
     const roles = await removeModuleRoles(withDb(ctx, tx), ctx, name)
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.remove', targetType: 'package', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })
   })
   await customRolesChanged(ctx)
   await refreshInstalledModuleSwitch(ctx)
@@ -585,11 +585,11 @@ export async function removeModulePackage(ctx: ServiceContext, name: string): Pr
  * The server packages, and whether this process runs a different set (`loaded`: name → version it loaded at
  * start), in which case a restart is pending. A package this process left out at start (`leftOut`: name → the version
  * and why) says why while that version is still the one installed; a restart would leave it out again, so it asks for
- * none. Permission: `plugins.read`. The Modules screen's list adds their other versions (`listModulePackages`,
+ * none. Permission: `packages.read`. The Modules screen's list adds their other versions (`listModulePackages`,
  * `package-versions.ts`).
  */
 export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, ModulePackageLeftOut>> = {}): Promise<{ packages: Omit<InstalledModulePackage, 'staged' | 'kept'>[], restartPending: boolean }> {
-  assertCan(ctx.actor, 'plugins.read')
+  assertCan(ctx.actor, 'packages.read')
   const rows = await db(ctx).select().from(modulePackages).orderBy(modulePackages.name)
   // An approved package's approval (decision 0011 point 6): who approved it, when, and whether it was revoked since.
   const approvalIds = rows.flatMap(row => row.approvalId ? [row.approvalId] : [])
@@ -621,14 +621,14 @@ export async function listInstalledPackages(ctx: ServiceContext, loaded: Readonl
 /**
  * Asks every API process to restart (they stop gracefully; the platform starts them again). The row is the request;
  * the `restart` message makes every container check it at once (decision 0007 point 3), and each checks it every 60
- * seconds anyway. Permission: `plugins.manage`. Audit `plugins.restart`.
+ * seconds anyway. Permission: `packages.manage`. Audit `packages.restart`.
  */
 export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt: string }> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const row = await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const [created] = await tx.insert(instanceRestarts).values({ requestedBy: teamMemberIdOf(ctx) }).returning()
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for server packages' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.restart', targetType: 'package', summary: 'Asked the API to restart, for server packages' })
     return created!
   })
   announce(ctx, 'restart', 'requested')
@@ -641,7 +641,7 @@ export async function latestRestartRequest(ctx: DataContext): Promise<Date | nul
   return row?.at ?? null
 }
 
-/** Every approval of `plugin_approvals`, revoked ones included, as `trustOf` reads them. */
+/** Every approval of `module_approvals`, revoked ones included, as `trustOf` reads them. */
 export async function approvalsForTrust(db: DbOrTx): Promise<TrustApproval[]> {
   const rows = await db.select().from(moduleApprovals)
   return rows.map(row => ({ id: row.id, name: row.name, hash: row.hash, approvedBy: row.approvedBy, approvedAt: row.approvedAt.toISOString(), revokedAt: row.revokedAt?.toISOString() ?? null }))
@@ -769,12 +769,12 @@ function textsOf(plugin: ShadeModule, pkg: ModulePackageFile, kind?: 'labels' | 
  * modules' URLs), sidebar entries and group, dashboard widgets and entry panels (decision 0012), permissions, texts
  * and stylesheet. Every signed-in user: the sidebar, the dashboard and the entry editor are built from it; what they
  * show is decided by the actions, as for every screen, and what a part reads or changes by the API, with the editor's
- * own rights. Settings sections are module configuration: only admins (`plugins.manage`) get them. UNAUTHORIZED
+ * own rights. Settings sections are module configuration: only admins (`packages.manage`) get them. UNAUTHORIZED
  * without a session.
  */
 export function modulePackagesAdmin(ctx: ServiceContext, loaded: readonly LoadedModulePackage[]): ModulePackageAdmin[] {
   assertSignedIn(ctx.actor)
-  const admin = can(ctx.actor, 'plugins.manage')
+  const admin = can(ctx.actor, 'packages.manage')
   return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
     ...adminPartsView(plugin.admin, file => fileUrl(pkg, adminModulePath(file)), admin),
     name: pkg.name,

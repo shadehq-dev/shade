@@ -33,7 +33,7 @@ import type { DataContext } from '../../../kernel/data/module-data.ts'
  *   sends one with `emit(ctx, 'order.paid', subject, data)`, in the transaction of the change it is about: one delivery
  *   per address that takes `<module>.order.paid`, and a job of the `webhooks.deliver` queue for each, so a delivery
  *   exists exactly when the change commits. It needs the `webhooks` capability.
- * - Admins (`plugins.manage`: where the modules' data goes is the admins' to decide, as connecting a form is) add an
+ * - Admins (`packages.manage`: where the modules' data goes is the admins' to decide, as connecting a form is) add an
  *   address (https, public), pick its events, and see its signing secret once. Audited.
  * - Each message is `{ type, timestamp, data }`, signed with the Standard Webhooks spec (`signing.ts`) and sent
  *   through `postWebhook` (https only, public addresses only, no redirects, 10 seconds). A try that fails waits
@@ -81,9 +81,9 @@ function declaredEvents(): WebhookEvent[] {
     .sort((a, b) => a.key.localeCompare(b.key))
 }
 
-/** The events an admin can send to an address. Permission `plugins.manage`. */
+/** The events an admin can send to an address. Permission `packages.manage`. */
 export async function listWebhookEvents(ctx: ServiceContext): Promise<WebhookEvent[]> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   return declaredEvents()
 }
 
@@ -121,9 +121,9 @@ async function endpointsOf(db: DbOrTx, ids?: readonly string[]): Promise<Webhook
   }))
 }
 
-/** Every address, oldest first, with how its last delivery went. Permission `plugins.manage`. */
+/** Every address, oldest first, with how its last delivery went. Permission `packages.manage`. */
 export async function listWebhookEndpoints(ctx: ServiceContext): Promise<WebhookEndpoint[]> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   return endpointsOf(db(ctx))
 }
 
@@ -137,11 +137,11 @@ async function endpointRow(db: DbOrTx, id: string) {
 
 /**
  * Adds an address with its events and a new signing secret, given back this once (sealed with the vault after).
- * Permission `plugins.manage`. VALIDATION for an address that isn't https or an event no module that is on sends.
+ * Permission `packages.manage`. VALIDATION for an address that isn't https or an event no module that is on sends.
  * Audited (`webhooks.create`).
  */
 export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<typeof WebhookEndpointInput>): Promise<WebhookEndpointCreated> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const parsed = checkedInput(parseInput(WebhookEndpointInput, input))
   if (!ctx.vault) throw new Error('Webhooks need the vault (APP_SECRET) to keep their secrets')
   const secret = generateWebhookSecret()
@@ -163,13 +163,13 @@ export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<
 }
 
 /**
- * Changes an address, its events or whether it is on (the secret stays). Permission `plugins.manage`. Audited
+ * Changes an address, its events or whether it is on (the secret stays). Permission `packages.manage`. Audited
  * (`webhooks.update`). NOT_FOUND, also for one removed meanwhile; CONFLICT (`common.errors.changedMeanwhile`) when
  * `baseUpdatedAt` is sent and the address was changed since: the form sends every field, `enabled` too, and would
  * switch an address back on that another admin switched off.
  */
 export async function updateWebhookEndpoint(ctx: ServiceContext, id: string, input: z.input<typeof UpdateWebhookEndpointInput>): Promise<WebhookEndpoint> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { id: known } = await endpointRow(db(ctx), id)
   const given = parseInput(UpdateWebhookEndpointInput, input)
   const row = await inTransaction(ctx, async (inTx) => {
@@ -186,9 +186,9 @@ export async function updateWebhookEndpoint(ctx: ServiceContext, id: string, inp
   return (await endpointsOf(db(ctx), [row.id]))[0]!
 }
 
-/** Removes an address and its log. Permission `plugins.manage`. Audited (`webhooks.delete`). */
+/** Removes an address and its log. Permission `packages.manage`. Audited (`webhooks.delete`). */
 export async function deleteWebhookEndpoint(ctx: ServiceContext, id: string): Promise<void> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const row = await endpointRow(db(ctx), id)
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
@@ -211,9 +211,9 @@ const toDelivery = (row: typeof webhookDeliveries.$inferSelect): WebhookDelivery
   }
 }
 
-/** An address's delivery log, newest first, 50 a page. Permission `plugins.manage`. */
+/** An address's delivery log, newest first, 50 a page. Permission `packages.manage`. */
 export async function listWebhookDeliveries(ctx: ServiceContext, endpointId: string, page = 1): Promise<WebhookDeliveryPage> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const row = await endpointRow(db(ctx), endpointId)
   const { rows, total } = await deliveryPage(db(ctx), webhookDeliveries, db(ctx).select().from(webhookDeliveries).$dynamic(), eq(webhookDeliveries.endpointId, row.id), page, PAGE_SIZE)
   return { items: rows.map(toDelivery), total }
@@ -221,10 +221,10 @@ export async function listWebhookDeliveries(ctx: ServiceContext, endpointId: str
 
 /**
  * Sends a delivery that did not get through again, from its first try: back to `queued` with a new job. Permission
- * `plugins.manage`. NOT_FOUND for an unknown delivery; CONFLICT unless it failed. Audited (`webhooks.resend`).
+ * `packages.manage`. NOT_FOUND for an unknown delivery; CONFLICT unless it failed. Audited (`webhooks.resend`).
  */
 export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: string, deliveryId: string): Promise<WebhookDelivery> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const endpoint = await endpointRow(db(ctx), endpointId)
   const key = normalizeUuid(deliveryId)
   const [delivery] = key ? await db(ctx).select().from(webhookDeliveries).where(and(eq(webhookDeliveries.id, key), eq(webhookDeliveries.endpointId, endpoint.id))) : []
@@ -289,7 +289,7 @@ subscribeAll('webhooks.send', declaration => !!declaration.external, async (ctx,
 })
 
 /** Where a failed delivery is recorded: its module's, or the webhooks' own for a core feature's event. */
-const sourceOf = (source: string) => (installedModules().some(plugin => plugin.name === source) ? { source: `plugin:${source}` as const, plugin: source } : { source: 'api' as const })
+const sourceOf = (source: string) => (installedModules().some(plugin => plugin.name === source) ? { source: `package:${source}` as const, plugin: source } : { source: 'api' as const })
 
 /** The message a delivery sends: its event, when it happened and the module's data. */
 const messageOf = (row: typeof webhookDeliveries.$inferSelect) => JSON.stringify({ type: row.event, timestamp: row.createdAt.toISOString(), data: row.payload })

@@ -194,13 +194,13 @@ export const KERNEL_NAMES_MODULE_ACTION: Readonly<Record<string, Readonly<Record
  */
 export const MODULE_CHECKS_OTHERS_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   channels: {
-    'plugins.manage': 'channels are set up for plugins on the Modules pages, by whoever manages plugins; it goes when channels declare an action of their own'
+    'packages.manage': 'channels are set up for plugins on the Modules pages, by whoever manages plugins; it goes when channels declare an action of their own'
   },
   operations: {
-    'plugins.read': 'the module health and outside services lists sit beside the plugins health and are read by whoever reads the plugins; it goes when operations declares a health action'
+    'packages.read': 'the module health and outside services lists sit beside the plugins health and are read by whoever reads the plugins; it goes when operations declares a health action'
   },
   webhooks: {
-    'plugins.manage': 'outgoing webhooks are set up on the Modules pages, by whoever manages plugins; it goes when webhooks declare an action of their own'
+    'packages.manage': 'outgoing webhooks are set up on the Modules pages, by whoever manages plugins; it goes when webhooks declare an action of their own'
   }
 }
 
@@ -242,7 +242,7 @@ export const ALWAYS_NEEDS_SWITCHED: Readonly<Record<string, Readonly<Record<stri
   media: {
     cache: 'changing or trashing media clears the plugins\' cache by its content tags (clearContentTags)'
   },
-  plugins: {
+  packages: {
     channels: 'the channels capability\'s parameters, and resealing its secrets when the instance key rotates',
     files: 'the files capability\'s parameters',
     kv: 'the kv capability for sandbox packages and the plugin pages\' admin values',

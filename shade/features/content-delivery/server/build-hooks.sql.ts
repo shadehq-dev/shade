@@ -14,7 +14,7 @@ export const buildHookDeliveries = pgTable('build_hook_deliveries', {
   /** The frontend whose build hook was called; null for a module's. The log goes with the frontend. */
   frontendId: uuid('frontend_id').references(() => frontends.id, { onDelete: 'cascade' }),
   /** The module whose build hook was called (`website`); null for a frontend's. */
-  plugin: text('plugin'),
+  plugin: text('module'),
   /** `pending`, `sent` or `failed`. */
   status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),
   /** One call per row: the kernel's delivery machine counts tries. */
@@ -33,7 +33,7 @@ export const buildHookDeliveries = pgTable('build_hook_deliveries', {
 }, t => [
   check('build_hook_deliveries_one_owner', sql`(${t.frontendId} is null) <> (${t.plugin} is null)`),
   index('build_hook_deliveries_frontend_idx').on(t.frontendId, t.createdAt),
-  index('build_hook_deliveries_plugin_idx').on(t.plugin, t.createdAt),
+  index('build_hook_deliveries_module_idx').on(t.plugin, t.createdAt),
   // The sweep looks for calls in a state, made before a moment.
   index('build_hook_deliveries_status_created_at_idx').on(t.status, t.createdAt)
 ])

@@ -49,8 +49,8 @@ export async function recordAudit(
   await tx.insert(auditLog).values({
     actorId: teamMemberIdOf(by),
     actorName: by.actor?.name ?? null,
-    // Told apart by the actor's role, not its name: anyone could be called `plugin:commerce` (decision 0011).
-    actorModule: by.actor?.role === 'plugin' ? by.actor.plugin ?? null : null,
+    // Told apart by the actor's role, not its name: anyone could be called `package:commerce` (decision 0011).
+    actorModule: by.actor?.role === 'package' ? by.actor.plugin ?? null : null,
     action: entry.action,
     targetType: entry.targetType,
     targetId: entry.targetId ?? null,

@@ -8,9 +8,9 @@ import { ListQuery } from '../../../kernel/common.ts'
 
 /**
  * Where an error happened: the API (a 500, an unhandled rejection), a module's hook, a background job, a module that
- * could not load (`plugin:<name>`), an untrusted module's sandbox, or a site's browser.
+ * could not load (`package:<name>`), an untrusted module's sandbox, or a site's browser.
  */
-export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:${string}`
+export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `package:${string}`
 
 /** Who wrote an error's sample: SHADE's own code, or a browser (decision 0018). */
 export type ErrorAuthor = 'server' | 'browser'
@@ -68,8 +68,8 @@ export type ErrorStatus = z.infer<typeof ErrorStatus>
 
 export const ErrorListQuery = ListQuery.extend({
   status: ErrorStatus.default('open'),
-  /** `api`, `hook`, `job`, `sandbox`, `site`, or a module's `plugin:<name>`. */
-  source: z.string().regex(/^(api|hook|job|sandbox|site|plugin:[a-z][a-z0-9-]*)$/).optional(),
+  /** `api`, `hook`, `job`, `sandbox`, `site`, or a module's `package:<name>`. */
+  source: z.string().regex(/^(api|hook|job|sandbox|site|package:[a-z][a-z0-9-]*)$/).optional(),
   /** Only errors or only warnings; both when left out. */
   level: ErrorLevel.optional()
 })

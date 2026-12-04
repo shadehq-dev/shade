@@ -350,7 +350,7 @@
         "rebuild": "Rebuilds",
         "build": "Builds",
         "redirects": "Redirects",
-        "plugins": "Modules",
+        "packages": "Modules",
         "audit": "Audit log",
         "errors": "Error log",
         "private": "Personal data",

@@ -204,7 +204,7 @@ export interface CapabilityDefinition<P = unknown> {
   feature?: string
 }
 
-/** Why an optional capability is skipped (stored in `plugin_capabilities.reason`). */
+/** Why an optional capability is skipped (stored in `module_capabilities.reason`). */
 export type CapabilitySkipReason = 'admin' | 'trust' | 'unavailable' | 'invalid'
 
 /** What `validateCapabilities` decides for one module (§3.5 of the module platform design). */

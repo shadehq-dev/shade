@@ -25,7 +25,7 @@ import { log } from '@shadestack/core/services'
 /*
  * Modules' processes on the worker container role (decision 0004 point 3, decision 0013 point 12; module platform
  * design §4.4): the kernel's `ProcessSupervisor`, with worker threads from `nodeThreadFactory`, its status written to
- * `plugin_process_status`, and crashes in the error log (`plugin:<name>`, scope `process:<process>`). Processes never run
+ * `module_process_status`, and crashes in the error log (`package:<name>`, scope `process:<process>`). Processes never run
  * outside the worker: only `startBackground` starts this.
  *
  * What runs follows the `plugins` channel (decision 0007 point 3): a module switched on starts its processes, one
@@ -112,7 +112,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
     onStatus: change => recordProcessStatus(runtime, change),
     onCrash: (crash) => {
       log.error(`${crash.plugin}:${crash.process} stopped (${crash.restarts} restart${crash.restarts === 1 ? '' : 's'}): ${crash.error}`)
-      void runtime.reportError({ source: `plugin:${crash.plugin}`, plugin: crash.plugin, scope: `process:${crash.process}`, error: crashError(crash) })
+      void runtime.reportError({ source: `package:${crash.plugin}`, plugin: crash.plugin, scope: `process:${crash.process}`, error: crashError(crash) })
     },
     onError: (error) => {
       if (!failing) log.error('could not write a process\'s status or read its lease', { error })

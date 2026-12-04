@@ -48,7 +48,7 @@ import { db } from './data.ts'
 
 /*
  * Each module's capabilities on this instance (decision 0011): the consent generated from the declaration, their
- * states (`plugin_capabilities`, recorded when an admin agrees), the optional switch on the Modules page, and the
+ * states (`module_capabilities`, recorded when an admin agrees), the optional switch on the Modules page, and the
  * refusal of what a module doesn't have at run time (`requireCapability` for trusted modules' providers,
  * `needCapability` on the sandbox's bridge).
  */
@@ -126,7 +126,7 @@ export function agreedOptional(consent: CapabilityConsent, accepted: AcceptedCap
 }
 
 /**
- * Records a module's capability states in its install's transaction (`plugin_capabilities`): each declared
+ * Records a module's capability states in its install's transaction (`module_capabilities`): each declared
  * capability active or skipped with the reason (`trust`, `unavailable`, `invalid`, or `admin` for an optional one left
  * off), with the parameters agreed to; those it no longer declares are forgotten.
  */
@@ -215,9 +215,9 @@ async function instanceCapabilityEnvironment(db: DbOrTx): Promise<CapabilityEnvi
   return { ...DEFAULT_CAPABILITY_ENVIRONMENT, accountsOn: (await providerStatus(db, 'accounts')).ready }
 }
 
-/** A module's capabilities with their states, for the Modules page. Permission: `plugins.read`. NOT_FOUND for an unknown module. */
+/** A module's capabilities with their states, for the Modules page. Permission: `packages.read`. NOT_FOUND for an unknown module. */
 export async function capabilityStates(ctx: ServiceContext, plugin: string, given?: CapabilityEnvironment): Promise<ModuleCapabilitiesView> {
-  assertCan(ctx.actor, 'plugins.read')
+  assertCan(ctx.actor, 'packages.read')
   const declared = await declaredOf(db(ctx), plugin)
   if (!declared) throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
   const env = given ?? await instanceCapabilityEnvironment(db(ctx))
@@ -233,21 +233,21 @@ export async function capabilityStates(ctx: ServiceContext, plugin: string, give
 }
 
 /**
- * Switches an optional capability on or off (decision 0011 point 12). Permission: `plugins.manage`. NOT_FOUND for an
+ * Switches an optional capability on or off (decision 0011 point 12). Permission: `packages.manage`. NOT_FOUND for an
  * unknown module or a capability it doesn't declare; VALIDATION for a required one (it can't be switched), and for one
  * its trust or this SHADE doesn't allow (it can't be switched on). Switching on asks nothing more: the declaration
  * is the one the admin agreed to at install, and an update that widens it asks again there. Audit
- * `plugins.capability`.
+ * `packages.capability`.
  */
 export async function setOptionalCapability(ctx: ServiceContext, plugin: string, capability: string, input: SetOptionalCapabilityInput, given?: CapabilityEnvironment): Promise<ModuleCapabilityView> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { on } = parseInput(SetOptionalCapabilityInput, input)
   const name = CapabilityNameSchema.safeParse(capability)
   if (!name.success) throw notFound({ key: 'packages.errors.capabilityNotFound' }, 'Capability not found')
   const view = await inTransaction(ctx, async (inTx): Promise<ModuleCapabilityView> => {
     const tx = db(inTx)
     // One change at a time, as installs and switches (`shade:plugins`).
-    await advisoryLock(tx, 'plugins')
+    await advisoryLock(tx, 'packages')
     const declared = await declaredOf(tx, plugin)
     const entry = declared?.resolved[name.data]
     const env = given ?? await instanceCapabilityEnvironment(tx)
@@ -259,8 +259,8 @@ export async function setOptionalCapability(ctx: ServiceContext, plugin: string,
     await tx.insert(moduleCapabilities).values({ plugin, capability: name.data, ...values })
       .onConflictDoUpdate({ target: [moduleCapabilities.plugin, moduleCapabilities.capability], set: values })
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.capability',
-      targetType: 'plugin',
+      action: 'packages.capability',
+      targetType: 'package',
       targetId: plugin,
       summary: `${on ? 'Switched on' : 'Switched off'} the ${name.data} capability of the ${plugin} plugin`,
       meta: { capability: name.data, on, params: entry.params }
@@ -391,7 +391,7 @@ export async function hasCapability(ctx: ServiceContext, capability: CapabilityN
 /**
  * Refuses (FORBIDDEN) unless the module core made `ctx` for (`moduleOfContext`, never `ctx.plugin`) has `capability`
  * active: "The readme-cards module does not have the process capability (skipped: its trust does not allow it)". The
- * refusal names the module, so the API's error handler and `recordError` count it in `plugin_refusals` (decision 0011
+ * refusal names the module, so the API's error handler and `recordError` count it in `module_refusals` (decision 0011
  * point 18). Giving the parameters the module declared for the capability (normalised, as resolved), or null
  * for core's own contexts: the kernel's run-time check (`requireCapability`), so a provider below the module manager
  * reads its quotas from what the admin agreed to (kv's `maxKeys` and `maxValueBytes`).
@@ -412,7 +412,7 @@ export async function activeCapabilityParams(ctx: ServiceContext, capability: Ca
 export async function needCapability(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<void> {
   const why = await missingReason(db, plugin, capability)
   if (!why) return
-  await recordPermissionRefusal({ db }, { kind: 'plugin', plugin, action: `capability.${capability}`, reason: why })
+  await recordPermissionRefusal({ db }, { kind: 'package', plugin, action: `capability.${capability}`, reason: why })
   throw refusal(plugin, capability, why)
 }
 

@@ -4,7 +4,7 @@ import { registerModuleValues } from '../../../kernel/modules/manifest-parts.ts'
 
 /**
  * Where a module uses a media item outside its collections' fields (decision 0012): the website module's theme, whose
- * web fonts are files of the library. Media lists it as a use (`kind: 'plugin'`), so the item isn't deleted while it is
+ * web fonts are files of the library. Media lists it as a use (`kind: 'package'`), so the item isn't deleted while it is
  * used and changing it rebuilds the site.
  */
 export interface ModuleMediaUse {

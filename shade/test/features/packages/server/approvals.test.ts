@@ -126,7 +126,7 @@ describe('the approval flow (decision 0011)', () => {
     }
     // Nothing was stored, nothing audited.
     expect(await test.owner.select().from(modulePackagePending)).toEqual([])
-    expect((await listAudit(system(), {})).items.filter(item => item.action.startsWith('plugins.'))).toEqual([])
+    expect((await listAudit(system(), {})).items.filter(item => item.action.startsWith('packages.'))).toEqual([])
   })
 
   it('approves only after signing in again within five minutes: the password with two-factor or a passkey, never the password alone', async () => {
@@ -144,7 +144,7 @@ describe('the approval flow (decision 0011)', () => {
     await expect(attempt({ password: 'not the password', code: code() })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('not right') })
     await expect(attempt({ code: '000000' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(attempt({ passkey: { id: 'AAAA', rawId: 'AAAA', type: 'public-key', response: {} } })).rejects.toMatchObject({ code: 'VALIDATION' })
-    const failures = await listAudit(system(), { action: 'plugins.approve-failed' })
+    const failures = await listAudit(system(), { action: 'packages.approve-failed' })
     expect(failures.items).toHaveLength(3)
 
     // The password and a code from her app: a ticket for five minutes.
@@ -178,7 +178,7 @@ describe('the approval flow (decision 0011)', () => {
     for (let tries = 0; tries < 5; tries++) await expect(attempt('wrong password!')).rejects.toMatchObject({ code: 'VALIDATION' })
     // The sixth, even with the right password, waits.
     await expect(attempt(PASSWORD)).rejects.toMatchObject({ code: 'RATE_LIMITED' })
-    const failures = (await listAudit(system(), { action: 'plugins.approve-failed' })).items
+    const failures = (await listAudit(system(), { action: 'packages.approve-failed' })).items
     expect(failures.map(item => item.meta?.reason)).toEqual(['too many attempts', ...Array(5).fill('wrong password or second factor')])
   })
 
@@ -220,7 +220,7 @@ describe('the approval flow (decision 0011)', () => {
     // His right password and any code: refused with the same words, audited.
     await expect(reauthenticateForApproval(as(bob), ON, identityOf(bob, bobCookie), { name: 'approve-probe', hash: packageHash(file), password: PASSWORD, code: '123456' }))
       .rejects.toMatchObject({ code: 'FORBIDDEN', message: NEEDS_SECOND_FACTOR })
-    expect((await listAudit(system(), { action: 'plugins.approve-failed' })).items[0]).toMatchObject({ meta: { reason: 'no second factor' } })
+    expect((await listAudit(system(), { action: 'packages.approve-failed' })).items[0]).toMatchObject({ meta: { reason: 'no second factor' } })
     // Ann has two-factor: her screen asks for her code.
     expect((await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')).factors).toEqual({ twoFactor: true, passkey: false })
   })
@@ -262,7 +262,7 @@ describe('the approval flow (decision 0011)', () => {
     const latest = packageHash(serverPackage('1.0.2'))
     await expect(approveModulePackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash: latest, ticket, confirm: 'approve-probe', acknowledged: newerAcknowledged }))
       .rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect((await listAudit(system(), { action: 'plugins.approve-failed' })).items.map(item => item.meta?.reason)).toEqual(Array(5).fill('no valid confirmation'))
+    expect((await listAudit(system(), { action: 'packages.approve-failed' })).items.map(item => item.meta?.reason)).toEqual(Array(5).fill('no valid confirmation'))
   })
 
   it('keeps the ticket when the consent misses what the package asks: it is checked before the ticket is taken', async () => {
@@ -277,10 +277,10 @@ describe('the approval flow (decision 0011)', () => {
     await expect(approve([])).rejects.toMatchObject({ code: 'VALIDATION' })
     await approve(['media.read'])
     expect((await test.owner.select().from(modulePackages).where(eq(modulePackages.name, 'approve-probe')))[0]?.version).toBe('1.0.0')
-    expect((await listAudit(system(), { action: 'plugins.approve-failed' })).items).toEqual([])
+    expect((await listAudit(system(), { action: 'packages.approve-failed' })).items).toEqual([])
   })
 
-  it('records the hash, the approver and the time, audits plugins.approve and raises the plugins alert', async () => {
+  it('records the hash, the approver and the time, audits packages.approve and raises the plugins alert', async () => {
     const file = serverPackage()
     await submitForApproval(as(ann), ON, file)
     const review = await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')
@@ -300,11 +300,11 @@ describe('the approval flow (decision 0011)', () => {
     expect(await test.owner.select().from(modulePackagePending)).toEqual([])
     expect((await listModulePackages(as(ann), {})).packages[0]).toMatchObject({ signedBy: null, approval: { approvedBy: 'Ann', revoked: false } })
 
-    const [audit] = (await listAudit(system(), { action: 'plugins.approve' })).items
+    const [audit] = (await listAudit(system(), { action: 'packages.approve' })).items
     expect(audit).toMatchObject({ targetId: 'approve-probe', meta: { approvalId, version: '1.0.0', hash: packageHash(file), findings: review.checks.findings.map(finding => finding.id) } })
     // Every admin is told (decision 0018).
-    expect(await checkAlerts(system())).toContain('plugins')
-    expect((await listAlerts(system())).find(alert => alert.rule === 'plugins')?.items.join(' ')).toContain('Approved the approve-probe package 1.0.0')
+    expect(await checkAlerts(system())).toContain('packages')
+    expect((await listAlerts(system())).find(alert => alert.rule === 'packages')?.items.join(' ')).toContain('Approved the approve-probe package 1.0.0')
   })
 
   it('keeps the approved version running until a new version is approved', async () => {
@@ -347,7 +347,7 @@ describe('the approval flow (decision 0011)', () => {
     expect(skipped[0]).toMatchObject({ reason: 'approval', detail: 'Approvals are switched off on this instance (SHADE_PLUGIN_APPROVAL), so a package an admin approved does not run' })
   })
 
-  it('never lets a plugin\'s own actor approve, install or revoke (plugins.* is never grantable)', async () => {
+  it('never lets a plugin\'s own actor approve, install or revoke (packages.* is never grantable)', async () => {
     const file = serverPackage()
     await submitForApproval(as(ann), ON, file)
     const plugin = context(moduleActor('approve-probe'))
@@ -382,8 +382,8 @@ describe('the approval flow (decision 0011)', () => {
     expect((await test.owner.select().from(modulesTable))[0]).toMatchObject({ enabled: false })
     await clock.advance(0)
     expect(published).toContain('disabled')
-    expect((await listAudit(system(), { action: 'plugins.revoke' })).items[0]).toMatchObject({ targetId: 'approve-probe', meta: { approvalId, hash: packageHash(file) } })
-    expect(await checkAlerts(system())).toContain('plugins')
+    expect((await listAudit(system(), { action: 'packages.revoke' })).items[0]).toMatchObject({ targetId: 'approve-probe', meta: { approvalId, hash: packageHash(file) } })
+    expect(await checkAlerts(system())).toContain('packages')
     await expect(revokeModuleApproval(as(ann), ON, approvalId)).rejects.toMatchObject({ code: 'CONFLICT' })
 
     const { packages, skipped } = await modulePackagesForStart(test, [], { approvalsOn: true })

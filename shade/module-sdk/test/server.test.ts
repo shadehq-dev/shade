@@ -20,7 +20,7 @@ describe('assertModuleAdmin', () => {
     expect(() => assertModuleAdmin({ actor: { id: 'a', role: 'admin', name: 'Ada' } })).not.toThrow()
     expect(() => assertModuleAdmin({ actor: { id: 'e', role: 'editor', name: 'Eva' } })).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     expect(() => assertModuleAdmin({ actor: { id: 'c', role: 'editor', name: 'Cas', customRole: 'shop-keeper' } })).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
-    expect(() => assertModuleAdmin({ actor: { id: 'p', role: 'plugin', name: 'plugin:shop', plugin: 'shop' } })).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    expect(() => assertModuleAdmin({ actor: { id: 'p', role: 'package', name: 'package:shop', plugin: 'shop' } })).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     expect(() => assertModuleAdmin({ actor: { id: 'r', role: 'admin', name: 'Token', token: { kind: 'read', actions: [] } } })).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     expect(() => assertModuleAdmin({ actor: null })).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
   })

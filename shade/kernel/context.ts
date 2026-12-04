@@ -436,7 +436,7 @@ export async function afterCommit(ctx: ServiceContext, step: () => void | Promis
 
 /** `db` (the same database or transaction) with its statements run as module `plugin`, its queries traced. */
 export function installedModuleDb<D extends DbOrTx>(db: D, plugin: string): D {
-  return tracedDb(scopedDb(db, { owner: `plugin:${plugin}`, tenant: MAIN_TENANT }), plugin)
+  return tracedDb(scopedDb(db, { owner: `package:${plugin}`, tenant: MAIN_TENANT }), plugin)
 }
 
 /**
@@ -449,16 +449,16 @@ export function moduleCallback<A extends unknown[], R>(plugin: string, callback:
 
 /**
  * The context a module's code gets: `ctx` with `plugin` set (decision 0012). Without spreading, so lazy parts (files,
- * rebuild) stay lazy. Recorded as made for the module (`moduleOfContext`). Its handle runs as `plugin:<name>`
+ * rebuild) stay lazy. Recorded as made for the module (`moduleOfContext`). Its handle runs as `package:<name>`
  * (`scopedDb`), its queries traced (`tracedDb`).
  *
  * Another module's own actor never carries over (decision 0011): when module A's schedule or public route writes an entry,
- * module B's save check for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
+ * module B's save check for it acts as B, with B's `uses`, and is audited as `package:B`. An editor's, a token's or the
  * system's actor stays: the check runs for whoever caused the change, with their own rights.
  */
 export function forModule<C extends ServiceContext>(ctx: C, plugin: string): C {
   const actor = principalActorOf(ctx)
-  const own = actor?.role === 'plugin' && actor.plugin !== plugin ? frozenActor(moduleActor(plugin)) : undefined
+  const own = actor?.role === 'package' && actor.plugin !== plugin ? frozenActor(moduleActor(plugin)) : undefined
   const made = recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },

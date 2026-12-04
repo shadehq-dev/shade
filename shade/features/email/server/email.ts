@@ -204,7 +204,7 @@ export interface SendEmailOptions {
  * - A mail server's permanent refusal (an SMTP 5xx) is a hard bounce: those addresses are blocked and it is not tried again.
  */
 /** Core's own account and security mail, never held back by the emails-per-day limit (decision 0004 point 15.4). */
-const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation', 'password-reset', 'email-change', 'accounts', 'backups', 'plugins'])
+const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation', 'password-reset', 'email-change', 'accounts', 'backups', 'packages'])
 
 export async function deliverEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}, bulk?: BulkDelivery): Promise<SendEmailResult> {
   // Mail leaves at once and cannot be called back: sent from inside a transaction that then rolls back, it would go out for a change that never happened.

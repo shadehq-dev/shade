@@ -9,7 +9,7 @@ import type { Counters } from './ports.ts'
  * untrusted, makes out through `guardedFetch` counts against a limit per module and per destination host, so one module
  * cannot flood a host or use SHADE to attack a third party, and a loop in a module cannot spend the instance's name.
  *
- * - One counter per `plugin:<name>` and host (with its port), in a fixed window of one minute, on the instance's
+ * - One counter per `package:<name>` and host (with its port), in a fixed window of one minute, on the instance's
  *   counters (Redis, shared by every container; decision 0007 point 3).
  * - Over the limit the call is refused at once, never queued: `OutboundFailure` with reason `throttled` and `retryAt`,
  *   the time the window ends. The breaker never sees it (nothing was sent, nothing failed).
@@ -52,8 +52,8 @@ export function effectiveOutboundLimit(declared?: number | null, admin?: number 
 /** The counter's key for a module's calls to a host. */
 const outboundKey = (plugin: string, host: string) => `${plugin}:${host}`
 
-/** A module's name from an owner (`plugin:shop`), or null for a core caller. */
-const moduleOfOwner = (owner: string) => owner.startsWith('plugin:') ? owner.slice('plugin:'.length) : null
+/** A module's name from an owner (`package:shop`), or null for a core caller. */
+const moduleOfOwner = (owner: string) => owner.startsWith('package:') ? owner.slice('package:'.length) : null
 
 async function step<T>(work: (counters: Counters) => Promise<T>): Promise<T> {
   if (shared) {

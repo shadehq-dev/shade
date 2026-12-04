@@ -186,7 +186,7 @@ registerAlertRule({
     if (!due.length) return null
     return {
       count: due.length,
-      items: due.map(breaker => line(`${breaker.owner.startsWith('plugin:') ? `The ${breaker.owner.slice('plugin:'.length)} plugin` : `SHADE's ${breaker.owner} feature`} has not called ${breaker.host} for ${Math.floor((now.getTime() - breaker.since) / 60_000)} minutes: it kept failing${breaker.lastFailure ? ` (last: ${breaker.lastFailure})` : ''}. SHADE tries it again every few minutes; see Outside services on the Modules page.`)),
+      items: due.map(breaker => line(`${breaker.owner.startsWith('package:') ? `The ${breaker.owner.slice('package:'.length)} plugin` : `SHADE's ${breaker.owner} feature`} has not called ${breaker.host} for ${Math.floor((now.getTime() - breaker.since) / 60_000)} minutes: it kept failing${breaker.lastFailure ? ` (last: ${breaker.lastFailure})` : ''}. SHADE tries it again every few minutes; see Outside services on the Modules page.`)),
       actorIds: []
     }
   })

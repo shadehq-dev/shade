@@ -77,7 +77,7 @@ describe('a plugin\'s data migrations (decision 0004 point 6.1)', () => {
     for (let round = 0; round < 5; round++) await runQueuedJobs(ctx(), 1, new Date(Date.now() + 3600_000))
     const [row] = await test.owner.select().from(tables.dataMigrationsTable).where(eq(tables.dataMigrationsTable.id, 'shop:prices'))
     expect(row).toMatchObject({ state: 'done', processed: 15, total: 15 })
-    expect(actors).toEqual(['plugin:shop', 'plugin:shop'])
+    expect(actors).toEqual(['package:shop', 'package:shop'])
     expect(await probeRowsFilled(test.db)).toEqual({ filled: 15, twice: 0 })
 
     // While the module is off its task waits, however often it is claimed: no try is counted and nothing fails.

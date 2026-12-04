@@ -29,10 +29,10 @@ describe('outside services (decision 0018 point 13)', () => {
 
   it('lists the services SHADE stopped calling, with who calls them and the last failure only', async () => {
     expect(await listOutsideServices(ctx())).toEqual([])
-    for (let i = 0; i < 5; i++) await throughBreaker('plugin:shop', 'https://api.example.com/orders?token=secret', failing, { timeoutMs: 10_000 })
+    for (let i = 0; i < 5; i++) await throughBreaker('package:shop', 'https://api.example.com/orders?token=secret', failing, { timeoutMs: 10_000 })
     const [service, ...rest] = await listOutsideServices(ctx())
     expect(rest).toEqual([])
-    expect(service).toMatchObject({ key: 'plugin:shop:api.example.com', owner: 'plugin:shop', host: 'api.example.com', state: 'open', lastFailure: '503' })
+    expect(service).toMatchObject({ key: 'package:shop:api.example.com', owner: 'package:shop', host: 'api.example.com', state: 'open', lastFailure: '503' })
     expect(Date.parse(service!.retryAt)).toBeGreaterThan(Date.parse(service!.since))
     expect(JSON.stringify(service)).not.toContain('secret')
     await expect(listOutsideServices(ctx(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })

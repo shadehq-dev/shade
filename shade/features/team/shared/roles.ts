@@ -91,7 +91,7 @@ export const GrantInput = z.object({
 }).strict()
 
 /** Where a role comes from (decision 0010 point 3): SHADE itself, an admin, or a module's manifest. */
-export type RoleOrigin = 'core' | 'admin' | `plugin:${string}`
+export type RoleOrigin = 'core' | 'admin' | `package:${string}`
 
 /** A role an admin made, or a module declared (decision 0010, decision 0010 point 3), as the Roles screen shows it. */
 export interface CustomRole {

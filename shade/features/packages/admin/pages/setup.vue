@@ -4,7 +4,7 @@ import { packageInstallConsent, sandboxInstallConsent, type InstallConsent } fro
 import type { ModulePackageSummary } from '../../shared/packages'
 import type { ModuleConsent } from '../../shared/untrusted'
 
-definePageMeta({ can: 'plugins.manage' })
+definePageMeta({ can: 'packages.manage' })
 
 /**
  * The first-run module step (decision 0011 point 10): what the site is for, from the operator's module catalogue. The

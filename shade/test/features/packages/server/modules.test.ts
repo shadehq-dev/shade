@@ -144,8 +144,8 @@ describe('plugin switch and settings', () => {
     expect(isInstalledModuleOn('billing')).toBe(false)
 
     const audit = await test.owner.select({ action: tables.auditLog.action, targetId: tables.auditLog.targetId }).from(tables.auditLog)
-    expect(audit.filter(entry => entry.action.startsWith('plugins.enable') || entry.action.startsWith('plugins.disable')).map(entry => `${entry.action} ${entry.targetId}`))
-      .toEqual(['plugins.enable billing', 'plugins.enable shop', 'plugins.disable shop', 'plugins.disable billing'])
+    expect(audit.filter(entry => entry.action.startsWith('packages.enable') || entry.action.startsWith('packages.disable')).map(entry => `${entry.action} ${entry.targetId}`))
+      .toEqual(['packages.enable billing', 'packages.enable shop', 'packages.disable shop', 'packages.disable billing'])
   })
 
   it('counts a plugin as off while a plugin it requires is off, and never uninstalls or removes what a plugin that is on needs (decision 0012)', async () => {

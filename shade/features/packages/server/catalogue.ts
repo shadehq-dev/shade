@@ -95,20 +95,20 @@ async function setupOpen(ctx: ServiceContext): Promise<boolean> {
 
 /**
  * What the first-run step shows (`GET /api/plugins/catalogue`): the catalogue while the step is to come, else null.
- * Permission: `plugins.manage`.
+ * Permission: `packages.manage`.
  */
 export async function moduleSetupCatalogue(ctx: ServiceContext, config: CatalogueConfig): Promise<ModuleCatalogue | null> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   if (!config.catalogue || !await setupOpen(ctx)) return null
   return readModuleCatalogue(ctx, config)
 }
 
 /**
  * One catalogue package's file, exactly as the operator put it there, for the install path a manual upload takes.
- * Permission: `plugins.manage`. NOT_FOUND when the catalogue has no package of that name.
+ * Permission: `packages.manage`. NOT_FOUND when the catalogue has no package of that name.
  */
 export async function cataloguePackageFile(ctx: ServiceContext, config: CatalogueConfig, name: string): Promise<Record<string, unknown>> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   // Only a name the folder lists: never a path built from the request.
   const path = config.catalogue ? (await packageFiles(config.catalogue)).get(name) : undefined
   if (!path) throw notFound({ key: 'packages.errors.catalogueNotFound' }, 'The plugin catalogue has no such package')
@@ -116,16 +116,16 @@ export async function cataloguePackageFile(ctx: ServiceContext, config: Catalogu
 }
 
 /**
- * Ends the first-run step, gone through or skipped: it doesn't ask again. Permission: `plugins.manage`. Audit
- * `plugins.setup`, once.
+ * Ends the first-run step, gone through or skipped: it doesn't ask again. Permission: `packages.manage`. Audit
+ * `packages.setup`, once.
  */
 export async function finishModuleSetup(ctx: ServiceContext, input: unknown): Promise<void> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { skipped } = parseInput(FinishModuleSetupInput, input)
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const [row] = await tx.insert(moduleSetup).values({ id: 1, finishedBy: teamMemberIdOf(ctx) }).onConflictDoNothing().returning()
     if (!row) return
-    await recordAudit(withDb(ctx, tx), ctx, { action: 'plugins.setup', targetType: 'plugin', summary: skipped ? 'Skipped the first-run plugin step' : 'Went through the first-run plugin step' })
+    await recordAudit(withDb(ctx, tx), ctx, { action: 'packages.setup', targetType: 'package', summary: skipped ? 'Skipped the first-run plugin step' : 'Went through the first-run plugin step' })
   })
 }

@@ -490,7 +490,7 @@ describe('team service', () => {
 
     // What it may be given: the admin's own actions, never what stays with people.
     const offered = await listAutomationActions(as(ann))
-    expect(offered).toEqual(expect.arrayContaining(['media.read', 'media.upload', 'settings.update', 'plugins.manage']))
+    expect(offered).toEqual(expect.arrayContaining(['media.read', 'media.upload', 'settings.update', 'packages.manage']))
     for (const action of ['team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'programs.read', 'programs.manage', 'accounts.roles', 'errors.manage', 'build.report']) {
       expect(offered, action).not.toContain(action)
     }
@@ -634,21 +634,21 @@ describe('team service', () => {
     await expectCode(setOwnLocale(anonymous(), { locale: 'en' }), 'UNAUTHORIZED')
   })
 
-  it('never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0011)', async () => {
+  it('never lets a person pass as a plugin: no "package:" names, and the audit log marks a plugin by its role (decision 0011)', async () => {
     const bea = await create('bea@example.com', 'editor')
-    for (const name of ['plugin:storefront', 'Plugin:storefront', 'plugin :storefront']) {
+    for (const name of ['package:storefront', 'Package:storefront', 'package :storefront']) {
       await expectCode(updateOwnProfile(as(bea), { name }), 'VALIDATION')
       await expectCode(createTeamMember(system(), { email: 'p@example.com', name, role: 'editor', password: PASSWORD }), 'VALIDATION')
       await expectCode(updateTeamMember(system(), bea.id, { name }), 'VALIDATION')
     }
     expect(await updateOwnProfile(as(bea), { name: 'Bea, plugin: none' })).toMatchObject({ name: 'Bea, plugin: none' })
     // A name chosen before this rule, or given to an actor some other way, is still only a name.
-    await test.db.transaction(tx => recordAudit({ db: tx }, { actor: { id: bea.id, role: 'editor', name: 'plugin:storefront' }, via: 'admin' }, { action: 'team.update', targetType: 'team-member', summary: 'Spoofed' }))
+    await test.db.transaction(tx => recordAudit({ db: tx }, { actor: { id: bea.id, role: 'editor', name: 'package:storefront' }, via: 'admin' }, { action: 'team.update', targetType: 'team-member', summary: 'Spoofed' }))
     await test.db.transaction(tx => recordAudit({ db: tx }, { actor: moduleActor('storefront'), via: 'api' }, { action: 'team.update', targetType: 'team-member', summary: 'By the plugin' }))
     const spoofed = (await listAudit(system(), { search: 'Spoofed' })).items
     const real = (await listAudit(system(), { search: 'By the plugin' })).items
-    expect(spoofed).toMatchObject([{ actorId: bea.id, actorName: 'plugin:storefront', actorModule: null }])
-    expect(real).toMatchObject([{ actorId: null, actorName: 'plugin:storefront', actorModule: 'storefront' }])
+    expect(spoofed).toMatchObject([{ actorId: bea.id, actorName: 'package:storefront', actorModule: null }])
+    expect(real).toMatchObject([{ actorId: null, actorName: 'package:storefront', actorModule: 'storefront' }])
   })
 
   it('refuses a plugin acting as itself where any signed-in teamMember may go (decision 0011)', async () => {

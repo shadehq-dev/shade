@@ -13,7 +13,7 @@ import { createTeamMember, openSection, signIn } from '../helpers.ts'
 
 /** The error log's groups of the module, as an admin reads them. */
 async function moduleErrors(page: Page): Promise<{ message: string, scope: string, plugin: string, path: string, reported: string }[]> {
-  return (await (await page.request.get('/api/errors?source=plugin:slot-probe&status=all')).json() as { items: { message: string, scope: string, plugin: string, path: string, reported: string }[] }).items
+  return (await (await page.request.get('/api/errors?source=package:slot-probe&status=all')).json() as { items: { message: string, scope: string, plugin: string, path: string, reported: string }[] }).items
 }
 
 const stamp = Date.now()
@@ -220,7 +220,7 @@ test('shows an editor only the parts their role may see, and module settings to 
   await reader.goto('/plugin-settings/slot-probe')
   await expect(reader.getByTestId('slot-probe-settings')).toHaveCount(0)
   expect((await reader.request.put('/api/plugins/catalog/slot-probe/settings', { data: { values: { greeting: 'Not mine' } } })).status()).toBe(403)
-  // Nor the section's own route: the server checks plugins.manage, not the module's own action the role holds.
+  // Nor the section's own route: the server checks packages.manage, not the module's own action the role holds.
   expect((await reader.request.post('/api/plugins/slot-probe/check')).status()).toBe(403)
   await reader.context().close()
 })

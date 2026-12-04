@@ -25,7 +25,7 @@ const unusedDb = {} as never
 
 describe('what a custom role may hold', () => {
   it('keeps teamMembers, tokens, the audit log, settings and plugins with admins', () => {
-    for (const action of ['team.manage', 'team.read', 'tokens.manage', 'audit.read', 'settings.update', 'plugins.manage', 'plugins.read', 'private.read']) expect(isAssignable(action)).toBe(false)
+    for (const action of ['team.manage', 'team.read', 'tokens.manage', 'audit.read', 'settings.update', 'packages.manage', 'packages.read', 'private.read']) expect(isAssignable(action)).toBe(false)
     for (const action of ['collections.entry-probe-pages.update', 'collections.entry-probe-posts.publish', 'settings.read', 'bookings.read']) expect(isAssignable(action)).toBe(true)
   })
 })

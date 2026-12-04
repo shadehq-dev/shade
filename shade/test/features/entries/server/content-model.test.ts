@@ -25,7 +25,7 @@ describe('registerContentModel', () => {
     // `shop` declares a collection named like `shop-extra`'s, carrying a stray `plugin` of its own.
     const notes = { slug: 'shop-extra-notes', labels: { singular: 'Note', plural: 'Notes' }, fields: [{ name: 'title', kind: 'text' }], plugin: 'other' }
     registerContentModel([{ name: 'shop', collections: [notes] }, { name: 'shop-extra' }] as unknown as ShadeModule[])
-    expect(ownerOf('collections.shop-extra-notes.read')).toEqual({ kind: 'plugin', name: 'shop' })
+    expect(ownerOf('collections.shop-extra-notes.read')).toEqual({ kind: 'package', name: 'shop' })
     expect(installedModuleOf('shop-extra-notes')).toBe('shop')
     // `shop` off and `shop-extra` on: its actions are refused and its data source and paths hidden alike.
     setInstalledModuleSwitch(['shop', 'shop-extra'], ['shop-extra'])

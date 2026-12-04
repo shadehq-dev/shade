@@ -185,7 +185,7 @@ describe('core previews (C14)', () => {
         expect(await make({ id: evaId, role: 'admin', name: 'Eva', token: { kind, actions: ['content.read', `collections.${POSTS}.read`] } }), kind).toBe('FORBIDDEN')
       }
       expect(await make({ id: evaId, role: 'ai', name: 'Assistant', token: { kind: 'mcp', actions: [] } })).toBe('FORBIDDEN')
-      expect(await make({ id: 'entry-probe', role: 'plugin', name: 'entry-probe', plugin: 'entry-probe' })).toBe('FORBIDDEN')
+      expect(await make({ id: 'entry-probe', role: 'package', name: 'entry-probe', plugin: 'entry-probe' })).toBe('FORBIDDEN')
       expect(await make({ id: SYSTEM_ACTOR_ID, role: 'system', name: 'retention' })).toBe('FORBIDDEN')
     } finally {
       setCustomRoles([])

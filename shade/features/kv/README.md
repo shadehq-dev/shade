@@ -8,7 +8,7 @@ points 9 and 14.
 
 ## Code
 
-- `shade/features/kv/server/kv.sql.ts`: `plugin_kv`, every module's keys, trusted and untrusted (one row per key; a
+- `shade/features/kv/server/kv.sql.ts`: `module_kv`, every module's keys, trusted and untrusted (one row per key; a
   counter's count in `counter`; an account's keys under `account_id`). Untrusted modules' keys moved here from
   `uploaded_plugin_data` in one migration.
 - `shade/features/kv/server/kv.ts` (the `kv` module): `moduleKv(ctx)` (`get`, `set` with an optional `ttlMs`, `delete`,
@@ -30,7 +30,7 @@ points 9 and 14.
   answered by `moduleKv` as the module itself (`features/packages/README.md`, Untrusted modules).
 - Uninstalling a trusted module backs its keys up with its data, then deletes them; removing an untrusted one deletes
   them (its export saves them first).
-- Redis holds nothing of kv; it may only speed up counters and expiring keys later, rebuilt from `plugin_kv`. What a
+- Redis holds nothing of kv; it may only speed up counters and expiring keys later, rebuilt from `module_kv`. What a
   module can rebuild belongs in its cache (`features/cache/README.md`).
 
 ## Tests

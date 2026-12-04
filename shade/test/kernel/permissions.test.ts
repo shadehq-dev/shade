@@ -80,7 +80,7 @@ describe('ai role', () => {
 describe('editor role', () => {
   const editor = actor('editor')
 
-  it.each<Action>(['team.read', 'team.manage', 'tokens.manage', 'settings.update', 'plugins.manage', 'audit.read'])(
+  it.each<Action>(['team.read', 'team.manage', 'tokens.manage', 'settings.update', 'packages.manage', 'audit.read'])(
     'cannot %s',
     (action) => {
       expect(can(editor, action)).toBe(false)
@@ -246,7 +246,7 @@ describe('plugin actors (decision 0011)', () => {
   afterEach(() => resetPermissions())
 
   it('hold nothing by default, and are refused with what to declare', () => {
-    expect(ROLE_PERMISSIONS.plugin).toEqual([])
+    expect(ROLE_PERMISSIONS.package).toEqual([])
     for (const action of CORE_ACTIONS) expect(can(moduleActor('quiet'), action)).toBe(false)
     expect(() => assertCan(moduleActor('quiet'), 'media.read')).toThrow('Module "quiet" may not perform "media.read": it is not in the manifest\'s uses')
   })
@@ -279,7 +279,7 @@ describe('the system actor (decision 0010 point 16)', () => {
   })
 
   it('holds exactly the modules\' system grants of core\'s actions', () => {
-    expect(systemActions().sort()).toEqual(['content.read', 'email.send', 'errors.read', 'media.read', 'plugins.manage', 'plugins.read', 'settings.read', 'settings.update'])
+    expect(systemActions().sort()).toEqual(['content.read', 'email.send', 'errors.read', 'media.read', 'packages.manage', 'packages.read', 'settings.read', 'settings.update'])
     for (const action of CORE_ACTIONS) expect(can(system, action), action).toBe(systemActions().includes(action))
     expect(() => assertCan(system, 'team.manage')).toThrow('Core\'s own work (system: retention) may not perform "team.manage": it is not among the modules\' system grants')
   })
@@ -301,10 +301,10 @@ describe('the system actor (decision 0010 point 16)', () => {
 
 describe('the plugin role is no user’s (decision 0011)', () => {
   it('cannot be given to an account, so it never gets a custom role either (0010)', () => {
-    expect(CreateTeamMemberInput.safeParse({ email: 'bot@example.test', name: 'Bot', role: 'plugin' }).success).toBe(false)
-    expect(UpdateTeamMemberInput.safeParse({ role: 'plugin' }).success).toBe(false)
+    expect(CreateTeamMemberInput.safeParse({ email: 'bot@example.test', name: 'Bot', role: 'package' }).success).toBe(false)
+    expect(UpdateTeamMemberInput.safeParse({ role: 'package' }).success).toBe(false)
     // A module actor that says it has a custom role still holds only its module's grants.
-    expect(can({ role: 'plugin', plugin: 'quiet', customRole: 'blog-editor' }, 'media.read')).toBe(false)
+    expect(can({ role: 'package', plugin: 'quiet', customRole: 'blog-editor' }, 'media.read')).toBe(false)
   })
 })
 
@@ -313,7 +313,7 @@ describe('custom roles (decision 0010)', () => {
 
   it('never grant an action that stays with admins, whatever the stored role lists', () => {
     // A role saved before an action became admin-only, or written past the role service, still lists it.
-    const adminOnly: Action[] = ['settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'backups.download', 'instance.export', 'instance.import', 'email.send', 'team.manage', 'tokens.manage', 'audit.read', 'plugins.manage']
+    const adminOnly: Action[] = ['settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'backups.download', 'instance.export', 'instance.import', 'email.send', 'team.manage', 'tokens.manage', 'audit.read', 'packages.manage']
     setCustomRoles([{ key: 'old', actions: [...adminOnly, 'media.read'] }])
     const editor: Actor = { ...actor('editor'), customRole: 'old' }
     for (const action of adminOnly) expect(can(editor, action), action).toBe(false)
@@ -428,13 +428,13 @@ describe('entry limits of custom roles (decision 0010 point 19)', () => {
  * since: `upgrades.*` (batch UP1, 24 November 2026), the admin's in person only, on every list.
  */
 const OLD = {
-  adminOnly: { actions: ['settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'backups.download', 'instance.export', 'instance.import', 'email.send'], prefixes: ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'modules.', 'maintenance.', 'programs.', 'roles.', 'upgrades.'] },
-  moduleForbidden: { actions: ['email.send', 'backups.download', 'instance.export', 'instance.import', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'media.delete', 'rebuild.read', 'rebuild.trigger', 'build.report'], prefixes: ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'modules.', 'maintenance.', 'programs.', 'collections.forms.', 'upgrades.'] },
+  adminOnly: { actions: ['settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'backups.download', 'instance.export', 'instance.import', 'email.send'], prefixes: ['team.', 'tokens.', 'audit.', 'errors.', 'packages.', 'modules.', 'maintenance.', 'programs.', 'roles.', 'upgrades.'] },
+  moduleForbidden: { actions: ['email.send', 'backups.download', 'instance.export', 'instance.import', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'media.delete', 'rebuild.read', 'rebuild.trigger', 'build.report'], prefixes: ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'packages.', 'modules.', 'maintenance.', 'programs.', 'collections.forms.', 'upgrades.'] },
   automationForbidden: { actions: ['accounts.roles', 'accounts.organisations.manage', 'errors.manage', 'backups.download', 'audit.export', 'instance.export', 'instance.import'], prefixes: ['team.', 'tokens.', 'programs.', 'maintenance.', 'upgrades.'] },
-  mcpForbidden: { actions: ['email.send', 'plugins.read', 'plugins.manage', 'modules.manage', 'maintenance.manage', 'backups.download', 'instance.export', 'instance.import', 'programs.read', 'programs.manage', 'media.upload', 'media.delete', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'audit.read', 'audit.export', 'errors.read', 'errors.manage', 'rebuild.read', 'rebuild.trigger', 'build.report', 'rebuild.request'], prefixes: ['upgrades.'] }
+  mcpForbidden: { actions: ['email.send', 'packages.read', 'packages.manage', 'modules.manage', 'maintenance.manage', 'backups.download', 'instance.export', 'instance.import', 'programs.read', 'programs.manage', 'media.upload', 'media.delete', 'settings.read', 'settings.update', 'private.read', 'accounts.roles', 'accounts.organisations.read', 'accounts.organisations.manage', 'team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'audit.read', 'audit.export', 'errors.read', 'errors.manage', 'rebuild.read', 'rebuild.trigger', 'build.report', 'rebuild.request'], prefixes: ['upgrades.'] }
 }
 const onList = (list: { actions: readonly string[], prefixes: readonly string[] }, action: string) => list.actions.includes(action) || list.prefixes.some(prefix => action.startsWith(prefix))
-const catalog = [{ slug: 'forms', classes: ['never-plugin'] }, { slug: 'notes' }] as never
+const catalog = [{ slug: 'forms', classes: ['never-package'] }, { slug: 'notes' }] as never
 
 describe('the classes of every action (decision 0010 point 4)', () => {
   afterEach(() => resetPermissions())
@@ -471,7 +471,7 @@ describe('the classes of every action (decision 0010 point 4)', () => {
   it('refuses to plugins and programs exactly what was forbidden to plugins', () => {
     registerCollectionActions(catalog)
     for (const action of listActions()) {
-      expect(mayHold('plugin', action), action).toBe(!onList(OLD.moduleForbidden, action))
+      expect(mayHold('package', action), action).toBe(!onList(OLD.moduleForbidden, action))
       expect(mayHold('program', action), action).toBe(!onList(OLD.moduleForbidden, action))
     }
   })
@@ -508,7 +508,7 @@ describe('decide (decision 0010 point 7)', () => {
   it('says why it refuses: the ceiling with its class, before the grants', () => {
     expect(decide(actor('editor'), 'settings.update')).toEqual({ allowed: false, reason: 'ceiling', class: 'admin' })
     expect(decide({ ...actor('admin'), token: { kind: 'automation', actions: ['team.manage'] } }, 'team.manage')).toEqual({ allowed: false, reason: 'ceiling', class: 'in-person' })
-    expect(decide(moduleActor('quiet'), 'settings.read')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-plugin' })
+    expect(decide(moduleActor('quiet'), 'settings.read')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-package' })
     expect(decide(actor('ai'), 'media.upload')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-ai' })
   })
 
@@ -544,8 +544,8 @@ describe('one owner per action (decision 0010 point 7)', () => {
     expect(ownerOf('media.read')).toEqual({ kind: 'module', name: 'media' })
     expect(ownerOf('team.sign-in')).toEqual({ kind: 'module', name: 'team' })
     expect(ownerOf('collections.notes.read')).toEqual({ kind: 'module', name: 'content' })
-    expect(ownerOf('collections.shop-items.delete')).toEqual({ kind: 'plugin', name: 'shop' })
-    expect(ownerOf('shop.orders.read')).toEqual({ kind: 'plugin', name: 'shop' })
+    expect(ownerOf('collections.shop-items.delete')).toEqual({ kind: 'package', name: 'shop' })
+    expect(ownerOf('shop.orders.read')).toEqual({ kind: 'package', name: 'shop' })
     expect(ownerOf('nobody.knows')).toBeUndefined()
   })
 
@@ -578,7 +578,7 @@ describe('one owner per action (decision 0010 point 7)', () => {
     unregisterActions(['shop.orders.read', 'collections.shop-items.read'])
     expect(ownerOf('shop.orders.read')).toBeUndefined()
     expect(ownerOf('collections.shop-items.read')).toBeUndefined()
-    expect(ownerOf('collections.shop-items.update')).toEqual({ kind: 'plugin', name: 'shop' })
+    expect(ownerOf('collections.shop-items.update')).toEqual({ kind: 'package', name: 'shop' })
     // Registered again by content alone: content's, not the module's it was before.
     unregisterActions(listActions().filter(action => action.startsWith('collections.')))
     registerCollectionActions([{ slug: 'shop-items' }])

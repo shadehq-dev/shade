@@ -27,7 +27,7 @@ const core: AdminNavEntry[] = [
   workEntry('/contacts', 'customers', { requires: 'private.read' }),
   settingsEntry('/settings', 'business', { requires: 'settings.read' }),
   settingsEntry('/team', 'team', { requires: 'team.read', orManagesTeam: true }),
-  settingsEntry('/plugins', 'plugins', { requires: 'plugins.manage' }),
+  settingsEntry('/plugins', 'plugins', { requires: 'packages.manage' }),
   settingsEntry('/audit', 'records', { requires: 'audit.read' })
 ]
 
@@ -42,7 +42,7 @@ function input(overrides: Partial<AdminNavInput> = {}): AdminNavInput {
     moduleSidebar: [
       { plugin: 'greeter', label: 'greeter.inbox', icon: 'i-lucide-mail', to: '/plugins/greeter/inbox', requires: 'greeter.read' },
       { plugin: 'site-tools', group: { label: 'Website', icon: 'i-lucide-globe' }, label: 'Redirects', icon: 'i-lucide-route', to: '/plugins/site-tools/redirects', requires: 'site-tools.read' },
-      { plugin: 'greeter', area: 'settings', label: 'Greeter keys', icon: 'i-lucide-key', to: '/plugins/greeter/keys', requires: 'plugins.manage' }
+      { plugin: 'greeter', area: 'settings', label: 'Greeter keys', icon: 'i-lucide-key', to: '/plugins/greeter/keys', requires: 'packages.manage' }
     ],
     catalog: [
       { name: 'greeter', enabled: true, settings: null },

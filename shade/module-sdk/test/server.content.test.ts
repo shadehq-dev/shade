@@ -152,7 +152,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     await deleteEntry(asWriter(), POSTS, saved.id)
     const entries = await audit()
     expect(entries.map(entry => entry.action).sort()).toEqual(['collections.entry-probe-posts.create', 'collections.entry-probe-posts.publish', 'collections.entry-probe-posts.trash', 'collections.entry-probe-posts.unpublish', 'collections.entry-probe-posts.update'].sort())
-    expect(entries.every(entry => entry.actorId === null && entry.actorName === 'plugin:sdk-writer' && entry.actorModule === 'sdk-writer')).toBe(true)
+    expect(entries.every(entry => entry.actorId === null && entry.actorName === 'package:sdk-writer' && entry.actorModule === 'sdk-writer')).toBe(true)
     // Core validates what a module writes as it does an editor's.
     await expect(createEntry(asWriter(), POSTS, { data: { title: 'x'.repeat(201), slug: 'too-long' } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
@@ -166,7 +166,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     // A module whose uses list media.upload uploads as itself, audited with its name and no account.
     await test.owner.delete(tables.auditLog)
     const own = await uploadMedia(asPublisher(), { filename: 'own.png', data: await photo() })
-    expect(await audit()).toEqual([{ action: 'media.upload', actorId: null, actorName: 'plugin:sdk-publisher', actorModule: 'sdk-publisher' }])
+    expect(await audit()).toEqual([{ action: 'media.upload', actorId: null, actorName: 'package:sdk-publisher', actorModule: 'sdk-publisher' }])
     // Uploading is not looking around the library.
     await expect(getMedia(asPublisher(), own.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(listMedia(asWriter(), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -189,7 +189,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     await deleteEntry(asPublisher(), PAGES, page.id)
     const entries = await audit()
     expect(entries.map(entry => entry.action).sort()).toEqual(['collections.entry-probe-pages.create', 'collections.entry-probe-pages.publish', 'collections.entry-probe-pages.trash', 'collections.entry-probe-pages.unpublish'])
-    expect(entries.every(entry => entry.actorName === 'plugin:sdk-publisher' && entry.actorModule === 'sdk-publisher')).toBe(true)
+    expect(entries.every(entry => entry.actorName === 'package:sdk-publisher' && entry.actorModule === 'sdk-publisher')).toBe(true)
   })
 
   it('keeps an editor to their own rights in the plugin’s code: the plugin’s grants never add to them', async () => {
@@ -213,7 +213,7 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
       // In the caller's own context the source may not read the posts.
       await expect(resolveDataSource(caller, 'sdk-shelf.callers', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
       // As the module itself it may: its uses list collections.entry-probe-posts.read.
-      expect((await resolveDataSource(caller, 'sdk-shelf.own', {})).map(item => item.data)).toContainEqual({ title: 'On the shelf', by: 'plugin:sdk-shelf' })
+      expect((await resolveDataSource(caller, 'sdk-shelf.own', {})).map(item => item.data)).toContainEqual({ title: 'On the shelf', by: 'package:sdk-shelf' })
       // Only what its uses list: not the pages.
       await expect(resolveDataSource(caller, 'sdk-shelf.pages', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     } finally {
@@ -244,8 +244,8 @@ describe('the plugin SDK’s content services (decision 0011)', () => {
     // The subscriptions hear it on the worker (decision 0014), each as its own module.
     await runQueuedJobs(context(moduleActor(writer.name), writer.name))
     // The writer may add posts; the mute module's subscription may not, though the writer caused it.
-    expect(heard.get('sdk-mute')).toEqual({ actor: 'plugin:sdk-mute', created: 'FORBIDDEN' })
-    expect(heard.get('sdk-echo')).toEqual({ actor: 'plugin:sdk-echo', created: 'created' })
+    expect(heard.get('sdk-mute')).toEqual({ actor: 'package:sdk-mute', created: 'FORBIDDEN' })
+    expect(heard.get('sdk-echo')).toEqual({ actor: 'package:sdk-echo', created: 'created' })
     const created = (await audit()).filter(entry => entry.action === 'collections.entry-probe-posts.create').map(entry => entry.actorModule).sort()
     expect(created).toEqual(['sdk-echo', 'sdk-writer'])
   })

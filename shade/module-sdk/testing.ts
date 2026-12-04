@@ -366,11 +366,11 @@ export { holdLock, outcomeOf, untilWaiting } from './tools/lock-waits.ts'
  */
 export async function setModuleSettings(db: Database, plugin: string, settings: Record<string, unknown>): Promise<void> {
   // As the modules module saves them: the row is its own under row-level security.
-  await scopedDb(db, { owner: 'plugins', tenant: MAIN_TENANT }).update(modulesTable).set({ settings }).where(eq(modulesTable.name, plugin))
+  await scopedDb(db, { owner: 'packages', tenant: MAIN_TENANT }).update(modulesTable).set({ settings }).where(eq(modulesTable.name, plugin))
 }
 
 /** Agrees to a capability for a module in a test, as an admin does on the consent screen: active, with its parameters. */
 export async function grantCapability(db: Database, plugin: string, capability: string, params: Record<string, unknown> = {}): Promise<void> {
-  await scopedDb(db, { owner: 'plugins', tenant: MAIN_TENANT }).insert(moduleCapabilitiesTable).values({ plugin, capability, state: 'active', params })
+  await scopedDb(db, { owner: 'packages', tenant: MAIN_TENANT }).insert(moduleCapabilitiesTable).values({ plugin, capability, state: 'active', params })
     .onConflictDoUpdate({ target: [moduleCapabilitiesTable.plugin, moduleCapabilitiesTable.capability], set: { state: 'active', reason: null, params } })
 }

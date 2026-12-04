@@ -97,7 +97,7 @@ describe('listPublishedSummaries', () => {
   it('reads a collection without drafts from its main table, and refuses a reader without read access', async () => {
     const note = await createEntry(admin(), NOTES, { data: { title: 'Notitie', rank: 3 } })
     expect(await listPublishedSummaries(admin(), NOTES, { fields: ['rank'] })).toMatchObject([{ id: note.id, slug: null, title: 'Notitie', fields: { rank: 3 } }])
-    const plugin = Object.create(admin(), { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:nobody', plugin: 'nobody' } } }) as ServiceContext
+    const plugin = Object.create(admin(), { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'package', name: 'package:nobody', plugin: 'nobody' } } }) as ServiceContext
     await expect(listPublishedSummaries(plugin, PAGES, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 })

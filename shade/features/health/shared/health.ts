@@ -10,7 +10,7 @@ export type { ModuleHealth }
 
 /**
  * An outside service SHADE has stopped calling for a while (decision 0018 point 13.10): a breaker that is not closed. The
- * owner is a core feature (`payments`, `email`…) or `plugin:<name>`; the last failure a status or a reason only.
+ * owner is a core feature (`payments`, `email`…) or `package:<name>`; the last failure a status or a reason only.
  */
 export interface OutsideService {
   key: string

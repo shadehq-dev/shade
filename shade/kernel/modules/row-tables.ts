@@ -8,7 +8,7 @@ import type { AnyModule } from './define.ts'
 import { snakeName } from './names.ts'
 
 /** What the modules module does with every module's tables (decision 0011): the backup and the export read, the clean-up deletes. */
-const PLUGINS: RowOpening = { to: 'plugins', verbs: ['select', 'delete'], why: 'the uninstall backup, the instance export and the clean-up on uninstall' }
+const PLUGINS: RowOpening = { to: 'packages', verbs: ['select', 'delete'], why: 'the uninstall backup, the instance export and the clean-up on uninstall' }
 /** Content reads and writes a module's collections as it does its own (decision 0019 point 10.2). */
 const CONTENT: RowOpening = { to: 'content', verbs: ['select', 'insert', 'update', 'delete'], why: 'the plugin\'s collections are entries: content reads and writes them' }
 /** The accounts module checks a role given for one row of a module's scope table (decision 0010 point 22). */
@@ -57,7 +57,7 @@ const ACCOUNT_TABLES = new Set(['accounts', 'organisations'])
  * declaration as for contacts; that of the trash when it has collections, for the SDK's `notInTrash`. None otherwise.
  */
 export function moduleViewReaders(plugin: AnyModule): ViewReader[] {
-  const reader = `plugin:${plugin.name}`
+  const reader = `package:${plugin.name}`
   const collectionTables = tablesIn(plugin.db?.collectionTables)
   const own = [...Object.values(plugin.db?.tables ?? {}), ...collectionTables]
   const refers = own.some(table => getTableConfig(table as PgTable).foreignKeys.some(key => ACCOUNT_TABLES.has(getTableName(key.reference().foreignTable))))
@@ -75,11 +75,11 @@ function tablesIn(value: unknown): Table[] {
 }
 
 /**
- * A module's tables under row-level security (`kernel/upgrades/row-security.ts`): each is `plugin:<name>`'s, opened by
+ * A module's tables under row-level security (`kernel/upgrades/row-security.ts`): each is `package:<name>`'s, opened by
  * the kernel to the modules that work on every module's tables, and to the ones the module's manifest names.
  */
 export function moduleRowTables(plugin: AnyModule): RowTable[] {
-  const owner = `plugin:${plugin.name}`
+  const owner = `package:${plugin.name}`
   const collections = new Set(tablesIn(plugin.db?.collectionTables).map(table => getTableName(table)))
   const scopes = new Set<string>()
   const roles = declaredAccountRoles(plugin)

@@ -64,7 +64,7 @@ export interface OutboundSeams {
 export interface OutboundOptions extends OutboundSeams {
   /**
    * Who calls, for the host's circuit breaker (decision 0018 point 13.3): a core feature (`webhooks`, `content-delivery`) or
-   * `plugin:<name>`.
+   * `package:<name>`.
    */
   owner: string
   /** A module's calls a minute to one host, at most the default (`kernel/outbound-limit.ts`); the default when not given. */

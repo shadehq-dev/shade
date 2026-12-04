@@ -123,7 +123,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
         await target.run(forModule(inRebuild, target.plugin), { reasons: burst, requestedById })
       } catch (error) {
         // A failed rebuild target (the website module's build hook) goes to the error log as the module's.
-        await recordError(ctx, { source: `plugin:${target.plugin}`, plugin: target.plugin, scope: 'rebuild', error })
+        await recordError(ctx, { source: `package:${target.plugin}`, plugin: target.plugin, scope: 'rebuild', error })
         onError(error)
       }
     }

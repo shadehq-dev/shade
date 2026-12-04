@@ -15,7 +15,7 @@ export const TOKEN_PRESETS: readonly TokenPreset[] = [
     // What a content import does: collections' entries (no deleting), media and the site's settings. A module's own parts are added by hand.
     key: 'siteSeed',
     matches: action => ((inArea(action, 'collections') || inArea(action, 'media')) && verbOf(action) !== 'delete')
-      || action === 'settings.read' || action === 'settings.update' || action === 'plugins.read'
+      || action === 'settings.read' || action === 'settings.update' || action === 'packages.read'
   },
   { key: 'build', matches: action => action === 'rebuild.read' || action === 'rebuild.trigger' },
   { key: 'readOnly', matches: action => verbOf(action) === 'read' }

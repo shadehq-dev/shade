@@ -5,8 +5,8 @@ import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
  * Written by the worker's round of checks every 5 minutes. What SHADE measures itself is not stored here: it is read
  * from where it happens (process status, the schedules' last runs, the error log).
  */
-export const moduleHealthChecks = pgTable('plugin_health_checks', {
-  plugin: text('plugin').primaryKey(),
+export const moduleHealthChecks = pgTable('module_health_checks', {
+  plugin: text('module').primaryKey(),
   ok: boolean('ok').notNull(),
   /** `answered`, `timeout` (no answer within 10 seconds) or `failed` (the check threw, or answered something else). */
   outcome: text('outcome').notNull().default('answered'),

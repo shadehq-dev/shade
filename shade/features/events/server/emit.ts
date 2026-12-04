@@ -24,7 +24,7 @@ export const EVENT_DATA_MAX_BYTES = 64 * 1024
 /** Who caused what `actor` does (decision 0010 point 1), or null for nobody signed in. */
 export function principalOf(actor: Actor | null): EventPrincipal | null {
   if (!actor) return null
-  if (actor.role === 'plugin') return { kind: 'plugin', id: actor.plugin ?? actor.name }
+  if (actor.role === 'package') return { kind: 'package', id: actor.plugin ?? actor.name }
   if (actor.role === 'program') return { kind: 'program', id: actor.program ?? actor.name }
   if (actor.role === 'system') return { kind: 'system', id: actor.name }
   // A token acts as its member, narrowed (decision 0010 point 5): every kind, an MCP token's too.

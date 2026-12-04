@@ -18,7 +18,7 @@ describe('a plugin\'s tables in an export', () => {
     await test.owner.execute(sql`create table export_probe_notes (text text not null)`)
     await test.owner.execute(sql`insert into export_probe_notes values ('one'), ('two')`)
     await test.owner.execute(sql`alter table export_probe_notes enable row level security`)
-    await test.owner.execute(sql`create policy plugins_only on export_probe_notes using (current_setting('shade.owner', true) = 'plugins')`)
+    await test.owner.execute(sql`create policy packages_only on export_probe_notes using (current_setting('shade.owner', true) = 'packages')`)
     await test.owner.execute(sql`grant select on export_probe_notes to shade_app`)
   })
   afterEach(async () => {

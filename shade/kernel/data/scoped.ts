@@ -51,14 +51,14 @@ export function scopeCheckSql(owners: readonly string[]): string {
   return `(select current_setting('shade.owner', true) in (${list}) and current_setting('shade.tenant', true) = '${MAIN_TENANT}')`
 }
 
-/** Who a handle's statements run as: a module's name, `plugin:<name>` or the kernel, in the tenant. */
+/** Who a handle's statements run as: a module's name, `package:<name>` or the kernel, in the tenant. */
 export interface Scope {
   readonly owner: string
   readonly tenant: string
 }
 
-/** A module's name (`kernel` among them) or a module's, as `plugin:<name>`. */
-const OWNER = /^(plugin:)?[a-z][a-z0-9-]*$/
+/** A module's name (`kernel` among them) or a module's, as `package:<name>`. */
+const OWNER = /^(package:)?[a-z][a-z0-9-]*$/
 const ISOLATION_LEVELS = new Set(['read uncommitted', 'read committed', 'repeatable read', 'serializable'])
 const ACCESS_MODES = new Set(['read only', 'read write'])
 /** No owner: the scope of an unscoped context's handle on a transaction the scoped handle opened. No policy passes it. */

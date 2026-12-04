@@ -66,8 +66,8 @@ const subscriptions = createRegistry<Subscription>('subscription', 'refuse')
 /** The durable subscribers' queues by key: one queue per key, which may hear several events. */
 const queues = new Map<string, QueueDefinition<DeliveryJob>>()
 
-/** The queue of the subscriber `key`: a module's key is its queue already (`plugin:<module>:on:<event>`). */
-export const deliveryQueue = (key: string): string => (key.startsWith('plugin:') ? key : `events:${key}`)
+/** The queue of the subscriber `key`: a module's key is its queue already (`package:<module>:on:<event>`). */
+export const deliveryQueue = (key: string): string => (key.startsWith('package:') ? key : `events:${key}`)
 
 /** The event stored as `id`, or null once it is purged. */
 export async function readEvent(ctx: DataContext, id: string): Promise<(ShadeEvent & { depth: number }) | null> {

@@ -47,9 +47,9 @@ async function limitsOf(db: DbOrTx): Promise<OutboundLimit[]> {
   return limits
 }
 
-/** The modules' calls out now (calls in the last minute, calls refused in the last hour) and the limits. Permission: `plugins.read`. */
+/** The modules' calls out now (calls in the last minute, calls refused in the last hour) and the limits. Permission: `packages.read`. */
 export async function listOutboundCalls(ctx: ServiceContext): Promise<OutboundCalls> {
-  assertCan(ctx.actor, 'plugins.read')
+  assertCan(ctx.actor, 'packages.read')
   const limits = await limitsOf(db(ctx))
   const limitOf = new Map(limits.map(entry => [entry.plugin, entry.limit]))
   const calls = (await listOutboundUse()).map(use => ({ ...use, limit: limitOf.get(use.plugin) ?? OUTBOUND_LIMIT_DEFAULT }))
@@ -57,12 +57,12 @@ export async function listOutboundCalls(ctx: ServiceContext): Promise<OutboundCa
 }
 
 /**
- * An admin's limit for a module's calls to each host, or `null` to take it away. Permission: `plugins.manage`. Never above
- * the default (VALIDATION); NOT_FOUND for a module that is not installed. Audited as `plugins.outbound-limit`. Takes
+ * An admin's limit for a module's calls to each host, or `null` to take it away. Permission: `packages.manage`. Never above
+ * the default (VALIDATION); NOT_FOUND for a module that is not installed. Audited as `packages.outbound-limit`. Takes
  * effect at the next call (it is read at every call).
  */
 export async function setOutboundLimit(ctx: ServiceContext, input: SetOutboundLimitInput): Promise<OutboundCalls> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   const { plugin, callsPerMinute } = parseInput(SetOutboundLimitInput, input)
   if (!(await installedNames(db(ctx))).includes(plugin)) throw notFound({ key: 'packages.errors.moduleNotFound' }, 'Module not found')
   await inTransaction(ctx, async (inTx) => {
@@ -74,8 +74,8 @@ export async function setOutboundLimit(ctx: ServiceContext, input: SetOutboundLi
       await tx.insert(moduleOutboundLimits).values({ plugin, callsPerMinute, updatedBy }).onConflictDoUpdate({ target: moduleOutboundLimits.plugin, set: { callsPerMinute, updatedBy, updatedAt: new Date() } })
     }
     await recordAudit(inTx, ctx, {
-      action: 'plugins.outbound-limit',
-      targetType: 'plugin',
+      action: 'packages.outbound-limit',
+      targetType: 'package',
       targetId: plugin,
       summary: callsPerMinute === null ? `Took away the limit on ${plugin}'s calls out` : `Limited ${plugin}'s calls out to ${callsPerMinute} a minute for each host`,
       meta: { plugin, callsPerMinute }

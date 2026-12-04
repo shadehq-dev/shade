@@ -7,7 +7,7 @@ How it works, and its rules: [Private files](https://docs.shadehq.dev/developers
 
 ## Code
 
-- `shade/features/files/server/files.sql.ts`: `plugin_files` (module, key, content type, size, `bytea` body, created
+- `shade/features/files/server/files.sql.ts`: `module_files` (module, key, content type, size, `bytea` body, created
   and updated).
 - `shade/features/files/server/files.ts` (the `files` module): `moduleFiles(ctx)` (`put`, `get`, `delete`, `list` by prefix
   with a cursor), `fileRowsOf` and `forgetFiles` (uninstalling, `features/packages/server/turn-off.ts`),

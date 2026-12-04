@@ -52,7 +52,7 @@
         "invitation": "Uitnodiging",
         "password-reset": "Wachtwoordherstel",
         "email-change": "E-mailwijziging",
-        "plugins": "Modules",
+        "packages": "Modules",
         "accounts": "Accounts"
       },
       "suppressed": "Geblokkeerd",
@@ -185,7 +185,7 @@
             "title": "Auditlog geëxporteerd",
             "description": "Naar de beheerders als iemand de auditlog exporteert."
           },
-          "plugin-switched-off": {
+          "package-switched-off": {
             "title": "Module uitgezet",
             "description": "Naar de andere beheerders als een module wordt uitgezet."
           }

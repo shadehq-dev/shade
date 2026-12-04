@@ -159,7 +159,7 @@ type HitRow = {
 
 /** The collections a search may reach: those with a public API the caller may read, among `asked` when it names some. */
 function reachableCollections(ctx: ServiceContext, asked: readonly string[] | undefined): string[] {
-  const plugin = ctx.actor?.role === 'plugin' && can(ctx.actor, 'content.read')
+  const plugin = ctx.actor?.role === 'package' && can(ctx.actor, 'content.read')
   return listCollections()
     .filter(collection => collection.publicApi && (!asked || asked.includes(collection.slug)))
     .filter(collection => plugin || can(ctx.actor, `collections.${collection.slug}.read` as Action))

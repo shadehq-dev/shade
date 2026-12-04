@@ -210,7 +210,7 @@ describe('media service', () => {
     // A module uses it beyond its collections (decision 0012: the website module's theme): a use like any other.
     expect(await getMediaUsage(admin(), font.id)).toEqual([])
     fontInUse = font.id
-    expect(await getMediaUsage(admin(), font.id)).toEqual([{ kind: 'plugin', collection: null, id: 'font-probe', title: 'Theme', in: ['latest', 'published'], locations: ['webFonts.Inter'] }])
+    expect(await getMediaUsage(admin(), font.id)).toEqual([{ kind: 'package', collection: null, id: 'font-probe', title: 'Theme', in: ['latest', 'published'], locations: ['webFonts.Inter'] }])
     await expectCode(deleteMedia(admin(), font.id), 'CONFLICT')
     // A font is replaced by a font, never by an image; replacing it rebuilds the site: the module's use is live.
     await expectCode(replaceMedia(admin(), font.id, { filename: 'x.png', data: await photo(20, 20, 'png') }), 'VALIDATION')

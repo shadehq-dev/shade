@@ -17,14 +17,14 @@ import { isInstalledModuleOn } from './modules/switch.ts'
  * - system: nothing by role. Core's own work holds what the modules declare as `system` (decision 0010 point 16).
  * - program: nothing. A program's actor holds only what its approved declaration lists in `uses` (decision 0006 point 2).
  */
-export const ROLE_PERMISSIONS = { admin: 'all', plugin: [], system: [], program: [] } as const satisfies Readonly<Record<Exclude<Role, GrantableRole>, 'all' | readonly []>>
+export const ROLE_PERMISSIONS = { admin: 'all', package: [], system: [], program: [] } as const satisfies Readonly<Record<Exclude<Role, GrantableRole>, 'all' | readonly []>>
 
 /**
  * Who may hold an action, as the ceilings see it (decision 0010 point 1): the admin role, any other team role (the
  * editor defaults, a custom role, a module's team role), the AI role, a token of a team member (which also counts as its
  * member's role), a module's own actor, a program, and core's own work. Accounts hold abilities, never actions (0009).
  */
-export type Holder = 'admin' | 'member' | 'ai' | 'token' | 'plugin' | 'program' | 'system'
+export type Holder = 'admin' | 'member' | 'ai' | 'token' | 'package' | 'program' | 'system'
 
 /**
  * The classes each holder may never hold (decision 0010 point 4), whatever its grants say: the one table that replaced
@@ -36,8 +36,8 @@ export const CEILINGS: Readonly<Record<Holder, readonly ActionClass[]>> = {
   member: ['admin'],
   ai: ['admin', 'never-ai'],
   token: ['in-person', 'reauth'],
-  plugin: ['admin', 'never-plugin', 'in-person', 'reauth'],
-  program: ['admin', 'never-plugin', 'in-person', 'reauth'],
+  package: ['admin', 'never-package', 'in-person', 'reauth'],
+  program: ['admin', 'never-package', 'in-person', 'reauth'],
   system: []
 }
 
@@ -70,7 +70,7 @@ export interface ModuleAction {
  * whether it is switched off. The two kinds are the sources of decision 0019 point 15.1: a module is built in, a module
  * installed.
  */
-export type ActionOwner = { kind: 'kernel' } | { kind: 'module', name: string } | { kind: 'plugin', name: string }
+export type ActionOwner = { kind: 'kernel' } | { kind: 'module', name: string } | { kind: 'package', name: string }
 
 const KERNEL_OWNER: ActionOwner = { kind: 'kernel' }
 
@@ -86,7 +86,7 @@ export function ownerOf(action: string): ActionOwner | undefined {
 /** Whether the owner of `action` is switched off: a module that is off, or a module that is off or paused. */
 function isSwitchedOff(action: string): boolean {
   const owner = owners.get(action)
-  if (owner?.kind === 'plugin') return !isInstalledModuleOn(owner.name)
+  if (owner?.kind === 'package') return !isInstalledModuleOn(owner.name)
   if (owner?.kind === 'module') return moduleState(owner.name) !== 'on'
   return false
 }
@@ -193,12 +193,12 @@ export function actionClassesProblem(action: string, classes: unknown): string |
 /**
  * What is wrong with an action a module lists in `uses` (decision 0011), or null: it must be a core action (the
  * kernel's or a module's), one named as a module registers them as they come (`ModulePermissions.registers`: a
- * collection's), or one of the module's own, and never one a module may not hold (`CEILINGS.plugin`). Whether an action registered as it comes
+ * collection's), or one of the module's own, and never one a module may not hold (`CEILINGS.package`). Whether an action registered as it comes
  * exists, and its classes, are only known once the catalog is registered (`setModuleGrants` checks again then).
  */
 export function moduleUseProblem(plugin: string, action: string): string | null {
   if (typeof action !== 'string' || !action) return 'uses must list action names'
-  if (!mayHold('plugin', action)) return `"${action}" can never be granted to a plugin`
+  if (!mayHold('package', action)) return `"${action}" can never be granted to a plugin`
   if (coreActions.has(action) || isRegisteredAsItComes(action) || action.startsWith(`${plugin}.`)) return null
   return `"${action}" in uses is not a core action, a collection's or one of the plugin's own`
 }
@@ -264,7 +264,7 @@ export function registerActions<N extends string>(
   roleGrants: Partial<Record<GrantableRole, readonly NoInfer<Extract<Action, ModuleActionName<N>>>[]>> = {}
 ): void {
   assertModulesDeclared()
-  declareActions(moduleName, { kind: 'plugin', name: moduleName }, [moduleName], actions, roleGrants)
+  declareActions(moduleName, { kind: 'package', name: moduleName }, [moduleName], actions, roleGrants)
 }
 
 /**
@@ -290,7 +290,7 @@ function declareActions(declarer: string, owner: ActionOwner, namespaces: readon
     if (lift && !(classes as readonly ActionClass[]).includes(lift.class)) throw new Error(`Action "${action}" lifts ${lift.class}, which is not one of its classes`)
   }
   for (const role of Object.keys(roleGrants)) {
-    if (role !== 'admin' && (role === 'plugin' || role === 'system' || role === 'program' || !Object.hasOwn(GRANTABLE_HOLDER, role))) throw new Error(`Cannot grant actions to the ${role} role`)
+    if (role !== 'admin' && (role === 'package' || role === 'system' || role === 'program' || !Object.hasOwn(GRANTABLE_HOLDER, role))) throw new Error(`Cannot grant actions to the ${role} role`)
   }
   // The grants are checked before anything is registered, so a refused one leaves nothing half done.
   const own = new Map(Object.entries(actions) as [string, readonly ActionClass[]][])
@@ -312,7 +312,7 @@ function declareActions(declarer: string, owner: ActionOwner, namespaces: readon
   }
   for (const [action, classes] of own) {
     const plugin = moduleOwners.get(action)
-    owners.set(action, plugin === undefined ? owner : { kind: 'plugin', name: plugin })
+    owners.set(action, plugin === undefined ? owner : { kind: 'package', name: plugin })
     registered.add(action)
     declaredClasses.set(action, [...classes])
     grants.get('admin')!.add(action)
@@ -459,7 +459,7 @@ export interface Grant {
 
 /**
  * Custom roles by key (decision 0010): each role's grants by action. Set from the database by the API, and by the admin
- * for the signed-in user's own role. Module roles (decision 0010 point 3) are custom roles of origin `plugin:<name>`.
+ * for the signed-in user's own role. Module roles (decision 0010 point 3) are custom roles of origin `package:<name>`.
  */
 const customGrants = new Map<string, ReadonlyMap<string, Grant>>()
 const customNames = new Map<string, string>()
@@ -601,7 +601,7 @@ const ALLOWED: Decision = { allowed: true }
 
 /** The holders an actor counts as for the ceilings: one, and a token also as its member's role. */
 export function holdersOf(actor: DecidingActor): Holder[] {
-  if (actor.role === 'system' || actor.role === 'plugin' || actor.role === 'program') return [actor.role]
+  if (actor.role === 'system' || actor.role === 'package' || actor.role === 'program') return [actor.role]
   const role: Holder = actor.role === 'admin' ? 'admin' : actor.role === 'ai' ? 'ai' : 'member'
   return actor.token ? ['token', role] : [role]
 }
@@ -617,7 +617,7 @@ export function holdersOf(actor: DecidingActor): Holder[] {
 function holds(actor: DecidingActor, action: string): boolean {
   if (isStep(action)) return actor.role !== 'system'
   if (actor.role === 'system') return systemGrants.has(action)
-  if (actor.role === 'plugin') {
+  if (actor.role === 'package') {
     if (actor.readOnly && !action.endsWith('.read')) return false
     return !!actor.plugin && (moduleGrants.get(actor.plugin)?.has(action) ?? false)
   }
@@ -679,7 +679,7 @@ export function assertCan(actor: Actor | null | undefined, action: Action, targe
   const decision = decide(actor, action, target)
   if (!decision.allowed) {
     const { reason } = decision
-    if (actor.role === 'plugin') throw permissionRefused(action, `Module "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, { plugin: actor.plugin, reason })
+    if (actor.role === 'package') throw permissionRefused(action, `Module "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, { plugin: actor.plugin, reason })
     if (actor.role === 'system') throw permissionRefused(action, `Core's own work (${actor.name}) may not perform "${action}": it is not among the modules' system grants`, { reason })
     if (actor.role === 'program') throw permissionRefused(action, `Program "${actor.program ?? ''}" may not perform "${action}": it is not in its declaration's uses`, { reason })
     if (actor.token?.kind === 'automation') throw permissionRefused(action, `This automation token may not perform "${action}": it is not among its actions, or its owner may no longer do it`, { reason })
@@ -695,7 +695,7 @@ export function assertCan(actor: Actor | null | undefined, action: Action, targe
  */
 export function assertSignedIn(actor: Actor | null | undefined): asserts actor is Actor {
   if (!actor) throw unauthorized()
-  if (actor.role === 'plugin') throw forbidden(`Module "${actor.plugin ?? ''}" acts as itself, not as a signed-in user`)
+  if (actor.role === 'package') throw forbidden(`Module "${actor.plugin ?? ''}" acts as itself, not as a signed-in user`)
   if (actor.role === 'system') throw forbidden({ key: 'common.errors.systemNotUser' }, 'Core\'s own work is not a signed-in user')
   if (actor.role === 'program') throw forbidden({ key: 'common.errors.programNotUser' }, 'A program acts as itself, not as a signed-in user')
 }
@@ -714,7 +714,7 @@ export function assertInPerson(actor: Actor | null | undefined): asserts actor i
 export function resetPermissions(): void {
   registered.clear()
   owners.clear()
-  for (const role of ['admin', 'editor', 'ai', 'plugin', 'system', 'program'] as const) grants.set(role, new Set())
+  for (const role of ['admin', 'editor', 'ai', 'package', 'system', 'program'] as const) grants.set(role, new Set())
   declaredClasses.clear()
   steps.clear()
   lifts.clear()

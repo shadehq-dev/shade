@@ -59,7 +59,7 @@ describe('the module switch', () => {
   it('refuses a plugin’s call into the capability of a module that is off, with NOT_FOUND', async () => {
     registerModules([defineModule({ name: 'realtime', parts: ['realtime'], always: false, switch: true })])
     registerCapability({ name: 'realtime', feature: 'realtime', untrusted: true, params: z.strictObject({}), lines: () => [], canBeOptional: true, available: () => true })
-    const ctx = { actor: { id: 'p', role: 'plugin', name: 'shop' } } as unknown as ServiceContext
+    const ctx = { actor: { id: 'p', role: 'package', name: 'shop' } } as unknown as ServiceContext
     setModuleSwitch(['realtime'])
     await expect(requireCapability(ctx, 'realtime')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     // Paused: the same refusal, but try again later.

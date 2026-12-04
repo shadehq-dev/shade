@@ -112,8 +112,8 @@ describe('the handle each context gets from the kernel', () => {
     expect(scopeOf(root.db)).toEqual({ owner: 'kernel', tenant: 'main' })
     expect(principalOf(root)?.tenant).toBe('main')
     const shop = forModule(root, 'shop')
-    expect(scopeOf(shop.db)).toEqual({ owner: 'plugin:shop', tenant: 'main' })
-    expect(scopeOf(asModule(root, 'shop').db)).toEqual({ owner: 'plugin:shop', tenant: 'main' })
+    expect(scopeOf(shop.db)).toEqual({ owner: 'package:shop', tenant: 'main' })
+    expect(scopeOf(asModule(root, 'shop').db)).toEqual({ owner: 'package:shop', tenant: 'main' })
     expect(scopeOf(systemContext(shop, 'tidy').db)).toEqual({ owner: 'kernel', tenant: 'main' })
   })
 })
@@ -170,7 +170,7 @@ describe('rootContext', () => {
     for (const action of systemActions()) expect(can(ctx.actor, action as Action)).toBe(true)
     expect(can(ctx.actor, 'team.manage')).toBe(false)
     // The same answers as the actor the hand-built contexts held.
-    for (const action of ['content.read', 'email.send', 'plugins.manage', 'team.manage', 'media.delete'] as const) {
+    for (const action of ['content.read', 'email.send', 'packages.manage', 'team.manage', 'media.delete'] as const) {
       expect(can(ctx.actor, action)).toBe(can(systemActor('plugin roles'), action))
     }
   })

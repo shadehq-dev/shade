@@ -15,7 +15,7 @@ import { inTransaction } from '../../../kernel/context.ts'
 
 /*
  * kv (decision 0013 point 14; decision 0007 point 4): every module's own key-value storage with atomic counters,
- * stored in Postgres (`plugin_kv`), behind the `kv` capability. A provider, the same for both kinds of
+ * stored in Postgres (`module_kv`), behind the `kv` capability. A provider, the same for both kinds of
  * module: a trusted module calls `moduleKv(ctx)`, an untrusted one `shade.kv` in the sandbox, which the bridge answers
  * with this service (`sandboxCall`).
  *
@@ -75,7 +75,7 @@ const MAX_TTL_MS = 366 * 24 * 60 * 60 * 1000
 const MAX_COUNT = Number.MAX_SAFE_INTEGER
 
 /**
- * What separates an account's keys from the module's own in `plugin_kv.key`: `\u001f<account id>\u001f<key>`. A module's own
+ * What separates an account's keys from the module's own in `module_kv.key`: `\u001f<account id>\u001f<key>`. A module's own
  * keys can't contain control characters, so they never meet an account's; reads also compare `account_id`.
  */
 const ACCOUNT_MARK = '\u001F'

@@ -15,8 +15,8 @@ const bytea = customType<{ data: Uint8Array, driverData: Buffer }>({
  * its declared retention kind (by `created_at`), and deleted with the module when it is uninstalled (after its backup).
  * No foreign key to the module, as kv: a trusted module has no row of its own.
  */
-export const moduleFileData = pgTable('plugin_files', {
-  plugin: text('plugin').notNull(),
+export const moduleFileData = pgTable('module_files', {
+  plugin: text('module').notNull(),
   key: text('key').notNull(),
   contentType: text('content_type').notNull(),
   size: integer('size').notNull(),
@@ -25,5 +25,5 @@ export const moduleFileData = pgTable('plugin_files', {
   updatedAt: updatedAt()
 }, t => [
   primaryKey({ columns: [t.plugin, t.key] }),
-  index('plugin_files_plugin_created_at_idx').on(t.plugin, t.createdAt)
+  index('module_files_module_created_at_idx').on(t.plugin, t.createdAt)
 ])

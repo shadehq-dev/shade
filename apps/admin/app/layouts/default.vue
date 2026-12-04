@@ -89,7 +89,7 @@ const modulePages = ref<UntrustedModulePageLink[]>([])
 /** The modules with settings of their own, each a page in the settings area's Modules group; admins only. */
 const configurable = ref<InstalledModuleInfo[]>([])
 async function loadModulePlaces() {
-  if (!can('plugins.manage')) return
+  if (!can('packages.manage')) return
   const [pages, catalog] = await Promise.all([
     $fetch<UntrustedModulePageLink[]>('/api/plugins/untrusted/pages').catch(() => []),
     $fetch<InstalledModuleInfo[]>('/api/plugins/catalog').catch(() => [])

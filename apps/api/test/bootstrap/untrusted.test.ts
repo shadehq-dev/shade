@@ -78,7 +78,7 @@ describe('createUntrustedSync', () => {
       await sync.reload(undefined)
       // The version changed, so it was tried again: it is still reported only the first time.
       expect(fake.rows).toHaveBeenCalledTimes(2)
-      expect(reportError).toHaveBeenCalledExactlyOnceWith({ source: 'plugin:refused-two', plugin: 'refused-two', error: expect.any(Error) })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith({ source: 'package:refused-two', plugin: 'refused-two', error: expect.any(Error) })
     })
 
     it('keeps the plugins loaded before the failing one, each checked together with them', async () => {

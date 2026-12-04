@@ -10,8 +10,8 @@ import type { ConnectionStatus } from '../../../kernel/ports.ts'
  * (`PROCESS_STATUS_PURGE_SCHEDULE`). An admin's Restart is asked for here (`restart_requested_at`), and the workers follow it
  * at the `plugins` message or their next re-read: the row is the truth, the message only says "re-read".
  */
-export const moduleProcessStatus = pgTable('plugin_process_status', {
-  plugin: text('plugin').notNull(),
+export const moduleProcessStatus = pgTable('module_process_status', {
+  plugin: text('module').notNull(),
   process: text('process').notNull(),
   /** The worker's id (host name + pid + a random part). */
   holder: text('holder').notNull(),
@@ -33,9 +33,9 @@ export const moduleProcessStatus = pgTable('plugin_process_status', {
   updatedAt: updatedAt()
 }, t => [
   primaryKey({ columns: [t.plugin, t.process, t.holder] }),
-  index('plugin_process_status_updated_at_idx').on(t.updatedAt),
-  check('plugin_process_status_mode_check', sql`${t.mode} in ('singleton', 'per-instance')`),
-  check('plugin_process_status_status_check', sql`${t.status} in ('starting', 'running', 'backoff', 'failed', 'stopped')`),
-  check('plugin_process_status_last_error_check', sql`char_length(${t.lastError}) <= 500`),
-  check('plugin_process_status_note_check', sql`char_length(${t.note}) <= 200`)
+  index('module_process_status_updated_at_idx').on(t.updatedAt),
+  check('module_process_status_mode_check', sql`${t.mode} in ('singleton', 'per-instance')`),
+  check('module_process_status_status_check', sql`${t.status} in ('starting', 'running', 'backoff', 'failed', 'stopped')`),
+  check('module_process_status_last_error_check', sql`char_length(${t.lastError}) <= 500`),
+  check('module_process_status_note_check', sql`char_length(${t.note}) <= 200`)
 ])

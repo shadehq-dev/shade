@@ -6,7 +6,7 @@ import { packageHash, verifiedSigner } from './signing.ts'
  * (format 1) is always untrusted; a server package (format 2) is trusted, signed or approved, or doesn't run.
  *
  * The module manager decides with `trustOf` at install and at every start (`checkedPackage`, `modulePackagesForStart`,
- * which passes `plugin_approvals` and `SHADE_PLUGIN_APPROVAL`), and the API for development folders.
+ * which passes `module_approvals` and `SHADE_PLUGIN_APPROVAL`), and the API for development folders.
  * The types are browser-safe (`import type`); the functions run on the server only (`signing.ts` uses node:crypto).
  */
 
@@ -29,7 +29,7 @@ export type ModuleTrust
 /** Manifest and package keys that claim trust: refused as unknown, belt-and-braces beside the strict schemas. */
 export const TRUST_CLAIM_KEYS = ['trust', 'trusted', 'approval'] as const
 
-/** An approval as `trustOf` reads it (a row of `plugin_approvals`). */
+/** An approval as `trustOf` reads it (a row of `module_approvals`). */
 export interface TrustApproval {
   id: string
   name: string
@@ -47,7 +47,7 @@ export interface TrustInput {
   file: Readonly<Record<string, unknown>>
   /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed. */
   trustedKeys: readonly { name: string, publicKey: string }[]
-  /** The approvals of `plugin_approvals`, revoked ones included. */
+  /** The approvals of `module_approvals`, revoked ones included. */
   approvals: readonly TrustApproval[]
   /** `SHADE_PLUGIN_APPROVAL`. */
   approvalsOn: boolean

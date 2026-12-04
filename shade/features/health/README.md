@@ -13,11 +13,11 @@ decision 0013 point 19). The Settings screen's switch and resume are the setting
 
 ## Code
 
-- **Module health** (`server/module-health.ts`): `listModuleHealth` (`plugins.read`, `GET /api/modules/health`), every
+- **Module health** (`server/module-health.ts`): `listModuleHealth` (`packages.read`, `GET /api/modules/health`), every
   module's health as the kernel measures it (`measureModules`): its state, its problems (a part's failed schedule run,
   10 or more errors in this hour and the hour before, jobs that gave up this week, counted from the last resume) and
   when and why it was paused.
-- **Outside services** (`server/outside-services.ts`): `listOutsideServices` (`plugins.read`, `GET
+- **Outside services** (`server/outside-services.ts`): `listOutsideServices` (`packages.read`, `GET
   /api/outside-services`) and `retryOutsideService` (`modules.manage`, `POST /api/outside-services/retry`, audited
   `breakers.reset`, announced on `breakers` so every container calls `forgetOpenBreakers`; NOT_FOUND
   `health.outsideServices.errors.notOpen` for a breaker that closed meanwhile), on the kernel's `listBreakers` and

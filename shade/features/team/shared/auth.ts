@@ -18,11 +18,11 @@ export const ResetPasswordInput = z.object({ token: z.string().min(20).max(200),
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
 
 /**
- * A person's name. Never `plugin:…`: that is how a module acting as itself is named (decision 0011), and a person
+ * A person's name. Never `package:…`: that is how a module acting as itself is named (decision 0011), and a person
  * could pass their work off as a module's in places that show the name.
  */
 export const TeamMemberName = z.string().trim().min(1).max(120)
-  .refine(name => !/^plugin\s*:/i.test(name), 'A name cannot start with "plugin:"')
+  .refine(name => !/^package\s*:/i.test(name), 'A name cannot start with "package:"')
   .refine(name => !/^program\s*:/i.test(name), 'A name cannot start with "program:"')
 
 /** Changing one's own name (decision 17). */

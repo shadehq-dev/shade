@@ -112,10 +112,10 @@ describe('the row-security step of the migrate command', () => {
   async function openings(): Promise<string[]> {
     const rows = await test.owner.execute<{ place: string }>(sql`
       select 'contacts' as place from pg_policy p
-        where p.polrelid = 'public.contacts'::regclass and pg_get_expr(p.polqual, p.polrelid) like '%plugin:console-referring%'
+        where p.polrelid = 'public.contacts'::regclass and pg_get_expr(p.polqual, p.polrelid) like '%package:console-referring%'
       union all
       select c.relname as place from pg_class c
-        where c.relkind = 'v' and c.relnamespace = 'public'::regnamespace and pg_get_viewdef(c.oid) like '%plugin:console-referring%'
+        where c.relkind = 'v' and c.relnamespace = 'public'::regnamespace and pg_get_viewdef(c.oid) like '%package:console-referring%'
       order by 1`)
     return rows.map(row => row.place)
   }

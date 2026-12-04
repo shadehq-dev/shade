@@ -115,7 +115,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     const accounts = await (await send('/api/plugins/oauth-probe/accounts', { headers: as('anna') })).text()
     expect(accounts).toContain('"status":"connected"')
     for (const issued of mock.issued) expect(accounts).not.toContain(issued)
-    expect(await audits('plugins.oauth.connect')).toHaveLength(1)
+    expect(await audits('packages.oauth.connect')).toHaveLength(1)
   })
 
   it('sends the one configured redirect address, whatever host the request names, and only back to admin paths', async () => {
@@ -203,7 +203,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     // The refresh token is claimed in the row, not locked: another connection takes the row's lock at once.
     expect((await grant())!.refreshingUntil).not.toBeNull()
     await test.db.transaction(async (tx) => {
-      await tx.execute(sql`select id from plugin_oauth_grants for update nowait`)
+      await tx.execute(sql`select id from module_oauth_grants for update nowait`)
     })
     const second = me()
     await new Promise(resolve => setTimeout(resolve, 300))
@@ -240,7 +240,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     expect((await me()).status).toBe(409)
     expect(mock.calls.refreshes).toBe(1)
     expect(await grant()).toMatchObject({ status: 'broken', lastError: 'invalid_grant' })
-    expect((await audits('plugins.oauth.refresh-failed')).map(entry => entry.meta)).toEqual([{ provider: 'mock', account: 'default', reason: 'invalid_grant', code: 'invalid_grant' }])
+    expect((await audits('packages.oauth.refresh-failed')).map(entry => entry.meta)).toEqual([{ provider: 'mock', account: 'default', reason: 'invalid_grant', code: 'invalid_grant' }])
     // Connecting again mends it.
     mock.expiresIn = 3600
     await connect()
@@ -256,7 +256,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     expect((await me()).status).toBe(503)
     expect(mock.calls.refreshes).toBe(2)
     expect(await grant()).toMatchObject({ status: 'connected' })
-    expect(await audits('plugins.oauth.refresh-failed')).toHaveLength(1)
+    expect(await audits('packages.oauth.refresh-failed')).toHaveLength(1)
   })
 
   it('revokes the tokens at the provider when the plugin is uninstalled, and never backs them up', async () => {
@@ -268,7 +268,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     expect(await grant()).toBeUndefined()
     const [backup] = await test.owner.select().from(tables.moduleBackups)
     for (const issued of mock.issued) expect(JSON.stringify(backup)).not.toContain(issued)
-    expect((await audits('plugins.uninstall'))[0]?.meta).toMatchObject({ oauthAccounts: 1 })
+    expect((await audits('packages.uninstall'))[0]?.meta).toMatchObject({ oauthAccounts: 1 })
   })
 
   it('revokes an account an admin disconnects', async () => {
@@ -276,7 +276,7 @@ describe('OAuth2 connections of a plugin (decision 0002 point 9.9)', () => {
     expect((await send('/api/plugins/oauth/oauth-probe/mock/default', { method: 'DELETE', headers: as('anna') })).status).toBe(204)
     expect(mock.calls.revoked).toEqual([mock.issued[1]])
     expect(await grant()).toBeUndefined()
-    expect(await audits('plugins.oauth.disconnect')).toHaveLength(1)
+    expect(await audits('packages.oauth.disconnect')).toHaveLength(1)
     expect((await me()).status).toBe(404)
   })
 

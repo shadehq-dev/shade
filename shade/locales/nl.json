@@ -118,7 +118,7 @@
         "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
       }
     },
-    "alerts.plugin-switched-off": {
+    "alerts.package-switched-off": {
       "subject": "De module {plugin} is uitgezet",
       "body": "{who} heeft de module {plugin} uitgezet.\n\n{redirects}\n\nDe gegevens van de module zijn bewaard. Je kunt hem weer aanzetten, exporteren of verwijderen op de pagina Modules in je SHADE-beheer.",
       "samples": {

@@ -540,7 +540,7 @@ function grantProblems(plugin: ShadeModule, actions: ReadonlySet<string>): strin
   const problems: string[] = []
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
     // A module's actor holds its own module's `uses` only (decision 0011): no module grants to every module.
-    if (role === 'plugin') problems.push('permissions.grants cannot grant to the plugin role: list what the plugin itself does in uses')
+    if (role === 'package') problems.push('permissions.grants cannot grant to the package role: list what the plugin itself does in uses')
     for (const action of granted ?? []) {
       if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the plugin's own actions`)
     }

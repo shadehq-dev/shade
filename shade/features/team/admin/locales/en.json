@@ -416,7 +416,7 @@
           "admin": "{member} can’t do this: {action}. It stays with admins, whatever a role holds.",
           "in-person": "{member} can’t do this: {action}. Only a person signed in can, never a token.",
           "reauth": "{member} can’t do this: {action}. It needs signing in again, never a token.",
-          "never-plugin": "{member} can’t do this: {action}. No module or program may.",
+          "never-package": "{member} can’t do this: {action}. No module or program may.",
           "never-ai": "{member} can’t do this: {action}. The AI never may: a person does it."
         }
       }

@@ -121,7 +121,7 @@ export { afterCommit, inTransaction, withDb } from '../kernel/context.ts'
  * for a rule over several rows of the module's own tables, or over a row that doesn't exist yet, such as "no redirect
  * loops". Take it first in the transaction, then read, check and write; every transaction that writes what the rule
  * covers takes the same key, and the second waits until the first is over. Taking it again in one transaction is fine.
- * - The key is the module's own (`plugin:<name>:<key>`, for the module SHADE made `ctx` for), so it never waits on, or
+ * - The key is the module's own (`package:<name>:<key>`, for the module SHADE made `ctx` for), so it never waits on, or
  *   holds up, SHADE's own locks or another module's.
  * - Only on a transaction (`inTransaction`, or `withDb(ctx, tx)` in a check core gives `tx`): on the database handle
  *   the lock would be released at once. It throws there, and for a context SHADE did not make for a module.
@@ -131,11 +131,11 @@ export async function lockKey(ctx: ServiceContext, key: string): Promise<void> {
   const plugin = requireModuleOfContext(ctx, 'lockKey')
   if (typeof key !== 'string' || !key) throw new Error('lockKey needs a key')
   if (!(ctx.db instanceof PgTransaction)) throw new Error('lockKey needs a transaction (inTransaction, or withDb on one): on the database handle the lock is released at once')
-  await advisoryLock(ctx.db, `plugin:${plugin}:${key}`)
+  await advisoryLock(ctx.db, `package:${plugin}:${key}`)
 }
 /**
  * The context for the module's own work, acting as itself (decision 0011): `ctx` with the module's own actor, which
- * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
+ * may do exactly what the manifest's `uses` lists, audited as `package:<name>`. Core already hands this to the
  * module's schedules, its public and account routes and its payment handlers. A data source gets its caller's context (a
  * read token, the preview, an editor) and uses this when it reads with the module's grants instead:
  * `listEntries(actAsModule(ctx), 'shop-products', …)`.
@@ -155,13 +155,13 @@ export function actAsModule<C extends ServiceContext>(ctx: C): C {
 }
 /**
  * What every route a module's settings section calls to change (or read) the module's configuration checks first
- * (decision 0012): FORBIDDEN unless the editor may manage modules (`plugins.manage`), UNAUTHORIZED without one. Module
+ * (decision 0012): FORBIDDEN unless the editor may manage modules (`packages.manage`), UNAUTHORIZED without one. Module
  * configuration is for admins only, whatever the module's own actions say: those can be granted to editors and to
- * custom roles, `plugins.manage` never. Hiding the section's tab from others is a convenience; this is the check. (Or
+ * custom roles, `packages.manage` never. Hiding the section's tab from others is a convenience; this is the check. (Or
  * save through core's `PUT /api/plugins/catalog/<name>/settings`, which checks it itself.)
  */
 export function assertModuleAdmin(ctx: Pick<ServiceContext, 'actor'>): void {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
 }
 export { SHADE_VERSION } from '../kernel/version.ts'
 export { assertCan, can } from '../kernel/permissions.ts'
@@ -408,7 +408,7 @@ export { listPublishedSummaries } from '../features/entries/server/collections.t
  * transaction and is audited as the context's actor. That is the editor on session routes (their own rights, never
  * more), and the module itself in its schedules, its public and account routes, its payment handlers and the events it
  * hears (`on`), which may do what the manifest's `uses` lists
- * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `plugin:<name>`.
+ * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `package:<name>`.
  */
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server/index.ts'
 // The trash (decision 0008 point 14): deleting an entry moves it there. A module that reads its collections' tables itself
@@ -592,7 +592,7 @@ export async function getPublicMediaById(ctx: ServiceContext, ids: readonly stri
   return publicMediaById(ctx, [...new Set(ids)].slice(0, 500), locale)
 }
 /**
- * Records an error of the module's own in the error log (decision 0018), as `plugin:<name>`, without throwing it: what
+ * Records an error of the module's own in the error log (decision 0018), as `package:<name>`, without throwing it: what
  * went wrong inside a check the module runs (the website's accessibility check that stopped before the end), where the
  * caller gets a refusal of its own. `scope` names where (at most 100 characters). `level: 'warning'` (decision 0018
  * point 11.6) for something that went wrong while the work around it went on (a courtesy message that could not go
@@ -601,7 +601,7 @@ export async function getPublicMediaById(ctx: ServiceContext, ids: readonly stri
  */
 export async function reportError(ctx: ServiceContext, error: unknown, scope?: string, options: { level?: ErrorLevel } = {}): Promise<void> {
   const plugin = requireModuleOfContext(ctx, 'reportError')
-  await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error, level: options.level === 'warning' ? 'warning' : 'error' })
+  await recordError(ctx, { source: `package:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error, level: options.level === 'warning' ? 'warning' : 'error' })
 }
 export { findEntryLinks, findMediaReferences } from '../fields/references.ts'
 export { isAvailable } from '../kernel/modules/switch.ts'

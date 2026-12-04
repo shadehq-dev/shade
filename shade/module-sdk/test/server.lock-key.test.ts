@@ -24,7 +24,7 @@ describe('lockKey', () => {
   let test: TestDatabase
   const base = (): ServiceContext => ({
     db: test.db,
-    actor: { id: 'plugin', role: 'plugin', name: 'plugin:shop', plugin: 'shop' },
+    actor: { id: 'plugin', role: 'package', name: 'package:shop', plugin: 'shop' },
     via: 'admin',
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} },
@@ -73,7 +73,7 @@ describe('lockKey', () => {
 
   it('never reaches SHADE’s own locks or another plugin’s: a plugin can’t block a core key', async () => {
     // The module names core's keys: core takes them all the same.
-    for (const key of ['plugins', 'provider:email', 'kv:shop', 'plugin:other:skus']) {
+    for (const key of ['plugins', 'provider:email', 'kv:shop', 'package:other:skus']) {
       expect(await whileHeld('shop', key, () => test.db.transaction(tx => advisoryLock(tx, key)))).toBe(true)
     }
     // Another module's key of the same name is its own.

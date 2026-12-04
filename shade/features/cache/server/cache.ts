@@ -11,7 +11,7 @@ import { isTracing, span } from '../../../kernel/trace.ts'
  * cache port, for every container alike, behind the `cache` capability.
  *
  * - The module is the one core made the context for (`installedModuleOf`), never `ctx.plugin`: its keys and its own tags are
- *   its own (`plugin:<module>:<key>`, `module-tag:<module>:<tag>`), so it can never read or clear another's.
+ *   its own (`package:<module>:<key>`, `module-tag:<module>:<tag>`), so it can never read or clear another's.
  * - Every value has an expiry: an hour by default, a day at most. Values are JSON, at most `maxValueBytes`; at most
  *   `maxKeys` of them per module (a cache group: past it, the oldest written goes).
  * - Tags say what a value depends on. Core's content tags (`collection:<slug>`, `entry:<slug>:<id>`, `media`, `site`)
@@ -187,8 +187,8 @@ export function moduleCache(ctx: ServiceContext): ModuleCache {
   const port = ctx.cache
   let checked: Promise<CacheLimits> | undefined
   const check = () => (checked ??= requireCapability(ctx, 'cache').then(limitsOf))
-  const entryKey = (key: string) => `plugin:${plugin}:${key}`
-  const group = (limits: CacheLimits) => ({ name: `plugin:${plugin}`, limit: limits.maxKeys })
+  const entryKey = (key: string) => `package:${plugin}:${key}`
+  const group = (limits: CacheLimits) => ({ name: `package:${plugin}`, limit: limits.maxKeys })
 
   /** Runs `work` on the port; what Redis fails with is logged and answered with `fallback`. No port: `fallback`. */
   async function safely<T>(fallback: T, work: (port: Cache) => Promise<T>): Promise<T> {

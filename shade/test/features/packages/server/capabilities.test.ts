@@ -126,7 +126,7 @@ describe('capability states (decision 0011)', () => {
     expect(await capabilityActive(test, 'readme-cards', 'content')).toBe(true)
     // Past the capability: a read model nobody serves is not there.
     await expect(sandboxCall(bridge(), 'readme-cards', 'content.read', { path: '/nobody/cards' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    const [audited] = await test.owner.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'plugins.capability'), eq(tables.auditLog.targetId, 'readme-cards')))
+    const [audited] = await test.owner.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'packages.capability'), eq(tables.auditLog.targetId, 'readme-cards')))
     expect(audited).toMatchObject({ targetId: 'readme-cards', summary: 'Switched on the content capability of the readme-cards plugin', meta: { capability: 'content', on: true } })
     // The same version again asks nothing, and keeps it on; an update that widens it asks again.
     expect(await checkSandboxPackage(as(), { ...file, version: '1.0.1' })).toMatchObject({ asksForMore: false, consent: { capabilities: expect.arrayContaining([expect.objectContaining({ name: 'content', on: true, asksAgain: false })]) } })

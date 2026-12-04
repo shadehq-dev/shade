@@ -21,7 +21,7 @@ import { testContext } from '../../../testing/context.ts'
 import { publicAddresses, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
 
 /*
- * The module switch as an event (decisions 0012 and 0014: `plugins.plugin.switched`): the modules
+ * The module switch as an event (decisions 0012 and 0014: `packages.module.switched`): the modules
  * hear a module switched on or off, with where the admin sent its item pages while it is off; the website module's
  * redirects follow it. Every module that is on after the switch hears it: the module itself only when switched on.
  */
@@ -29,7 +29,7 @@ import { publicAddresses, type PublishedAddress } from '../../../../features/pat
 const heard: { by: string, payload: unknown }[] = []
 /** Whether the modules' guard blocks switching them off (their open business, as the appointments module's). */
 let blocked = false
-/** What `plugins.plugin.settings-changed` told. */
+/** What `packages.module.settings-changed` told. */
 const settingsHeard: { by: string, payload: unknown }[] = []
 const listening = (name: string) => defineModule({
   name,
@@ -39,8 +39,8 @@ const listening = (name: string) => defineModule({
   guards: async () => (blocked ? [{ level: 'block' as const, message: 'An appointment in the next 24 hours.' }] : []),
   capabilities: { subscribe: {} },
   on: {
-    'plugins.plugin.switched': async (_ctx, event) => void heard.push({ by: name, payload: event.data }),
-    'plugins.plugin.settings-changed': async (_ctx, event) => void settingsHeard.push({ by: name, payload: event.data })
+    'packages.module.switched': async (_ctx, event) => void heard.push({ by: name, payload: event.data }),
+    'packages.module.settings-changed': async (_ctx, event) => void settingsHeard.push({ by: name, payload: event.data })
   }
 })
 const shop = listening('shop')
@@ -99,7 +99,7 @@ describe('the plugin switch as an event', () => {
       { email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' },
       { email: 'bob@example.org', name: 'Bob', role: 'admin', locale: 'en' }
     ])
-    await test.owner.insert(tables.emailTemplates).values({ template: 'alerts.plugin-switched-off', language: 'nl', subject: '{plugin} staat uit', body: '{who} zette {plugin} uit.\n{redirects}\nKlaar.' })
+    await test.owner.insert(tables.emailTemplates).values({ template: 'alerts.package-switched-off', language: 'nl', subject: '{plugin} staat uit', body: '{who} zette {plugin} uit.\n{redirects}\nKlaar.' })
     try {
       await setModuleEnabled(mailing, 'shop', { enabled: true })
       await turnOffModule(mailing, 'shop', {})
@@ -115,7 +115,7 @@ describe('the plugin switch as an event', () => {
   it('checks the plugin guards again within the switch: business that came in while it waited still blocks (the concurrency pass)', async () => {
     await setModuleEnabled(admin(), 'shop', { enabled: true })
     // The turn-off checks the guards, then waits for the module switch; meanwhile an appointment is booked.
-    const lock = await holdLock(test.db, 'plugins')
+    const lock = await holdLock(test.db, 'packages')
     const turningOff = turnOffModule(admin(), 'shop', {})
     await lock.waiting(1)
     blocked = true

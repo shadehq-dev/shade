@@ -15,7 +15,7 @@ import { withDb, inTransaction } from '../../../kernel/context.ts'
 import { db } from './data.ts'
 
 /*
- * Modules' processes as each worker runs them (`plugin_process_status`, decision 0013 point 12; module platform design
+ * Modules' processes as each worker runs them (`module_process_status`, decision 0013 point 12; module platform design
  * §4.4, §5 item 5): written by the worker's supervisor at every change (`onStatus`), listed on the Modules page, and
  * restarted by an admin. A Restart is asked for in Postgres, then announced on the `plugins` channel: every worker
  * re-reads the requests at once (or at its next re-read, if the message is lost) and restarts the processes it has.
@@ -78,11 +78,11 @@ export const PROCESS_STATUS_PURGE_SCHEDULE = {
 }
 
 /**
- * Every module's processes on every worker, or one module's (`plugins.read`): by module and process, the current
+ * Every module's processes on every worker, or one module's (`packages.read`): by module and process, the current
  * workers first. `seen` is false for the rows of a worker that stopped touching them (stopped or gone).
  */
 export async function listProcessStatus(ctx: ServiceContext, plugin?: string, now = new Date()): Promise<ProcessStatusView[]> {
-  assertCan(ctx.actor, 'plugins.read')
+  assertCan(ctx.actor, 'packages.read')
   const rows = await db(ctx).select().from(moduleProcessStatus)
     .where(plugin === undefined ? undefined : eq(moduleProcessStatus.plugin, plugin))
     .orderBy(moduleProcessStatus.plugin, moduleProcessStatus.process, desc(moduleProcessStatus.updatedAt), moduleProcessStatus.holder)
@@ -104,13 +104,13 @@ export async function listProcessStatus(ctx: ServiceContext, plugin?: string, no
 }
 
 /**
- * An admin's Restart of a process (`plugins.manage`), on every worker that has it: a failed one starts again with its
+ * An admin's Restart of a process (`packages.manage`), on every worker that has it: a failed one starts again with its
  * restarts at 0, a running one is stopped gracefully and started again. Asked for in Postgres (`restart_requested_at`),
- * audited `plugins.process-restart`, then announced on the `plugins` channel, which makes every worker re-read the
+ * audited `packages.process-restart`, then announced on the `plugins` channel, which makes every worker re-read the
  * requests. NOT_FOUND when no worker has (or had) the process.
  */
 export async function requestProcessRestart(ctx: ServiceContext, plugin: string, process: string): Promise<void> {
-  assertCan(ctx.actor, 'plugins.manage')
+  assertCan(ctx.actor, 'packages.manage')
   await inTransaction(ctx, async (inTx) => {
     const tx = db(inTx)
     const asked = await tx.update(moduleProcessStatus).set({ restartRequestedAt: sql`now()` })
@@ -118,8 +118,8 @@ export async function requestProcessRestart(ctx: ServiceContext, plugin: string,
       .returning({ holder: moduleProcessStatus.holder })
     if (!asked.length) throw notFound({ key: 'packages.errors.processNotFound' }, 'Process not found')
     await recordAudit(withDb(ctx, tx), ctx, {
-      action: 'plugins.process-restart',
-      targetType: 'plugin',
+      action: 'packages.process-restart',
+      targetType: 'package',
       targetId: plugin,
       summary: `Restarted the ${process} process of the ${plugin} plugin`,
       meta: { process, workers: asked.length }

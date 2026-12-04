@@ -10,7 +10,7 @@
  * - `never-module`: never a module's own actor or a program.
  * - `never-ai`: never an AI team member or MCP.
  */
-export const ACTION_CLASSES = ['admin', 'in-person', 'reauth', 'never-plugin', 'never-ai'] as const
+export const ACTION_CLASSES = ['admin', 'in-person', 'reauth', 'never-package', 'never-ai'] as const
 export type ActionClass = (typeof ACTION_CLASSES)[number]
 
 /**
